@@ -1,7 +1,8 @@
 # Pet Hub — Custo do app
  
 > **Data:** 26/08/2026 · **Revisado:** 31/08/2026 — worker separado, região, e a **linha do
-> tempo do custo** (§0.4)
+> tempo do custo** (§0.4) · **09/09/2026** — quem absorve a taxa do gateway deixou de ser
+> pendência (§0.3, §2.3, §6, Apêndice A)
 > **Câmbio usado:** US$ 1,00 = **R$ 5,14**
 >
 > **Escopo:** quanto custa manter a plataforma no ar. Infraestrutura, gateway, mensageria,
@@ -63,7 +64,13 @@ menos — ver §0.4.
 |---|---|
 | **WhatsApp** | R$ 0,14 (sem taxi dog) a R$ 0,25 (com) |
 | **Simples Nacional** | 15,5% ⚠️ — mas sobre **qual base**? É a pendência **G13** (§5.1) |
-| Taxa do gateway (MDR) | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — **só é despesa sua se a plataforma absorver**; decisão parada no Apêndice A |
+| Taxa do gateway (MDR) | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `architecture.md` §14.1 |
+ 
+> ✅ **Fechado em 07/09/2026.** A taxa **só vira despesa da Pet Hub** nos desfechos em que
+> ninguém retém dinheiro: cancelamento ou remarcação com **mais de 4h**, cancelamento
+> **pelo fornecedor** e recusa por atraso. No atendimento normal e em todo desfecho com
+> retenção, quem absorve é o fornecedor. Tabela completa por desfecho em
+> `architecture.md` §3.6.7 e `cancelamentos.md` §3.
  
 ### 0.4 ⚠️ Quando cada custo começa — **o desenvolvimento é quase todo de graça**
  
@@ -230,8 +237,11 @@ primeira semana**. É o gatilho **G14** — confirmar com o comercial antes de c
  
 ### 2.3 Taxa por transação — o que é público
  
-Essa taxa **pode ou não ser despesa da Pet Hub** — depende de quem a absorve, decisão
-parada no Apêndice A. Os preços de tabela:
+✅ **Quem absorve a taxa está decidido** (07/09/2026): **o fornecedor**, em linha separada
+do extrato dele. A taxa **só é despesa da Pet Hub** nos desfechos em que ninguém retém
+valor da reserva — cancelamento ou remarcação com mais de 4h, cancelamento pelo fornecedor
+e recusa por atraso. Regra e justificativa em `architecture.md` §14.1; tabela por desfecho
+em §3.6.7. Os preços de tabela:
  
 | Gateway | Pix | Cartão à vista | Mensalidade | Tipo |
 |---|---|---|---|---|
@@ -243,6 +253,10 @@ parada no Apêndice A. Os preços de tabela:
 | Pagar.me · Iugu · Zoop | — | — | — | sob consulta |
  
 > ⚠️ **Quase todos negociam.** O preço de tabela é o de balcão; com volume, cai.
+ 
+> ⚠️ **A diferença entre Pix e cartão agora tem dois interessados.** Com o fornecedor
+> absorvendo, R$ 1,99 contra R$ 9,16 deixou de ser só margem da plataforma: **o fornecedor
+> passa a querer o Pix tanto quanto ela** (`architecture.md` §14.1).
  
 > **O sandbox é gratuito** — dá para desenvolver e testar toda a E5 antes de a mensalidade
 > começar.
@@ -350,6 +364,10 @@ compartilhado entre o app e o Claude Code. Estimativas independentes falam em ~1
 prompts por janela e ~40–80h semanais de Sonnet — **acima de 10–15h/semana de trabalho real
 fora do horário CLT**. O Max só se passar a bater no teto com frequência ou quiser Opus
 para arquitetura — provavelmente durante a E2 ou a E5.
+ 
+> ⚠️ **A revisão por subagente entra nessa conta** (`claude/orquestracao-e-modelos.md` §3.1).
+> Dois revisores por commit são duas janelas de contexto a mais por commit — é o preço de
+> "tudo revisado", e é o que pode antecipar o Max para a E2.
  
 **Comissão de loja (step 2):** Apple e Google cobram 15–30% apenas sobre **bens e serviços
 digitais** vendidos pelo sistema de pagamento da loja. Banho e tosa é **serviço no mundo
@@ -530,7 +548,7 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | **G4** | Reconferir todos os preços deste documento | antes de contratar |
 | ⬜ | Confirmar comissão de loja para serviço físico (Apple/Google) | §4 |
 | ⬜ | Consulta a advogado de fintech sobre o enquadramento BACEN | §5.3 |
-| ⬜ | Quem absorve a taxa do gateway | Apêndice A — **parado** |
+| ~~⬜~~ | ~~Quem absorve a taxa do gateway~~ | ✅ **Fechado em 07/09/2026** — `architecture.md` §14.1 · §0.3 e §2.3 acima |
  
 ---
  
@@ -546,13 +564,15 @@ comissão:
 - Absorvendo a taxa do gateway, **10% de comissão viram ~5,2% líquidos** num ticket de
   R$ 290 no cartão, e **~7,7%** no Pix.
 - **No ticket pequeno é pior:** banho de R$ 90 no cartão rende 4,6%.
-- **Quem absorve a taxa do gateway é decisão em aberto** — plataforma (5,19%), rateio
-  proporcional (8,04%) ou fornecedor (8,35%). O padrão de mercado é o fornecedor, exibido
-  **em linha separada** da comissão no extrato dele.
-- **O sistema precisa suportar as três formas** — o rateio é parâmetro, não constante
-  (`architecture.md` §4.12). **Isso já é decisão técnica fechada.**
+- ✅ **Quem absorve a taxa do gateway deixou de ser questão em aberto** — *fechado em
+  07/09/2026*. Das três formas levantadas aqui — plataforma (5,19%), rateio proporcional
+  (8,04%) e fornecedor (8,35%) — foi escolhida a **do fornecedor**, com a ressalva de que
+  **a plataforma absorve quando ninguém retém**. Justificativa em `architecture.md` §14.1.
+- **O sistema continua suportando as três formas** — o rateio é parâmetro, não constante
+  (`architecture.md` §4.12). **Isso já era decisão técnica fechada.**
 - **A maior alavanca de margem do MVP é empurrar o Pix**: R$ 7,17 por agendamento de
-  R$ 290, sem custo de desenvolvimento.
+  R$ 290, sem custo de desenvolvimento. ⚠️ **E agora ela é dos dois lados** — com o
+  fornecedor pagando a taxa, ele passa a querer o Pix tanto quanto a plataforma.
 ---
  
 ## 7. Fontes
