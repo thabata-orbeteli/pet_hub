@@ -1,0 +1,515 @@
+# Pet Hub — Notificações, Taxi Dog e Fornecedor Móvel
+ 
+> Especificação de **regras de negócio** para o ponto 6 da agenda de decisões
+> (*Motor de notificações*) e para a parte de deslocamento/fila do ponto 2.
+>
+> **O desenho do motor** (varredura, idempotência, status de entrega) está em
+> `architecture.md` **§15**. Aqui ficam as regras e os textos.
+>
+> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas)
+> **Origem:** conhecimento de campo (Thábata) + desenho de régua
+ 
+> ⚠️ **Todos os parâmetros deste documento são configuráveis.**
+ 
+---
+ 
+## 1. Princípio da régua
+ 
+1. **Toda mensagem ou pede uma decisão, ou entrega informação nova.**
+2. **Quem responde, ganha silêncio.** A régua *colapsa* quando o cliente confirma.
+Corolário técnico: **o estado de confirmação do cliente é entrada do agendador.** O motor
+não pode ser uma lista de disparos por horário — `architecture.md` §15.1.
+ 
+### 1.1 ⚠️ A régua opera sobre a **reserva**, não sobre cada agendamento
+ 
+**Uma mensagem por reserva**, mencionando os pets. Exceção: eventos que acontecem só com
+um pet — chamada da fila, conclusão, não comparecimento.
+ 
+---
+ 
+## 2. Régua de confirmação — cliente
+ 
+| # | Momento | Pede | Botões | Dispara se |
+|---|---|---|---|---|
+| **M1** | No ato do agendamento | — (comprovante) | *Preciso desmarcar* | sempre |
+| **M2** | 24h antes | **confirmação** | *Confirmar* · *Preciso desmarcar* | agendamento feito com > 26h |
+| **M3** | Manhã do dia | lembrete | *Preciso desmarcar* | **só se** M2 não respondida **ou** atendimento após 12h |
+| **M4** | 4h antes | ver §2.1 | ver §2.1 | agendamento feito com > 6h |
+ 
+**M2 libera o horário com um dia de antecedência. M4 pega o imprevisto do dia** — e 4h
+ainda é tempo hábil para o pet shop encaixar outro cliente.
+ 
+### 2.1 M4 é ramificada — e não pede confirmação duas vezes
+ 
+| Estado em M2 | Formato de M4 | Botões |
+|---|---|---|
+| **Confirmou** | Lembrete logístico | *Preciso desmarcar* |
+| **Não respondeu** | Confirmação de verdade | *Confirmar* · *Preciso desmarcar* |
+ 
+### 2.2 Regra de supressão por proximidade
+ 
+**Uma mensagem não dispara se o agendamento foi criado há menos de ~2h dela.**
+ 
+| Antecedência | Sequência efetiva |
+|---|---|
+| > 26h | M1 → M2 → [M3 condicional] → M4 |
+| 6h a 26h | M1 → M4 |
+| < 6h | só M1 |
+ 
+### 2.3 Status de confirmação visível no painel do fornecedor
+ 
+`AGUARDANDO` · `CONFIRMADO` · `NÃO RESPONDEU`. Um slot **NÃO RESPONDEU** às 4h é o sinal
+para o pet shop ligar ou aceitar um encaixe.
+ 
+### 2.4 ✅ N7 — reconfirmação de peso do filhote **não é mensagem, é tela** — *fechado em 07/09/2026*
+ 
+O filhote muda de porte entre um banho e o outro, e **o peso decide o preço**.
+ 
+**Por isso a pergunta não cabe na régua.** Perguntar por WhatsApp na véspera é tarde — a
+reserva já foi paga, e mudar o valor depois exigiria cobrança avulsa, que o MVP não tem
+(`architecture.md` §4.16).
+ 
+**Quando entrar (step 2), entra no fluxo de agendamento**, na escolha do pet:
+ 
+> *"O Thor ainda está com 4 kg?"* `[ Sim ]` `[ Atualizar ]`
+ 
+**Consequência boa: não precisa de template novo.** É prevenção do ajuste de valor
+(`architecture.md` §8.6), e prevenção acontece antes do pagamento, não depois.
+ 
+---
+ 
+## 3. Janela de silêncio — *fechada em 25/08/2026*
+ 
+**Janela permitida: 07:00 às 21:00.**
+ 
+1. **Nenhum lembrete ou confirmação é enviado fora da janela.**
+2. **Disparo que cai fora desliza para frente.** Nunca para trás.
+3. **Nunca antecipa para o dia anterior.**
+4. **Se o deslizamento passar do início do atendimento, não envia.**
+| Atendimento | M4 calculada | M4 real | Antecedência efetiva |
+|---|---|---|---|
+| 07:00 | 03:00 | **não envia** | — (M2 cobriu) |
+| 08:00 | 04:00 | 07:00 | 1h |
+| 11:00 | 07:00 | 07:00 | 4h ✓ |
+ 
+**Exceção obrigatória:** mensagens **operacionais** de atendimento em curso **não**
+respeitam a janela. Se a van sai às 06:40 para uma busca às 07:00, o aviso é enviado.
+ 
+Cada template tem classificação (`LEMBRETE` | `OPERACIONAL`).
+ 
+> ⚠️ **O não-envio precisa ser registrado.** Uma M4 suprimida pela janela vira uma linha
+> `SUPRIMIDA` com motivo, nunca silêncio — `architecture.md` §15.2. Ausência de mensagem
+> sem registro parece bug.
+ 
+---
+ 
+## 4. Janela de horário em vez de horário cravado — *decidido*
+ 
+**O cliente vê e concorda com uma janela de 10 minutos.** Sem janela, ele ancora num
+minuto exato e qualquer variação normal vira frustração.
+ 
+> ⚠️ **A faixa é apresentação, não armazenamento** (`architecture.md` §4.5).
+ 
+### 4.1 A grade da agenda é de 30 em 30 minutos — *fechado em 25/08/2026*
+ 
+O fornecedor abre a agenda em **blocos de 30 minutos**; a duração é **arredondada para
+cima**.
+ 
+**Os minutos que sobram não são desperdício — são o colchão** que absorve o atraso.
+ 
+**A grade existe para não criar expectativa falsa, não para ser exata.**
+ 
+---
+ 
+## 5. Taxi dog
+ 
+> **Taxi dog = transporte.** O veículo busca o pet, leva ao pet shop fixo, e depois
+> devolve. O pet não é atendido dentro do carro. **É serviço de fornecedor FIXO**, e entra
+> na **onda 2** (`architecture.md`).
+ 
+### 5.1 O problema de campo — o cliente não estar pronto
+ 
+A falha não é o motorista atrasar: é **o motorista chegar e o cliente não estar pronto**.
+Em prédio, descer leva 15 minutos, e o atraso é **cumulativo**.
+ 
+```
+SAIU  →  A_CAMINHO (~10 min)  →  CHEGOU  →  COM_O_PET / ENTREGUE
+                  ↑
+        é este clique que dispara "desça com o Thor"
+```
+ 
+**MVP: o clique é manual, feito pelo motorista.** O incentivo está alinhado — cada minuto
+parado é a rota dele que atrasa.
+ 
+### 5.2 ⚠️ A chamada é por viagem, nunca por endereço
+ 
+**É comum haver vários pets no mesmo prédio, e o veículo comportar apenas X pets.**
+ 
+Se a chamada for por endereço, sobra gente na calçada com cachorro esperando um carro que
+não tem lugar. **Só recebem os pets alocados à viagem em curso.**
+ 
+> ⚠️ **Capacidade conta pets, não clientes.** `multiplos-pets.md` §3.2.
+ 
+### 5.3 ⚠️ O segundo problema de campo — o pet esperando
+ 
+O pet shop com 4 banhistas atende 4 pets ao mesmo tempo, mas a van traz 6. Dois ficam na
+gaiolinha esperando a vez.
+ 
+**O que dói não é a rota. É o tempo total que o pet fica fora de casa:**
+ 
+```
+busca  →  espera na gaiolinha  →  atendimento  →  espera pela entrega  →  volta
+```
+ 
+O banho dura 1h e o pet fica fora 4h. **Toda a dor está nos dois "espera"** — e eles hoje
+não aparecem para ninguém.
+ 
+### 5.4 O que o MVP **não** constrói: otimizador
+ 
+Roteirização com janelas de tempo é NP-difícil e precisa de dado real para calibrar. E há
+um risco pior que o custo: **um otimizador mal calibrado promete horários que não cumpre.**
+ 
+### 5.5 O que o MVP constrói: a conta visível — *fechado em 25/08/2026*
+ 
+**⚠️ O sistema calcula, não compõe.** A viagem tem **uma janela de busca só**, e quem
+monta é o **fornecedor**. Depois de montada, o sistema mostra a conta:
+ 
+```
+Viagem de busca — saída 13h30
+🐕 Thor · atendimento 14h00 · espera  0 min
+🐕 Mel  · atendimento 14h00 · espera  0 min
+🐕 Bidu · atendimento 15h00 · espera ~50 min  ⚠️
+🐕 Nina · atendimento 15h00 · espera ~50 min  ⚠️
+```
+ 
+**Nenhuma composição é bloqueada.** O sistema não tem opinião — ele só torna visível o que
+hoje só aparece quando o tutor liga bravo.
+ 
+**Fórmulas:**
+ 
+```
+espera na gaiolinha   = início do atendimento − (chegada prevista da busca)
+previsão de retorno   = fim do atendimento + folga + deslocamento da volta
+tempo fora de casa    = previsão de retorno − janela de busca
+```
+ 
+⚠️ **E o alerta da volta** quando pets da mesma reserva ficam em viagens diferentes —
+`multiplos-pets.md` §3.2.1.
+ 
+### 5.6 ✅ N8 — teto de tempo fora de casa: **minutos absolutos** — *fechado em 07/09/2026*
+ 
+Cada fornecedor declara o próprio teto. Se a montagem da viagem estourar, o sistema
+**alerta — não bloqueia**.
+ 
+**O formato é minutos absolutos, não múltiplo da duração.**
+ 
+Múltiplo é elegante e ilegível: *"2× a duração"* para um banho de 40 min dá 80 minutos, o
+que é apertado demais para qualquer taxi dog, e para uma tosa de 3h dá 6 horas, que é
+frouxo demais. **O número muda de significado conforme o serviço, e o dono não consegue
+prever o que declarou.**
+ 
+Ele pensa em tempo absoluto: *"não quero pet fora de casa mais de 4 horas."* É
+`architecture.md` §4.21 — o campo existe para ele declarar o que já tem na cabeça.
+ 
+**O teto é dele porque o tempo de atendimento é dele.** A plataforma nunca impõe a própria
+régua.
+ 
+> É o padrão de `cancelamentos.md` §8: **medir → alertar → punir.** Aqui a gente para no
+> alerta.
+ 
+### 5.7 O tutor vê a previsão de retorno — *fechado em 25/08/2026*
+ 
+> Busca entre 13h30 e 13h40 · Previsão de retorno: **por volta das 16h30**
+ 
+Mesma filosofia da faixa de 10 minutos e da grade de 30: **a expectativa nasce certa**.
+ 
+### 5.8 Área de atendimento do taxi dog ≠ área de busca — *fechado em 25/08/2026*
+ 
+| | Alcance |
+|---|---|
+| **Buscar pet shop** | O cliente procura onde quiser, inclusive em outra região |
+| **Taxi dog** | O fornecedor atende **até uma determinada região**. Fora dela, o serviço não é oferecido |
+ 
+**O pet shop continua aparecendo na busca para todo mundo** — o que some é o taxi dog.
+ 
+Reaproveita a entidade `Regiao`. ⚠️ **No taxi dog a unidade é o bairro**, e por isso a
+curadoria de bairro entra na onda 2 (`architecture.md` §3.8.2).
+ 
+### 5.9 Deslocamento: um número, depois vários — *fechado em 25/08/2026*
+ 
+No MVP, **um tempo médio de deslocamento por fornecedor**. Refinado por região com dado
+real (G12).
+ 
+### 5.10 Consequência para o modelo de dados
+ 
+```
+Veiculo           fornecedor_id, apelido, placa, capacidade_pets
+Profissional      + funcao: ATENDE | DIRIGE      ← EXCLUSIVO, sem "ambas"
+ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id, data,
+                  sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
+ParadaTaxiDog     viagem_id, ordem, agendamento_id,
+                  janela_inicio, janela_fim, [posicao ← nulo no MVP]
+                  chegada_real, saida_real
+```
+ 
+> ⚠️ **`funcao` é exclusiva** *(corrigido em 27/08)*. Não existe "ambas": quem dá banho não
+> dirige o taxi dog. `architecture.md` §3.2.
+ 
+**O nome do motorista e a placa vão na mensagem de chamada** — é o que a pessoa confere na
+janela antes de descer.
+ 
+### 5.11 Coletar agora, otimizar depois
+ 
+Registrar os **horários reais de cada etapa** — saiu, chegou, pegou o pet, iniciou,
+terminou, saiu para entrega, entregou.
+ 
+Em três meses isso vira **tempo real de deslocamento por região e por horário**, e a
+otimização deixa de ser chute. **Step 2** (`architecture.md` §8.10).
+ 
+---
+ 
+## 6. Fornecedor móvel — a fila ⚠️ *cenário diferente do taxi dog*
+ 
+> **A van é o pet shop.** Ela vai ao endereço do cliente e o serviço acontece dentro dela,
+> **um pet por vez**.
+ 
+### 6.1 O gatilho não tem relação com localização
+ 
+O que determina quando o próximo cliente desce é **o término do atendimento anterior**.
+ 
+```
+Pet 1 em atendimento  →  operador conclui  →  chamada do Pet 2  →  ...
+```
+ 
+**GPS é irrelevante aqui.** A discussão de aproximação (§7) vale **apenas para o taxi
+dog**.
+ 
+### 6.2 Consequência para o modelo de dados
+ 
+```
+ParadaMovel   fornecedor_id, regiao_id, data, horario_inicio, vagas
+              (os agendamentos formam a fila, com ordem_fila)
+Agendamento   + van_id     ← o recurso, atribuído pelo sistema
+```
+ 
+> ⚠️ **Revisto em 30/08:** a vaga declara **quantos atendimentos simultâneos**, não qual
+> van. A van entra no `Agendamento`. `architecture.md` §3.5.5.
+ 
+Estruturalmente diferente de `ViagemTaxiDog`: **cada van atende um pet por vez** e **não há
+deslocamento entre pets da mesma vaga que o sistema precise modelar**.
+ 
+### 6.3 ✅ N5 — o deslize da fila — *fechado em 07/09/2026*
+ 
+| Deslize acumulado | O que acontece |
+|---|---|
+| **< 20 min** | nada — é o colchão da grade de 30 minutos (§4.1) |
+| **≥ 20 min** | avisa: *"atrasamos, a van chega por volta das X"* |
+| **a cada +30 min** adicionais | novo aviso — teto prático de ~3 mensagens |
+| **≥ 1h30** | vira a **consulta com direito de recusa** (`cancelamentos.md` §7) |
+ 
+**Quem recebe:** os agendamentos daquela van cujo `inicio_previsto` ainda está no futuro.
+Na prática, os próximos da fila.
+ 
+**Por que 20 minutos:** é abaixo do que faz alguém se organizar em vão e acima do ruído
+normal da grade. Avisar cada deslize de 5 minutos seria spam; não avisar nada até 1h30
+deixa a pessoa esperando em casa sem saber.
+ 
+⚠️ **O deslize escreve `inicio_previsto`, nunca `inicio`** — `architecture.md` §3.6.9. O
+aviso fala do previsto; o direito de recusa mede contra o combinado.
+ 
+---
+ 
+## 7. Gatilho por aproximação — step 2, e só para taxi dog
+ 
+Disparar a chamada automaticamente quando o motorista estiver a X metros.
+ 
+**Por que fica para depois:** exige rastreio de localização em background, que PWA não faz
+de forma confiável. É um dos poucos motivos técnicos legítimos para o app nativo.
+ 
+**Condição de disparo — nunca só o raio geográfico:**
+ 
+```
+(motorista dentro do raio da parada)
+  E  (esta parada é a próxima da ordem)
+  E  (este pet está alocado à viagem em curso)
+```
+ 
+A terceira condição é a de §5.2: raio sozinho notifica o prédio inteiro.
+ 
+---
+ 
+## 8. Tolerância de espera do motorista — *fechada em 25/08/2026*
+ 
+**10 minutos**, configurável. Vale para o taxi dog e para a vaga do fornecedor móvel.
+ 
+**Declarada na tela do agendamento e repetida na mensagem de chamada** — é isso que faz o
+cliente descer antes, mais do que qualquer lembrete.
+ 
+---
+ 
+## 9. Canal e custo
+ 
+### 9.1 ✅ N3 — o fornecedor **não** recebe WhatsApp, nem fora do expediente — *fechado em 07/09/2026*
+ 
+**O pet shop está logado no painel.** Para ele, in-app + push do navegador.
+ 
+**A exceção proposta — avisar por WhatsApp um agendamento novo fora do expediente — foi
+recusada**, por três motivos:
+ 
+1. **Ele abre o painel no início do dia**, e a agenda do dia está lá.
+2. **Abrir o canal faz ele responder por WhatsApp** — e o produto decidiu que WhatsApp é
+   canal de **notificação, não de atendimento** (`custos.md` §3.2). Uma mensagem nossa para
+   ele convida a conversa que a gente não quer manter.
+3. **Cada mensagem é paga**, e a partir de 01/10/2026 as de serviço também.
+> ⚠️ **Mas com contrapartida obrigatória, e ela não é opcional:**
+>
+> - a **agenda do dia é a primeira tela** do painel, não um menu;
+> - agendamento criado **nas últimas horas vem destacado como novo**.
+>
+> Isso resolve o problema real — *"não vi que entrou"* — sem abrir o canal.
+ 
+### 9.2 Mensagem `utility` dentro de janela de atendimento aberta é gratuita
+ 
+Quando o cliente **responde** a M2, abre uma janela de 24h. **A régua que pede resposta
+cedo é também a mais barata.**
+ 
+### 9.3 Ordem de grandeza
+ 
+~R$ 0,15–0,25 por agendamento. Números atualizados em `custos.md` §3.
+ 
+### 9.4 Sem BSP no MVP
+ 
+**Cloud API da Meta diretamente.** ⚠️ Tarifas mudam (G7, G15).
+ 
+---
+ 
+## 10. Templates ✅ *aprovados em 25/08 · completados em 07/09/2026*
+ 
+> **Regras gerais:** prazo sempre com **data e hora explícitas**, e botão de saída em toda
+> mensagem.
+ 
+### M1 — comprovante · `utility` · janela: não se aplica
+ 
+> ✅ Agendamento confirmado!
+> **Thor** — banho e tosa da raça
+> Sábado, 30/08, entre 14h00 e 14h10
+> Amanda · Pet Shop Bicho Feliz
+> Total pago: R$ 290,00
+> Cancelamento sem custo até **sábado, 10h00**.
+> `[ Preciso desmarcar ]`
+ 
+*Com taxi dog, acrescentar:*
+> 🚐 Busca entre 13h30 e 13h40 · Previsão de retorno: por volta das **16h30**
+ 
+### M2 — confirmação 24h · `utility` · respeita janela
+ 
+> Oi, Tata! O **Thor** tem horário amanhã, sábado, entre 14h00 e 14h10, com a Amanda.
+> Está confirmado?
+> `[ Confirmar ]` `[ Preciso desmarcar ]`
+ 
+### M3 — lembrete da manhã · `utility` · respeita janela
+ 
+> Bom dia! Hoje é o dia do **Thor** — entre 14h00 e 14h10, com a Amanda.
+> Cancelamento sem custo até **10h00**.
+> `[ Preciso desmarcar ]`
+ 
+### M4a — lembrete logístico (confirmou) · `utility` · respeita janela
+ 
+> Faltam 4h para o **Thor**! Chegada entre 14h00 e 14h10, no Pet Shop Bicho Feliz.
+> `[ Preciso desmarcar ]`
+ 
+### M4b — confirmação 4h (não respondeu) · `utility` · respeita janela
+ 
+> Tata, ainda não recebemos sua confirmação do **Thor**, hoje entre 14h00 e 14h10.
+> Você vem?
+> `[ Confirmar ]` `[ Preciso desmarcar ]`
+> Depois das **10h00**, o cancelamento tem retenção de 25%.
+ 
+### Taxi dog — motorista a caminho · `utility` · **não** respeita janela
+ 
+> 🚐 O **Carlos** está a caminho e chega em cerca de **10 minutos** para buscar o **Thor**.
+> Veículo: Fiat Fiorino branca · **ABC-1D23**
+> Pode descer! Ele aguarda até **10 minutos** no local.
+ 
+*Variação para a entrega: "…para entregar o **Thor**."*
+ 
+### Móvel — sua vez · `utility` · **não** respeita janela
+ 
+> 🚐 É a vez do **Thor**! A van está no local e pode recebê-lo agora.
+> Aguardamos até **10 minutos**.
+ 
+### 🆕 Móvel — a fila atrasou · `utility` · **não** respeita janela
+ 
+> 🚐 A fila atrasou um pouco. O **Thor** deve ser atendido por volta das **15h20**, em vez
+> de 14h50. Avisamos de novo se mudar.
+ 
+*Disparo: §6.3 — a partir de 20 min de deslize, e a cada +30 min.*
+ 
+### Atraso acima de 1h30 · `utility` · **não** respeita janela
+ 
+> Tata, o atendimento do **Thor** está atrasado e deve começar por volta das **15h40**.
+> Você consegue aguardar?
+> `[ Consigo aguardar ]` `[ Não consigo ]`
+ 
+### Fornecedor cancelou · `utility` · **não** respeita janela
+ 
+> Precisamos remarcar o **Thor** de sábado, 30/08 — o Pet Shop Bicho Feliz teve um
+> imprevisto.
+> Escolha outro horário ou receba o estorno integral.
+> `[ Ver horários ]` `[ Quero o estorno ]`
+ 
+### 🆕 Serviço concluído · `utility` · respeita janela
+ 
+> ✅ O **Thor** está pronto! Atendimento concluído no Pet Shop Bicho Feliz.
+> Como foi?
+> `[ Avaliar ]`
+ 
+*Com taxi dog, trocar por: "…e já está a caminho de casa."*
+ 
+### 🆕 Não comparecimento declarado · `utility` · respeita janela
+ 
+> O Pet Shop Bicho Feliz registrou que o **Thor** não compareceu sábado, 30/08, entre
+> 14h00 e 14h10.
+> Do total de **R$ 290,00**, foi retido **50% — R$ 145,00**.
+> Os outros **R$ 145,00** voltam para você.
+> Não foi isso que aconteceu?
+> `[ Contestar ]` — até **domingo, 31/08, 14h00**.
+ 
+> ⚠️ **O total vem primeiro de propósito.** Com retenção de 50%, os dois valores são
+> iguais — sem a referência do total, a mensagem parece erro de cálculo.
+> `architecture.md` §4.20.
+ 
+### 🆕 Peso corrigido pelo pet shop · `utility` · respeita janela
+ 
+> O Pet Shop Bicho Feliz pesou o **Thor**: **12 kg** (o cadastro dizia 8 kg).
+> Atualizamos o perfil — o preço dos próximos banhos já sai certo, em qualquer pet shop.
+ 
+> É a transparência que serve de dissuasão (`catalogo-servicos.md` §4.5), e por isso a
+> mensagem é informativa, nunca acusatória.
+ 
+---
+ 
+## 11. Pendências desta especificação
+ 
+| # | Pendência | Situação |
+|---|---|---|
+| ~~N1~~ | Janela de silêncio | ✅ **07:00–21:00** *(25/08)* |
+| ~~N2~~ | Tolerância de espera do motorista / da fila | ✅ **10 minutos** *(25/08)* |
+| ~~N3~~ | Fornecedor recebe WhatsApp fora do expediente? | ✅ **Não** — com contrapartida no painel (§9.1) *(07/09)* |
+| ~~N4~~ | Textos dos templates | ✅ **Completos** — §10 *(07/09)* |
+| ~~N5~~ | Deslize de fila abaixo de 1h30 | ✅ **≥ 20 min, e a cada +30** (§6.3) *(07/09)* |
+| ~~N6~~ | Modelagem de `ViagemTaxiDog` e `ParadaMovel` | ✅ `architecture.md` **3.5.4** e **3.5.5** |
+| ~~N7~~ | Onde a reconfirmação de peso de filhote encaixa | ✅ **Não é mensagem, é tela** (§2.4) *(07/09)* |
+| ~~N8~~ | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) *(07/09)* |
+ 
+**Nenhuma pendência aberta neste documento.**
+ 
+---
+ 
+## 12. Fora do escopo desta especificação
+ 
+- **Otimizador de rota e composição automática de viagem** (§5.4) — step 2, sobre dado
+  real (§5.11).
+- **Gatilho por aproximação (GPS)** — §7, exige app nativo.
+- **Taxa por atraso do cliente** — step 2 (`cancelamentos.md` §7.4).
+- **Reconfirmação de peso de filhote** — step 2, e é tela, não mensagem (§2.4).

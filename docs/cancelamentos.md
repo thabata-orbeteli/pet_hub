@@ -1,0 +1,491 @@
+# Pet Hub — Cancelamentos, ausência, atraso, repasse e confiabilidade
+ 
+> Regras de negócio para cancelamento **pelos dois lados**, ausência sem aviso,
+> atraso do fornecedor, retenção de valores e repasse. Complementa
+> `docs/notificacoes.md` (régua de mensagens) e `docs/multiplos-pets.md`
+> (agrupamento por reserva). Alimenta os pontos 2 e 4 da agenda de decisões em
+> `docs/architecture.md`.
+>
+> **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas)
+> **Origem:** conhecimento de campo (Thábata) + desenho de regras
+ 
+> ⚠️ **Vocabulário:** o mercado chama de *no-show*; neste projeto o termo é
+> **não comparecimento**, e o estado no sistema é **`NAO_COMPARECEU`**.
+ 
+---
+ 
+## 1. A assimetria fundamental
+ 
+Cliente e fornecedor não podem ser tratados com o mesmo instrumento:
+ 
+| | Cliente | Fornecedor |
+|---|---|---|
+| A plataforma tem dinheiro dele em mãos? | **Sim** — pagamento antecipado | **Não** — recebe por repasse |
+| Relação | pontual, substituível | recorrente, **escassa no início** |
+| Alavanca real | retenção do valor pago | **distribuição** (posição na busca, acesso a demanda) |
+ 
+**Multa em dinheiro é o instrumento do lado do cliente; distribuição é o instrumento
+do lado do fornecedor.** Descontar multa do repasse de um pet shop pequeno e informal
+tem custo de relação altíssimo para um valor irrisório. Marketplaces maduros (iFood,
+Uber) não multam o lado da oferta por cancelamento — degradam posicionamento e, no
+limite, desativam.
+ 
+### 1.1 ⚠️ Punição pressupõe liquidez de oferta
+ 
+Com ~50 estabelecimentos, suspender um fornecedor pode significar **zero cobertura**
+naquela região — e aí **a punição recai sobre o cliente**. Por isso o sequenciamento
+de §8 separa *medir* de *punir*.
+ 
+---
+ 
+## 2. Regra transversal: **remarcar antes de estornar** ⚠️ *decidido*
+ 
+> Vale para **qualquer** cancelamento, de qualquer origem.
+ 
+Estorno é o último recurso, não o primeiro. Em todo cancelamento, a tela apresenta,
+nesta ordem:
+ 
+1. **Outros horários do mesmo fornecedor** — próximos livres, remarcação em um clique.
+2. **Outros pet shops na região** — ver §2.2.
+3. **Cancelar e receber o estorno.**
+Motivo de negócio: um estorno é uma transação perdida para os dois lados, e custa taxa
+de gateway duas vezes (na cobrança e no estorno). Uma remarcação preserva a receita,
+preserva a relação, e resolve melhor o problema do tutor — que quase nunca é *"não
+quero mais"*, e sim *"não consigo neste horário"*.
+ 
+### 2.1 ⚠️ Sugerir, não obstruir
+ 
+**A opção de cancelar fica na mesma tela, a um toque, apenas visualmente secundária.**
+Nunca escondida atrás de etapas.
+ 
+Isto não é escrúpulo: se cancelar custa quatro toques e remarcar custa um, parte das
+pessoas desiste e simplesmente **não aparece** — convertendo um cancelamento gratuito
+e recuperável em uma ausência. Dificultar o cancelamento produz exatamente o problema
+que todo este documento existe para reduzir.
+ 
+### 2.2 "Outros pet shops na região" no MVP = busca pré-filtrada, não transferência
+ 
+Transferir uma reserva para outro fornecedor exige equivalência de catálogo,
+tratamento de diferença de preço (**e decidir quem paga a diferença**), estorno e nova
+cobrança. É pesado, e depende da densidade de oferta discutida em §1.1.
+ 
+**Implementação de MVP:** um link que abre a busca **já filtrada** por região e pelas
+mesmas categorias de serviço do agendamento cancelado. O cliente agenda normalmente,
+e o estorno do original acontece em paralelo.
+ 
+### 2.3 Remarcação preserva o pagamento
+ 
+Remarcar **não estorna e recobra** — mantém a mesma transação, só troca o horário.
+Economiza duas taxas de gateway e evita o risco de o cliente ficar sem o dinheiro no
+intervalo.
+ 
+Tecnicamente: **o mesmo `Agendamento` muda de `inicio`/`fim`/recurso**, com um evento
+`REAGENDADO` no log. O **snapshot de preço não é recalculado** — é o mesmo serviço já
+comprado, só que noutro horário (`architecture.md` §4.7).
+ 
+**Restrição de MVP:** só é remarcação se o valor do serviço não mudar (mesmos itens,
+mesmo fornecedor; só a data/hora muda). Qualquer mudança de preço vira cancelamento +
+novo agendamento pelo fluxo normal.
+ 
+### 2.4 ⚠️ Remarcação tardia: no MVP o limite substitui a multa — *revisto em 26/08/2026*
+ 
+**O princípio não mudou:** cancelamento e remarcação são o mesmo evento do ponto de
+vista do fornecedor — **o slot foi perdido igual**.
+ 
+| Estágio | Remarcação com menos de 4h | Instrumento |
+|---|---|---|
+| **1 — MVP** | **livre**, sem retenção | **limite de quantidade** |
+| **2** | **retém 25%**, cobrado à parte (§2.5) | dinheiro |
+ 
+**Os dois limites do MVP** — *fechados em 24/08/2026, configuráveis*:
+ 
+- **Máximo de 2 remarcações tardias por reserva.**
+- **Horizonte de remarcação: 30 dias** a partir da data original.
+**Por que o limite basta no MVP.** O que a multa impediria é a arbitragem: cancelar às
+13h um banho das 15h custa 25%, remarcar custa zero, e a tutora repete indefinidamente.
+**O teto de 2 fecha o "indefinidamente"** — depois disso ela cancela e paga os 25% do
+mesmo jeito.
+ 
+> ⚠️ **O custo de adiar:** no pior caso o fornecedor perde **3 horários** sem
+> compensação. **É medição de piloto, não suposição** — **C12**.
+ 
+### 2.5 A multa de remarcação tardia — *step 2*
+ 
+> **Adiado em 26/08/2026.** Exige **cobrança avulsa** que o MVP não tem (`architecture.md`
+> §4.16), e o limite do §2.4 cobre o caso enquanto isso.
+ 
+**Por que ela não pode ser simplesmente retida da reserva:**
+ 
+```
+Maria pagou                     R$ 290,00
+remarca às 13h → retém 25%      R$  72,50   → fornecedor
+sobra em custódia               R$ 217,50
+o banho de amanhã custa         R$ 290,00
+                                ──────────
+falta                           R$  72,50
+```
+ 
+**Desenho para o step 2:**
+ 
+```
+1. cliente escolhe o novo horário
+2. a tela mostra a multa (25% do valor DESTE agendamento, §3.5)
+3. cliente paga por Pix ou cartão — cobrança separada, a reserva original não é tocada
+4. pagamento confirmado → o Agendamento move para o novo horário (§2.3)
+5. não pagou ou desistiu → o agendamento fica onde está
+```
+ 
+Três propriedades que a tornam barata quando chegar a hora: **não entra em custódia**;
+**vai 100% ao fornecedor**; **a reserva original fica intacta**.
+ 
+> **Nota de sequenciamento:** é a **cobrança avulsa mais simples do produto**. Quando
+> entrar, é o alicerce do *ajuste de valor durante o atendimento* (`architecture.md` §8.6)
+> e da *taxa por atraso do cliente* (§8.4). **Os três entram no mesmo step.**
+ 
+---
+ 
+## 3. Escada de retenção — cliente
+ 
+| Situação | Retenção | Destino do valor retido | Quem paga a taxa do gateway |
+|---|---|---|---|
+| Remarca **ou** cancela com **mais de 4h** | 0% | — | **plataforma** |
+| **Remarca** com **menos de 4h** | **0%** — consome 1 das 2 (§2.4) | — | ninguém — nada se move |
+| **Cancela** com **menos de 4h** | **25%** | 100% ao fornecedor | **fornecedor** |
+| **Não compareceu**, sem avisar | **50%** | 100% ao fornecedor | **fornecedor** |
+ 
+Valores **configuráveis**, nunca hardcoded.
+ 
+**A escada continua monótona** — remarcar (0% + consome limite) < cancelar (25%) <
+sumir (50%). É o que ensina o caminho certo.
+ 
+### 3.0 ⚠️ A taxa do gateway sai de quem retém — *fechado em 07/09/2026*
+ 
+O fornecedor absorve a taxa do meio de pagamento (`architecture.md` §14.1). Mas a regra
+literal quebra num caso: **cancelamento com mais de 4h**, retenção 0%. A taxa já foi paga
+e não volta — se o fornecedor absorvesse, ele ficaria **negativo num atendimento que nunca
+existiu**.
+ 
+> **A regra: a taxa sai de quem fica com dinheiro da reserva. Se ninguém retém, a
+> plataforma absorve.**
+ 
+**O fornecedor nunca fica negativo** — no pior caso recebe zero. E isto **fecha o C5 pelo
+mesmo princípio**, em vez de ser exceção solta.
+ 
+### 3.1 A plataforma abre mão da comissão sobre valor retido — *fechado em 24/08/2026*
+ 
+**O valor retido vai integralmente para o fornecedor** (menos a taxa do gateway, §3.0).
+ 
+Não é generosidade — é alinhamento de incentivo. Se a plataforma ganha comissão sobre
+ausência, ela passa a ter ganho financeiro quando o sistema falha.
+ 
+Efeito colateral: vira argumento de venda forte para o lado da oferta.
+ 
+### 3.2 Referência de mercado
+ 
+O padrão do setor de grooming e de salões é **50% para cancelamento tardio e 100% para
+ausência**, com janelas de 24h a 48h.
+ 
+**Por que ficamos abaixo do padrão:** esses casos são o *estabelecimento cobrando do
+cliente dele*, numa relação de anos. Marketplace administra duas reputações, não uma.
+ 
+### 3.3 Percentual, não valor fixo
+ 
+A perda do fornecedor escala com a **duração do slot**.
+ 
+### 3.4 Restrição de conta por reincidência — *fechado em 25/08/2026*
+ 
+**Após 3 ocorrências em 90 dias**, a conta perde a capacidade de agendar até
+**liberação manual pelo admin**. O contador **zera na liberação**.
+ 
+**Dois gatilhos alimentam o contador:** **não comparecimento** (§4) e **reversão de peso**
+(`catalogo-servicos.md` §4.5).
+ 
+⚠️ **A reversão conta, a divergência não.**
+ 
+> ⬜ **C13, após o piloto:** remarcação tardia repetida deveria alimentar este contador?
+> Hoje não alimenta — o limite do §2.4 é por reserva, não por conta.
+ 
+### 3.5 Cancelamento parcial
+ 
+Com múltiplos pets, a retenção incide sobre o valor do **pet cancelado**, não sobre a
+reserva inteira. ⚠️ **A taxa do gateway não se divide por pet** — `multiplos-pets.md` §3.5.
+ 
+### 3.6 ✅ C6 — a retenção **não** é devolvida se o slot for reocupado — *fechado em 07/09/2026*
+ 
+**O cenário:** Maria cancela às 13h um banho das 15h, retenção de 25%. O pet shop então
+encaixa outro cliente às 15h e recebe duas vezes pelo mesmo horário. A Maria deveria
+receber os R$ 72,50 de volta?
+ 
+**Não. Três motivos, e o terceiro é o que decide:**
+ 
+1. **O sistema não consegue saber.** O encaixe quase sempre entra pelo balcão, fora da
+   plataforma.
+2. **Se dependesse de autodeclaração do fornecedor**, ele teria incentivo direto para não
+   declarar. Regra contra o próprio bolso de quem declara não funciona.
+3. **A retenção não é indenização — é sinal de preço.** Ela existe para ensinar *"avise
+   cedo"*. Se depender do que aconteceu depois, vira loteria, e **punição imprevisível não
+   ensina nada**: a cliente não pode decidir cancelar contando com a sorte de aparecer um
+   encaixe.
+---
+ 
+## 4. Não comparecimento — mecânica
+ 
+### 4.1 ⚠️ Quando o cliente está atrasado e quando ele faltou — *fechado em 26/08/2026*
+ 
+```
+bloco da agenda:    15h00 ──────────── 15h30
+tolerância:                                 └── +15 min
+prazo do cliente:   até 15h45
+```
+ 
+**A tolerância é de 15 minutos**, configurável, e conta a partir do **fim do bloco**.
+ 
+> ⚠️ **O adiantamento do fornecedor não encurta o prazo do cliente.**
+ 
+| Situação | Contra o que se mede |
+|---|---|
+| Fornecedor **atrasa** | o **horário original**, nunca a última estimativa (§7.2) |
+| Fornecedor **adianta** | o prazo do cliente **não encurta** |
+ 
+Um princípio só: **a âncora é o que foi combinado, nunca o estado atual da operação** —
+`architecture.md` §4.17.
+ 
+**Consequência de interface:** o botão *"não compareceu"* **não existe no painel** antes
+de `fim do bloco + tolerância`.
+ 
+> ⚠️ **Não confundir com a tolerância de 10 minutos** do motorista e da fila do móvel
+> (`notificacoes.md` §8). Lá o recurso está **parado, esperando**.
+ 
+### 4.2 ⚠️ Quem declara é o fornecedor — e ele fica com o dinheiro
+ 
+Vetor de fraude clássico, agravado por §3.1. Exige:
+ 
+1. **Só pode declarar depois do prazo do cliente** (§4.1).
+2. **Prazo para declarar** — até o fim do dia do atendimento.
+3. **Registro com timestamp e ator.**
+4. **O cliente é notificado**, com o valor retido explicitado (`notificacoes.md` §10).
+5. **Caminho de contestação** — botão na notificação, resolvido pelo admin no MVP.
+6. **Taxa de ausência declarada por fornecedor é métrica de vigilância do admin.**
+### 4.3 Dependência com o repasse
+ 
+O repasse do valor retido só ocorre **depois de fechada a janela de contestação** — §6.3.
+ 
+---
+ 
+## 5. Cancelamento pelo fornecedor
+ 
+### 5.1 Ele não quer cancelar um horário — quer fechar o dia
+ 
+**Requisito de MVP frequentemente esquecido.** "Passou mal" derruba 8 horários. Se o
+painel só permitir cancelamento individual, o comportamento real será cancelar dois e
+não aparecer nos outros seis.
+ 
+O painel precisa de **fechar agenda** (dia ou período), operando em lote.
+ 
+> ⚠️ **Isto só vale quando há reserva dentro.** Fechar um horário **livre** é gestão de
+> agenda comum — `architecture.md` §3.5.3 — e a invariante é que **a primeira nunca pode
+> apagar um horário reservado**.
+ 
+### 5.2 ✅ C7 — motivo obrigatório, lista fechada — *fechado em 07/09/2026*
+ 
+```
+SAUDE
+PROBLEMA_NO_VEICULO
+PROBLEMA_NO_ESTABELECIMENTO
+FALTA_DE_PROFISSIONAL
+OUTRO                        ← exige texto, obrigatório
+```
+ 
+Lista fechada, não texto livre — é o que distingue imprevisto legítimo de descaso ao
+avaliar confiabilidade (§8). `OUTRO` com texto obrigatório existe para a lista não
+engessar a operação real; **se `OUTRO` virar maioria, a lista está errada** e é sinal para
+revisá-la com dado do piloto.
+ 
+### 5.3 Consequências imediatas — MVP
+ 
+| # | Ação |
+|---|---|
+| 1 | **Notificação imediata ao tutor** — WhatsApp, classificação `OPERACIONAL` |
+| 2 | **Oferta de remarcação** conforme §2. **Não consome o limite do §2.4**: a origem é o fornecedor |
+| 3 | **Estorno integral e automático** se nada servir — sem o cliente precisar pedir |
+| 4 | **Registro** — autor, motivo, antecedência, timestamp |
+ 
+✅ **C5 fechada:** a taxa do gateway **é absorvida pela plataforma**, porque ninguém retém
+valor — regra geral em §3.0.
+ 
+### 5.4 Sem multa em dinheiro para o fornecedor
+ 
+Por §1. A consequência dele é reputacional e de distribuição (§8), não financeira.
+ 
+---
+ 
+## 6. Repasse ao fornecedor ✅ *fechado*
+ 
+### 6.1 Regra base — *fechada em 24/08/2026*
+ 
+**O repasse só é feito após a conclusão do atendimento.** Antes disso o valor fica
+retido na **subconta do fornecedor dentro do gateway**, nunca na conta da plataforma
+(`architecture.md` §9.3).
+ 
+### 6.2 Ciclo: semanal, na segunda — *fechado em 25/08/2026*
+ 
+**Fechamento semanal fixo, toda segunda**, levando os atendimentos cuja **janela de
+contestação já fechou** (§6.3). Espera efetiva de 4 a 10 dias.
+ 
+Para um negócio pequeno, **previsibilidade vale mais que velocidade** — e semanal já é
+vantagem competitiva real contra os 30 dias da maquininha.
+ 
+### 6.3 Janela de contestação: 24 horas úteis — *fechado em 25/08/2026*
+ 
+**24 horas úteis** — segunda a sexta, sem feriados nacionais. Quem resolve é o **admin
+do Pet Hub**.
+ 
+O ciclo de repasse é necessariamente **≥ a janela**.
+ 
+### 6.4 Insight de negócio — velocidade de repasse é alavanca, e é receita futura
+ 
+Reduzir o prazo é dos instrumentos mais eficazes para ganhar fornecedor, porque capital de
+giro é a dor real do pet shop informal. Mais adiante vira **antecipação de recebíveis**.
+ 
+---
+ 
+## 7. Atraso do fornecedor — direito de recusa do cliente ⚠️ *decidido*
+ 
+### 7.1 A regra
+ 
+Quando o início do atendimento ultrapassa **1h30 do horário original**, o cliente
+passa a ser **consultado, não apenas informado**:
+ 
+> *"O atendimento do Thor está atrasado e deve começar por volta das 15h40. Você
+> consegue aguardar?"*
+> **[ Consigo aguardar ]  [ Não consigo ]**
+ 
+Se recusar, aplica-se §2. Valor de 1h30 configurável.
+ 
+### 7.2 Medir contra o horário **original**, nunca contra a última estimativa
+ 
+Se o limiar for medido contra a estimativa mais recente, uma sequência de deslizes de
+20 minutos nunca cruza 1h30 — e o cliente espera três horas sem jamais ser consultado.
+É o problema do sapo na panela. **O horário original é a única âncora que não se move.**
+ 
+### 7.3 Recusar não é cancelar — não há retenção
+ 
+`ator = CLIENTE` · `origem = FORNECEDOR`. Estorno integral, e a taxa do gateway é da
+plataforma (§3.0).
+ 
+Se isso for tratado como cancelamento do cliente, a plataforma cobra multa de quem foi
+prejudicado — o erro de percepção mais caro que este produto pode cometer.
+ 
+### 7.4 A cascata — e quem a absorve
+ 
+O atraso quase nunca nasce no fornecedor: o cliente 1 chega 40 minutos atrasado, a fila
+desliza, e quem desiste é o cliente 4. **O cliente 4 não pode pagar pelo atraso do
+cliente 1.** Quem absorve é o fornecedor.
+ 
+✅ **C9 fechada:** a **taxa por atraso do cliente** (`architecture.md` §8.4) fica no
+**step 2**, junto com a multa de remarcação e o ajuste de valor — os três dependem do mesmo
+mecanismo de cobrança avulsa (§2.5).
+ 
+### 7.5 Gatilho — não depende do motor de recálculo de fila
+ 
+Verificação periódica no motor de tempo: agendamento cujo horário original + 1h30 já passou
+e que segue em `AGENDADO` dispara a consulta.
+ 
+**Funciona mesmo quando o fornecedor não atualiza status** — exatamente o caso em que o
+cliente está mais desamparado.
+ 
+### 7.6 ✅ C8 — aviso prévio ao fornecedor: **sim, a 1h de atraso** — *fechado em 07/09/2026*
+ 
+Trinta minutos antes de a plataforma consultar o cliente, o painel avisa:
+ 
+> ⚠️ *"Você está 1h atrasado no atendimento do Thor. Avise o cliente, ou às 15h40 ele será
+> consultado sobre remarcar."*
+ 
+**Entra porque custa quase nada:** o canal já existe (é o painel, não WhatsApp — §9.1 de
+`notificacoes.md`), e dá ao fornecedor a chance de resolver antes de a plataforma intervir.
+ 
+É a escada de §8 aplicada em miniatura: **avisar antes de agir.**
+ 
+---
+ 
+## 8. Confiabilidade do fornecedor — escada de consequências
+ 
+> ⚠️ **Estágio** = degrau dentro desta funcionalidade. Não confundir com **step 2**.
+ 
+| Estágio | O que existe | Depende de |
+|---|---|---|
+| **1 — MVP** | Registro completo de cancelamentos e atrasos · métrica visível **para o próprio fornecedor** · painel de vigilância no admin · ação humana caso a caso | nada — só o registro |
+| **2** | Alerta automático ao cruzar limiar · exibição pública da taxa no perfil | **volume** (§8.1) |
+| **3** | Degradação de posicionamento na busca · suspensão temporária | **densidade de oferta** (§1.1) |
+ 
+### 8.1 ✅ C10 — amostra mínima: **10 avaliações**, e a quantidade sempre visível — *fechado em 07/09/2026*
+ 
+Com pouco volume, quem cancelou 1 de 3 agendamentos aparece com 33% — sem significado
+estatístico e injusto com quem teve um azar.
+ 
+**Amostra mínima: 10 atendimentos concluídos.** Abaixo disso o pet shop aparece como
+*"sem avaliações ainda"* e **não entra na ordenação por avaliação**.
+ 
+> ⚠️ **E a nota nunca aparece sozinha.** Sempre `★ 4,8 · 12 avaliações`, nunca `★ 4,8`.
+>
+> Com amostra pequena, uma nota ruim derruba a média e o fornecedor carrega isso por meses.
+> Exibir a quantidade deixa quem lê descontar a amostra sozinho — custa zero e é o que todo
+> marketplace faz. É §4.20 de `architecture.md`: **o número precisa dizer o que decide.**
+ 
+**Coletar agora, exibir depois** — §4.13.
+ 
+### 8.2 Nota de percepção
+ 
+O cliente é penalizado por cancelar em cima da hora. Se ele nunca vê sinal de que o
+fornecedor também responde por algo, a plataforma é lida como *"me cobra e protege o
+pet shop"*. **Informação já resolve**, a custo administrativo zero.
+ 
+---
+ 
+## 9. Consequência para o modelo de dados
+ 
+> ✅ **Fechado na sub-decisão 3.7** de `architecture.md`. O dinheiro está no **§14**.
+ 
+```
+Agendamento
+  status        AGUARDANDO_PAGAMENTO | AGENDADO | EM_ANDAMENTO
+                | CONCLUIDO | CANCELADO | NAO_COMPARECEU | EXPIRADO
+  confirmacao   AGUARDANDO | CONFIRMADO | NAO_RESPONDEU
+ 
+AgendamentoEvento          append-only
+  + motivo      enum, nulo exceto em cancelamento
+  + origem      CLIENTE | FORNECEDOR | PLATAFORMA | SISTEMA
+  + ator_tipo   CLIENTE | FORNECEDOR | ADMIN | SISTEMA
+```
+ 
+Cinco distinções que precisam existir no schema:
+ 
+1. **Não comparecimento não é cancelamento.** Estado terminal distinto.
+2. **Confirmação não é status.** É **termômetro, não portão**.
+3. **Cancelamento e remarcação carregam a antecedência calculada**, não só o timestamp.
+4. **Recusa por atraso é cancelamento com `origem = FORNECEDOR`** (§7.3). As métricas de
+   §8 são calculadas sobre **`origem`**, nunca sobre `ator`.
+5. **Retenção e repasse são níveis diferentes** — retenção incide sobre o *agendamento*
+   (§3.5), repasse fecha sobre a *reserva* e o ciclo (§6).
+---
+ 
+## 10. Pendências
+ 
+| # | Pendência | Situação |
+|---|---|---|
+| ~~C1~~ | Escada de retenção | ✅ **0% / 25% / 50%** *(24/08)* |
+| ~~C2~~ | N ocorrências para restrição de conta | ✅ **3 em 90 dias** (§3.4) *(25/08)* |
+| ~~C3~~ | Janela de contestação | ✅ **24 horas úteis** (§6.3) *(25/08)* |
+| ~~C4~~ | Ciclo de repasse | ✅ **Semanal, na segunda** (§6.2) *(25/08)* |
+| ~~C5~~ | Taxa do gateway no estorno por cancelamento do fornecedor | ✅ **Plataforma** — regra geral em §3.0 *(07/09)* |
+| ~~C6~~ | Retenção devolvida se o slot for reocupado? | ✅ **Não** (§3.6) *(07/09)* |
+| ~~C7~~ | Lista de motivos de cancelamento do fornecedor | ✅ **Cinco, com `OUTRO` exigindo texto** (§5.2) *(07/09)* |
+| ~~C8~~ | Aviso prévio ao fornecedor antes de consultar o cliente | ✅ **Sim, a 1h de atraso** (§7.6) *(07/09)* |
+| ~~C9~~ | Antecipar a taxa por atraso do cliente | ✅ **Não — step 2**, com a multa e o ajuste (§7.4) *(07/09)* |
+| ~~C10~~ | Amostra mínima para exibir confiabilidade | ✅ **10 avaliações**, com a quantidade sempre visível (§8.1) *(07/09)* |
+| ~~C11~~ | Campos `motivo` / `origem` e custódia | ✅ Fechado em `architecture.md` **3.7** *(26/08)* |
+| **C12** | **Medir no piloto a frequência de remarcação tardia** — decide se a multa do §2.5 sobe na fila | ⬜ **após o piloto** |
+| **C13** | Remarcação tardia repetida deve alimentar o contador de §3.4? | ⬜ **após o piloto** |
+ 
+> **As duas que restam são medição, não decisão.** Fechá-las agora seria chute — é o
+> desenho de `architecture.md` §4.13 funcionando.

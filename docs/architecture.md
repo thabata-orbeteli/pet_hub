@@ -1,0 +1,1920 @@
+# Pet Hub — Arquitetura Técnica
+ 
+> Documento de **decisões técnicas**. O contexto de negócio e produto está em `CLAUDE.md`.
+> Deve ser lido por qualquer sessão do Claude Code antes de escrever código.
+ 
+## Como este documento funciona
+ 
+- Só entra aqui o que foi **efetivamente decidido**, com data.
+- Recomendação não fechada fica em **Insights** ou na **Agenda de decisões**.
+- Funcionalidade adiada vai para o **Roadmap (step 2)** — adiar não é descartar.
+- Coisa que precisa acontecer num momento futuro vai para **Pendências com gatilho**.
+### Vocabulário do projeto
+ 
+| Termo | Significa |
+|---|---|
+| **MVP** | o **escopo** do piloto |
+| **Step 2** | a próxima versão do produto, depois do MVP |
+| **Estágio** | degrau **dentro de uma funcionalidade só** — ex.: medir → alertar → punir |
+| **Etapa** | degrau na **ordem de construção** — E0 a E7, abaixo |
+| **Onda** | o recorte do que vai ao ar em cada piloto — **onda 1** e **onda 2** |
+ 
+**As etapas de construção, em uma linha:**
+ 
+```
+E0 fundação e deploy   ·  E1 cadastros e catálogo  ·  E2 agenda e concorrência
+E3 busca e reserva     ·  E4 vagas, fila e custos  ·  E5 dinheiro
+E6 notificações        ·  E7 endurecimento e LGPD
+```
+ 
+> ⚠️ **Onda não é step.** Onda 1 e onda 2 são o **mesmo MVP**, em duas partidas: a onda 1 é
+> o fornecedor **móvel** (piloto fechado); a onda 2 acrescenta **taxi dog, fornecedor fixo,
+> distância e ordenação**.
+>
+> ⚠️ "Fase" **não é usado**. **"No-show" também não** — é *não comparecimento*.
+ 
+**Regras de negócio** têm documento próprio e são a fonte da verdade delas:
+ 
+| Documento | Cobre |
+|---|---|
+| `docs/catalogo-servicos.md` | serviços, portes, pelagens, condições do pet, modo de cobrança |
+| `docs/notificacoes.md` | régua de mensagens, janela de silêncio, taxi dog, fila do móvel, **textos** |
+| `docs/cancelamentos.md` | cancelamento dos dois lados, ausência, atraso, retenção, repasse |
+| `docs/multiplos-pets.md` | reserva com mais de um pet |
+| `docs/custos.md` | custo da **plataforma** — infra, gateway, WhatsApp, legal e tributário |
+ 
+> ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
+> quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
+ 
+**Última atualização:** 07/09/2026 — **pontos 4, 6 e 8 fechados.**
+ 
+---
+ 
+## 1. Princípio norteador
+ 
+> Definido em `CLAUDE.md`. Fonte única.
+ 
+Regra derivada: **adiar a funcionalidade, nunca adiar o espaço no modelo de dados que ela
+vai ocupar.**
+ 
+### 1.1 Decisões reversíveis vs. irreversíveis
+ 
+- **Cara de reverter** — modelagem de dados, modelo financeiro, invariantes no schema.
+- **Barata de reverter** — provedor de banco, hospedagem, biblioteca.
+> ⚠️ **Isso é um orçamento de atenção, não só uma classificação.** Decisão cara merece dias
+> de conversa (foi o que a modelagem e o financeiro receberam). Decisão barata merece uma
+> recomendação defensável e um gatilho para revisar — foi assim que o ponto 7 fechou.
+ 
+---
+ 
+## 2. Ponto 1 — Stack ✅ *fechado em 24/08/2026*
+ 
+**Django 5 + HTMX + Tailwind · PostgreSQL 16+ · Django ORM e migrations · Postgres local
+em Docker no desenvolvimento · lógica de negócio em camada de serviços.**
+ 
+### 2.1 Linguagem e framework
+ 
+O sistema é ~80% CRUD e fluxo transacional. Django entrega pronto auth multi-perfil,
+migrations, transações e o **Django Admin**. Desenvolvimento solo em horário residual:
+otimiza para *tempo até entender um bug*.
+ 
+**Descartados:** Next.js + TypeScript; FastAPI + React separado.
+ 
+### 2.2 Banco de dados
+ 
+**PostgreSQL 16+.** A escolha real era contra MySQL, e não é preferência:
+ 
+| Recurso | Postgres | MySQL 8 | Por que importa |
+|---|---|---|---|
+| Range types + **exclusion constraint** | Sim | **Não existe** | Solução de duplo agendamento (§10.2) |
+| Índice parcial | Sim | Não | A constraint só vale para agendamentos ativos |
+| DDL transacional | Sim | Não | Migration que falha faz rollback completo |
+| JSONB indexável | Sim | Mais fraco | Payload de webhook e de evento |
+ 
+**Restrição derivada:** o provedor precisa permitir `CREATE EXTENSION btree_gist`.
+✅ Verificado em todos os candidatos do §13.
+ 
+### 2.3 ORM e migrations
+ 
+**Django ORM + migrations.** Exceção legítima: o cálculo de disponibilidade, isolado num
+serviço.
+ 
+### 2.4 Banco de desenvolvimento
+ 
+**Postgres local via Docker Compose, mesma versão major da produção. Nunca SQLite.**
+ 
+---
+ 
+## 3. Ponto 2 — Modelagem de dados ✅ *fechado em 27/08 · ampliado até 07/09/2026*
+ 
+| | Sub-decisão | Status |
+|---|---|---|
+| 3.1 | Identidade e papéis | ✅ 24/08 · revisto 29/08 |
+| 3.2 | Fornecedor, profissional e vínculo | ✅ 24/08 · revisto 27 e 29/08 |
+| 3.3 | Pet, peso, porte, pelagem e condições | ✅ 25/08 · **07/09** (idade→`IDOSO`) |
+| 3.4 | Catálogo, matriz de preço e duração | ✅ 25/08 |
+| 3.5 | Disponibilidade e deslocamento | ✅ 25/08 · revisto 29, 30 e 31/08 |
+| 3.6 | `Reserva`, `Agendamento` e itens (snapshot) | ✅ 26/08 · revisto 27, 29 e 30/08 |
+| 3.7 | Estados, histórico e **origem** | ✅ 26/08 |
+| 3.8 | Endereço e região | ✅ 27/08 · revisto 31/08 |
+| 3.9 | Empresa, unidades, vans e custos do fornecedor | ✅ 29/08 · confirmado 30/08 |
+ 
+### 3.1 Identidade e papéis — *fechado em 24/08 · revisto em 29/08/2026*
+ 
+```
+User (auth do Django)
+ ├── PerfilCliente     dados de quem contrata
+ └── Membro            empresa_id
+                       fornecedor_id   ← NULO = acesso a todas as unidades
+                       papel           DONO | OPERADOR
+```
+ 
+**Uma tabela `User` única.** `DONO` tem acesso total; `OPERADOR` opera agenda e
+atendimento e **não vê dados financeiros** — o recorte exato está em §16.2.
+ 
+> ⚠️ **`MembroFornecedor` virou `Membro`, e passou a pendurar na `Empresa`** *(29/08)*.
+> `fornecedor_id` nulo significa **"vale para todas as unidades"**. Ver 3.9.
+>
+> Uma pessoa com **dois CNPJs** tem **duas linhas de `Membro`**, uma por empresa.
+ 
+### 3.2 Fornecedor, profissional e vínculo — *fechado em 24/08 · revisto em 27 e 29/08*
+ 
+```
+Fornecedor        a UNIDADE de atendimento
+                  empresa_id                     ← 3.9
+                  tipo   FIXO | MOVEL
+Profissional      fornecedor_id, nome, ativo,
+                  funcao       ATENDE | DIRIGE      ← EXCLUSIVO
+                  user_id      NULO no MVP (ver 8.3)
+```
+ 
+> ⚠️ **`funcao` é exclusiva — não existe "ambas"** *(corrigido em 27/08/2026)*. Quem dá
+> banho não dirige o taxi dog e vice-versa; é assim na operação real do setor.
+>
+> **Consequência boa:** as duas ocupações nunca se cruzam — então **cada constraint vive
+> numa tabela só** e não existe ocupação cruzada entre tabelas (§10.2).
+>
+> **Risco residual:** se alguém realmente fizer as duas coisas, o fornecedor cadastra
+> **duas pessoas com o mesmo nome** — e o sistema não vê o conflito. É a saída de
+> emergência, e é conhecida.
+ 
+**Quem executa ≠ quem registra:**
+ 
+- **`Agendamento.profissional`** = quem **executa**.
+- **`AgendamentoEvento.ator`** = quem **registrou** a mudança de status.
+### 3.3 Pet, peso, porte, pelagem e condições — *fechado em 25/08 · ampliado em 07/09*
+ 
+```
+Pet    uuid, cliente_id, nome, especie (CAO | GATO), raca_id,
+       peso_kg                 ← declarado pelo tutor
+       porte                   ← DERIVADO de (especie, peso_kg)
+       pelagem                 ← sugerida pela raça, corrigível
+       data_nascimento         ← data, nunca idade em número
+       castrado, acostumado_banho,
+       agressivo               ← flag → condição AGRESSIVO
+       necessidades_especiais  ← flag → condição NECESSIDADES_ESPECIAIS
+       problema_saude          ← texto livre (complementa a flag)
+       observacoes_permanentes
+```
+ 
+**Pede-se o peso, não o porte.** **A pelagem determina quais serviços existem.**
+**Preço = serviço × porte × pelagem.**
+ 
+**⚠️ A tabela de faixas peso→porte é dado versionado** (G8). **O porte é congelado em
+snapshot** (§4.7).
+ 
+#### 3.3.1 Condições do pet
+ 
+```
+CondicaoPet        slug (AGRESSIVO | IDOSO | NECESSIDADES_ESPECIAIS)
+PoliticaCondicao   fornecedor_id, condicao_id,
+                   atende             bool                          ← MVP
+                   acrescimo_minutos  int, default 0                ← MVP
+                   acrescimo_tipo     NENHUM | VALOR | PERCENTUAL   ← step 2
+                   acrescimo_valor                                  ← step 2
+```
+ 
+**Três estados, não dois** (§4.9). **Recorte MVP: o tempo entra, o dinheiro espera.**
+ 
+#### 3.3.2 ✅ G9 — as faixas de idade→`IDOSO` — *fechado em 07/09/2026, validado pela Thábata (médica-veterinária)*
+ 
+**A referência oficial contraria a pergunta, e vale registrar por quê:**
+ 
+| | Definição oficial |
+|---|---|
+| **Cão** | AAHA (*Canine Life Stage Guidelines*, 2019): sênior é **"os últimos 25% da expectativa de vida estimada"**. ⚠️ **Não existe idade fixa** — a diretriz diz explicitamente que a variação por porte e raça impede |
+| **Gato** | AAHA/AAFP (*Feline Life Stage* 2021 + *AAFP Senior Care* 2021): sênior é **acima de 10 anos**. Aqui existe número |
+ 
+Como não há tabela oficial por porte para cães, a tabela abaixo **deriva do critério dos
+25%** sobre as expectativas de vida usuais, e foi validada clinicamente:
+ 
+```
+IdadeIdosoPorPorte           ← tabela semente, versionada como as faixas de peso (G8)
+ 
+  CAO · PEQUENO    (< 10 kg)      10 anos
+  CAO · MEDIO      (10–25 kg)     10 anos
+  CAO · GRANDE     (25–45 kg)      8 anos
+  CAO · GIGANTE    (> 45 kg)       7 anos
+  GATO                            10 anos
+```
+ 
+> ⚠️ **`PEQUENO` e `MEDIO` coincidirem em 10 anos é intencional, não erro de digitação.**
+> Na prática a tabela tem três degraus, e quem for "corrigir" isso depois precisa saber que
+> foi validado assim.
+ 
+**Duas observações de desenho:**
+ 
+1. **O formato do modelo já estava certo.** Derivar `IDOSO` de `(porte, idade)` é
+   exatamente a aproximação operacional da regra dos 25% — e o porte já vem do peso.
+2. **Refinar por raça é step 2** (§8.14). Temos `raca_id` numa tabela fechada, e um Border
+   Collie de 8 anos não é sênior como um Labrador de 8. Mas no MVP a condição só serve para
+   **acrescentar minutos e permitir que o fornecedor recuse** — porte basta para isso.
+**A condição é derivada, nunca digitada.** O tutor informa a data de nascimento (§3.3); o
+sistema classifica. É §4.11 outra vez: onde o preço deriva de dado declarado, não se pede o
+resultado, pede-se o insumo.
+ 
+#### 3.3.3 Filhote não é condição — é deriva de peso
+ 
+**Muda de porte entre um banho e o outro.** Caso de **reconfirmação de peso** — step 2
+(8.8), e **é tela, não mensagem** (`notificacoes.md` §2.4).
+ 
+#### 3.3.4 Peso declarado — incentivo, correção e reincidência
+ 
+**O problema se autocorrige:** o pet shop pesa, o perfil é atualizado, e da próxima vez o
+preço sai certo **em qualquer pet shop**. O prejuízo é de um atendimento por pet.
+ 
+1. **O pet shop registra uma medição — não edita o perfil.**
+2. **Transparência como dissuasão** — o tutor é avisado (`notificacoes.md` §10).
+3. **Sem cobrança e sem bloqueio no MVP.**
+**⚠️ Reincidência conta a reversão, não a divergência** (`cancelamentos.md` §3.4).
+ 
+### 3.4 Catálogo, matriz de preço e duração — *fechado em 25/08/2026*
+ 
+#### 3.4.1 A matriz tem dois níveis, e o modo é da célula
+ 
+```
+ItemCatalogo      fornecedor_id, servico_id
+                  incluido_em      FK ao serviço âncora
+                  vigencia_inicio / vigencia_fim   ← nulos no MVP
+ 
+PrecoServico      item_catalogo_id, especie, porte, pelagem
+                  modo             COBRADO | INCLUSO | NAO_OFERECE
+                  preco_centavos   ← sempre preenchido, inclusive quando INCLUSO
+                  duracao_minutos
+                  UNIQUE(item_catalogo_id, especie, porte, pelagem)
+```
+ 
+**Modo, preço e duração são todos da célula.** **Estado inicial `NAO_OFERECE`.**
+ 
+#### 3.4.2 Espécie entra na chave
+ 
+```
+AplicabilidadeServico    servico_id, especie, pelagem, aplicavel   ← tabela semente
+```
+ 
+#### 3.4.3 Como a duração de um agendamento se compõe
+ 
+```
+duração do agendamento =
+      Σ duracao_minutos dos itens escolhidos      (célula da matriz)
+    + Σ acrescimo_minutos das condições do pet    (3.3.1)
+    + buffer_minutos do fornecedor
+    → arredondado para cima na grade de 30 min    (3.5.1)
+```
+ 
+**Quatro etapas alimentam um número só** — e é ele que decide o slot do fixo, o `fim` do
+agendamento e a capacidade da viagem de taxi dog.
+ 
+> ⚠️ **No fornecedor móvel esse número NÃO define a capacidade da vaga** — ver 3.5.5.3 e
+> §4.22.
+ 
+#### 3.4.4 Multiplicadores são tela, não dado
+ 
+**Não são persistidos.**
+ 
+#### 3.4.5 Decisões de escopo derivadas
+ 
+- **Escovação de dentes entra.** ⚠️ Rótulo cosmético, nunca "limpeza dental".
+- **Tosa sanitária sai**; **remoção de subpelo não existe como serviço à parte**.
+- **Registro técnico** entra, opcional por desenho.
+- **"Repetir o último atendimento"** entra. Copia escolhas, **nunca o preço** — mas
+  **traz o profissional** como preferência.
+### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026*
+ 
+#### 3.5.1 A grade é de 30 minutos
+ 
+Os inícios caem em `:00` ou `:30`; a duração é **arredondada para cima**. **Os minutos que
+sobram são o colchão** que absorve atraso. A grade existe **para não criar expectativa
+falsa, não para ser exata**.
+ 
+#### 3.5.2 Capacidade física não é modelada
+ 
+**O fornecedor abre a agenda manualmente e já sabe a própria capacidade.**
+ 
+#### 3.5.3 Como o fornecedor **fixo** declara a disponibilidade
+ 
+```
+RegraDisponibilidade   fornecedor_id,
+                       profissional_id   ← NULO = vale para todos · MVP sempre nulo
+                       dia_semana, hora_inicio, hora_fim
+ 
+Bloqueio               fornecedor_id, profissional_id (nullable),
+                       inicio, fim, motivo
+```
+ 
+> ⚠️ **No fornecedor móvel quem faz esse papel é a `ParadaMovel`** — 3.5.5.1.
+ 
+**⚠️ "Fechar agenda" são duas operações distintas:**
+ 
+| Operação | Quando | O que acontece |
+|---|---|---|
+| **Fechar horário livre** | não há reserva | simples, sem efeito colateral |
+| **Fechar o dia** | há reservas | `cancelamentos.md` §5.1 — motivo, notificação, remarcação, **estorno integral** |
+ 
+**A primeira nunca pode apagar um horário reservado** — invariante *"agenda livre, reserva
+travada"*.
+ 
+#### 3.5.4 Taxi dog: viagem, veículo e motorista
+ 
+```
+Veiculo           fornecedor_id, apelido, placa, capacidade_pets
+                  ← veículo de TRANSPORTE, só para fornecedor FIXO
+ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional com DIRIGE),
+                  data, sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
+ParadaTaxiDog     viagem_id, ordem, agendamento_id,
+                  janela_inicio, janela_fim, [posicao ← nulo no MVP]
+                  chegada_real, saida_real      ← 3.7.7
+ 
+Fornecedor        + deslocamento_medio_minutos
+                  + teto_tempo_fora_minutos      ← minutos absolutos (N8)
+```
+ 
+**O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
+atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
+ 
+⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — 8.18.
+ 
+##### 3.5.4.1 ⚠️ O sistema calcula, não compõe
+ 
+**Otimizador está fora do MVP.** Quem monta é o **fornecedor**; depois o sistema mostra a
+espera **por pet**. **Nenhuma composição é bloqueada.**
+ 
+##### 3.5.4.2 Teto de tempo fora de casa é **do fornecedor**, em **minutos absolutos**
+ 
+O sistema **alerta — não bloqueia**. ✅ **N8 fechada em 07/09:** minutos absolutos, não
+múltiplo da duração — `notificacoes.md` §5.6. Múltiplo muda de significado conforme o
+serviço; o dono pensa em *"não quero pet fora mais de 4 horas"* (§4.21).
+ 
+##### 3.5.4.3 O tutor vê a previsão de retorno
+ 
+> Busca entre 13h30 e 13h40 · Previsão de retorno: **por volta das 16h30**
+ 
+##### 3.5.4.4 Área de atendimento do taxi dog ≠ área de busca
+ 
+Fora das regiões declaradas (3.8.3), a opção não aparece no carrinho — **o pet shop
+continua aparecendo na busca**.
+ 
+##### 3.5.4.5 Deslocamento: um número, depois vários
+ 
+**Um tempo médio por fornecedor** no MVP; refinado **por região** com dado real (G12).
+ 
+#### 3.5.5 Fornecedor móvel: a vaga é a disponibilidade ✅ *fechado em 30/08/2026*
+ 
+```
+ParadaMovel   fornecedor_id
+              regiao_id                     ← ONDE (cidade no MVP, 3.8.2)
+              data
+              horario_inicio                ← o horário da vaga
+              vagas                         ← QUANTOS atendimentos simultâneos ali
+              origem_padrao_id              ← qual linha do roteiro semanal gerou
+```
+ 
+> ⚠️ **Não existe `van_id` na parada.** A van entra no `Agendamento` — 3.5.5.4.
+ 
+**✅ Modelo A — o roteiro é publicado antes.**
+ 
+O dono **já sabe** onde ficar em cada dia da semana — é conhecimento de anos, e é ele quem
+otimiza a rota. O sistema **publica a decisão dele** (§4.21).
+ 
+```
+o dono declara     "segunda, São Bernardo, 15h — 3 horários"
+o cliente vê       três horários de 15h em São Bernardo
+o sistema atribui  qual van atende cada pet
+```
+ 
+**Modelo B (demanda livre, rota depois) foi descartado** — resolveria um problema que o
+operador real não tem.
+ 
+##### 3.5.5.1 ⚠️ No móvel, a vaga **substitui** a `RegraDisponibilidade`
+ 
+| | Fixo | Móvel |
+|---|---|---|
+| Disponibilidade | `RegraDisponibilidade` por dia da semana | **`ParadaMovel`** |
+| Onde | endereço fixo | a `regiao_id` da vaga |
+| Capacidade | **derivada** da duração (3.4.3) | **declarada** — `vagas` (3.5.5.3) |
+| Recurso que o cliente não escolhe | profissional | **van** |
+ 
+**Não declarou vaga num dia? Não há agenda nesse dia.** Um mecanismo a menos.
+ 
+##### 3.5.5.2 ⚠️ Ele declara **vaga**, não van
+ 
+**A declaração é `região + horário + quantas vagas`.** Como a van atende **um pet por vez**
+(3.9.2), o sistema deduz: **3 vagas às 15h = 3 vans ali às 15h**.
+ 
+**É idêntico ao fornecedor fixo**, que abre "4 horários às 15h" sem nomear os banhistas.
+ 
+> ⚠️ **A versão de 29/08 (`ParadaMovel.van_id`) estava errada** e foi revertida — o operador
+> real não quer prender a van ao declarar.
+ 
+##### 3.5.5.3 ⚠️ A vaga é **declarada**, não derivada
+ 
+**No móvel existe deslocamento entre clientes, e o sistema não o enxerga.** Derivar
+prometeria 6 vagas onde cabem 3.
+ 
+```
+FIXO      capacidade DERIVADA    o sistema enxerga todo o tempo que ela consome
+MOVEL     capacidade DECLARADA   falta o deslocamento entre clientes
+```
+ 
+Regra geral em **§4.22**.
+ 
+##### 3.5.5.4 A van entra no agendamento, não na vaga
+ 
+```
+Agendamento.van_id   ← atribuída pelo sistema · NULO só em fornecedor FIXO
+```
+ 
+Três coisas dependem disso: **a trava de sobreposição** (§10.2), **o relatório de custo por
+van** (3.9.3) e **o remanejo**.
+ 
+> ⚠️ **O cliente nunca vê a van.**
+ 
+##### 3.5.5.5 Declaração em lote — sexta ocorrência de §4.14
+ 
+**Padrão semanal gera as instâncias** para o horizonte rolante. **O dado continua sendo a
+vaga concreta.** Editar uma semana não mexe nas outras.
+ 
+⚠️ **A geração precisa de alarme** — se parar, o horizonte encolhe em silêncio e o cliente
+vê *"sem horários"* em vez de erro. §4.23.1, caso 4.
+ 
+##### 3.5.5.6 ⚠️ O teto: vagas simultâneas ≤ vans ativas
+ 
+```
+para qualquer instante t:
+    Σ vagas das paradas ativas que cobrem t   ≤   nº de vans ativas do fornecedor
+```
+ 
+**Bloqueio na declaração**, não alerta: quem paga o erro é **o cliente que agendou e fica
+sem van**.
+ 
+⚠️ **Não é exclusion constraint** — é soma entre linhas. Vai na camada de serviço (§4.19).
+⚠️ **Requer `duracao_vaga_minutos`** no fornecedor móvel, e que ele **cadastre as vans**.
+ 
+##### 3.5.5.7 A granularidade da região é o controle de rota — **e no MVP é a cidade**
+ 
+Declarar **a cidade** aceita qualquer endereço dela; declarar **o bairro** aperta a rota.
+ 
+**✅ No piloto a vaga é por CIDADE.** A curadoria do MVP é só de cidade; bairro fica no
+modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
+ 
+##### 3.5.5.8 Móvel que cobre a região mas não tem vaga aberta
+ 
+**Aparece na busca, com a próxima data disponível** — *"vai até você · próxima vaga: terça,
+14h"*. É §4.18.
+ 
+| | `AtendimentoRegiao` | `ParadaMovel` |
+|---|---|---|
+| Responde | *"eu atendo essa região?"* | *"quando eu estou lá, e quantos cabem?"* |
+| Declarado | uma vez, no cadastro | toda semana, em lote |
+| Usado em | **busca** | **agenda** |
+ 
+#### 3.5.6 ⚠️ No MVP o cliente escolhe o **horário**, não o recurso
+ 
+```
+MVP:      pet  →  serviços  →  horário          (o sistema atribui o recurso)
+Step 2:   escolha e preferência de profissional (8.11)
+```
+ 
+- **`Agendamento.profissional` continua existindo** — muda **quem preenche**.
+- **O fornecedor pode remanejar no painel.**
+- **O multi-pet paralelo fica mais simples** (`multiplos-pets.md` §3.1).
+> ⚠️ **`Agendamento.van_id` é para o móvel o que `profissional` é para o fixo** — mesmo
+> papel, mesma trava, mesma tela de remanejo.
+ 
+#### 3.5.7 Antecedência mínima e máxima
+ 
+```
+mínima, sem taxi dog:  30 min
+mínima, com taxi dog:  30 min + deslocamento_medio do fornecedor
+máxima:                1 mês   (sem recorrência)
+```
+ 
+**⚠️ Amarrada ao gateway:** 1 mês + até 10 dias de repasse = **até ~40 dias de retenção**
+(G17). **E define o horizonte de geração das vagas** (3.5.5.5).
+ 
+### 3.6 `Reserva`, `Agendamento` e itens ✅ *fechado em 26/08 · revisto até 30/08*
+ 
+#### 3.6.1 O princípio: o catálogo é presente, o agendamento é passado
+ 
+**A reserva já paga não pode mudar junto com o catálogo.** Se a tela recalcular o histórico
+na tabela vigente, o comprovante mente — e é ele que vira prova numa contestação.
+ 
+**Passado não se recalcula.** É §4.7.
+ 
+#### 3.6.2 Três níveis
+ 
+```
+Reserva                    ← o dinheiro e a ida
+  uuid, fornecedor, cliente, criada_em
+  endereco_snapshot              ← ver 3.6.10
+  valor_total_centavos           snapshot
+  comissao_percentual            snapshot
+  taxi_dog                       bool + valor_centavos snapshot   ← por RESERVA
+  pagamento_id                   referência no gateway
+  status_pagamento               PENDENTE | PAGO | ESTORNADO_PARCIAL | ESTORNADO
+  serie_id                       ← nulo (recorrência, 8.5)
+ 
+  └── Agendamento            ← um por pet
+        uuid, reserva_id, pet
+        profissional                       ← NULO em fornecedor MOVEL
+        van_id                             ← NULO em fornecedor FIXO   (3.5.5.4)
+        inicio, fim                        ← O COMBINADO — congelado (3.6.9)
+        inicio_previsto, fim_previsto      ← o que a fila calcula agora (3.6.9)
+        parada_movel_id                    ← NULO exceto em fornecedor MOVEL
+        ordem_fila
+        status · confirmacao               ver 3.7
+        valor_centavos                     snapshot
+        porte, pelagem, peso_kg            snapshot do pet naquele dia
+        condicoes_aplicadas + minutos      snapshot
+        buffer_minutos                     snapshot
+        observacao_atendimento · registro_tecnico
+ 
+        └── ItemAgendamento    ← uma linha por serviço
+              servico_id             FK — para relatório e para "repetir"
+              nome · preco_centavos · duracao_minutos · modo    snapshot
+```
+ 
+**A regra do snapshot: guarda-se o resultado e mantém-se a FK.**
+ 
+> ⚠️ **`profissional` e `van_id` são o mesmo papel em tipos diferentes de fornecedor.** Um
+> é nulo quando o outro está preenchido.
+ 
+#### 3.6.3 Congela-se linha a linha, não só o total
+ 
+Congelar só o total quebra quatro coisas: **comprovante**, **contestação**, **relatório por
+serviço** e **"repetir o último atendimento"**.
+ 
+#### 3.6.4 Decisões de posicionamento
+ 
+| Campo | Onde mora | Por quê |
+|---|---|---|
+| **Fornecedor** | `Reserva` | uma reserva é **uma ida a um pet shop só** |
+| **Taxi dog** | `Reserva` | é **uma ida**, não um por pet |
+| **Endereço** | `Reserva` | snapshot, 3.6.10 |
+| **Status de serviço** | `Agendamento` | um pet pode ser cancelado e o outro não |
+| **Snapshot do pet** | `Agendamento` | responde *"por que custou R$ 90 se hoje custa R$ 120?"* |
+| **Vaga e ordem na fila** | `Agendamento` | é por pet |
+| **Van** | `Agendamento` | é o recurso que executa (3.5.5.4) |
+| **Dinheiro** | `MovimentoFinanceiro` | §14.2 — nível próprio, append-only |
+ 
+#### 3.6.5 Pagamento: captura imediata, no ato do agendamento
+ 
+**Pix e cartão iguais.** A pré-autorização foi descartada: a janela não cobre 1 mês,
+**Pix não tem pré-autorização**, e a falha chegaria na véspera com o slot reservado.
+ 
+E o principal: **a escada de retenção só funciona porque a plataforma já tem o dinheiro.**
+ 
+#### 3.6.6 A janela de ajuste é o período de retenção
+ 
+```
+1. captura → subconta do fornecedor no gateway, RETIDO
+2. ←── janela de ajuste: qualquer mudança é uma ordem via API ──→
+3. conclusão → 24h úteis de contestação → repasse na segunda
+4. depois do repasse: vira negociação manual
+```
+ 
+#### 3.6.7 ⚠️ O split é **recalculado**, não estornado parcialmente
+ 
+Numa reserva de R$ 290 com 10%, **cartão** (taxa R$ 9,16, absorvida pelo fornecedor —
+§14.1):
+ 
+| Situação | Cliente | Fornecedor | Pet Hub | Gateway |
+|---|---|---|---|---|
+| Atendimento normal | — | R$ 251,84 | R$ 29,00 | R$ 9,16 |
+| Cancela ou remarca com +4h | R$ 290,00 | — | **−R$ 9,16** | R$ 9,16 |
+| Remarca com −4h (MVP) | — | — | — | — *(nada se move)* |
+| Cancela com −4h (25%) | R$ 217,50 | R$ 63,34 | R$ 0 | R$ 9,16 |
+| Não compareceu (50%) | R$ 145,00 | R$ 135,84 | R$ 0 | R$ 9,16 |
+| Fornecedor cancelou · recusa por atraso | R$ 290,00 | — | **−R$ 9,16** | R$ 9,16 |
+ 
+> ⚠️ **Onde a plataforma aparece negativa, é a regra de §14.1 funcionando:** se ninguém
+> retém, a taxa é dela. **O fornecedor nunca fica negativo.**
+ 
+#### 3.6.8 O que a janela **não** resolve
+ 
+- **A taxa do gateway não volta** no estorno — quem a absorve está em §14.1.
+- **O estorno no cartão demora** — até dois ciclos de fatura. Vira texto de template.
+- **Estorno parcial precisa existir no gateway** (§9.3).
+#### 3.6.9 ⚠️ O combinado e o previsto são campos diferentes — *27/08/2026*
+ 
+```
+inicio / fim                       o que foi PROMETIDO ao cliente
+inicio_previsto / fim_previsto     o que a fila calcula AGORA
+```
+ 
+Se o deslize sobrescrevesse `inicio`, **o horário original deixaria de existir** — e o
+atraso é medido contra ele. Seria o sapo na panela pela porta dos fundos.
+ 
+| Campo | Quem escreve | Muda quando |
+|---|---|---|
+| `inicio` / `fim` | o agendamento e a **remarcação** | só por ato explícito |
+| `inicio_previsto` / `fim_previsto` | o motor da fila | sempre que a operação desliza |
+ 
+**O atraso mede contra `inicio`. A tela mostra `inicio_previsto`.** E a exclusion constraint
+vale sobre `inicio`/`fim`.
+ 
+#### 3.6.10 ⚠️ Quando o endereço é obrigatório
+ 
+```
+endereço obrigatório  ⟺  reserva.taxi_dog = True
+                          OU  fornecedor.tipo = MOVEL
+```
+ 
+E o snapshot vale nos dois casos (§4.7). ⚠️ **E o endereço precisa cair na `regiao_id` da
+vaga escolhida** — com a vaga por cidade, é uma comparação de cidade.
+ 
+### 3.7 Estados, histórico e origem ✅ *fechado em 26/08/2026*
+ 
+#### 3.7.1 ⚠️ Status e confirmação são campos diferentes
+ 
+```
+Agendamento
+  status        onde o atendimento está      (3.7.2)
+  confirmacao   AGUARDANDO | CONFIRMADO | NAO_RESPONDEU
+```
+ 
+> **A confirmação é termômetro, não portão.** O caso que quebra é comum: **o cliente não
+> responde e aparece normalmente.**
+ 
+**`NAO_RESPONDEU` é materializado, não derivado.**
+ 
+#### 3.7.2 A máquina de estados
+ 
+```
+AGUARDANDO_PAGAMENTO ──► AGENDADO ──► EM_ANDAMENTO ──► CONCLUIDO
+         │                   │              │
+         ▼                   ├──► CANCELADO │
+     EXPIRADO                └──► NAO_COMPARECEU ◄─┘
+```
+ 
+**`NAO_COMPARECEU` não é `CANCELADO`** — consequência financeira própria.
+ 
+#### 3.7.3 A janela de pagamento
+ 
+```
+AGUARDANDO_PAGAMENTO ──(webhook do gateway)──► AGENDADO
+         └──(20 min sem pagamento)──────────► EXPIRADO
+```
+ 
+**20 minutos**, configurável. Na prática vale só para Pix.
+ 
+⚠️ **Borda obrigatória:** webhook de pagamento sobre agendamento já `EXPIRADO` dispara
+**estorno automático**.
+ 
+⚠️ **Quem expira é o motor de tempo** (§10.4) — a constraint é literal e continuaria
+bloqueando o slot.
+ 
+⚠️⚠️ **E isso só funciona se o webhook chegar.** Se não chegar, o cliente pagou e o
+agendamento expirou — **a solução é a reconciliação de §14.5.**
+ 
+#### 3.7.4 `origem` — o campo que decide dinheiro
+ 
+| Situação | `ator` | `origem` | Dinheiro |
+|---|---|---|---|
+| Cancela ou remarca com +4h | CLIENTE | CLIENTE | 0% |
+| Remarca com −4h | CLIENTE | CLIENTE | 0% no MVP — consome 1 das 2 |
+| Cancela com −4h | CLIENTE | CLIENTE | retém 25% |
+| Não compareceu | FORNECEDOR *(declarou)* | CLIENTE | retém 50% |
+| Fornecedor fechou o dia | FORNECEDOR | FORNECEDOR | estorno integral |
+| **Recusa por atraso** | **CLIENTE** | **FORNECEDOR** | **estorno integral** |
+| Pagamento expirou | SISTEMA | SISTEMA | nada a estornar |
+| Admin decide contestação | ADMIN | PLATAFORMA | conforme a decisão |
+ 
+**As métricas de confiabilidade são calculadas sobre `origem`, nunca sobre `ator`.**
+ 
+#### 3.7.5 O log de eventos
+ 
+```
+AgendamentoEvento          append-only: nunca atualiza, nunca apaga
+  agendamento_id, em, tipo, de_status, para_status
+  ator_user_id, ator_tipo, origem, motivo, dados (JSONB)
+```
+ 
+**⚠️ `CANCELADO` e `REAGENDADO` gravam a antecedência calculada** — recomputar depois é
+impossível.
+ 
+> **O dinheiro tem log próprio** — `MovimentoFinanceiro`, §14.2.
+ 
+#### 3.7.6 Remarcação move, não recria
+ 
+O mesmo `Agendamento` muda de `inicio`/`fim`/recurso, com evento `REAGENDADO`.
+**O snapshot de preço não é recalculado.**
+ 
+**No MVP, remarcação tardia não mexe em dinheiro nenhum** — o que a limita é o **teto de 2
+por reserva** e o **horizonte de 30 dias**.
+ 
+#### 3.7.7 Log para auditoria, coluna para cálculo
+ 
+O que vai ser **computado em massa** vira **coluna**; o log guarda o **quem-fez-o-quê**.
+ 
+### 3.8 Endereço e região ✅ *fechado em 27/08 · revisto em 31/08/2026*
+ 
+#### 3.8.1 ⚠️ CEP entra como chave, nunca como régua de região
+ 
+| Fato | Fonte |
+|---|---|
+| O sufixo do CEP identifica **um trecho de rua, de um lado só** | Correios |
+| Um bairro pode ter **faixas não contíguas** — São Mateus/SP é `03900–03999` **e** `08300–08399` | tabelas de faixa |
+| Um CEP pode cobrir **dois bairros** | leiaute DNE |
+| O IPEA classifica precisão de CEP **abaixo de rua** | `geocodebr` |
+ 
+**E bairro também não serve como chave:** o ViaCEP devolve `bairro: ""` em toda cidade sem
+codificação por logradouro.
+ 
+**Conclusão: a região é dado curado pela plataforma.**
+ 
+#### 3.8.2 `Regiao` — dois níveis, curada pela plataforma
+ 
+```
+Regiao           id, nome, uf, tipo (CIDADE | BAIRRO), pai_id,
+                 latitude, longitude       ← centroide (3.8.5)
+                 ativa
+RegiaoFaixaCep   regiao_id, cep_inicio, cep_fim
+RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
+```
+ 
+**Piloto: São Bernardo do Campo, Santo André e São Caetano do Sul (SP).** Gatilho **G19**.
+ 
+> ✅ **O nível `BAIRRO` existe no modelo mas não é usado na onda 1.** **O campo fica; o dado
+> espera.**
+ 
+#### 3.8.3 O que cada tipo de fornecedor declara
+ 
+```
+AtendimentoRegiao   fornecedor_id, regiao_id,
+                    tipo   TAXI_DOG | ATENDIMENTO_MOVEL
+```
+ 
+| Fornecedor | Declara |
+|---|---|
+| **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 2)* |
+| **Móvel** | **cidades** que atende |
+ 
+**⚠️ Cobertura ≠ agenda** (3.5.5.8).
+ 
+#### 3.8.4 Endereço é entidade própria, e a reserva guarda snapshot
+ 
+```
+Endereco    cliente_id, cep, logradouro, numero, complemento,
+            bairro_texto            ← texto, nunca FK
+            regiao_id               ← derivada do CEP
+            apelido, padrao
+            latitude, longitude     ← NULOS no MVP
+```
+ 
+#### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
+ 
+**Do fornecedor:** Mapbox Permanent, ~US$ 0,25 no total.
+**Do cliente:** o **centroide da `Regiao`** — nunca a coordenada real (§16.3).
+ 
+> ⚠️ **Por que não Google.** Cláusula 6.3 dos Maps Service Terms proíbe cache de lat/lng
+> por mais de 30 dias fora do escopo do próprio usuário.
+>
+> ⚠️ **Nada disso é onda 1.**
+ 
+#### 3.8.6 Busca e ordenação
+ 
+**Critérios:** **distância** (padrão) · **avaliação** · **disponibilidade**. **As três são
+onda 2.**
+ 
+**⚠️ O fornecedor móvel não tem distância** — selo **"vai até você"**.
+**⚠️ Avaliação exige amostra mínima de 10** (`cancelamentos.md` §8.1), **e nunca aparece
+sem a quantidade ao lado**.
+ 
+#### 3.8.7 Preço na listagem: filtro opcional de pet
+ 
+**Sem pet, sem preço.** Nada de *"a partir de R$ 45"* — §4.18.
+ 
+### 3.9 Empresa, unidades, vans e custos do fornecedor ✅ *fechado em 29/08 · confirmado em 30/08*
+ 
+#### 3.9.1 Três níveis, e o CNPJ mora no de cima
+ 
+```
+Empresa        razao_social, cnpj, dados de recebimento (subconta no gateway)
+   └── Fornecedor      a UNIDADE — tipo FIXO | MOVEL
+       └── Van         só quando tipo = MOVEL (3.9.2)
+```
+ 
+**Por que a `Empresa` existe desde o MVP:** o CNPJ e a subconta são da **pessoa jurídica**.
+Acrescentar um nível **acima** depois é a migração destrutiva clássica (§1.1), com dinheiro
+circulando. **Custo hoje: uma tabela, quatro campos.**
+ 
+| Caso | Como fica |
+|---|---|
+| **Dois CNPJs** | **duas `Empresa`** — contas, repasses e extratos separados |
+| **Um CNPJ, várias unidades** | **uma `Empresa`, N `Fornecedor`** — um repasse, divisão interna |
+ 
+> ⚠️ **A subconta segue o CNPJ** — pergunta 11 de §9.3 (G26).
+ 
+**O consolidado é por empresa, não por pessoa.** **Recorte:** o modelo aceita N unidades; a
+tela é step 2.
+ 
+#### 3.9.2 ⚠️ `Van` não é `Veiculo`
+ 
+```
+Veiculo   fornecedor_id, apelido, placa, capacidade_pets    ← TRANSPORTA · só FIXO
+Van       fornecedor_id, apelido, placa, ativa              ← É o pet shop · só MOVEL
+```
+ 
+| | `Veiculo` (taxi dog) | `Van` (móvel) |
+|---|---|---|
+| O que faz | transporta | **é** o local do atendimento |
+| Capacidade | quantos pets cabem na viagem | **1 por vez, sempre** |
+| Consome slot? | **não** | **sim** |
+ 
+**Nunca coexistem no mesmo fornecedor.** **Duas tabelas, não uma com `tipo`.**
+ 
+> ⚠️ **"1 pet por vez" é o que faz a matemática da vaga funcionar** (3.5.5.2). Se um dia
+> existir van de duas banheiras, este parágrafo é o primeiro a rever.
+ 
+**Cadastrar as vans é obrigatório** — é o teto das vagas (3.5.5.6) e o eixo do custo
+(3.9.3).
+ 
+#### 3.9.3 O eixo do relatório: `Agendamento.van_id`
+ 
+```
+receita por van   =   GROUP BY agendamento.van_id
+```
+ 
+> ⚠️ **O dado precisa nascer na onda 1**, mesmo com o relatório na onda 2 — §4.13.
+>
+> ⚠️ **E a atribuição precisa refletir a realidade** — se o sistema atribuiu a van 1 e foi a
+> van 2, o custo por van mente. Por isso o remanejo no painel do dia tem que ser **fácil e
+> visível**. **G28.**
+ 
+#### 3.9.4 Custos do fornecedor
+ 
+```
+CustoFornecedor
+  empresa_id                ← sempre
+  fornecedor_id             ← NULO = custo geral da empresa
+  van_id                    ← NULO = custo da unidade toda
+  categoria · valor_centavos · competencia · recorrente
+  rateio                    NENHUM | IGUAL | POR_FATURAMENTO   ← 3.9.5
+  descricao
+```
+ 
+**Duas FKs nulas, uma por nível** — terceira ocorrência do idioma.
+ 
+| Ele quer lançar | Como fica | Exemplo |
+|---|---|---|
+| **custo de uma van** | `van_id` preenchido | *o funcionário da van 2 ganha mais* |
+| **da empresa, dividido pelas vans** | `van_id` nulo + `rateio = IGUAL` | seguro da frota |
+| **da empresa, sem dividir** | `van_id` nulo + `rateio = NENHUM` | contador |
+ 
+**A diferença de custo entre vans é a razão de a área existir.**
+ 
+> ⚠️ **A assimetria é proposital:** ele **não** escolhe a van ao abrir a vaga, mas
+> **escolhe** ao lançar o custo. São perguntas diferentes (§4.21).
+ 
+**⚠️ Custo recorrente não é refinamento** — sem ele o relatório vira ficção.
+ 
+**Categorias:** semente + `OUTRO`. ⬜ **G25**.
+ 
+#### 3.9.5 ⚠️ Rateio — três estados, e a armadilha
+ 
+```
+rateio    NENHUM             fica no nível dele, aparece como "custo geral"
+          IGUAL              divide entre as unidades/vans ativas
+          POR_FATURAMENTO    proporcional à receita do mês
+```
+ 
+> ⚠️⚠️ **Nunca feche uma van olhando o número rateado.** Fechar a van 2 **não faz o contador
+> sumir** — ele se redistribui, e a van 3 passa a parecer ruim.
+ 
+```
+POR VAN                      Van 1        Van 2        Van 3
+receita                    R$ 8.400     R$ 6.100     R$ 9.200
+− custos diretos           R$ 3.900     R$ 5.800     R$ 4.100
+──────────────────────────────────────────────────────────────
+  margem da van            R$ 4.500     R$   300     R$ 5.100   ← decide
+− rateio dos gerais        R$   800     R$   800     R$   800
+──────────────────────────────────────────────────────────────
+  resultado com rateio     R$ 3.700     −R$  500     R$ 4.300   ← fecha o total
+ 
+LUCRO DO MÊS                                        R$ 7.500
+```
+ 
+**A margem decide; o resultado rateado fecha o total.** §4.20.
+ 
+#### 3.9.6 Recorte
+ 
+| | Onda 1 | Onda 2 | Step 2 |
+|---|---|---|---|
+| `Empresa`, `Van`, `CustoFornecedor` no modelo | ✅ | | |
+| Lançamento pelo Django Admin | ✅ | | |
+| **Tela de resultado** — margem por van e lucro | ✅ | | |
+| Custo recorrente e rateio | ✅ | | |
+| Tela própria de lançamento, no celular | | ✅ | |
+| Seletor de unidade e consolidado | | ✅ | |
+| Comparativo entre meses · ponto de equilíbrio | | | ✅ **candidato a pago** |
+ 
+> ⚠️ **A tela de resultado tem que ser dele.** Lançar pelo Admin é concierge aceitável;
+> olhar o número no lugar dele não testa nada.
+ 
+---
+ 
+## 4. Boas práticas obrigatórias
+ 
+### 4.1 Lógica de negócio vive em serviços, nunca em views
+ 
+```python
+# agendamentos/services.py   ← o coração, sem saber que HTTP existe
+def criar_reserva(cliente, itens_por_pet, inicio):
+    ...
+    return reserva
+```
+ 
+⚠️ **Corolário de infraestrutura:** o **worker** (§13.2) chama os **mesmos serviços**. Se a
+regra estiver na view, o motor de tempo não alcança ela.
+ 
+### 4.2 Identificador público em UUID
+ 
+### 4.3 Tudo em UTC no banco, fuso apenas na apresentação
+ 
+⚠️ **E `now()` vem de um lugar só.** Cinco regras comparam o relógio — antecedência de
+30 min, tolerância de 15 min, expiração de 20 min, deslize de 20 min, atraso de 1h30.
+ 
+### 4.4 Usar o provedor apenas como Postgres padrão
+ 
+**Nenhum recurso exclusivo de provedor.** É o que torna a hospedagem barata de reverter.
+ 
+### 4.5 Faixa de horário é derivada, nunca armazenada
+ 
+### 4.6 `origem` é campo próprio, não derivado de `ator`
+ 
+### 4.7 Valores classificados pela plataforma são congelados no uso
+ 
+Preço, duração, **porte**, condição `IDOSO`, **endereço da reserva** e **o horário
+combinado**. **Corolário:** o que é **compra nova** usa o dado vivo.
+ 
+### 4.8 Declaração de aptidão do fornecedor é filtro, não descoberta
+ 
+### 4.9 Três estados, nunca dois, em toda declaração do fornecedor
+ 
+**Modo de cobrança** · **política de condição** · **acréscimo** · **confirmação** ·
+**rateio de custo**.
+ 
+### 4.10 Telas de operação têm orçamento fechado de campos
+ 
+**Critério:** campo cujo preenchimento **beneficia quem preenche** é seguro; campo que
+beneficia **outra pessoa** fica vazio.
+ 
+### 4.11 Onde o preço deriva de dado declarado, existe incentivo para declarar errado
+ 
+**Corolário:** pede-se o **insumo**, nunca o resultado. Peso, não porte (3.3); data de
+nascimento, não "é idoso" (3.3.2).
+ 
+### 4.12 Todo parâmetro de regra de negócio é configurável
+ 
+**Nada hardcoded** (G11).
+ 
+### 4.13 Onde não dá para otimizar, medir e mostrar
+ 
+**Corolário de captura:** quando o relatório fica para depois, **o dado ainda nasce agora**
+— horários do taxi dog (G12), van no agendamento (3.9.3), antecedência no log (3.7.5),
+buscas sem resultado (8.20).
+ 
+### 4.14 Declarar em lote, ajustar exceções
+ 
+Seis vezes: **preço** · **modo de cobrança** · **horário de funcionamento** · **região** ·
+**custo recorrente** · **roteiro semanal de vagas**.
+ 
+**O dado é sempre a instância específica; a tela é que trabalha em lote.**
+ 
+### 4.15 Toda operação financeira recompõe o rateio inteiro
+ 
+As três fatias **não são independentes**. Mecânica em §14.4, e a invariante que a torna
+verificável em §14.2.
+ 
+### 4.16 Ajuste para baixo ≠ ajuste para cima
+ 
+| Direção | Mecanismo | Escopo |
+|---|---|---|
+| **Para baixo** | estorno sobre valor **já retido** | **MVP** |
+| **Para cima** — multa de remarcação · desembolo · atraso do cliente | cobrança avulsa | **Step 2, os três juntos** |
+ 
+**O MVP não tem nenhum fluxo de cobrança avulsa.**
+ 
+### 4.17 A âncora é o que foi combinado, nunca o estado atual da operação
+ 
+| Situação | Contra o que se mede |
+|---|---|
+| Fornecedor **atrasa** | o **horário original**, nunca a última estimativa |
+| Fornecedor **adianta** | o prazo do cliente **não encurta** |
+ 
+### 4.18 A expectativa nasce certa — nunca um número que vai mudar
+ 
+| Onde | Mostra | Não mostra |
+|---|---|---|
+| Horário do atendimento | faixa de ~10 min | um minuto exato |
+| Serviço incluso | "Incluso" | "R$ 0,00" |
+| Taxi dog | previsão de retorno | só o horário do banho |
+| Listagem de busca | preço **para aquele pet** | "a partir de R$ 45" |
+| Móvel sem vaga aberta | *"próxima vaga: terça, 14h"* | sumir da lista |
+| Avaliação | `★ 4,8 · 12 avaliações` | `★ 4,8` sozinho |
+ 
+### 4.19 Invariante catastrófica vai para o banco; julgamento operacional vira alerta
+ 
+| Camada | O que vai nela | Exemplo |
+|---|---|---|
+| **Banco** | catastrófico **e** expressável numa tabela só | dois banhos no mesmo profissional; dois na mesma van; webhook duplicado (§14.3) |
+| **Serviço** | catastrófico mas **não expressável numa constraint** — ou regra com mensagem amigável | **teto de vagas × vans**, antecedência, aptidão |
+| **Alerta** | o fornecedor decide, o sistema só mostra | capacidade física, teto de tempo fora, rota interna da vaga, **pets separados na volta** |
+ 
+> ⚠️ **Não expressável numa constraint ≠ não crítico.**
+ 
+### 4.20 Número que alguém vai agir em cima precisa dizer o que decide — *29/08/2026*
+ 
+**Um número correto e mal rotulado produz a decisão errada.**
+ 
+Casos: margem × resultado rateado (3.9.5) · avaliação sem a quantidade ao lado (§4.18) ·
+retenção de 50% sem o total como referência (`notificacoes.md` §10).
+ 
+**O problema nunca é o cálculo, é o que a pessoa conclui dele.**
+ 
+### 4.21 Modelar a decisão que o operador já toma, não a que o sistema saberia tomar — *30/08/2026*
+ 
+**O teste:** *nesse momento, o que essa pessoa já tem na cabeça?* Se ela já tem a resposta,
+o campo existe para ela declarar. **E o inverso vale:** não pedir o que ela ainda não
+pensou.
+ 
+Casos: a vaga tem `vagas` e não `van_id` (3.5.5.2) · o teto de tempo fora é em minutos, não
+múltiplo (3.5.4.2) · a rota do móvel é publicada, não descoberta.
+ 
+### 4.22 Capacidade só é derivada quando o sistema enxerga todo o tempo que ela consome — *30/08/2026*
+ 
+```
+FIXO      capacidade DERIVADA    duração dos serviços = tudo que consome o dia
+MOVEL     capacidade DECLARADA   falta o deslocamento entre clientes
+```
+ 
+**O teste:** *existe algum consumo de tempo que o sistema não tem em nenhuma tabela?*
+ 
+Corolário: **capacidade declarada precisa de um teto verificável** (3.5.5.6).
+ 
+### 4.23 Falha silenciosa é pior que falha barulhenta — *31/08 · varredura em 07/09/2026*
+ 
+O app pode estar **no ar, respondendo, e mesmo assim quebrado**.
+ 
+**Toda tarefa que roda sozinha precisa de um sinal de vida** — não basta existir, precisa
+provar que rodou. Implementação em §13.5.
+ 
+#### 4.23.1 A varredura — onde isso morde
+ 
+| # | Falha | Por que é silenciosa | Onde se resolve |
+|---|---|---|---|
+| 1 | **Worker morto** | app no ar, nada dispara | ✅ **§13.5 — E0** |
+| 2 | ⚠️ **Webhook de pagamento que não chega** | **o cliente pagou e o agendamento expirou** | ✅ **§14.5 — E5** |
+| 3 | ⚠️ **Estorno recusado pelo gateway** | marcamos `ESTORNADO`, o dinheiro não voltou | ✅ **§14.5 — E5** |
+| 4 | **Geração do horizonte de vagas que para** | o cliente vê *"sem horários"*, não vê erro | ✅ **E4** — alerta de horizonte curto |
+| 5 | **Template reprovado, ou WABA bloqueada** | o sistema acha que enviou | ✅ **§15.2 — E6** |
+| 6 | **`pg_dump` semanal que falha** | backup que não existe | ✅ **E0** — mesmo alerta do worker |
+| 7 | **Repasse semanal que não roda** | o fornecedor reclama — mas **depois** | ✅ **§14.5 — E5** |
+ 
+#### 4.23.2 A regra derivada
+ 
+> **Toda operação que "deu certo" sem confirmação de um terceiro precisa de
+> reconciliação.**
+ 
+Marcar `PAGO` porque mandamos a cobrança, `ESTORNADO` porque pedimos o estorno, ou
+`ENVIADO` porque a API respondeu 200 — **é registrar intenção, não fato**. Onde há
+terceiro, o estado real está **lá**.
+ 
+**E não é correção pendente** — é requisito que entra junto com a funcionalidade que o
+cria.
+ 
+---
+ 
+## 5. Sequenciamento web → app nativo — *fechado em 23/08/2026*
+ 
+MVP é **web responsivo / PWA único**. Quando o app nativo entrar, reaproveita-se ~75% do
+sistema; adiciona-se API por cima dos **mesmos serviços**.
+ 
+Motivo técnico legítimo para o nativo: **gatilho por aproximação** exige localização em
+background.
+ 
+---
+ 
+## 6. Escopo do MVP — decisões tomadas
+ 
+| Item | Decisão | Data |
+|---|---|---|
+| Fornecedor **móvel** · notificações completas | Fica no MVP | 23/08 |
+| **Múltiplos pets**, sequencial **e** paralelo | Fica no MVP | 25/08 |
+| **Peso do pet + porte derivado** | Fica no MVP | 25/08 |
+| **Condições — `atende` + `acrescimo_minutos`** | Fica no MVP | 25/08 |
+| **Grade de agenda de 30 min** | Fica no MVP | 25/08 |
+| **Cliente escolhe o horário; o sistema atribui o recurso** | Fica no MVP | 25/08 |
+| **Taxi dog: viagem, veículo, motorista com placa** | Fica no MVP (onda 2) | 25/08 |
+| **Captura imediata do pagamento**, Pix e cartão | Fica no MVP | 26/08 |
+| **Snapshot linha a linha** (`ItemAgendamento`) | Fica no MVP | 26/08 |
+| **`status` e `confirmacao` separados** · **`EXPIRADO`** | Fica no MVP | 26/08 |
+| **Log append-only com `ator` e `origem`** | Fica no MVP | 26/08 |
+| **Remarcação tardia livre, limitada a 2 por reserva** | Fica no MVP | 26/08 |
+| **`Regiao` curada** · **piloto no ABC** · **endereço com snapshot** | Fica no MVP | 27/08 |
+| **`funcao` exclusiva** · **`inicio` × `inicio_previsto`** | Fica no MVP | 27/08 |
+| **Motor de tempo com broker no Postgres** | Fica no MVP | 27/08 |
+| **`Empresa` acima de `Fornecedor`** · **`Van` ≠ `Veiculo`** | Fica no MVP | 29/08 |
+| **Área de custos do fornecedor** — recorrência, rateio, margem por van | Fica no MVP | 29/08 |
+| **A vaga é a disponibilidade do móvel**, declarada, sem van | Fica no MVP | 30/08 |
+| **`Agendamento.van_id`** · **teto vagas ≤ vans** · **roteiro semanal** | Fica no MVP | 30/08 |
+| **Registrar buscas sem resultado** | Fica no MVP | 30/08 |
+| **Vaga por CIDADE no piloto** | Fica no MVP | 31/08 |
+| **Worker separado** · **sinal de vida + `/health/`** · **`pg_dump` para o R2** | Fica no MVP | 31/08 |
+| **Fornecedor absorve a taxa do gateway**, em linha separada | Fica no MVP | **07/09** |
+| **A taxa sai de quem retém; se ninguém retém, a plataforma absorve** | Fica no MVP | **07/09** |
+| **Comissão incide sobre o total da reserva, incluindo taxi dog** | Fica no MVP | **07/09** |
+| **`MovimentoFinanceiro` append-only + invariante soma zero** | Fica no MVP | **07/09** |
+| **Webhook: grava, responde 200, processa depois** | Fica no MVP | **07/09** |
+| **Reconciliação por reserva e de saldo** | Fica no MVP | **07/09** |
+| **Cartão tokenizado com opt-in** — *"salvar para a próxima?"* | Fica no MVP | **07/09** |
+| **Motor de notificações por varredura**, não fila de disparos | Fica no MVP | **07/09** |
+| **`MensagemEnviada` com `UNIQUE`, `SUPRIMIDA` e `status_entrega`** | Fica no MVP | **07/09** |
+| **Aviso de deslize da fila a partir de 20 min** | Fica no MVP | **07/09** |
+| **Fornecedor não recebe WhatsApp** — com agenda do dia na 1ª tela | Fica no MVP | **07/09** |
+| **Isolamento em camada única, com teste entre empresas** | Fica no MVP | **07/09** |
+| **Anonimização em vez de exclusão física** | Fica no MVP | **07/09** |
+| **Faixas idade→`IDOSO`** — 10/10/8/7 e gato 10 | Fica no MVP | **07/09** |
+| **Capacidade física (banheiras etc.)** | **Não modelada** | 25/08 |
+| **Qualquer cobrança avulsa** | **Fora do MVP** — §4.16 | 26/08 |
+| **Modelo B — demanda livre, rota depois** | **Descartado** | 30/08 |
+| **VPS próprio** · **worker no mesmo container** | **Descartados** | 31/08 |
+| **Devolver retenção se o slot for reocupado** | **Descartado** — `cancelamentos.md` §3.6 | **07/09** |
+| **WhatsApp para o fornecedor** | **Descartado** — `notificacoes.md` §9.1 | **07/09** |
+| **Guardar número de cartão** | **Proibido** — §16.3 | **07/09** |
+| **Ambiente de staging** | **Entra na E5**, não antes | 31/08 |
+| **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** | 31/08 |
+| **Multa de remarcação · ajuste de valor · taxa por atraso** | **Step 2, os três juntos** | **07/09** |
+| **Refinar `IDOSO` por raça** | Step 2 (8.14) | **07/09** |
+| **Escolher a van nominalmente** | Step 2 (8.21) | 30/08 |
+| **Seletor de unidade e consolidado** | Step 2 (3.9.1) | 29/08 |
+| **Ida e volta do taxi dog separados** | Step 2 (8.18) | 27/08 |
+| **Ordenar por preço** · **raio real** · **pré-autorização** | Step 2 | 27/08 |
+| **Cliente escolher o profissional** · **horário por profissional** | Step 2 | 25/08 |
+| **Otimizador de rota** · **login do profissional** · **recorrência** | Step 2 | 25/08 |
+| **Reconfirmação de peso de filhote** — e é **tela**, não mensagem | Step 2 | 25/08 |
+ 
+---
+ 
+## 7. Pendências com gatilho
+ 
+| # | Pendência | Gatilho |
+|---|---|---|
+| G1 | **Migrar o banco para plano pago com PITR** | Antes do primeiro pagamento real |
+| G2 | **Submeter templates de WhatsApp à Meta** | Assim que a conta existir |
+| G3 | Revisar necessidade de PITR de 30 dias | Quando o volume justificar |
+| G4 | **Reconferir preços de provedores** | Antes de contratar |
+| G5 | **Validar em campo a tabela de preço de 3–4 pet shops** | Antes do cadastro de catálogo |
+| G6 | **Verificar KYC de subconta para pet shop informal** | Início do ponto 5 |
+| G7 | **Reconferir tarifas de WhatsApp** | Antes da E6 |
+| G8 | **Recalibrar as faixas de peso→porte** | Após ~30 atendimentos por porte |
+| ~~G9~~ | ~~Faixas de idade→`IDOSO`~~ | ✅ **Fechado em 07/09** — 3.3.2 |
+| G11 | **Recalibrar parâmetros escolhidos sem dado** | Após o piloto |
+| G12 | **Refinar o tempo de deslocamento por região** | Após ~3 meses de viagens |
+| G13 | ⚠️ **Base do Simples: comissão ou total?** — com contador | Antes de faturar |
+| G14 | **Limite inicial de subcontas do gateway** | Antes de contratar |
+| G15 | **Rate card oficial da Meta** — mudança em 01/10/2026 | Setembro/2026 |
+| G16 | **Marca no INPI** — 18 a 34 meses | Assim que o nome fechar |
+| G17 | **Gateway retém por ≥45 dias** e faz estorno parcial de split? | Ponto 5 |
+| G18 | **Medir a frequência de remarcação tardia** | Após o piloto |
+| G19 | **Curar as três cidades do ABC** — **sem bairro** | Antes do primeiro fornecedor |
+| G20 | **Revisar as faixas de CEP** | Anual |
+| G21 | **Geocodificar o endereço do fornecedor** | Onda 2 |
+| G22 | **Migrar para CNPJ próprio** (`custos.md` §5.2.1) | No primeiro fornecedor fora da família |
+| G23 | **Validar o produto com um fornecedor FIXO** | Antes do piloto aberto |
+| G24 | **Tela de cadastro de catálogo em lote** | Antes do piloto aberto |
+| G25 | **Validar as categorias de custo com um operador real** | Junto com G5 |
+| G26 | ⚠️ **Um mesmo CNPJ pode ter mais de uma subconta?** | Com as 12 perguntas |
+| G27 | **Medir se a vaga declarada bate com a realidade** | Após o piloto |
+| G28 | **Medir se a van atribuída é a que foi de fato** | Após o piloto |
+| G29 | ⚠️ **Medir a latência Brasil→Virginia no celular do cliente** | Durante o piloto fechado |
+| G30 | **Reavaliar plano do Render** | Antes do piloto aberto |
+| G31 | ⚠️ **Como consultar o status real de um pagamento** — endpoint, limite, listagem por período. **Sem isso não há reconciliação** | Com as 12 perguntas |
+| **G32** | **Conferir a divergência do ledger contra o extrato do gateway** — se divergir com frequência, o desenho de §14.2 está errado, não a conta | Primeiras 4 semanas com dinheiro real |
+ 
+---
+ 
+## 8. Roadmap (step 2)
+ 
+### 8.1 Taxi dog com preço por distância · 8.2 Avaliação do profissional
+ 
+*Preparação:* política com tipo (`FIXO` | `DISTANCIA`); alvo polimórfico.
+ 
+### 8.3 Acesso individual do profissional — *candidato a monetização*
+ 
+*Preparação:* `Profissional.user_id` já existe e fica nulo.
+> **A área de custos (3.9) é o outro candidato**, e provavelmente o mais forte.
+ 
+### 8.4 · 8.6 · 8.15 — os três que dependem de cobrança avulsa
+ 
+**Taxa por atraso do cliente** · **ajuste de valor durante o atendimento** · **multa de
+remarcação tardia**. ⚠️ **Entram juntos**, porque compartilham o mesmo mecanismo, que o MVP
+não tem (§4.16). Desenho em `cancelamentos.md` §2.5.
+ 
+### 8.5 Agendamento recorrente
+ 
+**⚠️ O bloqueio não é a agenda — é a cobrança.** *Preparação:* `Reserva.serie_id` nulo,
+**cartão tokenizado** (§14.7), e **a geração de vagas por padrão semanal**, que já é um
+horizonte rolante funcionando.
+ 
+### 8.7 Acréscimo em dinheiro por condição · 8.8 Reconfirmação de peso de filhote
+ 
+Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
+ 
+### 8.9 Busca automática do melhor arranjo para múltiplos pets
+ 
+### 8.10 Otimização e composição automática de viagem de taxi dog
+ 
+*Preparação no MVP:* horários reais em **colunas** (3.7.7), não só no log (G12).
+> ⚠️ **Não confundir com roteirização de van móvel**, **descartada por desenho** (§4.21).
+ 
+### 8.11 Escolha e preferência de profissional · 8.12 Horário por profissional
+ 
+**⚠️ O sistema mostra o trade-off, não escolhe por ele.** *Preparação:*
+`RegraDisponibilidade.profissional_id` já existe e fica nulo.
+ 
+### 8.13 Inversão da ordem do fluxo
+ 
+**No MVP resolvido pelo filtro opcional** (3.8.7).
+ 
+### 8.14 Outros itens
+ 
+- **Refinar `IDOSO` por raça** — temos `raca_id`; um Border Collie de 8 não é sênior (3.3.2)
+- App nativo iOS/Android · Gatilho por aproximação (GPS)
+- Catálogo de estilos de tosa por raça, com foto
+- Gestão de promoções (`vigencia_*` já reservados) · reajuste de preço em massa
+- Transferência de reserva entre fornecedores
+- Punição automática do fornecedor
+- **Antecipação de recebíveis** · Venda de produtos · Publicidade · Outras verticais
+### 8.16 Ordenar a busca por preço · 8.17 Busca por raio real
+ 
+**⚠️ A fonte não pode ser o Google** — cláusula 6.3. *Preparação:* lat/long já existem e
+ficam nulos.
+ 
+### 8.18 Ida e volta do taxi dog como serviços separados
+ 
+| Caso | O que muda |
+|---|---|
+| **Só a ida ou só a volta** | o preço vira **por sentido** |
+| **Ida e volta em veículos diferentes** | já suportado |
+| **Buscar num endereço e entregar em outro** | `Reserva` passa a ter **dois** snapshots |
+ 
+### 8.19 Gestão multi-unidade
+ 
+Seletor de unidade · consolidado · catálogo herdado. **Zero migração.**
+ 
+### 8.20 Ajudar o dono a concentrar a rota
+ 
+| Sugestão | O dado que a alimenta |
+|---|---|
+| *"12 pessoas procuraram a Vila Assunção e você não tem vaga lá"* | busca sem resultado |
+| *"suas vagas de terça ficam 60% vazias"* | ocupação por vaga |
+ 
+**Sugere, nunca decide.** *Preparação no MVP:* registrar as buscas sem resultado.
+ 
+### 8.21 Escolher a van nominalmente ao abrir a vaga
+ 
+*Preparação:* `Agendamento.van_id` já existe e já é editável. **Zero migração.**
+ 
+---
+ 
+## 9. Insights técnicos — ainda não decididos
+ 
+### 9.1 O que resta
+ 
+**Só o ponto 5 — o gateway.** E ele **não fecha por decisão nossa**: depende das 12
+perguntas de §9.3 serem respondidas por escrito pelo comercial.
+ 
+**Não há mais decisão de arquitetura pendente.** O que continua aberto é medição de piloto
+(G8, G11, G12, G18, G27, G28, G29, G32, C12, C13) e resposta de terceiro (contador, Meta,
+INPI, gateway) — e isso **continuar aberto é o desenho funcionando**, não uma falha.
+ 
+### 9.2 Concorrência e integridade da agenda
+ 
+✅ **Fechado — §10.**
+ 
+### 9.3 Gateway (ponto 5) — critérios eliminatórios
+ 
+**A solução é sair do fluxo financeiro:** subconta do fornecedor dentro do gateway,
+retida, liberada sob comando via API.
+ 
+> ⚠️ **A dispensa por volume acabou** — Resolução BCB nº 494/2025 (`custos.md` §5.3).
+ 
+**As 12 perguntas:**
+ 
+1. Subconta por fornecedor com split automático?
+2. **Retenção com liberação sob comando via API**? Prazo máximo?
+3. **Estorno de pagamento já dividido, revertendo a parte do fornecedor?** ← derruba a maioria
+4. Pix e cartão têm o mesmo comportamento?
+5. **Subconta aceita pessoa física / MEI, ou exige CNPJ?** (G6)
+6. Estorno **parcial** é suportado?
+7. **Cobrança recorrente** — cartão tokenizado ou Pix Automático?
+8. **Prazo máximo de retenção** — precisa ser **≥ 45 dias**.
+9. **Limite inicial de subcontas e de volume por subconta**? (G14)
+10. **Cobrança avulsa simples** — destrava 8.4, 8.6 e 8.15.
+11. ⚠️ **Um mesmo CNPJ pode ter mais de uma subconta de recebedor?** (G26)
+12. ⚠️ **Como consultar o status real de um pagamento, e existe listagem por período?**
+    (G31) — **sem isso não há reconciliação** (§14.5).
+| Gateway | Situação |
+|---|---|
+| **Efí** | ❌ **Eliminado.** Não estorna cobrança já repassada via split |
+| **Asaas** | ✅ Único com escrow de prateleira, preço público e KYC de MEI |
+| **Pagar.me** | ⚠️ Split só para cliente PSP |
+| **Iugu · Zoop · Take Blip** | ⚠️ Sem preço público |
+| **Stripe Connect** | ⚠️ Falta confirmar contas conectadas brasileiras |
+ 
+> Números e fontes em `docs/custos.md` §2.
+ 
+---
+ 
+## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08*
+ 
+### 10.1 O critério
+ 
+> Ver **§4.19**.
+ 
+### 10.2 As constraints do banco
+ 
+**Quatro, todas no mesmo formato** — possível porque `funcao` é exclusiva (3.2) e porque a
+van entrou no `Agendamento` (3.5.5.4):
+ 
+```sql
+-- profissional não dá dois banhos ao mesmo tempo (fornecedor FIXO)
+ALTER TABLE agendamento ADD CONSTRAINT profissional_sem_sobreposicao
+  EXCLUDE USING gist (
+    profissional_id WITH =,
+    tstzrange(inicio, fim) WITH &&
+  ) WHERE (status IN ('AGUARDANDO_PAGAMENTO', 'AGENDADO', 'EM_ANDAMENTO'))
+  DEFERRABLE INITIALLY DEFERRED;
+ 
+-- a mesma van não faz dois atendimentos ao mesmo tempo (fornecedor MOVEL)
+ALTER TABLE agendamento ADD CONSTRAINT van_sem_sobreposicao
+  EXCLUDE USING gist (
+    van_id WITH =,
+    tstzrange(inicio, fim) WITH &&
+  ) WHERE (status IN ('AGUARDANDO_PAGAMENTO', 'AGENDADO', 'EM_ANDAMENTO'))
+  DEFERRABLE INITIALLY DEFERRED;
+ 
+-- motorista não dirige duas viagens ao mesmo tempo
+ALTER TABLE viagem_taxi_dog ADD CONSTRAINT motorista_sem_sobreposicao
+  EXCLUDE USING gist (motorista_id WITH =, tstzrange(janela_inicio, janela_fim) WITH &&);
+ 
+-- veículo de taxi dog não está em duas viagens ao mesmo tempo
+ALTER TABLE viagem_taxi_dog ADD CONSTRAINT veiculo_sem_sobreposicao
+  EXCLUDE USING gist (veiculo_id WITH =, tstzrange(janela_inicio, janela_fim) WITH &&);
+```
+ 
+**`AGUARDANDO_PAGAMENTO` entra na lista** — é o que trava o slot durante os 20 minutos.
+ 
+#### ⚠️ O que a constraint **não** alcança: o teto de vagas
+ 
+`Σ vagas ≤ nº de vans` é **soma entre linhas**. Vai na camada de serviço, **como
+bloqueio** — 3.5.5.6.
+ 
+> **As duas se complementam:** o teto impede o dono de *prometer* mais do que tem; a
+> constraint impede o sistema de *alocar* a mesma van duas vezes.
+ 
+#### ⚠️ Por que `DEFERRABLE`
+ 
+O motivo é o **remanejo**: quando o dono troca a Amanda e o Rafael de lugar — ou a van 1 e
+a van 2 — o estado intermediário da transação sobrepõe os dois.
+ 
+### 10.3 O deslize da fila
+ 
+**Gatilho: o relógio, com o clique como atalho.** Mecanismo que depende de disciplina falha
+no pet shop atolado — que é exatamente quando o cliente mais precisa ser avisado.
+ 
+**O deslize escreve `inicio_previsto`/`fim_previsto`, nunca `inicio`/`fim`.**
+ 
+⚠️ **Cada van é uma fila independente.**
+⚠️ **A partir de 20 min de deslize o cliente é avisado** (`notificacoes.md` §6.3); **a
+partir de 1h30 ele é consultado** (`cancelamentos.md` §7).
+ 
+### 10.4 O motor de tempo — broker no Postgres
+ 
+| Tarefa | Frequência | Onde a regra mora |
+|---|---|---|
+| Expirar `AGUARDANDO_PAGAMENTO` | a cada minuto | 3.7.3 |
+| **Reconciliar pagamentos pendentes** | a cada N min | §14.5 |
+| **Varrer a régua de notificações** | a cada minuto | §15.1 |
+| Checar atraso de 1h e de 1h30 | contínua | `cancelamentos.md` §7 |
+| Fechar o repasse semanal | segunda-feira | `cancelamentos.md` §6.2 |
+| **Reconciliar saldo com o extrato do gateway** | semanal | §14.5 |
+| **Estender o horizonte de vagas** | diária | 3.5.5.5 |
+| **`pg_dump` para o R2** | semanal | §13.6 |
+| **Gravar o próprio sinal de vida** | a cada minuto | §13.5 |
+ 
+**Fila com broker no próprio Postgres** (`django-q2` ou `huey`), não Celery + Redis.
+Quando algo falhar às 23h de domingo **há um lugar só para olhar**.
+ 
+⚠️ **Cron do provedor foi descartado.** ⚠️ **Expirar não pode ser preguiçoso.**
+⚠️ **Isso exige um segundo processo em produção** — §13.2.
+ 
+⚠️ **Metade desta tabela existe porque o sistema não pode confiar cegamente em terceiro nem
+em si mesmo** — §4.23.
+ 
+### 10.5 Reserva multi-pet é tudo ou nada
+ 
+> *"Às 14h só há vaga para um pet."*
+> `[ 14h só o Thor ]` `[ 15h os dois ]` `[ Ver outros horários ]`
+ 
+⚠️ **No móvel, "duas vagas às 14h" significa duas vans** — dois pets em paralelo, em
+veículos diferentes, no mesmo endereço.
+ 
+### 10.6 Quando a constraint rejeita
+ 
+> *"Esse horário acabou de ser ocupado."* — e a grade recarrega, sem o horário.
+ 
+Nunca "erro interno".
+ 
+### 10.7 Isolamento e ordem de lock
+ 
+**A constraint é o que permite ficar em `READ COMMITTED`.**
+**Ordem consistente de lock:** **sempre ordenar por `inicio`**.
+ 
+---
+ 
+## 11. Agenda de decisões
+ 
+1. ✅ **Stack** — 24/08/2026
+2. ✅ **Modelagem de dados** — 27/08, ampliada até 07/09 (3.1 a 3.9)
+3. ✅ **Concorrência e integridade da agenda** — 27/08, ampliada em 29 e 30/08 (§10)
+4. ✅ **Modelo financeiro** — **07/09/2026, §14**
+5. ⬜ **Gateway de pagamento** — ⚠️ **não fecha por decisão nossa**: depende das 12
+   perguntas de §9.3 respondidas por escrito
+6. ✅ **Motor de notificações** — **07/09/2026, §15**
+7. ✅ **Hospedagem, ambientes e observabilidade** — 31/08/2026, §13
+8. ✅ **Segurança, isolamento e LGPD** — **07/09/2026, §16**
+9. ✅ **Etapas de construção** — E0 a E7, no vocabulário do topo
+10. ✅ **Estratégia de uso do Claude Code** — §12
+---
+ 
+## 12. Protocolo: onde decidir, onde construir ✅ *fechado em 29/08/2026*
+ 
+| Onde | O quê |
+|---|---|
+| **App do Claude / Cowork** | decidir · comparar trade-off · pesquisar preço e norma · escrever e revisar `docs/*.md` · priorizar |
+| **Claude Code (terminal)** | **tudo que toca arquivo do repositório** |
+ 
+**Se o resultado é um arquivo versionado no Git, é Claude Code.** Se é uma decisão, é
+conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código.**
+ 
+> ⚠️ **A conversa de 30/08 é o melhor argumento a favor dessa regra.** O desenho da agenda
+> do móvel mudou **três vezes** numa hora. Se a primeira versão tivesse virado migration,
+> seriam duas migrations de correção e uma tabela com campo morto.
+ 
+### 12.1 Disciplina de sessão
+ 
+- **Uma tarefa = uma sessão = um commit revisável.** `/clear` entre tarefas.
+- **Plan mode antes de executar.**
+- **Nunca aceitar migration sem ler.**
+- **Avaliar o Max** na segunda vez que bater o teto com trabalho esperando.
+### 12.2 O que construir no `.claude/` do repositório
+ 
+| O quê | Faz | Quando |
+|---|---|---|
+| **Hook de pre-commit** | roda `pytest`, barra commit vermelho | **E0** |
+| **Skill `nova-entidade`** | UUID público, UTC, snapshot onde §4.7 manda, três estados onde §4.9 manda | **E1** |
+| **Skill `guarda-de-escopo`** | responde se a tarefa é onda 1, onda 2 ou step 2, **citando o documento** | **E1** |
+| **Subagente `revisor-financeiro`** | revisa mudança que toca dinheiro contra §14 inteiro — invariante soma zero, idempotência, reconciliação | **antes de E5** |
+ 
+### 12.3 O que fazer no Claude Code **primeiro**
+ 
+1. `docker-compose.yml` com Postgres 16 e `btree_gist`.
+2. `django-admin startproject`, apps vazios, `<app>/services.py` desde o primeiro commit.
+3. Tailwind via CLI + HTMX estático.
+4. `pytest` + um teste bobo + GitHub Actions no PR.
+5. **Deploy do esqueleto: web + worker + `/health/`** — §13.
+6. Hook de pre-commit.
+**Nada de modelo de dados ainda** — E1 começa quando E0 estiver verde no CI e no ar.
+ 
+---
+ 
+## 13. Ponto 7 — Hospedagem, ambientes e observabilidade ✅ *fechado em 31/08/2026*
+ 
+### 13.1 A escolha
+ 
+```
+app      Render Web Service Starter        região Virginia
+worker   Render Background Worker Starter  região Virginia      ← 13.2
+banco    Neon Launch                       aws-us-east-1        ← 13.3
+mídia    Cloudflare R2 · erros Sentry · e-mail Resend
+```
+ 
+**Por que gerenciado e não VPS próprio.** Economiza R$ 100 e cobra em **noites**. Com
+10–15 h/semana fora do CLT, noite é o recurso escasso.
+ 
+**Por que Neon e não Render Postgres.** O Neon tem **branching**: clonar produção e testar
+migration contra dado real, **sem servidor de staging**. É o que sustenta 13.4.
+ 
+### 13.2 ⚠️ O app são dois serviços, não um
+ 
+O motor de tempo roda um `qcluster` **separado do web**: mais US$ 7/mês.
+ 
+**Descartado: rodar os dois no mesmo container.** Economizaria R$ 36 e custaria caro no
+primeiro incidente — log misturado, você não sabe qual processo morreu.
+ 
+⚠️ **O worker importa os mesmos serviços que a view** (§4.1).
+ 
+### 13.3 ⚠️ Região — a armadilha e a escolha
+ 
+**O Render não tem região no Brasil. O Neon tem São Paulo.**
+ 
+| Arranjo | Consequência |
+|---|---|
+| Render Virginia + Neon `us-east-1` | ✅ **escolhido** — banco a ~1 ms; ~120 ms Brasil→EUA |
+| ❌ Render Virginia + Neon São Paulo | **cada query cruza o equador** |
+| São Paulo + São Paulo | melhor latência, mais operação |
+ 
+**O que precisa estar perto do banco é o app, não o usuário.**
+ 
+⬜ **G29 — medir no piloto.** Se atrapalhar, a saída é Fly.io/GRU, e **o app não muda**.
+ 
+### 13.4 Ambientes — dois agora, três a partir da E5
+ 
+```
+E0 → E4     local (Docker) + produção
+E5 → ...    local + STAGING + produção
+```
+ 
+**Um ambiente que mente é pior que não ter.** Staging entra na E5 porque **o gateway manda
+webhook**, e testar webhook contra `localhost` exige túnel.
+ 
+**Até lá o branch do Neon cobre o caso perigoso.**
+ 
+### 13.5 ⚠️ Observabilidade — o sinal de vida do worker é o item nº 1
+ 
+```
+o worker grava um timestamp a cada minuto
+GET /health/  → mais de 5 min sem sinal: responde 503
+um monitor de uptime bate no /health/ e avisa
+```
+ 
+| O quê | Quando |
+|---|---|
+| **Sentry** — free, 5.000/mês | **E0** |
+| **`/health/` com sinal de vida** + monitor de uptime | **E0** |
+| **Alerta de `pg_dump` que falhou** | **E0** |
+| **Alerta de horizonte de vagas curto** | **E4** |
+| **Alerta de reconciliação com divergência** | **E5** |
+| **Taxa de falha de entrega de mensagem** | **E6** |
+ 
+⚠️ **O `/health/` não pode consultar só o banco.** Um 200 com o worker morto é pior que
+não ter health check.
+ 
+### 13.6 Backup — o G1, mais uma segunda linha
+ 
+**G1:** sair do plano gratuito **antes do primeiro dinheiro real**.
+ 
+**E o PITR não cobre tudo** — ele não protege contra perder acesso à conta. Um `pg_dump`
+semanal para o **R2** é a única cópia que não depende do provedor. ⚠️ **E precisa avisar
+quando falhar.**
+ 
+### 13.7 Segredos, domínio e CI
+ 
+- **Nada de credencial no repositório** — `claude/ambiente-desenvolvimento.md`.
+- **Conferir segredo com `echo ${#VAR}`.**
+- **Toda conta no e-mail da empresa**, nunca pessoal (G22).
+- **Deploy automático do `main`**, com `pytest` verde no PR como porta.
+### 13.8 Por que isso é fácil de trocar depois
+ 
+| Peça | Como se troca |
+|---|---|
+| Banco | `pg_dump` · nenhum recurso exclusivo do Neon |
+| App e worker | qualquer lugar que rode container Django |
+| Mídia | R2 é S3-compatível |
+| Crescer | **trocar de plano, não de arquitetura** |
+ 
+> ⚠️ **A linha que cresce mal não é técnica:** o escrow cobra **por subconta**, não por
+> faturamento. Por isso **desativar subconta de fornecedor inativo é decisão de produto**.
+ 
+---
+ 
+## 14. Ponto 4 — Modelo financeiro ✅ *fechado em 07/09/2026*
+ 
+### 14.1 ⚠️ Quem paga a taxa do gateway — **o fornecedor, e ela sai de quem retém**
+ 
+**Decisão de negócio, tomada em 07/09.** Numa reserva de R$ 290 no cartão (taxa R$ 9,16):
+ 
+| | Fornecedor recebe | Pet Hub fica com | Take líquido |
+|---|---|---|---|
+| Plataforma absorve | R$ 261,00 | R$ 19,84 | 5,2% |
+| Rateio proporcional | R$ 252,76 | R$ 28,03 | 8,0% |
+| ✅ **Fornecedor absorve** | **R$ 251,84** | **R$ 29,00** | **8,4%** |
+ 
+**Três razões:** é o que ele **já paga na maquininha**; absorver deixa a plataforma com 5,2%
+líquidos, que não paga nem o escrow; e **em linha separada** ele lê *"comissão 10% + taxa do
+cartão"*, não *"a Pet Hub cobra 13%"*.
+ 
+#### ⚠️ A condição que a regra precisa
+ 
+Cancelamento com **mais de 4h** retém 0%: a taxa já foi paga e não volta. Se o fornecedor
+absorvesse, ele ficaria **negativo num atendimento que nunca existiu**.
+ 
+> **A taxa sai de quem fica com dinheiro da reserva. Se ninguém retém, a plataforma
+> absorve.**
+ 
+Tabela completa por desfecho em 3.6.7 e `cancelamentos.md` §3. **O fornecedor nunca fica
+negativo** — no pior caso recebe zero. **Isto fecha o C5 pelo mesmo princípio.**
+ 
+#### O efeito colateral, e ele é o melhor da decisão
+ 
+Pix custa **R$ 1,99**; cartão custa **R$ 9,16**. Com o fornecedor pagando, **ele passa a
+querer Pix tanto quanto a plataforma** — e um fornecedor que pede Pix ao cliente convence
+muito mais que um banner no checkout. A alavanca nº 1 de margem vira **alavanca dos dois
+lados**.
+ 
+#### Base da comissão
+ 
+**A comissão de 10% incide sobre o valor total da reserva, incluindo o taxi dog.** É
+serviço do fornecedor como qualquer outro, e separar criaria um segundo percentual para
+manter. `Reserva.comissao_percentual` é snapshot (3.6.2).
+ 
+### 14.2 `MovimentoFinanceiro` — e a invariante que vale por cem testes
+ 
+```
+MovimentoFinanceiro          append-only: nunca UPDATE, nunca DELETE
+  uuid
+  reserva_id                 ← sempre
+  agendamento_id             ← NULO quando o movimento é da reserva inteira
+  em                         timestamp
+  tipo                       CAPTURA | COMISSAO | TAXA_GATEWAY | RETENCAO
+                             | ESTORNO | REPASSE | AJUSTE
+  parte                      CLIENTE | CUSTODIA | FORNECEDOR | PLATAFORMA | GATEWAY
+  valor_centavos             ← COM SINAL, do ponto de vista da parte
+  referencia_gateway
+  origem                     ← o enum de 3.7.4
+  dados                      JSONB
+```
+ 
+**Exemplo — R$ 290 no cartão, atendimento normal:**
+ 
+```
+tipo           parte        valor
+─────────────────────────────────────
+CAPTURA        CLIENTE     −29000     pagou
+CAPTURA        CUSTODIA    +29000     entrou no escrow
+                                      ── soma 0 ✓
+na conclusão:
+REPASSE        CUSTODIA    −29000
+COMISSAO       PLATAFORMA   +2900
+TAXA_GATEWAY   GATEWAY       +916
+REPASSE        FORNECEDOR  +25184
+                                      ── soma 0 ✓
+```
+ 
+> ⚠️⚠️ **A invariante: a soma de todos os movimentos de uma reserva é sempre zero.**
+>
+> Dinheiro não some nem aparece. Isso é **um teste automatizado de uma linha** que pega
+> quase todo erro financeiro possível — arredondamento, estorno duplicado, split mal
+> recomposto. É §4.15 virando algo verificável em vez de intenção.
+ 
+**Por que separado do `AgendamentoEvento`:** dinheiro se move em momentos que **não são**
+mudança de status — o repasse acontece três dias depois de `CONCLUIDO`. E o ledger precisa
+bater com o gateway ao centavo; o log de eventos não.
+ 
+**Arredondamento:** a comissão arredonda **para baixo**; o centavo que sobra vai para o
+fornecedor. Regra fixa, para nunca existir centavo órfão.
+ 
+### 14.3 Webhook — grava, responde 200, processa depois
+ 
+```
+WebhookRecebido
+  id_externo      ← o id do evento no gateway    UNIQUE  ← a trava
+  payload (JSONB) · recebido_em · processado_em · resultado
+```
+ 
+1. **`UNIQUE` no `id_externo`.** A trava é do **banco**, não do código (§4.19). Reenvio
+   colide, o handler responde 200 e não reprocessa.
+2. **Nunca processar dentro do request.** Recebe → grava → responde 200 → **o worker
+   processa**. Se der exceção no meio do processamento, o evento **já está no banco** e dá
+   para reprocessar; processando no request, o gateway reenviaria e a gente perderia
+   visibilidade.
+### 14.4 Recomposição: nunca calcular delta
+ 
+Toda mudança **recalcula o estado final desejado das três partes**, compara com a soma dos
+movimentos existentes, e grava **só a diferença** como movimentos novos.
+ 
+**Por que não delta:** delta acumula erro de arredondamento e depende da ordem dos eventos.
+**Recompor é idempotente** — rodar duas vezes dá o mesmo resultado.
+ 
+### 14.5 Reconciliação — duas camadas
+ 
+| | O quê | Frequência |
+|---|---|---|
+| **Por reserva** | *"esses pagamentos pendentes há mais de 20 min, qual o status real?"* | a cada N min |
+| **De saldo** | somar os `MovimentoFinanceiro` da semana × extrato do gateway — **divergiu um centavo, alerta** | semanal |
+ 
+```
+a cada N minutos:
+    para cada Reserva PENDENTE criada há mais de 20 min:
+        consultar o gateway
+        pago?     → reabrir o agendamento se o slot ainda estiver livre,
+                    ou estornar automaticamente se não estiver
+        não pago? → confirmar EXPIRADO e encerrar
+```
+ 
+**Por que isto existe:** a borda de 3.7.3 (webhook atrasado sobre `EXPIRADO` dispara
+estorno) só roda **se o webhook chegar atrasado**. Se ele nunca chegar, nada acontece — e o
+cliente descobre pelo extrato do cartão. É o caso 2 de §4.23.1.
+ 
+> **O extrato do gateway é a verdade; o nosso ledger é a nossa crença.** Quando divergem,
+> quem está errado somos nós. **G32** mede a frequência nas primeiras semanas.
+ 
+⬜ **G31** — a pergunta 12 ao gateway existe para isto: sem endpoint de consulta, não há
+reconciliação.
+ 
+**Os dois irmãos do mesmo problema**, ambos no escopo: **estorno recusado** (marcar
+`ESTORNADO` porque *pedimos* é registrar intenção) e **repasse que não roda** (menos
+silencioso, porque o fornecedor reclama — mas depois).
+ 
+### 14.6 O extrato do fornecedor
+ 
+```
+Banho do Thor — 12/09                      R$ 290,00
+  comissão Pet Hub (10%)                  − R$  29,00
+  taxa de pagamento (cartão)              − R$   9,16
+  ─────────────────────────────────────────────────
+  a receber                                 R$ 251,84
+```
+ 
+**Cada linha é um `MovimentoFinanceiro`** — não é relatório calculado na hora. Se o extrato
+e o ledger puderem discordar, um dos dois está mentindo.
+ 
+**A linha da taxa vem separada por decisão de negócio, não de layout** (§14.1).
+ 
+⚠️ **É o único relatório do MVP que não é cosmético** — o fornecedor confere o dinheiro
+dele nele.
+ 
+### 14.7 Cartão tokenizado — com opt-in
+ 
+**Guardamos o token do gateway, nunca o número** (§16.3). É o que faz *"usar o cartão
+salvo"* funcionar, e o token não vale nada fora da nossa conta no gateway.
+ 
+> *"Salvar este cartão para a próxima?"* — **opt-in explícito, removível.**
+ 
+**Entra no MVP, não na onda 2**, por motivo de produto: **banho e tosa é recorrente por
+natureza** — mensal, quinzenal. Se a segunda compra pedir o cartão de novo, o atrito cai em
+cima do cliente que mais vale. É uma coluna e um checkbox, e é o **precursor do agendamento
+recorrente** (8.5).
+ 
+Com endereço e pets já salvos, mais *"repetir o último atendimento"*, a segunda compra vira
+três toques.
+ 
+### 14.8 O que fica para o step 2
+ 
+**Cobrança avulsa** — e com ela os três de §8.4/8.6/8.15. **Antecipação de recebíveis**
+(`cancelamentos.md` §6.4).
+ 
+---
+ 
+## 15. Ponto 6 — Motor de notificações ✅ *fechado em 07/09/2026*
+ 
+> As **regras e os textos** estão em `docs/notificacoes.md`. Aqui está o **motor**.
+ 
+### 15.1 O motor **varre**, não agenda
+ 
+| | Como funciona | Problema |
+|---|---|---|
+| Fila de disparos | ao criar a reserva, agenda M1–M4 na fila | toda mudança precisa **desagendar**. Esqueceu um → mensagem de reserva cancelada |
+| ✅ **Varredura** | a cada minuto: *"quais reservas precisam de qual mensagem agora?"* | uma query por minuto |
+ 
+**A varredura ganha pelo mesmo motivo de §4.17:** o estado atual é a verdade. Reserva
+cancelada simplesmente não é selecionada — **não há nada para lembrar de desfazer**.
+ 
+O volume é minúsculo; a query roda no worker (§10.4).
+ 
+### 15.2 `MensagemEnviada` — a trava é a mesma do webhook
+ 
+```
+MensagemEnviada
+  reserva_id · agendamento_id      ← nulo quando é por reserva (notificacoes.md §1.1)
+  tipo            M1 | M2 | M3 | M4 | CHAMADA_FILA | CHAMADA_TAXI
+                  | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
+  template        qual variante foi usada (M4a × M4b)
+  enviada_em · id_externo
+  status_entrega  ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
+  motivo_supressao
+  UNIQUE (reserva_id, agendamento_id, tipo)     ← a trava
+```
+ 
+O `UNIQUE` é o que torna a varredura **idempotente**: rodar de minuto em minuto não manda
+duas vezes. Mesma família de §14.3.
+ 
+> ⚠️ **`SUPRIMIDA` não é enfeite.** Quando a janela de silêncio empurra a M4 para depois do
+> atendimento e ela não é enviada, isso precisa ser **um fato registrado com motivo** —
+> senão a ausência de mensagem parece bug. §4.23.
+ 
+> ⚠️ **`status_entrega` fecha o caso 5 da varredura.** Um 200 da Meta diz *"aceitei"*, não
+> *"chegou"*. Template reprovado ou WABA bloqueada fazem a régua parar em silêncio — **o
+> alerta dispara quando a taxa de falha sobe**, não quando uma mensagem falha.
+ 
+⚠️ **O `DESLIZE_FILA` é a exceção ao `UNIQUE` simples:** ele pode repetir a cada faixa de
++30 min (`notificacoes.md` §6.3). A chave inclui a faixa.
+ 
+### 15.3 A janela de silêncio vive no motor, não no template
+ 
+A varredura calcula o momento devido; se cair fora de 07:00–21:00, **desliza para frente**;
+se o deslize passar do início do atendimento, **não envia e registra `SUPRIMIDA`**.
+ 
+**Templates `OPERACIONAL` ignoram a janela** — chamada da fila, motorista a caminho, atraso,
+cancelamento pelo fornecedor.
+ 
+### 15.4 O que este ponto fechou
+ 
+| | Decisão |
+|---|---|
+| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida |
+| **N5** | deslize da fila avisa a partir de **20 min**, e a cada **+30** |
+| **N7** | reconfirmação de peso é **tela, não mensagem** — e por isso não precisa de template |
+| **N8** | teto de tempo fora de casa em **minutos absolutos** |
+| **Textos** | os quatro que faltavam, escritos — `notificacoes.md` §10 |
+ 
+---
+ 
+## 16. Ponto 8 — Segurança, isolamento e LGPD ✅ *fechado em 07/09/2026*
+ 
+### 16.1 Isolamento em dois níveis, numa camada só
+ 
+```
+toda consulta a dado de fornecedor passa por um manager com escopo:
+   empresa_id       sempre
+   fornecedor_id    quando Membro.fornecedor_id não é nulo
+```
+ 
+**Nunca `objects.all()` numa tela de fornecedor.** O escopo é da camada de acesso a dados,
+não da view — se ficar na view, a próxima view esquece.
+ 
+> ⚠️ **Com n=1 no piloto isso não é testável na prática — por isso o teste é escrito antes
+> de existir o segundo fornecedor.** Para cada modelo com dono, um caso automatizado
+> provando que a empresa A não lê a empresa B. Construir depois é reescrever consulta por
+> consulta.
+ 
+### 16.2 O que o `OPERADOR` não vê
+ 
+**Extrato, comissão, custos e o valor da reserva.** Ele vê o serviço, o pet e o horário.
+ 
+Como o pagamento é **sempre antecipado** (3.6.5), ele não precisa do valor para operar — e
+essa é a razão de o recorte ser limpo em vez de negociado.
+ 
+### 16.3 O que nunca se guarda
+ 
+| | Guardar? |
+|---|---|
+| **Número do cartão** (PAN, CVV) | ❌ **Nunca.** É PCI — ter no banco é **incidente**, não bug |
+| **Token do gateway** | ✅ **Sim**, com opt-in (§14.7). Não vale nada fora da nossa conta |
+| **Coordenada real do cliente** | ❌ **Não.** O sistema usa o **centroide da região** (3.8.5) |
+ 
+**O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (3.6.10)
+— e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.
+ 
+### 16.4 Exclusão de conta: **anonimiza, não apaga**
+ 
+A LGPD dá direito à eliminação; a obrigação fiscal manda guardar registro de transação. Os
+dois se resolvem assim:
+ 
+- `Agendamento` e `MovimentoFinanceiro` **permanecem** — são registro financeiro;
+- `PerfilCliente` é **anonimizado**;
+- **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
+### 16.5 O trio obrigatório — e ele é da E7
+ 
+Mesmo dispensada de DPO por porte (Res. CD/ANPD 2/2022, art. 11 — `custos.md` §5.5), a
+plataforma **precisa** de:
+ 
+1. **Política de privacidade**
+2. **Canal do titular** — `privacidade@`
+3. **Registro de operações** em formato simplificado
+**Base legal:** execução de contrato (art. 7º, V) para tudo que é operação. **Consentimento
+só para marketing** — e marketing não existe no MVP.
+ 
+> ⚠️ **Não se corta por ser piloto fechado.** Os tutores são pessoas reais, com endereço
+> residencial guardado desde a primeira reserva.
+ 
+### 16.6 O básico que não se inventa
+ 
+- **Hashing padrão do Django** — nunca implementação própria.
+- **Rate limit no login.**
+- **Expiração de sessão.**
+- **HTTPS obrigatório**, `SECURE_*` ligados.
+- **Segredo só em variável de ambiente** (§13.7).
