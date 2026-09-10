@@ -1217,6 +1217,7 @@ background.
 | G35 | Subir o Background Worker do Render (~US$7/mês) e acrescentar a checagem de sinal de vida ao `/health/` | E5, com a primeira tarefa agendada |
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
+| G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→Virginia (G29) | Antes do piloto aberto |
  
 ---
  
