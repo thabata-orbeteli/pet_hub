@@ -1,0 +1,14 @@
+{
+  "name": "pet-hub-frontend",
+  "private": true,
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.3",
+    "htmx.org": "2.0.10"
+  },
+  "scripts": {
+    "copy:htmx": "cp node_modules/htmx.org/dist/htmx.min.js static/js/htmx.min.js",
+    "build:css": "tailwindcss -i ./static/css/input.css -o ./static/css/output.css --minify",
+    "watch:css": "tailwindcss -i ./static/css/input.css -o ./static/css/output.css --watch",
+    "build": "npm run copy:htmx && npm run build:css"
+  }
+}

@@ -1615,7 +1615,28 @@ quando falhar.**
  
 > ⚠️ **A linha que cresce mal não é técnica:** o escrow cobra **por subconta**, não por
 > faturamento. Por isso **desativar subconta de fornecedor inativo é decisão de produto**.
- 
+
+### 13.9 `static/css/output.css` vai para o Git — *fechado em 10/09/2026*
+
+**Motivo:** a imagem de produção do Render fica só Python, sem Node. Buildar o CSS no
+deploy para gerar um arquivo que só muda quando um template muda não paga a complexidade
+de ter Node na imagem.
+
+**Como funciona:** Tailwind v4 via `@tailwindcss/cli`, sem `tailwind.config.js`. A
+varredura de classes é **declarada, não automática** — `static/css/input.css` tem
+`@source` explícito apontando para `templates/` e `nucleo/`. Deixar a v4 detectar sozinha
+dependeria de onde o build é invocado; como `input.css` mora em `static/css/`, a raiz
+errada geraria um `output.css` sem nenhuma utility, a página perderia o estilo, e nenhum
+teste que só confira "o arquivo existe e é referenciado" pegaria isso — é o §4.23 de novo,
+falha silenciosa.
+
+`npm run build` gera `static/css/output.css` (minificado) e copia `htmx.min.js` de
+`node_modules/htmx.org/dist/` para `static/js/`. Os dois arquivos gerados **e**
+`package-lock.json` vão para o Git; `node_modules/` não. O teste de fumaça em
+`tests/test_frontend.py` verifica que `output.css` contém a regra de uma classe usada no
+template — pega tanto `@source` mal configurado quanto CSS desatualizado esquecido antes
+do commit.
+
 ---
  
 ## 14. Ponto 4 — Modelo financeiro ✅ *fechado em 07/09/2026*

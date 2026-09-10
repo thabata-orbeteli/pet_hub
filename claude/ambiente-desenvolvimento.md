@@ -219,6 +219,29 @@ tamanho sem imprimir o conteúdo.
 - **Chave que apareceu em qualquer output é chave queimada** — rotaciona,
   não avalia o risco.
 
+## Frontend estático (Tailwind + HTMX)
+
+Node só existe na máquina de desenvolvimento — a imagem de produção do Render é só
+Python (`architecture.md` §13.9). `static/css/output.css` e `static/js/htmx.min.js` vão
+para o Git já gerados; ninguém precisa de Node para rodar `pytest` ou servir a página.
+
+```bash
+npm install       # instala @tailwindcss/cli e htmx.org, pinados em package.json
+npm run build     # gera output.css e copia htmx.min.js — rodar antes de todo commit
+npm run watch:css # rebuilda output.css a cada mudança de template, sem minificar
+```
+
+**Atualizar a versão do htmx:** editar a versão em `package.json` (sem caret),
+`npm install` para atualizar `package-lock.json`, `npm run build` para copiar o
+`htmx.min.js` novo, conferir o [changelog do htmx](https://htmx.org/docs/#introduction)
+pela mudança de major, rodar `pytest` e testar manualmente no `runserver` antes de
+commitar os três arquivos juntos (`package.json`, `package-lock.json`,
+`static/js/htmx.min.js`).
+
+**Atualizar a versão do Tailwind:** mesma mecânica, mas atenção ao `@source` em
+`static/css/input.css` — troca de major do Tailwind é o momento mais provável de a
+sintaxe de `@source` mudar.
+
 ## Git hooks
 
 Hook de pre-commit versionado em `.githooks/pre-commit` (roda `pytest`, barra

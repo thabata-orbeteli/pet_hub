@@ -17,6 +17,9 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
+from nucleo import views as nucleo_views
+
 urlpatterns = [
+    path('', nucleo_views.home, name='home'),
     path('admin/', admin.site.urls),
 ]
