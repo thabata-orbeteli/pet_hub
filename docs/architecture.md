@@ -1214,6 +1214,9 @@ background.
 | **G32** | **Conferir a divergência do ledger contra o extrato do gateway** — se divergir com frequência, o desenho de §14.2 está errado, não a conta | Primeiras 4 semanas com dinheiro real |
 | G33 | `psycopg[binary]` em produção — a doc do psycopg 3 desaconselha; trocar pelo build sem binário | E4 (deploy) |
 | G34 | Banco de teste (`test_<dbname>`) não herda `btree_gist` do init script — resolver com `django.contrib.postgres.operations.BtreeGistExtension` numa migration | E2 (primeira exclusion constraint) |
+| G35 | Subir o Background Worker do Render (~US$7/mês) e acrescentar a checagem de sinal de vida ao `/health/` | E5, com a primeira tarefa agendada |
+| G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
+| G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
  
 ---
  
@@ -1543,7 +1546,19 @@ O motor de tempo roda um `qcluster` **separado do web**: mais US$ 7/mês.
 primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 ⚠️ **O worker importa os mesmos serviços que a view** (§4.1).
- 
+
+> ⚠️ **Nesta etapa (E0) sobe só o WEB — fechado em 10/09/2026.** O Background Worker não
+> tem plano gratuito, e ainda não haveria o que ele executasse: a tabela do §10.4 (expirar
+> pagamento, varrer notificação, reconciliar, repasse) só existe a partir da E5. O worker
+> entra junto com a primeira tarefa agendada de verdade — G35.
+>
+> **Consequência no `/health/` desta etapa:** ele confere só o banco. Não escreve o
+> heartbeat do worker agora — seria código morto, e §13.5 já avisa que 200 com worker
+> morto é pior que nada; sem worker, não há o que checar.
+>
+> **Mesma lógica para o `pg_dump` semanal (§13.6):** é tarefa de worker, entra com ele.
+> Sem conta no R2 ainda.
+
 ### 13.3 ⚠️ Região — a armadilha e a escolha
  
 **O Render não tem região no Brasil. O Neon tem São Paulo.**

@@ -21,5 +21,6 @@ from nucleo import views as nucleo_views
 
 urlpatterns = [
     path('', nucleo_views.home, name='home'),
+    path('health/', nucleo_views.health, name='health'),
     path('admin/', admin.site.urls),
 ]
