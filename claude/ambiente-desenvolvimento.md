@@ -139,6 +139,12 @@ dinheiro de terceiros, código não lido é passivo.
 - WSL (Ubuntu) no Windows, pelo terminal integrado do VS Code (Remote - WSL).
 - Usuário Linux `thabata`, projeto em `~/projetos/pet_hub`.
 - Node via nvm (v24 na época do setup) — usado só para o build do Tailwind.
+
+### Ambiente
+
+Neste WSL não existe `python` no PATH, só `python3`, `python3.12` e o do
+venv. Todo comando usa `python3` ou o venv ativado (`.venv/bin/python`).
+
 ## Claude Code
  
 Instalado com o **instalador nativo**, não npm:
@@ -202,6 +208,16 @@ e `.env` fora do Git.
  
 Hábito adotado: conferir variável de segredo com `echo ${#VAR}` — mostra o
 tamanho sem imprimir o conteúdo.
+ 
+### Segredos
+
+- **Nunca editar linha de `.env` com `sed`, `awk` ou regex** — caractere
+  especial na chave (`&`, `/`, `\`) corrompe a substituição em silêncio.
+  Leitura e reescrita em Python, linha a linha.
+- **Nunca `cat`, `grep` ou `head` num `.env`.** Conferência só por tamanho:
+  `echo ${#DJANGO_SECRET_KEY}`.
+- **Chave que apareceu em qualquer output é chave queimada** — rotaciona,
+  não avalia o risco.
  
 ---
  
