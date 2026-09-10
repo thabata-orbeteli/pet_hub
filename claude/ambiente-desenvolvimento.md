@@ -218,7 +218,32 @@ tamanho sem imprimir o conteúdo.
   `echo ${#DJANGO_SECRET_KEY}`.
 - **Chave que apareceu em qualquer output é chave queimada** — rotaciona,
   não avalia o risco.
- 
+
+## Git hooks
+
+Hook de pre-commit versionado em `.githooks/pre-commit` (roda `pytest`, barra
+commit vermelho — para qualquer autor, Claude Code ou terminal). O
+`core.hooksPath` é config local do clone, **não vem junto com o repo** —
+cada pessoa roda uma vez:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+**Limitações conhecidas, não resolvidas agora:**
+
+- **O hook testa a árvore de trabalho, não o stage.** Se o commit é parcial
+  (`git add` de só parte das mudanças), o `pytest` rodou em cima de algo
+  diferente do que foi de fato commitado. Resolver exige stash dentro do
+  hook, que tem os próprios modos de falhar — fica como limitação
+  conhecida.
+- **`git commit --no-verify` pula o hook.** Documentado de propósito: numa
+  madrugada com trabalho pela metade, a saída mais fácil é desabilitar o
+  hook de vez — melhor que a pessoa saiba que `--no-verify` já resolve o
+  bloqueio pontual sem precisar tocar em configuração.
+- **Quando a suíte passar de ~10s**, o hook deixa de ser barato e a regra
+  vira "hook roda subconjunto rápido, CI roda tudo". Não é agora.
+
 ---
  
 ## Próximo passo

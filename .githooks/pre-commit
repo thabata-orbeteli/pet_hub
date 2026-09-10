@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+if [ -x .venv/bin/pytest ]; then
+    PYTEST=.venv/bin/pytest
+elif command -v pytest > /dev/null 2>&1; then
+    PYTEST=pytest
+else
+    echo "pre-commit: pytest não encontrado. Ative o venv ou rode:"
+    echo "  python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
+    exit 1
+fi
+exec "$PYTEST" -q

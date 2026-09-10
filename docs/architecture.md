@@ -1496,10 +1496,15 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
  
 | O quê | Faz | Quando |
 |---|---|---|
-| **Hook de pre-commit** | roda `pytest`, barra commit vermelho | **E0** |
 | **Skill `nova-entidade`** | UUID público, UTC, snapshot onde §4.7 manda, três estados onde §4.9 manda | **E1** |
 | **Skill `guarda-de-escopo`** | responde se a tarefa é onda 1, onda 2 ou step 2, **citando o documento** | **E1** |
 | **Subagente `revisor-financeiro`** | revisa mudança que toca dinheiro contra §14 inteiro — invariante soma zero, idempotência, reconciliação | **antes de E5** |
+
+> ⚠️ **Corrigido em 10/09/2026: o hook de pre-commit não é `.claude/`, é git
+> hook versionado (`.githooks/`).** Hook em `.claude/` só intercepta commit
+> feito pelo Claude Code — commit direto no terminal passaria direto. Git
+> hook cumpre "barra commit vermelho" dos dois lados. Setup e limitações em
+> `claude/ambiente-desenvolvimento.md`.
  
 ### 12.3 O que fazer no Claude Code **primeiro**
  
