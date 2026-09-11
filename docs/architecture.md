@@ -46,7 +46,7 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 07/09/2026 — **pontos 4, 6 e 8 fechados.**
+**Última atualização:** 11/09/2026 — E0 fechada, itens 1 a 6 do §12.3.
  
 ---
  
@@ -1167,6 +1167,11 @@ background.
 | **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** | 31/08 |
 | **Multa de remarcação · ajuste de valor · taxa por atraso** | **Step 2, os três juntos** | **07/09** |
 | **Refinar `IDOSO` por raça** | Step 2 (8.14) | **07/09** |
+| Na E0 sobe só o WEB — worker entra na E5 com a primeira tarefa agendada | Recorte | 10/09 |
+| `static/css/output.css` versionado no Git — produção sem Node | Fica no MVP | 10/09 |
+| `settings.py` fail-closed — SECRET_KEY, DEBUG, ALLOWED_HOSTS | Fica no MVP | 10/09 |
+| Hook de pre-commit é git hook (`.githooks/`), não `.claude/` | Fica no MVP | 10/09 |
+| Render Ohio + Neon `aws-us-east-2` — gratuito do Neon não tem Virginia | Fica no MVP | 11/09 |
 | **Escolher a van nominalmente** | Step 2 (8.21) | 30/08 |
 | **Seletor de unidade e consolidado** | Step 2 (3.9.1) | 29/08 |
 | **Ida e volta do taxi dog separados** | Step 2 (8.18) | 27/08 |
@@ -1208,7 +1213,7 @@ background.
 | G26 | ⚠️ **Um mesmo CNPJ pode ter mais de uma subconta?** | Com as 12 perguntas |
 | G27 | **Medir se a vaga declarada bate com a realidade** | Após o piloto |
 | G28 | **Medir se a van atribuída é a que foi de fato** | Após o piloto |
-| G29 | ⚠️ **Medir a latência Brasil→Virginia no celular do cliente** | Durante o piloto fechado |
+| G29 | ⚠️ **Medir a latência Brasil→Ohio no celular do cliente** | Durante o piloto fechado |
 | G30 | **Reavaliar plano do Render** | Antes do piloto aberto |
 | G31 | ⚠️ **Como consultar o status real de um pagamento** — endpoint, limite, listagem por período. **Sem isso não há reconciliação** | Com as 12 perguntas |
 | **G32** | **Conferir a divergência do ledger contra o extrato do gateway** — se divergir com frequência, o desenho de §14.2 está errado, não a conta | Primeiras 4 semanas com dinheiro real |
@@ -1217,7 +1222,7 @@ background.
 | G35 | Subir o Background Worker do Render (~US$7/mês) e acrescentar a checagem de sinal de vida ao `/health/` | E5, com a primeira tarefa agendada |
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
-| G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→Virginia (G29) | Antes do piloto aberto |
+| G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→EUA (G29) | Antes do piloto aberto |
  
 ---
  
@@ -1496,6 +1501,9 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 - **Plan mode antes de executar.**
 - **Nunca aceitar migration sem ler.**
 - **Avaliar o Max** na segunda vez que bater o teto com trabalho esperando.
+- **Subagente só onde há julgamento** — configuração com teste objetivo não se
+  beneficia, e cada subagente reconstrói o contexto do zero. (Aprendido na E0: dois
+  subagentes de exploração num item de seis arquivos estouraram o limite de sessão.)
 ### 12.2 O que construir no `.claude/` do repositório
  
 | O quê | Faz | Quando |
@@ -1510,15 +1518,17 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 > hook cumpre "barra commit vermelho" dos dois lados. Setup e limitações em
 > `claude/ambiente-desenvolvimento.md`.
  
-### 12.3 O que fazer no Claude Code **primeiro**
+### 12.3 ✅ E0 FECHADA EM 11/09/2026
  
-1. `docker-compose.yml` com Postgres 16 e `btree_gist`.
-2. `django-admin startproject`, apps vazios, `<app>/services.py` desde o primeiro commit.
-3. Tailwind via CLI + HTMX estático.
-4. `pytest` + um teste bobo + GitHub Actions no PR.
-5. **Deploy do esqueleto: web + worker + `/health/`** — §13.
-6. Hook de pre-commit.
+1. ✅ `docker-compose.yml` com Postgres 16 e `btree_gist`.
+2. ✅ `django-admin startproject`, apps vazios, `<app>/services.py` desde o primeiro commit.
+3. ✅ Tailwind via CLI + HTMX estático.
+4. ✅ `pytest` + um teste bobo + GitHub Actions no PR.
+5. ✅ **Deploy do esqueleto** — web + `/health/`; worker adiado para a E5, G35.
+6. ✅ Hook de pre-commit.
+
 **Nada de modelo de dados ainda** — E1 começa quando E0 estiver verde no CI e no ar.
+Os dois requisitos foram cumpridos em 11/09/2026.
  
 ---
  
@@ -1602,15 +1612,16 @@ um monitor de uptime bate no /health/ e avisa
  
 | O quê | Quando |
 |---|---|
-| **Sentry** — free, 5.000/mês | **E0** |
-| **`/health/` com sinal de vida** + monitor de uptime | **E0** |
-| **Alerta de `pg_dump` que falhou** | **E0** |
+| **Sentry** | ✅ **E0** |
+| **`/health/`** | ✅ **E0** (parcial — banco na E0, sinal de vida do worker na E5, G35) |
+| **Monitor de uptime** | ⬜ **E0 pendente** |
+| **Alerta de `pg_dump` que falhou** | → **E5, com o worker** |
 | **Alerta de horizonte de vagas curto** | **E4** |
 | **Alerta de reconciliação com divergência** | **E5** |
 | **Taxa de falha de entrega de mensagem** | **E6** |
  
 ⚠️ **O `/health/` não pode consultar só o banco.** Um 200 com o worker morto é pior que
-não ter health check.
+não ter health check. (Vale a partir da E5 — antes disso não existe worker.)
  
 ### 13.6 Backup — o G1, mais uma segunda linha
  
@@ -1626,6 +1637,8 @@ quando falhar.**
 - **Conferir segredo com `echo ${#VAR}`.**
 - **Toda conta no e-mail da empresa**, nunca pessoal (G22).
 - **Deploy automático do `main`**, com `pytest` verde no PR como porta.
+- **Segredo de produção nem é gerado dentro da sessão do Claude Code** — quando o
+  provedor souber gerar (`generateValue` no Render), ele gera; o que ninguém viu não vaza.
 ### 13.8 Por que isso é fácil de trocar depois
  
 | Peça | Como se troca |
@@ -1637,6 +1650,13 @@ quando falhar.**
  
 > ⚠️ **A linha que cresce mal não é técnica:** o escrow cobra **por subconta**, não por
 > faturamento. Por isso **desativar subconta de fornecedor inativo é decisão de produto**.
+
+> ⚠️ O fluxo nativo do Neon foi recusado por desenho — neon.ts, neon deploy, driver
+> serverless e o MCP deles criariam um caminho de deploy concorrente com o Render e
+> amarrariam o app ao provedor, contra o §4.4. Do Neon usa-se só a connection string,
+> direta (sem -pooler: o pooler é pgbouncer em modo transação, e o psycopg 3 usa prepared
+> statements — a combinação quebra de forma intermitente). O branching é o único recurso
+> deles que interessa, e é E5, pelo painel.
 
 ### 13.9 `static/css/output.css` vai para o Git — *fechado em 10/09/2026*
 
@@ -1658,6 +1678,14 @@ falha silenciosa.
 `tests/test_frontend.py` verifica que `output.css` contém a regra de uma classe usada no
 template — pega tanto `@source` mal configurado quanto CSS desatualizado esquecido antes
 do commit.
+
+### 13.10 `settings.py` fail-closed — *fechado em 10/09/2026*
+
+Arquivo único dirigido por env; `SECRET_KEY` ausente derruba o boot, fallback só com
+`DEBUG=True`; `DJANGO_DEBUG` default `False`; `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS` de
+env, nunca vazios; com `DEBUG=False` os `SECURE_*` (HSTS 3600 — G36) e
+`SECURE_PROXY_SSL_HEADER`; `sentry_sdk.init` só com DSN presente e
+`send_default_pii=False`. É o §16.6.
 
 ---
  
@@ -1938,6 +1966,9 @@ essa é a razão de o recorte ser limpo em vez de negociado.
  
 **O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (3.6.10)
 — e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.
+
+> ⚠️ O Sentry não pode virar depósito desse dado. `send_default_pii=False` é o que
+> impede stack trace de carregar e-mail, IP e corpo de request para fora — §13.10.
  
 ### 16.4 Exclusão de conta: **anonimiza, não apaga**
  
@@ -1960,6 +1991,10 @@ só para marketing** — e marketing não existe no MVP.
  
 > ⚠️ **Não se corta por ser piloto fechado.** Os tutores são pessoas reais, com endereço
 > residencial guardado desde a primeira reserva.
+
+> ⚠️ A política precisa dizer que o dado é processado FORA DO BRASIL. App, banco e Sentry
+> estão nos EUA (§13.1). A LGPD permite a transferência internacional (arts. 33–36), mas
+> ela tem que estar declarada — em português claro, como manda §16.4.
  
 ### 16.6 O básico que não se inventa
  
