@@ -1527,9 +1527,9 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 ### 13.1 A escolha
  
 ```
-app      Render Web Service Starter        região Virginia
-worker   Render Background Worker Starter  região Virginia      ← 13.2
-banco    Neon Launch                       aws-us-east-1        ← 13.3
+app      Render Web Service Starter        região Ohio
+worker   Render Background Worker Starter  região Ohio          ← 13.2
+banco    Neon Launch                       aws-us-east-2        ← 13.3
 mídia    Cloudflare R2 · erros Sentry · e-mail Resend
 ```
  
@@ -1566,11 +1566,17 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 | Arranjo | Consequência |
 |---|---|
-| Render Virginia + Neon `us-east-1` | ✅ **escolhido** — banco a ~1 ms; ~120 ms Brasil→EUA |
+| ❌ Render Virginia + Neon `us-east-1` | plano gratuito do Neon não oferece `us-east-1` |
+| Render Ohio + Neon `aws-us-east-2` | ✅ **escolhido** — banco a ~1 ms; ~120 ms Brasil→EUA |
 | ❌ Render Virginia + Neon São Paulo | **cada query cruza o equador** |
 | São Paulo + São Paulo | melhor latência, mais operação |
  
 **O que precisa estar perto do banco é o app, não o usuário.**
+
+> ✅ **Corrigido em 11/09/2026: Virginia era o meio, não o fim.** O plano gratuito do Neon
+> não tem `us-east-1` (N. Virginia) — só `aws-us-east-2` (Ohio). A decisão original era
+> **app e banco na mesma região**; o Render acompanha o banco, não o contrário. Arranjo
+> final: **Render Ohio + Neon `aws-us-east-2`**.
  
 ⬜ **G29 — medir no piloto.** Se atrapalhar, a saída é Fly.io/GRU, e **o app não muda**.
  
