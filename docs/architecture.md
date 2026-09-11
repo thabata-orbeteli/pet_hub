@@ -1509,8 +1509,11 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 | O quê | Faz | Quando |
 |---|---|---|
 | **Skill `nova-entidade`** | UUID público, UTC, snapshot onde §4.7 manda, três estados onde §4.9 manda | **E1** |
-| **Skill `guarda-de-escopo`** | responde se a tarefa é onda 1, onda 2 ou step 2, **citando o documento** | **E1** |
 | **Subagente `revisor-financeiro`** | revisa mudança que toca dinheiro contra §14 inteiro — invariante soma zero, idempotência, reconciliação | **antes de E5** |
+
+> ⚠️ A lista completa de hooks, skills e subagentes está em
+> `claude/orquestracao-e-modelos.md` (ponto 10, fechado em 09/09/2026), que é a
+> fonte da verdade. Esta tabela é resumo e pode ficar atrás.
 
 > ⚠️ **Corrigido em 10/09/2026: o hook de pre-commit não é `.claude/`, é git
 > hook versionado (`.githooks/`).** Hook em `.claude/` só intercepta commit
