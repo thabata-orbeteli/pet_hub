@@ -1203,7 +1203,7 @@ background.
 | G16 | **Marca no INPI** — 18 a 34 meses | Assim que o nome fechar |
 | G17 | **Gateway retém por ≥45 dias** e faz estorno parcial de split? | Ponto 5 |
 | G18 | **Medir a frequência de remarcação tardia** | Após o piloto |
-| G19 | **Curar as três cidades do ABC** — **sem bairro** | Antes do primeiro fornecedor |
+| ~~G19~~ | ~~Curar as três cidades do ABC~~ | ✅ **Fechado em 11/09** — 3.8.2, app `regioes`. Faixa de CEP por cidade (não o bloco combinado dos Correios), fonte komercialize.com.br cruzada com ruacep.com.br |
 | G20 | **Revisar as faixas de CEP** | Anual |
 | G21 | **Geocodificar o endereço do fornecedor** | Onda 2 |
 | G22 | **Migrar para CNPJ próprio** (`custos.md` §5.2.1) | No primeiro fornecedor fora da família |
