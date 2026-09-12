@@ -1,5 +1,104 @@
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.db import models
+
+from nucleo.managers import QuerySetComDono
+from nucleo.models import ModeloBase
+from regioes.model_fields import CampoCep
 
 
 class Usuario(AbstractUser):
     pass
+
+
+class PerfilCliente(ModeloBase):
+    """Dados de quem contrata (§3.1). Orçamento fechado de campos (§4.10):
+    `User` já cobre nome e e-mail. `telefone` é o único campo próprio porque
+    é o canal inteiro do motor de notificação (M1–M4, chamada de taxi dog,
+    chamada da fila) — sem ele nenhuma mensagem sai."""
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="perfil_cliente")
+    telefone = models.CharField(max_length=20)
+
+    def __str__(self):
+        return self.user.get_full_name() or self.user.get_username()
+
+
+class Membro(ModeloBase):
+    """Vínculo entre `User` e `Empresa` (§3.1). `fornecedor` nulo = acesso a
+    todas as unidades."""
+
+    class Papel(models.TextChoices):
+        DONO = "DONO", "Dono"
+        OPERADOR = "OPERADOR", "Operador"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="membros")
+    empresa = models.ForeignKey("fornecedores.Empresa", on_delete=models.CASCADE, related_name="membros")
+    fornecedor = models.ForeignKey(
+        "fornecedores.Fornecedor",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="membros",
+    )
+    papel = models.CharField(max_length=8, choices=Papel.choices)
+
+    objects = QuerySetComDono.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "empresa"], name="membro_unico_por_user_empresa"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} @ {self.empresa} ({self.papel})"
+
+
+class Endereco(ModeloBase):
+    """Coleção do cliente (casa, trabalho) — §3.8.4. É o dado mais sensível
+    do sistema (§16.3); a reserva guarda snapshot, nunca lê esta linha
+    depois do fato (§4.7)."""
+
+    # CASCADE: a reserva guarda snapshot do endereço (§3.6.10) — o histórico
+    # não depende da linha viva.
+    cliente = models.ForeignKey(PerfilCliente, on_delete=models.CASCADE, related_name="enderecos")
+    cep = CampoCep()
+    logradouro = models.CharField(max_length=200)
+    numero = models.CharField(max_length=20)
+    complemento = models.CharField(max_length=100, blank=True)
+    # Texto, nunca FK (§3.8.4) — o ViaCEP devolve bairro vazio em cidade sem
+    # codificação por logradouro, e não é usado para resolver região.
+    bairro_texto = models.CharField(max_length=100, blank=True)
+    # Derivada do CEP (regioes.services). NULA quando o CEP não cai em
+    # nenhuma região curada — o cadastro do endereço não pode falhar por
+    # isso, só significa que a plataforma não promete fornecedor ali (§3.8.2).
+    regiao = models.ForeignKey(
+        "regioes.Regiao",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="enderecos",
+    )
+    apelido = models.CharField(max_length=50, blank=True)
+    padrao = models.BooleanField(default=False)
+    # NULOS no MVP — o sistema usa o centroide da região, nunca a coordenada
+    # real do cliente (§16.3, §3.8.5).
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            # Índice parcial (skill migration-segura) — só um padrão por
+            # cliente. NÃO é DEFERRABLE: trocar o padrão é duas instruções
+            # (tira o antigo, depois marca o novo), nunca os dois `True` ao
+            # mesmo tempo na mesma transação — diferente da agenda, que troca
+            # dois recursos numa escrita só.
+            models.UniqueConstraint(
+                fields=["cliente"],
+                condition=models.Q(padrao=True),
+                name="endereco_padrao_unico_por_cliente",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.logradouro}, {self.numero}"

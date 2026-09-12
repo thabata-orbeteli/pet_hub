@@ -1223,6 +1223,7 @@ background.
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
 | G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→EUA (G29) | Antes do piloto aberto |
+| G39 | ⚠️ `para(membro)` é opt-in — nada impede `Modelo.objects.all()` passar por fora da barreira do §16.1. Escrever um teste que varre `views/` e `services/` procurando `.objects.` em model com dono | E3, quando as primeiras telas de fornecedor existirem |
  
 ---
  

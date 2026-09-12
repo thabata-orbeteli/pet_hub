@@ -1,0 +1,94 @@
+from types import SimpleNamespace
+
+import pytest
+from django.contrib.auth import get_user_model
+
+from contas.models import Membro
+from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissional, Van, Veiculo
+from regioes.models import Regiao
+
+
+@pytest.fixture
+def duas_empresas(db):
+    """Duas empresas de mentira, cada uma com um fornecedor fixo e um móvel,
+    para provar o isolamento do §16.1 — "com n=1 no piloto isso não é
+    testável na prática" — este é o teste escrito antes de existir o
+    segundo fornecedor de verdade."""
+    Usuario = get_user_model()
+    regiao = Regiao.objects.create(nome="Cidade Teste", uf="SP", tipo=Regiao.Tipo.CIDADE)
+
+    def criar_fornecedor(empresa, tipo, nome):
+        return Fornecedor.objects.create(
+            empresa=empresa,
+            nome=nome,
+            tipo=tipo,
+            endereco_cep="09000000",
+            endereco_logradouro="Rua Teste",
+            endereco_numero="1",
+        )
+
+    empresa_a = Empresa.objects.create(razao_social="Empresa A", cnpj="11111111000111")
+    empresa_b = Empresa.objects.create(razao_social="Empresa B", cnpj="22222222000122")
+
+    fornecedor_a_fixo = criar_fornecedor(empresa_a, Fornecedor.Tipo.FIXO, "A Fixo")
+    fornecedor_a_movel = criar_fornecedor(empresa_a, Fornecedor.Tipo.MOVEL, "A Móvel")
+    fornecedor_b_fixo = criar_fornecedor(empresa_b, Fornecedor.Tipo.FIXO, "B Fixo")
+    fornecedor_b_movel = criar_fornecedor(empresa_b, Fornecedor.Tipo.MOVEL, "B Móvel")
+
+    van_a = Van.objects.create(fornecedor=fornecedor_a_movel, apelido="Van A", placa="AAA0A00")
+    van_b = Van.objects.create(fornecedor=fornecedor_b_movel, apelido="Van B", placa="BBB0B00")
+
+    veiculo_a = Veiculo.objects.create(
+        fornecedor=fornecedor_a_fixo, apelido="Fusca A", placa="AAA1A11", capacidade_pets=2
+    )
+    veiculo_b = Veiculo.objects.create(
+        fornecedor=fornecedor_b_fixo, apelido="Fusca B", placa="BBB1B11", capacidade_pets=2
+    )
+
+    profissional_a = Profissional.objects.create(
+        fornecedor=fornecedor_a_fixo, nome="Amanda", funcao=Profissional.Funcao.ATENDE
+    )
+    profissional_b = Profissional.objects.create(
+        fornecedor=fornecedor_b_fixo, nome="Beto", funcao=Profissional.Funcao.ATENDE
+    )
+
+    atendimento_a = AtendimentoRegiao.objects.create(
+        fornecedor=fornecedor_a_movel, regiao=regiao, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+    atendimento_b = AtendimentoRegiao.objects.create(
+        fornecedor=fornecedor_b_movel, regiao=regiao, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+
+    user_dono_a = Usuario.objects.create_user(username="dono_a", password="x")
+    user_operador_a_fixo = Usuario.objects.create_user(username="operador_a_fixo", password="x")
+    user_dono_b = Usuario.objects.create_user(username="dono_b", password="x")
+
+    membro_dono_a = Membro.objects.create(user=user_dono_a, empresa=empresa_a, papel=Membro.Papel.DONO)
+    membro_operador_a_fixo = Membro.objects.create(
+        user=user_operador_a_fixo,
+        empresa=empresa_a,
+        fornecedor=fornecedor_a_fixo,
+        papel=Membro.Papel.OPERADOR,
+    )
+    membro_dono_b = Membro.objects.create(user=user_dono_b, empresa=empresa_b, papel=Membro.Papel.DONO)
+
+    return SimpleNamespace(
+        regiao=regiao,
+        empresa_a=empresa_a,
+        empresa_b=empresa_b,
+        fornecedor_a_fixo=fornecedor_a_fixo,
+        fornecedor_a_movel=fornecedor_a_movel,
+        fornecedor_b_fixo=fornecedor_b_fixo,
+        fornecedor_b_movel=fornecedor_b_movel,
+        van_a=van_a,
+        van_b=van_b,
+        veiculo_a=veiculo_a,
+        veiculo_b=veiculo_b,
+        profissional_a=profissional_a,
+        profissional_b=profissional_b,
+        atendimento_a=atendimento_a,
+        atendimento_b=atendimento_b,
+        membro_dono_a=membro_dono_a,
+        membro_operador_a_fixo=membro_operador_a_fixo,
+        membro_dono_b=membro_dono_b,
+    )
