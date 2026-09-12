@@ -70,6 +70,18 @@ class Fornecedor(ModeloBase):
 
     objects = QuerySetDoFornecedor.as_manager()
 
+    def save(self, *args, **kwargs):
+        eh_novo = self._state.adding
+        super().save(*args, **kwargs)
+        if eh_novo:
+            # Import local: services importa models (Fornecedor, PoliticaCondicao),
+            # o inverso fecharia o ciclo. Fica no save(), não só no Admin, porque
+            # o invariante do §4.9 (nunca linha ausente) não pode depender de
+            # quem criou o Fornecedor — Admin, ORM direto ou fixture de teste.
+            from .services import criar_politicas_condicao_padrao
+
+            criar_politicas_condicao_padrao(self)
+
     def __str__(self):
         return f"{self.nome} ({self.get_tipo_display()})"
 
@@ -161,3 +173,40 @@ class AtendimentoRegiao(ModeloBase):
 
     def __str__(self):
         return f"{self.fornecedor} → {self.regiao} ({self.tipo})"
+
+
+class PoliticaCondicao(ModeloBase):
+    """§3.3.1, §4.9 — declaração de aptidão do fornecedor por condição do pet.
+    Ausência de linha é ambígua, e o §4.9 proíbe isso: as três nascem junto
+    com o `Fornecedor` (ver `Fornecedor.save()`), sempre com `atende=False` —
+    estado explícito e conservador, a plataforma não promete o que ninguém
+    declarou. O dono revisa no Admin.
+
+    Recorte MVP (§3.3.1): o tempo entra, o dinheiro espera —
+    `acrescimo_tipo`/`acrescimo_valor` são o espaço reservado do step 2.
+    """
+
+    class AcrescimoTipo(models.TextChoices):
+        NENHUM = "NENHUM", "Nenhum"
+        VALOR = "VALOR", "Valor fixo"
+        PERCENTUAL = "PERCENTUAL", "Percentual"
+
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE, related_name="politicas_condicao")
+    condicao = models.ForeignKey("pets.CondicaoPet", on_delete=models.PROTECT, related_name="politicas")
+    atende = models.BooleanField(default=False)
+    acrescimo_minutos = models.PositiveIntegerField(default=0)
+    # step 2 — reservado nulo (§1.1: adia a funcionalidade, nunca o espaço).
+    acrescimo_tipo = models.CharField(max_length=10, choices=AcrescimoTipo.choices, default=AcrescimoTipo.NENHUM)
+    acrescimo_valor = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+
+    objects = QuerySetComFornecedorComoDono.as_manager()
+
+    class Meta:
+        verbose_name = "política de condição"
+        verbose_name_plural = "políticas de condição"
+        constraints = [
+            models.UniqueConstraint(fields=["fornecedor", "condicao"], name="politica_condicao_unica_por_fornecedor"),
+        ]
+
+    def __str__(self):
+        return f"{self.fornecedor} · {self.condicao} ({'atende' if self.atende else 'não atende'})"

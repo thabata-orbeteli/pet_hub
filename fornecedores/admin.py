@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AtendimentoRegiao, Empresa, Fornecedor, Profissional, Van, Veiculo
+from .models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van, Veiculo
 from .services import derivar_regiao_do_endereco, validar_atendimento_regiao, validar_van, validar_veiculo
 
 
@@ -47,12 +47,20 @@ class AtendimentoRegiaoInline(admin.TabularInline):
     autocomplete_fields = ["regiao"]
 
 
+class PoliticaCondicaoInline(admin.TabularInline):
+    model = PoliticaCondicao
+    extra = 0
+    max_num = 3
+    can_delete = False
+    fields = ("condicao", "atende", "acrescimo_minutos")
+
+
 @admin.register(Fornecedor)
 class FornecedorAdmin(admin.ModelAdmin):
     list_display = ("nome", "empresa", "tipo", "ativo", "endereco_regiao")
     list_filter = ("tipo", "ativo")
     search_fields = ("nome",)
-    inlines = [VanInline, VeiculoInline, ProfissionalInline, AtendimentoRegiaoInline]
+    inlines = [VanInline, VeiculoInline, ProfissionalInline, AtendimentoRegiaoInline, PoliticaCondicaoInline]
 
     def save_model(self, request, obj, form, change):
         derivar_regiao_do_endereco(obj)
@@ -93,6 +101,12 @@ class VeiculoAdmin(admin.ModelAdmin):
 class ProfissionalAdmin(admin.ModelAdmin):
     list_display = ("nome", "fornecedor", "funcao", "ativo")
     list_filter = ("funcao", "ativo")
+
+
+@admin.register(PoliticaCondicao)
+class PoliticaCondicaoAdmin(admin.ModelAdmin):
+    list_display = ("fornecedor", "condicao", "atende", "acrescimo_minutos")
+    list_filter = ("condicao", "atende")
 
 
 @admin.register(AtendimentoRegiao)

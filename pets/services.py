@@ -1,0 +1,95 @@
+from django.db import models
+
+from nucleo.tempo import agora
+
+from .models import FaixaPesoPorte, IdadeIdosoPorPorte, Pet
+
+
+class FaixaPesoPorteNaoEncontrada(Exception):
+    """§4.23 — falha silenciosa é pior que falha barulhenta. Nenhuma
+    combinação (especie, peso) devia ficar sem faixa vigente; se ficar, é erro
+    de seed, não um `None` escondido."""
+
+
+class RegraIdadeIdosoNaoEncontrada(Exception):
+    """Mesmo princípio do erro acima, para a derivação de IDOSO."""
+
+
+class PelagemObrigatoria(Exception):
+    """A raça não sugere pelagem (SRD, Outro) — quem cria o pet precisa
+    declarar explicitamente, em vez de estourar `IntegrityError` no banco."""
+
+
+def derivar_porte(especie, peso_kg):
+    """(especie, peso_kg) → porte, pela faixa vigente (§3.3, §3.3.2).
+
+    Intervalo meio-aberto: `peso_min_kg` inclusivo, `peso_max_kg` exclusivo,
+    nulo = sem teto. Vale nas cinco faixas, sem exceção — 9,99 é PEQUENO,
+    10,00 é MEDIO.
+    """
+    faixa = (
+        FaixaPesoPorte.objects.filter(
+            especie=especie,
+            vigencia_fim__isnull=True,
+            peso_min_kg__lte=peso_kg,
+        )
+        .filter(models.Q(peso_max_kg__isnull=True) | models.Q(peso_max_kg__gt=peso_kg))
+        .first()
+    )
+    if faixa is None:
+        raise FaixaPesoPorteNaoEncontrada(f"Nenhuma faixa vigente para {especie} · {peso_kg}kg.")
+    return faixa.porte
+
+
+def _idade_em_anos(data_nascimento, hoje):
+    anos = hoje.year - data_nascimento.year
+    if (hoje.month, hoje.day) < (data_nascimento.month, data_nascimento.day):
+        anos -= 1
+    return anos
+
+
+def pet_e_idoso(pet):
+    """Deriva de (porte, data_nascimento) NA LEITURA — nunca armazenado. O pet
+    faz aniversário sem ninguém tocar no banco; armazenar viraria errado em
+    silêncio no dia seguinte ao aniversário (§4.23)."""
+    regra = IdadeIdosoPorPorte.objects.filter(especie=pet.especie, porte=pet.porte, vigencia_fim__isnull=True).first()
+    if regra is None:
+        raise RegraIdadeIdosoNaoEncontrada(f"Nenhuma regra de IDOSO vigente para {pet.especie} · {pet.porte}.")
+    idade = _idade_em_anos(pet.data_nascimento, agora().date())
+    return idade >= regra.idade_anos
+
+
+def criar_pet(cliente, nome, especie, raca, peso_kg, data_nascimento, pelagem=None, **campos_opcionais):
+    """Pelagem: usa a sugerida pela raça se o chamador não informar uma. Se a
+    raça também não sugere (SRD, Outro), é obrigatório informar — nunca se
+    adivinha o eixo que decide quais serviços existem (§3.3)."""
+    pelagem = pelagem or raca.pelagem_sugerida
+    if pelagem is None:
+        raise PelagemObrigatoria(f"A raça '{raca.nome}' não sugere pelagem — informe explicitamente.")
+
+    pet = Pet(
+        cliente=cliente,
+        nome=nome,
+        especie=especie,
+        raca=raca,
+        peso_kg=peso_kg,
+        data_nascimento=data_nascimento,
+        pelagem=pelagem,
+        **campos_opcionais,
+    )
+    pet.save()
+    return pet
+
+
+def pets_do_cliente(cliente):
+    """Isolamento do lado do cliente (§16.1 é sobre o eixo empresa/fornecedor;
+    aqui o dono é o próprio cliente, e o filtro é direto — sem manager
+    dedicado, não há ambiguidade de "todas as unidades" a resolver)."""
+    return Pet.objects.filter(cliente=cliente)
+
+
+def recalcular_portes():
+    """G8 — quando a faixa de peso é recalibrada, todo pet precisa ser
+    reclassificado em lote. `Pet.save()` já recalcula o porte sozinho."""
+    for pet in Pet.objects.all().iterator():
+        pet.save()

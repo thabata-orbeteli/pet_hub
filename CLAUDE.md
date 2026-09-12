@@ -437,21 +437,31 @@ atende sem cobrar a mais · atende com acréscimo.
 > **Escopo MVP:** entram **se atende** e **quantos minutos a mais**. O **acréscimo em
 > dinheiro é step 2**. Os minutos são **correção de agenda**, não preço.
  
-#### ✅ Quando o pet vira `IDOSO` — *fechado em 07/09/2026, validado pela Thábata (vet)*
+#### ✅ Quando o pet vira `IDOSO` — *fechado em 07/09/2026 · portes corrigidos em 12/09/2026, validado pela Thábata (vet)*
  
 **Cão sênior não tem idade fixa** — a AAHA define como os **últimos 25% da expectativa de
 vida estimada**, e ela cai conforme o porte. Como o sistema já sabe o porte pelo peso, a
-tradução é uma tabela semente, versionada como as faixas de peso:
+tradução é uma tabela semente, versionada como as faixas de peso.
  
-| Espécie · porte | Vira `IDOSO` |
-|---|---|
-| Cão · **pequeno** (< 10 kg) | **10 anos** |
-| Cão · **médio** (10–25 kg) | **10 anos** |
-| Cão · **grande** (25–45 kg) | **8 anos** |
-| Cão · **gigante** (> 45 kg) | **7 anos** |
-| **Gato** | **10 anos** (AAFP) |
+> ⚠️ **Porte e pelagem são definidos em `docs/catalogo-servicos.md` — esta tabela é
+> reflexo, e em caso de divergência o catálogo vence.** São **cinco** portes de cão e
+> **três** de gato, intervalo **meio-aberto** (mínimo inclusivo, máximo exclusivo), sem
+> exceção na última faixa: 9,99 kg é `PEQUENO`; 10,00 kg é `MEDIO`.
  
-> ⚠️ **Pequeno e médio coincidirem em 10 é proposital, não erro de digitação.**
+| Espécie · porte | Faixa de peso | Vira `IDOSO` |
+|---|---|---|
+| Cão · **mini** | [0, 5) kg | **10 anos** |
+| Cão · **pequeno** | [5, 10) kg | **10 anos** |
+| Cão · **médio** | [10, 25) kg | **10 anos** |
+| Cão · **grande** | [25, 45) kg | **8 anos** |
+| Cão · **gigante** | [45, ∞) kg | **7 anos** |
+| Gato · **pequeno** | [0, 4) kg | **10 anos** (AAFP) |
+| Gato · **médio** | [4, 7) kg | **10 anos** (AAFP) |
+| Gato · **grande** | [7, ∞) kg | **10 anos** (AAFP) |
+ 
+> ⚠️ **Mini, pequeno e médio (de cão) coincidirem em 10 é proposital, não erro de
+> digitação** — decidido pela Thábata (médica-veterinária) em 12/09/2026. A idade de idoso
+> do gato não varia por porte.
  
 **Filhote não é condição de preço** — ele **muda de porte entre um banho e o outro**.
 Solução: confirmar o peso antes de cada agendamento enquanto for filhote — e isso é

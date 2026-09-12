@@ -1,6 +1,7 @@
+from pets.models import CondicaoPet
 from regioes.services import normalizar_cep, resolver_regiao_por_cep
 
-from .models import AtendimentoRegiao, Fornecedor, Van, Veiculo
+from .models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Van, Veiculo
 
 
 class TipoFornecedorInvalido(Exception):
@@ -58,3 +59,12 @@ def criar_veiculo(fornecedor, apelido, placa, capacidade_pets):
 def criar_atendimento_regiao(fornecedor, regiao, tipo):
     validar_atendimento_regiao(fornecedor, tipo)
     return AtendimentoRegiao.objects.create(fornecedor=fornecedor, regiao=regiao, tipo=tipo)
+
+
+def criar_politicas_condicao_padrao(fornecedor):
+    """§3.3.1, §4.9 — chamado por `Fornecedor.save()` na criação. Ausência de
+    linha é ambígua; as três nascem com `atende=False`, o dono revisa depois."""
+    PoliticaCondicao.objects.bulk_create(
+        PoliticaCondicao(fornecedor=fornecedor, condicao=condicao)
+        for condicao in CondicaoPet.objects.all()
+    )
