@@ -5,8 +5,9 @@
 > Alimenta a sub-decisão **3.4** de `docs/architecture.md`, **fechada em 25/08/2026**.
 >
 > **Data:** 24/08/2026 · atualizado em 25/08/2026 (§1.6, §1.11, §1.12, §4.2, §4.5–§4.7,
-> §5, §6.2, §6.5)
-> **Fontes:** referências de mercado 2026 + prática de campo
+> §5, §6.2, §6.5) · **atualizado em 14/09/2026** — correção de pelo duplo: §1.1, §1.3,
+> §1.4, §1.7, §1.8, §1.12, §3.2, §3.5, **§5.7 (novo)**, K2 e K11
+> **Fontes:** referências de mercado 2026 + prática de campo + validação veterinária (Thábata)
  
 ---
  
@@ -19,12 +20,16 @@ o excesso de água e secador para finalizar) e escovação. É o serviço-base �
 dos outros é vendida junto com ele.
  
 Duração real varia de ~40 min (pelo curto, porte mini) a ~2h30 (pelo duplo, porte
-grande). **A secagem, não a lavagem, é o gargalo** em pelo duplo e longo.
+grande). **A secagem, não a lavagem, é o gargalo** em pelo duplo e longo — é ela que
+explica as 2h30.
  
-> ⚠️ **Em pelo duplo, a remoção do subpelo acontece dentro do banho** — soprador e
-> escovação — e é o que explica as 2h30. **Não é serviço separado do catálogo**
-> *(decidido em 25/08/2026)*. O trabalho já está precificado e cronometrado na célula do
-> banho para essa pelagem.
+> ⚠️ **Corrigido em 14/09/2026.** A versão anterior dizia que *"em pelo duplo a remoção do
+> subpelo acontece dentro do banho"*. **Não acontece.** O banho com soprador tira **pelo
+> morto solto**; remover subpelo é trabalho próprio, com ferramenta própria e tempo
+> próprio — e no catálogo ele tem nome: **trimming** (§1.7) e **stripping** (§1.8).
+>
+> A frase errada foi o que esvaziou a coluna do pelo duplo e o que sustentava o descarte do
+> K2 por motivo equivocado.
  
 ### 1.2 Tosa higiênica
  
@@ -44,17 +49,37 @@ Conhecida comercialmente por vários nomes — *tosa bebê*, *tosa verão*, *tos
 que **são a mesma coisa**. Padronizar o nome é justamente uma das razões de o catálogo
 ser fechado.
  
-⚠️ **Não se aplica a pelo curto** e **é desaconselhada em pelo duplo** — ver §3.2.
+⚠️ **`NAO_APLICAVEL` em três pelagens** — *fechado em 14/09/2026*:
  
-### 1.4 Tosa da raça (na tesoura)
+| Pelagem | Por quê |
+|---|---|
+| `CURTO` | não há comprimento a reduzir |
+| **`DUPLO`** | corta na raiz, atinge o subpelo e descaracteriza o pelo de cobertura — §3.2 |
+| `DURO` | amolece o pelo e desbota a cor, de forma permanente — §3.5 |
  
-Corte que segue o padrão estético da raça — Schnauzer, Poodle, Yorkshire, Shih Tzu,
-Westie — executado majoritariamente à tesoura.
+> ⚠️ **Em pelo duplo isto é bloqueio, não aviso.** A versão anterior dizia
+> *"desaconselhada"*, o que não tinha tradução em sistema nenhuma. **É a única regra de
+> aplicabilidade que o pelo duplo impõe** — §5.7.
+ 
+### 1.4 Tosa na tesoura — *renomeada e alargada em 14/09/2026*
+ 
+Corte executado majoritariamente **à tesoura**, preservando a estrutura do pelo. Cobre
+**tanto o padrão estético da raça** — Schnauzer, Poodle, Yorkshire, Shih Tzu, Westie —
+**quanto o corte estético sem padrão de raça**, que é como se faz em pelo duplo: o
+*ursinho* e o *boo* do Spitz são tosa na tesoura.
  
 Exige tosador qualificado, leva o dobro ou o triplo do tempo da tosa na máquina, e é o
 serviço de **maior valor agregado** do banho e tosa. É também o que mais justifica a
 avaliação por profissional (`architecture.md` §8.2): o resultado depende da pessoa, não
 do estabelecimento.
+ 
+> ⚠️ **Um serviço só, não dois.** "Padrão da raça" e "ursinho" são **estilos**, não
+> serviços: mesmo profissional, mesma técnica, mesma faixa de tempo. Separar criaria dois
+> nomes concorrentes para a mesma tesoura — exatamente o problema que o §1.3 descreve.
+>
+> **O estilo vai na observação do atendimento** (§6.2): `Spitz + tosa na tesoura +
+> obs: "tosa ursinho"`. O catálogo de estilos com foto (§8.1) é a evolução disso no step 2,
+> e **nenhum campo novo é necessário hoje**.
  
 ### 1.5 Hidratação
  
@@ -79,21 +104,29 @@ depois que ele já começou**, com duas consequências ao mesmo tempo:
 (`architecture.md` §8.6, step 2), e uma das duas origens da cascata de atraso
 (`cancelamentos.md` §7.4).
  
-### 1.7 Trimming
+### 1.7 Trimming — *alargado para pelo duplo em 14/09/2026*
  
-Aparo e **desbaste manual** de pelo duro, com tesoura de desbaste ou faca, afinando o
-volume sem cortar o pelo na raiz. Preserva a textura e a cor que a máquina destrói.
+Aparo e **desbaste manual**, com tesoura de desbaste ou faca, afinando o volume **sem
+cortar o pelo na raiz**. Preserva a textura e a cor que a máquina destrói.
  
-Só existe em **pelo duro/arame**.
+**Existe em `DURO` e em `DUPLO`.** Em pelo duplo é um dos dois serviços que efetivamente
+**removem o subpelo** — o outro é o stripping (§1.8).
  
-### 1.8 Stripping (hand stripping)
+### 1.8 Stripping (hand stripping) — *alargado para pelo duplo em 14/09/2026*
  
 Arranca o pelo morto **pela raiz**, à mão ou com faca de stripping. É o método
 tecnicamente correto para raças de pelo duro: usar máquina nelas amolece o pelo e
 desbota a cor **de forma permanente**.
  
-Serviço lento, caro, e executado por poucos profissionais. Só existe em pelo
-duro/arame.
+Serviço lento, caro, e executado por poucos profissionais.
+ 
+**Existe em `DURO` e em `DUPLO`.** Junto com o trimming, é o que faz a remoção de subpelo
+em pelo duplo.
+ 
+> ⚠️ **É este par que responde ao conflito do §3.2.** Quando o tutor pede tosa *"para o
+> cachorro não sentir calor"*, a resposta certa não é recusar — é **trimming ou
+> stripping**. A plataforma deixa de ter só um "não" para oferecer e passa a ter o serviço
+> correto, que também é uma venda.
  
 ### 1.9 Corte de unhas
  
@@ -125,9 +158,17 @@ responsabilidade legal. O nome no catálogo é **"escovação de dentes"**, e s�
 - **Tosa sanitária** — **fora** *(25/08/2026)*. Na prática é variação mais ampla da tosa
   higiênica, e manter as duas cria sinônimos concorrentes — exatamente o problema que
   §1.3 descreve.
-- **Remoção de subpelo / deshedding** — **fora** *(25/08/2026)*. Não existe como serviço
-  vendido à parte: em pelo duplo o subpelo sai dentro do próprio banho (§1.1).
+- **Remoção de subpelo / deshedding** — **fora como item novo** *(revisto em 14/09/2026)*.
+  ⚠️ **A justificativa anterior estava errada** — não é que o subpelo saia dentro do banho.
+  É que **o serviço já existe no catálogo com outro nome**: quem remove subpelo é o
+  **trimming** (§1.7) e o **stripping** (§1.8). Criar "deslanche" seria um terceiro nome
+  para o que os dois já fazem.
 - **Taxa de manejo** — não é serviço. Virou **condição do pet** (§4.2 e §4.6).
+> ⚠️ **Risco de nomenclatura, aberto:** parte do mercado vende esse trabalho como
+> *"deslanche"*, e o tutor pode não reconhecer "trimming"/"stripping". O catálogo é fechado
+> para matar sinônimo, mas o nome escolhido precisa ser o que o cliente reconhece. **Levar
+> junto no K7**, na validação com os 3–4 pet shops.
+ 
 ---
  
 ## 2. Portes
@@ -174,31 +215,38 @@ Guardar o porte no perfil (é dado útil), mas precificar por pelagem.
  
 ## 3. Pelagens
  
-> **A pelagem não é só um modificador de preço — ela determina quais serviços
-> existem.** É o que torna válidas as células "n/a" da matriz de preços.
+> **A pelagem informa o preço e a duração, e em poucos casos bloqueia um serviço.**
+> As células "n/a" da matriz existem — mas são **poucas**, e estão listadas em §5.7.
  
 ### 3.1 `CURTO`
  
-Pelo rente ao corpo, sem subpelo relevante. Banho e secagem rápidos. **Não tem tosa.**
+Pelo rente ao corpo, sem subpelo relevante. Banho e secagem rápidos. **Não tem tosa** —
+não há comprimento a cortar.
  
 *Labrador, Beagle, Pug, Boxer, Pinscher, Dálmata, Rottweiler.*
  
 Serviços aplicáveis: banho, tosa higiênica, hidratação, unhas, ouvido, dentes.
  
-### 3.2 `DUPLO`
+### 3.2 `DUPLO` — *corrigido em 14/09/2026*
  
 Camada externa mais um **subpelo denso**. Solta muito pelo em época de troca.
  
-⚠️ **Não se tosa pelo duplo.** Raspar causa dano permanente ao pelo e prejudica a
+⚠️ **Não se RASPA pelo duplo.** Raspar causa dano permanente ao pelo e prejudica a
 termorregulação — o subpelo isola tanto do frio quanto do calor. É a maior fonte de
 conflito entre tutor e tosador: o tutor pede tosa "para o cachorro não sentir calor", e
 é justamente o oposto.
  
-**O que essas raças precisam é do banho bem feito** — soprador e escovação tiram o
-subpelo morto dentro do próprio atendimento (§1.1). Não há serviço separado a vender: há
-uma célula de banho mais cara e mais longa.
+> ⚠️ **A versão anterior dizia "não se tosa pelo duplo", e isso está errado.** Tosa
+> existe — **à tesoura** (§1.4). O que não existe é **máquina** (§1.3). O ursinho e o boo
+> do Spitz são tosa na tesoura, e são dos cortes mais vendidos do Brasil.
+ 
+**O que essas raças precisam, além do banho bem feito:** **trimming** e **stripping**
+(§1.7 e §1.8) — é o trabalho que efetivamente tira o subpelo, e é a resposta certa para o
+tutor que veio pedir tosa por causa do calor.
  
 *Pastor Alemão, Husky, Golden Retriever, Spitz Alemão, Chow-Chow, Akita.*
+ 
+**Serviços aplicáveis:** todos, **menos tosa na máquina**.
  
 ### 3.3 `LONGO`
  
@@ -216,8 +264,12 @@ a pelagem que mais gera desembolo. Exige tosa regular.
  
 ### 3.5 `DURO` (arame)
  
-Pelo áspero e quebradiço. **É a única pelagem onde trimming e stripping existem.**
-Máquina descaracteriza permanentemente.
+Pelo áspero e quebradiço. **Máquina descaracteriza permanentemente** — por isso trimming
+e stripping são o método correto aqui.
+ 
+> ⚠️ **Corrigido em 14/09/2026:** a versão anterior dizia que o pelo duro era *"a única
+> pelagem onde trimming e stripping existem"*. **Não é** — eles existem também em pelo
+> duplo (§1.7, §1.8).
  
 *Schnauzer, Fox Terrier, Airedale, West Highland White, Border Terrier.*
  
@@ -256,9 +308,9 @@ e vale para todo o catálogo.
  
 ### 4.3 Pelagem deve ser campo do pet, derivado da raça
  
-Como a pelagem determina **quais serviços existem**, ela não pode ser escolhida no ato do
-agendamento — precisa vir do perfil do pet. Derivada da raça, com o tutor podendo
-corrigir, cobrindo SRD e mestiços.
+A pelagem determina preço, duração e — em poucos casos (§5.7) — se o serviço existe. Por
+isso ela não pode ser escolhida no ato do agendamento: precisa vir do perfil do pet.
+Derivada da raça, com o tutor podendo corrigir, cobrindo SRD e mestiços.
  
 ### 4.4 Peça o peso em número, não o porte
  
@@ -306,7 +358,7 @@ próxima vez**. O pet shop preenche por interesse próprio, não por disciplina.
 | Condição | Como é determinada |
 |---|---|
 | `AGRESSIVO` | flag declarada no perfil do pet |
-| `IDOSO` | **derivada** de data de nascimento + porte (faixas pendentes: `architecture.md` G9) |
+| `IDOSO` | **derivada** de data de nascimento + porte — tabela em `architecture.md` §3.3.2 |
 | `NECESSIDADES_ESPECIAIS` | flag declarada — **campo estruturado**, não só o texto livre de "problema de saúde", senão não casa com a declaração do fornecedor e não vira filtro |
  
 Cada fornecedor declara, por condição, **três estados distintos**:
@@ -433,7 +485,35 @@ a matriz, e deixa o dono ajustar as células fora da regra.
 resolve com uma ação direta sobre a matriz (*"aumentar tudo em 8%"*).
  
 **A aplicabilidade é regra da plataforma, não do fornecedor** — tabela semente
-`AplicabilidadeServico(servico, especie, pelagem)`.
+`AplicabilidadeServico(servico, especie, pelagem)`. **E ela é curta** — §5.7.
+ 
+### 5.7 ⚠️ A aplicabilidade só bloqueia o que causa dano — *fechado em 14/09/2026*
+ 
+> **A plataforma bloqueia o que causa dano ao pet. Todo o resto é catálogo do fornecedor
+> mais observação do tutor.**
+ 
+É o mesmo princípio que já vale em todo o produto: **o fornecedor declara o que atende**
+(§4.1), e a plataforma não decide técnica por ele. Transformar a `AplicabilidadeServico`
+em manual clínico é assumir um papel que a Pet Hub não tem — ela não presta o serviço.
+ 
+**A tabela semente inteira, e é só isto:**
+ 
+| Serviço | Bloqueado em | Por quê |
+|---|---|---|
+| **Tosa na máquina** | `CURTO` · **`DUPLO`** · `DURO` | nada a cortar · dano ao pelo e à termorregulação · descaracteriza |
+| **Tosa na tesoura** | `CURTO` | não há comprimento a modelar |
+ 
+**Nada mais é bloqueado pela plataforma.** Trimming, stripping, desembolo, hidratação e os
+adicionais o fornecedor oferece ou não oferece — e quando não oferece, o modo da célula é
+`NAO_OFERECE` (§5), que é declaração dele, não regra nossa.
+ 
+> ⚠️ **O que o cliente quer no detalhe vai na observação, não no catálogo.**
+> `Spitz + tosa na tesoura + obs: "tosa ursinho"` resolve sem nenhuma categoria nova.
+> §6.2, e §8.1 como evolução no step 2.
+ 
+**Por que isto está escrito como princípio, e não só como tabela:** a discussão que gerou
+esta seção começou com uma pelagem e quase virou uma matriz clínica de cinco colunas.
+Escrever a regra evita repetir a conversa na próxima raça.
  
 ---
  
@@ -450,6 +530,10 @@ resolve com uma ação direta sobre a matriz (*"aumentar tudo em 8%"*).
 O campo 1 é o que tira do carrinho a maior parte do texto repetido: *"fica nervoso com
 secador"* não deveria ser redigitado a cada 20 dias.
  
+> ⚠️ **O campo 2 é o que carrega o estilo da tosa** — *"ursinho"*, *"bem baixinha"*,
+> *"deixa a orelha comprida"*. Por isso o catálogo não precisa de um serviço por estilo
+> (§1.4, §5.7).
+ 
 ### 6.2 Posicionamento: uma caixa por pet, dentro do bloco do pet
  
 **Nem por item, nem no rodapé do carrinho.**
@@ -460,7 +544,7 @@ secador"* não deveria ser redigitado a cada 20 dias.
 ┌─ THOR · Shih Tzu · Pequeno (8 kg) · pelo longo ──────────┐
 │                                                           │
 │  Banho                                        R$  90      │
-│  Tosa da raça (tesoura)                       R$ 200      │
+│  Tosa na tesoura                              R$ 200      │
 │  Corte de unhas                               Incluso     │
 │  Limpeza de ouvido                            Incluso     │
 │                                                           │
@@ -473,13 +557,20 @@ secador"* não deveria ser redigitado a cada 20 dias.
 │  ⓘ Do perfil do Thor: fica nervoso com secador            │
 └───────────────────────────────────────────────────────────┘
  
-┌─ MEL · SRD · Mini (4 kg) · pelo curto ───────────────────┐
-│  ...                                                      │
+┌─ LULU · Spitz Alemão · Mini (4 kg) · pelo duplo ─────────┐
+│                                                           │
+│  Banho                                        R$ 110      │
+│  Tosa na tesoura                              R$ 180      │
+│                                                           │
+│  Algo para este atendimento?                              │
+│  ┌─────────────────────────────────────────────────────┐  │
+│  │ tosa ursinho                                        │  │
+│  └─────────────────────────────────────────────────────┘  │
 └───────────────────────────────────────────────────────────┘
  
 Taxi dog (busca e entrega)                      R$  40
 ──────────────────────────────────────────────────────
-Total                                           R$ 420
+Total                                           R$ 620
 ```
  
 > ⚠️ **O bloco do pet não tem campo "Profissional"** — *25/08/2026*. No MVP o cliente
@@ -579,15 +670,16 @@ as 15h* — e como oferecer as duas saídas ao cliente — está registrada em
 | # | Pendência | Situação |
 |---|---|---|
 | ~~K1~~ | Unha e ouvido `INCLUSO` por padrão? | ✅ **Não** — estado inicial `NAO_OFERECE`; o dono configura em lote. **E o modo varia por célula** (§5.1) |
-| ~~K2~~ | "Remoção de subpelo" entra? | ✅ **Não existe como serviço à parte** — sai dentro do banho (§1.1, §1.12) |
+| ~~K2~~ | "Remoção de subpelo" entra como item novo? | ✅ **Não** — **mas por outro motivo**, corrigido em 14/09: quem faz isso é **trimming e stripping** (§1.7, §1.8), não o banho. A justificativa de 25/08 estava errada |
 | ~~K3~~ | Escovação de dentes e tosa sanitária entram? | ✅ **Dentes sim** (§1.11); **tosa sanitária não** (§1.12) |
 | ~~K4~~ | Taxa de manejo | ✅ Virou condição do pet (§4.2, §4.6) |
 | ~~K5~~ | Declaração de portes, espécies e condições | ✅ Resolvida pelo desenho (§4.1, §4.6) |
 | ~~K6~~ | Matriz completa (A) ou multiplicadores (B) | ✅ **Armazenar A, cadastrar com B** (§5.6) |
-| **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **e quanto/como cobram por pet bravo e idoso** | ⬜ `architecture.md` **G5** |
+| **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** |
 | ~~K8~~ | Registro técnico entra no MVP? | ✅ **Sim**, opcional por desenho (§6.3) |
 | ~~K9~~ | "Repetir último atendimento" entra no MVP? | ✅ **Sim**, com re-precificação (§6.5) e **trazendo o profissional** (§6.5.1) |
-| **K10** | Faixas de idade→`IDOSO` por porte | ⬜ `architecture.md` **G9** |
+| ~~K10~~ | Faixas de idade→`IDOSO` por porte | ✅ Fechado — tabela em `architecture.md` §3.3.2 *(07/09)* |
+| ~~K11~~ | Tosa em pelo duplo: o que bloqueia e o que não | ✅ **Só a máquina bloqueia** (§1.3, §5.7). Tosa na tesoura existe; o estilo vai na observação *(14/09)* |
  
 ---
  
@@ -612,6 +704,10 @@ resolve o mesmo problema muito melhor — ele aponta a imagem em vez de descreve
 **Por que não agora:** exige curadoria de conteúdo, e o texto livre já resolve no MVP.
  
 *Preparação:* o estilo é um valor a mais no item do carrinho. Nenhum campo hoje.
+ 
+> ✅ **Coerente com o §1.4 desde 14/09.** Antes desta correção esta tabela contradizia o
+> §3.2: listava estilos de tosa para o Spitz enquanto o documento dizia que pelo duplo não
+> se tosa. Com a tosa na tesoura existindo em pelo duplo, as duas seções concordam.
  
 ### 8.2 Gestão de promoções
  

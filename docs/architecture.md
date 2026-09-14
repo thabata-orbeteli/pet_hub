@@ -46,7 +46,7 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 11/09/2026 — E0 fechada, itens 1 a 6 do §12.3.
+**Última atualização:** 11/09/2026 — **E0 fechada, itens 1 a 6 do §12.3.**
  
 ---
  
@@ -196,13 +196,7 @@ PoliticaCondicao   fornecedor_id, condicao_id,
  
 **Três estados, não dois** (§4.9). **Recorte MVP: o tempo entra, o dinheiro espera.**
  
-#### 3.3.2 ✅ G9 — as faixas de idade→`IDOSO` — *fechado em 07/09/2026 · portes corrigidos em 12/09/2026, validado pela Thábata (médica-veterinária)*
-
-> ⚠️ **Porte e pelagem são definidos em `docs/catalogo-servicos.md` — a tabela
-> abaixo é reflexo, e em caso de divergência o catálogo vence.** Até
-> 12/09/2026 esta seção listava quatro portes de cão e faixa única de gato,
-> desatualizados em relação a `catalogo-servicos.md` §2 (fonte da verdade, que
-> sempre teve cinco portes de cão e três de gato) — corrigido nesta revisão.
+#### 3.3.2 ✅ G9 — as faixas de idade→`IDOSO` — *fechado em 07/09/2026, validado pela Thábata (médica-veterinária)*
  
 **A referência oficial contraria a pergunta, e vale registrar por quê:**
  
@@ -212,29 +206,21 @@ PoliticaCondicao   fornecedor_id, condicao_id,
 | **Gato** | AAHA/AAFP (*Feline Life Stage* 2021 + *AAFP Senior Care* 2021): sênior é **acima de 10 anos**. Aqui existe número |
  
 Como não há tabela oficial por porte para cães, a tabela abaixo **deriva do critério dos
-25%** sobre as expectativas de vida usuais, e foi validada clinicamente. **Intervalo
-meio-aberto** — mínimo inclusivo, máximo exclusivo — nas cinco faixas de cão e nas três de
-gato (`catalogo-servicos.md` §2), sem exceção na última: 9,99 kg é `PEQUENO`; 10,00 kg é
-`MEDIO`.
-
+25%** sobre as expectativas de vida usuais, e foi validada clinicamente:
+ 
 ```
 IdadeIdosoPorPorte           ← tabela semente, versionada como as faixas de peso (G8)
  
-  CAO  · MINI      [  0 ,  5 ) kg     10 anos
-  CAO  · PEQUENO   [  5 , 10 ) kg     10 anos
-  CAO  · MEDIO     [ 10 , 25 ) kg     10 anos
-  CAO  · GRANDE    [ 25 , 45 ) kg      8 anos
-  CAO  · GIGANTE   [ 45 ,  ∞ ) kg      7 anos
-  GATO · PEQUENO   [  0 ,  4 ) kg     10 anos
-  GATO · MEDIO     [  4 ,  7 ) kg     10 anos
-  GATO · GRANDE    [  7 ,  ∞ ) kg     10 anos
+  CAO · PEQUENO    (< 10 kg)      10 anos
+  CAO · MEDIO      (10–25 kg)     10 anos
+  CAO · GRANDE     (25–45 kg)      8 anos
+  CAO · GIGANTE    (> 45 kg)       7 anos
+  GATO                            10 anos
 ```
  
-> ⚠️ **`MINI`, `PEQUENO` e `MEDIO` de cão coincidirem em 10 anos é intencional, não erro de
-> digitação** — decidido pela Thábata (médica-veterinária) em 12/09/2026. A tabela tem
-> **cinco** linhas de cão e **três degraus** (10 · 8 · 7); quem for "corrigir" isso depois
-> precisa saber que foi validado assim. O gato dar 10 nos três portes é a mesma coisa: a
-> idade de idoso do gato **não varia por porte** (AAFP).
+> ⚠️ **`PEQUENO` e `MEDIO` coincidirem em 10 anos é intencional, não erro de digitação.**
+> Na prática a tabela tem três degraus, e quem for "corrigir" isso depois precisa saber que
+> foi validado assim.
  
 **Duas observações de desenho:**
  
@@ -1181,11 +1167,6 @@ background.
 | **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** | 31/08 |
 | **Multa de remarcação · ajuste de valor · taxa por atraso** | **Step 2, os três juntos** | **07/09** |
 | **Refinar `IDOSO` por raça** | Step 2 (8.14) | **07/09** |
-| Na E0 sobe só o WEB — worker entra na E5 com a primeira tarefa agendada | Recorte | 10/09 |
-| `static/css/output.css` versionado no Git — produção sem Node | Fica no MVP | 10/09 |
-| `settings.py` fail-closed — SECRET_KEY, DEBUG, ALLOWED_HOSTS | Fica no MVP | 10/09 |
-| Hook de pre-commit é git hook (`.githooks/`), não `.claude/` | Fica no MVP | 10/09 |
-| Render Ohio + Neon `aws-us-east-2` — gratuito do Neon não tem Virginia | Fica no MVP | 11/09 |
 | **Escolher a van nominalmente** | Step 2 (8.21) | 30/08 |
 | **Seletor de unidade e consolidado** | Step 2 (3.9.1) | 29/08 |
 | **Ida e volta do taxi dog separados** | Step 2 (8.18) | 27/08 |
@@ -1193,6 +1174,11 @@ background.
 | **Cliente escolher o profissional** · **horário por profissional** | Step 2 | 25/08 |
 | **Otimizador de rota** · **login do profissional** · **recorrência** | Step 2 | 25/08 |
 | **Reconfirmação de peso de filhote** — e é **tela**, não mensagem | Step 2 | 25/08 |
+| **Na E0 sobe só o WEB** — worker entra na E5 com a primeira tarefa agendada | Recorte | **10/09** |
+| **`static/css/output.css` versionado no Git** — produção sem Node | Fica no MVP | **10/09** |
+| **`settings.py` fail-closed** — `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | Fica no MVP | **10/09** |
+| **Hook de pre-commit é git hook (`.githooks/`), não `.claude/`** | Fica no MVP | **10/09** |
+| **Render Ohio + Neon `aws-us-east-2`** — gratuito do Neon não tem Virginia | Fica no MVP | **11/09** |
  
 ---
  
@@ -1217,7 +1203,7 @@ background.
 | G16 | **Marca no INPI** — 18 a 34 meses | Assim que o nome fechar |
 | G17 | **Gateway retém por ≥45 dias** e faz estorno parcial de split? | Ponto 5 |
 | G18 | **Medir a frequência de remarcação tardia** | Após o piloto |
-| ~~G19~~ | ~~Curar as três cidades do ABC~~ | ✅ **Fechado em 11/09** — 3.8.2, app `regioes`. Faixa de CEP por cidade (não o bloco combinado dos Correios), fonte komercialize.com.br cruzada com ruacep.com.br |
+| G19 | **Curar as três cidades do ABC** — **sem bairro** | Antes do primeiro fornecedor |
 | G20 | **Revisar as faixas de CEP** | Anual |
 | G21 | **Geocodificar o endereço do fornecedor** | Onda 2 |
 | G22 | **Migrar para CNPJ próprio** (`custos.md` §5.2.1) | No primeiro fornecedor fora da família |
@@ -1237,7 +1223,6 @@ background.
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
 | G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→EUA (G29) | Antes do piloto aberto |
-| G39 | ⚠️ `para(membro)` é opt-in — nada impede `Modelo.objects.all()` passar por fora da barreira do §16.1. Escrever um teste que varre `views/` e `services/` procurando `.objects.` em model com dono | E3, quando as primeiras telas de fornecedor existirem |
  
 ---
  
@@ -1515,38 +1500,34 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 - **Uma tarefa = uma sessão = um commit revisável.** `/clear` entre tarefas.
 - **Plan mode antes de executar.**
 - **Nunca aceitar migration sem ler.**
+- **Subagente só onde há julgamento** — configuração com teste objetivo não se beneficia, e
+  cada subagente reconstrói o contexto do zero. *(Aprendido na E0: dois subagentes de
+  exploração num item de seis arquivos estouraram o limite de sessão.)*
 - **Avaliar o Max** na segunda vez que bater o teto com trabalho esperando.
-- **Subagente só onde há julgamento** — configuração com teste objetivo não se
-  beneficia, e cada subagente reconstrói o contexto do zero. (Aprendido na E0: dois
-  subagentes de exploração num item de seis arquivos estouraram o limite de sessão.)
 ### 12.2 O que construir no `.claude/` do repositório
  
 | O quê | Faz | Quando |
 |---|---|---|
 | **Skill `nova-entidade`** | UUID público, UTC, snapshot onde §4.7 manda, três estados onde §4.9 manda | **E1** |
+| **Skill `guarda-de-escopo`** | responde se a tarefa é onda 1, onda 2 ou step 2, **citando o documento** | **E1** |
 | **Subagente `revisor-financeiro`** | revisa mudança que toca dinheiro contra §14 inteiro — invariante soma zero, idempotência, reconciliação | **antes de E5** |
-
-> ⚠️ A lista completa de hooks, skills e subagentes está em
-> `claude/orquestracao-e-modelos.md` (ponto 10, fechado em 09/09/2026), que é a
-> fonte da verdade. Esta tabela é resumo e pode ficar atrás.
-
+ 
 > ⚠️ **Corrigido em 10/09/2026: o hook de pre-commit não é `.claude/`, é git
 > hook versionado (`.githooks/`).** Hook em `.claude/` só intercepta commit
 > feito pelo Claude Code — commit direto no terminal passaria direto. Git
 > hook cumpre "barra commit vermelho" dos dois lados. Setup e limitações em
 > `claude/ambiente-desenvolvimento.md`.
  
-### 12.3 ✅ E0 FECHADA EM 11/09/2026
+### 12.3 O que fazer no Claude Code **primeiro** — ✅ **E0 FECHADA EM 11/09/2026**
  
-1. ✅ `docker-compose.yml` com Postgres 16 e `btree_gist`.
-2. ✅ `django-admin startproject`, apps vazios, `<app>/services.py` desde o primeiro commit.
-3. ✅ Tailwind via CLI + HTMX estático.
-4. ✅ `pytest` + um teste bobo + GitHub Actions no PR.
-5. ✅ **Deploy do esqueleto** — web + `/health/`; worker adiado para a E5, G35.
-6. ✅ Hook de pre-commit.
-
+1. ✅ `docker-compose.yml` com Postgres 16 e `btree_gist` — validado: 16.15, `\dx` lista a extensão.
+2. ✅ `django-admin startproject`, 9 apps, `<app>/services.py` desde o primeiro commit, `contas.Usuario` antes do primeiro `migrate`.
+3. ✅ Tailwind v4 via CLI + HTMX estático — §13.9.
+4. ✅ `pytest` + testes que guardam decisão + GitHub Actions — verde no primeiro run.
+5. ✅ **Deploy do esqueleto: web + `/health/`** — §13. *(Worker adiado para a E5, G35.)*
+6. ✅ Hook de pre-commit — git hook em `.githooks/`, testado nos dois sentidos.
 **Nada de modelo de dados ainda** — E1 começa quando E0 estiver verde no CI e no ar.
-Os dois requisitos foram cumpridos em 11/09/2026.
+**Os dois requisitos foram cumpridos em 11/09/2026.**
  
 ---
  
@@ -1575,7 +1556,7 @@ O motor de tempo roda um `qcluster` **separado do web**: mais US$ 7/mês.
 primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 ⚠️ **O worker importa os mesmos serviços que a view** (§4.1).
-
+ 
 > ⚠️ **Nesta etapa (E0) sobe só o WEB — fechado em 10/09/2026.** O Background Worker não
 > tem plano gratuito, e ainda não haveria o que ele executasse: a tabela do §10.4 (expirar
 > pagamento, varrer notificação, reconciliar, repasse) só existe a partir da E5. O worker
@@ -1587,7 +1568,7 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
 >
 > **Mesma lógica para o `pg_dump` semanal (§13.6):** é tarefa de worker, entra com ele.
 > Sem conta no R2 ainda.
-
+ 
 ### 13.3 ⚠️ Região — a armadilha e a escolha
  
 **O Render não tem região no Brasil. O Neon tem São Paulo.**
@@ -1600,7 +1581,7 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
 | São Paulo + São Paulo | melhor latência, mais operação |
  
 **O que precisa estar perto do banco é o app, não o usuário.**
-
+ 
 > ✅ **Corrigido em 11/09/2026: Virginia era o meio, não o fim.** O plano gratuito do Neon
 > não tem `us-east-1` (N. Virginia) — só `aws-us-east-2` (Ohio). A decisão original era
 > **app e banco na mesma região**; o Render acompanha o banco, não o contrário. Arranjo
@@ -1630,16 +1611,16 @@ um monitor de uptime bate no /health/ e avisa
  
 | O quê | Quando |
 |---|---|
-| **Sentry** | ✅ **E0** |
-| **`/health/`** | ✅ **E0** (parcial — banco na E0, sinal de vida do worker na E5, G35) |
-| **Monitor de uptime** | ⬜ **E0 pendente** |
-| **Alerta de `pg_dump` que falhou** | → **E5, com o worker** |
+| **Sentry** — free, 5.000/mês | ✅ **E0** |
+| **`/health/`** — banco na E0, sinal de vida do worker na E5 (G35) | ✅ **E0** (parcial) |
+| **Monitor de uptime** | ⬜ **E0** — pendente |
+| **Alerta de `pg_dump` que falhou** | **E5**, com o worker |
 | **Alerta de horizonte de vagas curto** | **E4** |
 | **Alerta de reconciliação com divergência** | **E5** |
 | **Taxa de falha de entrega de mensagem** | **E6** |
  
 ⚠️ **O `/health/` não pode consultar só o banco.** Um 200 com o worker morto é pior que
-não ter health check. (Vale a partir da E5 — antes disso não existe worker.)
+não ter health check. *(Vale a partir da E5 — antes disso não existe worker; G35.)*
  
 ### 13.6 Backup — o G1, mais uma segunda linha
  
@@ -1653,10 +1634,10 @@ quando falhar.**
  
 - **Nada de credencial no repositório** — `claude/ambiente-desenvolvimento.md`.
 - **Conferir segredo com `echo ${#VAR}`.**
+- **Segredo de produção nem é gerado dentro da sessão do Claude Code** — quando o provedor
+  souber gerar (`generateValue` no Render), ele gera; o que ninguém viu não vaza.
 - **Toda conta no e-mail da empresa**, nunca pessoal (G22).
 - **Deploy automático do `main`**, com `pytest` verde no PR como porta.
-- **Segredo de produção nem é gerado dentro da sessão do Claude Code** — quando o
-  provedor souber gerar (`generateValue` no Render), ele gera; o que ninguém viu não vaza.
 ### 13.8 Por que isso é fácil de trocar depois
  
 | Peça | Como se troca |
@@ -1668,20 +1649,20 @@ quando falhar.**
  
 > ⚠️ **A linha que cresce mal não é técnica:** o escrow cobra **por subconta**, não por
 > faturamento. Por isso **desativar subconta de fornecedor inativo é decisão de produto**.
-
-> ⚠️ O fluxo nativo do Neon foi recusado por desenho — neon.ts, neon deploy, driver
-> serverless e o MCP deles criariam um caminho de deploy concorrente com o Render e
-> amarrariam o app ao provedor, contra o §4.4. Do Neon usa-se só a connection string,
-> direta (sem -pooler: o pooler é pgbouncer em modo transação, e o psycopg 3 usa prepared
-> statements — a combinação quebra de forma intermitente). O branching é o único recurso
-> deles que interessa, e é E5, pelo painel.
-
+>
+> ⚠️ **E o fluxo nativo do Neon foi recusado por desenho** — `neon.ts`, `neon deploy`,
+> driver serverless e o MCP deles criariam um caminho de deploy concorrente com o Render
+> e amarrariam o app ao provedor, contra o §4.4. Do Neon usa-se **só a connection string**,
+> direta (sem `-pooler`: o pooler é pgbouncer em modo transação, e o psycopg 3 usa prepared
+> statements — a combinação quebra de forma intermitente). O **branching** é o único
+> recurso deles que interessa, e é E5, pelo painel.
+ 
 ### 13.9 `static/css/output.css` vai para o Git — *fechado em 10/09/2026*
-
+ 
 **Motivo:** a imagem de produção do Render fica só Python, sem Node. Buildar o CSS no
 deploy para gerar um arquivo que só muda quando um template muda não paga a complexidade
 de ter Node na imagem.
-
+ 
 **Como funciona:** Tailwind v4 via `@tailwindcss/cli`, sem `tailwind.config.js`. A
 varredura de classes é **declarada, não automática** — `static/css/input.css` tem
 `@source` explícito apontando para `templates/` e `nucleo/`. Deixar a v4 detectar sozinha
@@ -1689,22 +1670,35 @@ dependeria de onde o build é invocado; como `input.css` mora em `static/css/`, 
 errada geraria um `output.css` sem nenhuma utility, a página perderia o estilo, e nenhum
 teste que só confira "o arquivo existe e é referenciado" pegaria isso — é o §4.23 de novo,
 falha silenciosa.
-
+ 
 `npm run build` gera `static/css/output.css` (minificado) e copia `htmx.min.js` de
 `node_modules/htmx.org/dist/` para `static/js/`. Os dois arquivos gerados **e**
 `package-lock.json` vão para o Git; `node_modules/` não. O teste de fumaça em
 `tests/test_frontend.py` verifica que `output.css` contém a regra de uma classe usada no
 template — pega tanto `@source` mal configurado quanto CSS desatualizado esquecido antes
 do commit.
-
+ 
 ### 13.10 `settings.py` fail-closed — *fechado em 10/09/2026*
-
-Arquivo único dirigido por env; `SECRET_KEY` ausente derruba o boot, fallback só com
-`DEBUG=True`; `DJANGO_DEBUG` default `False`; `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS` de
-env, nunca vazios; com `DEBUG=False` os `SECURE_*` (HSTS 3600 — G36) e
-`SECURE_PROXY_SSL_HEADER`; `sentry_sdk.init` só com DSN presente e
-`send_default_pii=False`. É o §16.6.
-
+ 
+Arquivo único de settings, dirigido por variável de ambiente (`python-dotenv` +
+`dj-database-url`). Quebrar em `base`/`production` não paga a complexidade: o que muda
+entre ambientes já são variáveis.
+ 
+O que **não** é aceito em silêncio:
+ 
+- `DJANGO_SECRET_KEY` ausente **derruba o boot** com `ImproperlyConfigured`. O fallback de
+  desenvolvimento só vale quando `DEBUG=True` — nunca assinar sessão e CSRF com segredo
+  público.
+- `DJANGO_DEBUG` tem default **`False`**. Esquecer a variável num ambiente novo não pode
+  acender debug sozinho.
+- `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS` vêm de env, nunca vazios.
+- Com `DEBUG=False`: `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` (**3600** — G36),
+  `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` e `SECURE_PROXY_SSL_HEADER` (o Render fica
+  atrás de proxy).
+- `sentry_sdk.init` só roda com `SENTRY_DSN` presente, e com `send_default_pii=False` — é
+  isso que impede uma ferramenta de erro de virar depósito de dado pessoal (§16.3).
+É o §16.6 — *"o básico que não se inventa"*.
+ 
 ---
  
 ## 14. Ponto 4 — Modelo financeiro ✅ *fechado em 07/09/2026*
@@ -1984,8 +1978,8 @@ essa é a razão de o recorte ser limpo em vez de negociado.
  
 **O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (3.6.10)
 — e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.
-
-> ⚠️ O Sentry não pode virar depósito desse dado. `send_default_pii=False` é o que
+ 
+> ⚠️ **O Sentry não pode virar depósito desse dado.** `send_default_pii=False` é o que
 > impede stack trace de carregar e-mail, IP e corpo de request para fora — §13.10.
  
 ### 16.4 Exclusão de conta: **anonimiza, não apaga**
@@ -2009,15 +2003,15 @@ só para marketing** — e marketing não existe no MVP.
  
 > ⚠️ **Não se corta por ser piloto fechado.** Os tutores são pessoas reais, com endereço
 > residencial guardado desde a primeira reserva.
-
-> ⚠️ A política precisa dizer que o dado é processado FORA DO BRASIL. App, banco e Sentry
-> estão nos EUA (§13.1). A LGPD permite a transferência internacional (arts. 33–36), mas
-> ela tem que estar declarada — em português claro, como manda §16.4.
+ 
+> ⚠️ **A política precisa dizer que o dado é processado FORA DO BRASIL.** App, banco e
+> Sentry estão nos EUA (§13.1). A LGPD permite a transferência internacional (arts. 33–36),
+> mas ela tem que estar declarada — em português claro, como manda §16.4.
  
 ### 16.6 O básico que não se inventa
  
 - **Hashing padrão do Django** — nunca implementação própria.
 - **Rate limit no login.**
 - **Expiração de sessão.**
-- **HTTPS obrigatório**, `SECURE_*` ligados.
+- **HTTPS obrigatório**, `SECURE_*` ligados — implementado em §13.10.
 - **Segredo só em variável de ambiente** (§13.7).
