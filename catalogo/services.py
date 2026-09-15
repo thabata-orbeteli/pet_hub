@@ -12,17 +12,24 @@ class AncoraInvalida(Exception):
     (§4.19); esta exceção cobre o que ele não alcança."""
 
 
+def validar_ancora(fornecedor, servico, servico_ancora):
+    """A regra em si, separada de `definir_ancora` para que o Admin (que
+    edita `incluido_em` fora do fluxo de serviço) valide pelo mesmo caminho
+    — nunca uma segunda cópia da regra divergindo da primeira."""
+    if servico_ancora == servico:
+        raise AncoraInvalida(f"'{servico.nome}' não pode ser âncora de si mesmo.")
+    if not ItemCatalogo.objects.filter(fornecedor=fornecedor, servico=servico_ancora, ativo=True).exists():
+        raise AncoraInvalida(f"O fornecedor não oferece '{servico_ancora.nome}' — não pode ser âncora.")
+
+
 def definir_ancora(item, servico_ancora):
     """Recusa o próprio serviço como âncora e recusa âncora que o fornecedor
     não oferece — "oferecer" é ter `ItemCatalogo` ativo para esse serviço
     (§5.2: o âncora precisa poder ser vendido para a cortesia existir)."""
-    if servico_ancora == item.servico:
-        raise AncoraInvalida(f"'{item.servico.nome}' não pode ser âncora de si mesmo.")
-    if not ItemCatalogo.objects.filter(fornecedor=item.fornecedor, servico=servico_ancora, ativo=True).exists():
-        raise AncoraInvalida(f"O fornecedor não oferece '{servico_ancora.nome}' — não pode ser âncora.")
+    validar_ancora(item.fornecedor, item.servico, servico_ancora)
 
     item.incluido_em = servico_ancora
-    item.save(update_fields=["incluido_em"])
+    item.save(update_fields=["incluido_em", "atualizado_em"])
     return item
 
 
@@ -39,8 +46,18 @@ def servicos_aplicaveis(especie, pelagem):
 
 def _arredondar_preco_para_cima_na_dezena_de_centavos(preco_centavos):
     """§5.6 — arredondamento do preço gerado: sempre para cima, na dezena de
-    centavos. `9999 → 10000`; `9000` fica."""
-    return math.ceil(preco_centavos / 10) * 10
+    centavos. `9999 → 10000`; `9000` fica.
+
+    `round()` primeiro porque centavo é a menor unidade — o `preco_centavos`
+    que chega aqui é `base × fator` em ponto flutuante, e `3000 × 1.1` vira
+    `3300.0000000000005` no Python. Sem o `round()`, essa sobra de ponto
+    flutuante empurra `9000×1.1` de 9900 para 9910: uma dezena inteira a
+    mais, silenciosa, em toda combinação de base e fator que devia cair
+    exata numa dezena. Trabalhar em inteiro depois evita repetir o problema
+    na divisão por 10."""
+    centavos = round(preco_centavos)
+    resto = centavos % 10
+    return centavos if resto == 0 else centavos + (10 - resto)
 
 
 def _arredondar_duracao_para_multiplo_de_5(duracao_minutos):
@@ -82,13 +99,19 @@ def gerar_matriz(
             f"régua permitida: {[p.value for p in PORTES_POR_ESPECIE[especie]]}."
         )
 
+    # O bloqueio (§5.7) só varia por pelagem, nunca por porte — resolvido uma
+    # vez, fora do laço de porte, em vez de reconsultar a cada célula.
+    pelagens_aplicaveis = [
+        pelagem
+        for pelagem in PELAGENS_POR_ESPECIE[especie]
+        if servico_aplicavel(item_catalogo.servico, especie, pelagem)
+    ]
+
     celulas = []
     for porte in PORTES_POR_ESPECIE[especie]:
         if porte not in portes_atendidos:
             continue
-        for pelagem in PELAGENS_POR_ESPECIE[especie]:
-            if not servico_aplicavel(item_catalogo.servico, especie, pelagem):
-                continue
+        for pelagem in pelagens_aplicaveis:
             fator = multiplicadores_porte.get(porte, 1) * multiplicadores_pelagem.get(pelagem, 1)
             celulas.append(
                 PrecoServico(

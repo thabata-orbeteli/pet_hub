@@ -196,8 +196,14 @@ PoliticaCondicao   fornecedor_id, condicao_id,
  
 **Três estados, não dois** (§4.9). **Recorte MVP: o tempo entra, o dinheiro espera.**
  
-#### 3.3.2 ✅ G9 — as faixas de idade→`IDOSO` — *fechado em 07/09/2026, validado pela Thábata (médica-veterinária)*
- 
+#### 3.3.2 ✅ G9 — as faixas de idade→`IDOSO` — *fechado em 07/09/2026 · portes corrigidos em 12/09/2026, validado pela Thábata (médica-veterinária)*
+
+> ⚠️ **Porte e pelagem são definidos em `docs/catalogo-servicos.md` — a tabela
+> abaixo é reflexo, e em caso de divergência o catálogo vence.** Até
+> 12/09/2026 esta seção listava quatro portes de cão e faixa única de gato,
+> desatualizados em relação a `catalogo-servicos.md` §2 (fonte da verdade, que
+> sempre teve cinco portes de cão e três de gato) — corrigido nesta revisão.
+
 **A referência oficial contraria a pergunta, e vale registrar por quê:**
  
 | | Definição oficial |
@@ -206,21 +212,29 @@ PoliticaCondicao   fornecedor_id, condicao_id,
 | **Gato** | AAHA/AAFP (*Feline Life Stage* 2021 + *AAFP Senior Care* 2021): sênior é **acima de 10 anos**. Aqui existe número |
  
 Como não há tabela oficial por porte para cães, a tabela abaixo **deriva do critério dos
-25%** sobre as expectativas de vida usuais, e foi validada clinicamente:
- 
+25%** sobre as expectativas de vida usuais, e foi validada clinicamente. **Intervalo
+meio-aberto** — mínimo inclusivo, máximo exclusivo — nas cinco faixas de cão e nas três de
+gato (`catalogo-servicos.md` §2), sem exceção na última: 9,99 kg é `PEQUENO`; 10,00 kg é
+`MEDIO`.
+
 ```
 IdadeIdosoPorPorte           ← tabela semente, versionada como as faixas de peso (G8)
  
-  CAO · PEQUENO    (< 10 kg)      10 anos
-  CAO · MEDIO      (10–25 kg)     10 anos
-  CAO · GRANDE     (25–45 kg)      8 anos
-  CAO · GIGANTE    (> 45 kg)       7 anos
-  GATO                            10 anos
+  CAO  · MINI      [  0 ,  5 ) kg     10 anos
+  CAO  · PEQUENO   [  5 , 10 ) kg     10 anos
+  CAO  · MEDIO     [ 10 , 25 ) kg     10 anos
+  CAO  · GRANDE    [ 25 , 45 ) kg      8 anos
+  CAO  · GIGANTE   [ 45 ,  ∞ ) kg      7 anos
+  GATO · PEQUENO   [  0 ,  4 ) kg     10 anos
+  GATO · MEDIO     [  4 ,  7 ) kg     10 anos
+  GATO · GRANDE    [  7 ,  ∞ ) kg     10 anos
 ```
  
-> ⚠️ **`PEQUENO` e `MEDIO` coincidirem em 10 anos é intencional, não erro de digitação.**
-> Na prática a tabela tem três degraus, e quem for "corrigir" isso depois precisa saber que
-> foi validado assim.
+> ⚠️ **`MINI`, `PEQUENO` e `MEDIO` de cão coincidirem em 10 anos é intencional, não erro de
+> digitação** — decidido pela Thábata (médica-veterinária) em 12/09/2026. A tabela tem
+> **cinco** linhas de cão e **três degraus** (10 · 8 · 7); quem for "corrigir" isso depois
+> precisa saber que foi validado assim. O gato dar 10 nos três portes é a mesma coisa: a
+> idade de idoso do gato **não varia por porte** (AAFP).
  
 **Duas observações de desenho:**
  

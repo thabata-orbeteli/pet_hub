@@ -1,12 +1,15 @@
+import datetime
 from importlib import import_module
 
 import pytest
 from django.apps import apps
 from django.db import IntegrityError
+from django.utils import timezone
 
+from catalogo.admin import ItemCatalogoForm
 from catalogo.models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
 from catalogo.services import AncoraInvalida, definir_ancora, gerar_matriz, servico_aplicavel, servicos_aplicaveis
-from pets.models import Especie, Pelagem, Porte
+from pets.models import PELAGENS_POR_ESPECIE, Especie, Pelagem, Porte
 
 seed = import_module("catalogo.migrations.0002_seed_servicos").seed
 
@@ -573,3 +576,107 @@ def test_gerar_matriz_duracao_nunca_cai_a_zero(itens_de_catalogo):
     )
 
     assert all(c.duracao_minutos == 5 for c in celulas)
+
+
+# ─── Achados do ultrareview — regressão ───
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "preco_base_centavos,fator,esperado",
+    [
+        (3000, 1.1, 3300),  # 3000 × 1.1 = 3300.0000000000005 em float
+        (6000, 1.1, 6600),  # 6000 × 1.1 = 6600.000000000001 em float
+        (9000, 1.111, 10000),  # não-exato de verdade continua subindo
+    ],
+)
+def test_gerar_matriz_preco_nao_sobe_por_ruido_de_ponto_flutuante(
+    itens_de_catalogo, preco_base_centavos, fator, esperado
+):
+    """9000 × 1.1 vira 9900.000000000002 em Python — sem normalizar para
+    inteiro antes do módulo por 10, isso empurrava o preço uma dezena
+    inteira além do que a base × fator realmente valem."""
+    celulas = gerar_matriz(
+        itens_de_catalogo["item_banho_a"],
+        Especie.CAO,
+        preco_base_centavos=preco_base_centavos,
+        duracao_base_minutos=60,
+        modo_base=PrecoServico.Modo.COBRADO,
+        multiplicadores_porte={Porte.GRANDE: fator},
+        multiplicadores_pelagem={},
+        portes_atendidos={Porte.GRANDE},
+    )
+
+    assert all(c.preco_centavos == esperado for c in celulas)
+
+
+@pytest.mark.django_db
+def test_definir_ancora_atualiza_atualizado_em(itens_de_catalogo):
+    """`save(update_fields=[...])` só atualiza campos `auto_now` listados —
+    sem incluir `atualizado_em`, o timestamp de auditoria ficava parado."""
+    item = itens_de_catalogo["item_corte_unhas_a"]
+    passado = timezone.now() - datetime.timedelta(days=1)
+    ItemCatalogo.objects.filter(pk=item.pk).update(atualizado_em=passado)
+    item.refresh_from_db()
+    assert item.atualizado_em == passado
+
+    definir_ancora(item, itens_de_catalogo["banho"])
+
+    item.refresh_from_db()
+    assert item.atualizado_em > passado
+
+
+@pytest.mark.django_db
+def test_item_catalogo_form_recusa_ancora_que_fornecedor_nao_oferece(itens_de_catalogo):
+    """O Admin edita `incluido_em` fora de `definir_ancora` — sem validação
+    própria no form, ele contornava a regra que o §5.4 diz morar só ali."""
+    item = itens_de_catalogo["item_corte_unhas_a"]
+    hidratacao = Servico.objects.get(slug="hidratacao")
+
+    form = ItemCatalogoForm(
+        data={
+            "fornecedor": item.fornecedor_id,
+            "servico": item.servico_id,
+            "incluido_em": hidratacao.id,
+            "ativo": True,
+        },
+        instance=item,
+    )
+
+    assert not form.is_valid()
+    assert "incluido_em" in form.errors
+
+
+@pytest.mark.django_db
+def test_item_catalogo_form_aceita_ancora_valida(itens_de_catalogo):
+    item = itens_de_catalogo["item_corte_unhas_a"]
+
+    form = ItemCatalogoForm(
+        data={
+            "fornecedor": item.fornecedor_id,
+            "servico": item.servico_id,
+            "incluido_em": itens_de_catalogo["banho"].id,
+            "ativo": True,
+        },
+        instance=item,
+    )
+
+    assert form.is_valid(), form.errors
+
+
+@pytest.mark.django_db
+def test_gerar_matriz_consulta_aplicabilidade_uma_vez_por_pelagem(itens_de_catalogo, django_assert_max_num_queries):
+    """§5.7 só varia por pelagem, nunca por porte — reconsultar a cada célula
+    gerava até 25 queries (5 portes × 5 pelagens) para uma resposta que só
+    tem 5 valores possíveis."""
+    with django_assert_max_num_queries(len(PELAGENS_POR_ESPECIE[Especie.CAO])):
+        gerar_matriz(
+            itens_de_catalogo["item_banho_a"],
+            Especie.CAO,
+            preco_base_centavos=9000,
+            duracao_base_minutos=60,
+            modo_base=PrecoServico.Modo.COBRADO,
+            multiplicadores_porte={},
+            multiplicadores_pelagem={},
+            portes_atendidos=TODOS_OS_PORTES_DE_CAO,
+        )
