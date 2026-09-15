@@ -1,5 +1,9 @@
 #!/bin/sh
 set -e
+
+# grep de segredo (§4.1) — milissegundos, roda antes do pytest (~30s).
+git diff --cached -U0 | .githooks/grep-segredo.py
+
 if [ -x .venv/bin/pytest ]; then
     PYTEST=.venv/bin/pytest
 elif command -v pytest > /dev/null 2>&1; then
