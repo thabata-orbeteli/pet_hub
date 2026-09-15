@@ -1,6 +1,7 @@
 from django.db import models
 
 from nucleo.models import ModeloBase
+from pets.models import Especie, Pelagem
 
 
 class Servico(ModeloBase):
@@ -29,3 +30,29 @@ class Servico(ModeloBase):
 
     def __str__(self):
         return self.nome
+
+
+class AplicabilidadeServico(ModeloBase):
+    """§5.7 — TODA LINHA AQUI É UM BLOQUEIO. Não existe campo `aplicavel`;
+    ausência de linha significa aplicável. A plataforma só impede o que causa
+    dano ao pet — todo o resto é catálogo do fornecedor (modo `NAO_OFERECE`,
+    §5), nunca regra técnica da Pet Hub.
+
+    `motivo` é obrigatório: obriga quem adicionar um bloqueio novo a
+    justificá-lo, e é o que impede a tabela de virar manual clínico.
+    """
+
+    servico = models.ForeignKey(Servico, on_delete=models.PROTECT, related_name="bloqueios")
+    especie = models.CharField(max_length=4, choices=Especie.choices)
+    pelagem = models.CharField(max_length=12, choices=Pelagem.choices)
+    motivo = models.CharField(max_length=200)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["servico", "especie", "pelagem"], name="aplicabilidade_servico_unica"),
+        ]
+        verbose_name = "aplicabilidade de serviço"
+        verbose_name_plural = "aplicabilidades de serviço"
+
+    def __str__(self):
+        return f"{self.servico.nome} bloqueado em {self.especie}·{self.pelagem}"

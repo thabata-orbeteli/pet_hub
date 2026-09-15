@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Servico
+from .models import AplicabilidadeServico, Servico
 
 
 @admin.register(Servico)
@@ -13,3 +13,9 @@ class ServicoAdmin(admin.ModelAdmin):
         # Editar o slug de um serviço existente quebraria silenciosamente
         # quem referencia por slug — renomear é `nome`, e é por migration.
         return ("slug",) if obj else ()
+
+
+@admin.register(AplicabilidadeServico)
+class AplicabilidadeServicoAdmin(admin.ModelAdmin):
+    list_display = ("servico", "especie", "pelagem", "motivo")
+    list_filter = ("especie", "pelagem", "servico")

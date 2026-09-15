@@ -269,7 +269,8 @@ PrecoServico      item_catalogo_id, especie, porte, pelagem
 #### 3.4.2 Espécie entra na chave
  
 ```
-AplicabilidadeServico    servico_id, especie, pelagem, aplicavel   ← tabela semente
+AplicabilidadeServico    servico_id, especie, pelagem, motivo   ← tabela semente,
+                                                                    SÓ bloqueios (§5.7)
 ```
  
 #### 3.4.3 Como a duração de um agendamento se compõe
