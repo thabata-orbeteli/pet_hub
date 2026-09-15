@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import AplicabilidadeServico, ItemCatalogo, Servico
+from .models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
 
 
 @admin.register(Servico)
@@ -26,3 +26,10 @@ class ItemCatalogoAdmin(admin.ModelAdmin):
     list_display = ("fornecedor", "servico", "incluido_em", "ativo")
     list_filter = ("ativo", "servico")
     search_fields = ("fornecedor__nome",)
+
+
+@admin.register(PrecoServico)
+class PrecoServicoAdmin(admin.ModelAdmin):
+    list_display = ("item_catalogo", "especie", "porte", "pelagem", "modo", "preco_centavos", "duracao_minutos")
+    list_filter = ("especie", "porte", "pelagem", "modo")
+    search_fields = ("item_catalogo__fornecedor__nome",)

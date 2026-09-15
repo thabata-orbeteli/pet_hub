@@ -1,9 +1,9 @@
 from django.db import models
 
 from fornecedores.models import Fornecedor
-from nucleo.managers import QuerySetComFornecedorComoDono
+from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
-from pets.models import Especie, Pelagem
+from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, Especie, Pelagem, Porte
 
 
 class Servico(ModeloBase):
@@ -102,3 +102,70 @@ class ItemCatalogo(ModeloBase):
 
     def __str__(self):
         return f"{self.fornecedor} · {self.servico.nome}"
+
+
+class QuerySetDoPrecoServico(QuerySetComDono):
+    """`PrecoServico` só tem `item_catalogo_id` — empresa e fornecedor chegam
+    por join (§3.4.8), sem `fornecedor_id` denormalizado."""
+
+    campo_empresa = "item_catalogo__fornecedor__empresa_id"
+    campo_fornecedor = "item_catalogo__fornecedor_id"
+
+
+class PrecoServico(ModeloBase):
+    """§3.4.1 — a célula da matriz: espécie × porte × pelagem. MUTÁVEL —
+    nunca `ModeloImutavel`: o fornecedor reajusta preço, o histórico vive no
+    snapshot do agendamento (§4.7, §3.6.3).
+
+    A matriz NASCE VAZIA (§3.4.6) — célula ausente é `NAO_OFERECE` implícito;
+    toda linha que existe aqui foi configurada por alguém, e é isso que
+    permite `preco_centavos` ser `NOT NULL` e `> 0` mesmo para `NAO_OFERECE`
+    já cadastrado (desliga sem perder o preço).
+    """
+
+    class Modo(models.TextChoices):
+        COBRADO = "COBRADO", "Cobrado"
+        INCLUSO = "INCLUSO", "Incluso"
+        NAO_OFERECE = "NAO_OFERECE", "Não oferece"
+
+    item_catalogo = models.ForeignKey(ItemCatalogo, on_delete=models.CASCADE, related_name="precos")
+    especie = models.CharField(max_length=4, choices=Especie.choices)
+    porte = models.CharField(max_length=7, choices=Porte.choices)
+    pelagem = models.CharField(max_length=12, choices=Pelagem.choices)
+    modo = models.CharField(max_length=11, choices=Modo.choices)
+    # Sempre preenchido, inclusive quando INCLUSO — item incluso é vendido
+    # avulso quando o âncora não está no carrinho (§5.2).
+    preco_centavos = models.PositiveIntegerField()
+    duracao_minutos = models.PositiveSmallIntegerField()
+
+    objects = QuerySetDoPrecoServico.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["item_catalogo", "especie", "porte", "pelagem"],
+                name="preco_servico_celula_unica",
+            ),
+            # C1 §2.2 — gato tem régua de porte própria (PEQUENO de gato ≠
+            # PEQUENO de cão).
+            models.CheckConstraint(
+                condition=~models.Q(especie=Especie.GATO)
+                | models.Q(porte__in=[porte.value for porte in PORTES_POR_ESPECIE[Especie.GATO]]),
+                name="preco_servico_porte_valido_para_gato",
+            ),
+            # C2 §3.6 — gato só usa CURTO e LONGO.
+            models.CheckConstraint(
+                condition=~models.Q(especie=Especie.GATO)
+                | models.Q(pelagem__in=[pelagem.value for pelagem in PELAGENS_POR_ESPECIE[Especie.GATO]]),
+                name="preco_servico_pelagem_valida_para_gato",
+            ),
+            # C3 §5.2 — item incluso não tem preço zero: precisa poder ser
+            # vendido avulso.
+            models.CheckConstraint(condition=models.Q(preco_centavos__gt=0), name="preco_servico_preco_positivo"),
+            models.CheckConstraint(condition=models.Q(duracao_minutos__gt=0), name="preco_servico_duracao_positiva"),
+        ]
+        verbose_name = "preço de serviço"
+        verbose_name_plural = "preços de serviço"
+
+    def __str__(self):
+        return f"{self.item_catalogo} · {self.especie}/{self.porte}/{self.pelagem}"

@@ -417,7 +417,8 @@ exceções. Uma fonte da verdade — a célula —, configuração em lote.
  
 **Estado inicial: `NAO_OFERECE`** *(K1)*. Nada vem pré-marcado como oferta pela
 plataforma; o dono configura. Cadastro incompleto mostra um pet shop com menos serviços,
-nunca um prometendo o que não faz.
+nunca um prometendo o que não faz. Na prática a matriz **nasce vazia** — célula ausente já é
+esse estado, sem linha nenhuma (`architecture.md` §3.4.6).
  
 ### 5.2 ⚠️ Um item `INCLUSO` não tem preço zero
  

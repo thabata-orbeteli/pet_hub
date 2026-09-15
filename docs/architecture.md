@@ -256,6 +256,8 @@ preço sai certo **em qualquer pet shop**. O prejuízo é de um atendimento por 
 ItemCatalogo      fornecedor_id, servico_id
                   incluido_em      FK ao serviço âncora
                   vigencia_inicio / vigencia_fim   ← nulos no MVP
+                  UNIQUE(fornecedor_id, servico_id)
+                  CHECK(incluido_em IS NULL OR incluido_em != servico_id)
  
 PrecoServico      item_catalogo_id, especie, porte, pelagem
                   modo             COBRADO | INCLUSO | NAO_OFERECE
@@ -264,7 +266,8 @@ PrecoServico      item_catalogo_id, especie, porte, pelagem
                   UNIQUE(item_catalogo_id, especie, porte, pelagem)
 ```
  
-**Modo, preço e duração são todos da célula.** **Estado inicial `NAO_OFERECE`.**
+**Modo, preço e duração são todos da célula.** **Estado inicial `NAO_OFERECE`** — ver §3.4.6:
+célula ausente já é esse estado, sem precisar de linha nenhuma.
  
 #### 3.4.2 Espécie entra na chave
  
@@ -291,7 +294,13 @@ agendamento e a capacidade da viagem de taxi dog.
  
 #### 3.4.4 Multiplicadores são tela, não dado
  
-**Não são persistidos.**
+**Não são persistidos.** Um multiplicador de porte e um de pelagem, combinados num fator só,
+escalam **preço e duração juntos** no gerador da matriz (`catalogo.services.gerar_matriz`) —
+economia de onboarding (§5.6), não afirmação de que os dois andam sempre juntos: o dado é a
+célula gerada, e ela é editável depois, campo a campo. Preço arredonda **para cima na dezena
+de centavos**; duração arredonda para o **múltiplo de 5 minutos mais próximo** (empate sobe),
+com piso de 5 min — 87 min gravado numa célula é ilegível na tela do dono, e a grade de
+30 min (§3.5.1) arredonda de novo depois, na composição do agendamento.
  
 #### 3.4.5 Decisões de escopo derivadas
  
@@ -300,6 +309,41 @@ agendamento e a capacidade da viagem de taxi dog.
 - **Registro técnico** entra, opcional por desenho.
 - **"Repetir o último atendimento"** entra. Copia escolhas, **nunca o preço** — mas
   **traz o profissional** como preferência.
+ 
+#### 3.4.6 ⚠️ A matriz nasce vazia — *15/09/2026*
+ 
+Célula ausente **significa `NAO_OFERECE`**; a linha só existe depois que o dono configura.
+É por isso que `preco_centavos` pode ser `NOT NULL` e `> 0` (C3, §5.2): toda linha que existe
+em `PrecoServico` foi configurada por alguém — nunca um valor de sistema, nunca um zero à
+espera de preenchimento.
+ 
+O valor `NAO_OFERECE` **continua no enum** — não é dispensado pela ausência de linha — porque
+serve para **desligar uma célula já cadastrada sem perder o preço** dela: o dono que atendia
+gigante e parou de atender não perde o histórico de quanto cobrava, só marca que não oferece
+mais. Os três estados do §4.9, aplicados aqui:
+ 
+| Estado | Como aparece |
+|---|---|
+| Nunca configurado | **ausência de linha** |
+| Oferece | linha com `modo = COBRADO` ou `INCLUSO` |
+| Ofereceu e parou | linha com `modo = NAO_OFERECE`, preço preservado |
+ 
+#### 3.4.7 Portes e espécies atendidos são implícitos na matriz — *15/09/2026*
+ 
+Não existe tabela própria de "espécies/portes atendidos" no MVP. **Não atende gigante = não
+tem célula ativa de gigante.** A busca (§3.8.7) filtra por **existência de célula `COBRADO`
+ou `INCLUSO`** para a espécie/porte/pelagem do pet — nunca por uma segunda fonte da verdade
+que pudesse divergir da matriz (§4.8: declaração de aptidão é filtro, não descoberta). A
+"declaração de aptidão" que aparece no painel (escopo mínimo do MVP, `CLAUDE.md`) é **leitura**
+da matriz, não um cadastro à parte.
+ 
+#### 3.4.8 O isolamento de `PrecoServico` é por join — *15/09/2026*
+ 
+`PrecoServico` não tem `fornecedor_id`. O escopo do §16.1 chega por
+`item_catalogo__fornecedor__empresa_id` / `item_catalogo__fornecedor_id`, com o índice que a
+própria FK de `item_catalogo_id` já cria — sem `Index` extra. Denormalizar economizaria um
+join e abriria a chance de as duas colunas discordarem; aqui a coluna errada mostraria o
+preço de um fornecedor no painel de outro, o exato dano que o §16.1 existe para evitar.
 ### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026*
  
 #### 3.5.1 A grade é de 30 minutos

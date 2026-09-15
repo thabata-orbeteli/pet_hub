@@ -32,6 +32,20 @@ class Porte(models.TextChoices):
     GIGANTE = "GIGANTE", "Gigante"
 
 
+# Régua própria do gato (`catalogo-servicos.md` §2.2, §3.6) — fonte única para
+# a constraint C1/C2 de PrecoServico e para a validação na porta de
+# gerar_matriz (architecture.md §3.4). Cão usa a régua cheia dos dois enums.
+PORTES_POR_ESPECIE = {
+    Especie.CAO: [Porte.MINI, Porte.PEQUENO, Porte.MEDIO, Porte.GRANDE, Porte.GIGANTE],
+    Especie.GATO: [Porte.PEQUENO, Porte.MEDIO, Porte.GRANDE],
+}
+
+PELAGENS_POR_ESPECIE = {
+    Especie.CAO: [Pelagem.CURTO, Pelagem.DUPLO, Pelagem.LONGO, Pelagem.ENCARACOLADO, Pelagem.DURO],
+    Especie.GATO: [Pelagem.CURTO, Pelagem.LONGO],
+}
+
+
 class Raca(ModeloBase):
     """Tabela FECHADA, curada pela plataforma (§3.3) — com SRD e Outro.
 
