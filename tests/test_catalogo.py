@@ -4,8 +4,8 @@ import pytest
 from django.apps import apps
 from django.db import IntegrityError
 
-from catalogo.models import AplicabilidadeServico, Servico
-from catalogo.services import servico_aplicavel, servicos_aplicaveis
+from catalogo.models import AplicabilidadeServico, ItemCatalogo, Servico
+from catalogo.services import AncoraInvalida, definir_ancora, servico_aplicavel, servicos_aplicaveis
 from pets.models import Especie, Pelagem
 
 seed = import_module("catalogo.migrations.0002_seed_servicos").seed
@@ -106,3 +106,96 @@ def test_banho_aplicavel_nas_sete_combinacoes_de_especie_e_pelagem():
     ]
     for especie, pelagem in combinacoes:
         assert servico_aplicavel(banho, especie, pelagem)
+
+
+# ─── ItemCatalogo — declaração de oferta do fornecedor (§3.4.1) ───
+
+
+@pytest.fixture
+def itens_de_catalogo(duas_empresas):
+    """Um ItemCatalogo de banho por fornecedor — base para os testes de
+    isolamento e de definir_ancora."""
+    banho = Servico.objects.get(slug="banho")
+    corte_unhas = Servico.objects.get(slug="corte-unhas")
+
+    item_banho_a = ItemCatalogo.objects.create(fornecedor=duas_empresas.fornecedor_a_fixo, servico=banho)
+    item_corte_unhas_a = ItemCatalogo.objects.create(
+        fornecedor=duas_empresas.fornecedor_a_fixo, servico=corte_unhas
+    )
+    item_banho_b = ItemCatalogo.objects.create(fornecedor=duas_empresas.fornecedor_b_fixo, servico=banho)
+
+    return {
+        "banho": banho,
+        "corte_unhas": corte_unhas,
+        "item_banho_a": item_banho_a,
+        "item_corte_unhas_a": item_corte_unhas_a,
+        "item_banho_b": item_banho_b,
+    }
+
+
+@pytest.mark.django_db
+def test_item_catalogo_isolamento_por_empresa(duas_empresas, itens_de_catalogo):
+    d = duas_empresas
+    visiveis = set(ItemCatalogo.objects.para(d.membro_dono_a))
+
+    assert visiveis == {itens_de_catalogo["item_banho_a"], itens_de_catalogo["item_corte_unhas_a"]}
+
+
+@pytest.mark.django_db
+def test_item_catalogo_isolamento_por_unidade(duas_empresas, itens_de_catalogo):
+    d = duas_empresas
+    # membro preso à unidade FIXA da empresa A — os itens do fixture são dela.
+    visiveis = set(ItemCatalogo.objects.para(d.membro_operador_a_fixo))
+
+    assert visiveis == {itens_de_catalogo["item_banho_a"], itens_de_catalogo["item_corte_unhas_a"]}
+
+
+@pytest.mark.django_db
+def test_item_catalogo_unique_barra_mesmo_servico_duas_vezes_no_fornecedor(duas_empresas, itens_de_catalogo):
+    with pytest.raises(IntegrityError):
+        ItemCatalogo.objects.create(fornecedor=duas_empresas.fornecedor_a_fixo, servico=itens_de_catalogo["banho"])
+
+
+@pytest.mark.django_db
+def test_item_catalogo_mesmo_servico_em_dois_fornecedores_e_permitido(itens_de_catalogo):
+    # item_banho_a e item_banho_b já existem no fixture, em fornecedores diferentes.
+    assert itens_de_catalogo["item_banho_a"].servico == itens_de_catalogo["item_banho_b"].servico
+    assert itens_de_catalogo["item_banho_a"].fornecedor_id != itens_de_catalogo["item_banho_b"].fornecedor_id
+
+
+@pytest.mark.django_db
+def test_definir_ancora_recusa_ancora_que_fornecedor_nao_oferece(duas_empresas, itens_de_catalogo):
+    hidratacao = Servico.objects.get(slug="hidratacao")
+    with pytest.raises(AncoraInvalida):
+        definir_ancora(itens_de_catalogo["item_corte_unhas_a"], hidratacao)
+
+
+@pytest.mark.django_db
+def test_definir_ancora_recusa_proprio_servico_como_ancora(itens_de_catalogo):
+    with pytest.raises(AncoraInvalida):
+        definir_ancora(itens_de_catalogo["item_banho_a"], itens_de_catalogo["banho"])
+
+
+@pytest.mark.django_db
+def test_definir_ancora_grava_incluido_em_no_caminho_feliz(itens_de_catalogo):
+    item = definir_ancora(itens_de_catalogo["item_corte_unhas_a"], itens_de_catalogo["banho"])
+
+    item.refresh_from_db()
+    assert item.incluido_em == itens_de_catalogo["banho"]
+
+
+@pytest.mark.django_db
+def test_incluido_em_igual_ao_servico_e_recusado_pelo_banco(duas_empresas, itens_de_catalogo):
+    with pytest.raises(IntegrityError):
+        ItemCatalogo.objects.create(
+            fornecedor=duas_empresas.fornecedor_a_movel,
+            servico=itens_de_catalogo["banho"],
+            incluido_em=itens_de_catalogo["banho"],
+        )
+
+
+@pytest.mark.django_db
+def test_vigencia_nasce_nula(itens_de_catalogo):
+    item = itens_de_catalogo["item_banho_a"]
+    assert item.vigencia_inicio is None
+    assert item.vigencia_fim is None

@@ -1,5 +1,7 @@
 from django.db import models
 
+from fornecedores.models import Fornecedor
+from nucleo.managers import QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
 from pets.models import Especie, Pelagem
 
@@ -56,3 +58,47 @@ class AplicabilidadeServico(ModeloBase):
 
     def __str__(self):
         return f"{self.servico.nome} bloqueado em {self.especie}·{self.pelagem}"
+
+
+class ItemCatalogo(ModeloBase):
+    """§3.4.1 — o que o fornecedor declara oferecer. `incluido_em` aponta para
+    `Servico`, não para `ItemCatalogo`: custa a mesma coisa hoje e evita
+    migração quando aparecer "hidratação inclusa no combo de tosa" (§5.4).
+
+    A coerência de `incluido_em` com o próprio fornecedor não é expressável
+    numa constraint (cruza duas linhas), então mora em `services.definir_ancora`.
+
+    `vigencia_*` entram nulas, sem lógica: reserva de espaço para promoção
+    (§5.5), sem construir gestão de promoção nenhuma.
+    """
+
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE, related_name="itens_catalogo")
+    # PROTECT: o catálogo da plataforma sai de circulação por `ativo=False`,
+    # nunca por DELETE (mesmo motivo de AplicabilidadeServico.servico).
+    servico = models.ForeignKey(Servico, on_delete=models.PROTECT, related_name="itens_catalogo")
+    incluido_em = models.ForeignKey(
+        Servico,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="itens_que_incluem",
+    )
+    vigencia_inicio = models.DateField(null=True, blank=True)
+    vigencia_fim = models.DateField(null=True, blank=True)
+    ativo = models.BooleanField(default=True)
+
+    objects = QuerySetComFornecedorComoDono.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["fornecedor", "servico"], name="item_catalogo_unico_por_fornecedor"),
+            models.CheckConstraint(
+                condition=models.Q(incluido_em__isnull=True) | ~models.Q(incluido_em=models.F("servico")),
+                name="item_catalogo_ancora_diferente_do_servico",
+            ),
+        ]
+        verbose_name = "item de catálogo"
+        verbose_name_plural = "itens de catálogo"
+
+    def __str__(self):
+        return f"{self.fornecedor} · {self.servico.nome}"
