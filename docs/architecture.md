@@ -1045,10 +1045,13 @@ regra estiver na view, o motor de tempo não alcança ela.
 ⚠️ **E `now()` vem de um lugar só.** Cinco regras comparam o relógio — antecedência de
 30 min, tolerância de 15 min, expiração de 20 min, deslize de 20 min, atraso de 1h30.
  
-✅ **O fuso de parede é `TIME_ZONE = America/Sao_Paulo`** *(16/09/2026, E2.2)* — a hora que
-o fornecedor declara em `RegraDisponibilidade` e a que o cliente lê. O banco continua em
-UTC: com `USE_TZ=True` o Django fixa a conexão em UTC, independente do `TIME_ZONE`. Ponto
-único de leitura: `nucleo.tempo.fuso_parede()`, ao lado de `agora()`.
+✅ **O fuso de parede é `TIME_ZONE = America/Sao_Paulo`** *(16/09/2026, E2.2)*. Com
+`USE_TZ=True` o banco continua em UTC — o Django fixa a conexão em UTC, independente do
+`TIME_ZONE`. O fuso vale para **apresentação** (Admin, templates) e para o **horário de
+parede da `RegraDisponibilidade`** — a hora que o fornecedor declara e o cliente lê —,
+convertido para UTC **só no cálculo**. Ponto único de leitura: `nucleo.tempo.fuso_parede()`,
+ao lado de `agora()`. **Fuso por fornecedor não existe no MVP** — o piloto é todo no ABC;
+entra só se a operação sair do fuso de São Paulo.
  
 ### 4.4 Usar o provedor apenas como Postgres padrão
  
@@ -1322,7 +1325,7 @@ background.
 | G31 | ⚠️ **Como consultar o status real de um pagamento** — endpoint, limite, listagem por período. **Sem isso não há reconciliação** | Com as 12 perguntas |
 | **G32** | **Conferir a divergência do ledger contra o extrato do gateway** — se divergir com frequência, o desenho de §14.2 está errado, não a conta | Primeiras 4 semanas com dinheiro real |
 | G33 | `psycopg[binary]` em produção — a doc do psycopg 3 desaconselha; trocar pelo build sem binário | E4 (deploy) |
-| ~~G34~~ | ~~Banco de teste (`test_<dbname>`) não herda `btree_gist` do init script~~ | ✅ **Resolvido em 16/09 (E2.1)** — `agendamentos/migrations/0001_btree_gist.py`, `BtreeGistExtension` antes da primeira exclusion constraint |
+| ~~G34~~ | ~~Banco de teste (`test_<dbname>`) não herda `btree_gist` do init script~~ | ✅ **Resolvido em 16/09 (E2.1)** — `agendamentos/migrations/0001_btree_gist.py`, `BtreeGistExtension` antes da primeira exclusion constraint. ⚠️ Toda migration futura com exclusion constraint em outro app (ex.: `ViagemTaxiDog`) declara dependência de `agendamentos/0001_btree_gist`. |
 | G35 | Subir o Background Worker do Render (~US$7/mês) e acrescentar a checagem de sinal de vida ao `/health/` | E5, com a primeira tarefa agendada |
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
