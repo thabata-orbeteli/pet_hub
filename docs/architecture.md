@@ -46,7 +46,7 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 11/09/2026 — **E0 fechada, itens 1 a 6 do §12.3.**
+**Última atualização:** 16/09/2026 — **decisões de abertura da E2 (§10.8).**
  
 ---
  
@@ -113,7 +113,7 @@ serviço.
 | 3.2 | Fornecedor, profissional e vínculo | ✅ 24/08 · revisto 27 e 29/08 |
 | 3.3 | Pet, peso, porte, pelagem e condições | ✅ 25/08 · **07/09** (idade→`IDOSO`) |
 | 3.4 | Catálogo, matriz de preço e duração | ✅ 25/08 |
-| 3.5 | Disponibilidade e deslocamento | ✅ 25/08 · revisto 29, 30 e 31/08 |
+| 3.5 | Disponibilidade e deslocamento | ✅ 25/08 · revisto 29, 30 e 31/08 · **16/09** (§10.8) |
 | 3.6 | `Reserva`, `Agendamento` e itens (snapshot) | ✅ 26/08 · revisto 27, 29 e 30/08 |
 | 3.7 | Estados, histórico e **origem** | ✅ 26/08 |
 | 3.8 | Endereço e região | ✅ 27/08 · revisto 31/08 |
@@ -358,7 +358,7 @@ da matriz, não um cadastro à parte.
 própria FK de `item_catalogo_id` já cria — sem `Index` extra. Denormalizar economizaria um
 join e abriria a chance de as duas colunas discordarem; aqui a coluna errada mostraria o
 preço de um fornecedor no painel de outro, o exato dano que o §16.1 existe para evitar.
-### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026*
+### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026* · decisões de 16/09 em §10.8
  
 #### 3.5.1 A grade é de 30 minutos
  
@@ -366,20 +366,36 @@ Os inícios caem em `:00` ou `:30`; a duração é **arredondada para cima**. **
 sobram são o colchão** que absorve atraso. A grade existe **para não criar expectativa
 falsa, não para ser exata**.
  
-#### 3.5.2 Capacidade física não é modelada
+#### 3.5.2 Capacidade **física** não é modelada
  
-**O fornecedor abre a agenda manualmente e já sabe a própria capacidade.**
+Banheira, mesa e secador não entram no sistema: **o fornecedor já sabe quantos
+tem**, e isso é alerta, nunca bloqueio (§4.19).
+ 
+> ⚠️ **Não confundir com capacidade de atendimento** *(esclarecido em 16/09/2026)*. No fixo
+> ela é **derivada** dos profissionais `ATENDE` disponíveis em cada instante (3.5.5.1,
+> §10.8 D2); no móvel é **declarada** em `vagas` (3.5.5.3).
  
 #### 3.5.3 Como o fornecedor **fixo** declara a disponibilidade
  
 ```
 RegraDisponibilidade   fornecedor_id,
-                       profissional_id   ← NULO = vale para todos · MVP sempre nulo
+                       profissional_id   ← NULO = horário da loja · preenchido só via Admin no MVP
                        dia_semana, hora_inicio, hora_fim
  
 Bloqueio               fornecedor_id, profissional_id (nullable),
                        inicio, fim, motivo
 ```
+ 
+> ✅ **Como o cálculo lê as duas tabelas** — *16/09/2026, §10.8 D2*
+>
+> - Profissional **com** regras próprias (`profissional_id` preenchido): valem **só** as dele.
+> - Profissional **sem** regras próprias: vale o horário da loja (`profissional_id` nulo).
+> - Nos dois casos, descontam-se os `Bloqueio` do profissional e os da loja inteira.
+>
+> A tela do MVP só grava regra da loja; regra por profissional entra pelo Django Admin quando
+> precisar. **O cálculo já respeita as duas** — é o que impede o sistema de vender o horário
+> de quem trabalha meio período. **`Bloqueio` cobre ausência pontual; jornada fixa é regra,
+> não bloqueio repetido.**
  
 > ⚠️ **No fornecedor móvel quem faz esse papel é a `ParadaMovel`** — 3.5.5.1.
  
@@ -470,7 +486,7 @@ operador real não tem.
 |---|---|---|
 | Disponibilidade | `RegraDisponibilidade` por dia da semana | **`ParadaMovel`** |
 | Onde | endereço fixo | a `regiao_id` da vaga |
-| Capacidade | **derivada** da duração (3.4.3) | **declarada** — `vagas` (3.5.5.3) |
+| Capacidade | **derivada** dos profissionais disponíveis e da duração (3.4.3, §10.8 D2) | **declarada** — `vagas` (3.5.5.3) |
 | Recurso que o cliente não escolhe | profissional | **van** |
  
 **Não declarou vaga num dia? Não há agenda nesse dia.** Um mecanismo a menos.
@@ -529,6 +545,14 @@ sem van**.
 ⚠️ **Não é exclusion constraint** — é soma entre linhas. Vai na camada de serviço (§4.19).
 ⚠️ **Requer `duracao_vaga_minutos`** no fornecedor móvel, e que ele **cadastre as vans**.
  
+✅ **Concorrência do teto** — *16/09/2026, §10.8 D3.* Todo caminho que altera um dos lados da
+desigualdade faz `SELECT … FOR UPDATE` na linha do `Fornecedor` antes de conferir: **criar ou
+editar `ParadaMovel`**, **gerar o horizonte** (worker) e ⚠️ **desativar uma `Van`** — o
+número de vans cai e o teto seria violado em silêncio.
+ 
+✅ **E a parada tem o próprio teto** — *§10.8 D3b:* agendamentos ativos numa `ParadaMovel` ≤
+`vagas`. A reserva faz `SELECT … FOR UPDATE` na parada antes de contar.
+ 
 ##### 3.5.5.7 A granularidade da região é o controle de rota — **e no MVP é a cidade**
  
 Declarar **a cidade** aceita qualquer endereço dela; declarar **o bairro** aperta a rota.
@@ -557,6 +581,10 @@ Step 2:   escolha e preferência de profissional (8.11)
 - **`Agendamento.profissional` continua existindo** — muda **quem preenche**.
 - **O fornecedor pode remanejar no painel.**
 - **O multi-pet paralelo fica mais simples** (`multiplos-pets.md` §3.1).
+- ✅ **O recurso é atribuído na criação**, com o agendamento já em `AGUARDANDO_PAGAMENTO` —
+  nunca depois do pagamento. É o que faz a constraint de §10.2 travar o slot durante a
+  janela de 20 min. **Regra de escolha: o primeiro recurso livre, por ordem de cadastro.**
+  *16/09/2026, §10.8 D1.*
 > ⚠️ **`Agendamento.van_id` é para o móvel o que `profissional` é para o fixo** — mesmo
 > papel, mesma trava, mesma tela de remanejo.
  
@@ -597,6 +625,7 @@ Reserva                    ← o dinheiro e a ida
         uuid, reserva_id, pet
         profissional                       ← NULO em fornecedor MOVEL
         van_id                             ← NULO em fornecedor FIXO   (3.5.5.4)
+                                           ← exatamente um dos dois (§10.2, CHECK)
         inicio, fim                        ← O COMBINADO — congelado (3.6.9)
         inicio_previsto, fim_previsto      ← o que a fila calcula agora (3.6.9)
         parada_movel_id                    ← NULO exceto em fornecedor MOVEL
@@ -909,6 +938,8 @@ Van       fornecedor_id, apelido, placa, ativa              ← É o pet shop ·
 **Cadastrar as vans é obrigatório** — é o teto das vagas (3.5.5.6) e o eixo do custo
 (3.9.3).
  
+> ⚠️ **Desativar uma van passa pelo lock do teto** (3.5.5.6, §10.8 D3).
+ 
 #### 3.9.3 O eixo do relatório: `Agendamento.van_id`
  
 ```
@@ -1097,11 +1128,12 @@ verificável em §14.2.
  
 | Camada | O que vai nela | Exemplo |
 |---|---|---|
-| **Banco** | catastrófico **e** expressável numa tabela só | dois banhos no mesmo profissional; dois na mesma van; webhook duplicado (§14.3) |
-| **Serviço** | catastrófico mas **não expressável numa constraint** — ou regra com mensagem amigável | **teto de vagas × vans**, antecedência, aptidão |
+| **Banco** | catastrófico **e** expressável numa tabela só | dois banhos no mesmo profissional; dois na mesma van; agendamento sem recurso; webhook duplicado (§14.3) |
+| **Serviço** | catastrófico mas **não expressável numa constraint** — ou regra com mensagem amigável | **teto de vagas × vans**, **vagas ocupadas × vagas da parada**, antecedência, aptidão |
 | **Alerta** | o fornecedor decide, o sistema só mostra | capacidade física, teto de tempo fora, rota interna da vaga, **pets separados na volta** |
  
-> ⚠️ **Não expressável numa constraint ≠ não crítico.**
+> ⚠️ **Não expressável numa constraint ≠ não crítico.** Na camada de serviço, a regra
+> crítica precisa de **lock** para valer sob concorrência — §10.8.
  
 ### 4.20 Número que alguém vai agir em cima precisa dizer o que decide — *29/08/2026*
  
@@ -1131,6 +1163,10 @@ MOVEL     capacidade DECLARADA   falta o deslocamento entre clientes
 **O teste:** *existe algum consumo de tempo que o sistema não tem em nenhuma tabela?*
  
 Corolário: **capacidade declarada precisa de um teto verificável** (3.5.5.6).
+ 
+> ✅ **No fixo, a jornada do profissional é o consumo que faltava** *(16/09/2026)*. Por isso o
+> cálculo respeita `RegraDisponibilidade.profissional_id` e desconta `Bloqueio` (3.5.3,
+> §10.8 D2) — senão o sistema assume que todos trabalham em todo horário da loja.
  
 ### 4.23 Falha silenciosa é pior que falha barulhenta — *31/08 · varredura em 07/09/2026*
  
@@ -1238,6 +1274,10 @@ background.
 | **`settings.py` fail-closed** — `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` | Fica no MVP | **10/09** |
 | **Hook de pre-commit é git hook (`.githooks/`), não `.claude/`** | Fica no MVP | **10/09** |
 | **Render Ohio + Neon `aws-us-east-2`** — gratuito do Neon não tem Virginia | Fica no MVP | **11/09** |
+| **Recurso atribuído na criação** · **CHECK de um recurso por agendamento** | Fica no MVP | **16/09** |
+| **Regra de disponibilidade por profissional — no cálculo, sem tela** | Fica no MVP | **16/09** |
+| **Locks do teto de vagas e da parada** · **ordem de lock com desempate** | Fica no MVP | **16/09** |
+| **Tela de jornada por profissional** | Step 2 (8.12) | **16/09** |
  
 ---
  
@@ -1266,7 +1306,7 @@ background.
 | G20 | **Revisar as faixas de CEP** | Anual |
 | G21 | **Geocodificar o endereço do fornecedor** | Onda 2 |
 | G22 | **Migrar para CNPJ próprio** (`custos.md` §5.2.1) | No primeiro fornecedor fora da família |
-| G23 | **Validar o produto com um fornecedor FIXO** | Antes do piloto aberto |
+| G23 | **Validar o produto com um fornecedor FIXO** — inclusive se `Bloqueio` + regra por profissional via Admin bastam para a jornada da equipe (§10.8 D2) | Antes do piloto aberto |
 | G24 | **Tela de cadastro de catálogo em lote** | Antes do piloto aberto |
 | G25 | **Validar as categorias de custo com um operador real** | Junto com G5 |
 | G26 | ⚠️ **Um mesmo CNPJ pode ter mais de uma subconta?** | Com as 12 perguntas |
@@ -1322,7 +1362,8 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
 ### 8.11 Escolha e preferência de profissional · 8.12 Horário por profissional
  
 **⚠️ O sistema mostra o trade-off, não escolhe por ele.** *Preparação:*
-`RegraDisponibilidade.profissional_id` já existe e fica nulo.
+`RegraDisponibilidade.profissional_id` já existe e o cálculo já o respeita (§10.8 D2) —
+**falta a tela**.
  
 ### 8.13 Inversão da ordem do fluxo
  
@@ -1382,7 +1423,7 @@ INPI, gateway) — e isso **continuar aberto é o desenho funcionando**, não um
  
 ### 9.2 Concorrência e integridade da agenda
  
-✅ **Fechado — §10.**
+✅ **Fechado — §10**, com as decisões de abertura da E2 em **§10.8**.
  
 ### 9.3 Gateway (ponto 5) — critérios eliminatórios
  
@@ -1418,7 +1459,7 @@ retida, liberada sob comando via API.
  
 ---
  
-## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08*
+## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08* · decisões de abertura da E2 em 16/09 (§10.8)
  
 ### 10.1 O critério
  
@@ -1457,10 +1498,25 @@ ALTER TABLE viagem_taxi_dog ADD CONSTRAINT veiculo_sem_sobreposicao
  
 **`AGUARDANDO_PAGAMENTO` entra na lista** — é o que trava o slot durante os 20 minutos.
  
+**E dois CHECKs que fecham o furo do nulo** — *16/09/2026, §10.8 D1.* `profissional_id WITH =`
+não compara nulo com nada: sem eles, um agendamento sem recurso escaparia da trava.
+ 
+```sql
+ALTER TABLE agendamento ADD CONSTRAINT agendamento_um_recurso
+  CHECK (num_nonnulls(profissional_id, van_id) = 1);
+ 
+-- entra junto com a ParadaMovel
+ALTER TABLE agendamento ADD CONSTRAINT agendamento_van_com_parada
+  CHECK ((van_id IS NULL) = (parada_movel_id IS NULL));
+```
+ 
 #### ⚠️ O que a constraint **não** alcança: o teto de vagas
  
 `Σ vagas ≤ nº de vans` é **soma entre linhas**. Vai na camada de serviço, **como
 bloqueio** — 3.5.5.6.
+ 
+O mesmo vale para **agendamentos ativos ≤ `vagas` da parada** (§10.8 D3b). As duas regras
+dependem de lock para valer sob concorrência.
  
 > **As duas se complementam:** o teto impede o dono de *prometer* mais do que tem; a
 > constraint impede o sistema de *alocar* a mesma van duas vezes.
@@ -1469,6 +1525,10 @@ bloqueio** — 3.5.5.6.
  
 O motivo é o **remanejo**: quando o dono troca a Amanda e o Rafael de lugar — ou a van 1 e
 a van 2 — o estado intermediário da transação sobrepõe os dois.
+ 
+⚠️ **Na criação, a constraint roda `IMMEDIATE`** (§10.8 D1). Adiada, a colisão só aparece no
+COMMIT, e não dá para tentar o próximo recurso com savepoint. O `DEFERRED` continua valendo
+para o remanejo.
  
 ### 10.3 O deslize da fila
  
@@ -1491,7 +1551,7 @@ partir de 1h30 ele é consultado** (`cancelamentos.md` §7).
 | Checar atraso de 1h e de 1h30 | contínua | `cancelamentos.md` §7 |
 | Fechar o repasse semanal | segunda-feira | `cancelamentos.md` §6.2 |
 | **Reconciliar saldo com o extrato do gateway** | semanal | §14.5 |
-| **Estender o horizonte de vagas** | diária | 3.5.5.5 |
+| **Estender o horizonte de vagas** — com o lock do teto (§10.8 D3) | diária | 3.5.5.5 |
 | **`pg_dump` para o R2** | semanal | §13.6 |
 | **Gravar o próprio sinal de vida** | a cada minuto | §13.5 |
  
@@ -1516,12 +1576,35 @@ veículos diferentes, no mesmo endereço.
  
 > *"Esse horário acabou de ser ocupado."* — e a grade recarrega, sem o horário.
  
-Nunca "erro interno".
+Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDetected` (§10.8).
  
 ### 10.7 Isolamento e ordem de lock
  
 **A constraint é o que permite ficar em `READ COMMITTED`.**
-**Ordem consistente de lock:** **sempre ordenar por `inicio`**.
+**Ordem consistente de lock** — *revista em 16/09/2026, §10.8 D4:*
+ 
+- **inserção:** `(inicio, recurso_id)` — o que duas transações concorrentes disputam é o par
+  recurso × horário;
+- **linhas existentes** (`FOR UPDATE`): `(inicio, id)`;
+- **entre tabelas:** `Fornecedor` → `ParadaMovel` → `Agendamento`.
+ 
+### 10.8 Decisões de abertura da E2 ✅ *16/09/2026*
+ 
+| # | Pergunta | Decisão |
+|---|---|---|
+| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro** |
+| D2 | Capacidade do fixo | **Derivada** dos profissionais `ATENDE`. O cálculo respeita `RegraDisponibilidade.profissional_id` quando preenchido e desconta `Bloqueio`. **Sem tela nova** — regra por profissional via Admin |
+| D3 | Concorrência do teto Σ vagas ≤ vans | `SELECT FOR UPDATE` no `Fornecedor`, em todo caminho que altera o teto — **inclusive desativar `Van`** |
+| D3b | Agendamentos ativos ≤ `vagas` da parada | `SELECT FOR UPDATE` na `ParadaMovel` antes de contar. Multi-pet trava uma vez e conta +N |
+| D4 | Desempate da ordem de lock | `(inicio, recurso_id)` nas inserções; `(inicio, id)` em linhas existentes |
+ 
+**Descartados:** atribuir no pagamento (anula §10.2) · `SERIALIZABLE` (retentativa no app
+inteiro, contra §10.7) · advisory lock (chave invisível no ORM) · contador `vagas_ocupadas`
+com CHECK (denormalização que diverge) · desempate pelo uuid do agendamento (não é comum
+entre transações concorrentes) · vagas declaradas no fixo (contra §4.22).
+ 
+**Tradução de erro:** `ExclusionViolation` e `DeadlockDetected` viram a mensagem de §10.6 —
+nunca "erro interno".
  
 ---
  
@@ -1537,7 +1620,7 @@ Nunca "erro interno".
 7. ✅ **Hospedagem, ambientes e observabilidade** — 31/08/2026, §13
 8. ✅ **Segurança, isolamento e LGPD** — **07/09/2026, §16**
 9. ✅ **Etapas de construção** — E0 a E7, no vocabulário do topo
-10. ✅ **Estratégia de uso do Claude Code** — §12
+10. ✅ **Estratégia de uso do Claude Code** — §12 · aberturas da E2 em 16/09 (§10.8)
 ---
  
 ## 12. Protocolo: onde decidir, onde construir ✅ *fechado em 29/08/2026*
