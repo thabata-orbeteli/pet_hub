@@ -391,7 +391,7 @@ cedo é também a mais barata.**
 ### M1 — comprovante · `utility` · janela: não se aplica
  
 > ✅ Agendamento confirmado!
-> **Thor** — banho e tosa da raça
+> **Thor** — banho e tosa na tesoura
 > Sábado, 30/08, entre 14h00 e 14h10
 > Amanda · Pet Shop Bicho Feliz
 > Total pago: R$ 290,00
