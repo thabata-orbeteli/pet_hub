@@ -6,7 +6,7 @@
 > **O desenho do motor** (varredura, idempotência, status de entrega) está em
 > `architecture.md` **§15**. Aqui ficam as regras e os textos.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas)
+> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço
 > **Origem:** conhecimento de campo (Thábata) + desenho de régua
  
 > ⚠️ **Todos os parâmetros deste documento são configuráveis.**
