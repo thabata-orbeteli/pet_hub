@@ -1317,7 +1317,7 @@ background.
 | G31 | ⚠️ **Como consultar o status real de um pagamento** — endpoint, limite, listagem por período. **Sem isso não há reconciliação** | Com as 12 perguntas |
 | **G32** | **Conferir a divergência do ledger contra o extrato do gateway** — se divergir com frequência, o desenho de §14.2 está errado, não a conta | Primeiras 4 semanas com dinheiro real |
 | G33 | `psycopg[binary]` em produção — a doc do psycopg 3 desaconselha; trocar pelo build sem binário | E4 (deploy) |
-| G34 | Banco de teste (`test_<dbname>`) não herda `btree_gist` do init script — resolver com `django.contrib.postgres.operations.BtreeGistExtension` numa migration | E2 (primeira exclusion constraint) |
+| ~~G34~~ | ~~Banco de teste (`test_<dbname>`) não herda `btree_gist` do init script~~ | ✅ **Resolvido em 16/09 (E2.1)** — `agendamentos/migrations/0001_btree_gist.py`, `BtreeGistExtension` antes da primeira exclusion constraint |
 | G35 | Subir o Background Worker do Render (~US$7/mês) e acrescentar a checagem de sinal de vida ao `/health/` | E5, com a primeira tarefa agendada |
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
