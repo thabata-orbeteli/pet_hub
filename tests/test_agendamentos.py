@@ -11,22 +11,21 @@ devem PASSAR, chama `constraints_imediatas()` antes dos INSERTs: sem isso,
 "adjacência passa" passaria mesmo com a borda errada (`'[]'` no lugar de
 `'[)'`). Só os testes `transaction=True` (concorrência real e remanejo)
 comitam de verdade.
+
+A fixture `agenda` mora em `conftest.py`; `constraints_imediatas`,
+`deve_falhar_com` e `criar_agendamento` em `apoio_agenda.py` — compartilhados
+com os testes da E2.2 em diante.
 """
 
-import contextlib
 import datetime
 from types import SimpleNamespace
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.db import IntegrityError, connection, transaction
 from psycopg.errors import CheckViolation, ExclusionViolation
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, Reserva, StatusAgendamento
-from contas.models import PerfilCliente
-from fornecedores.models import Profissional
-from pets.models import Raca
-from pets.services import criar_pet
+from tests.apoio_agenda import constraints_imediatas, criar_agendamento, deve_falhar_com
 
 STATUS_INATIVOS = [status for status in StatusAgendamento if status not in STATUS_ATIVOS]
 
@@ -34,63 +33,6 @@ STATUS_INATIVOS = [status for status in StatusAgendamento if status not in STATU
 def as_(hora, minuto=0):
     """Um instante fixo em UTC (§4.3) — 21/09/2026, uma segunda-feira."""
     return datetime.datetime(2026, 9, 21, hora, minuto, tzinfo=datetime.UTC)
-
-
-def constraints_imediatas():
-    """O que a E2.4 vai rodar na criação (§10.8 D1). Usa os NOMES: se um deles
-    não existir, o Postgres falha aqui — o teste também prova o nome."""
-    with connection.cursor() as cursor:
-        cursor.execute("SET CONSTRAINTS profissional_sem_sobreposicao, van_sem_sobreposicao IMMEDIATE")
-
-
-@contextlib.contextmanager
-def deve_falhar_com(violacao, constraint):
-    """`pytest.raises(IntegrityError)` que ainda confere QUAL trava pegou — o
-    tipo psycopg da causa e o nome da constraint. O savepoint (`atomic`) é o
-    que deixa a transação do teste utilizável depois do erro."""
-    with pytest.raises(IntegrityError) as excinfo, transaction.atomic():
-        yield
-    causa = excinfo.value.__cause__
-    assert isinstance(causa, violacao), causa
-    assert causa.diag.constraint_name == constraint
-
-
-@pytest.fixture
-def agenda(duas_empresas):
-    """Em cima de `duas_empresas`: um tutor com um pet, um segundo profissional
-    ATENDE no fixo da empresa A (multi-pet paralelo e remanejo), e uma reserva
-    em cada fornecedor que os testes usam."""
-    d = duas_empresas
-    Usuario = get_user_model()
-    cliente = PerfilCliente.objects.create(
-        user=Usuario.objects.create_user(username="tutor"), telefone="11999999999"
-    )
-    pet = criar_pet(
-        cliente=cliente,
-        nome="Thor",
-        especie="CAO",
-        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
-        peso_kg="30.00",
-        data_nascimento=datetime.date(2022, 1, 1),
-    )
-    profissional_a2 = Profissional.objects.create(
-        fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE
-    )
-    return SimpleNamespace(
-        **vars(d),
-        cliente=cliente,
-        pet=pet,
-        profissional_a2=profissional_a2,
-        reserva_a_fixo=Reserva.objects.create(fornecedor=d.fornecedor_a_fixo, cliente=cliente),
-        reserva_a_movel=Reserva.objects.create(fornecedor=d.fornecedor_a_movel, cliente=cliente),
-        reserva_b_fixo=Reserva.objects.create(fornecedor=d.fornecedor_b_fixo, cliente=cliente),
-    )
-
-
-def criar_agendamento(agenda, inicio, fim, **campos):
-    """Helper de teste, não serviço: o `criar_reserva` de verdade é da E2.4."""
-    campos.setdefault("reserva", agenda.reserva_a_fixo)
-    return Agendamento.objects.create(pet=agenda.pet, inicio=inicio, fim=fim, **campos)
 
 
 def recurso(agenda, nome):

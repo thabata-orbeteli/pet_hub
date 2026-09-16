@@ -1,10 +1,14 @@
+import datetime
 from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
 
-from contas.models import Membro
+from agendamentos.models import Reserva
+from contas.models import Membro, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissional, Van, Veiculo
+from pets.models import Raca
+from pets.services import criar_pet
 from regioes.models import Regiao
 
 
@@ -91,4 +95,37 @@ def duas_empresas(db):
         membro_dono_a=membro_dono_a,
         membro_operador_a_fixo=membro_operador_a_fixo,
         membro_dono_b=membro_dono_b,
+    )
+
+
+@pytest.fixture
+def agenda(duas_empresas):
+    """Em cima de `duas_empresas`: um tutor com um pet, um segundo profissional
+    ATENDE no fixo da empresa A (multi-pet paralelo e remanejo), e uma reserva
+    em cada fornecedor que os testes usam. Nasceu em `test_agendamentos.py`
+    (E2.1); é compartilhada pelos testes da agenda desde a E2.2."""
+    d = duas_empresas
+    Usuario = get_user_model()
+    cliente = PerfilCliente.objects.create(
+        user=Usuario.objects.create_user(username="tutor"), telefone="11999999999"
+    )
+    pet = criar_pet(
+        cliente=cliente,
+        nome="Thor",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2022, 1, 1),
+    )
+    profissional_a2 = Profissional.objects.create(
+        fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE
+    )
+    return SimpleNamespace(
+        **vars(d),
+        cliente=cliente,
+        pet=pet,
+        profissional_a2=profissional_a2,
+        reserva_a_fixo=Reserva.objects.create(fornecedor=d.fornecedor_a_fixo, cliente=cliente),
+        reserva_a_movel=Reserva.objects.create(fornecedor=d.fornecedor_a_movel, cliente=cliente),
+        reserva_b_fixo=Reserva.objects.create(fornecedor=d.fornecedor_b_fixo, cliente=cliente),
     )

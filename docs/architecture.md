@@ -1045,6 +1045,11 @@ regra estiver na view, o motor de tempo não alcança ela.
 ⚠️ **E `now()` vem de um lugar só.** Cinco regras comparam o relógio — antecedência de
 30 min, tolerância de 15 min, expiração de 20 min, deslize de 20 min, atraso de 1h30.
  
+✅ **O fuso de parede é `TIME_ZONE = America/Sao_Paulo`** *(16/09/2026, E2.2)* — a hora que
+o fornecedor declara em `RegraDisponibilidade` e a que o cliente lê. O banco continua em
+UTC: com `USE_TZ=True` o Django fixa a conexão em UTC, independente do `TIME_ZONE`. Ponto
+único de leitura: `nucleo.tempo.fuso_parede()`, ao lado de `agora()`.
+ 
 ### 4.4 Usar o provedor apenas como Postgres padrão
  
 **Nenhum recurso exclusivo de provedor.** É o que torna a hospedagem barata de reverter.

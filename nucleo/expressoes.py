@@ -1,3 +1,9 @@
+# ⚠️ Migrations importam este caminho: `nucleo.expressoes.TsTzRange` e
+# `nucleo.expressoes.NumNonNulls` ficam serializados em
+# `agendamentos/migrations/*` (e `SegundosDoDia` a partir da 0003). Não
+# renomear nem mover o arquivo nem as classes — quebraria toda migration já
+# aplicada, em todo ambiente.
+
 from django.contrib.postgres.fields import DateTimeRangeField
 from django.db import models
 
@@ -23,3 +29,15 @@ class NumNonNulls(models.Func):
 
     function = "num_nonnulls"
     output_field = models.IntegerField()
+
+
+class SegundosDoDia(models.Func):
+    """`EXTRACT(EPOCH FROM hora)` — segundos desde a meia-noite de um `time`,
+    COM fração. Sustenta o CHECK `regra_disponibilidade_na_grade` (§3.5.1):
+    `MOD(SegundosDoDia, 1800) = 0` é "minuto em {0, 30} e segundo zero" numa
+    expressão só — e pega `09:00:00.5`, que o `__second` do Django deixaria
+    passar (ele compila com `DATE_TRUNC('second', …)`, truncando a fração).
+    """
+
+    template = "EXTRACT(EPOCH FROM %(expressions)s)"
+    output_field = models.DecimalField()

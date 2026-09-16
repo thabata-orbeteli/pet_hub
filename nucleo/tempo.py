@@ -12,3 +12,13 @@ def agora():
     `monkeypatch` só aqui, em vez de precisar congelar cada uma na mão.
     """
     return timezone.now()
+
+
+def fuso_parede():
+    """Fuso do horário de PAREDE (§4.3): a hora que o fornecedor declara
+    ("abro às 9h") e a que o cliente lê. Um lugar só, como `agora()` — se um
+    dia houver fornecedor fora do fuso do piloto, muda aqui. Hoje é o
+    `TIME_ZONE` dos settings (America/Sao_Paulo, decisão de 16/09/2026); o
+    banco continua em UTC, o Django fixa a conexão nele com `USE_TZ=True`.
+    """
+    return timezone.get_default_timezone()

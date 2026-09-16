@@ -158,7 +158,10 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Fuso de PAREDE — o que o fornecedor declara e o cliente lê (§4.3, decisão de
+# 16/09/2026). O banco continua em UTC: com USE_TZ=True o Django fixa a conexão
+# do Postgres em UTC, independente deste valor. Ponto único: nucleo.tempo.fuso_parede().
+TIME_ZONE = 'America/Sao_Paulo'
 
 USE_I18N = True
 
