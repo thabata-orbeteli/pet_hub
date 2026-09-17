@@ -4,7 +4,13 @@ from django.contrib import admin
 from fornecedores.services import TipoFornecedorInvalido
 
 from .models import Bloqueio, PadraoParadaMovel, ParadaMovel, RegraDisponibilidade
-from .services.disponibilidade import ProfissionalInvalido, validar_declaracao
+from .services.disponibilidade import (
+    BloqueioComReserva,
+    ProfissionalInvalido,
+    conferir_bloqueio,
+    salvar_bloqueio,
+    validar_declaracao,
+)
 from .services.parada_movel import (
     ParadaComReserva,
     TetoDeVansEstourado,
@@ -41,9 +47,25 @@ class RegraDisponibilidadeForm(FormComDeclaracaoValidada):
 
 
 class BloqueioForm(FormComDeclaracaoValidada):
+    """Além da declaração, o bloqueio passa por `conferir_bloqueio` (§10.9 E):
+    trava o profissional e recusa reserva dentro do intervalo, devolvendo a
+    mensagem como erro geral em vez de 500. Mesmo desenho de `ParadaMovelForm`:
+    `_post_clean`, porque só aí a instância está montada; roda dentro do
+    `transaction.atomic` do `changeform_view`, e o lock vale até o commit do
+    `save_model`."""
+
     class Meta:
         model = Bloqueio
         fields = "__all__"
+
+    def _post_clean(self):
+        super()._post_clean()
+        if self.errors:
+            return
+        try:
+            conferir_bloqueio(self.instance)
+        except BloqueioComReserva as erro:
+            self.add_error(None, str(erro))
 
 
 @admin.register(RegraDisponibilidade)
@@ -62,6 +84,10 @@ class BloqueioAdmin(admin.ModelAdmin):
     list_filter = ("fornecedor",)
     list_select_related = ("fornecedor", "profissional")
     ordering = ("-inicio",)
+
+    def save_model(self, request, obj, form, change):
+        # §10.9 E — salva pelo serviço, com o lock do profissional: nunca obj.save().
+        salvar_bloqueio(obj)
 
 
 class ParadaMovelForm(forms.ModelForm):

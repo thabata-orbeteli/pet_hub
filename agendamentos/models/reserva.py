@@ -135,8 +135,9 @@ class Agendamento(ModeloBase):
             # DEFERRABLE INITIALLY DEFERRED porque o recurso é remanejável: a
             # troca de dois profissionais (ou duas vans) passa por um estado
             # intermediário sobreposto dentro da mesma transação. Na CRIAÇÃO o
-            # serviço roda `SET CONSTRAINTS … IMMEDIATE` (§10.8 D1) — por isso
-            # os nomes são explícitos.
+            # serviço roda `SET CONSTRAINTS ALL IMMEDIATE` (§10.8 D1, §10.9);
+            # os nomes são explícitos porque o remanejo (E2.5) e os testes
+            # os usam.
             ExclusionConstraint(
                 name="profissional_sem_sobreposicao",
                 expressions=[

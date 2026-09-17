@@ -1,3 +1,4 @@
+import datetime
 import uuid
 
 import pytest
@@ -5,7 +6,8 @@ from django.db import connection
 from django.test.utils import isolate_apps
 
 from nucleo.models import ModeloBase, ModeloImutavel
-from nucleo.tempo import agora
+from nucleo.parametros import REGISTRO, ParametroDesconhecido, parametro
+from nucleo.tempo import agora, hora_parede
 
 
 @isolate_apps("nucleo")
@@ -60,3 +62,39 @@ def test_agora_devolve_datetime_com_timezone_em_utc():
 
     assert momento.tzinfo is not None
     assert momento.utcoffset().total_seconds() == 0
+
+
+@pytest.mark.parametrize(
+    "instante_utc, texto",
+    [
+        (datetime.datetime(2026, 9, 21, 18, 0, tzinfo=datetime.UTC), "15h"),
+        (datetime.datetime(2026, 9, 21, 18, 30, tzinfo=datetime.UTC), "15h30"),
+        (datetime.datetime(2026, 9, 21, 12, 5, tzinfo=datetime.UTC), "9h05"),
+    ],
+)
+def test_hora_parede_escreve_a_hora_local_como_o_dono_le(instante_utc, texto):
+    """§4.3 — UTC no banco, America/Sao_Paulo (−3) na mensagem: 18h UTC é 15h."""
+    assert hora_parede(instante_utc) == texto
+
+
+# ─── Parâmetros de regra de negócio — §4.12, §10.9 (E2.4) ───
+
+
+def test_parametro_devolve_o_valor_registrado():
+    """3.5.7 — os dois da antecedência são os primeiros do registro."""
+    assert parametro("ANTECEDENCIA_MINIMA_MINUTOS") == 30
+    assert parametro("ANTECEDENCIA_MAXIMA_DIAS") == 30
+
+
+def test_parametro_desconhecido_e_erro_barulhento():
+    """§4.23 — nome fora do registro é bug de quem chama, nunca um default."""
+    with pytest.raises(ParametroDesconhecido):
+        parametro("NAO_EXISTE")
+
+
+def test_todo_parametro_aponta_a_secao_do_documento():
+    """§4.12 — o registro é a fonte, e cada valor diz onde o documento o fecha."""
+    assert REGISTRO
+    for nome, registrado in REGISTRO.items():
+        assert "§" in registrado.secao, nome
+        assert registrado.descricao, nome

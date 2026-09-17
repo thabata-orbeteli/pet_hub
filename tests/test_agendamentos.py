@@ -57,10 +57,11 @@ def test_btree_gist_instalado_pela_migration_no_banco_de_teste():
 
 @pytest.mark.django_db
 def test_as_constraints_existem_com_os_nomes_do_10_2():
-    """Os nomes são contrato: o `SET CONSTRAINTS … IMMEDIATE` da E2.4 os usa.
-    DEFERRABLE INITIALLY DEFERRED só nas duas de recurso remanejável (skill
-    migration-segura); os CHECKs não são adiáveis. `agendamento_van_com_parada`
-    entrou com a ParadaMovel (E2.3), como §10.2 previa."""
+    """Os nomes são contrato: os testes e o remanejo (E2.5) os usam — a criação
+    (E2.4) faz `SET CONSTRAINTS ALL IMMEDIATE`, §10.9. DEFERRABLE INITIALLY
+    DEFERRED só nas duas de recurso remanejável (skill migration-segura); os
+    CHECKs não são adiáveis. `agendamento_van_com_parada` entrou com a
+    ParadaMovel (E2.3), como §10.2 previa."""
     with connection.cursor() as cursor:
         cursor.execute(
             """

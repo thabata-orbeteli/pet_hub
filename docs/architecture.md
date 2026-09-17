@@ -584,7 +584,7 @@ modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
 - O teto trata cada parada como [início, início + duracao_vaga) e soma as vagas das paradas
   ativas que se sobrepõem (3.5.5.6).
 - Diminuir `vagas` abaixo do já reservado → erro. Desativar `Van` com agendamento futuro
-  ativo → erro ("remaneje antes"); o remanejo é E2.4.
+  ativo → erro ("remaneje antes"); o remanejo é E2.5 (§10.9 G).
 - **Parada com agendamento em `STATUS_ATIVOS`:** `horario_inicio`, `data`, `regiao` e
   `ativa=False` são recusados ("remarque ou cancele antes") — "agenda livre, reserva travada"
   (3.5.3). Só `vagas` muda: para cima respeitando o teto, para baixo até o reservado. Sem
@@ -1491,7 +1491,7 @@ retida, liberada sob comando via API.
  
 ---
  
-## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08* · decisões de abertura da E2 em 16/09 (§10.8)
+## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08* · decisões de abertura da E2 em 16/09 (§10.8) · E2.4 em 17/09 (§10.9)
  
 ### 10.1 O critério
  
@@ -1618,7 +1618,7 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
 - **inserção:** `(inicio, recurso_id)` — o que duas transações concorrentes disputam é o par
   recurso × horário;
 - **linhas existentes** (`FOR UPDATE`): `(inicio, id)`;
-- **entre tabelas:** `Fornecedor` → `ParadaMovel` → `Agendamento`.
+- **entre tabelas:** `Fornecedor` → `ParadaMovel` → `Agendamento` — cadeia completa em §10.9.
  
 ### 10.8 Decisões de abertura da E2 ✅ *16/09/2026*
  
@@ -1637,6 +1637,43 @@ entre transações concorrentes) · vagas declaradas no fixo (contra §4.22).
  
 **Tradução de erro:** `ExclusionViolation` e `DeadlockDetected` viram a mensagem de §10.6 —
 nunca "erro interno".
+ 
+### 10.9 Decisões de construção da E2.4 — *17/09/2026*
+ 
+- **A** — No móvel o agendamento ocupa a vaga inteira: `fim = inicio + duracao_vaga` (a mesma janela
+  do teto; o deslocamento é invisível, §4.22).
+- **B** — Serviço com duração maior que a vaga → recusa.
+- **C** — O serviço de criação recebe a duração já composta; a composição (3.4.3) é E3.
+- **D** — Antecedência mínima e máxima (3.5.7) é conferida na criação, com parâmetros configuráveis
+  (§4.12): `ANTECEDENCIA_MINIMA_MINUTOS = 30` e `ANTECEDENCIA_MAXIMA_DIAS = 30` — "1 mês" vira 30 dias,
+  o mesmo horizonte da remarcação.
+- **E** — No fixo, a criação trava o `Profissional` escolhido (`FOR UPDATE`); criar `Bloqueio` de
+  profissional trava o mesmo registro. Fecha a corrida reserva × bloqueio. **E o outro lado de
+  "agenda livre, reserva travada" (3.5.3):** bloqueio com agendamento ativo dentro de `[inicio, fim)`
+  é **recusado** — fechar horário com reserva é "fechar o dia" (`cancelamentos.md` §5.1), fora desta
+  etapa. Bloqueio da **loja inteira** trava todos os `ATENDE` ativos, em ordem de id. **O Admin do
+  `Bloqueio` passa pelo serviço**, como o da `ParadaMovel`.
+- **F** — Móvel sequencial: o pet seguinte vai numa parada posterior e tenta primeiro a van do pet
+  anterior (`multiplos-pets.md` §3.3).
+- **G** — Remanejo e `AgendamentoEvento` são E2.5.
+- **Ordem de lock completa:** `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
+  recursos em ordem de `(inicio, id)`. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
+  teto. O lock do candidato vive num **savepoint**: desfeito, solta o lock e tenta o próximo. ⚠️ O
+  lock é na linha do recurso, sem dimensão de horário — reserva multi-pet ainda pode cruzar com
+  outra; `DeadlockDetected` é o que §10.6 já traduz.
+- ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de
+  §10.2.** A FK do Django é `DEFERRABLE INITIALLY DEFERRED`, e o lock implícito dela (`KEY SHARE` na
+  linha referenciada) só entraria no `COMMIT`, **fora da ordem da cadeia**: a reserva, já segurando a
+  `Van`, esperaria o `Fornecedor`, que `desativar_van`/`editar_parada` seguram com `FOR UPDATE`
+  enquanto esperam a `Van`/`Parada` — deadlock, que o teste de concorrência reserva × `desativar_van`
+  pegou na primeira rodada. Imediata, a FK trava o `Fornecedor` no **primeiro INSERT (a `Reserva`)**,
+  no topo da cadeia. Os nomes das duas constraints continuam contrato — do remanejo (E2.5) e dos
+  testes.
+- **Parâmetros (§4.12):** registro único em `nucleo/parametros.py` — nome, valor e seção do documento —
+  lido por `parametro("NOME")`, **sem** override por settings/env: o mesmo valor em teste, dev e
+  produção; mudar é um commit. O acessor é o ponto único para trocar a fonte por tabela editável
+  depois (G11) sem mexer em quem chama. Constante de **estrutura** (o passo de 30 min da grade) não é
+  parâmetro e não mora lá.
  
 ---
  

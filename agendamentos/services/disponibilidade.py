@@ -16,6 +16,8 @@ import dataclasses
 import datetime
 from collections import defaultdict
 
+from django.db import transaction
+
 from agendamentos.models import STATUS_ATIVOS, Agendamento, Bloqueio, RegraDisponibilidade
 from fornecedores.models import Fornecedor, Profissional
 from fornecedores.services import TipoFornecedorInvalido
@@ -34,6 +36,12 @@ class ProfissionalInvalido(Exception):
 class DuracaoForaDaGrade(Exception):
     """§3.5.1 — a duração já chega arredondada para cima na grade (§3.4.3);
     aqui ela precisa ser múltiplo de 30 e maior que zero."""
+
+
+class BloqueioComReserva(Exception):
+    """§3.5.3 "agenda livre, reserva travada" (§10.9 E): bloqueio em cima de
+    agendamento ativo é recusado — fechar horário COM reserva é "fechar o dia"
+    (`cancelamentos.md` §5.1), com notificação e estorno, fora desta etapa."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -75,10 +83,49 @@ def criar_regra_disponibilidade(fornecedor, dia_semana, hora_inicio, hora_fim, p
     )
 
 
+def _travar_profissionais(fornecedor, profissional):
+    """§10.9 E — FOR UPDATE no profissional do bloqueio, ou em TODOS os ATENDE
+    ativos da loja (por id) quando o bloqueio é da loja inteira. É o mesmo
+    registro que `criar_reserva` trava antes de inserir: os dois se serializam,
+    e quem chega depois enxerga o que o outro comitou."""
+    travados = Profissional.objects.select_for_update().order_by("id")
+    if profissional is not None:
+        return list(travados.filter(pk=profissional.pk))
+    return list(travados.filter(fornecedor=fornecedor, funcao=Profissional.Funcao.ATENDE, ativo=True))
+
+
+@transaction.atomic
+def conferir_bloqueio(bloqueio):
+    """Tudo que decide se `bloqueio` pode ser salvo assim, SEM salvar: valida a
+    declaração, trava (E) e recusa se há agendamento em STATUS_ATIVOS dentro de
+    `[inicio, fim)` — do profissional, ou de qualquer um da loja quando o
+    bloqueio é da loja. O form do Admin chama só isto, dentro da transação da
+    view; `salvar_bloqueio` é isto + save."""
+    validar_declaracao(bloqueio.fornecedor, bloqueio.profissional)
+    _travar_profissionais(bloqueio.fornecedor, bloqueio.profissional)
+    ocupados = Agendamento.objects.filter(status__in=STATUS_ATIVOS, inicio__lt=bloqueio.fim, fim__gt=bloqueio.inicio)
+    if bloqueio.profissional_id is not None:
+        ocupados = ocupados.filter(profissional_id=bloqueio.profissional_id)
+    else:
+        ocupados = ocupados.filter(profissional__fornecedor_id=bloqueio.fornecedor_id)
+    if ocupados.exists():
+        raise BloqueioComReserva(
+            "Há atendimento marcado nesse período — remarque ou cancele antes de bloquear o horário."
+        )
+    return bloqueio
+
+
+@transaction.atomic
+def salvar_bloqueio(bloqueio):
+    """Criação e edição — editar o intervalo é a mesma corrida com a reserva."""
+    conferir_bloqueio(bloqueio)
+    bloqueio.save()
+    return bloqueio
+
+
 def criar_bloqueio(fornecedor, inicio, fim, motivo="", profissional=None):
-    validar_declaracao(fornecedor, profissional)
-    return Bloqueio.objects.create(
-        fornecedor=fornecedor, profissional=profissional, inicio=inicio, fim=fim, motivo=motivo
+    return salvar_bloqueio(
+        Bloqueio(fornecedor=fornecedor, profissional=profissional, inicio=inicio, fim=fim, motivo=motivo)
     )
 
 

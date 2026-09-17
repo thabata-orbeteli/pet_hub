@@ -17,9 +17,12 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from psycopg.errors import CheckViolation, ExclusionViolation
 
-from agendamentos.admin import BloqueioForm, RegraDisponibilidadeForm
+from django.contrib import admin
+
+from agendamentos.admin import BloqueioAdmin, BloqueioForm, RegraDisponibilidadeForm
 from agendamentos.models import STATUS_ATIVOS, Bloqueio, DiaSemana, RegraDisponibilidade, StatusAgendamento
 from agendamentos.services.disponibilidade import (
+    BloqueioComReserva,
     DuracaoForaDaGrade,
     ProfissionalInvalido,
     criar_bloqueio,
@@ -29,7 +32,7 @@ from agendamentos.services.disponibilidade import (
 from fornecedores.models import Profissional
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import fuso_parede
-from tests.apoio_agenda import constraints_imediatas, criar_agendamento, deve_falhar_com
+from tests.apoio_agenda import constraints_imediatas, criar_agendamento, deve_falhar_com, travado_por_outra_conexao
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira → DiaSemana.SEGUNDA
 UMA_HORA = datetime.timedelta(hours=1)
@@ -483,3 +486,80 @@ def test_todo_profissional_devolvido_como_livre_cabe_na_constraint(loja):
     assert loja.a not in livres_em(resultado, local_(10))
     with deve_falhar_com(ExclusionViolation, "profissional_sem_sobreposicao"):
         criar_agendamento(loja, local_(10), local_(11), profissional=loja.a, status=StatusAgendamento.AGENDADO)
+
+
+# ─── o — bloqueio × reserva (E2.4, §10.9 E): "agenda livre, reserva travada" ───
+
+
+@pytest.mark.django_db
+def test_bloqueio_em_cima_de_agendamento_ativo_e_recusado(loja):
+    """Fechar horário COM reserva é "fechar o dia" (cancelamentos.md §5.1), não
+    bloqueio. Os controles provam que o "recusa" não é vazio: adjacente ('[)'),
+    outro profissional e agendamento inativo passam."""
+    criar_agendamento(loja, local_(10), local_(11), profissional=loja.a, status=StatusAgendamento.AGENDADO)
+    criar_agendamento(loja, local_(14), local_(15), profissional=loja.a, status=StatusAgendamento.CANCELADO)
+
+    with pytest.raises(BloqueioComReserva) as excinfo:
+        criar_bloqueio(loja.fornecedor, local_(10, 30), local_(11, 30), profissional=loja.a)
+    assert "remarque ou cancele" in str(excinfo.value)
+    assert Bloqueio.objects.count() == 0
+
+    assert criar_bloqueio(loja.fornecedor, local_(11), local_(12), profissional=loja.a).pk is not None
+    assert criar_bloqueio(loja.fornecedor, local_(10), local_(11), profissional=loja.a2).pk is not None
+    assert criar_bloqueio(loja.fornecedor, local_(14), local_(15), profissional=loja.a).pk is not None
+
+
+@pytest.mark.django_db
+def test_bloqueio_da_loja_ve_agendamento_de_qualquer_profissional(loja):
+    criar_agendamento(loja, local_(10), local_(11), profissional=loja.a2)  # AGUARDANDO_PAGAMENTO ocupa
+
+    with pytest.raises(BloqueioComReserva):
+        criar_bloqueio(loja.fornecedor, local_(10), local_(11))
+    assert Bloqueio.objects.count() == 0
+
+    assert criar_bloqueio(loja.fornecedor, local_(11), local_(12)).pk is not None
+
+
+@pytest.mark.django_db
+def test_form_do_admin_com_reserva_dentro_devolve_o_erro_geral(loja):
+    """A porta do Admin passa pela MESMA regra e devolve mensagem, não 500."""
+    criar_agendamento(loja, local_(10), local_(11), profissional=loja.a, status=StatusAgendamento.AGENDADO)
+    form = BloqueioForm(data=dados_de_bloqueio(loja.fornecedor, loja.a))
+
+    assert not form.is_valid()
+    assert list(form.errors) == ["__all__"]
+    assert "remarque ou cancele" in form.errors["__all__"][0]
+
+
+@pytest.mark.django_db
+def test_save_model_do_admin_do_bloqueio_passa_pelo_servico(loja):
+    """Nunca `obj.save()` direto: sem o serviço, o bloqueio entraria em cima da
+    reserva sem travar nada."""
+    criar_agendamento(loja, local_(10), local_(11), profissional=loja.a, status=StatusAgendamento.AGENDADO)
+    colidindo = Bloqueio(fornecedor=loja.fornecedor, profissional=loja.a, inicio=local_(10), fim=local_(11))
+
+    with pytest.raises(BloqueioComReserva):
+        BloqueioAdmin(Bloqueio, admin.site).save_model(None, colidindo, None, change=False)
+    assert colidindo.pk is None
+
+    limpo = Bloqueio(fornecedor=loja.fornecedor, profissional=loja.a, inicio=local_(11), fim=local_(12))
+    BloqueioAdmin(Bloqueio, admin.site).save_model(None, limpo, None, change=False)
+    assert limpo.pk is not None
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_criar_bloqueio_trava_o_profissional_e_o_da_loja_trava_todos(loja):
+    """§10.9 E — o lock que serializa com `criar_reserva`, provado por outra
+    conexão (FOR UPDATE NOWAIT). Bloqueio de UM profissional trava só ele;
+    bloqueio da loja trava todos os ATENDE ativos. Fora da transação, ninguém
+    fica travado (controle)."""
+    with transaction.atomic():
+        criar_bloqueio(loja.fornecedor, local_(10), local_(11), profissional=loja.a)
+        assert travado_por_outra_conexao(Profissional, loja.a.pk)
+        assert not travado_por_outra_conexao(Profissional, loja.a2.pk)
+    assert not travado_por_outra_conexao(Profissional, loja.a.pk)
+
+    with transaction.atomic():
+        criar_bloqueio(loja.fornecedor, local_(14), local_(15))
+        assert travado_por_outra_conexao(Profissional, loja.a.pk)
+        assert travado_por_outra_conexao(Profissional, loja.a2.pk)

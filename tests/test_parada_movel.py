@@ -16,7 +16,6 @@ A fixture `duas_empresas` já dá 60 min de vaga aos móveis, e `agenda` já tem
 
 import datetime
 import threading
-import time
 from types import SimpleNamespace
 
 import pytest
@@ -50,7 +49,7 @@ from fornecedores.models import AtendimentoRegiao, Fornecedor, Van
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import fuso_parede
 from regioes.models import Regiao
-from tests.apoio_agenda import criar_agendamento, deve_falhar_com
+from tests.apoio_agenda import aguardar, criar_agendamento, deve_falhar_com, em_thread, esperando_lock
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
 AGORA = datetime.datetime(2026, 9, 16, 12, 0, tzinfo=datetime.UTC)
@@ -336,42 +335,6 @@ def test_desativar_van_sem_nada_passa_e_e_idempotente(movel):
 
 
 # ─── d — concorrência real (D3) ───
-
-
-def em_thread(alvo, resultado, chave):
-    """Cada thread tem a própria conexão do Django — e fecha no fim, senão o
-    TRUNCATE do teardown fica esperando os locks."""
-
-    def corpo():
-        try:
-            resultado[chave] = alvo()
-        except Exception as erro:  # noqa: BLE001 — o teste inspeciona o tipo
-            resultado[chave] = erro
-        finally:
-            connection.close()
-
-    thread = threading.Thread(target=corpo)
-    thread.start()
-    return thread
-
-
-def esperando_lock():
-    """Quantas sessões deste banco estão paradas num lock — a prova, sem mock,
-    de que a segunda declaração ESPERA a primeira."""
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
-        )
-        return cursor.fetchone()[0]
-
-
-def aguardar(condicao, timeout=10.0):
-    limite = time.monotonic() + timeout
-    while time.monotonic() < limite:
-        if condicao():
-            return True
-        time.sleep(0.05)
-    return False
 
 
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)

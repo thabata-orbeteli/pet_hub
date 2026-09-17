@@ -32,3 +32,12 @@ def instante_local(data, hora):
     declarada vive no fuso de parede, o banco e as comparações vivem em UTC.
     """
     return datetime.datetime.combine(data, hora, tzinfo=fuso_parede()).astimezone(datetime.UTC)
+
+
+def hora_parede(instante):
+    """O caminho inverso, para MENSAGEM: instante (UTC) → "15h" · "15h30", em
+    hora de parede, como o dono e o cliente leem (§4.3). Nasceu em
+    `agendamentos.services.parada_movel` (E2.3) e veio para cá quando a reserva
+    (E2.4) precisou do mesmo texto."""
+    local = instante.astimezone(fuso_parede())
+    return f"{local.hour}h" if local.minute == 0 else f"{local.hour}h{local.minute:02d}"

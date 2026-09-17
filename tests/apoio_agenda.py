@@ -12,18 +12,86 @@ comitam de verdade.
 """
 
 import contextlib
+import threading
+import time
 
 import pytest
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
+from psycopg.errors import LockNotAvailable
 
 from agendamentos.models import Agendamento
 
 
 def constraints_imediatas():
-    """O que a E2.4 vai rodar na criação (§10.8 D1). Usa os NOMES: se um deles
-    não existir, o Postgres falha aqui — o teste também prova o nome."""
+    """As duas do §10.2 em modo de criação (§10.8 D1). Usa os NOMES de
+    propósito: se um deles não existir, o Postgres falha aqui — o teste também
+    prova o nome. O serviço da E2.4 vai além e faz `SET CONSTRAINTS ALL
+    IMMEDIATE` (§10.9): a FK adiada também tem que travar antes do COMMIT."""
     with connection.cursor() as cursor:
         cursor.execute("SET CONSTRAINTS profissional_sem_sobreposicao, van_sem_sobreposicao IMMEDIATE")
+
+
+# ─── Concorrência real: threads, conexões e locks ───
+# Nasceram em `test_parada_movel.py` (E2.3) e vieram para cá na E2.4, quando a
+# reserva precisou dos mesmos instrumentos.
+
+
+def em_thread(alvo, resultado, chave):
+    """Cada thread tem a própria conexão do Django — e fecha no fim, senão o
+    TRUNCATE do teardown fica esperando os locks."""
+
+    def corpo():
+        try:
+            resultado[chave] = alvo()
+        except Exception as erro:  # noqa: BLE001 — o teste inspeciona o tipo
+            resultado[chave] = erro
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=corpo)
+    thread.start()
+    return thread
+
+
+def esperando_lock():
+    """Quantas sessões deste banco estão paradas num lock — a prova, sem mock,
+    de que a segunda transação ESPERA a primeira."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+        )
+        return cursor.fetchone()[0]
+
+
+def aguardar(condicao, timeout=10.0):
+    limite = time.monotonic() + timeout
+    while time.monotonic() < limite:
+        if condicao():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def travado_por_outra_conexao(model, pk):
+    """A linha está com FOR UPDATE de OUTRA sessão? Abre uma segunda conexão
+    (`connection.copy()`) e tenta `FOR UPDATE NOWAIT`: `LockNotAvailable` é
+    "sim". Só faz sentido em teste `transaction=True` — numa transação de
+    teste comum a linha nem é visível de fora."""
+    outra = connection.copy()
+    try:
+        outra.set_autocommit(False)
+        with outra.cursor() as cursor:
+            try:
+                cursor.execute(f'SELECT 1 FROM "{model._meta.db_table}" WHERE id = %s FOR UPDATE NOWAIT', [pk])
+            except OperationalError as erro:
+                if isinstance(erro.__cause__, LockNotAvailable):
+                    return True
+                raise
+            assert cursor.fetchone() is not None, "a linha não existe (ou não está comitada) para a outra conexão"
+            return False
+    finally:
+        outra.rollback()
+        outra.close()
 
 
 @contextlib.contextmanager

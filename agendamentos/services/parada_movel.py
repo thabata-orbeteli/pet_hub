@@ -30,7 +30,7 @@ from django.db.models import Count, Q
 from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel
 from fornecedores.models import Fornecedor, Van
 from fornecedores.services import TipoFornecedorInvalido
-from nucleo.tempo import agora, fuso_parede
+from nucleo.tempo import agora, fuso_parede, hora_parede
 
 # O que `editar_parada` aceita mudar. `fornecedor` nunca — a parada é dele.
 CAMPOS_EDITAVEIS = ("vagas", "horario_inicio", "data", "regiao", "ativa")
@@ -61,7 +61,7 @@ class ParadaComReserva(Exception):
 
 class VanComAgendamento(Exception):
     """Desativar van com atendimento ativo ainda por terminar — remaneje antes
-    (o remanejo é E2.4)."""
+    (o remanejo é E2.5, §10.9 G)."""
 
 
 class DuracaoDaVagaAusente(Exception):
@@ -87,12 +87,6 @@ def _duracao(fornecedor):
     if fornecedor.duracao_vaga_minutos is None:
         raise DuracaoDaVagaAusente("Fornecedor móvel sem duração da vaga — é ela que dá o teto (§3.5.5.6).")
     return fornecedor.duracao_vaga_minutos
-
-
-def _hora(instante):
-    """15h · 15h30 — em hora de parede, como o dono lê (§4.3)."""
-    local = instante.astimezone(fuso_parede())
-    return f"{local.hour}h" if local.minute == 0 else f"{local.hour}h{local.minute:02d}"
 
 
 def _plural(n, singular, plural):
@@ -177,10 +171,10 @@ def conferir_teto(fornecedor, candidata):
     if vans == 0:
         mensagem = (
             f"Cadastre as vans antes de abrir horários — você está abrindo "
-            f"{_plural(soma, 'horário', 'horários')} às {_hora(instante)} e não tem nenhuma van ativa (§3.9.2)."
+            f"{_plural(soma, 'horário', 'horários')} às {hora_parede(instante)} e não tem nenhuma van ativa (§3.9.2)."
         )
     else:
-        mensagem = f"Você tem {_plural(vans, 'van', 'vans')}, e está abrindo {soma} horários às {_hora(instante)}."
+        mensagem = f"Você tem {_plural(vans, 'van', 'vans')}, e está abrindo {soma} horários às {hora_parede(instante)}."
     raise TetoDeVansEstourado(vans, soma, instante, mensagem)
 
 
@@ -275,7 +269,7 @@ def conferir_desativacao_van(van):
             soma,
             instante,
             f"Sem a {atual.apelido} você fica com {_plural(restantes, 'van', 'vans')}, e já tem {soma} horários "
-            f"abertos às {_hora(instante)} de {instante.astimezone(fuso_parede()):%d/%m}.",
+            f"abertos às {hora_parede(instante)} de {instante.astimezone(fuso_parede()):%d/%m}.",
         )
 
 
