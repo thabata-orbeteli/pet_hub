@@ -3,8 +3,15 @@ from django.contrib import admin
 
 from fornecedores.services import TipoFornecedorInvalido
 
-from .models import Bloqueio, RegraDisponibilidade
+from .models import Bloqueio, PadraoParadaMovel, ParadaMovel, RegraDisponibilidade
 from .services.disponibilidade import ProfissionalInvalido, validar_declaracao
+from .services.parada_movel import (
+    ParadaComReserva,
+    TetoDeVansEstourado,
+    conferir_parada,
+    declarar_parada,
+    editar_parada,
+)
 
 
 class FormComDeclaracaoValidada(forms.ModelForm):
@@ -55,3 +62,63 @@ class BloqueioAdmin(admin.ModelAdmin):
     list_filter = ("fornecedor",)
     list_select_related = ("fornecedor", "profissional")
     ordering = ("-inicio",)
+
+
+class ParadaMovelForm(forms.ModelForm):
+    """O teto (3.5.5.6) e "agenda livre, reserva travada" (§3.5.3) moram no
+    serviço; o form confere pelo MESMO caminho para devolver a mensagem no
+    campo, em vez de 500. É `_post_clean`, não `clean()`: só depois do
+    `full_clean` do model (clean() + CHECKs + UNIQUE) a instância existe
+    montada com os valores novos. Roda dentro do `transaction.atomic` do
+    `changeform_view`, então o FOR UPDATE do Fornecedor (D3) vale daqui até o
+    commit do `save_model`."""
+
+    class Meta:
+        model = ParadaMovel
+        fields = "__all__"
+
+    def _post_clean(self):
+        super()._post_clean()
+        if self.errors:
+            return
+        try:
+            conferir_parada(self.instance)
+        except TetoDeVansEstourado as erro:
+            self.add_error("vagas", str(erro))
+        except ParadaComReserva as erro:
+            self.add_error(erro.campo, str(erro))
+
+
+@admin.register(ParadaMovel)
+class ParadaMovelAdmin(admin.ModelAdmin):
+    form = ParadaMovelForm
+    list_display = ("fornecedor", "regiao", "data", "horario_inicio", "vagas", "ativa", "origem_padrao")
+    list_filter = ("ativa", "fornecedor", "regiao")
+    list_select_related = ("fornecedor", "regiao", "origem_padrao")
+    ordering = ("-data", "horario_inicio")
+    autocomplete_fields = ["regiao"]
+
+    def get_readonly_fields(self, request, obj=None):
+        # A parada não muda de fornecedor (3.5.5.9); a origem é registro de
+        # qual linha do roteiro a gerou.
+        return ("fornecedor", "origem_padrao") if obj else ()
+
+    def save_model(self, request, obj, form, change):
+        # 3.5.5.9 — salva pelo serviço, com o lock do teto: nunca obj.save().
+        if change:
+            editar_parada(obj)
+        else:
+            declarar_parada(obj)
+
+
+@admin.register(PadraoParadaMovel)
+class PadraoParadaMovelAdmin(admin.ModelAdmin):
+    """Só o model na E2.3 (3.5.5.9): o ModelForm dispara
+    `PadraoParadaMovel.clean()` sozinho, e o teto é conferido em cada parada
+    gerada, não aqui."""
+
+    list_display = ("fornecedor", "regiao", "dia_semana", "horario_inicio", "vagas", "ativo")
+    list_filter = ("dia_semana", "ativo", "fornecedor")
+    list_select_related = ("fornecedor", "regiao")
+    ordering = ("fornecedor", "dia_semana", "horario_inicio")
+    autocomplete_fields = ["regiao"]

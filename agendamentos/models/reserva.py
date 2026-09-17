@@ -1,16 +1,16 @@
 """Reserva, Agendamento, ItemAgendamento — §3.6.
 
-E2.1: só o esqueleto e as travas do banco. Snapshots (porte, preço, condições,
-buffer), `confirmacao`, `ordem_fila`, `parada_movel_id`, dinheiro e endereço da
-`Reserva` e o `ItemAgendamento` entram nas sessões seguintes — cada coluna
-chega junto com a funcionalidade que a preenche.
+E2.1: só o esqueleto e as travas do banco; E2.3 trouxe `parada_movel`.
+Snapshots (porte, preço, condições, buffer), `confirmacao`, `ordem_fila`,
+dinheiro e endereço da `Reserva` e o `ItemAgendamento` entram nas sessões
+seguintes — cada coluna chega junto com a funcionalidade que a preenche.
 """
 
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeBoundary, RangeOperators
 from django.db import models
 from django.db.models import Deferrable, F, Q, Value
-from django.db.models.lookups import Exact
+from django.db.models.lookups import Exact, IsNull
 
 from nucleo.expressoes import NumNonNulls, TsTzRange
 from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
@@ -106,6 +106,15 @@ class Agendamento(ModeloBase):
         blank=True,
         related_name="agendamentos",
     )
+    # NULO em fornecedor FIXO — anda junto com `van` (CHECK agendamento_van_com_parada,
+    # §10.2). PROTECT: a parada é a origem do horário reservado; some só com o agendamento.
+    parada_movel = models.ForeignKey(
+        "agendamentos.ParadaMovel",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="agendamentos",
+    )
     inicio = models.DateTimeField()
     fim = models.DateTimeField()
     inicio_previsto = models.DateTimeField(null=True, blank=True)
@@ -150,6 +159,13 @@ class Agendamento(ModeloBase):
             models.CheckConstraint(
                 condition=Exact(NumNonNulls("profissional", "van"), Value(1)),
                 name="agendamento_um_recurso",
+            ),
+            # §10.2 — a parada anda com a van: nula no fixo, preenchida no móvel.
+            # Renderiza `(van_id IS NULL) = (parada_movel_id IS NULL)`, literalmente.
+            models.CheckConstraint(
+                condition=Exact(IsNull(F("van"), True), IsNull(F("parada_movel"), True)),
+                name="agendamento_van_com_parada",
+                violation_error_message="Agendamento de móvel tem van e parada; de fixo não tem nenhuma das duas.",
             ),
             models.CheckConstraint(
                 condition=Q(fim__gt=F("inicio")),

@@ -1,3 +1,5 @@
+import datetime
+
 from django.utils import timezone
 
 
@@ -22,3 +24,11 @@ def fuso_parede():
     banco continua em UTC, o Django fixa a conexão nele com `USE_TZ=True`.
     """
     return timezone.get_default_timezone()
+
+
+def instante_local(data, hora):
+    """Hora de PAREDE numa data local → instante em UTC (§4.3). É o passo que a
+    `RegraDisponibilidade` e a `ParadaMovel` dão no fim do cálculo — a hora
+    declarada vive no fuso de parede, o banco e as comparações vivem em UTC.
+    """
+    return datetime.datetime.combine(data, hora, tzinfo=fuso_parede()).astimezone(datetime.UTC)

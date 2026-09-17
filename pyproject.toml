@@ -3,3 +3,6 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py", "tests.py"]
 testpaths = ["."]
 pythonpath = ["."]
+markers = [
+    "demonstracao: prova o que acontece SEM a proteção — documenta o risco, não protege nada",
+]

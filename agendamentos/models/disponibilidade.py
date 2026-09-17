@@ -1,5 +1,5 @@
-"""RegraDisponibilidade e Bloqueio — §3.5.3. ParadaMovel, ViagemTaxiDog e
-ParadaTaxiDog (§3.5.4, §3.5.5) entram nas sessões do móvel e do taxi dog.
+"""RegraDisponibilidade e Bloqueio — §3.5.3. ViagemTaxiDog e ParadaTaxiDog
+(§3.5.4) entram na sessão do taxi dog; ParadaMovel mora em `parada_movel.py`.
 
 Só existem para fornecedor FIXO — no móvel a `ParadaMovel` faz esse papel
 (§3.5.5.1). A regra cruza com `Fornecedor.tipo`, não cabe em CHECK (§4.19):

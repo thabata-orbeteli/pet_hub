@@ -46,7 +46,8 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 16/09/2026 — **decisões de abertura da E2 (§10.8).**
+**Última atualização:** 16/09/2026 — **decisões de abertura da E2 (§10.8) e construção da
+E2.3 (3.5.5.9).**
  
 ---
  
@@ -570,6 +571,29 @@ modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
 | Responde | *"eu atendo essa região?"* | *"quando eu estou lá, e quantos cabem?"* |
 | Declarado | uma vez, no cadastro | toda semana, em lote |
 | Usado em | **busca** | **agenda** |
+ 
+##### 3.5.5.9 Decisões de construção da E2.3 — *16/09/2026*
+ 
+- `PadraoParadaMovel` (roteiro semanal) nasce na E2.3 só como model; o gerador do horizonte
+  e o alerta de horizonte curto são E4. **O teto não é conferido no padrão** — é conferido em
+  cada parada gerada, com o lock. UNIQUE (fornecedor, regiao, dia_semana, horario_inicio):
+  duas linhas iguais gerariam duas paradas que colidem.
+- `Fornecedor.duracao_vaga_minutos`: anulável no banco, CHECK de grade (> 0, múltiplo de
+  30); obrigatório para MOVEL na validação.
+- `ParadaMovel.ativa` + UNIQUE (fornecedor, regiao, data, horario_inicio).
+- O teto trata cada parada como [início, início + duracao_vaga) e soma as vagas das paradas
+  ativas que se sobrepõem (3.5.5.6).
+- Diminuir `vagas` abaixo do já reservado → erro. Desativar `Van` com agendamento futuro
+  ativo → erro ("remaneje antes"); o remanejo é E2.4.
+- **Parada com agendamento em `STATUS_ATIVOS`:** `horario_inicio`, `data`, `regiao` e
+  `ativa=False` são recusados ("remarque ou cancele antes") — "agenda livre, reserva travada"
+  (3.5.3). Só `vagas` muda: para cima respeitando o teto, para baixo até o reservado. Sem
+  reserva, tudo menos o `fornecedor` é editável.
+- O Admin da `ParadaMovel` salva pelo serviço, com o lock do teto. **O da `Van` também:**
+  `ativa` True→False passa por `desativar_van` — o Admin não contorna a D3.
+- `vagas_livres_movel(fornecedor, regiao, data)` é leitura sem lock: só parada com vaga
+  restante **e** van livre, vans por ordem de cadastro (D1). Quem garante é a E2.4, com o
+  `FOR UPDATE` da parada (D3b).
  
 #### 3.5.6 ⚠️ No MVP o cliente escolhe o **horário**, não o recurso
  

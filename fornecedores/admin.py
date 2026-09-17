@@ -1,4 +1,12 @@
+from django import forms
 from django.contrib import admin
+
+from agendamentos.services.parada_movel import (
+    TetoDeVansEstourado,
+    VanComAgendamento,
+    conferir_desativacao_van,
+    desativar_van,
+)
 
 from .models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van, Veiculo
 from .services import derivar_regiao_do_endereco, validar_atendimento_regiao, validar_van, validar_veiculo
@@ -7,7 +15,12 @@ from .services import derivar_regiao_do_endereco, validar_atendimento_regiao, va
 class FornecedorInline(admin.TabularInline):
     model = Fornecedor
     extra = 0
-    fields = ("nome", "tipo", "ativo", "endereco_cep", "endereco_logradouro", "endereco_numero")
+    # Fornecedor se desativa, não se apaga (§13.8): Reserva e Agendamento
+    # apontam para ele com PROTECT — é histórico.
+    can_delete = False
+    # `duracao_vaga_minutos` entra porque `Fornecedor.clean()` a exige no MOVEL
+    # (3.5.5.9) — sem o campo, criar um móvel por aqui falharia sem ter onde corrigir.
+    fields = ("nome", "tipo", "ativo", "duracao_vaga_minutos", "endereco_cep", "endereco_logradouro", "endereco_numero")
     show_change_link = True
 
 
@@ -26,9 +39,39 @@ class EmpresaAdmin(admin.ModelAdmin):
         formset.save_m2m()
 
 
+class VanForm(forms.ModelForm):
+    """Desativar van passa pelo lock do teto (§3.9.2, D3) e por "tem
+    atendimento marcado?" — regras do serviço. O form confere pelo mesmo
+    caminho para devolver a mensagem em `ativa`, em vez de 500; `_post_clean`
+    porque só aí a instância está montada com o valor novo. Roda dentro do
+    `transaction.atomic` do Admin, então o FOR UPDATE vale até o commit do
+    `save_model`/`save_formset`."""
+
+    class Meta:
+        model = Van
+        fields = "__all__"
+
+    @property
+    def desativando(self):
+        return self.instance.pk is not None and "ativa" in self.changed_data and not self.instance.ativa
+
+    def _post_clean(self):
+        super()._post_clean()
+        if self.errors or not self.desativando:
+            return
+        try:
+            conferir_desativacao_van(self.instance)
+        except (VanComAgendamento, TetoDeVansEstourado) as erro:
+            self.add_error("ativa", str(erro))
+
+
 class VanInline(admin.TabularInline):
     model = Van
+    form = VanForm
     extra = 0
+    # Van se desativa, não se apaga: `Agendamento.van_id` é o eixo do
+    # relatório de custo por van (§3.9.3), com PROTECT.
+    can_delete = False
 
 
 class VeiculoInline(admin.TabularInline):
@@ -68,9 +111,21 @@ class FornecedorAdmin(admin.ModelAdmin):
 
     def save_formset(self, request, form, formset, change):
         instancias = formset.save(commit=False)
+        # `commit=False` deixa a exclusão por conta de quem chama: sem este
+        # laço, marcar "apagar" num Veiculo, Profissional ou AtendimentoRegiao
+        # não apagava nada, em silêncio. Van e Fornecedor não têm a opção
+        # (`can_delete=False`) — se desativam.
+        for apagado in formset.deleted_objects:
+            apagado.delete()
+        # Van saindo de ativa → inativa passa pelo serviço (3.5.5.9), nunca por
+        # save() direto: é o lock do teto e a checagem de atendimento marcado.
+        desativando = {f.instance.pk for f in formset.forms if isinstance(f, VanForm) and f.desativando}
         for instancia in instancias:
             if isinstance(instancia, Van):
                 validar_van(instancia.fornecedor)
+                if instancia.pk in desativando:
+                    desativar_van(instancia)
+                    continue
             elif isinstance(instancia, Veiculo):
                 validar_veiculo(instancia.fornecedor)
             elif isinstance(instancia, AtendimentoRegiao):
@@ -81,11 +136,15 @@ class FornecedorAdmin(admin.ModelAdmin):
 
 @admin.register(Van)
 class VanAdmin(admin.ModelAdmin):
+    form = VanForm
     list_display = ("apelido", "fornecedor", "placa", "ativa")
 
     def save_model(self, request, obj, form, change):
         validar_van(obj.fornecedor)
-        super().save_model(request, obj, form, change)
+        if form.desativando:
+            desativar_van(obj)  # 3.5.5.9 — lock do teto e atendimento marcado
+        else:
+            super().save_model(request, obj, form, change)
 
 
 @admin.register(Veiculo)

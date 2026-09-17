@@ -36,10 +36,11 @@ def as_(hora, minuto=0):
 
 
 def recurso(agenda, nome):
-    """Recurso e reserva coerentes com o tipo do fornecedor — a van é do móvel."""
+    """Recurso e reserva coerentes com o tipo do fornecedor — a van é do móvel,
+    e anda com a parada (CHECK `agendamento_van_com_parada`, E2.3)."""
     if nome == "profissional":
         return {"profissional": agenda.profissional_a, "reserva": agenda.reserva_a_fixo}
-    return {"van": agenda.van_a, "reserva": agenda.reserva_a_movel}
+    return {"van": agenda.van_a, "parada_movel": agenda.parada_a, "reserva": agenda.reserva_a_movel}
 
 
 # ─── O que a migration deixou no banco ───
@@ -55,10 +56,11 @@ def test_btree_gist_instalado_pela_migration_no_banco_de_teste():
 
 
 @pytest.mark.django_db
-def test_as_quatro_constraints_existem_com_os_nomes_do_10_2():
+def test_as_constraints_existem_com_os_nomes_do_10_2():
     """Os nomes são contrato: o `SET CONSTRAINTS … IMMEDIATE` da E2.4 os usa.
     DEFERRABLE INITIALLY DEFERRED só nas duas de recurso remanejável (skill
-    migration-segura); os CHECKs não são adiáveis."""
+    migration-segura); os CHECKs não são adiáveis. `agendamento_van_com_parada`
+    entrou com a ParadaMovel (E2.3), como §10.2 previa."""
     with connection.cursor() as cursor:
         cursor.execute(
             """
@@ -67,13 +69,15 @@ def test_as_quatro_constraints_existem_com_os_nomes_do_10_2():
              WHERE conrelid = 'agendamentos_agendamento'::regclass
                AND conname IN (
                    'profissional_sem_sobreposicao', 'van_sem_sobreposicao',
-                   'agendamento_um_recurso', 'agendamento_fim_depois_inicio')
+                   'agendamento_um_recurso', 'agendamento_fim_depois_inicio',
+                   'agendamento_van_com_parada')
              ORDER BY conname
             """
         )
         assert cursor.fetchall() == [
             ("agendamento_fim_depois_inicio", "c", False, False),
             ("agendamento_um_recurso", "c", False, False),
+            ("agendamento_van_com_parada", "c", False, False),
             ("profissional_sem_sobreposicao", "x", True, True),
             ("van_sem_sobreposicao", "x", True, True),
         ]
@@ -192,8 +196,12 @@ def test_agendamento_sem_recurso_falha(agenda):
 
 @pytest.mark.django_db
 def test_agendamento_com_os_dois_recursos_falha(agenda):
+    """Com a parada junto da van, só `agendamento_um_recurso` é violada — o
+    teste não depende da ordem em que o Postgres avalia os CHECKs."""
     with deve_falhar_com(CheckViolation, "agendamento_um_recurso"):
-        criar_agendamento(agenda, as_(14), as_(15), profissional=agenda.profissional_a, van=agenda.van_a)
+        criar_agendamento(
+            agenda, as_(14), as_(15), profissional=agenda.profissional_a, van=agenda.van_a, parada_movel=agenda.parada_a
+        )
 
 
 @pytest.mark.django_db
@@ -320,7 +328,9 @@ def um_agendamento_em_cada_fornecedor(agenda):
         a_fixo=criar_agendamento(
             agenda, as_(14), as_(15), profissional=agenda.profissional_a, reserva=agenda.reserva_a_fixo
         ),
-        a_movel=criar_agendamento(agenda, as_(14), as_(15), van=agenda.van_a, reserva=agenda.reserva_a_movel),
+        a_movel=criar_agendamento(
+            agenda, as_(14), as_(15), van=agenda.van_a, parada_movel=agenda.parada_a, reserva=agenda.reserva_a_movel
+        ),
         b_fixo=criar_agendamento(
             agenda, as_(14), as_(15), profissional=agenda.profissional_b, reserva=agenda.reserva_b_fixo
         ),

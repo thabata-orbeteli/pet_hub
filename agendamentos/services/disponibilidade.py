@@ -19,7 +19,7 @@ from collections import defaultdict
 from agendamentos.models import STATUS_ATIVOS, Agendamento, Bloqueio, RegraDisponibilidade
 from fornecedores.models import Fornecedor, Profissional
 from fornecedores.services import TipoFornecedorInvalido
-from nucleo.tempo import fuso_parede
+from nucleo.tempo import fuso_parede, instante_local
 
 # §3.5.1 — o passo da grade. Estrutura, não parâmetro de negócio (§4.12): é o
 # mesmo 30 do CHECK `regra_disponibilidade_na_grade`.
@@ -104,8 +104,8 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos):
         raise DuracaoForaDaGrade(f"Duração de {duracao_minutos} min não é múltiplo de 30 (§3.5.1).")
     duracao = datetime.timedelta(minutes=duracao_minutos)
     fuso = fuso_parede()
-    janela_inicio = _instante(data_local, datetime.time.min, fuso)
-    janela_fim = _instante(data_local + datetime.timedelta(days=1), datetime.time.min, fuso)
+    janela_inicio = instante_local(data_local, datetime.time.min)
+    janela_fim = instante_local(data_local + datetime.timedelta(days=1), datetime.time.min)
 
     # Quatro queries; o resto é Python.
     profissionais = list(
@@ -142,11 +142,6 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos):
                     inicios_dele.add(inicio)
                     livres[inicio].append(profissional)
     return [HorarioLivre(inicio, profs) for inicio, profs in sorted(livres.items())]
-
-
-def _instante(data_local, hora, fuso):
-    """Hora de parede numa data local → instante em UTC (§4.3)."""
-    return datetime.datetime.combine(data_local, hora, tzinfo=fuso).astimezone(datetime.UTC)
 
 
 def _candidatos(data_local, regra, duracao, fuso):
