@@ -12,6 +12,15 @@ from pets.services import criar_pet
 from regioes.models import Regiao
 
 
+@pytest.fixture(autouse=True)
+def _hasher_rapido(settings):
+    """Só em teste: `duas_empresas` cria três usuários com senha, e o PBKDF2 de
+    produção custava ~2 s de setup por teste — 352 testes em ~10 min, também
+    no hook de pre-commit. O que se testa aqui é permissão e isolamento
+    (§16.1), nunca a força do hash; produção continua com o padrão do Django."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
 @pytest.fixture
 def duas_empresas(db):
     """Duas empresas de mentira, cada uma com um fornecedor fixo e um móvel,
