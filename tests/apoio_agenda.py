@@ -72,6 +72,37 @@ def aguardar(condicao, timeout=10.0):
     return False
 
 
+def corrida(segura, depois):
+    """Duas threads, duas conexões. t1 roda `segura` e SEGURA os locks (o
+    `atomic` externo fica aberto) até o teste liberar; t2 roda `depois` assim
+    que t1 travou e fica esperando — o teste vê a espera em pg_stat_activity.
+    Devolve (resultado de t1, resultado de t2), cada um valor ou exceção.
+
+    Nasceu em `test_reserva.py` (E2.4) e veio para cá na E2.5, quando o
+    remanejo precisou do mesmo instrumento."""
+    travou, liberar, resultado = threading.Event(), threading.Event(), {}
+
+    def t1():
+        with transaction.atomic():
+            valor = segura()
+            travou.set()
+            liberar.wait(timeout=10)
+        return valor
+
+    def t2():
+        travou.wait(timeout=10)
+        return depois()
+
+    threads = [em_thread(t1, resultado, "t1"), em_thread(t2, resultado, "t2")]
+    assert travou.wait(timeout=10), resultado
+    assert aguardar(lambda: esperando_lock() >= 1), "t2 deveria estar esperando um lock de t1"
+    assert "t2" not in resultado  # ainda parada no FOR UPDATE
+    liberar.set()
+    for thread in threads:
+        thread.join(timeout=10)
+    return resultado["t1"], resultado["t2"]
+
+
 def travado_por_outra_conexao(model, pk):
     """A linha está com FOR UPDATE de OUTRA sessão? Abre uma segunda conexão
     (`connection.copy()`) e tenta `FOR UPDATE NOWAIT`: `LockNotAvailable` é

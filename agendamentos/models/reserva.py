@@ -55,6 +55,23 @@ class StatusAgendamento(models.TextChoices):
     NAO_COMPARECEU = "NAO_COMPARECEU", "Não compareceu"
 
 
+class Confirmacao(models.TextChoices):
+    """§3.7.1 — status e confirmação são campos DIFERENTES: o primeiro diz onde
+    o atendimento está, o segundo se o cliente respondeu à régua (M2/M4).
+
+    **A confirmação é termômetro, não portão** — o caso que quebra é comum: o
+    cliente não responde e aparece normalmente. Por isso ela não participa de
+    nenhuma transição do §3.7.2.
+
+    `NAO_RESPONDEU` é MATERIALIZADO, não derivado. Quem escreve aqui é o motor
+    de notificações (E6, §15); a E2.5 só dá o default (§10.10, decisão 5).
+    """
+
+    AGUARDANDO = "AGUARDANDO", "Aguardando"
+    CONFIRMADO = "CONFIRMADO", "Confirmado"
+    NAO_RESPONDEU = "NAO_RESPONDEU", "Não respondeu"
+
+
 # §10.2 — os três status que OCUPAM o recurso. `AGUARDANDO_PAGAMENTO` entra: é
 # o que trava o slot durante os 20 min da janela de pagamento (§10.8 D1). Fonte
 # única da condição das duas exclusion constraints e, adiante, do cálculo de
@@ -123,6 +140,12 @@ class Agendamento(ModeloBase):
         max_length=20,
         choices=StatusAgendamento.choices,
         default=StatusAgendamento.AGUARDANDO_PAGAMENTO,
+    )
+    # §3.7.1 — nasce AGUARDANDO; quem escreve depois é a E6 (§10.10, decisão 5).
+    confirmacao = models.CharField(
+        max_length=13,
+        choices=Confirmacao.choices,
+        default=Confirmacao.AGUARDANDO,
     )
 
     objects = QuerySetDoAgendamento.as_manager()

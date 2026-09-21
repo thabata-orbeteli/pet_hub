@@ -23,7 +23,19 @@ from django.test.utils import CaptureQueriesContext
 from psycopg.errors import CheckViolation, DeadlockDetected, ExclusionViolation
 
 import agendamentos.services.reserva as servico
-from agendamentos.models import STATUS_ATIVOS, Agendamento, Bloqueio, DiaSemana, ParadaMovel, Reserva, StatusAgendamento
+from agendamentos.models import (
+    STATUS_ATIVOS,
+    Agendamento,
+    AgendamentoEvento,
+    AtorTipo,
+    Bloqueio,
+    DiaSemana,
+    Origem,
+    ParadaMovel,
+    Reserva,
+    StatusAgendamento,
+    TipoEvento,
+)
 from agendamentos.services.disponibilidade import BloqueioComReserva, criar_bloqueio, criar_regra_disponibilidade
 from agendamentos.services.parada_movel import VanComAgendamento, declarar_parada, desativar_van, editar_parada
 from agendamentos.services.reserva import (
@@ -40,7 +52,7 @@ from nucleo.tempo import fuso_parede, instante_local
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
-from tests.apoio_agenda import aguardar, criar_agendamento, em_thread, esperando_lock
+from tests.apoio_agenda import corrida, criar_agendamento, em_thread
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
 HOJE = datetime.date(2026, 9, 16)  # quarta-feira — o dia do relógio congelado
@@ -484,34 +496,6 @@ def test_movel_parada_fechada_ou_de_outro_fornecedor_e_erro_amigavel(movel):
 # seeds de migration inclusive; a flag restaura o pós-migration antes de cada um.
 
 
-def corrida(segura, depois):
-    """Duas threads, duas conexões. t1 roda `segura` e SEGURA os locks (o
-    `atomic` externo fica aberto) até o teste liberar; t2 roda `depois` assim
-    que t1 travou e fica esperando — o teste vê a espera em pg_stat_activity.
-    Devolve (resultado de t1, resultado de t2), cada um valor ou exceção."""
-    travou, liberar, resultado = threading.Event(), threading.Event(), {}
-
-    def t1():
-        with transaction.atomic():
-            valor = segura()
-            travou.set()
-            liberar.wait(timeout=10)
-        return valor
-
-    def t2():
-        travou.wait(timeout=10)
-        return depois()
-
-    threads = [em_thread(t1, resultado, "t1"), em_thread(t2, resultado, "t2")]
-    assert travou.wait(timeout=10), resultado
-    assert aguardar(lambda: esperando_lock() >= 1), "t2 deveria estar esperando um lock de t1"
-    assert "t2" not in resultado  # ainda parada no FOR UPDATE
-    liberar.set()
-    for thread in threads:
-        thread.join(timeout=10)
-    return resultado["t1"], resultado["t2"]
-
-
 def agendamento_ativo_dentro_de_bloqueio():
     """Alguma reserva viva sobreposta a bloqueio do seu profissional ou da loja?"""
     return any(
@@ -668,3 +652,34 @@ def test_demonstracao_sem_o_for_update_da_parada_duas_reservas_passam_da_capacid
     assert all(isinstance(resultado[chave], Reserva) for chave in ("a", "b")), resultado
     assert p.agendamentos.filter(status__in=STATUS_ATIVOS).count() == 2 > p.vagas
     assert {ag.van for ag in p.agendamentos.all()} == {movel.vans[0], movel.vans[1]}
+
+
+# ─── Evento de criação (E2.5, §3.7.5) ───
+
+
+@pytest.mark.django_db
+def test_criacao_grava_um_evento_criado_por_agendamento(fixo):
+    """O log começa no nascimento: `de_status` nulo, `para_status` igual ao
+    status em que o agendamento nasce, e o ator é o tutor."""
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(segundo_pet(fixo.cliente), 10)])
+
+    eventos = AgendamentoEvento.objects.filter(agendamento__reserva=reserva)
+    assert eventos.count() == reserva.agendamentos.count() == 2
+    for evento in eventos:
+        assert (evento.tipo, evento.de_status) == (TipoEvento.CRIADO, None)
+        assert evento.para_status == StatusAgendamento.AGUARDANDO_PAGAMENTO
+        assert (evento.ator_tipo, evento.origem) == (AtorTipo.CLIENTE, Origem.CLIENTE)
+        assert evento.ator_user == fixo.cliente.user
+
+
+@pytest.mark.django_db
+def test_reserva_desfeita_nao_deixa_evento(fixo):
+    """§10.5 tudo ou nada: se um pet fica sem horário, a reserva inteira some —
+    e o log não pode guardar o nascimento de um agendamento que não existe."""
+    Profissional.objects.filter(pk=fixo.a2.pk).update(ativo=False)
+    criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a, reserva=fixo.reserva_a_fixo)
+
+    with pytest.raises(HorarioIndisponivel):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+
+    assert AgendamentoEvento.objects.count() == 0

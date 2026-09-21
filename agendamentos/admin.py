@@ -1,9 +1,19 @@
 from django import forms
 from django.contrib import admin
 
+from fornecedores.models import Fornecedor
 from fornecedores.services import TipoFornecedorInvalido
 
-from .models import Bloqueio, PadraoParadaMovel, ParadaMovel, RegraDisponibilidade
+from .models import (
+    Agendamento,
+    AgendamentoEvento,
+    AtorTipo,
+    Bloqueio,
+    Origem,
+    PadraoParadaMovel,
+    ParadaMovel,
+    RegraDisponibilidade,
+)
 from .services.disponibilidade import (
     BloqueioComReserva,
     ProfissionalInvalido,
@@ -18,6 +28,8 @@ from .services.parada_movel import (
     declarar_parada,
     editar_parada,
 )
+from .services.remanejo import RemanejoInvalido, conferir_remanejo, remanejar
+from .services.reserva import HorarioOcupado
 
 
 class FormComDeclaracaoValidada(forms.ModelForm):
@@ -135,6 +147,124 @@ class ParadaMovelAdmin(admin.ModelAdmin):
             editar_parada(obj)
         else:
             declarar_parada(obj)
+
+
+# §10.10, decisão 4 — a ordem em que a tela mostra; tudo menos o recurso é
+# readonly, e é isso que garante, estruturalmente, "remanejo nunca muda
+# horário". `status` também: a máquina de estados do §3.7.2 tem uma porta só,
+# que é `services.eventos.transicionar`.
+CAMPOS_DO_AGENDAMENTO = (
+    "uuid",
+    "reserva",
+    "pet",
+    "profissional",
+    "van",
+    "parada_movel",
+    "inicio",
+    "fim",
+    "inicio_previsto",
+    "fim_previsto",
+    "status",
+    "confirmacao",
+    "criado_em",
+)
+
+
+def _campo_do_recurso(agendamento):
+    """§3.5.5.4 — profissional e van são o mesmo papel em tipos diferentes de
+    fornecedor. Mostrar só o que se aplica evita o furo de preencher os dois
+    (ou nenhum) e bater no CHECK `agendamento_um_recurso`."""
+    if agendamento.reserva.fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        return "profissional"
+    return "van"
+
+
+class AgendamentoForm(forms.ModelForm):
+    """O único campo editável é o recurso, e ele passa por `conferir_remanejo`
+    — mesmo caminho do serviço, com o mesmo lock — para a colisão virar a
+    mensagem do §10.6 no campo, em vez de 500. É `_post_clean` e não `clean()`
+    pelo motivo de sempre: só depois do `full_clean` do model a instância
+    existe montada com o valor novo. Roda dentro do `transaction.atomic` do
+    `changeform_view`, então o FOR UPDATE do recurso vale até o commit do
+    `save_model`."""
+
+    class Meta:
+        model = Agendamento
+        fields = "__all__"
+
+    def _post_clean(self):
+        super()._post_clean()
+        if self.errors:
+            return
+        campo = _campo_do_recurso(self.instance)
+        recurso = getattr(self.instance, campo)
+        if recurso is None:
+            self.add_error(campo, "O atendimento precisa de um recurso — remanejar não é esvaziar.")
+            return
+        try:
+            conferir_remanejo(self.instance, recurso)
+        except (RemanejoInvalido, HorarioOcupado) as erro:
+            self.add_error(campo, str(erro))
+
+
+@admin.register(Agendamento)
+class AgendamentoAdmin(admin.ModelAdmin):
+    """A tela de remanejo do MVP (§3.9.3: "o remanejo no painel do dia tem que
+    ser fácil"). Não cria e não apaga: criar por aqui seria uma segunda porta
+    em volta de `criar_reserva` e das travas da E2.4, e apagar contraria §16.4
+    — `Agendamento` é registro financeiro e permanece."""
+
+    form = AgendamentoForm
+    list_display = ("pet", "inicio", "status", "confirmacao", "profissional", "van")
+    list_filter = ("status", "confirmacao", "reserva__fornecedor")
+    list_select_related = ("pet", "profissional", "van", "reserva__fornecedor")
+    ordering = ("-inicio",)
+    date_hierarchy = "inicio"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        editavel = _campo_do_recurso(obj) if obj is not None else None
+        return tuple(campo for campo in CAMPOS_DO_AGENDAMENTO if campo != editavel)
+
+    def save_model(self, request, obj, form, change):
+        # §10.10 — salva pelo serviço, com os locks e o evento: nunca obj.save().
+        # `ator_tipo=ADMIN` com `origem=PLATAFORMA` é a linha do §3.7.4: quem
+        # clicou foi a equipe, e é a plataforma que responde por isso.
+        remanejar(
+            obj,
+            getattr(obj, _campo_do_recurso(obj)),
+            ator_user=request.user,
+            ator_tipo=AtorTipo.ADMIN,
+            origem=Origem.PLATAFORMA,
+        )
+
+
+@admin.register(AgendamentoEvento)
+class AgendamentoEventoAdmin(admin.ModelAdmin):
+    """§3.7.5 — a superfície de auditoria, e só isso. O banco já recusa UPDATE
+    e DELETE (§10.10, decisão 1); desligar as três permissões é a mesma regra
+    dita na camada onde a pessoa clica, em vez de deixá-la descobrir por erro
+    de banco."""
+
+    list_display = ("criado_em", "agendamento", "tipo", "de_status", "para_status", "ator_tipo", "origem", "motivo")
+    list_filter = ("tipo", "ator_tipo", "origem", "motivo")
+    list_select_related = ("agendamento__pet", "ator_user")
+    ordering = ("-criado_em",)
+    date_hierarchy = "criado_em"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(PadraoParadaMovel)

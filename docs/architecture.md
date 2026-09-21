@@ -46,8 +46,8 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 16/09/2026 — **decisões de abertura da E2 (§10.8) e construção da
-E2.3 (3.5.5.9).**
+**Última atualização:** 21/09/2026 — **decisões de construção da E2.5: eventos, transições e
+remanejo (§10.10).**
  
 ---
  
@@ -1491,7 +1491,7 @@ retida, liberada sob comando via API.
  
 ---
  
-## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08* · decisões de abertura da E2 em 16/09 (§10.8) · E2.4 em 17/09 (§10.9)
+## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08* · decisões de abertura da E2 em 16/09 (§10.8) · E2.4 em 17/09 (§10.9) · E2.5 em 21/09 (§10.10)
  
 ### 10.1 O critério
  
@@ -1674,6 +1674,121 @@ nunca "erro interno".
   produção; mudar é um commit. O acessor é o ponto único para trocar a fonte por tabela editável
   depois (G11) sem mexer em quem chama. Constante de **estrutura** (o passo de 30 min da grade) não é
   parâmetro e não mora lá.
+ 
+### 10.10 Decisões de construção da E2.5 — *21/09/2026*
+ 
+Eventos (3.7.5), máquina de estados (3.7.2) e remanejo — o que o §10.9 G deixou marcado.
+ 
+#### 1 — O log é append-only **por trigger no banco**, não por convenção de código
+ 
+`AgendamentoEvento` é a prova de quem-fez-o-quê numa contestação (3.7.5). Promessa em
+docstring não sobrevive a um `.update()` distraído três etapas à frente, então a recusa
+desce para o banco: um trigger `BEFORE UPDATE OR DELETE ... FOR EACH ROW` que levanta
+exceção. É a primeira `RunSQL` do projeto — com `reverse_sql`, como toda migration daqui.
+ 
+> ⚠️ **`TRUNCATE` fica livre de propósito.** Trigger de linha não dispara em `TRUNCATE`, e é
+> justamente `TRUNCATE` que o teardown de teste `transaction=True` e o `flush` usam. Bloquear
+> também o `TRUNCATE` quebraria os testes de concorrência da E2.3 e da E2.4.
+ 
+> ⚠️ **Consequência obrigatória: as FKs do evento são `PROTECT`.** `SET_NULL` emitiria
+> `UPDATE` e `CASCADE` emitiria `DELETE` na tabela de log — e o trigger transformaria "apagar
+> um usuário" em erro de banco. Combina com §16.4: conta se anonimiza, não se apaga.
+ 
+**`ERRCODE = 'restrict_violation'` e `CONSTRAINT = 'agendamento_evento_append_only'` no
+`RAISE`**, para a violação chegar como `IntegrityError` com `diag.constraint_name`
+preenchido — igual às outras travas da agenda, e legível pelo mesmo helper de teste.
+ 
+#### 2 — Transições numa tabela única, e `tipo` não repete o status
+ 
+A máquina do 3.7.2 vira **um dicionário só** no serviço (`TRANSICOES`), fonte única do que é
+permitido. **Inclui `EM_ANDAMENTO → NAO_COMPARECEU`**, que o diagrama desenha e a operação
+confirma: no móvel a van chega ao endereço, o fornecedor marca início, e ninguém atende a
+porta — o prazo do cliente (`cancelamentos.md` §4.1) vence depois disso.
+ 
+```
+AGUARDANDO_PAGAMENTO → AGENDADO · EXPIRADO
+AGENDADO             → EM_ANDAMENTO · CANCELADO · NAO_COMPARECEU
+EM_ANDAMENTO         → CONCLUIDO · NAO_COMPARECEU
+terminais: CONCLUIDO · CANCELADO · EXPIRADO · NAO_COMPARECEU
+```
+ 
+**`tipo` diz que espécie de mudança foi, não qual status** — `CRIADO`, `TRANSICAO`,
+`REMANEJADO`, `REAGENDADO`. Se `tipo` repetisse o nome do status, `tipo = CANCELADO` com
+`para_status = CONCLUIDO` seria representável: dois campos para o mesmo fato, livres para se
+contradizer. Um CHECK amarra `tipo` à nulidade de `de_status`/`para_status`.
+ 
+> ⚠️ **Transição de status não pode colidir com a trava de sobreposição.** Toda transição ou
+> permanece em `STATUS_ATIVOS` ou sai dele — **nenhuma entra**. Por isso `transicionar` não
+> mexe em `SET CONSTRAINTS`, ao contrário da criação (D1) e do remanejo.
+ 
+#### 3 — Cancelamento sem dinheiro, com a antecedência gravada no evento
+ 
+A E2.5 muda status e grava log; **estorno, retenção e `MovimentoFinanceiro` são E5** (§14). O
+que nasce agora é o número que a E5 não conseguiria recomputar depois — o corolário de
+captura do §4.13.
+ 
+```
+dados["antecedencia_minutos"] = (agendamento.inicio − agora()) em minutos
+```
+ 
+**Contra `inicio`, nunca contra `inicio_previsto`** (§4.17, §3.6.9): a âncora é o que foi
+combinado. **Inteiro, não fração de hora** — a borda que decide 0% × 25% é 4h = **240 min**, e
+arredondar float move dinheiro. **O sinal é preservado:** cancelar depois do horário dá
+negativo, e isso é informação.
+ 
+> ⬜ **Fica adiado, e é adiamento registrado, não esquecimento:** a **guarda de prazo do
+> `NAO_COMPARECEU`** — o fornecedor só pode declarar depois de `fim do bloco + tolerância` e
+> até o fim do dia (`cancelamentos.md` §4.1, §4.2) — e o **motivo obrigatório de lista fechada
+> no cancelamento do fornecedor** (C7, `cancelamentos.md` §5.2). Os dois pertencem ao painel e
+> a "fechar o dia" (§5.1). O enum de motivo já existe no modelo; o que falta é a obrigação.
+> Enquanto isso, **o Admin não expõe `status`** — não há porta aberta.
+ 
+#### 4 — O remanejo troca o recurso e **nunca** o horário
+ 
+`inicio`, `fim` e `parada_movel` ficam fora do `update_fields`, e no Admin são readonly: a
+garantia é estrutural, não uma regra que alguém precisa lembrar. **Remarcação — mudar o
+horário combinado — é 3.7.6 e fica fora da E2 inteira.**
+ 
+**É aqui que o `DEFERRABLE` do §10.2 se paga.** Trocar a Amanda com o Rafael passa por um
+estado intermediário sobreposto, que só é legal se a conferência esperar o fim:
+ 
+```
+remanejar_em_lote([(a1, rafael), (a2, amanda)])
+    SET CONSTRAINTS profissional_sem_sobreposicao, van_sem_sobreposicao DEFERRED
+    os dois UPDATE, em ordem (inicio, id)
+    SET CONSTRAINTS ... IMMEDIATE      ← confere AQUI, dentro do serviço
+```
+ 
+**O `IMMEDIATE` no fim do lote é o que mantém a promessa do §10.6.** Sem ele a colisão
+apareceria no `COMMIT` de quem chama — depois do `save_model` do Admin, fora de qualquer
+tradução, ou seja, "erro interno". Os nomes das duas constraints são contrato desde §10.9, e
+este é o uso previsto.
+ 
+**Ordem de lock:** `Van`/`Profissional` → `Agendamento`, subconjunto da cadeia do §10.9 na
+mesma ordem. Não trava `Fornecedor` nem `ParadaMovel` — o remanejo não mexe no teto
+Σ vagas ≤ vans nem na contagem de vagas da parada. O lock da `Van` é o que o faz correr
+direito com `desativar_van`, que trava a mesma linha.
+ 
+> ⚠️ **O remanejo não confere `RegraDisponibilidade` nem `Bloqueio`.** A agenda é do
+> fornecedor, e remanejar é o ato dele de **sobrepor a própria declaração** (§4.21) — bloquear
+> seria o sistema discutindo com quem já decidiu. O que continua valendo é o que ele não pode
+> desfazer: a trava de sobreposição no banco e a aptidão do recurso (ativo, do mesmo
+> fornecedor, `ATENDE` — §3.2, quem dirige não dá banho).
+ 
+**Remanejar para o recurso que já está lá é no-op silencioso, sem evento** — senão salvar o
+form do Admin sem tocar no campo viraria erro.
+ 
+#### 5 — `confirmacao` nasce `AGUARDANDO`, e a E2.5 não escreve nela
+ 
+O campo entra agora porque é do 3.7.1 e porque o painel o exibe; **quem o escreve é o motor de
+notificações (E6, §15)**. `NAO_RESPONDEU` é materializado, não derivado — e a confirmação
+continua sendo **termômetro, não portão**: ela não participa de nenhuma transição.
+ 
+**Descartados:** `tipo` do evento espelhando o nome do status (dois campos para o mesmo fato)
+· antecedência em coluna própria (§3.7.7 pede coluna para o que é **computado em massa**; a
+retenção é por agendamento) · antecedência em horas com float (arredondamento na borda das 4h)
+· `remanejar` conferindo no `COMMIT` de quem chama (500 no Admin, contra §10.6) · permitir
+criar `Agendamento` pelo Admin (segunda porta em volta de `criar_reserva`).
  
 ---
  

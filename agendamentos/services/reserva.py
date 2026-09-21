@@ -2,7 +2,8 @@
 
 Uma transação, tudo ou nada (§10.5): `Reserva` + um `Agendamento` por pet, já
 em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — o primeiro livre, por
-ordem de cadastro. Sem HTTP (§4.1); recebe a duração já composta (C, E3).
+ordem de cadastro — e um evento `CRIADO` por agendamento (§3.7.5, E2.5). Sem
+HTTP (§4.1); recebe a duração já composta (C, E3).
 
 Ordem de lock (§10.9): Fornecedor → ParadaMovel → Van/Profissional →
 Agendamento; recursos em (inicio, id). A reserva não pede FOR UPDATE no
@@ -27,6 +28,7 @@ from psycopg.errors import DeadlockDetected, ExclusionViolation
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel, Reserva
 from agendamentos.services.disponibilidade import horarios_livres_fixo
+from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from fornecedores.models import Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
@@ -94,8 +96,9 @@ def constraints_imediatas():
 
 
 @contextlib.contextmanager
-def _traduzindo_concorrencia():
-    """§10.6 — só a corrida vira mensagem; outra IntegrityError é bug e estoura."""
+def traduzindo_concorrencia():
+    """§10.6 — só a corrida vira mensagem; outra IntegrityError é bug e estoura.
+    Público desde a E2.5: o remanejo usa o mesmo tradutor."""
     try:
         yield
     except IntegrityError as erro:
@@ -112,7 +115,7 @@ def criar_reserva(cliente, fornecedor, itens):
     """`itens`: lista de `ItemFixo` (fornecedor FIXO) ou `ItemMovel` (MOVEL), um
     por pet. Devolve a `Reserva` com os agendamentos criados, ou levanta
     `ErroDeReserva` sem deixar nada no banco."""
-    with _traduzindo_concorrencia(), transaction.atomic():
+    with traduzindo_concorrencia(), transaction.atomic():
         constraints_imediatas()
         _validar(cliente, fornecedor, itens)
         # O PRIMEIRO INSERT, antes de qualquer lock explícito: com a FK imediata,
@@ -122,6 +125,10 @@ def criar_reserva(cliente, fornecedor, itens):
             _agendar_fixo(reserva, fornecedor, itens)
         else:
             _agendar_movel(reserva, fornecedor, itens)
+        # §3.7.5 — o log começa no nascimento. No fim, e não dentro dos
+        # savepoints por candidato: o rollback de um candidato descartado não
+        # pode deixar evento de um agendamento que não existe.
+        registrar_criacao(reserva, cliente.user)
         return reserva
 
 

@@ -24,7 +24,7 @@ import pytest
 from django.db import IntegrityError, connection, transaction
 from psycopg.errors import CheckViolation, ExclusionViolation
 
-from agendamentos.models import STATUS_ATIVOS, Agendamento, Reserva, StatusAgendamento
+from agendamentos.models import STATUS_ATIVOS, Agendamento, Confirmacao, Reserva, StatusAgendamento
 from tests.apoio_agenda import constraints_imediatas, criar_agendamento, deve_falhar_com
 
 STATUS_INATIVOS = [status for status in StatusAgendamento if status not in STATUS_ATIVOS]
@@ -223,8 +223,8 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
             """
             INSERT INTO agendamentos_agendamento
                 (uuid, criado_em, atualizado_em, reserva_id, pet_id,
-                 profissional_id, van_id, inicio, fim, status)
-            VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s)
+                 profissional_id, van_id, inicio, fim, status, confirmacao)
+            VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s, %s)
             """,
             [
                 agenda.reserva_a_fixo.pk,
@@ -233,6 +233,9 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
                 inicio,
                 fim,
                 StatusAgendamento.AGENDADO.value,
+                # A coluna é NOT NULL e o Django larga o DEFAULT depois do
+                # AddField: quem enumera colunas na mão passa a preencher.
+                Confirmacao.AGUARDANDO.value,
             ],
         )
 
