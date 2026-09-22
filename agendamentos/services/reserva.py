@@ -32,18 +32,20 @@ from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from fornecedores.models import Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
+from nucleo.services import ErroDeReserva, ReservaInvalida
 from nucleo.tempo import agora, fuso_parede, hora_parede
 
 MENSAGEM_HORARIO_OCUPADO = "Esse horário acabou de ser ocupado."
 
-
-class ErroDeReserva(Exception):
-    """Base: a mensagem é para a tela, como está."""
-
-
-class ReservaInvalida(ErroDeReserva):
-    """Entrada que não fecha: pet de outro tutor, item do tipo errado, parada de
-    outro fornecedor ou fechada, antecedência (D), serviço maior que a vaga (B)."""
+__all__ = [
+    "ErroDeReserva",
+    "ReservaInvalida",
+    "HorarioIndisponivel",
+    "HorarioOcupado",
+    "ItemFixo",
+    "ItemMovel",
+    "criar_reserva",
+]
 
 
 class HorarioIndisponivel(ErroDeReserva):

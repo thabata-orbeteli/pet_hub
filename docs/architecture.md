@@ -359,6 +359,45 @@ da matriz, não um cadastro à parte.
 própria FK de `item_catalogo_id` já cria — sem `Index` extra. Denormalizar economizaria um
 join e abriria a chance de as duas colunas discordarem; aqui a coluna errada mostraria o
 preço de um fornecedor no painel de outro, o exato dano que o §16.1 existe para evitar.
+
+#### 3.4.9 Decisões de construção da E3.1 — *22/09/2026*
+
+A composição do §3.4.3, para **um agendamento (um pet)**, em `catalogo.services`:
+`compor(celulas, condicoes, buffer_minutos)` — núcleo PURO, sem ORM, testável sem banco —
+e `compor_atendimento(fornecedor, pet, servicos, data_atendimento)` — o wrapper fino que
+carrega as células e as condições. `criar_reserva` (§10.9-C) continua recebendo a duração
+já composta; o wiring dos dois é E3.2.
+
+- **`ReservaInvalida` desceu para `nucleo.services`.** Nasceu em
+  `agendamentos.services.reserva` (E2.4); a composição também precisa recusar com mensagem
+  pronta para a tela (§4.19), e `catalogo` não pode importar de `agendamentos` — a direção é
+  sempre `agendamentos → catalogo/fornecedores/pets`, nunca o inverso. Mesma hierarquia
+  (`ErroDeReserva` → `ReservaInvalida`), sem classe nova (G39 continua valendo).
+  `agendamentos.services.reserva` reexporta os dois nomes.
+- **A grade de 30 é `fornecedores.models.MINUTOS_DA_GRADE`**, a mesma constante do CHECK de
+  `duracao_vaga_minutos` e do `PASSO_DA_GRADE` da disponibilidade — não virou parâmetro em
+  `nucleo/parametros.py`: o passo da grade é **estrutura**, não regra de negócio (§4.12).
+- **A linha grava o modo EFETIVO, não o cadastrado.** `INCLUSO` só quando o preço realmente
+  zerou (âncora no carrinho); item incluso sem âncora vira `COBRADO` com o preço avulso —
+  invariante `modo == INCLUSO ⟺ preco_centavos == 0`, para a tela nunca escrever "Incluso"
+  em cima de um preço (`catalogo-servicos.md` §5.2, §5.3).
+- **A duração de toda célula soma, sempre** — inclusive a `INCLUSO` que zerou o preço: quem
+  ocupa a agenda é o trabalho, não a cobrança.
+- **`ancora_servico_id` nulo é tratado como âncora ausente** — mesma recusa/cobrança avulsa
+  de quando o âncora simplesmente não está no carrinho (R2).
+- **R3 é inteiramente do wrapper**, porque só ele tem o fornecedor: `PoliticaCondicao`
+  ausente é tão recusa quanto `atende=False` explícito — três estados, nunca dois (§4.9,
+  mesmo princípio do §3.4.6).
+- **`IDOSO` é derivado na `data_atendimento`**, nunca em `hoje_parede()` (R4) —
+  `pets.services.pet_e_idoso` ganhou o parâmetro `data` (default `hoje_parede()`, os
+  chamadores existentes não mudam) e `pets.services.condicoes_do_pet(pet, data)` nasceu para
+  isso.
+- **`acrescimo_tipo`/`acrescimo_valor` nem são lidos** — R5, o espaço do step 2
+  (`catalogo-servicos.md` §8.3) continua reservado, vazio.
+- **A recusa "duração maior que a vaga" (§10.9-B) não mudou de lugar** — a composição não
+  conhece `Fornecedor.duracao_vaga_minutos` nem `Reserva`; essa conferência continua em
+  `criar_reserva`.
+
 ### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026* · decisões de 16/09 em §10.8
  
 #### 3.5.1 A grade é de 30 minutos

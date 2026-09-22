@@ -1,6 +1,10 @@
+import dataclasses
 import math
 
-from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE
+from fornecedores.models import MINUTOS_DA_GRADE, PoliticaCondicao
+from nucleo.services import ReservaInvalida
+from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, CondicaoPet
+from pets.services import condicoes_do_pet
 
 from .models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
 
@@ -125,3 +129,170 @@ def gerar_matriz(
                 )
             )
     return celulas
+
+
+# ─── Composição de duração e preço do carrinho — §3.4.3, §3.4.9 (E3.1) ───
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class CelulaEscolhida:
+    """Uma célula da matriz (§3.4.1) escolhida para o carrinho — o que o
+    núcleo `compor` recebe, já resolvida por quem chama (o wrapper
+    `compor_atendimento`, ou um teste). `ancora_servico_id` é
+    `ItemCatalogo.incluido_em_id`: pode ser `None`."""
+
+    servico_id: object
+    nome: str
+    modo: str
+    preco_centavos: int
+    duracao_minutos: int
+    ancora_servico_id: object | None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class CondicaoAplicada:
+    """Uma condição do pet que o fornecedor ATENDE (§3.3.1, §4.9) — já
+    filtrada por quem chama; o núcleo só soma os minutos."""
+
+    slug: str
+    acrescimo_minutos: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class LinhaComposta:
+    """Uma linha do carrinho, no formato que a E3.2 congela em
+    `ItemAgendamento` (§3.6.2). `modo` e `preco_centavos` já são o EFETIVO
+    (R2, §3.4.9): `INCLUSO` só quando o preço realmente zerou — nunca o modo
+    cadastrado na célula por si só."""
+
+    servico_id: object
+    nome: str
+    preco_centavos: int
+    duracao_minutos: int
+    modo: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Composicao:
+    """O resultado de compor um carrinho para um pet — duração e preço já
+    somados, prontos para o slot do fixo, o `fim` do agendamento e o
+    congelamento em `Agendamento`/`ItemAgendamento` (E3.2)."""
+
+    duracao_minutos: int
+    preco_centavos: int
+    buffer_minutos: int
+    condicoes_aplicadas: tuple[CondicaoAplicada, ...]
+    linhas: tuple[LinhaComposta, ...]
+
+
+def _arredondar_duracao_para_cima_na_grade(duracao_minutos):
+    """§3.5.1 — os inícios caem em blocos de `MINUTOS_DA_GRADE`; a duração
+    composta sempre arredonda PARA CIMA, nunca para baixo (o colchão absorve
+    atraso, nunca cria expectativa que o atendimento não cumpre)."""
+    resto = duracao_minutos % MINUTOS_DA_GRADE
+    return duracao_minutos if resto == 0 else duracao_minutos + (MINUTOS_DA_GRADE - resto)
+
+
+def compor(celulas, condicoes, buffer_minutos):
+    """§3.4.3 — núcleo PURO: nenhuma query, opera sobre valores já
+    carregados por quem chama. Levanta `ReservaInvalida` (R1, R6) com
+    mensagem pronta para a tela — a mesma exceção que `criar_reserva` já usa.
+
+    R1 (célula `NAO_OFERECE`) e R6 (carrinho vazio, serviço repetido) são
+    inteiramente do núcleo. R2 (INCLUSO) também: a duração de toda célula
+    soma sempre; o preço zera só quando o serviço-âncora está no carrinho —
+    `ancora_servico_id` nulo conta como âncora ausente, cobra avulso.
+    """
+    celulas = list(celulas)
+    if not celulas:
+        raise ReservaInvalida("Escolha pelo menos um serviço.")
+
+    vistos = set()
+    for celula in celulas:
+        if celula.servico_id in vistos:
+            raise ReservaInvalida(f'"{celula.nome}" entrou duas vezes no carrinho.')
+        vistos.add(celula.servico_id)
+        if celula.modo == PrecoServico.Modo.NAO_OFERECE:
+            raise ReservaInvalida(f'Esse fornecedor não oferece "{celula.nome}" para esse pet.')
+
+    presentes_no_carrinho = vistos
+    linhas = []
+    for celula in celulas:
+        if celula.modo == PrecoServico.Modo.INCLUSO and celula.ancora_servico_id in presentes_no_carrinho:
+            preco_efetivo, modo_efetivo = 0, PrecoServico.Modo.INCLUSO
+        else:
+            preco_efetivo, modo_efetivo = celula.preco_centavos, PrecoServico.Modo.COBRADO
+        linhas.append(
+            LinhaComposta(
+                servico_id=celula.servico_id,
+                nome=celula.nome,
+                preco_centavos=preco_efetivo,
+                duracao_minutos=celula.duracao_minutos,
+                modo=modo_efetivo,
+            )
+        )
+
+    duracao_bruta = (
+        sum(celula.duracao_minutos for celula in celulas)
+        + sum(condicao.acrescimo_minutos for condicao in condicoes)
+        + buffer_minutos
+    )
+
+    return Composicao(
+        duracao_minutos=_arredondar_duracao_para_cima_na_grade(duracao_bruta),
+        preco_centavos=sum(linha.preco_centavos for linha in linhas),
+        buffer_minutos=buffer_minutos,
+        condicoes_aplicadas=tuple(condicoes),
+        linhas=tuple(linhas),
+    )
+
+
+def _celula_do_servico(fornecedor, pet, servico):
+    """A célula da matriz para este serviço × pet, com escopo de fornecedor
+    por join (§3.4.8) — sem `fornecedor_id` denormalizado em `PrecoServico`.
+    Célula ausente é `NAO_OFERECE` implícito (§3.4.6): recusa aqui, nomeando
+    o serviço, porque não há linha para `compor` examinar."""
+    preco = (
+        PrecoServico.objects.filter(
+            item_catalogo__fornecedor=fornecedor,
+            item_catalogo__servico=servico,
+            item_catalogo__ativo=True,
+            especie=pet.especie,
+            porte=pet.porte,
+            pelagem=pet.pelagem,
+        )
+        .select_related("item_catalogo")
+        .first()
+    )
+    if preco is None:
+        raise ReservaInvalida(f'Esse fornecedor não oferece "{servico.nome}" para o {pet.nome}.')
+    return CelulaEscolhida(
+        servico_id=servico.pk,
+        nome=servico.nome,
+        modo=preco.modo,
+        preco_centavos=preco.preco_centavos,
+        duracao_minutos=preco.duracao_minutos,
+        ancora_servico_id=preco.item_catalogo.incluido_em_id,
+    )
+
+
+def _condicao_aplicada(fornecedor, slug):
+    """R3, §4.9 — três estados, nunca dois: `PoliticaCondicao` ausente é tão
+    recusa quanto `atende=False` explícito. `acrescimo_tipo`/`acrescimo_valor`
+    nem são lidos (R5 — step 2, §3.3.1): só os minutos entram no MVP."""
+    condicao = CondicaoPet.objects.get(slug=slug)
+    politica = PoliticaCondicao.objects.filter(fornecedor=fornecedor, condicao=condicao).first()
+    if politica is None or not politica.atende:
+        raise ReservaInvalida(f'Esse fornecedor não atende pets com a condição "{condicao.nome}".')
+    return CondicaoAplicada(slug=slug, acrescimo_minutos=politica.acrescimo_minutos)
+
+
+def compor_atendimento(fornecedor, pet, servicos, data_atendimento):
+    """§3.4.3 — wrapper fino: carrega células e condições (escopo de
+    fornecedor, §3.4.8) e chama `compor`. `data_atendimento` é a data contra
+    a qual `IDOSO` é derivado (R4) — nunca "hoje". Escopo por `fornecedor`
+    explícito, não `.para(membro)`: quem chama é o fluxo do cliente, sem
+    `Membro` (mesmo desenho de `agendamentos.services.disponibilidade`)."""
+    celulas = [_celula_do_servico(fornecedor, pet, servico) for servico in servicos]
+    condicoes = [_condicao_aplicada(fornecedor, slug) for slug in condicoes_do_pet(pet, data_atendimento)]
+    return compor(celulas, condicoes, fornecedor.buffer_minutos)

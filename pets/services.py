@@ -2,7 +2,7 @@ from django.db import models
 
 from nucleo.tempo import hoje_parede
 
-from .models import FaixaPesoPorte, IdadeIdosoPorPorte, Pet
+from .models import CondicaoPet, FaixaPesoPorte, IdadeIdosoPorPorte, Pet
 
 
 class FaixaPesoPorteNaoEncontrada(Exception):
@@ -48,15 +48,35 @@ def _idade_em_anos(data_nascimento, hoje):
     return anos
 
 
-def pet_e_idoso(pet):
+def pet_e_idoso(pet, data=None):
     """Deriva de (porte, data_nascimento) NA LEITURA — nunca armazenado. O pet
     faz aniversário sem ninguém tocar no banco; armazenar viraria errado em
-    silêncio no dia seguinte ao aniversário (§4.23)."""
+    silêncio no dia seguinte ao aniversário (§4.23).
+
+    `data` é a data contra a qual a idade é medida — `hoje_parede()` por
+    padrão, mas a composição do carrinho (§3.4.3) passa a DATA DO
+    ATENDIMENTO (R4): um pet pode completar a idade de IDOSO entre hoje e o
+    dia agendado, e é essa data que decide, não hoje."""
     regra = IdadeIdosoPorPorte.objects.filter(especie=pet.especie, porte=pet.porte, vigencia_fim__isnull=True).first()
     if regra is None:
         raise RegraIdadeIdosoNaoEncontrada(f"Nenhuma regra de IDOSO vigente para {pet.especie} · {pet.porte}.")
-    idade = _idade_em_anos(pet.data_nascimento, hoje_parede())
+    idade = _idade_em_anos(pet.data_nascimento, data or hoje_parede())
     return idade >= regra.idade_anos
+
+
+def condicoes_do_pet(pet, data):
+    """§3.3.1 — os slugs de `CondicaoPet` que se aplicam a este pet nesta
+    `data`: as duas flags do perfil, mais `IDOSO`, derivado na mesma data
+    (R4). Não sabe nada de fornecedor — quem decide se ele ATENDE é
+    `catalogo.services.compor_atendimento` (§4.9)."""
+    slugs = []
+    if pet.agressivo:
+        slugs.append(CondicaoPet.Slug.AGRESSIVO)
+    if pet_e_idoso(pet, data):
+        slugs.append(CondicaoPet.Slug.IDOSO)
+    if pet.necessidades_especiais:
+        slugs.append(CondicaoPet.Slug.NECESSIDADES_ESPECIAIS)
+    return slugs
 
 
 def criar_pet(cliente, nome, especie, raca, peso_kg, data_nascimento, pelagem=None, **campos_opcionais):
