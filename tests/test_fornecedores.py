@@ -1,6 +1,19 @@
-import pytest
+import datetime
 
-from fornecedores.models import AtendimentoRegiao, Fornecedor, Profissional, Van, Veiculo
+import pytest
+from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.test import RequestFactory
+
+from fornecedores.admin import (
+    AtendimentoRegiaoInline,
+    FornecedorAdmin,
+    FornecedorInline,
+    ProfissionalInline,
+    VanInline,
+    VeiculoInline,
+)
+from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissional, Van, Veiculo
 from fornecedores.services import (
     TipoFornecedorInvalido,
     criar_atendimento_regiao,
@@ -8,6 +21,7 @@ from fornecedores.services import (
     criar_veiculo,
     derivar_regiao_do_endereco,
 )
+from tests.apoio_agenda import criar_agendamento
 
 # ─── Isolamento (§16.1) — para CADA model com dono, a empresa A não lê a B ───
 
@@ -173,3 +187,136 @@ def test_derivar_regiao_do_endereco_none_fora_do_piloto(duas_empresas):
 
     assert regiao is None
     assert fornecedor.endereco_regiao is None
+
+
+# ─── Admin: o que se desativa não se apaga, e o que se apaga é apagado de verdade ───
+
+
+@pytest.fixture
+def request_de_superuser(db):
+    """`get_formset` decide `can_delete` cruzando a opção do inline com a
+    permissão de quem pede — com superuser, o que sobra é só a opção."""
+    Usuario = get_user_model()
+    request = RequestFactory().get("/admin/")
+    request.user = Usuario.objects.create_superuser(username="root")  # sem senha: ninguém loga aqui
+    return request
+
+
+@pytest.mark.django_db
+def test_formset_do_admin_nao_oferece_apagar_van_nem_fornecedor(request_de_superuser):
+    """Van e Fornecedor se desativam (§3.9.3, §13.8) — `Agendamento.van_id` e
+    `Reserva.fornecedor` são PROTECT, é histórico. O controle (Veiculo) prova
+    que o "não" vem da opção do inline, não de falta de permissão."""
+    assert VanInline(Fornecedor, admin.site).get_formset(request_de_superuser).can_delete is False
+    assert FornecedorInline(Empresa, admin.site).get_formset(request_de_superuser).can_delete is False
+
+    assert VeiculoInline(Fornecedor, admin.site).get_formset(request_de_superuser).can_delete is True
+
+
+@pytest.mark.django_db
+def test_save_formset_do_fornecedor_apaga_o_que_foi_marcado_para_apagar(duas_empresas, request_de_superuser):
+    """`formset.save(commit=False)` deixa a exclusão por conta de quem chama —
+    sem tratar `deleted_objects`, marcar "apagar" não apagava nada, em silêncio."""
+    d = duas_empresas
+    fornecedor = d.fornecedor_a_movel
+    inline = AtendimentoRegiaoInline(Fornecedor, admin.site)
+    FormSet = inline.get_formset(request_de_superuser, fornecedor)
+    prefixo = FormSet.get_default_prefix()
+    formset = FormSet(
+        {
+            f"{prefixo}-TOTAL_FORMS": "1",
+            f"{prefixo}-INITIAL_FORMS": "1",
+            f"{prefixo}-MIN_NUM_FORMS": "0",
+            f"{prefixo}-MAX_NUM_FORMS": "1000",
+            f"{prefixo}-0-id": str(d.atendimento_a.pk),
+            f"{prefixo}-0-fornecedor": str(fornecedor.pk),
+            f"{prefixo}-0-regiao": str(d.regiao.pk),
+            f"{prefixo}-0-tipo": AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
+            f"{prefixo}-0-DELETE": "on",
+        },
+        instance=fornecedor,
+    )
+    assert formset.is_valid(), formset.errors
+
+    FornecedorAdmin(Fornecedor, admin.site).save_formset(request_de_superuser, None, formset, change=True)
+
+    assert not AtendimentoRegiao.objects.filter(pk=d.atendimento_a.pk).exists()
+
+
+# ─── Apagar profissional — PROTECT vira mensagem, não 500 (§10.6, §16.4) ───
+
+
+def formset_de_profissionais(fornecedor, profissionais, apagando, request):
+    """O formset do inline, com TODOS os profissionais do fornecedor e um deles
+    marcado para apagar — é assim que o POST da tela chega."""
+    inline = ProfissionalInline(Fornecedor, admin.site)
+    FormSet = inline.get_formset(request, fornecedor)
+    prefixo = FormSet.get_default_prefix()
+    dados = {
+        f"{prefixo}-TOTAL_FORMS": str(len(profissionais)),
+        f"{prefixo}-INITIAL_FORMS": str(len(profissionais)),
+        f"{prefixo}-MIN_NUM_FORMS": "0",
+        f"{prefixo}-MAX_NUM_FORMS": "1000",
+    }
+    for i, p in enumerate(profissionais):
+        dados |= {
+            f"{prefixo}-{i}-id": str(p.pk),
+            f"{prefixo}-{i}-fornecedor": str(fornecedor.pk),
+            f"{prefixo}-{i}-nome": p.nome,
+            f"{prefixo}-{i}-funcao": p.funcao,
+            f"{prefixo}-{i}-ativo": "on" if p.ativo else "",
+        }
+        if p.pk == apagando.pk:
+            dados[f"{prefixo}-{i}-DELETE"] = "on"
+    return FormSet(dados, instance=fornecedor)
+
+
+@pytest.mark.django_db
+def test_apagar_profissional_com_agendamento_e_recusado_na_validacao(agenda, request_de_superuser):
+    """`Agendamento.profissional` é PROTECT — registro histórico de quem
+    executou (§3.2, §16.4). O laço de `deleted_objects` do `save_formset` NÃO
+    derruba o Admin aqui: o próprio Django barra antes, na validação —
+    `InlineModelAdmin.get_formset` embrulha o form num `DeleteProtectedModelForm`
+    cujo `hand_clean_DELETE` levanta `ValidationError` nomeando os objetos
+    protegidos (`django/contrib/admin/options.py:2515`). O formset volta
+    inválido, e o Admin nunca chama `save_formset` com formset inválido.
+
+    O teste existe para PRENDER essa garantia, que é de terceiro e não nossa:
+    o dia em que este inline ganhar um `formset=` próprio, ou o Django mudar
+    esse embrulho, é o dia em que ela cai em silêncio — e aí sim vira o 500
+    contra §10.6."""
+    criar_agendamento(
+        agenda,
+        datetime.datetime(2026, 9, 21, 15, tzinfo=datetime.UTC),
+        datetime.datetime(2026, 9, 21, 16, tzinfo=datetime.UTC),
+        profissional=agenda.profissional_a,
+    )
+    formset = formset_de_profissionais(
+        agenda.fornecedor_a_fixo,
+        [agenda.profissional_a, agenda.profissional_a2],
+        apagando=agenda.profissional_a,
+        request=request_de_superuser,
+    )
+
+    assert not formset.is_valid()
+    erro = str(formset.non_form_errors())
+    assert "Amanda" in erro  # quem não pode sair
+    assert "agendamento" in erro  # e por quê
+    assert Profissional.objects.filter(pk=agenda.profissional_a.pk).exists()
+
+
+@pytest.mark.django_db
+def test_apagar_profissional_sem_agendamento_apaga(agenda, request_de_superuser):
+    """O controle: quem nunca atendeu se apaga normalmente — erro de cadastro
+    tem conserto. Sem isto, `can_delete=False` passaria no teste de cima."""
+    formset = formset_de_profissionais(
+        agenda.fornecedor_a_fixo,
+        [agenda.profissional_a, agenda.profissional_a2],
+        apagando=agenda.profissional_a2,
+        request=request_de_superuser,
+    )
+    assert formset.is_valid(), formset.errors
+
+    FornecedorAdmin(Fornecedor, admin.site).save_formset(request_de_superuser, None, formset, change=True)
+
+    assert not Profissional.objects.filter(pk=agenda.profissional_a2.pk).exists()

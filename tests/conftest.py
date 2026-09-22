@@ -1,11 +1,24 @@
+import datetime
 from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
 
-from contas.models import Membro
+from agendamentos.models import ParadaMovel, Reserva
+from contas.models import Membro, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissional, Van, Veiculo
+from pets.models import Raca
+from pets.services import criar_pet
 from regioes.models import Regiao
+
+
+@pytest.fixture(autouse=True)
+def _hasher_rapido(settings):
+    """Só em teste: `duas_empresas` cria três usuários com senha, e o PBKDF2 de
+    produção custava ~2 s de setup por teste — 352 testes em ~10 min, também
+    no hook de pre-commit. O que se testa aqui é permissão e isolamento
+    (§16.1), nunca a força do hash; produção continua com o padrão do Django."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
 @pytest.fixture
@@ -25,6 +38,9 @@ def duas_empresas(db):
             endereco_cep="09000000",
             endereco_logradouro="Rua Teste",
             endereco_numero="1",
+            # Obrigatória no MOVEL (3.5.5.9): é o que dá o teto de vagas. 60 min
+            # = duas grades, para a adjacência '[)' ser testável em hora cheia.
+            duracao_vaga_minutos=60 if tipo == Fornecedor.Tipo.MOVEL else None,
         )
 
     empresa_a = Empresa.objects.create(razao_social="Empresa A", cnpj="11111111000111")
@@ -91,4 +107,47 @@ def duas_empresas(db):
         membro_dono_a=membro_dono_a,
         membro_operador_a_fixo=membro_operador_a_fixo,
         membro_dono_b=membro_dono_b,
+    )
+
+
+@pytest.fixture
+def agenda(duas_empresas):
+    """Em cima de `duas_empresas`: um tutor com um pet, um segundo profissional
+    ATENDE no fixo da empresa A (multi-pet paralelo e remanejo), uma reserva
+    em cada fornecedor que os testes usam, e uma parada no móvel da A — desde
+    a E2.3 agendamento com van exige parada (CHECK `agendamento_van_com_parada`).
+    21/09 11h local = 14h UTC, o `as_(14)` da E2.1. Nasceu em
+    `test_agendamentos.py` (E2.1); é compartilhada pelos testes da agenda desde
+    a E2.2."""
+    d = duas_empresas
+    Usuario = get_user_model()
+    cliente = PerfilCliente.objects.create(
+        user=Usuario.objects.create_user(username="tutor"), telefone="11999999999"
+    )
+    pet = criar_pet(
+        cliente=cliente,
+        nome="Thor",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2022, 1, 1),
+    )
+    profissional_a2 = Profissional.objects.create(
+        fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE
+    )
+    return SimpleNamespace(
+        **vars(d),
+        cliente=cliente,
+        pet=pet,
+        profissional_a2=profissional_a2,
+        parada_a=ParadaMovel.objects.create(
+            fornecedor=d.fornecedor_a_movel,
+            regiao=d.regiao,
+            data=datetime.date(2026, 9, 21),
+            horario_inicio=datetime.time(11),
+            vagas=1,
+        ),
+        reserva_a_fixo=Reserva.objects.create(fornecedor=d.fornecedor_a_fixo, cliente=cliente),
+        reserva_a_movel=Reserva.objects.create(fornecedor=d.fornecedor_a_movel, cliente=cliente),
+        reserva_b_fixo=Reserva.objects.create(fornecedor=d.fornecedor_b_fixo, cliente=cliente),
     )

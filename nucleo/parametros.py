@@ -1,0 +1,42 @@
+"""Parâmetros de regra de negócio — §4.12, §10.9 (E2.4).
+
+Registro ÚNICO dos valores que o CLAUDE.md chama de "ponto de partida do MVP,
+não constante", cada um com a seção do documento que o fecha. Quem usa lê por
+`parametro("NOME")` — nunca importa o valor — para que trocar a fonte por uma
+tabela editável no Admin (G11) não mexa em quem chama.
+
+Sem override por settings/env (17/09/2026, §10.9): o mesmo valor em teste, dev
+e produção; mudar é um commit revisável. Constante de ESTRUTURA (o passo de
+30 min da grade, `PASSO_DA_GRADE`) não é parâmetro e não mora aqui.
+"""
+
+import dataclasses
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Parametro:
+    valor: int
+    secao: str  # onde o documento fecha o valor
+    descricao: str
+
+
+REGISTRO = {
+    "ANTECEDENCIA_MINIMA_MINUTOS": Parametro(
+        30, "architecture.md §3.5.7", "Antecedência mínima sem taxi dog, contra agora()"
+    ),
+    "ANTECEDENCIA_MAXIMA_DIAS": Parametro(
+        30, "architecture.md §3.5.7 · §10.9 D", "'1 mês' à frente — o horizonte de agendamento"
+    ),
+}
+
+
+class ParametroDesconhecido(LookupError):
+    """Nome fora do registro é bug de quem chama — falha barulhenta (§4.23),
+    nunca um default silencioso."""
+
+
+def parametro(nome):
+    try:
+        return REGISTRO[nome].valor
+    except KeyError:
+        raise ParametroDesconhecido(f"'{nome}' não está registrado em nucleo/parametros.py.") from None

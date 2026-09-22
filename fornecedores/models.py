@@ -1,9 +1,19 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F, Q, Value
+from django.db.models.functions import Mod
+from django.db.models.lookups import Exact
 
 from nucleo.managers import QuerySetComFornecedorComoDono, QuerySetDoFornecedor
 from nucleo.models import ModeloBase
 from regioes.model_fields import CampoCep
+
+# §3.5.1 — passo da grade, em minutos. Estrutura, não parâmetro de negócio
+# (§4.12): é o mesmo 30 de SEGUNDOS_DA_GRADE em agendamentos.models.
+# Constante própria para não inverter a dependência (agendamentos importa
+# fornecedores, nunca o contrário).
+MINUTOS_DA_GRADE = 30
 
 
 class Empresa(ModeloBase):
@@ -65,10 +75,34 @@ class Fornecedor(ModeloBase):
     teto_tempo_fora_minutos = models.PositiveIntegerField(null=True, blank=True)
     # Duração do agendamento (§3.4.3) — os dois tipos.
     buffer_minutos = models.PositiveIntegerField(default=0)
-    # Teto de vagas simultâneas (§3.5.5.6) — só relevante para MOVEL.
+    # Teto de vagas simultâneas (§3.5.5.6) — só relevante para MOVEL. Anulável
+    # no banco; obrigatório para MOVEL no clean() (3.5.5.9). Múltiplo de 30
+    # porque o teto trata cada parada como [início, início + duração) na
+    # grade (§3.5.1).
     duracao_vaga_minutos = models.PositiveIntegerField(null=True, blank=True)
 
     objects = QuerySetDoFornecedor.as_manager()
+
+    class Meta:
+        verbose_name_plural = "fornecedores"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(duracao_vaga_minutos__isnull=True)
+                | (
+                    Q(duracao_vaga_minutos__gt=0)
+                    & Q(Exact(Mod(F("duracao_vaga_minutos"), Value(MINUTOS_DA_GRADE)), Value(0)))
+                ),
+                name="fornecedor_duracao_vaga_na_grade",
+                violation_error_message="A duração da vaga é em blocos de 30 minutos (§3.5.1).",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.tipo == self.Tipo.MOVEL and self.duracao_vaga_minutos is None:
+            raise ValidationError(
+                {"duracao_vaga_minutos": "Fornecedor móvel precisa da duração da vaga — é o teto das vagas (§3.5.5.6)."}
+            )
 
     def save(self, *args, **kwargs):
         eh_novo = self._state.adding
