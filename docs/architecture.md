@@ -1354,6 +1354,11 @@ background.
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
 | G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→EUA (G29) | Antes do piloto aberto |
+| G39 | **Alinhar o padrão de validação entre tabelas** — a E2.2 ficou com função no serviço chamada pelo `ModelForm`; a E2.3/E2.4 com `Model.clean()` + `full_clean()`. Duas formas certas, mas só uma deve virar o padrão | `/ultrareview` da E2 |
+| G40 | ⚠️ **`_post_clean` é API privada do Django** — os forms do Admin de `ParadaMovel` e `Van` dependem dela para rodar o serviço com o lock. O teste de Admin é o alarme | A cada atualização de versão do Django |
+| G41 | **Varrer o que sobrou de hardcoded** contra `nucleo/parametros.py` (G11), e limpar as senhas fixas de teste anteriores ao hook em `tests/conftest.py` | `/ultrareview` da E2 |
+| G42 | ⚠️ **Congelar relógio em teste patchando módulo por nome** (`tests/test_reserva.py:77-83`) — hoje inofensivo porque aquele fluxo não chama `hoje_parede()`, mas a armadilha já mordeu uma vez: o patch passa a valer para um módulo e não para o outro | Primeira sessão da E3 que tocar esses testes |
+| G43 | **Multi-pet espalhado pelo dia** — `multiplos-pets.md` §3.3 pede "consecutivos ou simultâneos, nunca espalhados", e a validação só confere o mesmo dia local: 9h e 20h na mesma reserva passam. **Decisão de produto**, não defeito | E3, com a tela de carrinho à vista |
  
 ---
  
