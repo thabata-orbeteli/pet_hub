@@ -5,15 +5,50 @@ from agendamentos.services.parada_movel import (
     TetoDeVansEstourado,
     VanComAgendamento,
     conferir_desativacao_van,
+    conferir_duracao_vaga,
     desativar_van,
+    salvar_duracao_vaga,
 )
 
 from .models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van, Veiculo
 from .services import derivar_regiao_do_endereco, validar_atendimento_regiao, validar_van, validar_veiculo
 
 
+class FornecedorForm(forms.ModelForm):
+    """`duracao_vaga_minutos` é um lado do teto Σ vagas ≤ vans (§3.5.5.6):
+    alargá-la alarga toda parada ativa de uma vez, e o estouro não apareceria
+    em lugar nenhum — nem parada nem van mudaram. O form confere pelo MESMO
+    caminho do serviço, com o mesmo lock, para devolver a mensagem no campo em
+    vez de 500. Mesmo desenho de `VanForm`: `_post_clean`, porque só aí a
+    instância está montada com o valor novo, e o FOR UPDATE do Fornecedor vale
+    daqui até o commit do `save_model`/`save_formset`."""
+
+    class Meta:
+        model = Fornecedor
+        fields = "__all__"
+
+    @property
+    def mexeu_na_duracao(self):
+        # Fornecedor novo não tem parada aberta ainda, e não há linha para travar.
+        return (
+            self.instance.pk is not None
+            and self.instance.tipo == Fornecedor.Tipo.MOVEL
+            and "duracao_vaga_minutos" in self.changed_data
+        )
+
+    def _post_clean(self):
+        super()._post_clean()
+        if self.errors or not self.mexeu_na_duracao:
+            return
+        try:
+            conferir_duracao_vaga(self.instance)
+        except TetoDeVansEstourado as erro:
+            self.add_error("duracao_vaga_minutos", str(erro))
+
+
 class FornecedorInline(admin.TabularInline):
     model = Fornecedor
+    form = FornecedorForm
     extra = 0
     # Fornecedor se desativa, não se apaga (§13.8): Reserva e Agendamento
     # apontam para ele com PROTECT — é histórico.
@@ -32,9 +67,15 @@ class EmpresaAdmin(admin.ModelAdmin):
 
     def save_formset(self, request, form, formset, change):
         instancias = formset.save(commit=False)
+        # Alargar a duração da vaga passa pelo serviço (3.5.5.6), com o lock do
+        # teto — o mesmo motivo de `desativar_van` em `FornecedorAdmin`.
+        alargando = {f.instance.pk for f in formset.forms if isinstance(f, FornecedorForm) and f.mexeu_na_duracao}
         for instancia in instancias:
             if isinstance(instancia, Fornecedor):
                 derivar_regiao_do_endereco(instancia)
+                if instancia.pk in alargando:
+                    salvar_duracao_vaga(instancia)
+                    continue
             instancia.save()
         formset.save_m2m()
 
@@ -100,6 +141,7 @@ class PoliticaCondicaoInline(admin.TabularInline):
 
 @admin.register(Fornecedor)
 class FornecedorAdmin(admin.ModelAdmin):
+    form = FornecedorForm
     list_display = ("nome", "empresa", "tipo", "ativo", "endereco_regiao")
     list_filter = ("tipo", "ativo")
     search_fields = ("nome",)
@@ -107,7 +149,11 @@ class FornecedorAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         derivar_regiao_do_endereco(obj)
-        super().save_model(request, obj, form, change)
+        # 3.5.5.6 — alargar a vaga mexe no teto: salva pelo serviço, com o lock.
+        if form.mexeu_na_duracao:
+            salvar_duracao_vaga(obj)
+        else:
+            super().save_model(request, obj, form, change)
 
     def save_formset(self, request, form, formset, change):
         instancias = formset.save(commit=False)

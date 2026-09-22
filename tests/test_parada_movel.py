@@ -38,13 +38,15 @@ from agendamentos.services.parada_movel import (
     ParadaComReserva,
     TetoDeVansEstourado,
     VanComAgendamento,
+    conferir_duracao_vaga,
     conferir_teto,
     declarar_parada,
     desativar_van,
     editar_parada,
+    salvar_duracao_vaga,
     vagas_livres_movel,
 )
-from fornecedores.admin import VanAdmin, VanForm
+from fornecedores.admin import FornecedorAdmin, VanAdmin, VanForm
 from fornecedores.models import AtendimentoRegiao, Fornecedor, Van
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import fuso_parede
@@ -63,8 +65,15 @@ def local_(hora, minuto=0, dia=DIA):
 
 @pytest.fixture
 def relogio(monkeypatch):
-    """Congela o `agora` do serviço (§4.3 — um ponto só, patch de um lugar só)."""
-    monkeypatch.setattr("agendamentos.services.parada_movel.agora", lambda: AGORA)
+    """Congela o relógio (§4.3 — um ponto só, patch de um lugar só).
+
+    É `timezone.now` e não `parada_movel.agora` de propósito: o serviço lê o
+    relógio por dois caminhos — `agora()`, que ele importou, e `hoje_parede()`,
+    que resolve `agora` dentro de `nucleo.tempo`. Patchar a ligação do módulo
+    congelaria só o primeiro, e o filtro de data de `_pico_de_vagas` ficaria no
+    relógio de verdade — verde ou vermelho conforme o dia em que a suíte roda.
+    """
+    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: AGORA)
     return AGORA
 
 
@@ -704,6 +713,104 @@ def test_form_do_fornecedor_rejeita_duracao_fora_da_grade(movel):
 
     assert not form.is_valid()
     assert "blocos de 30 minutos" in str(form.errors)
+
+
+# ─── g1 — a duração da vaga é um LADO do teto (§3.5.5.6) ───
+
+
+def dados_para_editar(fornecedor, **mudancas):
+    """O payload de edição de um fornecedor que já existe, a partir dele mesmo —
+    só o que muda vem por `mudancas`."""
+    dados = {
+        "empresa": fornecedor.empresa_id,
+        "nome": fornecedor.nome,
+        "tipo": fornecedor.tipo,
+        "ativo": "on" if fornecedor.ativo else "",
+        "endereco_cep": fornecedor.endereco_cep or "",
+        "endereco_logradouro": fornecedor.endereco_logradouro or "",
+        "endereco_numero": fornecedor.endereco_numero or "",
+        "buffer_minutos": fornecedor.buffer_minutos,
+        "duracao_vaga_minutos": fornecedor.duracao_vaga_minutos or "",
+    }
+    return dados | mudancas
+
+
+# `get_form` monta os widgets de relação e pergunta a permissão ao request —
+# daí o usuário falso que responde "pode" a tudo. O que está sob teste é a
+# regra do form, não a permissão.
+REQUEST_FALSO = SimpleNamespace(user=SimpleNamespace(has_perm=lambda *a, **k: True))
+
+
+def form_do_admin_do_fornecedor(fornecedor, **mudancas):
+    """Pelo `get_form` do ModelAdmin, e não por um `modelform_factory` local: é
+    o form que o Admin de verdade monta, e é ele que a tela usa."""
+    Form = FornecedorAdmin(Fornecedor, admin.site).get_form(REQUEST_FALSO, obj=fornecedor, change=True)
+    return Form(data=dados_para_editar(fornecedor, **mudancas), instance=fornecedor)
+
+
+@pytest.mark.django_db
+def test_alargar_a_duracao_da_vaga_acima_do_teto_e_recusado(movel):
+    """15h e 16h com 3 vagas cada passam a 60 min — '[)' não sobrepõe. A 120 min
+    viram 15h–17h e 16h–18h: Σ = 6 às 16h, e ele tem 3 vans.
+
+    Ninguém editou parada nem van; o que mudou foi a LARGURA da janela, que é
+    um lado da desigualdade tanto quanto as outras duas."""
+    declarar(movel, 15, 3)
+    declarar(movel, 16, 3)
+
+    form = form_do_admin_do_fornecedor(movel.fornecedor, duracao_vaga_minutos=120)
+
+    assert not form.is_valid()
+    assert list(form.errors) == ["duracao_vaga_minutos"]
+    assert form.errors["duracao_vaga_minutos"][0] == "Você tem 3 vans, e está abrindo 6 horários às 16h."
+
+
+@pytest.mark.django_db
+def test_alargar_a_duracao_da_vaga_dentro_do_teto_passa(movel):
+    """O controle: a regra não rejeita o alargamento que cabe. Só as 15h
+    abertas, então 120 min não sobrepõem nada."""
+    declarar(movel, 15, 3)
+
+    form = form_do_admin_do_fornecedor(movel.fornecedor, duracao_vaga_minutos=120)
+
+    assert form.is_valid(), form.errors
+
+
+@pytest.mark.django_db
+def test_conferir_duracao_vaga_pelo_servico(movel):
+    """A outra porta da mesma regra, e ela não grava nada ao recusar."""
+    declarar(movel, 15, 3)
+    declarar(movel, 16, 3)
+    movel.fornecedor.duracao_vaga_minutos = 120
+
+    with pytest.raises(TetoDeVansEstourado) as excinfo:
+        conferir_duracao_vaga(movel.fornecedor)
+
+    assert (excinfo.value.vans, excinfo.value.horarios) == (3, 6)
+    assert excinfo.value.instante == local_(16)
+    movel.fornecedor.refresh_from_db()
+    assert movel.fornecedor.duracao_vaga_minutos == 60
+
+
+@pytest.mark.django_db
+def test_encurtar_a_duracao_da_vaga_sempre_passa(movel):
+    """O outro controle: encurtar só separa o que estava junto — nunca estoura.
+    Prova que a conferência olha o valor NOVO, e não simplesmente "mexeu"."""
+    declarar(movel, 15, 3)
+    declarar(movel, 16, 3)
+    movel.fornecedor.duracao_vaga_minutos = 30
+
+    assert salvar_duracao_vaga(movel.fornecedor).duracao_vaga_minutos == 30
+
+
+@pytest.mark.django_db
+def test_duracao_da_vaga_do_fixo_nao_confere_teto(movel):
+    """Fornecedor FIXO não tem parada nem van — `_duracao` levantaria
+    `TipoFornecedorInvalido` se a conferência não saísse antes."""
+    fixo = movel.fornecedor_a_fixo
+    fixo.duracao_vaga_minutos = 120
+
+    assert conferir_duracao_vaga(fixo) is fixo
 
 
 # ─── g — o Admin da parada e da van passam pelo serviço ───

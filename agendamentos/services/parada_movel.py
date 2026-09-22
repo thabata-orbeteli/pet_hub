@@ -30,7 +30,7 @@ from django.db.models import Count, Q
 from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel
 from fornecedores.models import Fornecedor, Van
 from fornecedores.services import TipoFornecedorInvalido
-from nucleo.tempo import agora, fuso_parede, hora_parede
+from nucleo.tempo import agora, fuso_parede, hoje_parede, hora_parede
 
 # O que `editar_parada` aceita mudar. `fornecedor` nunca — a parada é dele.
 CAMPOS_EDITAVEIS = ("vagas", "horario_inicio", "data", "regiao", "ativa")
@@ -93,10 +93,6 @@ def _plural(n, singular, plural):
     return f"{n} {singular if n == 1 else plural}"
 
 
-def _hoje_local():
-    return agora().astimezone(fuso_parede()).date()
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
 class _Bloco:
     """Uma parada como o teto a enxerga: `[inicio, fim)` em UTC e as vagas."""
@@ -136,7 +132,7 @@ def _pico_de_vagas(fornecedor, candidata=None):
         blocos.append(_Bloco(inicio, fim, candidata.vagas))
         instantes = {inicio} | {b.inicio for b in blocos if inicio <= b.inicio < fim}
     else:
-        paradas = list(ativas.filter(data__gte=_hoje_local() - datetime.timedelta(days=1)))
+        paradas = list(ativas.filter(data__gte=hoje_parede() - datetime.timedelta(days=1)))
         if not paradas:
             return None
         minutos = _duracao(fornecedor)
@@ -152,17 +148,9 @@ def _pico_de_vagas(fornecedor, candidata=None):
 # ─── O teto (3.5.5.6) ───
 
 
-def conferir_teto(fornecedor, candidata):
-    """Σ vagas ≤ vans ativas em todo instante que a candidata cobre.
-
-    ⚠️ Pressupõe o Fornecedor TRAVADO por quem chama (D3). Sem o lock, duas
-    conferências simultâneas passam e o teto estoura em silêncio — é o que
-    `tests/test_parada_movel.py` demonstra. Por isso `declarar_parada`,
-    `editar_parada` e o form do Admin passam por `conferir_parada`, nunca
-    por aqui direto.
-    """
-    vans = fornecedor.vans.filter(ativa=True).count()
-    pico = _pico_de_vagas(fornecedor, candidata)
+def _conferir_pico(vans, pico):
+    """A desigualdade e a mensagem, uma vez só — quem chama já escolheu QUAL
+    pico está conferindo (o da candidata, ou o do fornecedor inteiro)."""
     if pico is None:
         return
     instante, soma = pico
@@ -176,6 +164,49 @@ def conferir_teto(fornecedor, candidata):
     else:
         mensagem = f"Você tem {_plural(vans, 'van', 'vans')}, e está abrindo {soma} horários às {hora_parede(instante)}."
     raise TetoDeVansEstourado(vans, soma, instante, mensagem)
+
+
+def conferir_teto(fornecedor, candidata):
+    """Σ vagas ≤ vans ativas em todo instante que a candidata cobre.
+
+    ⚠️ Pressupõe o Fornecedor TRAVADO por quem chama (D3). Sem o lock, duas
+    conferências simultâneas passam e o teto estoura em silêncio — é o que
+    `tests/test_parada_movel.py` demonstra. Por isso `declarar_parada`,
+    `editar_parada` e o form do Admin passam por `conferir_parada`, nunca
+    por aqui direto.
+    """
+    _conferir_pico(fornecedor.vans.filter(ativa=True).count(), _pico_de_vagas(fornecedor, candidata))
+
+
+@transaction.atomic
+def conferir_duracao_vaga(fornecedor):
+    """3.5.5.6 — a duração da vaga é a LARGURA de toda parada ativa, lida ao
+    vivo por `_duracao` e nunca congelada na parada. Alargá-la cria sobreposição
+    entre paradas que antes só se encostavam, e Σ vagas sobe em instantes que
+    ninguém tocou: é um lado da desigualdade tanto quanto abrir vaga ou
+    desativar van, e entra na mesma disciplina (D3).
+
+    Sem candidata, como `conferir_desativacao_van`: a mudança vale para o teto
+    inteiro, não para uma parada. Confere contra a duração da INSTÂNCIA
+    recebida — é o valor novo que se quer validar —, com a linha travada para
+    serializar com quem mexe nos outros dois lados.
+
+    No fornecedor FIXO não há o que conferir: ele não tem parada nem van.
+    """
+    travado = _travar(fornecedor.pk)
+    if travado.tipo != Fornecedor.Tipo.MOVEL:
+        return fornecedor
+    _conferir_pico(travado.vans.filter(ativa=True).count(), _pico_de_vagas(fornecedor))
+    return fornecedor
+
+
+@transaction.atomic
+def salvar_duracao_vaga(fornecedor):
+    """Conferir + salvar, com o lock valendo entre os dois — o par de
+    `desativar_van`. O Admin salva por aqui, nunca por `save()` direto."""
+    conferir_duracao_vaga(fornecedor)
+    fornecedor.save()
+    return fornecedor
 
 
 def _conferir_reservas(parada, atual):

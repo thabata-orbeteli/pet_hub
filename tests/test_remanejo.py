@@ -19,6 +19,7 @@ from django.urls import reverse
 
 from agendamentos.admin import AgendamentoAdmin, CAMPOS_DO_AGENDAMENTO
 from agendamentos.models import Agendamento, AgendamentoEvento, AtorTipo, Origem, StatusAgendamento, TipoEvento
+from agendamentos.services.eventos import transicionar
 from agendamentos.services.parada_movel import desativar_van
 from agendamentos.services.remanejo import RemanejoInvalido, conferir_remanejo, remanejar, remanejar_em_lote
 from agendamentos.services.reserva import MENSAGEM_HORARIO_OCUPADO, HorarioOcupado
@@ -419,3 +420,39 @@ def test_telas_do_admin_abrem(client, agenda, no_fixo, requisicao):
 
     mudanca = client.get(reverse("admin:agendamentos_agendamento_change", args=[no_fixo.pk]))
     assert mudanca.status_code == 200
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_conferir_remanejo_segura_o_agendamento_contra_transicao_concorrente(agenda, no_fixo):
+    """§10.9, §10.6 — o furo que a ultrareview da E2 apontou.
+
+    `_post_clean` do `AgendamentoForm` chama `conferir_remanejo` e o lock
+    obtido ali tem que valer até o commit do `save_model`. Se ele travar apenas
+    o RECURSO, a linha do `Agendamento` fica solta: uma transição concorrente
+    (cliente cancela, worker marca `NAO_COMPARECEU`, outro admin) comita no
+    intervalo, e `_remanejar_um` relê a linha fresca, vê o status fora de
+    `STATUS_ATIVOS` e levanta `RemanejoInvalido` DE DENTRO do `save_model` —
+    onde ninguém pega, e o Admin devolve 500 contra §10.6.
+
+    É o contraste com `ParadaMovelForm` e `VanForm`, seguros porque
+    `conferir_parada`/`conferir_desativacao_van` travam a MESMA linha que vai
+    ser salva, desde o `clean()`.
+
+    `corrida` já exige que t2 esteje parada num lock: se a conferência não
+    segurar o agendamento, `transicionar` passa reto e o teste falha ali.
+    """
+    de_t1, de_t2 = corrida(
+        lambda: conferir_remanejo(no_fixo, agenda.profissional_a2),
+        lambda: transicionar(
+            no_fixo,
+            StatusAgendamento.CANCELADO,
+            ator_user=None,
+            ator_tipo=AtorTipo.CLIENTE,
+            origem=Origem.CLIENTE,
+        ),
+    )
+
+    assert de_t1 == "profissional"  # a conferência passou, e segurou
+    assert isinstance(de_t2, Agendamento)  # o cancelamento entrou DEPOIS, na fila
+    no_fixo.refresh_from_db()
+    assert no_fixo.status == StatusAgendamento.CANCELADO

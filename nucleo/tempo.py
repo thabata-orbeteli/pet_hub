@@ -26,6 +26,15 @@ def fuso_parede():
     return timezone.get_default_timezone()
 
 
+def hoje_parede():
+    """A data de HOJE em hora de parede (§4.3). `agora()` é sempre UTC-aware,
+    então `.date()` direto devolve o dia de Greenwich — das 21h daqui em diante
+    já é amanhã lá, e a conta sai um dia à frente. Nasceu privado em
+    `agendamentos.services.parada_movel` (E2.3) e veio para cá quando `pets`
+    precisou do mesmo dia."""
+    return agora().astimezone(fuso_parede()).date()
+
+
 def instante_local(data, hora):
     """Hora de PAREDE numa data local → instante em UTC (§4.3). É o passo que a
     `RegraDisponibilidade` e a `ParadaMovel` dão no fim do cálculo — a hora

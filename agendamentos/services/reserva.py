@@ -281,6 +281,15 @@ def _agendar_movel(reserva, fornecedor, itens):
             raise ReservaInvalida("Esse horário não está mais aberto.")
         travada.fornecedor = fornecedor
         travadas[parada.pk] = travada
+    # 1b. §3.5.7, §4.23 — `_validar` conferiu antecedência e "uma ida só" contra
+    # a parada que o chamador trouxe, buscada antes da transação e sem lock. É a
+    # linha TRAVADA que vira `inicio`/`fim`, e ela pode ter sido movida no
+    # intervalo (`editar_parada` só recusa mover depois que há reserva). Sem
+    # reconferir, o agendamento nasce fora da regra e nada estoura.
+    inicios = [travadas[item.parada.pk].intervalo(minutos)[0] for item in itens]
+    if len({inicio.astimezone(fuso_parede()).date() for inicio in inicios}) > 1:
+        raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
+    _conferir_antecedencia(inicios)
     # 2. Conta +N de uma vez (D3b): multi-pet na mesma parada não entra pela metade.
     pets_por_parada = defaultdict(list)
     for item in itens:

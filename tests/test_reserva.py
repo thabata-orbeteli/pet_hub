@@ -683,3 +683,58 @@ def test_reserva_desfeita_nao_deixa_evento(fixo):
         criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
 
     assert AgendamentoEvento.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_parada_movida_entre_a_leitura_e_o_lock_reconfere_a_antecedencia(movel, monkeypatch):
+    """§3.5.7, §4.23 — o furo que a ultrareview da E2 apontou.
+
+    `_validar` confere a antecedência com `item.parada`, o objeto que o chamador
+    trouxe, buscado antes da transação e sem lock. `_agendar_movel` relê a
+    parada sob `FOR UPDATE` e insere com o horário DELA. Entre um e outro, um
+    admin pode mover a parada — `editar_parada` só recusa mover depois que há
+    reserva, e aqui ainda não há.
+
+    O resultado seria um agendamento a 10 minutos do relógio, com a antecedência
+    mínima de 30 nunca conferida contra o horário real. Nada estoura: é falha
+    silenciosa, e por isso a reconferência sob lock.
+    """
+    p = declarar(movel, 15, 1)  # 21/09 15h — passa folgado na validação
+    travar = servico._travar_parada
+
+    def move_e_trava(parada):
+        # O que a edição concorrente faria: puxa a parada para trás do relógio.
+        # Na grade de 30 min (CHECK `parada_movel_na_grade`) — o que se testa é
+        # a antecedência, não a grade.
+        ParadaMovel.objects.filter(pk=parada.pk).update(
+            data=HOJE - datetime.timedelta(days=1), horario_inicio=datetime.time(9)
+        )
+        return travar(parada)
+
+    monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)])
+
+    assert "30 minutos de antecedência" in str(excinfo.value)
+    assert not p.agendamentos.exists()  # §10.5 — ou tudo, ou nada
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_horario_valido_entre_a_leitura_e_o_lock_passa(movel, monkeypatch):
+    """O controle: a reconferência olha o horário NOVO, não "mexeu". Movida para
+    12h do mesmo dia — ainda com antecedência de sobra —, a reserva entra, e
+    entra no horário para onde a parada foi."""
+    p = declarar(movel, 15, 1)
+    travar = servico._travar_parada
+
+    def move_e_trava(parada):
+        ParadaMovel.objects.filter(pk=parada.pk).update(horario_inicio=datetime.time(12))
+        return travar(parada)
+
+    monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
+
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)])
+
+    [agendamento] = reserva.agendamentos.all()
+    assert agendamento.inicio == local_(12)

@@ -1,6 +1,6 @@
 from django.db import models
 
-from nucleo.tempo import agora
+from nucleo.tempo import hoje_parede
 
 from .models import FaixaPesoPorte, IdadeIdosoPorPorte, Pet
 
@@ -55,7 +55,7 @@ def pet_e_idoso(pet):
     regra = IdadeIdosoPorPorte.objects.filter(especie=pet.especie, porte=pet.porte, vigencia_fim__isnull=True).first()
     if regra is None:
         raise RegraIdadeIdosoNaoEncontrada(f"Nenhuma regra de IDOSO vigente para {pet.especie} · {pet.porte}.")
-    idade = _idade_em_anos(pet.data_nascimento, agora().date())
+    idade = _idade_em_anos(pet.data_nascimento, hoje_parede())
     return idade >= regra.idade_anos
 
 

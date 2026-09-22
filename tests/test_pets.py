@@ -1,5 +1,4 @@
 import datetime
-from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -136,6 +135,13 @@ def test_derivar_porte_sem_faixa_vigente_levanta():
 # ─── pet_e_idoso — deriva na leitura, sem save ───
 
 
+def _meio_dia_em_sao_paulo(data):
+    """O instante UTC do meio-dia local nessa data. Longe da virada, onde a data
+    local e a UTC coincidem: estes testes falam de aniversário, não de fuso —
+    quem fala de fuso é `test_pet_e_idoso_usa_o_dia_local_e_nao_o_de_utc`."""
+    return datetime.datetime.combine(data, datetime.time(15, 0), tzinfo=datetime.UTC)
+
+
 @pytest.mark.django_db
 def test_pet_e_idoso_vira_true_ao_cruzar_aniversario_sem_save(cliente, raca_labrador, monkeypatch):
     # Labrador de 30kg -> GRANDE -> idoso aos 8 anos.
@@ -150,12 +156,10 @@ def test_pet_e_idoso_vira_true_ao_cruzar_aniversario_sem_save(cliente, raca_labr
     )
     assert pet.porte == "GRANDE"
 
-    antes_do_aniversario = SimpleNamespace(date=lambda: datetime.date(2026, 6, 14))
-    monkeypatch.setattr("pets.services.agora", lambda: antes_do_aniversario)
+    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: _meio_dia_em_sao_paulo(datetime.date(2026, 6, 14)))
     assert pet_e_idoso(pet) is False
 
-    depois_do_aniversario = SimpleNamespace(date=lambda: datetime.date(2026, 6, 15))
-    monkeypatch.setattr("pets.services.agora", lambda: depois_do_aniversario)
+    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: _meio_dia_em_sao_paulo(datetime.date(2026, 6, 15)))
     assert pet_e_idoso(pet) is True
 
 
@@ -172,11 +176,41 @@ def test_pet_e_idoso_respeita_o_porte(cliente, raca_labrador, monkeypatch):
     assert grande.porte == "GRANDE"
     assert medio.porte == "MEDIO"
 
-    agora_fixo = SimpleNamespace(date=lambda: datetime.date(2026, 6, 1))  # 8 anos completos
-    monkeypatch.setattr("pets.services.agora", lambda: agora_fixo)
+    # 8 anos completos
+    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: _meio_dia_em_sao_paulo(datetime.date(2026, 6, 1)))
 
     assert pet_e_idoso(grande) is True
     assert pet_e_idoso(medio) is False
+
+
+@pytest.mark.django_db
+def test_pet_e_idoso_usa_o_dia_local_e_nao_o_de_utc(cliente, raca_labrador, monkeypatch):
+    """§4.3 — às 22h em São Paulo já é o dia seguinte em UTC. A idade se conta no
+    dia de PAREDE: o aniversário do pet é amanhã, e amanhã só chega quando chega
+    aqui.
+
+    Congela `timezone.now` e não `agora`, de propósito: é o ponto que existe
+    igual antes e depois da correção, resolvido a cada chamada. Patchar
+    `"pets.services.agora"` prenderia o teste à ligação de import atual.
+    """
+    # Labrador de 30kg → GRANDE → idoso aos 8 anos. Faz 8 anos em 01/01/2026.
+    pet = criar_pet(
+        cliente=cliente,
+        nome="Rex",
+        especie="CAO",
+        raca=raca_labrador,
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2018, 1, 1),
+    )
+    assert pet.porte == "GRANDE"
+
+    # 01/01/2026 01:00 UTC == 31/12/2025 22:00 em São Paulo.
+    vespera_as_22h = datetime.datetime(2026, 1, 1, 1, 0, tzinfo=datetime.UTC)
+    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: vespera_as_22h)
+
+    # Pela data local ainda é 31/12/2025 → 7 anos → não é idoso.
+    # Pela data UTC já é 01/01/2026 → 8 anos → seria idoso. É o furo.
+    assert pet_e_idoso(pet) is False
 
 
 @pytest.mark.django_db

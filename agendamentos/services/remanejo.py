@@ -87,25 +87,39 @@ def validar_recurso(agendamento, recurso):
 @transaction.atomic
 def conferir_remanejo(agendamento, recurso):
     """Tudo que decide se o remanejo pode acontecer, SEM escrever nada: trava o
-    recurso (§10.9) e reconfere pelo MESMO critério da constraint —
-    sobreposição `[)` com outro atendimento ativo dele. Devolve o nome do campo.
+    recurso E o agendamento (§10.9, nessa ordem) e reconfere pelo MESMO critério
+    da constraint — sobreposição `[)` com outro atendimento ativo dele. Devolve
+    o nome do campo.
 
     A verdade continua sendo a constraint, que só `remanejar` faz disparar
     (§4.19); isto existe para o form do Admin devolver a mensagem no campo em
-    vez de 500. O form chama só isto, dentro da transação da view, e o lock do
-    recurso vale daqui até o commit do `save_model` — mesmo desenho de
+    vez de 500. O form chama só isto, dentro da transação da view, e os dois
+    locks valem daqui até o commit do `save_model` — mesmo desenho de
     `conferir_parada`.
+
+    ⚠️ **O lock do AGENDAMENTO não é zelo extra, é o que fecha o §10.6.**
+    Travar só o recurso deixa a linha do agendamento solta entre o `clean()` e
+    o `save_model`: uma transição concorrente comita no intervalo, o
+    `_remanejar_um` relê a linha fresca, `validar_recurso` vê o status fora de
+    `STATUS_ATIVOS` e levanta DE DENTRO do `save_model`, onde ninguém pega —
+    500 no Admin. Travando aqui, `transicionar` espera, e o remanejo decide
+    sobre a linha que ele mesmo segura. É a disciplina de `conferir_parada` e
+    `conferir_desativacao_van`, que travam a MESMA linha que será salva.
+
+    Confere contra `atual`, a linha do banco travada, e nunca contra o estado
+    em memória de quem chamou — mesma regra de `editar_parada`.
     """
-    travado = _travar_recurso(recurso)
-    campo = validar_recurso(agendamento, travado)
+    travado = _travar_recurso(recurso)  # o recurso ANTES do agendamento (§10.9)
+    atual = Agendamento.objects.select_for_update().select_related("reserva__fornecedor").get(pk=agendamento.pk)
+    campo = validar_recurso(atual, travado)
     conflitante = (
         Agendamento.objects.filter(
             status__in=STATUS_ATIVOS,
-            inicio__lt=agendamento.fim,
-            fim__gt=agendamento.inicio,
+            inicio__lt=atual.fim,
+            fim__gt=atual.inicio,
             **{campo: travado},
         )
-        .exclude(pk=agendamento.pk)
+        .exclude(pk=atual.pk)
         .exists()
     )
     if conflitante:
