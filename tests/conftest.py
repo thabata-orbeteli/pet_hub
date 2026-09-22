@@ -21,6 +21,21 @@ def _hasher_rapido(settings):
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
+@pytest.fixture(autouse=True)
+def _sem_redirect_https(settings):
+    """Só em teste: com `DEBUG=False` (CI, e qualquer ambiente sem
+    `DJANGO_DEBUG=True`) o §16.6 liga `SECURE_SSL_REDIRECT`, e o Django
+    `test client` fala HTTP puro — nunca HTTPS. Toda `client.get(...)` levaria
+    301 antes de chegar na view, o que não testaria a view, só o redirect.
+
+    O redirect é de INFRAESTRUTURA (o proxy do Render entrega HTTPS ao
+    navegador e HTTP ao Django, via `SECURE_PROXY_SSL_HEADER`), não algo
+    que o Django precise reforçar de novo em cima. `test_settings.py`
+    é quem garante que a config de produção continua ligada — aqui só se
+    desliga o efeito dela sobre o test client."""
+    settings.SECURE_SSL_REDIRECT = False
+
+
 @pytest.fixture
 def duas_empresas(db):
     """Duas empresas de mentira, cada uma com um fornecedor fixo e um móvel,
