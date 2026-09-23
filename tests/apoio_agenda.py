@@ -138,6 +138,16 @@ def deve_falhar_com(violacao, constraint):
 
 
 def criar_agendamento(agenda, inicio, fim, **campos):
-    """Helper de teste, não serviço: o `criar_reserva` de verdade é da E2.4."""
+    """Helper de teste, não serviço: o `criar_reserva` de verdade é da E2.4.
+
+    O snapshot do §3.6.2 é NOT NULL e não tem default — de propósito (§4.23) —,
+    então o helper preenche um coerente com `agenda.pet`. Quem quiser provar
+    outro valor passa por `campos`."""
     campos.setdefault("reserva", agenda.reserva_a_fixo)
+    campos.setdefault("valor_centavos", 9000)
+    campos.setdefault("porte", agenda.pet.porte)
+    campos.setdefault("pelagem", agenda.pet.pelagem)
+    campos.setdefault("peso_kg", agenda.pet.peso_kg)
+    campos.setdefault("condicoes_aplicadas", [])
+    campos.setdefault("buffer_minutos", 0)
     return Agendamento.objects.create(pet=agenda.pet, inicio=inicio, fim=fim, **campos)

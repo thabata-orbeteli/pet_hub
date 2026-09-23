@@ -1,14 +1,19 @@
 """criar_reserva — §3.5.6, §3.6.2, §10.2, §10.5–10.9 (E2.4) · §3.4.9, §10.9-C
-substituída (E3.2a).
+substituída (E3.2a) · snapshot e itens (E3.2b).
 
 Uma transação, tudo ou nada (§10.5): `Reserva` + um `Agendamento` por pet, já
 em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — o primeiro livre, por
-ordem de cadastro — e um evento `CRIADO` por agendamento (§3.7.5, E2.5). Sem
-HTTP (§4.1); COMPÕE a duração e o preço de cada pet internamente
+ordem de cadastro —, o snapshot do atendimento e as linhas do carrinho
+congelados (§3.6.2, §3.6.3), e um evento `CRIADO` por agendamento (§3.7.5,
+E2.5). Sem HTTP (§4.1); COMPÕE a duração e o preço de cada pet internamente
 (`catalogo.services.compor_atendimento`, §3.4.3) — nenhum parâmetro de
 duração ou preço vem de quem chama. A composição roda inteira ANTES do
 primeiro `SELECT … FOR UPDATE` (§10.7): leitura de catálogo não entra na
 janela do lock.
+
+⚠️ **O congelamento sai da `Composicao`, nunca de uma releitura do `Pet`**
+(§3.6.1, §4.7): entre compor e gravar o tutor pode editar o peso, e o que vale
+é o que decidiu o preço. É por isso que `_congelar` só recebe a composição.
 
 Ordem de lock (§10.9): Fornecedor → ParadaMovel → Van/Profissional →
 Agendamento; recursos em (inicio, id). A reserva não pede FOR UPDATE no
@@ -31,7 +36,7 @@ from collections import defaultdict
 from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
-from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel, Reserva
+from agendamentos.models import STATUS_ATIVOS, Agendamento, ItemAgendamento, ParadaMovel, Reserva
 from agendamentos.services.disponibilidade import horarios_livres_fixo
 from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
@@ -135,14 +140,57 @@ def criar_reserva(cliente, fornecedor, itens):
         # é aqui que o Fornecedor entra na cadeia (KEY SHARE) — §10.9.
         reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=cliente)
         if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-            _agendar_fixo(reserva, fornecedor, itens, composicoes)
+            congelados = _agendar_fixo(reserva, fornecedor, itens, composicoes)
         else:
-            _agendar_movel(reserva, fornecedor, itens)  # A ignora a duração — fim é a vaga inteira
+            # A ignora a duração — fim é a vaga inteira; o snapshot não muda por isso.
+            congelados = _agendar_movel(reserva, fornecedor, itens, composicoes)
+        # §3.6.3 — as linhas do carrinho, num INSERT só. No fim, e não dentro
+        # dos savepoints por candidato, pelo mesmo motivo do evento abaixo.
+        ItemAgendamento.objects.bulk_create(
+            [item for agendamento, composicao in congelados for item in _itens_congelados(agendamento, composicao)]
+        )
         # §3.7.5 — o log começa no nascimento. No fim, e não dentro dos
         # savepoints por candidato: o rollback de um candidato descartado não
         # pode deixar evento de um agendamento que não existe.
         registrar_criacao(reserva, cliente.user)
         return reserva
+
+
+# ─── O congelamento (§3.6.2, §3.6.3, §4.7) ───
+
+
+def _campos_do_snapshot(composicao):
+    """Os seis campos do §3.6.2 a partir da `Composicao` — e SÓ dela: o `Pet`
+    não é relido aqui, senão uma edição de peso entre compor e gravar mudaria o
+    snapshot sem mudar o preço que já foi calculado (§3.6.1)."""
+    return {
+        "valor_centavos": composicao.preco_centavos,
+        "porte": composicao.porte,
+        "pelagem": composicao.pelagem,
+        "peso_kg": composicao.peso_kg,
+        "condicoes_aplicadas": [
+            {"slug": condicao.slug, "acrescimo_minutos": condicao.acrescimo_minutos}
+            for condicao in composicao.condicoes_aplicadas
+        ],
+        "buffer_minutos": composicao.buffer_minutos,
+    }
+
+
+def _itens_congelados(agendamento, composicao):
+    """Uma linha por serviço, na ordem do carrinho. `modo` e `preco_centavos`
+    são o EFETIVO que `compor()` resolveu (§3.4.9) — o CHECK
+    `item_agendamento_incluso_e_preco_zero` é o backstop disso."""
+    return [
+        ItemAgendamento(
+            agendamento=agendamento,
+            servico_id=linha.servico_id,
+            nome=linha.nome,
+            preco_centavos=linha.preco_centavos,
+            duracao_minutos=linha.duracao_minutos,
+            modo=linha.modo,
+        )
+        for linha in composicao.linhas
+    ]
 
 
 # ─── Validação (§4.19: regra com mensagem amigável) ───
@@ -234,39 +282,53 @@ def _profissionais_livres(fornecedor, data_local, inicio, duracao_minutos):
 
 
 def _agendar_fixo(reserva, fornecedor, itens, composicoes):
+    """Devolve os pares `(agendamento, composicao)` — é deles que saem as
+    linhas do carrinho, depois que todos os pets couberam (§10.5)."""
     fuso = fuso_parede()
+    congelados = []
     for item in sorted(itens, key=lambda i: (i.inicio, i.pet.pk)):  # D4: (inicio, id)
         data_local = item.inicio.astimezone(fuso).date()
-        duracao = composicoes[id(item)].duracao_minutos
-        fim = item.inicio + datetime.timedelta(minutes=duracao)
-        for candidato in _profissionais_livres(fornecedor, data_local, item.inicio, duracao):
-            if _tentar_profissional(reserva, item, fim, candidato, data_local, duracao):
+        composicao = composicoes[id(item)]
+        fim = item.inicio + datetime.timedelta(minutes=composicao.duracao_minutos)
+        for candidato in _profissionais_livres(fornecedor, data_local, item.inicio, composicao.duracao_minutos):
+            agendamento = _tentar_profissional(reserva, item, fim, candidato, data_local, composicao)
+            if agendamento is not None:
+                congelados.append((agendamento, composicao))
                 break
         else:
             hora = hora_parede(item.inicio)
             raise HorarioIndisponivel(f"Não há mais horário às {hora} para {item.pet.nome}.", item.pet)
+    return congelados
 
 
-def _tentar_profissional(reserva, item, fim, candidato, data_local, duracao):
+def _tentar_profissional(reserva, item, fim, candidato, data_local, composicao):
     """Um savepoint por candidato: trava (§10.9 E), reconfere pelo MESMO cálculo
     da E2.2 — ativo, regra, bloqueio, agendamentos — e insere. O rollback do
-    savepoint solta o lock: o próximo candidato não fica preso ao anterior."""
+    savepoint solta o lock: o próximo candidato não fica preso ao anterior.
+    Devolve o `Agendamento` criado, ou `None` para "tenta o próximo"."""
     try:
         with transaction.atomic():
             profissional = _travar_profissional(candidato)
-            livres = _profissionais_livres(reserva.fornecedor, data_local, item.inicio, duracao)
+            livres = _profissionais_livres(
+                reserva.fornecedor, data_local, item.inicio, composicao.duracao_minutos
+            )
             if profissional not in livres:
                 raise _Proximo
-            Agendamento.objects.create(
-                reserva=reserva, pet=item.pet, profissional=profissional, inicio=item.inicio, fim=fim
+            agendamento = Agendamento.objects.create(
+                reserva=reserva,
+                pet=item.pet,
+                profissional=profissional,
+                inicio=item.inicio,
+                fim=fim,
+                **_campos_do_snapshot(composicao),
             )
     except _Proximo:
-        return False
+        return None
     except IntegrityError as erro:
         if isinstance(erro.__cause__, ExclusionViolation):
-            return False
+            return None
         raise
-    return True
+    return agendamento
 
 
 # ─── MÓVEL — D3b, F, A ───
@@ -306,7 +368,8 @@ def _vaga_da_parada(fornecedor, parada):
     return None
 
 
-def _agendar_movel(reserva, fornecedor, itens):
+def _agendar_movel(reserva, fornecedor, itens, composicoes):
+    """Como `_agendar_fixo`, devolve os pares `(agendamento, composicao)`."""
     minutos = fornecedor.duracao_vaga_minutos
     # 1. Trava cada parada envolvida uma vez, em (inicio, id) — §10.7, D4.
     distintas = {item.parada.pk: item.parada for item in itens}.values()
@@ -333,35 +396,47 @@ def _agendar_movel(reserva, fornecedor, itens):
     for pk, pets in pets_por_parada.items():
         _conferir_vagas(travadas[pk], pets)
     # 3. Itens em (inicio, pet.id); a van do pet anterior tenta primeiro (F).
+    congelados = []
     van_anterior = None
     for item in sorted(itens, key=lambda i: (travadas[i.parada.pk].intervalo(minutos)[0], i.pet.pk)):
         parada = travadas[item.parada.pk]
+        composicao = composicoes[id(item)]
         vaga = _vaga_da_parada(fornecedor, parada)
         candidatas = [] if vaga is None else list(vaga.vans_livres)
         if van_anterior in candidatas:
             candidatas.remove(van_anterior)
             candidatas.insert(0, van_anterior)
         for van in candidatas:
-            atribuida = _tentar_van(reserva, item, parada, vaga.inicio, vaga.fim, van)  # A: fim = início + vaga
-            if atribuida is not None:
-                van_anterior = atribuida
+            # A: fim = início + vaga, e não a duração composta.
+            agendamento = _tentar_van(reserva, item, parada, vaga.inicio, vaga.fim, van, composicao)
+            if agendamento is not None:
+                van_anterior = agendamento.van
+                congelados.append((agendamento, composicao))
                 break
         else:
             hora = hora_parede(parada.intervalo(minutos)[0])
             raise HorarioIndisponivel(f"Não há mais horário às {hora} para {item.pet.nome}.", item.pet)
+    return congelados
 
 
-def _tentar_van(reserva, item, parada, inicio, fim, van):
+def _tentar_van(reserva, item, parada, inicio, fim, van, composicao):
     """Um savepoint por van: trava (corre com `desativar_van`, que também a
     trava), reconfere `ativa` na linha fresca e insere; a sobreposição fica
-    por conta da constraint IMMEDIATE — ExclusionViolation é "próxima van"."""
+    por conta da constraint IMMEDIATE — ExclusionViolation é "próxima van".
+    Devolve o `Agendamento` criado, ou `None` para "tenta a próxima"."""
     try:
         with transaction.atomic():
             travada = _travar_van(van)
             if not travada.ativa:
                 raise _Proximo
-            Agendamento.objects.create(
-                reserva=reserva, pet=item.pet, van=travada, parada_movel=parada, inicio=inicio, fim=fim
+            agendamento = Agendamento.objects.create(
+                reserva=reserva,
+                pet=item.pet,
+                van=travada,
+                parada_movel=parada,
+                inicio=inicio,
+                fim=fim,
+                **_campos_do_snapshot(composicao),
             )
     except _Proximo:
         return None
@@ -369,4 +444,4 @@ def _tentar_van(reserva, item, parada, inicio, fim, van):
         if isinstance(erro.__cause__, ExclusionViolation):
             return None
         raise
-    return travada
+    return agendamento

@@ -223,8 +223,10 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
             """
             INSERT INTO agendamentos_agendamento
                 (uuid, criado_em, atualizado_em, reserva_id, pet_id,
-                 profissional_id, van_id, inicio, fim, status, confirmacao)
-            VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s, %s)
+                 profissional_id, van_id, inicio, fim, status, confirmacao,
+                 valor_centavos, porte, pelagem, peso_kg, condicoes_aplicadas, buffer_minutos)
+            VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s)
             """,
             [
                 agenda.reserva_a_fixo.pk,
@@ -236,6 +238,14 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
                 # A coluna é NOT NULL e o Django larga o DEFAULT depois do
                 # AddField: quem enumera colunas na mão passa a preencher.
                 Confirmacao.AGUARDANDO.value,
+                # O snapshot do §3.6.2 (E3.2b), pelo mesmo motivo — e sem
+                # default de propósito (§4.23).
+                9000,
+                agenda.pet.porte,
+                agenda.pet.pelagem,
+                agenda.pet.peso_kg,
+                "[]",
+                0,
             ],
         )
 

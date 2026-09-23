@@ -716,6 +716,39 @@ Reserva                    ← o dinheiro e a ida
 > ⚠️ **`profissional` e `van_id` são o mesmo papel em tipos diferentes de fornecedor.** Um
 > é nulo quando o outro está preenchido.
  
+##### ✅ O que a E3.2b construiu — *23/09/2026*
+ 
+**Construído:** `ItemAgendamento` inteiro e os seis campos de snapshot do `Agendamento` —
+`valor_centavos`, `porte`, `pelagem`, `peso_kg`, `condicoes_aplicadas`, `buffer_minutos`.
+Quem grava é `criar_reserva`, **a partir da `Composicao`** (§3.4.9) e nunca re-derivando do
+`Pet` ao vivo: entre compor e inserir o tutor pode editar o peso, e o que vale é o que
+decidiu o preço (§4.7).
+ 
+- **Os seis são `NOT NULL` e não têm default** — snapshot que nasce vazio por esquecimento
+  é falha silenciosa (§4.23). Sem default, quem esquecer leva `IntegrityError`.
+- **`condicoes_aplicadas` é lista de `{slug, acrescimo_minutos}`, não FK para
+  `CondicaoPet`**: o acréscimo é o do fornecedor **naquele dia**, e `IDOSO` é derivado na
+  data do atendimento (R4). Nada disso sobrevive numa FK ao dado vivo.
+- **`ItemAgendamento` é `ModeloImutavel`** — a única porta de escrita é `criar_reserva`, e
+  o Admin é só leitura (inline sem add/change/delete).
+- **A invariante `(modo = 'INCLUSO') = (preco_centavos = 0)` é CHECK no banco** (§3.4.9,
+  §4.19), junto com `modo IN (COBRADO, INCLUSO)`, `duracao_minutos > 0` e
+  `UNIQUE (agendamento, servico)`. `NAO_OFERECE` bate **duas** vezes: no CHECK e no
+  `varchar(7)` da coluna.
+- **`valor_centavos = Σ itens.preco_centavos` fica na camada de serviço**, não no banco —
+  cruza duas tabelas, então é §4.19 linha 2, com teste em cima.
+- **A migration entrou sem backfill** porque `agendamentos_agendamento` estava **vazia em
+  produção**, conferido no Neon antes de gerar. Fora dessa condição, `NOT NULL` novo exige
+  backfill (skill `migration-segura`).
+ 
+**Continua fora:** `endereco_snapshot` (3.6.10) · os agregados de dinheiro e o
+`status_pagamento` da `Reserva` (E5, §14) · `ordem_fila` (E4) · `observacao_atendimento` e
+`registro_tecnico`.
+ 
+> ⬜ **Adiado, e é adiamento registrado, não esquecimento:** o **trigger append-only no
+> `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (§8.4).
+> Hoje não há o que ele barre, e o trigger do §10.10, decisão 1 é o molde pronto.
+ 
 #### 3.6.3 Congela-se linha a linha, não só o total
  
 Congelar só o total quebra quatro coisas: **comprovante**, **contestação**, **relatório por

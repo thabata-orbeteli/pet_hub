@@ -1,9 +1,11 @@
 """Reserva, Agendamento, ItemAgendamento — §3.6.
 
-E2.1: só o esqueleto e as travas do banco; E2.3 trouxe `parada_movel`.
-Snapshots (porte, preço, condições, buffer), `confirmacao`, `ordem_fila`,
-dinheiro e endereço da `Reserva` e o `ItemAgendamento` entram nas sessões
-seguintes — cada coluna chega junto com a funcionalidade que a preenche.
+E2.1: só o esqueleto e as travas do banco; E2.3 trouxe `parada_movel`; E2.5, a
+`confirmacao`. A E3.2b trouxe o **snapshot do atendimento** — `valor_centavos`,
+`porte`, `pelagem`, `peso_kg`, `condicoes_aplicadas`, `buffer_minutos` — e o
+`ItemAgendamento`. `ordem_fila`, o dinheiro e o endereço da `Reserva` entram
+nas sessões seguintes: cada coluna chega junto com a funcionalidade que a
+preenche.
 """
 
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -12,9 +14,11 @@ from django.db import models
 from django.db.models import Deferrable, F, Q, Value
 from django.db.models.lookups import Exact, IsNull
 
+from catalogo.models import PrecoServico
 from nucleo.expressoes import NumNonNulls, TsTzRange
 from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
-from nucleo.models import ModeloBase
+from nucleo.models import ModeloBase, ModeloImutavel
+from pets.models import Pelagem, Porte
 
 
 class Reserva(ModeloBase):
@@ -148,6 +152,28 @@ class Agendamento(ModeloBase):
         default=Confirmacao.AGUARDANDO,
     )
 
+    # ─── O snapshot do atendimento (§3.6.2, §4.7) — E3.2b ───
+    # Os seis saem da `Composicao` (§3.4.9), NUNCA de uma releitura do `Pet` na
+    # hora de gravar: entre compor e inserir o tutor pode ter editado o peso, e
+    # o que vale é o que decidiu o preço (§3.6.1 — o catálogo é presente, o
+    # agendamento é passado).
+    #
+    # NENHUM tem default, de propósito: snapshot que nasce vazio por
+    # esquecimento é falha silenciosa (§4.23). Sem default, quem esquecer leva
+    # IntegrityError na cara.
+    valor_centavos = models.PositiveIntegerField()
+    # Congelados mesmo com a FK para o `Pet` viva ao lado (§4.7): a FK responde
+    # "de quem é", o snapshot responde "por que custou isso".
+    porte = models.CharField(max_length=7, choices=Porte.choices)
+    pelagem = models.CharField(max_length=12, choices=Pelagem.choices)
+    peso_kg = models.DecimalField(max_digits=5, decimal_places=2)
+    # [{"slug": ..., "acrescimo_minutos": ...}] — §3.3.1. Lista, e não FK para
+    # `CondicaoPet`: o acréscimo em minutos é do fornecedor NAQUELE dia, e
+    # `IDOSO` é derivado da data do atendimento (R4). Nada disso sobrevive numa
+    # FK ao dado vivo.
+    condicoes_aplicadas = models.JSONField()
+    buffer_minutos = models.PositiveIntegerField()
+
     objects = QuerySetDoAgendamento.as_manager()
 
     class Meta:
@@ -199,3 +225,91 @@ class Agendamento(ModeloBase):
 
     def __str__(self):
         return f"{self.pet} · {self.inicio:%d/%m %H:%M} ({self.get_status_display()})"
+
+
+# §3.4.9 — o vocabulário é o de `catalogo`, não um segundo enum: o modo do item
+# é o modo EFETIVO que `compor()` resolveu. `NAO_OFERECE` não entra — carrinho
+# com célula `NAO_OFERECE` é recusado antes (R1), e o que nunca deve existir na
+# tabela não pertence aos choices. A direção do import é a permitida
+# (`agendamentos → catalogo`), nunca o inverso.
+MODOS_DO_ITEM = [PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO]
+CHOICES_DO_ITEM = [(modo.value, modo.label) for modo in MODOS_DO_ITEM]
+
+
+class QuerySetDoItemAgendamento(QuerySetComDono):
+    """Como `QuerySetDoAgendamento`, um join a mais: o item só tem
+    `agendamento_id`, sem `fornecedor_id` denormalizado (§3.4.8)."""
+
+    campo_empresa = "agendamento__reserva__fornecedor__empresa_id"
+    campo_fornecedor = "agendamento__reserva__fornecedor_id"
+
+
+class ItemAgendamento(ModeloImutavel):
+    """§3.6.2, §3.6.3 — uma linha por serviço do carrinho, congelada.
+
+    `ModeloImutavel` porque isto é passado (§3.6.1): a única porta de escrita é
+    `criar_reserva`, e o Admin é só leitura. Congelar só o total quebraria
+    quatro coisas — comprovante, contestação, relatório por serviço e "repetir o
+    último atendimento" —, e é por causa das duas últimas que a FK para
+    `Servico` fica ao lado do `nome` copiado (§4.7: snapshot E FK, nunca um só
+    dos dois).
+
+    ⬜ O trigger append-only (§10.10, decisão 1) fica para quando existir
+    caminho de escrita — ajuste de valor, step 2 (§8.4). Hoje não há o que ele
+    barre.
+    """
+
+    # PROTECT nos dois: o agendamento é registro financeiro e permanece (§16.4);
+    # o serviço da plataforma sai de circulação por `ativo=False`, nunca por
+    # DELETE (mesmo motivo de `ItemCatalogo.servico`).
+    agendamento = models.ForeignKey(Agendamento, on_delete=models.PROTECT, related_name="itens")
+    servico = models.ForeignKey("catalogo.Servico", on_delete=models.PROTECT, related_name="itens_agendamento")
+    nome = models.CharField(max_length=60)
+    preco_centavos = models.PositiveIntegerField()
+    duracao_minutos = models.PositiveSmallIntegerField()
+    modo = models.CharField(max_length=7, choices=CHOICES_DO_ITEM)
+
+    objects = QuerySetDoItemAgendamento.as_manager()
+
+    class Meta:
+        # A ordem do carrinho é a ordem em que as linhas entraram — sem isto o
+        # Postgres não promete ordem nenhuma, e o comprovante embaralharia entre
+        # duas leituras da mesma reserva.
+        ordering = ["id"]
+        verbose_name = "item do agendamento"
+        verbose_name_plural = "itens do agendamento"
+        constraints = [
+            # `preco_centavos >= 0` já vem do próprio PositiveIntegerField
+            # (CHECK inline do Postgres) — sem constraint nomeada redundante.
+            models.CheckConstraint(
+                condition=Q(modo__in=MODOS_DO_ITEM),
+                name="item_agendamento_modo_valido",
+                violation_error_message="NAO_OFERECE nunca vira linha de agendamento.",
+            ),
+            # §3.4.9 — a invariante do modo EFETIVO, literalmente:
+            # `(modo = 'INCLUSO') = (preco_centavos = 0)`. Mesmo idioma de
+            # `agendamento_van_com_parada`. Fecha os dois furos de uma vez: a
+            # tela nunca escreve "Incluso" em cima de um preço, e item cobrado
+            # nunca sai de graça sem que alguém tenha decidido isso.
+            models.CheckConstraint(
+                condition=Exact(
+                    Exact(F("modo"), Value(PrecoServico.Modo.INCLUSO)),
+                    Exact(F("preco_centavos"), Value(0)),
+                ),
+                name="item_agendamento_incluso_e_preco_zero",
+                violation_error_message="Item INCLUSO custa zero; item COBRADO custa mais que zero.",
+            ),
+            models.CheckConstraint(
+                condition=Q(duracao_minutos__gt=0),
+                name="item_agendamento_duracao_positiva",
+            ),
+            # A recusa R6 de `compor()` ("entrou duas vezes no carrinho") com o
+            # backstop no banco — §4.19.
+            models.UniqueConstraint(
+                fields=["agendamento", "servico"],
+                name="item_agendamento_servico_unico",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.nome} ({self.get_modo_display()})"
