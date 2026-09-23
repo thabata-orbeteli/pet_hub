@@ -111,11 +111,60 @@ espera sozinho e o segundo atrasa.
 É o critério de `architecture.md` §4.19: o fornecedor decide, o sistema torna visível. Na
 prática será raro, porque pets da mesma reserva costumam ter horários iguais ou colados.
  
-### 3.3 Fila do fornecedor móvel — consecutivos **ou** simultâneos, nunca espalhados
+### 3.3 ✅ A reserva é contígua — consecutivos **ou** simultâneos, nunca espalhados — *fechado em 23/09/2026 (G43)*
  
-Os pets da mesma reserva ficam **em sequência na mesma van**, ou **em paralelo em duas
-vans da mesma vaga** (§3.1). O que não pode é ficarem espalhados pelo dia — o tutor
-precisaria estar disponível duas vezes.
+Os pets da mesma reserva ficam **em sequência**, ou **em paralelo** (§3.1). O que não pode
+é ficarem espalhados pelo dia — o tutor precisaria estar disponível duas vezes.
+ 
+> ⚠️ **Não é só do móvel.** Nasceu olhando a fila da van, mas vale igual no pet shop fixo:
+> 9h e 20h no mesmo dia é a mesma reserva partida ao meio.
+ 
+**A regra, exata:** a **união dos `[inicio, fim)`** dos agendamentos da reserva é **um
+intervalo contínuo**.
+ 
+```
+ordena por inicio
+carrega o MAIOR fim já visto
+cada próximo inicio ≤ maior_fim + INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS
+```
+ 
+Cobre os três arranjos sem caso especial — paralelo (mesmo início), sequencial (encostado)
+e misto. **Com um pet só não há par para comparar, e passa sempre.**
+ 
+> ⚠️ **O maior fim, e nunca o fim do vizinho imediato.** Três pets em 9h30–12h, 10h–11h e
+> 11h30–12h30 formam uma união contínua: o terceiro começa enquanto o primeiro ainda está
+> sendo atendido. Comparar com o segundo acusaria um buraco que não existe.
+ 
+**A tolerância é parâmetro, não constante** (`architecture.md` §4.12):
+`INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS`, **ponto de partida 0** — encostados ou simultâneos.
+Se o piloto mostrar que 0 é apertado demais, sobe num commit (G11).
+ 
+#### O que `fim` significa em cada tipo de fornecedor
+ 
+| Fornecedor | `fim` | Por quê |
+|---|---|---|
+| **Fixo** | `inicio + duração composta` | é o tempo do atendimento |
+| **Móvel** | `inicio + duração da vaga` — a vaga **inteira** | regra A (`architecture.md` §10.9): o que prende o tutor é o bloco em que a van fica ali, não o serviço |
+ 
+> ⚠️ **Consequência decidida, não defeito:** com vaga de 60 min, paradas às **15h e 16h30**
+> são **recusadas**. A das 15h termina às 16h, e o tutor esperaria meia hora com a van
+> parada em outro lugar. Paradas às 15h e 16h se encostam e passam.
+ 
+#### Onde a regra é conferida — e onde **não** é
+ 
+**É conferida na criação da reserva**, na camada de **serviço** — `architecture.md` §4.19:
+a regra cruza N linhas da mesma reserva e o banco não a expressa numa tabela só. Roda com
+os intervalos já compostos e **antes do primeiro `FOR UPDATE`**, e é reconferida sob lock
+no móvel, junto com a antecedência (§4.23: a parada pode ter sido movida no intervalo).
+ 
+> ⚠️ **NUNCA no cancelamento.** Cancelar o pet do meio de uma reserva de três **deixa um
+> buraco, e está certo**: a regra governa o que **nasce**, nunca o que sobra de uma decisão
+> já tomada. Reconferir aqui prenderia o tutor na reserva inteira, e o cancelamento é por
+> **agendamento** (§3.5).
+ 
+> ⬜ **Requisito da remarcação, quando ela for construída** (`architecture.md` §3.7.6, G44):
+> mover um pet **é criar horário novo**, não sobra de cancelamento — a remarcação precisa
+> reconferir a contiguidade contra os **outros agendamentos da mesma reserva**.
  
 ### 3.4 Notificações — ⚠️ agrupar por reserva
  

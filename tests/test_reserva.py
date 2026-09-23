@@ -37,6 +37,7 @@ from agendamentos.models import (
     TipoEvento,
 )
 from agendamentos.services.disponibilidade import BloqueioComReserva, criar_bloqueio, criar_regra_disponibilidade
+from agendamentos.services.eventos import transicionar
 from agendamentos.services.parada_movel import VanComAgendamento, declarar_parada, desativar_van, editar_parada
 from agendamentos.services.reserva import (
     HorarioIndisponivel,
@@ -49,6 +50,7 @@ from agendamentos.services.reserva import (
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional, Van
+from nucleo.parametros import REGISTRO, Parametro
 from nucleo.tempo import fuso_parede, instante_local
 from pets.models import Raca
 from pets.services import criar_pet
@@ -161,13 +163,13 @@ def item_movel(pet, parada, servicos=None):
     return ItemMovel(pet=pet, parada=parada, servicos=servicos or [_banho()])
 
 
-def declarar(movel, hora, vagas, regiao=None, dia=DIA):
+def declarar(movel, hora, vagas, regiao=None, dia=DIA, minuto=0):
     return declarar_parada(
         ParadaMovel(
             fornecedor=movel.fornecedor,
             regiao=regiao or movel.cidade,
             data=dia,
-            horario_inicio=datetime.time(hora),
+            horario_inicio=datetime.time(hora, minuto),
             vagas=vagas,
         )
     )
@@ -862,3 +864,210 @@ def test_parada_movida_para_horario_valido_entre_a_leitura_e_o_lock_passa(movel,
 
     [agendamento] = reserva.agendamentos.all()
     assert agendamento.inicio == local_(12)
+
+
+# ─── G43 — a reserva é contígua (`multiplos-pets.md` §3.3) ───
+#
+# A união dos `[inicio, fim)` da reserva é UM intervalo contínuo: os pets são
+# atendidos ao mesmo tempo ou em seguida, nunca espalhados pelo dia — o tutor
+# precisa estar disponível uma vez, não duas. É §4.19 camada de SERVIÇO: a regra
+# cruza N linhas da mesma reserva, e o banco não a expressa numa tabela só.
+
+
+MENSAGEM_ESPALHADA = (
+    "Numa mesma reserva os pets são atendidos juntos ou em seguida: "
+    "o anterior termina às {fim} e {pet} só começaria às {inicio}. "
+    "Agende {pet} em outra reserva."
+)
+
+
+def _cadastrar_servico_longo(fornecedor, minutos=150):
+    """Tosa higiênica esticada — o serviço que faz um pet passar por cima dos
+    outros, para o teste do "maior fim" ter o que provar. Não é bloqueada em
+    CAO·CURTO (`catalogo-servicos.md` §5.7), ao contrário das duas tosas."""
+    servico = Servico.objects.get(slug="tosa-higienica")
+    item = ItemCatalogo.objects.create(fornecedor=fornecedor, servico=servico)
+    for porte in ("GRANDE", "PEQUENO"):
+        PrecoServico.objects.create(
+            item_catalogo=item,
+            especie="CAO",
+            porte=porte,
+            pelagem="CURTO",
+            modo=PrecoServico.Modo.COBRADO,
+            preco_centavos=12000,
+            duracao_minutos=minutos,
+        )
+    return servico
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "horas",
+    [(10, 10), (10, 11), (10, 10, 11)],
+    ids=["paralelo", "sequencial_encostado", "misto"],
+)
+def test_reserva_contigua_e_aceita(fixo, horas):
+    """Os três arranjos do §3.1 passam sem caso especial no algoritmo: mesmo
+    início (paralelo), encostado (sequencial) e os dois juntos."""
+    pets = [fixo.pet] + [segundo_pet(fixo.cliente, nome=f"Pet {i}") for i in range(1, len(horas))]
+
+    reserva = criar_reserva(
+        fixo.cliente, fixo.fornecedor, [item_fixo(pet, hora) for pet, hora in zip(pets, horas, strict=True)]
+    )
+
+    assert reserva.agendamentos.count() == len(horas)
+
+
+@pytest.mark.django_db
+def test_um_pet_so_nunca_e_recusado_por_contiguidade(fixo):
+    """O controle de borda: com um intervalo só não há par para comparar, e o
+    laço não roda. Uma regra de contiguidade que recusasse o caso trivial
+    quebraria o fluxo mais comum do produto."""
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+
+    assert reserva.agendamentos.count() == 1
+
+
+@pytest.mark.django_db
+def test_a_uniao_usa_o_maior_fim_ja_visto_e_nao_o_do_vizinho(fixo):
+    """O teste que morre se alguém trocar `max(maior_fim, fim)` por `fim`.
+
+    Thor 9h30–12h (serviço de 150 min), Mel 10h–11h, Rex 11h30–12h30. Na ordem
+    de início, o vizinho imediato do Rex é a Mel, que termina às 11h — comparar
+    com ELA acusaria um buraco de 30 min que não existe, porque o Thor ainda
+    está sendo atendido até meio-dia. A união é contínua e a reserva entra."""
+    longo = _cadastrar_servico_longo(fixo.fornecedor)
+    mel, rex = segundo_pet(fixo.cliente, "Mel"), segundo_pet(fixo.cliente, "Rex")
+
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor,
+        [item_fixo(fixo.pet, 9, 30, servicos=[longo]), item_fixo(mel, 10), item_fixo(rex, 11, 30)],
+    )
+
+    assert reserva.agendamentos.count() == 3
+    assert reserva.agendamentos.get(pet=fixo.pet).fim == local_(12)
+
+
+@pytest.mark.django_db
+def test_nove_e_vinte_horas_no_mesmo_dia_e_recusado(fixo):
+    """O caso que o G43 nomeia: a validação de "mesmo dia" deixava passar. E a
+    recusa é `ReservaInvalida`, não `HorarioIndisponivel` — a contiguidade é
+    conferida ANTES de o sistema sair procurando profissional às 20h."""
+    mel = segundo_pet(fixo.cliente)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 9), item_fixo(mel, 20)])
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="10h", inicio="20h", pet="Mel")
+
+
+@pytest.mark.django_db
+def test_buraco_de_trinta_minutos_e_recusado_com_a_tolerancia_em_zero(fixo):
+    mel = segundo_pet(fixo.cliente)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 11, 30)])
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="11h", inicio="11h30", pet="Mel")
+
+
+@pytest.mark.django_db
+def test_o_mesmo_buraco_passa_com_a_tolerancia_em_trinta(fixo, monkeypatch):
+    """§4.12 — a tolerância é parâmetro, não constante. O patch é no REGISTRO,
+    de onde `parametro()` lê: o acessor continua sendo o caminho, e não se
+    rebinda o símbolo que `agendamentos.services.reserva` importou (G42)."""
+    monkeypatch.setitem(
+        REGISTRO,
+        "INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS",
+        Parametro(30, "multiplos-pets.md §3.3", "tolerância deste teste"),
+    )
+    mel = segundo_pet(fixo.cliente)
+
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 11, 30)])
+
+    assert reserva.agendamentos.count() == 2
+
+
+@pytest.mark.django_db
+def test_movel_paradas_com_buraco_entre_as_vagas_e_recusado(movel):
+    """⚠️ Comportamento DECIDIDO, não bug. No móvel o `fim` é a vaga inteira
+    (regra A, §10.9): a vaga das 15h termina às 16h, e a parada das 16h30 deixa
+    meia hora de buraco. O tutor ficaria esperando com a van parada em outro
+    lugar — é exatamente o que o §3.3 proíbe."""
+    quinze = declarar(movel, 15, 1)
+    dezesseis_e_meia = declarar(movel, 16, 1, minuto=30)
+    mel = segundo_pet(movel.cliente)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, quinze), item_movel(mel, dezesseis_e_meia)],
+        )
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="16h", inicio="16h30", pet="Mel")
+
+
+@pytest.mark.django_db
+def test_movel_paradas_encostadas_passam(movel):
+    """O controle do anterior: 15h e 16h, com vaga de 60 min, se encostam."""
+    quinze, dezesseis = declarar(movel, 15, 1), declarar(movel, 16, 1)
+    mel = segundo_pet(movel.cliente)
+
+    reserva = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)]
+    )
+
+    assert reserva.agendamentos.count() == 2
+
+
+@pytest.mark.django_db
+def test_recusa_por_contiguidade_nao_bloqueia_nem_grava_nada(fixo):
+    """§10.7 — a recusa sobe ANTES do primeiro `FOR UPDATE`: nenhum lock no SQL
+    capturado e nada no banco. Mesma prova de
+    `test_composicao_recusada_nao_bloqueia_nem_grava_nada` — não basta "nada foi
+    criado", que vale para qualquer `ReservaInvalida`."""
+    mel = segundo_pet(fixo.cliente)
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida):
+            criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 20)])
+
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith('INSERT INTO "agendamentos_reserva"') for sql in sqls)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_cancelar_o_pet_do_meio_de_uma_reserva_de_tres_e_permitido(fixo):
+    """⚠️ A contiguidade governa o que NASCE, nunca o que sobra. Cancelar a Mel
+    deixa um buraco das 11h às 12h, e está certo: reconferir aqui prenderia o
+    tutor na reserva inteira — cancelamento é por agendamento (§3.5 do
+    `multiplos-pets.md`)."""
+    mel, rex = segundo_pet(fixo.cliente, "Mel"), segundo_pet(fixo.cliente, "Rex")
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor,
+        [item_fixo(fixo.pet, 10), item_fixo(mel, 11), item_fixo(rex, 12)],
+    )
+    do_meio = reserva.agendamentos.get(pet=mel)
+
+    def mover(agendamento, para):
+        return transicionar(
+            agendamento,
+            para,
+            ator_user=fixo.membro_dono_a.user,
+            ator_tipo=AtorTipo.FORNECEDOR,
+            origem=Origem.FORNECEDOR,
+        )
+
+    mover(do_meio, StatusAgendamento.AGENDADO)
+    mover(do_meio, StatusAgendamento.CANCELADO)
+
+    do_meio.refresh_from_db()
+    assert do_meio.status == StatusAgendamento.CANCELADO
+    outros = reserva.agendamentos.exclude(pk=do_meio.pk)
+    assert {agendamento.status for agendamento in outros} == {StatusAgendamento.AGUARDANDO_PAGAMENTO}

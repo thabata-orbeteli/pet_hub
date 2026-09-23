@@ -913,6 +913,9 @@ O mesmo `Agendamento` muda de `inicio`/`fim`/recurso, com evento `REAGENDADO`.
 **No MVP, remarcação tardia não mexe em dinheiro nenhum** — o que a limita é o **teto de 2
 por reserva** e o **horizonte de 30 dias**.
  
+> ⬜ **E ela precisa reconferir a contiguidade da reserva** (G44, `multiplos-pets.md` §3.3):
+> mover um pet é criar horário novo, e o horário novo não pode partir a reserva ao meio.
+ 
 #### 3.7.7 Log para auditoria, coluna para cálculo
  
 O que vai ser **computado em massa** vira **coluna**; o log guarda o **quem-fez-o-quê**.
@@ -1436,7 +1439,8 @@ background.
 | G40 | ⚠️ **`_post_clean` é API privada do Django** — os forms do Admin de `ParadaMovel` e `Van` dependem dela para rodar o serviço com o lock. O teste de Admin é o alarme | A cada atualização de versão do Django |
 | G41 | **Varrer o que sobrou de hardcoded** contra `nucleo/parametros.py` (G11), e limpar as senhas fixas de teste anteriores ao hook em `tests/conftest.py` | `/ultrareview` da E2 |
 | G42 | ⚠️ **Congelar relógio em teste patchando módulo por nome** (`tests/test_reserva.py:77-83`) — hoje inofensivo porque aquele fluxo não chama `hoje_parede()`, mas a armadilha já mordeu uma vez: o patch passa a valer para um módulo e não para o outro | Primeira sessão da E3 que tocar esses testes |
-| G43 | **Multi-pet espalhado pelo dia** — `multiplos-pets.md` §3.3 pede "consecutivos ou simultâneos, nunca espalhados", e a validação só confere o mesmo dia local: 9h e 20h na mesma reserva passam. **Decisão de produto**, não defeito | E3, com a tela de carrinho à vista |
+| ~~G43~~ | ~~Multi-pet espalhado pelo dia~~ | ✅ **Fechado em 23/09** — a regra da contiguidade e a tolerância configurável vivem em `multiplos-pets.md` §3.3, que é a fonte |
+| G44 | ⚠️ **A remarcação precisa reconferir a contiguidade** contra os **outros agendamentos da mesma reserva** (3.7.6, `multiplos-pets.md` §3.3). Mover um pet **é criar horário novo** — não vale a dispensa do cancelamento, que só tolera o buraco porque ele **sobra** de uma decisão já tomada | Quando a remarcação for construída |
  
 ---
  

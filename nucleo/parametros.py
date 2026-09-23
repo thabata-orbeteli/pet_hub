@@ -27,6 +27,11 @@ REGISTRO = {
     "ANTECEDENCIA_MAXIMA_DIAS": Parametro(
         30, "architecture.md §3.5.7 · §10.9 D", "'1 mês' à frente — o horizonte de agendamento"
     ),
+    "INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS": Parametro(
+        0,
+        "multiplos-pets.md §3.3",
+        "Buraco máximo entre atendimentos da MESMA reserva — 0 = encostados ou simultâneos",
+    ),
 }
 
 

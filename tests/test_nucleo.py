@@ -81,9 +81,12 @@ def test_hora_parede_escreve_a_hora_local_como_o_dono_le(instante_utc, texto):
 
 
 def test_parametro_devolve_o_valor_registrado():
-    """3.5.7 — os dois da antecedência são os primeiros do registro."""
+    """3.5.7 — os dois da antecedência são os primeiros do registro; o terceiro
+    é a tolerância de buraco entre pets da mesma reserva (`multiplos-pets.md`
+    §3.3), e **zero é valor, não "desligado"**: encostados ou simultâneos."""
     assert parametro("ANTECEDENCIA_MINIMA_MINUTOS") == 30
     assert parametro("ANTECEDENCIA_MAXIMA_DIAS") == 30
+    assert parametro("INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS") == 0
 
 
 def test_parametro_desconhecido_e_erro_barulhento():

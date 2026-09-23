@@ -136,6 +136,12 @@ def criar_reserva(cliente, fornecedor, itens):
         composicoes = _compor_atendimentos(fornecedor, itens)
         if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
             _validar_vaga_movel(fornecedor, itens, composicoes)
+        # G43 (E3.2c) — com os intervalos já compostos e ainda sem nenhum lock
+        # aberto (§10.7): a reserva espalhada é recusada antes de o sistema sair
+        # procurando recurso para um horário que não pode existir.
+        _conferir_contiguidade(
+            [(*_intervalo(item, fornecedor, composicoes[id(item)]), item.pet) for item in itens]
+        )
         # O PRIMEIRO INSERT, antes de qualquer lock explícito: com a FK imediata,
         # é aqui que o Fornecedor entra na cadeia (KEY SHARE) — §10.9.
         reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=cliente)
@@ -226,6 +232,47 @@ def _inicio(item, fornecedor):
     if isinstance(item, ItemFixo):
         return item.inicio
     return item.parada.intervalo(fornecedor.duracao_vaga_minutos)[0]
+
+
+def _intervalo(item, fornecedor, composicao):
+    """`[inicio, fim)` do atendimento deste pet, para a contiguidade.
+
+    No FIXO o fim é a duração COMPOSTA; no MÓVEL é a vaga inteira (regra A,
+    §10.9) — o que prende o tutor é o bloco que a van fica ali, não o serviço.
+    """
+    if isinstance(item, ItemFixo):
+        return item.inicio, item.inicio + datetime.timedelta(minutes=composicao.duracao_minutos)
+    return item.parada.intervalo(fornecedor.duracao_vaga_minutos)
+
+
+def _conferir_contiguidade(intervalos):
+    """G43 · `multiplos-pets.md` §3.3 — a união dos `[inicio, fim)` da reserva
+    tem que ser UM intervalo contínuo: os pets são atendidos ao mesmo tempo ou
+    em seguida, nunca espalhados pelo dia. O tutor precisa estar disponível uma
+    vez, não duas.
+
+    `intervalos` é uma lista de `(inicio, fim, pet)`. Cobre paralelo (mesmo
+    início), sequencial (encostado) e misto sem caso especial; com um pet só, o
+    laço não tem par para comparar e passa sempre.
+
+    ⚠️ Carrega o MAIOR fim já visto, nunca o fim do vizinho imediato. Três pets
+    em 9h30–12h, 10h–11h e 11h30–12h30 formam uma união contínua — comparar o
+    terceiro com o segundo acusaria um buraco que não existe, porque o primeiro
+    ainda está sendo atendido.
+
+    É §4.19 camada de SERVIÇO, não constraint: a regra cruza N linhas da mesma
+    reserva, e o banco não a expressa numa tabela só.
+    """
+    tolerancia = datetime.timedelta(minutes=parametro("INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS"))
+    maior_fim = None
+    for inicio, fim, pet in sorted(intervalos, key=lambda intervalo: (intervalo[0], intervalo[1])):
+        if maior_fim is not None and inicio > maior_fim + tolerancia:
+            raise ReservaInvalida(
+                f"Numa mesma reserva os pets são atendidos juntos ou em seguida: "
+                f"o anterior termina às {hora_parede(maior_fim)} e {pet.nome} só começaria "
+                f"às {hora_parede(inicio)}. Agende {pet.nome} em outra reserva."
+            )
+        maior_fim = fim if maior_fim is None else max(maior_fim, fim)
 
 
 def _compor_atendimentos(fornecedor, itens):
@@ -380,15 +427,17 @@ def _agendar_movel(reserva, fornecedor, itens, composicoes):
             raise ReservaInvalida("Esse horário não está mais aberto.")
         travada.fornecedor = fornecedor
         travadas[parada.pk] = travada
-    # 1b. §3.5.7, §4.23 — `_validar` conferiu antecedência e "uma ida só" contra
-    # a parada que o chamador trouxe, buscada antes da transação e sem lock. É a
-    # linha TRAVADA que vira `inicio`/`fim`, e ela pode ter sido movida no
-    # intervalo (`editar_parada` só recusa mover depois que há reserva). Sem
-    # reconferir, o agendamento nasce fora da regra e nada estoura.
-    inicios = [travadas[item.parada.pk].intervalo(minutos)[0] for item in itens]
+    # 1b. §3.5.7, §4.23 — `_validar` conferiu antecedência, "uma ida só" e a
+    # contiguidade (G43) contra a parada que o chamador trouxe, buscada antes da
+    # transação e sem lock. É a linha TRAVADA que vira `inicio`/`fim`, e ela pode
+    # ter sido movida no intervalo (`editar_parada` só recusa mover depois que há
+    # reserva). Sem reconferir, o agendamento nasce fora da regra e nada estoura.
+    intervalos = [(*travadas[item.parada.pk].intervalo(minutos), item.pet) for item in itens]
+    inicios = [inicio for inicio, _, _ in intervalos]
     if len({inicio.astimezone(fuso_parede()).date() for inicio in inicios}) > 1:
         raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
     _conferir_antecedencia(inicios)
+    _conferir_contiguidade(intervalos)
     # 2. Conta +N de uma vez (D3b): multi-pet na mesma parada não entra pela metade.
     pets_por_parada = defaultdict(list)
     for item in itens:
