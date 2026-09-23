@@ -10,6 +10,38 @@ from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissi
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
+from tests.apoio_agenda import AGORA
+
+
+class Relogio:
+    """`agora()` congelado e ajustável dentro do teste: `relogio.momento = ...`."""
+
+    def __init__(self, momento):
+        self.momento = momento
+
+    def __call__(self):
+        return self.momento
+
+
+@pytest.fixture
+def relogio(monkeypatch):
+    """Congela `nucleo.tempo.agora()` na FONTE — em `timezone.now`, nunca na
+    ligação `agora` que cada módulo importou (§4.3, G42).
+
+    É o único lugar do repositório que nomeia o ponto de patch. Patchar a
+    ligação do módulo congela um caminho e deixa o outro solto: o serviço da
+    parada lê o relógio por `agora()`, que ele importou, E por `hoje_parede()`,
+    que resolve `agora` dentro de `nucleo.tempo` — com o patch por módulo o
+    filtro de data de `_pico_de_vagas` ficava no relógio de verdade, verde ou
+    vermelho conforme o dia em que a suíte rodasse.
+
+    ⚠️ `nucleo.tempo` faz `from django.utils import timezone`, então o patch
+    alcança `django.utils.timezone.now`: o congelamento é global, `auto_now` e
+    `auto_now_add` inclusive. É de propósito — um relógio só para o teste
+    inteiro."""
+    relogio = Relogio(AGORA)
+    monkeypatch.setattr("nucleo.tempo.timezone.now", relogio)
+    return relogio
 
 
 @pytest.fixture(autouse=True)

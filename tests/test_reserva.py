@@ -51,39 +51,18 @@ from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional, Van
 from nucleo.parametros import REGISTRO, Parametro
-from nucleo.tempo import fuso_parede, instante_local
+from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
-from tests.apoio_agenda import corrida, criar_agendamento, em_thread
+from tests.apoio_agenda import HOJE, corrida, criar_agendamento, em_thread
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
-HOJE = datetime.date(2026, 9, 16)  # quarta-feira — o dia do relógio congelado
-AGORA = instante_local(HOJE, datetime.time(9))  # 12:00 UTC
 
 
 def local_(hora, minuto=0, dia=DIA):
     """Hora de parede numa data, no fuso do projeto — compara por instante."""
     return datetime.datetime.combine(dia, datetime.time(hora, minuto), tzinfo=fuso_parede())
-
-
-class Relogio:
-    """`agora()` congelado e ajustável dentro do teste (§4.3)."""
-
-    def __init__(self, momento):
-        self.momento = momento
-
-    def __call__(self):
-        return self.momento
-
-
-@pytest.fixture
-def relogio(monkeypatch):
-    """Um relógio só para os dois serviços que o consultam neste fluxo."""
-    relogio = Relogio(AGORA)
-    monkeypatch.setattr("agendamentos.services.reserva.agora", relogio)
-    monkeypatch.setattr("agendamentos.services.parada_movel.agora", relogio)
-    return relogio
 
 
 def _banho():

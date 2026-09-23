@@ -30,7 +30,7 @@ from agendamentos.services.reserva import HorarioIndisponivel, ItemFixo, ItemMov
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import definir_ancora
 from fornecedores.models import PoliticaCondicao
-from nucleo.tempo import fuso_parede, instante_local
+from nucleo.tempo import fuso_parede
 from pets.models import CondicaoPet, Raca
 from pets.services import criar_pet
 from tests.apoio_agenda import criar_agendamento, deve_falhar_com
@@ -39,8 +39,6 @@ COBRADO = PrecoServico.Modo.COBRADO
 INCLUSO = PrecoServico.Modo.INCLUSO
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
-HOJE = datetime.date(2026, 9, 16)  # o dia do relógio congelado
-AGORA = instante_local(HOJE, datetime.time(9))  # 12:00 UTC
 
 PRECO_BANHO = {"GRANDE": 9000, "PEQUENO": 5000}
 PRECO_HIDRATACAO = {"GRANDE": 3000, "PEQUENO": 2000}
@@ -48,14 +46,6 @@ PRECO_HIDRATACAO = {"GRANDE": 3000, "PEQUENO": 2000}
 
 def local_(hora, minuto=0, dia=DIA):
     return datetime.datetime.combine(dia, datetime.time(hora, minuto), tzinfo=fuso_parede())
-
-
-@pytest.fixture
-def relogio(monkeypatch):
-    """Congela `nucleo.tempo.agora()` na fonte — em `timezone.now`, não na
-    ligação `agora` que cada módulo importou: assim o congelamento não depende
-    de quem importou de onde (§4.3)."""
-    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: AGORA)
 
 
 def _servico(slug):

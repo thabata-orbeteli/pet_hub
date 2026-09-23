@@ -12,6 +12,7 @@ comitam de verdade.
 """
 
 import contextlib
+import datetime
 import threading
 import time
 
@@ -20,6 +21,15 @@ from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import LockNotAvailable
 
 from agendamentos.models import Agendamento
+from nucleo.tempo import instante_local
+
+# ─── O instante congelado da suíte (§4.3) ───
+# Um só, para os três arquivos que o declaravam de três jeitos. Quem congela é
+# a fixture `relogio` do `conftest.py`; aqui fica só o valor, porque os testes
+# também comparam contra ele (`local_(9, 1, HOJE)`).
+
+HOJE = datetime.date(2026, 9, 16)  # quarta-feira — o dia do relógio congelado
+AGORA = instante_local(HOJE, datetime.time(9))  # 9h de parede = 12:00 UTC
 
 
 def constraints_imediatas():

@@ -143,7 +143,7 @@ def _meio_dia_em_sao_paulo(data):
 
 
 @pytest.mark.django_db
-def test_pet_e_idoso_vira_true_ao_cruzar_aniversario_sem_save(cliente, raca_labrador, monkeypatch):
+def test_pet_e_idoso_vira_true_ao_cruzar_aniversario_sem_save(cliente, raca_labrador, relogio):
     # Labrador de 30kg -> GRANDE -> idoso aos 8 anos.
     nascimento = datetime.date(2018, 6, 15)
     pet = criar_pet(
@@ -156,15 +156,15 @@ def test_pet_e_idoso_vira_true_ao_cruzar_aniversario_sem_save(cliente, raca_labr
     )
     assert pet.porte == "GRANDE"
 
-    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: _meio_dia_em_sao_paulo(datetime.date(2026, 6, 14)))
+    relogio.momento = _meio_dia_em_sao_paulo(datetime.date(2026, 6, 14))
     assert pet_e_idoso(pet) is False
 
-    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: _meio_dia_em_sao_paulo(datetime.date(2026, 6, 15)))
+    relogio.momento = _meio_dia_em_sao_paulo(datetime.date(2026, 6, 15))
     assert pet_e_idoso(pet) is True
 
 
 @pytest.mark.django_db
-def test_pet_e_idoso_respeita_o_porte(cliente, raca_labrador, monkeypatch):
+def test_pet_e_idoso_respeita_o_porte(cliente, raca_labrador, relogio):
     # Mesmo aniversário: um GRANDE (8 anos) já é idoso quando um MEDIO (10) não é.
     nascimento = datetime.date(2018, 1, 1)
     grande = criar_pet(
@@ -177,21 +177,20 @@ def test_pet_e_idoso_respeita_o_porte(cliente, raca_labrador, monkeypatch):
     assert medio.porte == "MEDIO"
 
     # 8 anos completos
-    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: _meio_dia_em_sao_paulo(datetime.date(2026, 6, 1)))
+    relogio.momento = _meio_dia_em_sao_paulo(datetime.date(2026, 6, 1))
 
     assert pet_e_idoso(grande) is True
     assert pet_e_idoso(medio) is False
 
 
 @pytest.mark.django_db
-def test_pet_e_idoso_usa_o_dia_local_e_nao_o_de_utc(cliente, raca_labrador, monkeypatch):
+def test_pet_e_idoso_usa_o_dia_local_e_nao_o_de_utc(cliente, raca_labrador, relogio):
     """§4.3 — às 22h em São Paulo já é o dia seguinte em UTC. A idade se conta no
     dia de PAREDE: o aniversário do pet é amanhã, e amanhã só chega quando chega
     aqui.
 
-    Congela `timezone.now` e não `agora`, de propósito: é o ponto que existe
-    igual antes e depois da correção, resolvido a cada chamada. Patchar
-    `"pets.services.agora"` prenderia o teste à ligação de import atual.
+    O congelamento é o da fixture `relogio` do `conftest.py`, em `timezone.now`
+    — o ponto único; o porquê está lá.
     """
     # Labrador de 30kg → GRANDE → idoso aos 8 anos. Faz 8 anos em 01/01/2026.
     pet = criar_pet(
@@ -205,8 +204,7 @@ def test_pet_e_idoso_usa_o_dia_local_e_nao_o_de_utc(cliente, raca_labrador, monk
     assert pet.porte == "GRANDE"
 
     # 01/01/2026 01:00 UTC == 31/12/2025 22:00 em São Paulo.
-    vespera_as_22h = datetime.datetime(2026, 1, 1, 1, 0, tzinfo=datetime.UTC)
-    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: vespera_as_22h)
+    relogio.momento = datetime.datetime(2026, 1, 1, 1, 0, tzinfo=datetime.UTC)
 
     # Pela data local ainda é 31/12/2025 → 7 anos → não é idoso.
     # Pela data UTC já é 01/01/2026 → 8 anos → seria idoso. É o furo.
