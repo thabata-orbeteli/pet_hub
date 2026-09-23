@@ -46,8 +46,9 @@ from agendamentos.services.reserva import (
     ReservaInvalida,
     criar_reserva,
 )
+from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
-from fornecedores.models import AtendimentoRegiao, Fornecedor, Profissional, Van
+from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional, Van
 from nucleo.tempo import fuso_parede, instante_local
 from pets.models import Raca
 from pets.services import criar_pet
@@ -83,11 +84,38 @@ def relogio(monkeypatch):
     return relogio
 
 
+def _banho():
+    """Buscado sob demanda — não há banco na hora da coleção dos testes."""
+    return Servico.objects.get(slug="banho")
+
+
+def _cadastrar_banho(fornecedor):
+    """§3.4.3 (E3.2a) — o mínimo de catálogo para `compor_atendimento` achar
+    célula em todo teste que usa o helper `item_fixo`/`item_movel` padrão:
+    banho, 60 min, nos dois portes que os pets deste arquivo assumem — Thor
+    (30kg → GRANDE) e Mel/Rex/segundo_pet (8kg → PEQUENO), sempre CURTO
+    (Labrador). Buffer do fornecedor fica 0 (default do model), então o
+    composto bate exatamente com o antigo `duracao=60`."""
+    item = ItemCatalogo.objects.create(fornecedor=fornecedor, servico=_banho())
+    for porte in ("GRANDE", "PEQUENO"):
+        PrecoServico.objects.create(
+            item_catalogo=item,
+            especie="CAO",
+            porte=porte,
+            pelagem="CURTO",
+            modo=PrecoServico.Modo.COBRADO,
+            preco_centavos=9000,
+            duracao_minutos=60,
+        )
+    return item
+
+
 @pytest.fixture
 def fixo(agenda, relogio):
     """Fixo da empresa A aberto 9–18 na segunda, com `a` (Amanda, id menor) e
     `a2` (Rafael) — a D1 escolhe pelo id."""
     criar_regra_disponibilidade(agenda.fornecedor_a_fixo, DiaSemana.SEGUNDA, datetime.time(9), datetime.time(18))
+    _cadastrar_banho(agenda.fornecedor_a_fixo)
     return SimpleNamespace(
         **vars(agenda), fornecedor=agenda.fornecedor_a_fixo, a=agenda.profissional_a, a2=agenda.profissional_a2
     )
@@ -98,6 +126,7 @@ def movel(agenda, relogio):
     """Móvel da empresa A com TRÊS vans (`van_a` + duas) e uma segunda cidade
     coberta (`outra`) — a mesma da E2.3."""
     f = agenda.fornecedor_a_movel
+    _cadastrar_banho(f)
     van2 = Van.objects.create(fornecedor=f, apelido="Van 2", placa="AAA0A02")
     van3 = Van.objects.create(fornecedor=f, apelido="Van 3", placa="AAA0A03")
     outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
@@ -124,12 +153,12 @@ def outro_cliente(username="tutor2"):
     return SimpleNamespace(cliente=cliente, pet=segundo_pet(cliente, nome="Rex"))
 
 
-def item_fixo(pet, hora, minuto=0, duracao=60, dia=DIA):
-    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), duracao_minutos=duracao)
+def item_fixo(pet, hora, minuto=0, servicos=None, dia=DIA):
+    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), servicos=servicos or [_banho()])
 
 
-def item_movel(pet, parada, duracao=60):
-    return ItemMovel(pet=pet, parada=parada, duracao_minutos=duracao)
+def item_movel(pet, parada, servicos=None):
+    return ItemMovel(pet=pet, parada=parada, servicos=servicos or [_banho()])
 
 
 def declarar(movel, hora, vagas, regiao=None, dia=DIA):
@@ -332,11 +361,45 @@ def _sem_itens(fixo):
     return fixo.cliente, fixo.fornecedor, [], "pelo menos um pet"
 
 
+def _composicao_celula_ausente(fixo):
+    """R1, §3.4.9 — hidratação nunca foi cadastrada no fornecedor: a recusa
+    de `compor_atendimento` sobe como `ReservaInvalida` antes de qualquer
+    lock, pela mesma porta das outras validações amigáveis."""
+    hidratacao = Servico.objects.get(slug="hidratacao")
+    return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[hidratacao])], "não oferece"
+
+
+def _composicao_condicao_nao_atendida(fixo):
+    """R3 — a política nasce com `atende=False` (§4.9); pet agressivo sem
+    que o fornecedor tenha revisado a política recusa nomeando a condição."""
+    fixo.pet.agressivo = True
+    fixo.pet.save()
+    return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)], "condição"
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "montar",
-    [_pet_de_outro, _item_movel_em_fixo, _fornecedor_inativo, _pet_repetido, _dois_dias, _sem_itens],
-    ids=["pet_de_outro", "item_movel_em_fixo", "fornecedor_inativo", "pet_repetido", "dois_dias", "sem_itens"],
+    [
+        _pet_de_outro,
+        _item_movel_em_fixo,
+        _fornecedor_inativo,
+        _pet_repetido,
+        _dois_dias,
+        _sem_itens,
+        _composicao_celula_ausente,
+        _composicao_condicao_nao_atendida,
+    ],
+    ids=[
+        "pet_de_outro",
+        "item_movel_em_fixo",
+        "fornecedor_inativo",
+        "pet_repetido",
+        "dois_dias",
+        "sem_itens",
+        "composicao_celula_ausente",
+        "composicao_condicao_nao_atendida",
+    ],
 )
 def test_validacao_amigavel_nao_cria_nada(fixo, montar):
     cliente, fornecedor, itens, trecho = montar(fixo)
@@ -366,16 +429,62 @@ def test_criacao_roda_set_constraints_all_immediate_antes_do_primeiro_insert(fix
     assert sqls[posicao_insert].startswith('INSERT INTO "agendamentos_reserva"')
 
 
+@pytest.mark.django_db
+def test_composicao_recusada_nao_bloqueia_nem_grava_nada(fixo):
+    """§3.4.9, §10.7 (E3.2a) — a recusa de `compor_atendimento` (R1) sobe
+    ANTES do primeiro `FOR UPDATE`: nenhum lock aparece no SQL capturado, e
+    nada fica no banco. Não basta provar "nada foi criado" (isso já vale
+    para qualquer `ReservaInvalida`) — aqui a prova é que a composição roda
+    fora da janela do lock, como o §10.7 exige."""
+    hidratacao = Servico.objects.get(slug="hidratacao")
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida, match="[Hh]idrata"):
+            criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[hidratacao])])
+
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith('INSERT INTO "agendamentos_reserva"') for sql in sqls)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_pet_idoso_na_data_do_atendimento_tem_o_acrescimo_no_fim(fixo):
+    """R4, §3.4.9 — o fornecedor passa a atender IDOSO com acréscimo; um cão
+    GRANDE nascido em 2015 já é idoso em 21/09/2026 (limiar de 8 anos,
+    §3.3.2). `fim` reflete a duração composta: 60 (banho) + 15 (acréscimo) =
+    75 → sobe para 90 na grade — a prova de que `criar_reserva` usa a
+    composição de ponta a ponta, não só valida com ela."""
+    PoliticaCondicao.objects.filter(fornecedor=fixo.fornecedor, condicao__slug="IDOSO").update(
+        atende=True, acrescimo_minutos=15
+    )
+    idoso = criar_pet(
+        cliente=fixo.cliente,
+        nome="Duque",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2015, 1, 1),
+    )
+    assert idoso.porte == "GRANDE"
+
+    [agendamento] = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(idoso, 10)]).agendamentos.all()
+
+    assert (agendamento.inicio, agendamento.fim) == (local_(10), local_(10) + datetime.timedelta(minutes=90))
+
+
 # ─── e–g — móvel: D1, A, B, D3b, F ───
 
 
 @pytest.mark.django_db
 def test_movel_um_pet_pega_a_van_de_menor_id_com_parada_e_fim_da_vaga(movel):
     """A — o agendamento ocupa a vaga inteira (60 min na fixture), não a
-    duração do serviço. B — serviço maior que a vaga é recusado."""
+    duração composta do serviço. B — serviço maior que a vaga é recusado,
+    com a duração COMPOSTA (banho + corte de unhas = 90 min)."""
     p = declarar(movel, 15, 2)
 
-    [agendamento] = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p, duracao=30)]).agendamentos.all()
+    [agendamento] = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]).agendamentos.all()
 
     assert agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO
     assert agendamento.van == movel.vans[0]
@@ -383,9 +492,24 @@ def test_movel_um_pet_pega_a_van_de_menor_id_com_parada_e_fim_da_vaga(movel):
     assert agendamento.profissional is None
     assert (agendamento.inicio, agendamento.fim) == (local_(15), local_(16))
 
+    corte_unhas = Servico.objects.get(slug="corte-unhas")
+    item_corte = ItemCatalogo.objects.create(fornecedor=movel.fornecedor, servico=corte_unhas)
+    PrecoServico.objects.create(
+        item_catalogo=item_corte,
+        especie="CAO",
+        porte="PEQUENO",
+        pelagem="CURTO",
+        modo=PrecoServico.Modo.COBRADO,
+        preco_centavos=2500,
+        duracao_minutos=30,
+    )
     antes = contagem()
     with pytest.raises(ReservaInvalida) as excinfo:
-        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(segundo_pet(movel.cliente), p, duracao=90)])
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(segundo_pet(movel.cliente), p, servicos=[_banho(), corte_unhas])],
+        )
     assert "90 min" in str(excinfo.value) and "60 min" in str(excinfo.value)
     assert contagem() == antes
 

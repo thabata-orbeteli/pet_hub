@@ -365,8 +365,7 @@ preço de um fornecedor no painel de outro, o exato dano que o §16.1 existe par
 A composição do §3.4.3, para **um agendamento (um pet)**, em `catalogo.services`:
 `compor(celulas, condicoes, buffer_minutos)` — núcleo PURO, sem ORM, testável sem banco —
 e `compor_atendimento(fornecedor, pet, servicos, data_atendimento)` — o wrapper fino que
-carrega as células e as condições. `criar_reserva` (§10.9-C) continua recebendo a duração
-já composta; o wiring dos dois é E3.2.
+carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, logo abaixo.
 
 - **`ReservaInvalida` desceu para `nucleo.services`.** Nasceu em
   `agendamentos.services.reserva` (E2.4); a composição também precisa recusar com mensagem
@@ -397,6 +396,13 @@ já composta; o wiring dos dois é E3.2.
 - **A recusa "duração maior que a vaga" (§10.9-B) não mudou de lugar** — a composição não
   conhece `Fornecedor.duracao_vaga_minutos` nem `Reserva`; essa conferência continua em
   `criar_reserva`.
+- **`criar_reserva` compõe; preço e duração nunca vêm do chamador (E3.2a, §10.9-C
+  substituída).** `ItemFixo`/`ItemMovel` trocam `duracao_minutos` pelo carrinho (`servicos`);
+  a composição de TODOS os itens roda inteira antes do primeiro `SELECT … FOR UPDATE`
+  (§10.7) — leitura de catálogo não entra na janela do lock. `Composicao` passa a carregar o
+  snapshot do pet (`especie`/`porte`/`pelagem`/`peso_kg`) no momento em que a célula foi
+  escolhida, para a E3.2b congelar o `Agendamento` a partir daqui, nunca re-derivando do
+  `Pet` ao vivo (§4.7).
 
 ### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026* · decisões de 16/09 em §10.8
  
@@ -1687,7 +1693,8 @@ nunca "erro interno".
 - **A** — No móvel o agendamento ocupa a vaga inteira: `fim = inicio + duracao_vaga` (a mesma janela
   do teto; o deslocamento é invisível, §4.22).
 - **B** — Serviço com duração maior que a vaga → recusa.
-- **C** — O serviço de criação recebe a duração já composta; a composição (3.4.3) é E3.
+- **C** — ~~O serviço de criação recebe a duração já composta~~ — **substituída na E3.2a**:
+  `criar_reserva` agora COMPÕE o atendimento internamente, antes de qualquer lock (§3.4.9).
 - **D** — Antecedência mínima e máxima (3.5.7) é conferida na criação, com parâmetros configuráveis
   (§4.12): `ANTECEDENCIA_MINIMA_MINUTOS = 30` e `ANTECEDENCIA_MAXIMA_DIAS = 30` — "1 mês" vira 30 dias,
   o mesmo horizonte da remarcação.

@@ -1,9 +1,14 @@
-"""criar_reserva — §3.5.6, §3.6.2, §10.2, §10.5–10.9 (E2.4).
+"""criar_reserva — §3.5.6, §3.6.2, §10.2, §10.5–10.9 (E2.4) · §3.4.9, §10.9-C
+substituída (E3.2a).
 
 Uma transação, tudo ou nada (§10.5): `Reserva` + um `Agendamento` por pet, já
 em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — o primeiro livre, por
 ordem de cadastro — e um evento `CRIADO` por agendamento (§3.7.5, E2.5). Sem
-HTTP (§4.1); recebe a duração já composta (C, E3).
+HTTP (§4.1); COMPÕE a duração e o preço de cada pet internamente
+(`catalogo.services.compor_atendimento`, §3.4.3) — nenhum parâmetro de
+duração ou preço vem de quem chama. A composição roda inteira ANTES do
+primeiro `SELECT … FOR UPDATE` (§10.7): leitura de catálogo não entra na
+janela do lock.
 
 Ordem de lock (§10.9): Fornecedor → ParadaMovel → Van/Profissional →
 Agendamento; recursos em (inicio, id). A reserva não pede FOR UPDATE no
@@ -30,6 +35,7 @@ from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel, Reserva
 from agendamentos.services.disponibilidade import horarios_livres_fixo
 from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
+from catalogo.services import compor_atendimento
 from fornecedores.models import Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
 from nucleo.services import ErroDeReserva, ReservaInvalida
@@ -68,7 +74,7 @@ class ItemFixo:
 
     pet: object
     inicio: datetime.datetime  # UTC (§4.3), na grade
-    duracao_minutos: int  # já composta (3.4.3), múltiplo de 30
+    servicos: list  # Servico — o carrinho deste pet (§3.4.3); compor_atendimento deriva o resto
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -77,7 +83,7 @@ class ItemMovel:
 
     pet: object
     parada: ParadaMovel
-    duracao_minutos: int  # só para a regra B — o agendamento ocupa a vaga inteira (A)
+    servicos: list  # Servico — o carrinho deste pet; só entra na regra B (A ignora a duração)
 
 
 class _Proximo(Exception):
@@ -120,13 +126,18 @@ def criar_reserva(cliente, fornecedor, itens):
     with traduzindo_concorrencia(), transaction.atomic():
         constraints_imediatas()
         _validar(cliente, fornecedor, itens)
+        # §3.4.3, §10.7 (E3.2a) — compõe TODOS os itens antes de qualquer
+        # FOR UPDATE: leitura de catálogo não entra na janela do lock.
+        composicoes = _compor_atendimentos(fornecedor, itens)
+        if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
+            _validar_vaga_movel(fornecedor, itens, composicoes)
         # O PRIMEIRO INSERT, antes de qualquer lock explícito: com a FK imediata,
         # é aqui que o Fornecedor entra na cadeia (KEY SHARE) — §10.9.
         reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=cliente)
         if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-            _agendar_fixo(reserva, fornecedor, itens)
+            _agendar_fixo(reserva, fornecedor, itens, composicoes)
         else:
-            _agendar_movel(reserva, fornecedor, itens)
+            _agendar_movel(reserva, fornecedor, itens)  # A ignora a duração — fim é a vaga inteira
         # §3.7.5 — o log começa no nascimento. No fim, e não dentro dos
         # savepoints por candidato: o rollback de um candidato descartado não
         # pode deixar evento de um agendamento que não existe.
@@ -157,11 +168,6 @@ def _validar(cliente, fornecedor, itens):
         for item in itens:
             if item.parada.fornecedor_id != fornecedor.pk or not item.parada.ativa:
                 raise ReservaInvalida("Esse horário não está mais aberto.")
-            if item.duracao_minutos > fornecedor.duracao_vaga_minutos:  # B
-                raise ReservaInvalida(
-                    f"O serviço de {item.pet.nome} leva {item.duracao_minutos} min e a vaga desse pet móvel "
-                    f"é de {fornecedor.duracao_vaga_minutos} min."
-                )
     inicios = [_inicio(item, fornecedor) for item in itens]
     if len({inicio.astimezone(fuso_parede()).date() for inicio in inicios}) > 1:
         raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
@@ -172,6 +178,33 @@ def _inicio(item, fornecedor):
     if isinstance(item, ItemFixo):
         return item.inicio
     return item.parada.intervalo(fornecedor.duracao_vaga_minutos)[0]
+
+
+def _compor_atendimentos(fornecedor, itens):
+    """§3.4.3, §10.7 (E3.2a — substitui §10.9-C) — compõe duração e preço de
+    CADA pet, ainda sem nenhum lock: leitura de catálogo não entra na janela
+    do FOR UPDATE. `data_atendimento` é a data LOCAL do início daquele item
+    (R4, §3.4.9) — nunca hoje; o mesmo `_inicio` que a antecedência usa, com
+    a parada AINDA sem lock (a reconferência sob lock continua em
+    `_agendar_movel`, inalterada — a duração composta não muda com ela)."""
+    fuso = fuso_parede()
+    return {
+        id(item): compor_atendimento(
+            fornecedor, item.pet, item.servicos, _inicio(item, fornecedor).astimezone(fuso).date()
+        )
+        for item in itens
+    }
+
+
+def _validar_vaga_movel(fornecedor, itens, composicoes):
+    """B (§10.9-B), agora com a duração COMPOSTA em vez de recebida pronta."""
+    for item in itens:
+        duracao = composicoes[id(item)].duracao_minutos
+        if duracao > fornecedor.duracao_vaga_minutos:
+            raise ReservaInvalida(
+                f"O serviço de {item.pet.nome} leva {duracao} min e a vaga desse pet móvel "
+                f"é de {fornecedor.duracao_vaga_minutos} min."
+            )
 
 
 def _conferir_antecedencia(inicios):
@@ -200,27 +233,28 @@ def _profissionais_livres(fornecedor, data_local, inicio, duracao_minutos):
     return []
 
 
-def _agendar_fixo(reserva, fornecedor, itens):
+def _agendar_fixo(reserva, fornecedor, itens, composicoes):
     fuso = fuso_parede()
     for item in sorted(itens, key=lambda i: (i.inicio, i.pet.pk)):  # D4: (inicio, id)
         data_local = item.inicio.astimezone(fuso).date()
-        fim = item.inicio + datetime.timedelta(minutes=item.duracao_minutos)
-        for candidato in _profissionais_livres(fornecedor, data_local, item.inicio, item.duracao_minutos):
-            if _tentar_profissional(reserva, item, fim, candidato, data_local):
+        duracao = composicoes[id(item)].duracao_minutos
+        fim = item.inicio + datetime.timedelta(minutes=duracao)
+        for candidato in _profissionais_livres(fornecedor, data_local, item.inicio, duracao):
+            if _tentar_profissional(reserva, item, fim, candidato, data_local, duracao):
                 break
         else:
             hora = hora_parede(item.inicio)
             raise HorarioIndisponivel(f"Não há mais horário às {hora} para {item.pet.nome}.", item.pet)
 
 
-def _tentar_profissional(reserva, item, fim, candidato, data_local):
+def _tentar_profissional(reserva, item, fim, candidato, data_local, duracao):
     """Um savepoint por candidato: trava (§10.9 E), reconfere pelo MESMO cálculo
     da E2.2 — ativo, regra, bloqueio, agendamentos — e insere. O rollback do
     savepoint solta o lock: o próximo candidato não fica preso ao anterior."""
     try:
         with transaction.atomic():
             profissional = _travar_profissional(candidato)
-            livres = _profissionais_livres(reserva.fornecedor, data_local, item.inicio, item.duracao_minutos)
+            livres = _profissionais_livres(reserva.fornecedor, data_local, item.inicio, duracao)
             if profissional not in livres:
                 raise _Proximo
             Agendamento.objects.create(

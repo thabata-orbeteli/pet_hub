@@ -194,6 +194,20 @@ def test_compor_atendimento_caminho_feliz(cenario):
     assert composicao.duracao_minutos == 90
     assert composicao.preco_centavos == 9000
     assert composicao.buffer_minutos == 10
+    # Snapshot do pet NO MOMENTO da composição (E3.2a) — a E3.2b congela
+    # Agendamento a partir daqui, nunca re-derivando do Pet ao vivo.
+    assert composicao.especie == "CAO"
+    assert composicao.porte == "GRANDE"
+    assert composicao.pelagem == "CURTO"
+    assert composicao.peso_kg == cenario.pet.peso_kg  # o que foi usado para compor, não um literal
+
+
+def test_compor_nucleo_nao_preenche_snapshot_do_pet():
+    """O núcleo puro não vê `Pet` — só o wrapper `compor_atendimento` sabe
+    quem é o pet e preenche o snapshot (E3.2a)."""
+    composicao = compor([_celula(1, duracao_minutos=30)], [], buffer_minutos=0)
+
+    assert (composicao.especie, composicao.porte, composicao.pelagem, composicao.peso_kg) == (None, None, None, None)
 
 
 @pytest.mark.django_db

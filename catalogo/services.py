@@ -1,5 +1,6 @@
 import dataclasses
 import math
+from decimal import Decimal
 
 from fornecedores.models import MINUTOS_DA_GRADE, PoliticaCondicao
 from nucleo.services import ReservaInvalida
@@ -176,13 +177,24 @@ class LinhaComposta:
 class Composicao:
     """O resultado de compor um carrinho para um pet — duração e preço já
     somados, prontos para o slot do fixo, o `fim` do agendamento e o
-    congelamento em `Agendamento`/`ItemAgendamento` (E3.2)."""
+    congelamento em `Agendamento`/`ItemAgendamento` (E3.2).
+
+    `especie`/`porte`/`pelagem`/`peso_kg` são o SNAPSHOT do pet no momento em
+    que a célula foi escolhida (E3.2a) — a E3.2b congela o `Agendamento` a
+    partir DESTES campos, nunca re-derivando do `Pet` ao vivo: entre compor e
+    gravar o tutor pode editar o peso, e o que vale é o que decidiu o preço
+    agora (§4.7). Ficam `None` só quando saem do núcleo `compor()`, que não
+    vê o pet — `compor_atendimento` sempre os preenche."""
 
     duracao_minutos: int
     preco_centavos: int
     buffer_minutos: int
     condicoes_aplicadas: tuple[CondicaoAplicada, ...]
     linhas: tuple[LinhaComposta, ...]
+    especie: str | None = None
+    porte: str | None = None
+    pelagem: str | None = None
+    peso_kg: Decimal | None = None
 
 
 def _arredondar_duracao_para_cima_na_grade(duracao_minutos):
@@ -295,4 +307,7 @@ def compor_atendimento(fornecedor, pet, servicos, data_atendimento):
     `Membro` (mesmo desenho de `agendamentos.services.disponibilidade`)."""
     celulas = [_celula_do_servico(fornecedor, pet, servico) for servico in servicos]
     condicoes = [_condicao_aplicada(fornecedor, slug) for slug in condicoes_do_pet(pet, data_atendimento)]
-    return compor(celulas, condicoes, fornecedor.buffer_minutos)
+    composicao = compor(celulas, condicoes, fornecedor.buffer_minutos)
+    return dataclasses.replace(
+        composicao, especie=pet.especie, porte=pet.porte, pelagem=pet.pelagem, peso_kg=pet.peso_kg
+    )
