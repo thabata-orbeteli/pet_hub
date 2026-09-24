@@ -36,7 +36,7 @@ from agendamentos.services.parada_movel import declarar_parada, vagas_livres_mov
 from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva, janela_de_antecedencia
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
-from contas.models import PerfilCliente
+from contas.models import Endereco, PerfilCliente
 from contas.services import criar_endereco
 from fornecedores.models import AtendimentoRegiao, PoliticaCondicao
 from fornecedores.services import criar_atendimento_regiao, criar_van, derivar_regiao_do_endereco
@@ -122,6 +122,7 @@ def aceite(duas_empresas, relogio):
     return SimpleNamespace(
         **vars(d),
         cliente=cliente,
+        casa=casa,
         cidade=casa.regiao,
         thor=thor,
         movel=movel,
@@ -165,6 +166,19 @@ def _soma_dos_itens(agendamento):
     return sum(agendamento.itens.values_list("preco_centavos", flat=True))
 
 
+def _endereco_da(reserva):
+    """O snapshot do endereço (§3.6.10, E3.5), relido do banco."""
+    reserva.refresh_from_db()
+    return (
+        reserva.endereco_cep,
+        reserva.endereco_logradouro,
+        reserva.endereco_numero,
+        reserva.endereco_complemento,
+        reserva.endereco_bairro_texto,
+        reserva.endereco_regiao,
+    )
+
+
 def _linhas_por_tabela():
     """Todas as tabelas, não só as que se espera que mudem — é o que dá
     sentido a "e nada mais"."""
@@ -190,9 +204,14 @@ def test_movel_a_proxima_vaga_da_busca_e_reservavel_pelo_preco_mostrado(aceite):
 
     vaga = _vaga_da_proxima(resultado, a.cidade)
     reserva = criar_reserva(
-        a.cliente, resultado.fornecedor, [ItemMovel(pet=a.thor, parada=vaga.parada, servicos=a.carrinho)]
+        a.cliente,
+        resultado.fornecedor,
+        [ItemMovel(pet=a.thor, parada=vaga.parada, servicos=a.carrinho)],
+        endereco=a.casa,
     )
 
+    # A van sabe aonde ir: a casa de onde a busca partiu, copiada (§3.6.10, §4.7).
+    assert _endereco_da(reserva) == ("09010000", "Rua do Tutor", "10", "", "", a.cidade)
     [agendamento] = reserva.agendamentos.all()
     assert agendamento.inicio == resultado.proxima_vaga
     assert agendamento.valor_centavos == resultado.preco_centavos == _soma_dos_itens(agendamento) == 11500
@@ -237,8 +256,11 @@ def test_movel_dois_pets_em_paralelo_na_mesma_parada(aceite):
             ItemMovel(pet=a.thor, parada=vaga.parada, servicos=a.carrinho),
             ItemMovel(pet=mel, parada=vaga.parada, servicos=a.carrinho),
         ],
+        endereco=a.casa,
     )
 
+    # Um endereço por RESERVA, não por pet: as duas vans vão à mesma casa (§3.6.4).
+    assert _endereco_da(reserva) == ("09010000", "Rua do Tutor", "10", "", "", a.cidade)
     por_pet = {agendamento.pet: agendamento for agendamento in reserva.agendamentos.all()}
     assert set(por_pet) == {a.thor, mel}
     assert {agendamento.inicio for agendamento in por_pet.values()} == {do_thor.proxima_vaga}
@@ -301,6 +323,8 @@ def test_fixo_pet_que_vira_idoso_ate_a_data_tem_o_acrescimo_e_o_preco_da_busca(a
         a.cliente, resultado.fornecedor, [ItemFixo(pet=duque, inicio=escolhido.inicio, servicos=[a.banho])]
     )
 
+    # Fixo sem taxi dog: ninguém vai até o tutor, e nada do endereço dele é guardado (§16.3).
+    assert _endereco_da(reserva) == (None,) * 6
     [agendamento] = reserva.agendamentos.all()
     assert agendamento.inicio == instante_local(SEGUNDA, datetime.time(9))
     assert agendamento.fim - agendamento.inicio == datetime.timedelta(minutes=90)  # 60 + 15 = 75 → 90 na grade
@@ -350,9 +374,10 @@ def test_preco_novo_na_celula_muda_a_busca_e_nao_o_agendamento(aceite):
     _declarar(a.movel, a.cidade, AMANHA, 15, vagas=1)
     [antes] = buscar_fornecedores(a.cidade, pet=a.thor, servicos=a.carrinho)
     vaga = _vaga_da_proxima(antes, a.cidade)
-    [agendamento] = criar_reserva(
-        a.cliente, a.movel, [ItemMovel(pet=a.thor, parada=vaga.parada, servicos=a.carrinho)]
-    ).agendamentos.all()
+    reserva = criar_reserva(
+        a.cliente, a.movel, [ItemMovel(pet=a.thor, parada=vaga.parada, servicos=a.carrinho)], endereco=a.casa
+    )
+    [agendamento] = reserva.agendamentos.all()
 
     # O concierge edita a célula — `PrecoServicoAdmin` não tem regra além do save.
     celula = PrecoServico.objects.get(item_catalogo__fornecedor=a.movel, item_catalogo__servico=a.banho, porte="GRANDE")
@@ -368,3 +393,6 @@ def test_preco_novo_na_celula_muda_a_busca_e_nao_o_agendamento(aceite):
     agendamento.refresh_from_db()
     assert agendamento.valor_centavos == antes.preco_centavos == 11500
     assert agendamento.itens.get(servico=a.banho).preco_centavos == 9000
+    # O endereço também é passado: o tutor muda a casa, a ida marcada não muda.
+    Endereco.objects.filter(pk=a.casa.pk).update(logradouro="Rua Nova", numero="99")
+    assert _endereco_da(reserva) == ("09010000", "Rua do Tutor", "10", "", "", a.cidade)

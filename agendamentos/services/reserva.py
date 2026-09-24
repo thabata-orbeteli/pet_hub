@@ -1,5 +1,5 @@
 """criar_reserva — §3.5.6, §3.6.2, §10.2, §10.5–10.9 (E2.4) · §3.4.9, §10.9-C
-substituída (E3.2a) · snapshot e itens (E3.2b).
+substituída (E3.2a) · snapshot e itens (E3.2b) · endereço do móvel (E3.5).
 
 Uma transação, tudo ou nada (§10.5): `Reserva` + um `Agendamento` por pet, já
 em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — o primeiro livre, por
@@ -15,11 +15,19 @@ janela do lock.
 (§3.6.1, §4.7): entre compor e gravar o tutor pode editar o peso, e o que vale
 é o que decidiu o preço. É por isso que `_congelar` só recebe a composição.
 
+O endereço segue a mesma regra (§3.6.10, §4.7 — E3.5): no MÓVEL ele é
+obrigatório, do tutor e dentro da região de cada parada; é conferido antes de
+qualquer lock e copiado para a `Reserva` da MESMA instância que foi conferida,
+nunca relido. Cópia, e não FK para o `Endereco`: é dado pessoal, e a E7
+anonimiza (§16.4).
+
 Ordem de lock (§10.9): Fornecedor → ParadaMovel → Van/Profissional →
 Agendamento; recursos em (inicio, id). A reserva não pede FOR UPDATE no
 Fornecedor — não mexe no teto —, mas a FK da Reserva o segura em KEY SHARE
 desde o primeiro INSERT, e é isso que a mantém na ordem da cadeia (ver
-`constraints_imediatas`). A exclusion constraint roda IMMEDIATE (D1) para a
+`constraints_imediatas`). O mesmo INSERT segura em KEY SHARE a `Regiao` do
+endereço — fora da cadeia, e sem risco: ninguém trava `Regiao` com FOR
+UPDATE. A exclusion constraint roda IMMEDIATE (D1) para a
 colisão aparecer no INSERT, dentro de um savepoint: o rollback do savepoint
 solta o lock do candidato, e o próximo é tentado.
 
@@ -124,13 +132,16 @@ def traduzindo_concorrencia():
         raise
 
 
-def criar_reserva(cliente, fornecedor, itens):
+def criar_reserva(cliente, fornecedor, itens, *, endereco=None):
     """`itens`: lista de `ItemFixo` (fornecedor FIXO) ou `ItemMovel` (MOVEL), um
-    por pet. Devolve a `Reserva` com os agendamentos criados, ou levanta
-    `ErroDeReserva` sem deixar nada no banco."""
+    por pet. `endereco`: o `contas.Endereco` onde a van atende — obrigatório no
+    MOVEL, proibido no FIXO (§3.6.10). Devolve a `Reserva` com os agendamentos
+    criados, ou levanta `ErroDeReserva` sem deixar nada no banco."""
     with traduzindo_concorrencia(), transaction.atomic():
         constraints_imediatas()
         _validar(cliente, fornecedor, itens)
+        # E3.5 — também sem lock nenhum: endereço recusado não trava parada.
+        _validar_endereco(cliente, fornecedor, itens, endereco)
         # §3.4.3, §10.7 (E3.2a) — compõe TODOS os itens antes de qualquer
         # FOR UPDATE: leitura de catálogo não entra na janela do lock.
         composicoes = _compor_atendimentos(fornecedor, itens)
@@ -144,12 +155,12 @@ def criar_reserva(cliente, fornecedor, itens):
         )
         # O PRIMEIRO INSERT, antes de qualquer lock explícito: com a FK imediata,
         # é aqui que o Fornecedor entra na cadeia (KEY SHARE) — §10.9.
-        reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=cliente)
+        reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=cliente, **_campos_do_endereco(endereco))
         if fornecedor.tipo == Fornecedor.Tipo.FIXO:
             congelados = _agendar_fixo(reserva, fornecedor, itens, composicoes)
         else:
             # A ignora a duração — fim é a vaga inteira; o snapshot não muda por isso.
-            congelados = _agendar_movel(reserva, fornecedor, itens, composicoes)
+            congelados = _agendar_movel(reserva, fornecedor, itens, composicoes, endereco)
         # §3.6.3 — as linhas do carrinho, num INSERT só. No fim, e não dentro
         # dos savepoints por candidato, pelo mesmo motivo do evento abaixo.
         ItemAgendamento.objects.bulk_create(
@@ -179,6 +190,23 @@ def _campos_do_snapshot(composicao):
             for condicao in composicao.condicoes_aplicadas
         ],
         "buffer_minutos": composicao.buffer_minutos,
+    }
+
+
+def _campos_do_endereco(endereco):
+    """§3.6.10, §4.7 — as seis colunas do endereço da `Reserva`, COPIADAS da
+    instância que `_validar_endereco` conferiu: o que vale é o endereço cuja
+    região foi aceita, não uma releitura. Sem endereço (fixo sem taxi dog), as
+    seis ficam nulas — o ramo "nenhum" do CHECK `reserva_endereco_inteiro_ou_nenhum`."""
+    if endereco is None:
+        return {}
+    return {
+        "endereco_cep": endereco.cep,
+        "endereco_logradouro": endereco.logradouro,
+        "endereco_numero": endereco.numero,
+        "endereco_complemento": endereco.complemento,
+        "endereco_bairro_texto": endereco.bairro_texto,
+        "endereco_regiao_id": endereco.regiao_id,
     }
 
 
@@ -226,6 +254,49 @@ def _validar(cliente, fornecedor, itens):
     if len({inicio.astimezone(fuso_parede()).date() for inicio in inicios}) > 1:
         raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
     _conferir_antecedencia(inicios)
+
+
+def _validar_endereco(cliente, fornecedor, itens, endereco):
+    """§3.6.10 — endereço obrigatório ⟺ taxi dog OU móvel. A `Reserva` ainda
+    não tem taxi dog (onda 2): hoje a regra é só o MÓVEL, e o ramo do taxi dog
+    entra aqui junto com o campo.
+
+    Roda antes de qualquer lock, com a parada que o chamador trouxe; a
+    reconferência da região contra a parada TRAVADA é o passo 1b de
+    `_agendar_movel`."""
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        # ⬜ Onda 2: com `reserva.taxi_dog`, o fixo passa a pedir endereço também.
+        if endereco is not None:
+            raise ValueError(
+                "Fornecedor fixo sem taxi dog não recebe endereço — ninguém vai até o cliente, "
+                "e não se guarda dado pessoal à toa (§3.6.10, §16.3)."
+            )
+        return
+    if endereco is None:
+        raise ReservaInvalida("Escolha o endereço onde a van vai atender.")
+    if endereco.cliente_id != cliente.pk:
+        raise ReservaInvalida("Esse endereço não é seu.")
+    _conferir_regiao_do_endereco(endereco, [(item.pet, item.parada) for item in itens])
+
+
+def _endereco_cai_na(endereco, regiao_id):
+    """O endereço está na região da parada: é ela, ou um bairro filho dela — a
+    mesma regra de `busca._cobre_a_cidade`, em Python. Endereço sem região (CEP
+    fora das regiões curadas) não cai em lugar nenhum: a plataforma não sabe
+    onde é, então não promete (§3.8.2)."""
+    regiao = endereco.regiao
+    return regiao is not None and regiao_id in (regiao.pk, regiao.pai_id)
+
+
+def _conferir_regiao_do_endereco(endereco, pares):
+    """§3.6.10 — o endereço cai na região da parada de TODOS os pets. `pares`
+    é uma lista de `(pet, parada)`: a parada é a do chamador em
+    `_validar_endereco` e a travada no passo 1b de `_agendar_movel`."""
+    for pet, parada in pares:
+        if not _endereco_cai_na(endereco, parada.regiao_id):
+            raise ReservaInvalida(
+                f"A vaga de {pet.nome} é em {parada.regiao.nome}, e o endereço escolhido fica fora de lá."
+            )
 
 
 def _inicio(item, fornecedor):
@@ -434,7 +505,7 @@ def _vaga_da_parada(fornecedor, parada):
     return None
 
 
-def _agendar_movel(reserva, fornecedor, itens, composicoes):
+def _agendar_movel(reserva, fornecedor, itens, composicoes, endereco):
     """Como `_agendar_fixo`, devolve os pares `(agendamento, composicao)`."""
     minutos = fornecedor.duracao_vaga_minutos
     # 1. Trava cada parada envolvida uma vez, em (inicio, id) — §10.7, D4.
@@ -457,6 +528,11 @@ def _agendar_movel(reserva, fornecedor, itens, composicoes):
         raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
     _conferir_antecedencia(inicios)
     _conferir_contiguidade(intervalos)
+    # E3.5 — o mesmo furo na região: `editar_parada` também troca a cidade de
+    # uma parada sem reserva, e a van iria a um endereço fora da vaga. No
+    # caminho feliz é só comparação de ids — `endereco.regiao` já veio da
+    # primeira conferência.
+    _conferir_regiao_do_endereco(endereco, [(item.pet, travadas[item.parada.pk]) for item in itens])
     # 2. Conta +N de uma vez (D3b): multi-pet na mesma parada não entra pela metade.
     pets_por_parada = defaultdict(list)
     for item in itens:

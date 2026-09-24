@@ -3,9 +3,9 @@
 E2.1: só o esqueleto e as travas do banco; E2.3 trouxe `parada_movel`; E2.5, a
 `confirmacao`. A E3.2b trouxe o **snapshot do atendimento** — `valor_centavos`,
 `porte`, `pelagem`, `peso_kg`, `condicoes_aplicadas`, `buffer_minutos` — e o
-`ItemAgendamento`. `ordem_fila`, o dinheiro e o endereço da `Reserva` entram
-nas sessões seguintes: cada coluna chega junto com a funcionalidade que a
-preenche.
+`ItemAgendamento`; a E3.5, o **endereço do atendimento** na `Reserva`
+(§3.6.10). `ordem_fila` e o dinheiro entram nas sessões seguintes: cada coluna
+chega junto com a funcionalidade que a preenche.
 """
 
 from django.contrib.postgres.constraints import ExclusionConstraint
@@ -19,6 +19,7 @@ from nucleo.expressoes import NumNonNulls, TsTzRange
 from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase, ModeloImutavel
 from pets.models import Pelagem, Porte
+from regioes.model_fields import CampoCep
 
 
 class Reserva(ModeloBase):
@@ -33,11 +34,71 @@ class Reserva(ModeloBase):
     fornecedor = models.ForeignKey("fornecedores.Fornecedor", on_delete=models.PROTECT, related_name="reservas")
     cliente = models.ForeignKey("contas.PerfilCliente", on_delete=models.PROTECT, related_name="reservas")
 
+    # ─── O endereço do atendimento (§3.6.10, §4.7) — E3.5 ───
+    # Aonde a van vai. Snapshot copiado do `contas.Endereco` por `criar_reserva`:
+    # se o tutor editar ou apagar a casa depois, a ida de três meses atrás
+    # continua verdadeira (§3.6.1). NULO quando ninguém vai até o cliente (fixo
+    # sem taxi dog) — "obrigatório no móvel" cruza com `fornecedor.tipo`, então
+    # mora no serviço (§4.19); aqui fica só o "inteiro ou nenhum".
+    #
+    # ⚠️ SEM FK para `Endereco` — exceção deliberada à regra do §3.6.2 ("guarda-se
+    # o resultado e mantém-se a FK"). O "de quem é" já está em `cliente`; uma FK
+    # para a linha viva seria um segundo caminho até o dado mais sensível do
+    # sistema (§16.3), e a anonimização da E7 (§16.4) teria de segui-lo.
+    endereco_cep = CampoCep(null=True, blank=True)
+    endereco_logradouro = models.CharField(max_length=200, null=True, blank=True)
+    endereco_numero = models.CharField(max_length=20, null=True, blank=True)
+    endereco_complemento = models.CharField(max_length=100, null=True, blank=True)
+    endereco_bairro_texto = models.CharField(max_length=100, null=True, blank=True)
+    # PROTECT: região é dado curado (§3.8.2) — não some com reserva apontando.
+    # Pode ser um BAIRRO filho da cidade da vaga: é a região do endereço, não a da parada.
+    endereco_regiao = models.ForeignKey(
+        "regioes.Regiao",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reservas",
+    )
+
     objects = QuerySetComFornecedorComoDono.as_manager()
 
     class Meta:
         verbose_name = "reserva"
         verbose_name_plural = "reservas"
+        constraints = [
+            # §4.19 — o endereço entra inteiro ou não entra: a van não sai com
+            # meio endereço. Mesmo idioma de `busca_sem_resultado_pet_inteiro_ou_nenhum`,
+            # mais uma volta: "inteiro" é também CEP, logradouro e número não
+            # vazios. Complemento e bairro podem ser '' — são `blank=True` no
+            # `Endereco`, e o ViaCEP devolve bairro vazio em cidade sem
+            # codificação por logradouro (§3.8.4). A anonimização (§16.4) zera os
+            # seis juntos e cai no ramo "nenhum".
+            models.CheckConstraint(
+                condition=Q(
+                    endereco_cep__isnull=True,
+                    endereco_logradouro__isnull=True,
+                    endereco_numero__isnull=True,
+                    endereco_complemento__isnull=True,
+                    endereco_bairro_texto__isnull=True,
+                    endereco_regiao__isnull=True,
+                )
+                | (
+                    Q(
+                        endereco_cep__isnull=False,
+                        endereco_logradouro__isnull=False,
+                        endereco_numero__isnull=False,
+                        endereco_complemento__isnull=False,
+                        endereco_bairro_texto__isnull=False,
+                        endereco_regiao__isnull=False,
+                    )
+                    & ~Q(endereco_cep="")
+                    & ~Q(endereco_logradouro="")
+                    & ~Q(endereco_numero="")
+                ),
+                name="reserva_endereco_inteiro_ou_nenhum",
+                violation_error_message="O endereço da reserva entra inteiro ou não entra.",
+            ),
+        ]
 
     def __str__(self):
         return f"Reserva {self.uuid} · {self.fornecedor}"

@@ -10,7 +10,7 @@ from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissi
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
-from tests.apoio_agenda import AGORA
+from tests.apoio_agenda import AGORA, endereco_em
 
 
 class Relogio:
@@ -163,7 +163,8 @@ def agenda(duas_empresas):
     ATENDE no fixo da empresa A (multi-pet paralelo e remanejo), uma reserva
     em cada fornecedor que os testes usam, e uma parada no móvel da A — desde
     a E2.3 agendamento com van exige parada (CHECK `agendamento_van_com_parada`).
-    21/09 11h local = 14h UTC, o `as_(14)` da E2.1. Nasceu em
+    21/09 11h local = 14h UTC, o `as_(14)` da E2.1. O tutor tem um endereço na
+    cidade das paradas — a reserva do móvel exige (§3.6.10, E3.5). Nasceu em
     `test_agendamentos.py` (E2.1); é compartilhada pelos testes da agenda desde
     a E2.2."""
     d = duas_empresas
@@ -186,6 +187,7 @@ def agenda(duas_empresas):
         **vars(d),
         cliente=cliente,
         pet=pet,
+        endereco=endereco_em(cliente, d.regiao),
         profissional_a2=profissional_a2,
         parada_a=ParadaMovel.objects.create(
             fornecedor=d.fornecedor_a_movel,

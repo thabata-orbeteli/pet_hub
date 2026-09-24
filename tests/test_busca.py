@@ -28,7 +28,7 @@ from nucleo.tempo import fuso_parede, hoje_parede, instante_local
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
-from tests.apoio_agenda import AGORA, HOJE, criar_agendamento
+from tests.apoio_agenda import AGORA, HOJE, criar_agendamento, endereco_em
 
 COBRADO = PrecoServico.Modo.COBRADO
 INCLUSO = PrecoServico.Modo.INCLUSO
@@ -524,7 +524,11 @@ def test_criar_reserva_continua_levantando_para_movel_sem_duracao_da_vaga(busca)
 
     with pytest.raises(DuracaoDaVagaAusente):
         criar_reserva(
-            busca.pet.cliente, fornecedor, [ItemMovel(pet=busca.pet, parada=parada, servicos=[busca.banho])]
+            busca.pet.cliente,
+            fornecedor,
+            [ItemMovel(pet=busca.pet, parada=parada, servicos=[busca.banho])],
+            # Um endereço válido: a duração da vaga é a ÚNICA coisa errada aqui.
+            endereco=endereco_em(busca.pet.cliente, busca.regiao),
         )
 
 

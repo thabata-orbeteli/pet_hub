@@ -21,6 +21,7 @@ from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import LockNotAvailable
 
 from agendamentos.models import Agendamento
+from contas.models import Endereco
 from nucleo.tempo import instante_local
 
 # ─── O instante congelado da suíte (§4.3) ───
@@ -145,6 +146,17 @@ def deve_falhar_com(violacao, constraint):
     causa = excinfo.value.__cause__
     assert isinstance(causa, violacao), causa
     assert causa.diag.constraint_name == constraint
+
+
+def endereco_em(cliente, regiao, **campos):
+    """Um `Endereco` do tutor com a região JÁ PRONTA — pelo ORM, sem passar pelo
+    CEP. A derivação CEP → região é de `contas.services.criar_endereco` e tem
+    teste próprio; aqui o que importa ao móvel é a região (§3.6.10).
+    `regiao=None` é o CEP fora das regiões curadas (§3.8.2)."""
+    campos.setdefault("cep", "09000000")
+    campos.setdefault("logradouro", "Rua do Tutor")
+    campos.setdefault("numero", "10")
+    return Endereco.objects.create(cliente=cliente, regiao=regiao, **campos)
 
 
 def criar_agendamento(agenda, inicio, fim, **campos):

@@ -741,13 +741,53 @@ decidiu o preço (§4.7).
   produção**, conferido no Neon antes de gerar. Fora dessa condição, `NOT NULL` novo exige
   backfill (skill `migration-segura`).
  
-**Continua fora:** `endereco_snapshot` (3.6.10) · os agregados de dinheiro e o
-`status_pagamento` da `Reserva` (E5, §14) · `ordem_fila` (E4) · `observacao_atendimento` e
-`registro_tecnico`.
+**Continua fora:** os agregados de dinheiro e o `status_pagamento` da `Reserva` (E5, §14) ·
+`ordem_fila` (E4) · `observacao_atendimento` e `registro_tecnico`. *(O `endereco_snapshot`
+entrou na E3.5, logo abaixo.)*
  
 > ⬜ **Adiado, e é adiamento registrado, não esquecimento:** o **trigger append-only no
 > `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (§8.4).
 > Hoje não há o que ele barre, e o trigger do §10.10, decisão 1 é o molde pronto.
+
+##### ✅ O que a E3.5 construiu: o endereço do atendimento — *24/09/2026*
+
+Lacuna achada pelo aceite da E3 (`tests/test_aceite_e3.py`): a reserva do móvel nascia sem
+dizer aonde a van vai.
+
+**Construído:** o `endereco_snapshot` da `Reserva` são **seis colunas** — `endereco_cep`,
+`endereco_logradouro`, `endereco_numero`, `endereco_complemento`, `endereco_bairro_texto` e
+`endereco_regiao` (FK `Regiao`, `PROTECT`) —, todas anuláveis. O prefixo segue
+`Fornecedor.endereco_*`. `criar_reserva(..., endereco=)` recebe o `Endereco` do tutor e
+**copia** as seis a partir da **mesma instância que conferiu**, nunca relendo a linha — pelo
+mesmo motivo de a composição não reler o `Pet` (§3.4.9).
+
+- **Obrigatório no móvel; proibido no fixo sem taxi dog.** No fixo, endereço recebido é
+  `ValueError` (erro de programação): ninguém vai até o cliente, e não se guarda dado
+  pessoal à toa (§16.3).
+- **O endereço é do tutor da reserva e cai na região da parada de TODOS os pets** — a
+  própria cidade ou um bairro filho dela, a mesma regra da busca (§3.8.3). Endereço sem
+  região (CEP fora das curadas) não cai em lugar nenhum. Tudo isso roda **antes do primeiro
+  `FOR UPDATE`** e é `ReservaInvalida` com mensagem pronta.
+- **A região é reconferida sob o lock**, no mesmo passo que reconfere a antecedência:
+  `editar_parada` troca a `regiao` de uma parada sem reserva, e entre a validação e o
+  `FOR UPDATE` a van poderia ser mandada a um endereço fora da vaga sem nada estourar
+  (§4.23).
+- **CHECK `reserva_endereco_inteiro_ou_nenhum`** (§4.19): os seis nulos, ou os seis
+  preenchidos com CEP, logradouro e número não vazios. Complemento e bairro podem ser `''`
+  — o ViaCEP devolve bairro vazio. *"Obrigatório no móvel"* cruza com `fornecedor.tipo` e
+  mora no serviço; o banco guarda só o "inteiro ou nenhum".
+
+> ⚠️ **Sem FK para `Endereco` — exceção deliberada à regra do snapshot** ("guarda-se o
+> resultado e mantém-se a FK", acima). A FK do snapshot serve para "de quem é" e para
+> relatório; aqui o "de quem é" já está em `cliente`, e uma FK para a linha viva seria um
+> **segundo caminho até o dado mais sensível do sistema** (§16.3), que a anonimização da E7
+> teria de seguir (§16.4). Sem ela, o tutor apaga a própria casa sem nada o segurar, e a ida
+> de três meses atrás continua verdadeira.
+
+> ⬜ **Adiado, registrado em 24/09/2026:** o ramo **taxi dog** do §3.6.10. A `Reserva` ainda
+> não tem o campo `taxi_dog` (onda 2); quando ele entrar, o fixo com taxi dog passa a exigir
+> endereço pela mesma porta (`_validar_endereco`). Contra qual região o endereço confere ali —
+> a área do taxi dog (§3.8.3) — é decisão da sessão do taxi dog, não desta.
  
 #### 3.6.3 Congela-se linha a linha, não só o total
  
@@ -2469,6 +2509,11 @@ dois se resolvem assim:
  
 - `Agendamento` e `MovimentoFinanceiro` **permanecem** — são registro financeiro;
 - `PerfilCliente` é **anonimizado**;
+- a `Reserva` **permanece**, mas o snapshot do endereço vai a NULL — `endereco_cep`,
+  `endereco_logradouro`, `endereco_numero`, `endereco_complemento`, `endereco_bairro_texto`
+  e `endereco_regiao`, **os seis juntos**, porque o CHECK `reserva_endereco_inteiro_ou_nenhum`
+  não aceita meio endereço. A cidade do atendimento continua em
+  `Agendamento.parada_movel.regiao` (3.6.2, E3.5);
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 ### 16.5 O trio obrigatório — e ele é da E7
  

@@ -299,7 +299,10 @@ def test_movel_congela_o_mesmo_snapshot_embora_o_fim_seja_a_vaga_inteira(movel, 
     """Regra A: no móvel o `fim` é o fim da vaga, não a duração composta. O
     snapshot não segue essa regra — ele é o que decidiu o preço."""
     reserva = criar_reserva(
-        movel.cliente, movel.fornecedor_a_movel, [item_movel(movel.pet, movel.parada_a, ("banho", "hidratacao"))]
+        movel.cliente,
+        movel.fornecedor_a_movel,
+        [item_movel(movel.pet, movel.parada_a, ("banho", "hidratacao"))],
+        endereco=movel.endereco,
     )
 
     [agendamento] = reserva.agendamentos.all()
