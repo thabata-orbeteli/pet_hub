@@ -997,6 +997,37 @@ sem a quantidade ao lado**.
 #### 3.8.7 Preço na listagem: filtro opcional de pet
  
 **Sem pet, sem preço.** Nada de *"a partir de R$ 45"* — §4.18.
+
+**O preço só aparece com pet _e_ serviços, e sai da composição** — `compor_atendimento`
+(§3.4.9), o mesmo número do checkout (§4.18). Pet sem serviços filtra aptidão e não mostra
+preço. Fornecedor que recusa a composição do carrinho sai da lista.
+
+#### 3.8.8 Decisões de construção da E3.3a — *24/09/2026*
+
+`buscar_fornecedores(regiao, pet=None, servicos=None)` → lista de `ResultadoBusca`
+(`fornecedor`, `tipo`, `selo_vai_ate_voce`, `preco_centavos`), em
+`agendamentos/services/busca.py`.
+
+- **Mora em `agendamentos`, não em `regioes`.** `regioes.services` é importado por
+  `regioes.model_fields`, que `contas.models` e `fornecedores.models` usam. Importar
+  `catalogo` ou `fornecedores` de lá fecharia um ciclo. Em `agendamentos` a direção já é
+  essa, e a E3.3b (próxima vaga) vai ler `ParadaMovel` lá mesmo.
+- **Cobertura:** o móvel entra por `AtendimentoRegiao` (`ATENDIMENTO_MOVEL`) na cidade,
+  **sem olhar `ParadaMovel`** (§3.5.5.8). O fixo entra pela região do endereço, que pode
+  ser a cidade ou um bairro filho dela (`pai`). Só entram fornecedor ativo e região ativa.
+- **Região que não é `CIDADE` é recusada** com `ValueError` até a onda 2 (§3.5.5.7). Sem
+  isso, um bairro devolveria lista vazia em silêncio (§4.23).
+- **Aptidão por `Exists` correlacionado por fornecedor**, sobre a matriz (célula
+  `COBRADO`/`INCLUSO` de item ativo, §3.4.7) e sobre a `PoliticaCondicao` (`atende=True`,
+  R3). Não há segunda fonte da verdade. A correlação é também o isolamento do §16.1.
+- **`IDOSO` é derivado em `hoje_parede()`**, passado explicitamente, e a mesma data vai
+  para a composição. A reserva reconfere na data real do atendimento (R4).
+- **Uma composição por candidato**, sem otimizar. No volume do piloto (poucos fornecedores
+  por cidade) isso custa algumas queries por linha. O que dispara a revisão é o volume.
+- **Ordem `(nome, id)`**: determinística e provisória. A ordenação de verdade é onda 2
+  (§3.8.6).
+- **Ficou fora:** registrar busca sem resultado (§8.20), próxima vaga do móvel (E3.3b),
+  distância, avaliação e views.
  
 ### 3.9 Empresa, unidades, vans e custos do fornecedor ✅ *fechado em 29/08 · confirmado em 30/08*
  
