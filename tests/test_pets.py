@@ -30,7 +30,7 @@ def raca_srd_cao(db):
 @pytest.fixture
 def cliente(db):
     Usuario = get_user_model()
-    user = Usuario.objects.create_user(username="tutor", password="x")
+    user = Usuario.objects.create_user(username="tutor")
     return PerfilCliente.objects.create(user=user, telefone="11999999999")
 
 
@@ -318,8 +318,8 @@ def test_criar_pet_com_pelagem_explicita_para_srd(cliente, raca_srd_cao):
 @pytest.mark.django_db
 def test_pet_isolamento_por_cliente(raca_labrador):
     Usuario = get_user_model()
-    cliente_a = PerfilCliente.objects.create(user=Usuario.objects.create_user(username="a", password="x"), telefone="1")
-    cliente_b = PerfilCliente.objects.create(user=Usuario.objects.create_user(username="b", password="x"), telefone="2")
+    cliente_a = PerfilCliente.objects.create(user=Usuario.objects.create_user(username="a"), telefone="1")
+    cliente_b = PerfilCliente.objects.create(user=Usuario.objects.create_user(username="b"), telefone="2")
 
     pet_a = criar_pet(
         cliente=cliente_a, nome="A", especie="CAO", raca=raca_labrador, peso_kg="10.00", data_nascimento=datetime.date(2020, 1, 1)
@@ -345,7 +345,7 @@ def test_politica_condicao_isolamento_por_empresa():
         endereco_cep="09000000", endereco_logradouro="Rua B", endereco_numero="2",
     )
     membro_a = Membro.objects.create(
-        user=Usuario.objects.create_user(username="dono_a", password="x"), empresa=empresa_a, papel=Membro.Papel.DONO
+        user=Usuario.objects.create_user(username="dono_a"), empresa=empresa_a, papel=Membro.Papel.DONO
     )
 
     visiveis = set(PoliticaCondicao.objects.para(membro_a))

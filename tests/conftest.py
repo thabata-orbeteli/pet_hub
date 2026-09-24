@@ -46,10 +46,13 @@ def relogio(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _hasher_rapido(settings):
-    """Só em teste: `duas_empresas` cria três usuários com senha, e o PBKDF2 de
-    produção custava ~2 s de setup por teste — 352 testes em ~10 min, também
-    no hook de pre-commit. O que se testa aqui é permissão e isolamento
-    (§16.1), nunca a força do hash; produção continua com o padrão do Django."""
+    """Só em teste, e hoje é proteção: desde o G41 nenhum teste cria usuário
+    com senha — `create_user(username=...)` e, quando precisa de sessão,
+    `force_login`. Quando `duas_empresas` criava três usuários com senha, o
+    PBKDF2 de produção custava ~2 s de setup por teste — 352 testes em
+    ~10 min, também no hook de pre-commit. O que se testa aqui é permissão e
+    isolamento (§16.1), nunca a força do hash; produção continua com o
+    padrão do Django."""
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
@@ -122,9 +125,9 @@ def duas_empresas(db):
         fornecedor=fornecedor_b_movel, regiao=regiao, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
     )
 
-    user_dono_a = Usuario.objects.create_user(username="dono_a", password="x")
-    user_operador_a_fixo = Usuario.objects.create_user(username="operador_a_fixo", password="x")
-    user_dono_b = Usuario.objects.create_user(username="dono_b", password="x")
+    user_dono_a = Usuario.objects.create_user(username="dono_a")
+    user_operador_a_fixo = Usuario.objects.create_user(username="operador_a_fixo")
+    user_dono_b = Usuario.objects.create_user(username="dono_b")
 
     membro_dono_a = Membro.objects.create(user=user_dono_a, empresa=empresa_a, papel=Membro.Papel.DONO)
     membro_operador_a_fixo = Membro.objects.create(

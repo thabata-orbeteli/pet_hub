@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, OperationalError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection
 from django.db.models import Q
 from django.test.utils import CaptureQueriesContext
 from psycopg.errors import CheckViolation, DeadlockDetected, ExclusionViolation

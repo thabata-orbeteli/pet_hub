@@ -8,13 +8,12 @@ from django.db import IntegrityError, transaction
 from contas.admin import EnderecoAdmin, EnderecoInline
 from contas.models import Endereco, Membro, PerfilCliente
 from contas.services import NumeroObrigatorio, criar_endereco, dados_da_empresa_para
-from fornecedores.models import Empresa
 
 
 @pytest.fixture
 def cliente(db):
     Usuario = get_user_model()
-    user = Usuario.objects.create_user(username="tutor", password="x")
+    user = Usuario.objects.create_user(username="tutor")
     return PerfilCliente.objects.create(user=user, telefone="11999990000")
 
 

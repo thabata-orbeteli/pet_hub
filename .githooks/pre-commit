@@ -4,6 +4,19 @@ set -e
 # grep de segredo (§4.1) — milissegundos, roda antes do pytest (~30s).
 git diff --cached -U0 | .githooks/grep-segredo.py
 
+# ruff (E9 + F, no pyproject.toml) — só erro real, milissegundos; barra antes
+# do pytest. Sem isort e sem formatter: estilo não barra commit.
+if [ -x .venv/bin/ruff ]; then
+    RUFF=.venv/bin/ruff
+elif command -v ruff > /dev/null 2>&1; then
+    RUFF=ruff
+else
+    echo "pre-commit: ruff não encontrado. Ative o venv ou rode:"
+    echo "  .venv/bin/pip install -r requirements-dev.txt"
+    exit 1
+fi
+"$RUFF" check --quiet .
+
 if [ -x .venv/bin/pytest ]; then
     PYTEST=.venv/bin/pytest
 elif command -v pytest > /dev/null 2>&1; then

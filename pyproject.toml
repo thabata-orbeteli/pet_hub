@@ -6,3 +6,11 @@ pythonpath = ["."]
 markers = [
     "demonstracao: prova o que acontece SEM a proteção — documenta o risco, não protege nada",
 ]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+# Só erro real (E3.x2): sintaxe, import morto, variável sem uso, nome indefinido.
+# Sem isort, sem formatter, sem regra de estilo — estilo não barra commit.
+select = ["E9", "F"]

@@ -22,7 +22,7 @@ import pytest
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import transaction
 from psycopg.errors import CheckViolation, UniqueViolation
 
 from agendamentos.admin import ParadaMovelAdmin, ParadaMovelForm

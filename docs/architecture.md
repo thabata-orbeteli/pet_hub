@@ -1278,6 +1278,29 @@ def criar_reserva(cliente, itens_por_pet, inicio):
 ⚠️ **Corolário de infraestrutura:** o **worker** (§13.2) chama os **mesmos serviços**. Se a
 regra estiver na view, o motor de tempo não alcança ela.
  
+#### 4.1.1 Onde mora a validação — *24/09/2026 (G39)*
+ 
+| A regra… | Mora em | O Admin/ModelForm |
+|---|---|---|
+| **consulta outras linhas ou precisa de lock** — inclusive ler, pela FK, o `tipo` do fornecedor ou a `funcao` do profissional | **função no serviço** | chama o **mesmo serviço**: no `clean()` se a regra não trava, no `_post_clean()` se trava (G40) |
+| **é sobre a própria linha, sem consulta** | **`Model.clean()`** — ou CHECK, quando o banco consegue expressar (§4.19) | herda pelo `full_clean()` |
+ 
+**Por quê:** `Model.clean()` não roda no `save()` nem no `objects.create()` — só no
+`full_clean()`, e só para quem lembrar de chamar. O lock só vale dentro da transação do
+serviço. E o worker chama o serviço, nunca o form (§4.1).
+ 
+**Conferência dos casos da E2.2 à E2.4** *(24/09 — conferido, não reescrito)*:
+ 
+| Caso | Etapa | |
+|---|---|---|
+| `validar_declaracao` — só FIXO, profissional do mesmo fornecedor e ATENDE; serviço, e `FormComDeclaracaoValidada.clean()` | E2.2 | ✅ |
+| CHECKs da `RegraDisponibilidade` — fim depois do início, grade, dia da semana | E2.2 | ✅ |
+| `Fornecedor.clean()` — móvel exige `duracao_vaga_minutos` | E2.3 | ✅ |
+| Teto Σ vagas ≤ vans — `conferir_parada`, `conferir_duracao_vaga`, `conferir_desativacao_van`; serviço com lock, e `_post_clean` | E2.3 | ✅ |
+| **`validar_declaracao_movel`** — só MÓVEL, com duração da vaga, na região declarada. Lê o Fornecedor e **consulta `AtendimentoRegiao`**, mas mora em `agendamentos/models/parada_movel.py` e roda em `ParadaMovel.clean()` e `PadraoParadaMovel.clean()` | E2.3 | ⚠️ **diverge** — as duas portas estão cobertas (o serviço dispara via `full_clean()`, o form herda); o que diverge é o lugar. G39 |
+| `conferir_bloqueio` — sem reserva dentro do bloqueio (§10.9 E); serviço com lock, `_post_clean` e `salvar_bloqueio` | E2.4 | ✅ |
+| D3b e parada com reserva — `conferir_parada` | E2.4 | ✅ |
+ 
 ### 4.2 Identificador público em UUID
  
 ### 4.3 Tudo em UTC no banco, fuso apenas na apresentação
@@ -1570,9 +1593,9 @@ background.
 | G36 | Subir `SECURE_HSTS_SECONDS` de 3600 para 31536000 e avaliar `includeSubDomains`/`preload` | Depois de ~2 semanas de HTTPS saudável em produção, antes do piloto com tutor real |
 | G37 | Tirar o `migrate` do `buildCommand` e rodá-lo como passo controlado (`preDeployCommand` ou manual) | E5, junto com o staging (§13.4) |
 | G38 | Reavaliar `CompressedManifestStaticFilesStorage` (cache-busting por hash) — hoje o storage é sem manifest, para não acoplar `collectstatic` ao `pytest`. Importa mais com os ~120ms de latência Brasil→EUA (G29) | Antes do piloto aberto |
-| G39 | **Alinhar o padrão de validação entre tabelas** — a E2.2 ficou com função no serviço chamada pelo `ModelForm`; a E2.3/E2.4 com `Model.clean()` + `full_clean()`. Duas formas certas, mas só uma deve virar o padrão | `/ultrareview` da E2 |
+| G39 | **Mover `validar_declaracao_movel` para o serviço.** O critério fechou em §4.1.1 *(24/09, E3.x2)*, e este é o único caso da E2.2–E2.4 que diverge: consulta `AtendimentoRegiao` e roda em `ParadaMovel.clean()`/`PadraoParadaMovel.clean()`. As duas portas já estão cobertas — muda o lugar, não o efeito | E4, com o gerador do roteiro — o primeiro serviço a escrever em `PadraoParadaMovel` |
 | G40 | ⚠️ **`_post_clean` é API privada do Django** — os forms do Admin de `ParadaMovel` e `Van` dependem dela para rodar o serviço com o lock. O teste de Admin é o alarme | A cada atualização de versão do Django |
-| G41 | **Varrer o que sobrou de hardcoded** contra `nucleo/parametros.py` (G11), e limpar as senhas fixas de teste anteriores ao hook em `tests/conftest.py` | `/ultrareview` da E2 |
+| G41 | **Arredondamento do gerador de matriz: regra (§4.12) ou estrutura?** Em `catalogo/services.py`: preço para cima na dezena de centavos, duração no múltiplo de 5 min, mínimo de 5 min — `catalogo-servicos.md` §5.6 não fecha esses valores. O resto fechou em 24/09 (E3.x2): a varredura não achou regra fora de `parametro()` (a grade de 30 é estrutura), e nenhum teste cria mais usuário com senha | G24 — tela de catálogo em lote, onde o dono usa o gerador |
 | ~~G42~~ | ~~Congelar relógio em teste patchando módulo por nome~~ | ✅ **Fechado em 23/09 (E3)** — a fixture `relogio` mora em `tests/conftest.py` e congela **`nucleo.tempo.timezone.now`**, a fonte: `agora()` e `hoje_parede()` param juntos. É o único lugar do repositório que nomeia o ponto de patch, e `test_nucleo.py::test_fixture_relogio_congela_agora_e_hoje_parede_juntos` recusa a volta ao patch por módulo. |
 | ~~G43~~ | ~~Multi-pet espalhado pelo dia~~ | ✅ **Fechado em 23/09** — a regra da contiguidade e a tolerância configurável vivem em `multiplos-pets.md` §3.3, que é a fonte |
 | G44 | ⚠️ **A remarcação precisa reconferir a contiguidade** contra os **outros agendamentos da mesma reserva** (3.7.6, `multiplos-pets.md` §3.3). Mover um pet **é criar horário novo** — não vale a dispensa do cancelamento, que só tolera o buraco porque ele **sobra** de uma decisão já tomada | Quando a remarcação for construída |
@@ -2068,6 +2091,10 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 > feito pelo Claude Code — commit direto no terminal passaria direto. Git
 > hook cumpre "barra commit vermelho" dos dois lados. Setup e limitações em
 > `claude/ambiente-desenvolvimento.md`.
+>
+> *(24/09/2026, E3.x2)* O hook roda **grep de segredo → `ruff check` → `pytest`**, e o CI
+> roda `ruff check` antes do `pytest`. O ruff é só `E9` + `F` — erro real, sem isort e
+> sem formatter.
  
 ### 12.3 O que fazer no Claude Code **primeiro** — ✅ **E0 FECHADA EM 11/09/2026**
  
