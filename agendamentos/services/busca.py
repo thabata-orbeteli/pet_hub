@@ -38,19 +38,35 @@ logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class ProximaVaga:
+    """O que a busca mostra de uma `VagaLivre`: a `parada` que
+    `criar_reserva` recebe, o `inicio` (UTC) e quantos pets cabem nela —
+    `disponiveis`, o menor entre vagas restantes e vans livres. As vans ficam
+    de fora: o cliente nunca vê a van (§3.5.5.4). Quem precisa delas lê a
+    `VagaLivre` inteira, em `vagas_livres_movel`."""
+
+    parada: ParadaMovel
+    inicio: datetime.datetime
+    disponiveis: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class ResultadoBusca:
     """Uma linha da listagem. `preco_centavos` só existe com pet E serviços, e
     é o `preco_centavos` da `Composicao` — o mesmo número do checkout
-    (§4.18); `None` nunca vira "a partir de" (§3.8.7). `proxima_vaga` (UTC)
-    só existe no MÓVEL: é o *"vai até você · próxima vaga: terça, 14h"* do
-    §3.5.5.8; `None` quando não há vaga reservável no horizonte — e o
-    fornecedor continua na lista."""
+    (§4.18); `None` nunca vira "a partir de" (§3.8.7).
+
+    `proxima_vaga` só existe no MÓVEL: é o *"vai até você · próxima vaga:
+    terça, 14h"* do §3.5.5.8 — a E4 passa `proxima_vaga.parada` a
+    `criar_reserva` sem reler vagas, e `disponiveis` diz quantos pets cabem
+    NELA. `None` quando não há vaga reservável no horizonte — e o fornecedor
+    continua na lista."""
 
     fornecedor: Fornecedor
     tipo: str
     selo_vai_ate_voce: bool
     preco_centavos: int | None
-    proxima_vaga: datetime.datetime | None
+    proxima_vaga: ProximaVaga | None
 
 
 def _cobre_a_cidade(regiao):
@@ -95,15 +111,16 @@ def _atende_a_condicao(slug):
 
 
 def _proxima_vaga(fornecedor, regiao):
-    """§3.5.5.8, §4.18 — o início (UTC) da primeira parada ATIVA na região do
-    cliente que ainda tem vaga E van livre, dentro da janela de antecedência
-    da reserva (§3.5.7). Uma vaga que o checkout recusaria não é "próxima
-    vaga".
+    """§3.5.5.8, §4.18 — a `ProximaVaga` da primeira parada ATIVA na região
+    do cliente que ainda tem vaga E van livre, dentro da janela de
+    antecedência da reserva (§3.5.7). Uma vaga que o checkout recusaria não é
+    "próxima vaga".
 
     A regra de "vaga e van livres" é `vagas_livres_movel`, reaproveitada
-    inteira — leitura sem lock; quem garante é `criar_reserva`. Uma consulta
-    pelas datas que têm parada e `vagas_livres_movel` por data, até achar a
-    primeira: aceitável no volume do piloto (§3.8.8), sem otimizar."""
+    inteira — leitura sem lock; quem garante é `criar_reserva`, que trava a
+    parada pelo pk e reconta. Uma consulta pelas datas que têm parada e
+    `vagas_livres_movel` por data, até achar a primeira: aceitável no volume
+    do piloto (§3.8.8), sem otimizar."""
     primeiro, ultimo = janela_de_antecedencia()
     fuso = fuso_parede()
     datas = (
@@ -121,7 +138,7 @@ def _proxima_vaga(fornecedor, regiao):
     for data in datas:
         for vaga in vagas_livres_movel(fornecedor, regiao, data):
             if primeiro <= vaga.inicio <= ultimo:
-                return vaga.inicio
+                return ProximaVaga(parada=vaga.parada, inicio=vaga.inicio, disponiveis=vaga.disponiveis)
     return None
 
 
@@ -181,7 +198,8 @@ def buscar_fornecedores(regiao, pet=None, servicos=None):
       candidato (aceitável no volume do piloto, §3.8.8). Quem recusa a
       composição (`ReservaInvalida`) sai da lista, e o móvel cujo atendimento
       não cabe na vaga também (regra B do §10.9, antecipada).
-    - Móvel ganha `proxima_vaga`; fixo fica com `None`.
+    - Móvel ganha `proxima_vaga` (a `ProximaVaga`, reservável direto, sem as
+      vans); fixo fica com `None`.
     - Móvel sem `duracao_vaga_minutos` sai da lista com `logger.error` — o
       Sentry transforma em evento. Erro de cadastro de um fornecedor não
       derruba a busca da cidade inteira; `criar_reserva` continua levantando.

@@ -6,6 +6,7 @@ preço pela mesma `compor_atendimento` do checkout quando há pet e serviços
 (§4.18).
 """
 
+import dataclasses
 import datetime
 import logging
 from types import SimpleNamespace
@@ -23,6 +24,7 @@ from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
+from fornecedores.services import criar_van
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede, hoje_parede, instante_local
 from pets.models import Raca
@@ -443,11 +445,13 @@ def test_proxima_vaga_pula_o_que_nao_da_para_reservar(busca):
     presa = _parada(f, outra, amanha, 12)
     _agendar(busca, presa, instante_local(amanha, datetime.time(12)), instante_local(amanha, datetime.time(13, 30)))
     _parada(f, busca.regiao, amanha, 13)  # sobra vaga, mas não van
-    _parada(f, busca.regiao, amanha, 15)  # a primeira reservável
+    quinze = _parada(f, busca.regiao, amanha, 15)  # a primeira reservável
 
     resultado = _resultado(buscar_fornecedores(busca.regiao), f)
 
-    assert resultado.proxima_vaga == instante_local(amanha, datetime.time(15))
+    assert resultado.proxima_vaga.parada == quinze
+    assert resultado.proxima_vaga.inicio == instante_local(amanha, datetime.time(15))
+    assert resultado.proxima_vaga.disponiveis == 1
 
 
 @pytest.mark.django_db
@@ -462,7 +466,57 @@ def test_proxima_vaga_respeita_a_antecedencia_maxima(busca):
     assert _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga is None
 
     _parada(f, busca.regiao, dia_limite, 9)  # exatamente no limite
-    assert _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga == limite
+    assert _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga.inicio == limite
+
+
+@pytest.mark.django_db
+def test_proxima_vaga_disponiveis_desconta_o_que_ja_foi_reservado(busca):
+    """E3.x1 — "cabem os dois?" sai da própria `proxima_vaga`. Duas vans e
+    duas vagas às 15h: cabem dois; um agendamento depois, a mesma parada
+    continua sendo a próxima, com lugar para um."""
+    f = busca.fornecedor_a_movel
+    criar_van(f, "Van A2", "AAA0A01")
+    quinze = _parada(f, busca.regiao, HOJE + datetime.timedelta(days=1), 15, vagas=2)
+
+    # O controle: sem nada reservado, os dois lugares aparecem.
+    assert _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga.disponiveis == 2
+
+    _agendar(busca, quinze, *quinze.intervalo(60))
+
+    depois = _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga
+    assert depois.parada == quinze
+    assert depois.disponiveis == 1
+
+
+@pytest.mark.django_db
+def test_proxima_vaga_disponiveis_e_o_menor_entre_vagas_e_vans(busca):
+    """Duas vagas às 15h e duas vans, mas a `van_a` está presa até 15h30 num
+    atendimento mais longo que a vaga, de outra parada: cabe UM pet, não
+    dois. É o `VagaLivre.disponiveis` — a busca não pode trocar pelo
+    `vagas_restantes`."""
+    f = busca.fornecedor_a_movel
+    criar_van(f, "Van A2", "AAA0A01")
+    amanha = HOJE + datetime.timedelta(days=1)
+    presa = _parada(f, busca.regiao, amanha, 14)  # 1 vaga, ocupada: não é candidata
+    _agendar(busca, presa, instante_local(amanha, datetime.time(14)), instante_local(amanha, datetime.time(15, 30)))
+    quinze = _parada(f, busca.regiao, amanha, 15, vagas=2)
+
+    proxima = _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga
+
+    assert proxima.parada == quinze
+    assert proxima.disponiveis == 1
+
+
+@pytest.mark.django_db
+def test_proxima_vaga_nao_expoe_a_van(busca):
+    """§3.5.5.4 — o cliente nunca vê a van. A busca devolve só o que a
+    listagem e o checkout usam; quem precisa das vans lê a `VagaLivre`."""
+    f = busca.fornecedor_a_movel
+    _parada(f, busca.regiao, HOJE + datetime.timedelta(days=1), 15)
+
+    proxima = _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga
+
+    assert [campo.name for campo in dataclasses.fields(proxima)] == ["parada", "inicio", "disponiveis"]
 
 
 @pytest.mark.django_db

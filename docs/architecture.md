@@ -986,7 +986,8 @@ RegiaoFaixaCep   regiao_id, cep_inicio, cep_fim
 RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 ```
  
-**Piloto: São Bernardo do Campo, Santo André e São Caetano do Sul (SP).** Gatilho **G19**.
+**Piloto: São Bernardo do Campo, Santo André e São Caetano do Sul (SP).** ✅ Semeadas pela
+`regioes` 0002 (G19, fechado).
  
 > ✅ **O nível `BAIRRO` existe no modelo mas não é usado na onda 1.** **O campo fica; o dado
 > espera.**
@@ -1014,6 +1015,16 @@ Endereco    cliente_id, cep, logradouro, numero, complemento,
             apelido, padrao
             latitude, longitude     ← NULOS no MVP
 ```
+
+**Sem número, `S/N`** — *24/09/2026 (E3.x1)*. `numero` nunca é vazio: `criar_endereco`
+recusa vazio ou só espaços com `NumeroObrigatorio`, e a mensagem orienta *"use S/N"*. O Admin
+(o form do `Endereco` e o inline na tela do cliente) recusa pelo campo obrigatório, com a mesma
+mensagem. Ainda não há serviço de edição, e hoje a única porta de edição é o Admin. Quando o
+serviço existir, ele chama `validar_numero`.
+
+**Sem CHECK no `Endereco`:** é regra de entrada com mensagem, não invariante catastrófica
+(§4.19). O backstop no banco é o `reserva_endereco_inteiro_ou_nenhum`, que recusa `''` no
+snapshot da reserva (§3.6.2, E3.5).
  
 #### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
  
@@ -1079,7 +1090,8 @@ volta vazia.
   cliente, nem pet, nem CEP. A mesma pessoa buscando cinco vezes gera cinco linhas, e esse
   é o preço aceito de não guardar quem.
 - **`proxima_vaga` só no móvel** (o fixo fica com `None`): é o início da primeira
-  `ParadaMovel` ativa **na região do cliente** com vaga e van livres. A regra é a de
+  `ParadaMovel` ativa **na região do cliente** com vaga e van livres — **desde a E3.x1, a
+  `ProximaVaga`** (abaixo). A regra é a de
   `vagas_livres_movel`, reaproveitada inteira e lida sem lock (quem garante é
   `criar_reserva`). Sem vaga no horizonte, `None`, e o fornecedor **continua na lista**
   (§3.5.5.8).
@@ -1102,6 +1114,24 @@ volta vazia.
   não há lista a proteger.
 - **Ficou fora:** relatório e tela das buscas sem resultado (§8.20, step 2), próxima vaga
   do fixo, distância, avaliação, ordenação (onda 2) e views.
+
+**E3.x1 — *24/09/2026*.** Atrito do aceite da E3: a busca devolvia o **instante** da próxima
+vaga, e `criar_reserva` pede a **`ParadaMovel`**. A E4 teria de reler `vagas_livres_movel` e
+casar pelo início.
+
+- **`proxima_vaga` passou a ser a `ProximaVaga`**, uma projeção da `VagaLivre` com só
+  `parada`, `inicio` e `disponiveis`. A E4 reserva com o que a busca devolveu:
+  `ItemMovel(parada=proxima_vaga.parada, …)`. A leitura continua sem lock, e `criar_reserva`
+  trava a parada pelo pk e reconta.
+- ⚠️ **A busca não expõe a van.** A projeção deixa `vans_livres` de fora: o cliente nunca vê a
+  van (§3.5.5.4). A `VagaLivre` inteira continua em `vagas_livres_movel`, para quem precisa
+  das vans (`criar_reserva`, o painel).
+- **`disponiveis` é o menor entre vagas restantes e vans livres** (`VagaLivre.disponiveis`): uma
+  van presa num atendimento mais longo, de outra parada, tira um lugar mesmo com vaga sobrando.
+- **É a primeira vaga com pelo menos um lugar**, não a primeira com N. Com N pets e
+  `disponiveis < N`, a tela do §10.5 (`[14h só o Thor]` `[15h os dois]`) relê
+  `vagas_livres_movel`. É atrito aceito, sem G novo.
+- **O fixo continua sem horário na busca** — é o G45.
  
 ### 3.9 Empresa, unidades, vans e custos do fornecedor ✅ *fechado em 29/08 · confirmado em 30/08*
  
@@ -1520,7 +1550,7 @@ background.
 | G16 | **Marca no INPI** — 18 a 34 meses | Assim que o nome fechar |
 | G17 | **Gateway retém por ≥45 dias** e faz estorno parcial de split? | Ponto 5 |
 | G18 | **Medir a frequência de remarcação tardia** | Após o piloto |
-| G19 | **Curar as três cidades do ABC** — **sem bairro** | Antes do primeiro fornecedor |
+| ~~G19~~ | ~~Curar as três cidades do ABC — sem bairro~~ | ✅ **Fechado em 11/09 (E1) · registrado em 24/09 (E3.x1)** — `regioes/migrations/0002_seed_cidades_abc.py` semeou Santo André, São Caetano do Sul e São Bernardo do Campo com a faixa de CEP **própria** de cada uma, conferida em 11/09, e os apelidos. Não usou o bloco combinado 08970–09999, que inclui Diadema e Mauá. Sem bairro (§3.5.5.7). A revisão anual das faixas segue no G20. |
 | G20 | **Revisar as faixas de CEP** | Anual |
 | G21 | **Geocodificar o endereço do fornecedor** | Onda 2 |
 | G22 | **Migrar para CNPJ próprio** (`custos.md` §5.2.1) | No primeiro fornecedor fora da família |
@@ -1546,6 +1576,7 @@ background.
 | ~~G42~~ | ~~Congelar relógio em teste patchando módulo por nome~~ | ✅ **Fechado em 23/09 (E3)** — a fixture `relogio` mora em `tests/conftest.py` e congela **`nucleo.tempo.timezone.now`**, a fonte: `agora()` e `hoje_parede()` param juntos. É o único lugar do repositório que nomeia o ponto de patch, e `test_nucleo.py::test_fixture_relogio_congela_agora_e_hoje_parede_juntos` recusa a volta ao patch por módulo. |
 | ~~G43~~ | ~~Multi-pet espalhado pelo dia~~ | ✅ **Fechado em 23/09** — a regra da contiguidade e a tolerância configurável vivem em `multiplos-pets.md` §3.3, que é a fonte |
 | G44 | ⚠️ **A remarcação precisa reconferir a contiguidade** contra os **outros agendamentos da mesma reserva** (3.7.6, `multiplos-pets.md` §3.3). Mover um pet **é criar horário novo** — não vale a dispensa do cancelamento, que só tolera o buraco porque ele **sobra** de uma decisão já tomada | Quando a remarcação for construída |
+| G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | Antes da tela do fornecedor **FIXO** (onda 2) |
  
 ---
  

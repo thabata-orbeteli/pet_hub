@@ -11,14 +11,13 @@ ORM, como nos outros arquivos. O que o DONO declara (cobertura,
 paradas, regra do fixo, van) vai pelos serviços dele, com o teto no caminho.
 As cidades são as do piloto, semeadas com a faixa de CEP real.
 
-⚠️ Pontes que a E4 vai ter de repetir, escritas aqui com serviços públicos —
-atrito, não falta (decidido na E3.4):
-- `ResultadoBusca.proxima_vaga` é um instante, e `criar_reserva` pede a
-  `ParadaMovel`: a ponte é `vagas_livres_movel` + igualdade de início
-  (`_vaga_da_proxima`).
-- No fixo a busca não traz horário: compõe-se NA DATA escolhida (R4), pedem-se
-  os `horarios_livres_fixo` com essa duração e filtra-se pela
-  `janela_de_antecedencia()` — que `horarios_livres_fixo` não aplica.
+No móvel não há ponte: `ResultadoBusca.proxima_vaga` traz a `parada`, que vai
+direto para `criar_reserva` (E3.x1).
+
+⚠️ A ponte que a E4 ainda teria de repetir, escrita aqui com serviços públicos
+— atrito, não falta (G45): no fixo a busca não traz horário. Compõe-se NA DATA
+escolhida (R4), pedem-se os `horarios_livres_fixo` com essa duração e filtra-se
+pela `janela_de_antecedencia()` — que `horarios_livres_fixo` não aplica.
 """
 
 import datetime
@@ -32,7 +31,7 @@ from django.contrib.auth import get_user_model
 from agendamentos.models import BuscaSemResultado, DiaSemana, ParadaMovel, StatusAgendamento
 from agendamentos.services.busca import buscar_fornecedores
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade, horarios_livres_fixo
-from agendamentos.services.parada_movel import declarar_parada, vagas_livres_movel
+from agendamentos.services.parada_movel import declarar_parada
 from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva, janela_de_antecedencia
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
@@ -40,7 +39,7 @@ from contas.models import Endereco, PerfilCliente
 from contas.services import criar_endereco
 from fornecedores.models import AtendimentoRegiao, PoliticaCondicao
 from fornecedores.services import criar_atendimento_regiao, criar_van, derivar_regiao_do_endereco
-from nucleo.tempo import fuso_parede, hoje_parede, instante_local
+from nucleo.tempo import hoje_parede, instante_local
 from pets.models import Raca
 from pets.services import condicoes_do_pet, criar_pet
 from regioes.models import Regiao
@@ -132,7 +131,7 @@ def aceite(duas_empresas, relogio):
     )
 
 
-# ─── As pontes e o apoio ───
+# ─── O apoio ───
 
 
 def _declarar(fornecedor, regiao, dia, hora, vagas):
@@ -140,21 +139,6 @@ def _declarar(fornecedor, regiao, dia, hora, vagas):
     return declarar_parada(
         ParadaMovel(fornecedor=fornecedor, regiao=regiao, data=dia, horario_inicio=datetime.time(hora), vagas=vagas)
     )
-
-
-def _vaga_da_proxima(resultado, regiao):
-    """A PONTE da E4: a busca devolve o instante da próxima vaga, e
-    `criar_reserva` pede a `ParadaMovel`. Relê as vagas livres do dia e fica
-    com a de mesmo início — exatamente uma, pela `parada_movel_unica`
-    (fornecedor, região, data, horário). Atrito registrado na E3.4: a busca
-    poderia devolver a `VagaLivre` direto."""
-    data_local = resultado.proxima_vaga.astimezone(fuso_parede()).date()
-    [vaga] = [
-        vaga
-        for vaga in vagas_livres_movel(resultado.fornecedor, regiao, data_local)
-        if vaga.inicio == resultado.proxima_vaga
-    ]
-    return vaga
 
 
 def _do(resultados, fornecedor):
@@ -200,9 +184,10 @@ def test_movel_a_proxima_vaga_da_busca_e_reservavel_pelo_preco_mostrado(aceite):
 
     [resultado] = buscar_fornecedores(a.cidade, pet=a.thor, servicos=a.carrinho)
     assert resultado.fornecedor == a.movel
-    assert resultado.proxima_vaga == instante_local(AMANHA, datetime.time(15))
+    vaga = resultado.proxima_vaga
+    assert vaga.inicio == instante_local(AMANHA, datetime.time(15))
 
-    vaga = _vaga_da_proxima(resultado, a.cidade)
+    # Sem reler vagas: a parada que a busca devolveu é a que a reserva recebe.
     reserva = criar_reserva(
         a.cliente,
         resultado.fornecedor,
@@ -213,7 +198,7 @@ def test_movel_a_proxima_vaga_da_busca_e_reservavel_pelo_preco_mostrado(aceite):
     # A van sabe aonde ir: a casa de onde a busca partiu, copiada (§3.6.10, §4.7).
     assert _endereco_da(reserva) == ("09010000", "Rua do Tutor", "10", "", "", a.cidade)
     [agendamento] = reserva.agendamentos.all()
-    assert agendamento.inicio == resultado.proxima_vaga
+    assert agendamento.inicio == vaga.inicio
     assert agendamento.valor_centavos == resultado.preco_centavos == _soma_dos_itens(agendamento) == 11500
     snapshot = (
         agendamento.porte,
@@ -235,8 +220,8 @@ def test_movel_dois_pets_em_paralelo_na_mesma_parada(aceite):
     por pet (§3.8.7): cada agendamento grava o preço que a busca mostrou para
     ELE, e o snapshot DELE. A G43 aceita — mesmo início, união contínua.
 
-    "Cabem os dois?" não sai do `ResultadoBusca`, e sim de
-    `VagaLivre.disponiveis`, do outro lado da ponte."""
+    "Cabem os dois?" sai do próprio `ResultadoBusca`:
+    `proxima_vaga.disponiveis` é quantos pets cabem nela (E3.x1)."""
     a = aceite
     van2 = criar_van(a.movel, "Van 2", "AAA0A02")
     mel = _labrador(a.cliente, "Mel", "8.00", datetime.date(2023, 1, 1))
@@ -246,7 +231,7 @@ def test_movel_dois_pets_em_paralelo_na_mesma_parada(aceite):
     [do_thor] = buscar_fornecedores(a.cidade, pet=a.thor, servicos=a.carrinho)
     [da_mel] = buscar_fornecedores(a.cidade, pet=mel, servicos=a.carrinho)
     assert do_thor.proxima_vaga == da_mel.proxima_vaga
-    vaga = _vaga_da_proxima(do_thor, a.cidade)
+    vaga = do_thor.proxima_vaga
     assert vaga.disponiveis == 2
 
     reserva = criar_reserva(
@@ -263,7 +248,7 @@ def test_movel_dois_pets_em_paralelo_na_mesma_parada(aceite):
     assert _endereco_da(reserva) == ("09010000", "Rua do Tutor", "10", "", "", a.cidade)
     por_pet = {agendamento.pet: agendamento for agendamento in reserva.agendamentos.all()}
     assert set(por_pet) == {a.thor, mel}
-    assert {agendamento.inicio for agendamento in por_pet.values()} == {do_thor.proxima_vaga}
+    assert {agendamento.inicio for agendamento in por_pet.values()} == {vaga.inicio}
     assert {agendamento.van for agendamento in por_pet.values()} == {a.van_a, van2}
 
     ag_thor, ag_mel = por_pet[a.thor], por_pet[mel]
@@ -373,9 +358,11 @@ def test_preco_novo_na_celula_muda_a_busca_e_nao_o_agendamento(aceite):
     a = aceite
     _declarar(a.movel, a.cidade, AMANHA, 15, vagas=1)
     [antes] = buscar_fornecedores(a.cidade, pet=a.thor, servicos=a.carrinho)
-    vaga = _vaga_da_proxima(antes, a.cidade)
     reserva = criar_reserva(
-        a.cliente, a.movel, [ItemMovel(pet=a.thor, parada=vaga.parada, servicos=a.carrinho)], endereco=a.casa
+        a.cliente,
+        a.movel,
+        [ItemMovel(pet=a.thor, parada=antes.proxima_vaga.parada, servicos=a.carrinho)],
+        endereco=a.casa,
     )
     [agendamento] = reserva.agendamentos.all()
 
