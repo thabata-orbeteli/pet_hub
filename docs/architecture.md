@@ -1002,7 +1002,7 @@ sem a quantidade ao lado**.
 (§3.4.9), o mesmo número do checkout (§4.18). Pet sem serviços filtra aptidão e não mostra
 preço. Fornecedor que recusa a composição do carrinho sai da lista.
 
-#### 3.8.8 Decisões de construção da E3.3a — *24/09/2026*
+#### 3.8.8 Decisões de construção da E3.3a e da E3.3b — *24/09/2026*
 
 `buscar_fornecedores(regiao, pet=None, servicos=None)` → lista de `ResultadoBusca`
 (`fornecedor`, `tipo`, `selo_vai_ate_voce`, `preco_centavos`), em
@@ -1026,8 +1026,42 @@ preço. Fornecedor que recusa a composição do carrinho sai da lista.
   por cidade) isso custa algumas queries por linha. O que dispara a revisão é o volume.
 - **Ordem `(nome, id)`**: determinística e provisória. A ordenação de verdade é onda 2
   (§3.8.6).
-- **Ficou fora:** registrar busca sem resultado (§8.20), próxima vaga do móvel (E3.3b),
-  distância, avaliação e views.
+
+**E3.3b.** O `ResultadoBusca` ganhou `proxima_vaga`, e a busca passou a registrar quando
+volta vazia.
+
+- **Busca sem resultado vira linha em `BuscaSemResultado`** (§4.13, §8.20): `regiao`,
+  `criado_em` (herdado do `ModeloImutavel`), `especie`/`porte`/`pelagem` (nulos sem pet;
+  um CHECK garante que os três vêm juntos ou nenhum) e `servicos` (ids ordenados, lista
+  vazia sem carrinho). Toda lista vazia grava, inclusive a de região inativa. Região que
+  não é `CIDADE` recusa antes e não grava. Admin só de leitura.
+- ⚠️ **Conta buscas, não pessoas.** Minimização (§16): nada identifica quem buscou, nem
+  cliente, nem pet, nem CEP. A mesma pessoa buscando cinco vezes gera cinco linhas, e esse
+  é o preço aceito de não guardar quem.
+- **`proxima_vaga` só no móvel** (o fixo fica com `None`): é o início da primeira
+  `ParadaMovel` ativa **na região do cliente** com vaga e van livres. A regra é a de
+  `vagas_livres_movel`, reaproveitada inteira e lida sem lock (quem garante é
+  `criar_reserva`). Sem vaga no horizonte, `None`, e o fornecedor **continua na lista**
+  (§3.5.5.8).
+- **A janela de antecedência é a da reserva, não uma cópia.** `janela_de_antecedencia()`
+  (em `reserva.py`) devolve o primeiro e o último início reservável, os dois inclusivos, e
+  é a mesma função que `criar_reserva` usa. Uma vaga que o checkout recusaria não é
+  "próxima vaga".
+- **Uma consulta por dia com parada**: primeiro as datas que têm parada no horizonte,
+  depois `vagas_livres_movel` por data, até achar a primeira. Aceitável no volume do
+  piloto, sem otimizar.
+- **Regra B antecipada** (§10.9): no móvel com pet e serviços, se a duração composta passa
+  de `duracao_vaga_minutos`, o fornecedor sai da lista. O predicado é `cabe_na_vaga`, o
+  mesmo de `criar_reserva`. A regra B não se aplica ao fixo, que não tem vaga.
+- **Móvel sem `duracao_vaga_minutos`** (erro de cadastro, que o `clean()` já impede) **sai
+  da lista com `logger.error`**, com o id do fornecedor. A `LoggingIntegration` padrão do
+  Sentry transforma isso em evento. O erro de cadastro de um fornecedor não derruba a busca
+  da cidade inteira: fica barulhento para quem conserta, não para o cliente (§4.23). A
+  busca captura só `DuracaoDaVagaAusente`, e a duração é conferida antes da regra B e da
+  próxima vaga, que dependem dela. **`criar_reserva` continua levantando**: no checkout
+  não há lista a proteger.
+- **Ficou fora:** relatório e tela das buscas sem resultado (§8.20, step 2), próxima vaga
+  do fixo, distância, avaliação, ordenação (onda 2) e views.
  
 ### 3.9 Empresa, unidades, vans e custos do fornecedor ✅ *fechado em 29/08 · confirmado em 30/08*
  
@@ -1552,7 +1586,8 @@ Seletor de unidade · consolidado · catálogo herdado. **Zero migração.**
 | *"12 pessoas procuraram a Vila Assunção e você não tem vaga lá"* | busca sem resultado |
 | *"suas vagas de terça ficam 60% vazias"* | ocupação por vaga |
  
-**Sugere, nunca decide.** *Preparação no MVP:* registrar as buscas sem resultado.
+**Sugere, nunca decide.** *Preparação no MVP:* registrar as buscas sem resultado. ✅
+**Feito na E3.3b**: `BuscaSemResultado` (§3.8.8).
  
 ### 8.21 Escolher a van nominalmente ao abrir a vaga
  

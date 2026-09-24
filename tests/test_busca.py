@@ -7,22 +7,28 @@ preço pela mesma `compor_atendimento` do checkout quando há pet e serviços
 """
 
 import datetime
+import logging
 from types import SimpleNamespace
 
 import pytest
+from django.contrib.admin.sites import site
 from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 
-from agendamentos.models import ParadaMovel
+from agendamentos.models import BuscaSemResultado, ParadaMovel, Reserva, StatusAgendamento
 from agendamentos.services.busca import ResultadoBusca, buscar_fornecedores
+from agendamentos.services.parada_movel import DuracaoDaVagaAusente
+from agendamentos.services.reserva import ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
 from contas.models import PerfilCliente
-from fornecedores.models import Fornecedor, PoliticaCondicao
-from nucleo.tempo import hoje_parede
+from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
+from nucleo.parametros import parametro
+from nucleo.tempo import fuso_parede, hoje_parede, instante_local
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
-from tests.apoio_agenda import HOJE
+from tests.apoio_agenda import AGORA, HOJE, criar_agendamento
 
 COBRADO = PrecoServico.Modo.COBRADO
 INCLUSO = PrecoServico.Modo.INCLUSO
@@ -74,6 +80,8 @@ def busca(duas_empresas, relogio):
     return SimpleNamespace(
         **vars(d),
         pet=pet,
+        # `criar_agendamento` (apoio_agenda) preenche o snapshot a partir de `.pet`.
+        reserva_a_movel=Reserva.objects.create(fornecedor=d.fornecedor_a_movel, cliente=cliente),
         banho=Servico.objects.get(slug="banho"),
         corte=Servico.objects.get(slug="corte-unhas"),
         cadastrar=cadastrar,
@@ -107,6 +115,7 @@ def test_movel_que_cobre_a_cidade_aparece_mesmo_sem_parada_aberta(busca):
         tipo=Fornecedor.Tipo.MOVEL,
         selo_vai_ate_voce=True,
         preco_centavos=None,
+        proxima_vaga=None,
     )
 
 
@@ -280,8 +289,9 @@ def test_preco_da_busca_e_o_mesmo_da_composicao(busca):
     ancorado e condição com minutos: o preço tem que sair de
     `compor_atendimento`, não de uma soma de células."""
     fornecedor = busca.fornecedor_a_movel
-    busca.cadastrar(fornecedor, busca.banho, preco_centavos=9000, duracao_minutos=60)
-    busca.cadastrar(fornecedor, busca.corte, preco_centavos=2500, duracao_minutos=15, modo=INCLUSO,
+    # 30 + 10 + 20 (agressivo) = 60: cabe na vaga de 60 do móvel (regra B).
+    busca.cadastrar(fornecedor, busca.banho, preco_centavos=9000, duracao_minutos=30)
+    busca.cadastrar(fornecedor, busca.corte, preco_centavos=2500, duracao_minutos=10, modo=INCLUSO,
                     incluido_em=busca.banho)
     busca.pet.agressivo = True
     busca.pet.save()
@@ -297,9 +307,10 @@ def test_preco_da_busca_e_o_mesmo_da_composicao(busca):
 
 @pytest.mark.django_db
 def test_fornecedor_que_recusa_a_composicao_sai_so_quando_ha_servicos(busca):
-    busca.cadastrar(busca.fornecedor_a_movel, busca.banho, preco_centavos=9000)
-    busca.cadastrar(busca.fornecedor_a_movel, busca.corte, preco_centavos=2500)
-    busca.cadastrar(busca.fornecedor_b_movel, busca.banho, preco_centavos=8000)
+    # 30 + 30 = 60: o carrinho do A cabe na vaga de 60 (regra B).
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho, preco_centavos=9000, duracao_minutos=30)
+    busca.cadastrar(busca.fornecedor_a_movel, busca.corte, preco_centavos=2500, duracao_minutos=30)
+    busca.cadastrar(busca.fornecedor_b_movel, busca.banho, preco_centavos=8000, duracao_minutos=30)
 
     com_carrinho = buscar_fornecedores(busca.regiao, pet=busca.pet, servicos=[busca.banho, busca.corte])
     assert [(r.fornecedor.nome, r.preco_centavos) for r in com_carrinho] == [("A Móvel", 11500)]
@@ -328,3 +339,207 @@ def test_pet_sem_servicos_filtra_aptidao_sem_preco(busca, servicos):
 
     assert _nomes(resultados) == ["A Móvel"]
     assert resultados[0].preco_centavos is None
+
+
+# ─── Busca sem resultado — §4.13, §8.20 (E3.3b) ───
+
+
+def _cidade_vazia():
+    return Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
+
+
+@pytest.mark.django_db
+def test_lista_vazia_grava_uma_linha_sem_nada_de_quem_buscou(busca):
+    """§16 — minimização: conta buscas, não pessoas. O conjunto de campos é
+    fechado: um campo de cliente, pet ou endereço entrando aqui quebra o teste."""
+    vazia = _cidade_vazia()
+
+    assert buscar_fornecedores(vazia, pet=busca.pet, servicos=[busca.corte, busca.banho]) == []
+
+    linha = BuscaSemResultado.objects.get()
+    assert (linha.regiao, linha.especie, linha.porte, linha.pelagem) == (vazia, "CAO", "GRANDE", "CURTO")
+    assert linha.servicos == sorted([busca.banho.pk, busca.corte.pk])
+    campos = {campo.name for campo in BuscaSemResultado._meta.get_fields()}
+    assert campos == {"id", "uuid", "criado_em", "regiao", "especie", "porte", "pelagem", "servicos"}
+
+
+@pytest.mark.django_db
+def test_lista_nao_vazia_nao_grava(busca):
+    assert buscar_fornecedores(busca.regiao) != []
+
+    assert not BuscaSemResultado.objects.exists()
+
+
+@pytest.mark.django_db
+def test_busca_sem_pet_grava_o_pet_nulo_e_servicos_vazio(busca):
+    buscar_fornecedores(_cidade_vazia())
+
+    linha = BuscaSemResultado.objects.get()
+    assert (linha.especie, linha.porte, linha.pelagem) == (None, None, None)
+    assert linha.servicos == []
+
+
+@pytest.mark.django_db
+def test_pet_pela_metade_falha_no_banco(busca):
+    """§4.19 — espécie, porte e pelagem são o pet inteiro ou nenhum."""
+    BuscaSemResultado.objects.create(regiao=busca.regiao)
+    BuscaSemResultado.objects.create(regiao=busca.regiao, especie="CAO", porte="GRANDE", pelagem="CURTO")
+
+    with pytest.raises(IntegrityError, match="busca_sem_resultado_pet_inteiro_ou_nenhum"):
+        BuscaSemResultado.objects.create(regiao=busca.regiao, especie="CAO")
+
+
+@pytest.mark.django_db
+def test_admin_da_busca_sem_resultado_e_so_leitura(busca):
+    admin_da_busca = site._registry[BuscaSemResultado]
+
+    assert admin_da_busca.has_add_permission(None) is False
+    assert admin_da_busca.has_change_permission(None) is False
+    assert admin_da_busca.has_delete_permission(None) is False
+
+
+# ─── Próxima vaga do móvel — §3.5.5.8, §4.18 (E3.3b) ───
+
+
+def _parada(fornecedor, regiao, dia, hora, minuto=0, vagas=1):
+    """Direto no ORM: o teto e o `clean()` da declaração são da E2.3 e já têm
+    teste; aqui o cenário respeita o teto (1 van, nenhum instante com 2 vagas)."""
+    return ParadaMovel.objects.create(
+        fornecedor=fornecedor, regiao=regiao, data=dia, horario_inicio=datetime.time(hora, minuto), vagas=vagas
+    )
+
+
+def _agendar(busca, parada, inicio, fim):
+    return criar_agendamento(
+        busca,
+        inicio,
+        fim,
+        van=busca.van_a,
+        parada_movel=parada,
+        reserva=busca.reserva_a_movel,
+        status=StatusAgendamento.AGENDADO,
+    )
+
+
+def _resultado(resultados, fornecedor):
+    return next(resultado for resultado in resultados if resultado.fornecedor == fornecedor)
+
+
+@pytest.mark.django_db
+def test_proxima_vaga_pula_o_que_nao_da_para_reservar(busca):
+    """Móvel A: uma van (`van_a`), vaga de 60 min, relógio em 16/09 9h. A
+    primeira parada que dá para reservar é a de amanhã às 15h."""
+    f = busca.fornecedor_a_movel
+    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    AtendimentoRegiao.objects.create(fornecedor=f, regiao=outra, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
+    amanha = HOJE + datetime.timedelta(days=1)
+
+    _parada(f, busca.regiao, HOJE, 9)  # dentro da antecedência mínima
+    _parada(f, outra, amanha, 10)  # outra região
+    cheia = _parada(f, busca.regiao, amanha, 11)  # 1 vaga, 1 agendamento
+    _agendar(busca, cheia, *cheia.intervalo(60))
+    # A van fica presa das 12h às 13h30 num atendimento de outra parada, mais
+    # longo que a vaga — o caso de `VagaLivre.disponiveis`.
+    presa = _parada(f, outra, amanha, 12)
+    _agendar(busca, presa, instante_local(amanha, datetime.time(12)), instante_local(amanha, datetime.time(13, 30)))
+    _parada(f, busca.regiao, amanha, 13)  # sobra vaga, mas não van
+    _parada(f, busca.regiao, amanha, 15)  # a primeira reservável
+
+    resultado = _resultado(buscar_fornecedores(busca.regiao), f)
+
+    assert resultado.proxima_vaga == instante_local(amanha, datetime.time(15))
+
+
+@pytest.mark.django_db
+def test_proxima_vaga_respeita_a_antecedencia_maxima(busca):
+    """§3.5.7 — o último início reservável é `agora + ANTECEDENCIA_MAXIMA_DIAS`,
+    inclusive, a mesma borda de `criar_reserva`."""
+    f = busca.fornecedor_a_movel
+    limite = AGORA + datetime.timedelta(days=parametro("ANTECEDENCIA_MAXIMA_DIAS"))
+    dia_limite = limite.astimezone(fuso_parede()).date()
+
+    _parada(f, busca.regiao, dia_limite, 9, minuto=30)  # meia hora além do limite
+    assert _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga is None
+
+    _parada(f, busca.regiao, dia_limite, 9)  # exatamente no limite
+    assert _resultado(buscar_fornecedores(busca.regiao), f).proxima_vaga == limite
+
+
+@pytest.mark.django_db
+def test_movel_sem_vaga_no_horizonte_continua_na_lista(busca):
+    """§3.5.5.8 — sumir faria o cliente concluir que ele não atende ali."""
+    f = busca.fornecedor_a_movel
+    cheia = _parada(f, busca.regiao, HOJE + datetime.timedelta(days=1), 11)
+    _agendar(busca, cheia, *cheia.intervalo(60))
+
+    resultados = buscar_fornecedores(busca.regiao)
+
+    assert _nomes(resultados) == ["A Móvel", "B Móvel"]
+    assert [resultado.proxima_vaga for resultado in resultados] == [None, None]
+
+
+@pytest.mark.django_db
+def test_fixo_nunca_tem_proxima_vaga(busca):
+    _situar(busca.fornecedor_a_fixo, busca.regiao)
+    _parada(busca.fornecedor_a_movel, busca.regiao, HOJE + datetime.timedelta(days=1), 15)
+
+    resultados = buscar_fornecedores(busca.regiao)
+
+    assert _resultado(resultados, busca.fornecedor_a_fixo).proxima_vaga is None
+    # Controle: o móvel da mesma busca tem.
+    assert _resultado(resultados, busca.fornecedor_a_movel).proxima_vaga is not None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("com_carrinho", [False, True], ids=["so-proxima-vaga", "regra-b-primeiro"])
+def test_movel_sem_duracao_da_vaga_sai_da_busca_com_erro_no_log(busca, caplog, com_carrinho):
+    """Erro de cadastro de UM móvel (o `clean()` já impede) não derruba a
+    lista da cidade inteira: ele sai, e o `logger.error` vira evento no Sentry
+    — barulhento para quem conserta, não para o cliente (§4.23). Com carrinho,
+    o primeiro ponto que lê a duração é a regra B, não a próxima vaga."""
+    sem_duracao = busca.fornecedor_a_movel
+    Fornecedor.objects.filter(pk=sem_duracao.pk).update(duracao_vaga_minutos=None)
+    pet, servicos = None, None
+    if com_carrinho:
+        for fornecedor in (busca.fornecedor_a_movel, busca.fornecedor_b_movel):
+            busca.cadastrar(fornecedor, busca.banho)
+        pet, servicos = busca.pet, [busca.banho]
+
+    with caplog.at_level(logging.ERROR, logger="agendamentos.services.busca"):
+        resultados = buscar_fornecedores(busca.regiao, pet=pet, servicos=servicos)
+
+    assert _nomes(resultados) == ["B Móvel"]
+    [erro] = [registro for registro in caplog.records if registro.levelno == logging.ERROR]
+    assert f"id={sem_duracao.pk}" in erro.getMessage()
+
+
+@pytest.mark.django_db
+def test_criar_reserva_continua_levantando_para_movel_sem_duracao_da_vaga(busca):
+    """O outro lado do teste acima: a busca tolera, o checkout não."""
+    fornecedor = busca.fornecedor_a_movel
+    parada = _parada(fornecedor, busca.regiao, HOJE + datetime.timedelta(days=1), 15)
+    busca.cadastrar(fornecedor, busca.banho)
+    Fornecedor.objects.filter(pk=fornecedor.pk).update(duracao_vaga_minutos=None)
+    fornecedor.refresh_from_db()
+
+    with pytest.raises(DuracaoDaVagaAusente):
+        criar_reserva(
+            busca.pet.cliente, fornecedor, [ItemMovel(pet=busca.pet, parada=parada, servicos=[busca.banho])]
+        )
+
+
+# ─── Regra B antecipada — §10.9 (E3.3b) ───
+
+
+@pytest.mark.django_db
+def test_movel_cujo_carrinho_nao_cabe_na_vaga_sai_da_lista(busca):
+    """Vaga de 60 min: o banho de 90 do A não cabe; o de 60 do B cabe. O fixo
+    não tem vaga — o mesmo banho de 90 continua valendo lá."""
+    _situar(busca.fornecedor_a_fixo, busca.regiao)
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho, duracao_minutos=90)
+    busca.cadastrar(busca.fornecedor_b_movel, busca.banho, duracao_minutos=60)
+    busca.cadastrar(busca.fornecedor_a_fixo, busca.banho, duracao_minutos=90)
+
+    resultados = buscar_fornecedores(busca.regiao, pet=busca.pet, servicos=[busca.banho])
+
+    assert _nomes(resultados) == ["A Fixo", "B Móvel"]

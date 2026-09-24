@@ -1,46 +1,62 @@
-"""Busca de fornecedores pela região do cliente — §3.8.3, §3.8.7, §3.5.5.8 (E3.3a).
+"""Busca de fornecedores pela região do cliente — §3.8.3, §3.8.7, §3.5.5.8 (E3.3a)
+· busca sem resultado, próxima vaga e regra B antecipada (E3.3b).
 
 Mora em `agendamentos`, não em `regioes`: `regioes.services` é importado por
 `regioes.model_fields`, que `contas.models` e `fornecedores.models` usam —
 importar `catalogo`/`fornecedores` de lá fecharia um ciclo. Aqui a direção
 `agendamentos → catalogo/fornecedores/pets` já vale, e é onde a próxima vaga
-do móvel (E3.3b) vai ler `ParadaMovel`.
+do móvel lê `ParadaMovel`.
 
 Escopo por fornecedor explícito, não `.para(membro)`: quem chama é o fluxo do
 cliente, sem `Membro` — mesmo desenho de `disponibilidade`. O isolamento do
 §16.1 aqui é a correlação: toda subconsulta amarra em `OuterRef("pk")`, então
 célula e política de um fornecedor nunca contam para outro.
+
+A janela de antecedência e a regra B vêm de `reserva` — as MESMAS funções que
+`criar_reserva` usa, nunca uma cópia: a listagem e o checkout não podem
+discordar sobre o que dá para reservar (§4.18).
 """
 
 import dataclasses
+import datetime
+import logging
 
 from django.db.models import Exists, OuterRef, Q
 
+from agendamentos.models import BuscaSemResultado, ParadaMovel
+from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
+from agendamentos.services.reserva import cabe_na_vaga, janela_de_antecedencia
 from catalogo.models import PrecoServico
 from catalogo.services import compor_atendimento
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
 from nucleo.services import ReservaInvalida
-from nucleo.tempo import hoje_parede
+from nucleo.tempo import fuso_parede, hoje_parede
 from pets.services import condicoes_do_pet
 from regioes.models import Regiao
+
+logger = logging.getLogger(__name__)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class ResultadoBusca:
     """Uma linha da listagem. `preco_centavos` só existe com pet E serviços, e
     é o `preco_centavos` da `Composicao` — o mesmo número do checkout
-    (§4.18); `None` nunca vira "a partir de" (§3.8.7)."""
+    (§4.18); `None` nunca vira "a partir de" (§3.8.7). `proxima_vaga` (UTC)
+    só existe no MÓVEL: é o *"vai até você · próxima vaga: terça, 14h"* do
+    §3.5.5.8; `None` quando não há vaga reservável no horizonte — e o
+    fornecedor continua na lista."""
 
     fornecedor: Fornecedor
     tipo: str
     selo_vai_ate_voce: bool
     preco_centavos: int | None
+    proxima_vaga: datetime.datetime | None
 
 
 def _cobre_a_cidade(regiao):
     """§3.8.3 — o móvel declara as cidades (`AtendimentoRegiao`), o fixo tem
     o endereço dentro dela (a própria cidade ou um bairro filho). Cobertura
-    não é agenda: `ParadaMovel` nem é lida (§3.5.5.8)."""
+    não é agenda: `ParadaMovel` nem é lida aqui (§3.5.5.8)."""
     movel_cobre = Exists(
         AtendimentoRegiao.objects.filter(
             fornecedor=OuterRef("pk"),
@@ -78,6 +94,80 @@ def _atende_a_condicao(slug):
     )
 
 
+def _proxima_vaga(fornecedor, regiao):
+    """§3.5.5.8, §4.18 — o início (UTC) da primeira parada ATIVA na região do
+    cliente que ainda tem vaga E van livre, dentro da janela de antecedência
+    da reserva (§3.5.7). Uma vaga que o checkout recusaria não é "próxima
+    vaga".
+
+    A regra de "vaga e van livres" é `vagas_livres_movel`, reaproveitada
+    inteira — leitura sem lock; quem garante é `criar_reserva`. Uma consulta
+    pelas datas que têm parada e `vagas_livres_movel` por data, até achar a
+    primeira: aceitável no volume do piloto (§3.8.8), sem otimizar."""
+    primeiro, ultimo = janela_de_antecedencia()
+    fuso = fuso_parede()
+    datas = (
+        ParadaMovel.objects.filter(
+            fornecedor=fornecedor,
+            regiao=regiao,
+            ativa=True,
+            data__gte=primeiro.astimezone(fuso).date(),
+            data__lte=ultimo.astimezone(fuso).date(),
+        )
+        .values_list("data", flat=True)
+        .distinct()
+        .order_by("data")
+    )
+    for data in datas:
+        for vaga in vagas_livres_movel(fornecedor, regiao, data):
+            if primeiro <= vaga.inicio <= ultimo:
+                return vaga.inicio
+    return None
+
+
+def _linha(fornecedor, regiao, pet, servicos, data):
+    """O `ResultadoBusca` de um candidato, ou `None` se ele sai da lista:
+    recusa a composição (`ReservaInvalida`) ou, no móvel, o atendimento não
+    cabe na vaga (regra B do §10.9, antecipada).
+
+    No móvel a duração da vaga é conferida ANTES de tudo — a regra B e a
+    próxima vaga dependem dela. Sem ela (erro de cadastro que o `clean()` já
+    impede), `DuracaoDaVagaAusente` sobe para `buscar_fornecedores`, que
+    decide o que fazer; `criar_reserva` levanta a mesma exceção."""
+    eh_movel = fornecedor.tipo == Fornecedor.Tipo.MOVEL
+    if eh_movel and fornecedor.duracao_vaga_minutos is None:
+        raise DuracaoDaVagaAusente("Fornecedor móvel sem duração da vaga — é ela que dá o teto (§3.5.5.6).")
+    preco_centavos = None
+    if pet is not None and servicos:
+        try:
+            composicao = compor_atendimento(fornecedor, pet, servicos, data)
+        except ReservaInvalida:
+            return None
+        if eh_movel and not cabe_na_vaga(fornecedor, composicao.duracao_minutos):
+            return None
+        preco_centavos = composicao.preco_centavos
+    return ResultadoBusca(
+        fornecedor=fornecedor,
+        tipo=fornecedor.tipo,
+        selo_vai_ate_voce=eh_movel,
+        preco_centavos=preco_centavos,
+        proxima_vaga=_proxima_vaga(fornecedor, regiao) if eh_movel else None,
+    )
+
+
+def _registrar_ausencia(regiao, pet, servicos):
+    """§4.13, §8.20 — a busca que não achou ninguém vira uma linha. Conta
+    buscas, não pessoas: nada de quem buscou entra (§16). `servicos` entra
+    mesmo sem pet — é o que a pessoa procurou."""
+    BuscaSemResultado.objects.create(
+        regiao=regiao,
+        especie=pet.especie if pet is not None else None,
+        porte=pet.porte if pet is not None else None,
+        pelagem=pet.pelagem if pet is not None else None,
+        servicos=sorted(servico.pk for servico in servicos or []),
+    )
+
+
 def buscar_fornecedores(regiao, pet=None, servicos=None):
     """Quem atende a região do cliente, em ordem (nome, id) — a ordenação de
     verdade é onda 2 (§3.8.6).
@@ -89,36 +179,39 @@ def buscar_fornecedores(regiao, pet=None, servicos=None):
       para a composição; a reserva reconfere na data real do atendimento (R4).
     - Com pet e serviços: preço por `compor_atendimento`, uma composição por
       candidato (aceitável no volume do piloto, §3.8.8). Quem recusa a
-      composição (`ReservaInvalida`) sai da lista; qualquer outro erro sobe
-      (§4.23).
+      composição (`ReservaInvalida`) sai da lista, e o móvel cujo atendimento
+      não cabe na vaga também (regra B do §10.9, antecipada).
+    - Móvel ganha `proxima_vaga`; fixo fica com `None`.
+    - Móvel sem `duracao_vaga_minutos` sai da lista com `logger.error` — o
+      Sentry transforma em evento. Erro de cadastro de um fornecedor não
+      derruba a busca da cidade inteira; `criar_reserva` continua levantando.
+      Qualquer outro erro sobe (§4.23).
+    - Lista vazia grava uma `BuscaSemResultado` (§8.20).
     """
     if regiao.tipo != Regiao.Tipo.CIDADE:
         raise ValueError(f"A busca é por CIDADE na onda 1 (§3.5.5.7) — recebeu {regiao.tipo} ({regiao}).")
-    if not regiao.ativa:
-        return []
-
-    candidatos = Fornecedor.objects.filter(_cobre_a_cidade(regiao), ativo=True)
-
-    if pet is not None:
-        data = hoje_parede()
-        candidatos = candidatos.filter(_tem_celula_para(pet))
-        for slug in condicoes_do_pet(pet, data):
-            candidatos = candidatos.filter(_atende_a_condicao(slug))
 
     resultados = []
-    for fornecedor in candidatos.order_by("nome", "id"):
-        preco_centavos = None
-        if pet is not None and servicos:
+    if regiao.ativa:
+        candidatos = Fornecedor.objects.filter(_cobre_a_cidade(regiao), ativo=True)
+        data = None
+        if pet is not None:
+            data = hoje_parede()
+            candidatos = candidatos.filter(_tem_celula_para(pet))
+            for slug in condicoes_do_pet(pet, data):
+                candidatos = candidatos.filter(_atende_a_condicao(slug))
+
+        for fornecedor in candidatos.order_by("nome", "id"):
             try:
-                preco_centavos = compor_atendimento(fornecedor, pet, servicos, data).preco_centavos
-            except ReservaInvalida:
+                linha = _linha(fornecedor, regiao, pet, servicos, data)
+            except DuracaoDaVagaAusente:
+                logger.error(
+                    "Móvel sem duracao_vaga_minutos fora da busca (§3.8.8): fornecedor id=%s.", fornecedor.pk
+                )
                 continue
-        resultados.append(
-            ResultadoBusca(
-                fornecedor=fornecedor,
-                tipo=fornecedor.tipo,
-                selo_vai_ate_voce=fornecedor.tipo == Fornecedor.Tipo.MOVEL,
-                preco_centavos=preco_centavos,
-            )
-        )
+            if linha is not None:
+                resultados.append(linha)
+
+    if not resultados:
+        _registrar_ausencia(regiao, pet, servicos)
     return resultados

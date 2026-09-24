@@ -9,6 +9,7 @@ from .models import (
     AgendamentoEvento,
     AtorTipo,
     Bloqueio,
+    BuscaSemResultado,
     ItemAgendamento,
     Origem,
     PadraoParadaMovel,
@@ -312,3 +313,24 @@ class PadraoParadaMovelAdmin(admin.ModelAdmin):
     list_select_related = ("fornecedor", "regiao")
     ordering = ("fornecedor", "dia_semana", "horario_inicio")
     autocomplete_fields = ["regiao"]
+
+
+@admin.register(BuscaSemResultado)
+class BuscaSemResultadoAdmin(admin.ModelAdmin):
+    """§8.20 — só leitura: a linha nasce da busca (E3.3b) e não tem quem a
+    edite. O relatório de verdade é step 2; aqui é conferência."""
+
+    list_display = ("criado_em", "regiao", "especie", "porte", "pelagem", "servicos")
+    list_filter = ("regiao", "especie", "porte")
+    list_select_related = ("regiao",)
+    ordering = ("-criado_em",)
+    date_hierarchy = "criado_em"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

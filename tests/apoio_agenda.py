@@ -153,7 +153,10 @@ def criar_agendamento(agenda, inicio, fim, **campos):
     O snapshot do §3.6.2 é NOT NULL e não tem default — de propósito (§4.23) —,
     então o helper preenche um coerente com `agenda.pet`. Quem quiser provar
     outro valor passa por `campos`."""
-    campos.setdefault("reserva", agenda.reserva_a_fixo)
+    # Não `setdefault`: ele avalia o default mesmo com `reserva` informada, e
+    # aí toda fixture teria de ter `reserva_a_fixo` (a da busca não tem).
+    if "reserva" not in campos:
+        campos["reserva"] = agenda.reserva_a_fixo
     campos.setdefault("valor_centavos", 9000)
     campos.setdefault("porte", agenda.pet.porte)
     campos.setdefault("pelagem", agenda.pet.pelagem)

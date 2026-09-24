@@ -291,25 +291,44 @@ def _compor_atendimentos(fornecedor, itens):
     }
 
 
+def cabe_na_vaga(fornecedor, duracao_minutos):
+    """B (§10.9-B) — o atendimento composto cabe na vaga do móvel. Pública
+    porque a busca antecipa a mesma regra (E3.3b): um predicado só, para a
+    listagem e o checkout nunca discordarem sobre quem cabe."""
+    return duracao_minutos <= fornecedor.duracao_vaga_minutos
+
+
 def _validar_vaga_movel(fornecedor, itens, composicoes):
     """B (§10.9-B), agora com a duração COMPOSTA em vez de recebida pronta."""
     for item in itens:
         duracao = composicoes[id(item)].duracao_minutos
-        if duracao > fornecedor.duracao_vaga_minutos:
+        if not cabe_na_vaga(fornecedor, duracao):
             raise ReservaInvalida(
                 f"O serviço de {item.pet.nome} leva {duracao} min e a vaga desse pet móvel "
                 f"é de {fornecedor.duracao_vaga_minutos} min."
             )
 
 
-def _conferir_antecedencia(inicios):
-    """3.5.7, §10.9 D — contra `agora()`, com os parâmetros do §4.12."""
-    minutos = parametro("ANTECEDENCIA_MINIMA_MINUTOS")
-    dias = parametro("ANTECEDENCIA_MAXIMA_DIAS")
+def janela_de_antecedencia():
+    """3.5.7, §10.9 D — `(primeiro, ultimo)`: o primeiro e o último início
+    que dá para reservar agora, OS DOIS INCLUSIVOS, contra `agora()` e com os
+    parâmetros do §4.12. Pública porque a próxima vaga da busca (E3.3b) usa a
+    mesma janela: uma vaga que o checkout recusaria não é "próxima vaga"."""
     momento = agora()
-    if min(inicios) < momento + datetime.timedelta(minutes=minutos):
+    return (
+        momento + datetime.timedelta(minutes=parametro("ANTECEDENCIA_MINIMA_MINUTOS")),
+        momento + datetime.timedelta(days=parametro("ANTECEDENCIA_MAXIMA_DIAS")),
+    )
+
+
+def _conferir_antecedencia(inicios):
+    """3.5.7, §10.9 D — todos os inícios dentro de `janela_de_antecedencia()`."""
+    primeiro, ultimo = janela_de_antecedencia()
+    if min(inicios) < primeiro:
+        minutos = parametro("ANTECEDENCIA_MINIMA_MINUTOS")
         raise ReservaInvalida(f"O agendamento precisa de pelo menos {minutos} minutos de antecedência.")
-    if max(inicios) > momento + datetime.timedelta(days=dias):
+    if max(inicios) > ultimo:
+        dias = parametro("ANTECEDENCIA_MAXIMA_DIAS")
         raise ReservaInvalida(f"Só dá para agendar até {dias} dias à frente.")
 
 
