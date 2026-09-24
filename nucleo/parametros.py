@@ -7,7 +7,8 @@ tabela editável no Admin (G11) não mexa em quem chama.
 
 Sem override por settings/env (17/09/2026, §10.9): o mesmo valor em teste, dev
 e produção; mudar é um commit revisável. Constante de ESTRUTURA (o passo de
-30 min da grade, `PASSO_DA_GRADE`) não é parâmetro e não mora aqui.
+30 min da grade, `fornecedores.models.MINUTOS_DA_GRADE`) não é parâmetro e não
+mora aqui.
 """
 
 import dataclasses

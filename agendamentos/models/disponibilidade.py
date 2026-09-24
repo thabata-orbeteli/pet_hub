@@ -11,13 +11,10 @@ from django.db.models import F, Q, Value
 from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
 
+from fornecedores.models import MINUTOS_DA_GRADE
 from nucleo.expressoes import SegundosDoDia
 from nucleo.managers import QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
-
-# §3.5.1 — passo da grade, em segundos. Estrutura da grade, não parâmetro de
-# negócio (§4.12): é o mesmo 30 do arredondamento da duração (§3.4.3).
-SEGUNDOS_DA_GRADE = 30 * 60
 
 
 class DiaSemana(models.IntegerChoices):
@@ -69,8 +66,8 @@ class RegraDisponibilidade(ModeloBase):
             # §3.5.1 — inícios e fins em :00 ou :30, segundo zero (com fração).
             models.CheckConstraint(
                 condition=Q(
-                    Exact(Mod(SegundosDoDia("hora_inicio"), Value(SEGUNDOS_DA_GRADE)), Value(0)),
-                    Exact(Mod(SegundosDoDia("hora_fim"), Value(SEGUNDOS_DA_GRADE)), Value(0)),
+                    Exact(Mod(SegundosDoDia("hora_inicio"), Value(MINUTOS_DA_GRADE * 60)), Value(0)),
+                    Exact(Mod(SegundosDoDia("hora_fim"), Value(MINUTOS_DA_GRADE * 60)), Value(0)),
                 ),
                 name="regra_disponibilidade_na_grade",
                 violation_error_message="Horários caem na grade de 30 minutos (:00 ou :30).",

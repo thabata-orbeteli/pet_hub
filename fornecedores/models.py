@@ -9,10 +9,10 @@ from nucleo.managers import QuerySetComFornecedorComoDono, QuerySetDoFornecedor
 from nucleo.models import ModeloBase
 from regioes.model_fields import CampoCep
 
-# §3.5.1 — passo da grade, em minutos. Estrutura, não parâmetro de negócio
-# (§4.12): é o mesmo 30 de SEGUNDOS_DA_GRADE em agendamentos.models.
-# Constante própria para não inverter a dependência (agendamentos importa
-# fornecedores, nunca o contrário).
+# §3.5.1 — passo da grade, em minutos, e o ÚNICO nome dela (E3.x2): os CHECKs
+# em segundos e o passo em timedelta de `agendamentos` derivam daqui.
+# Estrutura, não parâmetro de negócio (§4.12). Mora em `fornecedores` para não
+# inverter a dependência (agendamentos importa fornecedores, nunca o contrário).
 MINUTOS_DA_GRADE = 30
 
 
