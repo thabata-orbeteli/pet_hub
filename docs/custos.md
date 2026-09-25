@@ -2,7 +2,8 @@
  
 > **Data:** 26/08/2026 · **Revisado:** 31/08/2026 — worker separado, região, e a **linha do
 > tempo do custo** (§0.4) · **09/09/2026** — quem absorve a taxa do gateway deixou de ser
-> pendência (§0.3, §2.3, §6, Apêndice A)
+> pendência (§0.3, §2.3, §6, Apêndice A) · **25/09/2026** — ⚠️ **correção: o worker entra na
+> E5, não na E4** (§0.4, §0.5, §1.1)
 > **Câmbio usado:** US$ 1,00 = **R$ 5,14**
 >
 > **Escopo:** quanto custa manter a plataforma no ar. Infraestrutura, gateway, mensageria,
@@ -79,20 +80,29 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
  
 | Fase | O que já está pago | R$/mês |
 |---|---|---|
-| **E0 → E3** — fundação, cadastros, agenda, busca | Claude Pro *(já existe)* · Render Web **Free** · Neon **Free** · Sentry, R2, Resend **Free** · GitHub Actions **Free** | **~R$ 103** |
-| **E4** — o pai começa a operar de verdade | ⬆️ **Render Starter** (o Free hiberna) · **worker** sobe · domínio | **~R$ 178** |
-| **E5** — dinheiro | ⬆️ **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
+| **E0 → E3.5** — fundação, cadastros, agenda, busca, **telas** | Claude Pro *(já existe)* · Render Web **Free** · Neon **Free** · Sentry, R2, Resend **Free** · GitHub Actions **Free** | **~R$ 103** |
+| **E4** — o pai começa a operar de verdade | ⬆️ **Render Starter** (o Free hiberna) · domínio | **~R$ 142** |
+| **E5** — dinheiro | ⬆️ **worker** sobe · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
 | **E6 → E7** | nada novo · WhatsApp entra como custo por mensagem | **~R$ 569** |
+ 
+> ⚠️ **Correção de 25/09/2026 — o worker saiu da E4.** Esta tabela dizia que o Background
+> Worker subia na E4, o que colocava a E4 em ~R$ 178. **A decisão de 10/09 mudou isso:**
+> *"na E0 sobe só o WEB — worker entra na E5 com a primeira tarefa agendada"*
+> (`architecture.md` §7).
+>
+> **Consequência: a E4 custa ~R$ 142, não R$ 178.** Os R$ 36 do worker andaram uma etapa
+> para a frente, e a E3.5 (telas) não acrescenta custo nenhum — é template sobre serviço que
+> já existe, tudo em plano gratuito.
  
 **O que dá para adiar, e até quando:**
  
 | Item | Grátis até | Por que aí não dá mais |
 |---|---|---|
-| **Render Web Service** | E3 | o plano Free **hiberna** — a primeira visita depois da inatividade demora. Aceitável enquanto só você usa; inaceitável com cliente do seu pai agendando |
-| **Worker** | E3 | ⚠️ **não tem plano gratuito no Render.** Até a E3 ele roda **na sua máquina**; sobe quando a fila e as notificações passam a valer |
+| **Render Web Service** | E3.5 | o plano Free **hiberna** — a primeira visita depois da inatividade demora. Aceitável enquanto só você usa; inaceitável com cliente do seu pai agendando |
+| **Worker** | **E4** | ⚠️ **não tem plano gratuito no Render.** Até a E4 ele roda **na sua máquina**; sobe na **E5**, com a primeira tarefa agendada de verdade — expirar pagamento |
 | **Neon** | E4 | **G1** — o Free guarda 6 h de histórico. Enquanto não há dinheiro real, perder o banco é irritante; com dinheiro real, é inaceitável |
 | **Gateway (escrow)** | E4 | o sandbox é gratuito. A mensalidade começa quando contrata, na E5 |
-| **Domínio** | E3 | o Render dá um `.onrender.com`. Serve para você e para testar com 5 clientes; não serve para o piloto |
+| **Domínio** | E3.5 | o Render dá um `.onrender.com`. Serve para você e para testar com 5 clientes; não serve para o piloto |
 | **WhatsApp** | — | a conta é gratuita; paga-se **por mensagem**, e no volume de teste é centavos |
  
 > **Resumo em uma frase:** até a E4 você paga **o que já paga hoje** (Claude), mais no
@@ -104,14 +114,14 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
 Depende de quando a E5 chega. Com a E5 começando por volta do quarto mês:
  
 ```
-E0–E3   ~4 meses × R$ 103   =   R$   412
-E4      ~1 mês  × R$ 178    =   R$   178
+E0–E3.5 ~4 meses × R$ 103   =   R$   412
+E4      ~1 mês  × R$ 142    =   R$   142
 E5–E7   ~7 meses × R$ 569   =   R$ 3.983
                                 ─────────
-despesa fixa no 1º ano          R$ 4.573
+despesa fixa no 1º ano          R$ 4.537
 + marca no INPI                 R$   555
                                 ─────────
-                                R$ 5.128
+                                R$ 5.092
 ```
  
 **Em regime**, os 12 meses seguintes são **R$ 6.830**.
@@ -159,9 +169,9 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
  
 **Subtotal:** ~US$ 26/mês ≈ **R$ 134/mês**.
  
-> ⚠️ **Free tier existe para Web Service, não para Background Worker.** Durante E0–E3 o
-> worker roda local; em produção ele é serviço pago desde o primeiro dia em que estiver no
-> ar.
+> ⚠️ **Free tier existe para Web Service, não para Background Worker.** **Durante E0–E4 o
+> worker roda local**; em produção ele é serviço pago desde o primeiro dia em que estiver no
+> ar — o que acontece na **E5** (`architecture.md` §7, decisão de 10/09).
  
 > ⚠️ **App e banco na mesma região, sempre.** O Render não tem região no Brasil; o Neon
 > tem. **Não colocar o banco em São Paulo com o app em Virginia** — cada query cruzaria o
@@ -539,7 +549,7 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | ⚠️ | **Efeito da receita de comissão no Fator R da consultoria** | §5.2.1 — **mandar junto com a G13** |
 | ⬜ | **Incluir o CNAE de intermediação no CNPJ atual** | §5.2.1 — antes do KYC do gateway |
 | **G14** | Limite inicial de subcontas e volume por subconta | §2.2 — antes de contratar o gateway |
-| **G15** | Rate card oficial da Meta + mudança de 01/10/2026 | §3.2 — setembro/2026 |
+| **G15** | Rate card oficial da Meta + mudança de 01/10/2026 | §3.2 — **setembro/2026, ou seja: agora** |
 | **G16** | Depositar a marca no INPI | §5.4 — assim que o nome estiver definido |
 | ⬜ | **Busca de anterioridade gratuita no INPI** | §5.4 — **uma hora, agora** |
 | **G17** | Gateway retém por ≥45 dias e faz estorno parcial de split? | §2 e `architecture.md` §9.3 |
@@ -549,6 +559,7 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | ⬜ | Confirmar comissão de loja para serviço físico (Apple/Google) | §4 |
 | ⬜ | Consulta a advogado de fintech sobre o enquadramento BACEN | §5.3 |
 | ~~⬜~~ | ~~Quem absorve a taxa do gateway~~ | ✅ **Fechado em 07/09/2026** — `architecture.md` §14.1 · §0.3 e §2.3 acima |
+| ~~⬜~~ | ~~Worker sobe na E4~~ | ✅ **Corrigido em 25/09/2026** — sobe na **E5** (§0.4, §1.1) |
  
 ---
  

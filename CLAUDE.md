@@ -34,6 +34,14 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 fornecedor fixo, distância e ordenação da busca**. As duas são o **mesmo MVP** — onda não é
 step.
  
+> ⚠️ **E3.5 — as telas que a E3 deixou para trás** *(25/09/2026)*. A E3 fechou busca e
+> reserva **como serviço**, com `views` explicitamente fora do recorte. Antes da E4 entra
+> uma fatia vertical fina: **busca → carrinho → checkout (sem pagar)** e a **agenda do dia
+> do fornecedor**. `architecture.md` §17.
+>
+> **E daí em diante cada etapa fecha com as próprias telas** — dívida de interface
+> acumulada estoura toda junta no fim, e é a parte do produto que `pytest` não cobre.
+ 
 > ⚠️ "Fase 2" **não é usado** — era ambíguo e foi eliminado.
 >
 > ⚠️ **"No-show" também não.** O termo do projeto é **não comparecimento**, e o estado no
@@ -93,6 +101,11 @@ explicitamente.
 > ⚠️ **Falha silenciosa é pior que falha barulhenta.** Toda operação que "deu certo" sem
 > confirmação de um terceiro precisa de **reconciliação ativa** — webhook que não chega,
 > mensagem aceita mas não entregue, repasse que o gateway rejeitou. `architecture.md` §4.23.
+ 
+> ⚠️ **Regra de interface não é testável por `pytest`.** "Incluso" em vez de "R$ 0,00",
+> faixa em vez de minuto cravado, nota com a quantidade de avaliações, `[14h só o Thor]` —
+> todas passam num domínio perfeito e só aparecem na tela. **Por isso etapa não fecha sem
+> tela** (§17).
  
 ---
  
@@ -415,8 +428,16 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
 **Por que peso e não porte:** as pessoas erram ao escolher "médio", mas sabem que o
 cachorro tem uns 8 quilos.
  
-**Preço = serviço × porte × pelagem.** A pelagem **determina quais serviços existem** —
-por isso vive no perfil, não no carrinho.
+**Preço = serviço × porte × pelagem.** A pelagem informa **preço e duração**, e entra na
+chave da célula — por isso vive **no perfil, não no carrinho**.
+ 
+> ⚠️ **Ela quase nunca bloqueia serviço.** *(corrigido em 14/09/2026)* A plataforma só
+> bloqueia o que **causa dano**: tosa na **máquina** em `CURTO`, `DUPLO` e `DURO`, e tosa
+> na tesoura em `CURTO`. Nada mais. O resto é catálogo do fornecedor mais observação do
+> tutor — `catalogo-servicos.md` §5.7.
+>
+> **O caso que ensinou a regra:** `Spitz + tosa na tesoura + obs: "tosa ursinho"`. Não se
+> **raspa** pelo duplo; tosar à tesoura é normal e é dos cortes mais vendidos do Brasil.
  
 ### O peso é conferido no atendimento
  
@@ -632,6 +653,9 @@ notificação sem resolver nada que o painel não resolva.
 > **A contrapartida é obrigatória, não opcional:** a **agenda do dia é a primeira tela do
 > painel**, e **agendamento novo aparece destacado**. Sem isso, a decisão de não notificar
 > vira o fornecedor descobrindo tarde.
+>
+> ⚠️ **É por isso que essa tela entra na E3.5** (§17) — ela não é enfeite, é a
+> contrapartida de uma decisão já fechada.
  
 **Cloud API da Meta direto, sem BSP no MVP.** Custo ~R$ 0,15–0,25 por reserva.
  
@@ -796,7 +820,7 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
 ## Painel do pet shop — escopo mínimo do MVP
  
 - **Agenda do dia como primeira tela**, com **agendamento novo destacado** — é a
-  contrapartida de o fornecedor não receber WhatsApp (N3).
+  contrapartida de o fornecedor não receber WhatsApp (N3). **Entra na E3.5.**
 - **Agenda** — blocos de 30 min, com o **status de confirmação do cliente** visível.
 - **Gestão de disponibilidade** — no fixo, horário por dia + abrir/fechar horários +
   **fechar agenda** em lote; no móvel, **o roteiro semanal de vagas por cidade**.
@@ -888,14 +912,18 @@ unidades são **onda 2**; comparativo entre meses, tendência e ponto de equilí
 > próprio Postgres — sem Celery, sem Redis). Rodar os dois no mesmo container mistura log e
 > esconde qual processo morreu. **Background Worker do Render não tem plano gratuito**:
 > ~R$ 36/mês a mais.
+>
+> ✅ **Ele sobe na E5**, com a primeira tarefa agendada de verdade — até lá roda na máquina
+> local *(decisão de 10/09; `custos.md` §0.4 corrigido em 25/09)*.
  
 > ⚠️ **Render não tem região no Brasil.** App e banco ficam **juntos em Ohio** —
 > ~120 ms de latência para o Brasil, aceito conscientemente. Separar (app fora, banco em
 > São Paulo) seria pior: **cada consulta** cruzaria o equador. **G29 mede isso no celular
 > de um cliente real durante o piloto.**
  
-**Nada disso custa dinheiro até a etapa E4** — até lá o desenvolvimento roda em plano
-gratuito e local. `custos.md` §0.4.
+**O desenvolvimento é quase todo de graça:** ~R$ 103/mês (o Claude que você já paga) até a
+**E3.5**; **~R$ 142 na E4** (Render Starter + domínio); **~R$ 569 só na E5**, quando entra
+dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
  
 ---
  
@@ -925,6 +953,8 @@ gratuito e local. `custos.md` §0.4.
 - **Agendamento recorrente** — o bloqueio é a cobrança automática, não a agenda. *(O cartão
   tokenizado do MVP é o precursor.)*
 - **Reconfirmação de peso de filhote** — e é **tela, não mensagem**.
+- **Catálogo de estilos de tosa com foto** — *ursinho, boo, leão*. No MVP o estilo vai na
+  observação do atendimento (`catalogo-servicos.md` §8.1).
 - **Otimizador de rota e composição automática de viagem de taxi dog.**
 - **Busca automática do melhor arranjo** para múltiplos pets.
 - **Transferência de reserva para outro fornecedor.**
@@ -944,14 +974,16 @@ gratuito e local. `custos.md` §0.4.
  
 | Pendência | Onde |
 |---|---|
-| ⚠️ **As 12 perguntas eliminatórias ao gateway** — subconta, split, custódia, webhook, estorno parcial | `architecture.md` §9.3 · **bloqueia o ponto 5** |
+| ⚠️ **As 12 perguntas eliminatórias ao gateway** — subconta, split, custódia, webhook, estorno parcial | `architecture.md` §9.3 · **bloqueia o ponto 5 e a E5** |
 | ⚠️ **Base de cálculo do imposto: a comissão ou o valor total da reserva?** | `custos.md` G13 — **antes de faturar** |
 | ⚠️ **Efeito da receita de comissão no Fator R da consultoria** | `custos.md` §5.2.1 — **mandar junto com a G13** |
 | **Um mesmo CNPJ pode ter mais de uma subconta no gateway?** | `architecture.md` G26 |
 | **Limite inicial de subcontas do gateway** | `custos.md` G14 |
 | **Conta de WhatsApp Business criada e templates submetidos à Meta** | `notificacoes.md` §10 |
+| ⚠️ **Rate card oficial da Meta** — o preço muda em **01/10/2026** | `custos.md` G15 — **agora** |
 | **Busca de anterioridade gratuita no INPI** — uma hora, agora | `custos.md` §5.4 |
 | **Depositar a marca no INPI** — leva 18 a 34 meses | `custos.md` G16 |
+| **Nome de "trimming/stripping" é o que o cliente reconhece, ou o mercado vende como *deslanche*?** | `catalogo-servicos.md` K7 |
  
 ### Aguardando dado do piloto
  
@@ -965,6 +997,11 @@ gratuito e local. `custos.md` §0.4.
 | **Validar em campo o que faz o preço mudar** | `architecture.md` G5 |
 | **Validar as categorias de custo com um operador real** | `architecture.md` G25 |
 | **Faixas de peso→porte e de idade→`IDOSO`** — semente definida, aferida no uso | `architecture.md` G8 · §3.3.2 |
+ 
+> ⚠️ **Três dessas não são "depois do piloto" — são campo a construir antes dele.** G27 e
+> G28 só fecham se o sistema **registrar** o horário real de início/fim e permitir ao dono
+> **corrigir a van** no painel do dia; G29 só fecha se alguém medir. Sem o campo, o dado
+> não existe e a pendência não fecha nunca.
  
 ### Trabalho de negócio, sem bloqueio técnico
  
