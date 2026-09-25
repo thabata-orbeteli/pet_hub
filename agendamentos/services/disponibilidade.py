@@ -19,13 +19,9 @@ from collections import defaultdict
 from django.db import transaction
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, Bloqueio, RegraDisponibilidade
-from fornecedores.models import Fornecedor, Profissional
+from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import fuso_parede, instante_local
-
-# §3.5.1 — o passo da grade. Estrutura, não parâmetro de negócio (§4.12): é o
-# mesmo 30 do CHECK `regra_disponibilidade_na_grade`.
-PASSO_DA_GRADE = datetime.timedelta(minutes=30)
 
 
 class ProfissionalInvalido(Exception):
@@ -147,8 +143,8 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos):
     """
     if fornecedor.tipo != Fornecedor.Tipo.FIXO:
         raise TipoFornecedorInvalido("Disponibilidade derivada é do fornecedor fixo; no móvel é a vaga (§3.5.5.1).")
-    if duracao_minutos <= 0 or duracao_minutos % 30:
-        raise DuracaoForaDaGrade(f"Duração de {duracao_minutos} min não é múltiplo de 30 (§3.5.1).")
+    if duracao_minutos <= 0 or duracao_minutos % MINUTOS_DA_GRADE:
+        raise DuracaoForaDaGrade(f"Duração de {duracao_minutos} min não é múltiplo de {MINUTOS_DA_GRADE} (§3.5.1).")
     duracao = datetime.timedelta(minutes=duracao_minutos)
     fuso = fuso_parede()
     janela_inicio = instante_local(data_local, datetime.time.min)
@@ -199,4 +195,4 @@ def _candidatos(data_local, regra, duracao, fuso):
     fim_da_regra = datetime.datetime.combine(data_local, regra.hora_fim, tzinfo=fuso)
     while inicio + duracao <= fim_da_regra:
         yield inicio.astimezone(datetime.UTC), (inicio + duracao).astimezone(datetime.UTC)
-        inicio += PASSO_DA_GRADE
+        inicio += datetime.timedelta(minutes=MINUTOS_DA_GRADE)

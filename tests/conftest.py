@@ -10,14 +10,49 @@ from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissi
 from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
+from tests.apoio_agenda import AGORA, endereco_em
+
+
+class Relogio:
+    """`agora()` congelado e ajustável dentro do teste: `relogio.momento = ...`."""
+
+    def __init__(self, momento):
+        self.momento = momento
+
+    def __call__(self):
+        return self.momento
+
+
+@pytest.fixture
+def relogio(monkeypatch):
+    """Congela `nucleo.tempo.agora()` na FONTE — em `timezone.now`, nunca na
+    ligação `agora` que cada módulo importou (§4.3, G42).
+
+    É o único lugar do repositório que nomeia o ponto de patch. Patchar a
+    ligação do módulo congela um caminho e deixa o outro solto: o serviço da
+    parada lê o relógio por `agora()`, que ele importou, E por `hoje_parede()`,
+    que resolve `agora` dentro de `nucleo.tempo` — com o patch por módulo o
+    filtro de data de `_pico_de_vagas` ficava no relógio de verdade, verde ou
+    vermelho conforme o dia em que a suíte rodasse.
+
+    ⚠️ `nucleo.tempo` faz `from django.utils import timezone`, então o patch
+    alcança `django.utils.timezone.now`: o congelamento é global, `auto_now` e
+    `auto_now_add` inclusive. É de propósito — um relógio só para o teste
+    inteiro."""
+    relogio = Relogio(AGORA)
+    monkeypatch.setattr("nucleo.tempo.timezone.now", relogio)
+    return relogio
 
 
 @pytest.fixture(autouse=True)
 def _hasher_rapido(settings):
-    """Só em teste: `duas_empresas` cria três usuários com senha, e o PBKDF2 de
-    produção custava ~2 s de setup por teste — 352 testes em ~10 min, também
-    no hook de pre-commit. O que se testa aqui é permissão e isolamento
-    (§16.1), nunca a força do hash; produção continua com o padrão do Django."""
+    """Só em teste, e hoje é proteção: desde o G41 nenhum teste cria usuário
+    com senha — `create_user(username=...)` e, quando precisa de sessão,
+    `force_login`. Quando `duas_empresas` criava três usuários com senha, o
+    PBKDF2 de produção custava ~2 s de setup por teste — 352 testes em
+    ~10 min, também no hook de pre-commit. O que se testa aqui é permissão e
+    isolamento (§16.1), nunca a força do hash; produção continua com o
+    padrão do Django."""
     settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
@@ -90,9 +125,9 @@ def duas_empresas(db):
         fornecedor=fornecedor_b_movel, regiao=regiao, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
     )
 
-    user_dono_a = Usuario.objects.create_user(username="dono_a", password="x")
-    user_operador_a_fixo = Usuario.objects.create_user(username="operador_a_fixo", password="x")
-    user_dono_b = Usuario.objects.create_user(username="dono_b", password="x")
+    user_dono_a = Usuario.objects.create_user(username="dono_a")
+    user_operador_a_fixo = Usuario.objects.create_user(username="operador_a_fixo")
+    user_dono_b = Usuario.objects.create_user(username="dono_b")
 
     membro_dono_a = Membro.objects.create(user=user_dono_a, empresa=empresa_a, papel=Membro.Papel.DONO)
     membro_operador_a_fixo = Membro.objects.create(
@@ -131,7 +166,8 @@ def agenda(duas_empresas):
     ATENDE no fixo da empresa A (multi-pet paralelo e remanejo), uma reserva
     em cada fornecedor que os testes usam, e uma parada no móvel da A — desde
     a E2.3 agendamento com van exige parada (CHECK `agendamento_van_com_parada`).
-    21/09 11h local = 14h UTC, o `as_(14)` da E2.1. Nasceu em
+    21/09 11h local = 14h UTC, o `as_(14)` da E2.1. O tutor tem um endereço na
+    cidade das paradas — a reserva do móvel exige (§3.6.10, E3.5). Nasceu em
     `test_agendamentos.py` (E2.1); é compartilhada pelos testes da agenda desde
     a E2.2."""
     d = duas_empresas
@@ -154,6 +190,7 @@ def agenda(duas_empresas):
         **vars(d),
         cliente=cliente,
         pet=pet,
+        endereco=endereco_em(cliente, d.regiao),
         profissional_a2=profissional_a2,
         parada_a=ParadaMovel.objects.create(
             fornecedor=d.fornecedor_a_movel,

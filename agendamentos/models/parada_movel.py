@@ -20,13 +20,13 @@ from django.db.models import Q, Value
 from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
 
-from fornecedores.models import AtendimentoRegiao, Fornecedor
+from fornecedores.models import MINUTOS_DA_GRADE, AtendimentoRegiao, Fornecedor
 from nucleo.expressoes import SegundosDoDia
 from nucleo.managers import QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
 from nucleo.tempo import instante_local
 
-from .disponibilidade import SEGUNDOS_DA_GRADE, DiaSemana
+from .disponibilidade import DiaSemana
 
 
 def validar_declaracao_movel(fornecedor, regiao):
@@ -64,7 +64,7 @@ def _na_grade(nome):
     """§3.5.1 — o mesmo CHECK de `regra_disponibilidade_na_grade`: minuto em
     {0, 30} e segundo zero, com fração (ver `SegundosDoDia`)."""
     return models.CheckConstraint(
-        condition=Q(Exact(Mod(SegundosDoDia("horario_inicio"), Value(SEGUNDOS_DA_GRADE)), Value(0))),
+        condition=Q(Exact(Mod(SegundosDoDia("horario_inicio"), Value(MINUTOS_DA_GRADE * 60)), Value(0))),
         name=nome,
         violation_error_message="Horários caem na grade de 30 minutos (:00 ou :30).",
     )

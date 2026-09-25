@@ -7,7 +7,8 @@ tabela editável no Admin (G11) não mexa em quem chama.
 
 Sem override por settings/env (17/09/2026, §10.9): o mesmo valor em teste, dev
 e produção; mudar é um commit revisável. Constante de ESTRUTURA (o passo de
-30 min da grade, `PASSO_DA_GRADE`) não é parâmetro e não mora aqui.
+30 min da grade, `fornecedores.models.MINUTOS_DA_GRADE`) não é parâmetro e não
+mora aqui.
 """
 
 import dataclasses
@@ -26,6 +27,11 @@ REGISTRO = {
     ),
     "ANTECEDENCIA_MAXIMA_DIAS": Parametro(
         30, "architecture.md §3.5.7 · §10.9 D", "'1 mês' à frente — o horizonte de agendamento"
+    ),
+    "INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS": Parametro(
+        0,
+        "multiplos-pets.md §3.3",
+        "Buraco máximo entre atendimentos da MESMA reserva — 0 = encostados ou simultâneos",
     ),
 }
 

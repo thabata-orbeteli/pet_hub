@@ -221,11 +221,11 @@ def test_transicao_sincroniza_a_instancia_de_quem_chamou(agenda):
 
 
 @pytest.fixture
-def relogio(monkeypatch):
-    """`agora()` congelado 3h45 antes do horário combinado — 225 minutos."""
-    momento = as_(14) - datetime.timedelta(minutes=225)
-    monkeypatch.setattr("agendamentos.services.eventos.agora", lambda: momento)
-    return momento
+def relogio(relogio):
+    """A fixture do `conftest.py` (que congela `nucleo.tempo.timezone.now`, o
+    ponto único), adiantada para 3h45 antes do horário combinado — 225 min."""
+    relogio.momento = as_(14) - datetime.timedelta(minutes=225)
+    return relogio
 
 
 @pytest.mark.django_db
@@ -241,9 +241,9 @@ def test_cancelamento_grava_a_antecedencia_contra_o_horario_combinado(agenda, re
 
 
 @pytest.mark.django_db
-def test_antecedencia_e_negativa_depois_do_horario_combinado(agenda, monkeypatch):
+def test_antecedencia_e_negativa_depois_do_horario_combinado(agenda, relogio):
     """O sinal é informação, não erro: cancelar depois da hora é um caso real."""
-    monkeypatch.setattr("agendamentos.services.eventos.agora", lambda: as_(14) + datetime.timedelta(minutes=30))
+    relogio.momento = as_(14) + datetime.timedelta(minutes=30)
     agendamento = um_agendamento(agenda)
 
     mover(agenda, agendamento, StatusAgendamento.CANCELADO)
@@ -263,14 +263,11 @@ def test_controle_transicao_que_nao_e_cancelamento_nao_grava_antecedencia(agenda
 
 
 @pytest.mark.django_db
-def test_antecedencia_em_minutos_inteiros_nao_arredonda_a_borda(agenda, monkeypatch):
+def test_antecedencia_em_minutos_inteiros_nao_arredonda_a_borda(agenda, relogio):
     """Decisão 3 — a borda da E5 é 4h = 240 min. Faltando 240 min e 59 s, o
     truncamento para baixo dá 240, nunca 241: o número nunca compra uma faixa
     melhor do que a que o relógio deu."""
-    monkeypatch.setattr(
-        "agendamentos.services.eventos.agora",
-        lambda: as_(14) - datetime.timedelta(minutes=240, seconds=59),
-    )
+    relogio.momento = as_(14) - datetime.timedelta(minutes=240, seconds=59)
     agendamento = um_agendamento(agenda)
 
     assert antecedencia_minutos(agendamento) == 240

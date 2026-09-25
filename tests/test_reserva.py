@@ -17,7 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError, OperationalError, connection, transaction
+from django.db import IntegrityError, OperationalError, connection
 from django.db.models import Q
 from django.test.utils import CaptureQueriesContext
 from psycopg.errors import CheckViolation, DeadlockDetected, ExclusionViolation
@@ -37,6 +37,7 @@ from agendamentos.models import (
     TipoEvento,
 )
 from agendamentos.services.disponibilidade import BloqueioComReserva, criar_bloqueio, criar_regra_disponibilidade
+from agendamentos.services.eventos import transicionar
 from agendamentos.services.parada_movel import VanComAgendamento, declarar_parada, desativar_van, editar_parada
 from agendamentos.services.reserva import (
     HorarioIndisponivel,
@@ -46,17 +47,17 @@ from agendamentos.services.reserva import (
     ReservaInvalida,
     criar_reserva,
 )
+from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
-from fornecedores.models import AtendimentoRegiao, Fornecedor, Profissional, Van
-from nucleo.tempo import fuso_parede, instante_local
+from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional, Van
+from nucleo.parametros import REGISTRO, Parametro
+from nucleo.tempo import fuso_parede
 from pets.models import Raca
-from pets.services import criar_pet
+from pets.services import criar_pet, pet_e_idoso
 from regioes.models import Regiao
-from tests.apoio_agenda import corrida, criar_agendamento, em_thread
+from tests.apoio_agenda import HOJE, corrida, criar_agendamento, em_thread, endereco_em
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
-HOJE = datetime.date(2026, 9, 16)  # quarta-feira — o dia do relógio congelado
-AGORA = instante_local(HOJE, datetime.time(9))  # 12:00 UTC
 
 
 def local_(hora, minuto=0, dia=DIA):
@@ -64,23 +65,30 @@ def local_(hora, minuto=0, dia=DIA):
     return datetime.datetime.combine(dia, datetime.time(hora, minuto), tzinfo=fuso_parede())
 
 
-class Relogio:
-    """`agora()` congelado e ajustável dentro do teste (§4.3)."""
-
-    def __init__(self, momento):
-        self.momento = momento
-
-    def __call__(self):
-        return self.momento
+def _banho():
+    """Buscado sob demanda — não há banco na hora da coleção dos testes."""
+    return Servico.objects.get(slug="banho")
 
 
-@pytest.fixture
-def relogio(monkeypatch):
-    """Um relógio só para os dois serviços que o consultam neste fluxo."""
-    relogio = Relogio(AGORA)
-    monkeypatch.setattr("agendamentos.services.reserva.agora", relogio)
-    monkeypatch.setattr("agendamentos.services.parada_movel.agora", relogio)
-    return relogio
+def _cadastrar_banho(fornecedor):
+    """§3.4.3 (E3.2a) — o mínimo de catálogo para `compor_atendimento` achar
+    célula em todo teste que usa o helper `item_fixo`/`item_movel` padrão:
+    banho, 60 min, nos dois portes que os pets deste arquivo assumem — Thor
+    (30kg → GRANDE) e Mel/Rex/segundo_pet (8kg → PEQUENO), sempre CURTO
+    (Labrador). Buffer do fornecedor fica 0 (default do model), então o
+    composto bate exatamente com o antigo `duracao=60`."""
+    item = ItemCatalogo.objects.create(fornecedor=fornecedor, servico=_banho())
+    for porte in ("GRANDE", "PEQUENO"):
+        PrecoServico.objects.create(
+            item_catalogo=item,
+            especie="CAO",
+            porte=porte,
+            pelagem="CURTO",
+            modo=PrecoServico.Modo.COBRADO,
+            preco_centavos=9000,
+            duracao_minutos=60,
+        )
+    return item
 
 
 @pytest.fixture
@@ -88,6 +96,7 @@ def fixo(agenda, relogio):
     """Fixo da empresa A aberto 9–18 na segunda, com `a` (Amanda, id menor) e
     `a2` (Rafael) — a D1 escolhe pelo id."""
     criar_regra_disponibilidade(agenda.fornecedor_a_fixo, DiaSemana.SEGUNDA, datetime.time(9), datetime.time(18))
+    _cadastrar_banho(agenda.fornecedor_a_fixo)
     return SimpleNamespace(
         **vars(agenda), fornecedor=agenda.fornecedor_a_fixo, a=agenda.profissional_a, a2=agenda.profissional_a2
     )
@@ -98,6 +107,7 @@ def movel(agenda, relogio):
     """Móvel da empresa A com TRÊS vans (`van_a` + duas) e uma segunda cidade
     coberta (`outra`) — a mesma da E2.3."""
     f = agenda.fornecedor_a_movel
+    _cadastrar_banho(f)
     van2 = Van.objects.create(fornecedor=f, apelido="Van 2", placa="AAA0A02")
     van3 = Van.objects.create(fornecedor=f, apelido="Van 3", placa="AAA0A03")
     outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
@@ -116,29 +126,32 @@ def segundo_pet(cliente, nome="Mel"):
     )
 
 
-def outro_cliente(username="tutor2"):
-    """Um segundo tutor com um pet — o "outro cliente" das corridas."""
+def outro_cliente(username="tutor2", regiao=None):
+    """Um segundo tutor com um pet — o "outro cliente" das corridas. Com
+    `regiao`, ganha também um endereço nela: é o que a reserva do móvel pede
+    (§3.6.10); no fixo o endereço não existe."""
     cliente = PerfilCliente.objects.create(
         user=get_user_model().objects.create_user(username=username), telefone="11988888888"
     )
-    return SimpleNamespace(cliente=cliente, pet=segundo_pet(cliente, nome="Rex"))
+    endereco = endereco_em(cliente, regiao) if regiao is not None else None
+    return SimpleNamespace(cliente=cliente, pet=segundo_pet(cliente, nome="Rex"), endereco=endereco)
 
 
-def item_fixo(pet, hora, minuto=0, duracao=60, dia=DIA):
-    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), duracao_minutos=duracao)
+def item_fixo(pet, hora, minuto=0, servicos=None, dia=DIA):
+    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), servicos=servicos or [_banho()])
 
 
-def item_movel(pet, parada, duracao=60):
-    return ItemMovel(pet=pet, parada=parada, duracao_minutos=duracao)
+def item_movel(pet, parada, servicos=None):
+    return ItemMovel(pet=pet, parada=parada, servicos=servicos or [_banho()])
 
 
-def declarar(movel, hora, vagas, regiao=None, dia=DIA):
+def declarar(movel, hora, vagas, regiao=None, dia=DIA, minuto=0):
     return declarar_parada(
         ParadaMovel(
             fornecedor=movel.fornecedor,
             regiao=regiao or movel.cidade,
             data=dia,
-            horario_inicio=datetime.time(hora),
+            horario_inicio=datetime.time(hora, minuto),
             vagas=vagas,
         )
     )
@@ -332,11 +345,45 @@ def _sem_itens(fixo):
     return fixo.cliente, fixo.fornecedor, [], "pelo menos um pet"
 
 
+def _composicao_celula_ausente(fixo):
+    """R1, §3.4.9 — hidratação nunca foi cadastrada no fornecedor: a recusa
+    de `compor_atendimento` sobe como `ReservaInvalida` antes de qualquer
+    lock, pela mesma porta das outras validações amigáveis."""
+    hidratacao = Servico.objects.get(slug="hidratacao")
+    return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[hidratacao])], "não oferece"
+
+
+def _composicao_condicao_nao_atendida(fixo):
+    """R3 — a política nasce com `atende=False` (§4.9); pet agressivo sem
+    que o fornecedor tenha revisado a política recusa nomeando a condição."""
+    fixo.pet.agressivo = True
+    fixo.pet.save()
+    return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)], "condição"
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "montar",
-    [_pet_de_outro, _item_movel_em_fixo, _fornecedor_inativo, _pet_repetido, _dois_dias, _sem_itens],
-    ids=["pet_de_outro", "item_movel_em_fixo", "fornecedor_inativo", "pet_repetido", "dois_dias", "sem_itens"],
+    [
+        _pet_de_outro,
+        _item_movel_em_fixo,
+        _fornecedor_inativo,
+        _pet_repetido,
+        _dois_dias,
+        _sem_itens,
+        _composicao_celula_ausente,
+        _composicao_condicao_nao_atendida,
+    ],
+    ids=[
+        "pet_de_outro",
+        "item_movel_em_fixo",
+        "fornecedor_inativo",
+        "pet_repetido",
+        "dois_dias",
+        "sem_itens",
+        "composicao_celula_ausente",
+        "composicao_condicao_nao_atendida",
+    ],
 )
 def test_validacao_amigavel_nao_cria_nada(fixo, montar):
     cliente, fornecedor, itens, trecho = montar(fixo)
@@ -366,16 +413,64 @@ def test_criacao_roda_set_constraints_all_immediate_antes_do_primeiro_insert(fix
     assert sqls[posicao_insert].startswith('INSERT INTO "agendamentos_reserva"')
 
 
+@pytest.mark.django_db
+def test_composicao_recusada_nao_bloqueia_nem_grava_nada(fixo):
+    """§3.4.9, §10.7 (E3.2a) — a recusa de `compor_atendimento` (R1) sobe
+    ANTES do primeiro `FOR UPDATE`: nenhum lock aparece no SQL capturado, e
+    nada fica no banco. Não basta provar "nada foi criado" (isso já vale
+    para qualquer `ReservaInvalida`) — aqui a prova é que a composição roda
+    fora da janela do lock, como o §10.7 exige."""
+    hidratacao = Servico.objects.get(slug="hidratacao")
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida, match="[Hh]idrata"):
+            criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[hidratacao])])
+
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith('INSERT INTO "agendamentos_reserva"') for sql in sqls)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_pet_idoso_na_data_do_atendimento_tem_o_acrescimo_no_fim(fixo):
+    """R4, §3.4.9 — o fornecedor passa a atender IDOSO com acréscimo; um cão
+    GRANDE nascido em 2015 já é idoso em 21/09/2026 (limiar de 8 anos,
+    §3.3.2). `fim` reflete a duração composta: 60 (banho) + 15 (acréscimo) =
+    75 → sobe para 90 na grade — a prova de que `criar_reserva` usa a
+    composição de ponta a ponta, não só valida com ela."""
+    PoliticaCondicao.objects.filter(fornecedor=fixo.fornecedor, condicao__slug="IDOSO").update(
+        atende=True, acrescimo_minutos=15
+    )
+    idoso = criar_pet(
+        cliente=fixo.cliente,
+        nome="Duque",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2015, 1, 1),
+    )
+    assert idoso.porte == "GRANDE"
+
+    [agendamento] = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(idoso, 10)]).agendamentos.all()
+
+    assert (agendamento.inicio, agendamento.fim) == (local_(10), local_(10) + datetime.timedelta(minutes=90))
+
+
 # ─── e–g — móvel: D1, A, B, D3b, F ───
 
 
 @pytest.mark.django_db
 def test_movel_um_pet_pega_a_van_de_menor_id_com_parada_e_fim_da_vaga(movel):
     """A — o agendamento ocupa a vaga inteira (60 min na fixture), não a
-    duração do serviço. B — serviço maior que a vaga é recusado."""
+    duração composta do serviço. B — serviço maior que a vaga é recusado,
+    com a duração COMPOSTA (banho + corte de unhas = 90 min)."""
     p = declarar(movel, 15, 2)
 
-    [agendamento] = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p, duracao=30)]).agendamentos.all()
+    [agendamento] = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco
+    ).agendamentos.all()
 
     assert agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO
     assert agendamento.van == movel.vans[0]
@@ -383,9 +478,25 @@ def test_movel_um_pet_pega_a_van_de_menor_id_com_parada_e_fim_da_vaga(movel):
     assert agendamento.profissional is None
     assert (agendamento.inicio, agendamento.fim) == (local_(15), local_(16))
 
+    corte_unhas = Servico.objects.get(slug="corte-unhas")
+    item_corte = ItemCatalogo.objects.create(fornecedor=movel.fornecedor, servico=corte_unhas)
+    PrecoServico.objects.create(
+        item_catalogo=item_corte,
+        especie="CAO",
+        porte="PEQUENO",
+        pelagem="CURTO",
+        modo=PrecoServico.Modo.COBRADO,
+        preco_centavos=2500,
+        duracao_minutos=30,
+    )
     antes = contagem()
     with pytest.raises(ReservaInvalida) as excinfo:
-        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(segundo_pet(movel.cliente), p, duracao=90)])
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(segundo_pet(movel.cliente), p, servicos=[_banho(), corte_unhas])],
+            endereco=movel.endereco,
+        )
     assert "90 min" in str(excinfo.value) and "60 min" in str(excinfo.value)
     assert contagem() == antes
 
@@ -396,25 +507,31 @@ def test_movel_terceira_reserva_numa_parada_de_duas_vagas_e_recusada(movel):
     livre. Multi-pet conta +N: 2 pets numa parada com 1 vaga restante não
     entra nem pela metade (§10.5)."""
     p = declarar(movel, 15, 2)
-    primeiro = outro_cliente("tutor2")
-    [ag1] = criar_reserva(primeiro.cliente, movel.fornecedor, [item_movel(primeiro.pet, p)]).agendamentos.all()
+    primeiro = outro_cliente("tutor2", regiao=movel.cidade)
+    [ag1] = criar_reserva(
+        primeiro.cliente, movel.fornecedor, [item_movel(primeiro.pet, p)], endereco=primeiro.endereco
+    ).agendamentos.all()
     assert ag1.van == movel.vans[0]
 
     antes = contagem()
     mel = segundo_pet(movel.cliente)
     with pytest.raises(HorarioIndisponivel) as excinfo:
-        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p), item_movel(mel, p)])
+        criar_reserva(
+            movel.cliente, movel.fornecedor, [item_movel(movel.pet, p), item_movel(mel, p)], endereco=movel.endereco
+        )
     assert excinfo.value.pet == mel
     assert "só há vaga para 1 de 2 pets" in str(excinfo.value)
     assert contagem() == antes
 
-    [ag2] = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]).agendamentos.all()
+    [ag2] = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco
+    ).agendamentos.all()
     assert ag2.van == movel.vans[1]
 
-    terceiro = outro_cliente("tutor3")
+    terceiro = outro_cliente("tutor3", regiao=movel.cidade)
     antes = contagem()
     with pytest.raises(HorarioIndisponivel) as excinfo:
-        criar_reserva(terceiro.cliente, movel.fornecedor, [item_movel(terceiro.pet, p)])
+        criar_reserva(terceiro.cliente, movel.fornecedor, [item_movel(terceiro.pet, p)], endereco=terceiro.endereco)
     assert str(excinfo.value) == "Não há mais horário às 15h para Rex."
     assert contagem() == antes
 
@@ -425,7 +542,9 @@ def test_movel_multi_pet_paralelo_na_mesma_parada_vai_em_duas_vans(movel):
     p = declarar(movel, 15, 2)
     mel = segundo_pet(movel.cliente)
 
-    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p), item_movel(mel, p)])
+    reserva = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, p), item_movel(mel, p)], endereco=movel.endereco
+    )
 
     assert {ag.pet: ag.van for ag in reserva.agendamentos.all()} == {movel.pet: movel.vans[0], mel: movel.vans[1]}
 
@@ -437,8 +556,11 @@ def test_movel_sequencial_segundo_pet_fica_na_mesma_van_quando_livre(movel):
     p15 = declarar(movel, 15, 1, regiao=movel.outra)
     p16 = declarar(movel, 16, 2, regiao=movel.outra)
     mel = segundo_pet(movel.cliente)
+    na_outra = endereco_em(movel.cliente, movel.outra)  # as paradas são na outra cidade (§3.6.10)
 
-    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(mel, p16), item_movel(movel.pet, p15)])
+    reserva = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(mel, p16), item_movel(movel.pet, p15)], endereco=na_outra
+    )
     por_pet = {ag.pet: ag for ag in reserva.agendamentos.all()}
     assert por_pet[movel.pet].van == por_pet[mel].van == movel.vans[0]
     assert (por_pet[movel.pet].parada_movel, por_pet[mel].parada_movel) == (p15, p16)
@@ -447,11 +569,15 @@ def test_movel_sequencial_segundo_pet_fica_na_mesma_van_quando_livre(movel):
     amanha = DIA + datetime.timedelta(days=1)
     q15 = declarar(movel, 15, 1, regiao=movel.outra, dia=amanha)
     q16 = declarar(movel, 16, 2, regiao=movel.outra, dia=amanha)
-    outro = outro_cliente()
-    [do_outro] = criar_reserva(outro.cliente, movel.fornecedor, [item_movel(outro.pet, q16)]).agendamentos.all()
+    outro = outro_cliente(regiao=movel.outra)
+    [do_outro] = criar_reserva(
+        outro.cliente, movel.fornecedor, [item_movel(outro.pet, q16)], endereco=outro.endereco
+    ).agendamentos.all()
     assert do_outro.van == movel.vans[0]
 
-    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, q15), item_movel(mel, q16)])
+    reserva = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, q15), item_movel(mel, q16)], endereco=na_outra
+    )
     por_pet = {ag.pet: ag for ag in reserva.agendamentos.all()}
     assert por_pet[movel.pet].van == movel.vans[0]
     assert por_pet[mel].van == movel.vans[1]
@@ -469,7 +595,9 @@ def test_van_desativada_entre_a_leitura_e_o_lock_nao_e_atribuida(movel, monkeypa
 
     monkeypatch.setattr(servico, "_travar_van", desativa_e_trava)
 
-    [agendamento] = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]).agendamentos.all()
+    [agendamento] = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco
+    ).agendamentos.all()
 
     assert agendamento.van == movel.vans[1]
     assert not Agendamento.objects.filter(van__ativa=False, status__in=STATUS_ATIVOS).exists()
@@ -486,7 +614,7 @@ def test_movel_parada_fechada_ou_de_outro_fornecedor_e_erro_amigavel(movel):
 
     for parada in (fechada, de_outro):
         with pytest.raises(ReservaInvalida) as excinfo:
-            criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, parada)])
+            criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, parada)], endereco=movel.endereco)
         assert "não está mais aberto" in str(excinfo.value)
     assert contagem() == antes
 
@@ -515,11 +643,11 @@ def test_concorrencia_movel_parada_de_uma_vaga_so_uma_reserva_passa(movel):
     """D3b — t2 espera o FOR UPDATE da parada; quando acorda, conta a reserva
     comitada de t1 e recusa. No banco, 1 agendamento numa parada de 1 vaga."""
     p = declarar(movel, 15, 1)
-    outro = outro_cliente()
+    outro = outro_cliente(regiao=movel.cidade)
 
     de_t1, de_t2 = corrida(
-        lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]),
-        lambda: criar_reserva(outro.cliente, movel.fornecedor, [item_movel(outro.pet, p)]),
+        lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco),
+        lambda: criar_reserva(outro.cliente, movel.fornecedor, [item_movel(outro.pet, p)], endereco=outro.endereco),
     )
 
     assert isinstance(de_t1, Reserva)
@@ -551,7 +679,7 @@ def test_concorrencia_reserva_segura_e_desativar_van_espera_e_recusa(movel):
     p = declarar(movel, 15, 1)
 
     de_t1, de_t2 = corrida(
-        lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]),
+        lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco),
         lambda: desativar_van(movel.vans[0]),
     )
 
@@ -570,7 +698,7 @@ def test_concorrencia_desativar_van_segura_e_a_reserva_cai_na_proxima(movel):
 
     de_t1, de_t2 = corrida(
         lambda: desativar_van(movel.vans[0]),
-        lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]),
+        lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco),
     )
 
     assert isinstance(de_t1, Van) and de_t1.ativa is False
@@ -631,7 +759,7 @@ def test_demonstracao_sem_o_for_update_da_parada_duas_reservas_passam_da_capacid
     lock da van e a constraint impedem a MESMA van duas vezes, não a parada
     acima da capacidade. Não protege nada: documenta o risco que o lock fecha."""
     p = declarar(movel, 15, 1)
-    outro = outro_cliente()
+    outro = outro_cliente(regiao=movel.cidade)
     barreira = threading.Barrier(2, timeout=10)
     conferir = servico._conferir_vagas
 
@@ -643,8 +771,20 @@ def test_demonstracao_sem_o_for_update_da_parada_duas_reservas_passam_da_capacid
     monkeypatch.setattr(servico, "_conferir_vagas", conta_e_espera)
     resultado = {}
     threads = [
-        em_thread(lambda: criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)]), resultado, "a"),
-        em_thread(lambda: criar_reserva(outro.cliente, movel.fornecedor, [item_movel(outro.pet, p)]), resultado, "b"),
+        em_thread(
+            lambda: criar_reserva(
+                movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco
+            ),
+            resultado,
+            "a",
+        ),
+        em_thread(
+            lambda: criar_reserva(
+                outro.cliente, movel.fornecedor, [item_movel(outro.pet, p)], endereco=outro.endereco
+            ),
+            resultado,
+            "b",
+        ),
     ]
     for thread in threads:
         thread.join(timeout=10)
@@ -714,7 +854,7 @@ def test_parada_movida_entre_a_leitura_e_o_lock_reconfere_a_antecedencia(movel, 
     monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
 
     with pytest.raises(ReservaInvalida) as excinfo:
-        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)])
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco)
 
     assert "30 minutos de antecedência" in str(excinfo.value)
     assert not p.agendamentos.exists()  # §10.5 — ou tudo, ou nada
@@ -734,7 +874,557 @@ def test_parada_movida_para_horario_valido_entre_a_leitura_e_o_lock_passa(movel,
 
     monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
 
-    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)])
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco)
 
     [agendamento] = reserva.agendamentos.all()
     assert agendamento.inicio == local_(12)
+
+
+# A mesma corrida, na composição (R4, §3.4.9): `_compor_atendimentos` deriva
+# `IDOSO` na data da parada do CHAMADOR, antes do lock (§10.7). Se a parada
+# travada mudou de dia, a condição pode ter mudado junto.
+
+DIA_DO_IDOSO = DIA + datetime.timedelta(days=7)  # 28/09 — o Duque já fez 8 anos
+
+
+def _quase_idoso(cliente):
+    """Cão GRANDE (limiar de 8 anos, §3.3.2) que faz 8 anos em 25/09/2026:
+    não é IDOSO em DIA e já é em DIA_DO_IDOSO. A guarda abaixo impede que o
+    cenário deixe de atravessar o aniversário sem ninguém perceber."""
+    duque = criar_pet(
+        cliente=cliente,
+        nome="Duque",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2018, 9, 25),
+    )
+    assert duque.porte == "GRANDE"
+    assert not pet_e_idoso(duque, DIA) and pet_e_idoso(duque, DIA_DO_IDOSO)
+    return duque
+
+
+def _mover_antes_do_lock(monkeypatch, movimentos):
+    """O que a edição concorrente faria entre a leitura e o `FOR UPDATE`:
+    `movimentos` é `{parada.pk: campos}`, aplicado a cada parada no instante em
+    que ela é travada; parada fora do dicionário não se mexe. Devolve os pks
+    que chegaram ao lock, em ordem — a prova de que uma recusa veio da
+    reconferência sob lock, e não da validação de antes dele."""
+    travar = servico._travar_parada
+    travadas = []
+
+    def move_e_trava(parada):
+        travadas.append(parada.pk)
+        if parada.pk in movimentos:
+            ParadaMovel.objects.filter(pk=parada.pk).update(**movimentos[parada.pk])
+        return travar(parada)
+
+    monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
+    return travadas
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_recompoe_e_recusa(movel, monkeypatch):
+    """Movida de 21/09 para 28/09, a parada passa do aniversário do Duque: na
+    data real ele é IDOSO, e este fornecedor não atende IDOSO (política padrão,
+    `atende=False`). Composta só com a data de antes do lock, a reserva nasceria
+    fora da política, com o snapshot sem a condição — e nada estoura."""
+    duque = _quase_idoso(movel.cliente)
+    p = declarar(movel, 15, 1)
+    _mover_antes_do_lock(monkeypatch, {p.pk: {"data": DIA_DO_IDOSO}})
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
+
+    assert str(excinfo.value) == 'Esse fornecedor não atende pets com a condição "Idoso".'
+    assert not p.agendamentos.exists()  # §10.5 — ou tudo, ou nada
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_congela_a_condicao(movel, monkeypatch):
+    """O controle: com o fornecedor atendendo IDOSO sem minuto a mais, a reserva
+    entra no dia para onde a parada foi — e o snapshot traz a condição da data
+    REAL. É a prova de que recompõe, e não só de que recusa."""
+    PoliticaCondicao.objects.filter(fornecedor=movel.fornecedor, condicao__slug="IDOSO").update(
+        atende=True, acrescimo_minutos=0
+    )
+    duque = _quase_idoso(movel.cliente)
+    p = declarar(movel, 15, 1)
+    _mover_antes_do_lock(monkeypatch, {p.pk: {"data": DIA_DO_IDOSO}})
+
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
+
+    [agendamento] = reserva.agendamentos.all()
+    assert agendamento.inicio == local_(15, dia=DIA_DO_IDOSO)
+    assert agendamento.condicoes_aplicadas == [{"slug": "IDOSO", "acrescimo_minutos": 0}]
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_reconfere_a_vaga(movel, monkeypatch):
+    """B (§10.9-B) com a duração RECOMPOSTA: IDOSO com 15 min a mais faz o
+    banho de 60 virar 75, arredondado para 90 na grade — e a vaga do móvel é
+    de 60. Recompor sem reconferir a vaga deixaria o atendimento maior que o
+    bloco da van."""
+    PoliticaCondicao.objects.filter(fornecedor=movel.fornecedor, condicao__slug="IDOSO").update(
+        atende=True, acrescimo_minutos=15
+    )
+    duque = _quase_idoso(movel.cliente)
+    p = declarar(movel, 15, 1)
+    _mover_antes_do_lock(monkeypatch, {p.pk: {"data": DIA_DO_IDOSO}})
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
+
+    assert str(excinfo.value) == "O serviço de Duque leva 90 min e a vaga desse pet móvel é de 60 min."
+    assert not p.agendamentos.exists()
+
+
+# ─── G43 — a reserva é contígua (`multiplos-pets.md` §3.3) ───
+#
+# A união dos `[inicio, fim)` da reserva é UM intervalo contínuo: os pets são
+# atendidos ao mesmo tempo ou em seguida, nunca espalhados pelo dia — o tutor
+# precisa estar disponível uma vez, não duas. É §4.19 camada de SERVIÇO: a regra
+# cruza N linhas da mesma reserva, e o banco não a expressa numa tabela só.
+
+
+MENSAGEM_ESPALHADA = (
+    "Numa mesma reserva os pets são atendidos juntos ou em seguida: "
+    "o anterior termina às {fim} e {pet} só começaria às {inicio}. "
+    "Agende {pet} em outra reserva."
+)
+
+
+def _cadastrar_servico_longo(fornecedor, minutos=150):
+    """Tosa higiênica esticada — o serviço que faz um pet passar por cima dos
+    outros, para o teste do "maior fim" ter o que provar. Não é bloqueada em
+    CAO·CURTO (`catalogo-servicos.md` §5.7), ao contrário das duas tosas."""
+    servico = Servico.objects.get(slug="tosa-higienica")
+    item = ItemCatalogo.objects.create(fornecedor=fornecedor, servico=servico)
+    for porte in ("GRANDE", "PEQUENO"):
+        PrecoServico.objects.create(
+            item_catalogo=item,
+            especie="CAO",
+            porte=porte,
+            pelagem="CURTO",
+            modo=PrecoServico.Modo.COBRADO,
+            preco_centavos=12000,
+            duracao_minutos=minutos,
+        )
+    return servico
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "horas",
+    [(10, 10), (10, 11), (10, 10, 11)],
+    ids=["paralelo", "sequencial_encostado", "misto"],
+)
+def test_reserva_contigua_e_aceita(fixo, horas):
+    """Os três arranjos do §3.1 passam sem caso especial no algoritmo: mesmo
+    início (paralelo), encostado (sequencial) e os dois juntos."""
+    pets = [fixo.pet] + [segundo_pet(fixo.cliente, nome=f"Pet {i}") for i in range(1, len(horas))]
+
+    reserva = criar_reserva(
+        fixo.cliente, fixo.fornecedor, [item_fixo(pet, hora) for pet, hora in zip(pets, horas, strict=True)]
+    )
+
+    assert reserva.agendamentos.count() == len(horas)
+
+
+@pytest.mark.django_db
+def test_um_pet_so_nunca_e_recusado_por_contiguidade(fixo):
+    """O controle de borda: com um intervalo só não há par para comparar, e o
+    laço não roda. Uma regra de contiguidade que recusasse o caso trivial
+    quebraria o fluxo mais comum do produto."""
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+
+    assert reserva.agendamentos.count() == 1
+
+
+@pytest.mark.django_db
+def test_a_uniao_usa_o_maior_fim_ja_visto_e_nao_o_do_vizinho(fixo):
+    """O teste que morre se alguém trocar `max(maior_fim, fim)` por `fim`.
+
+    Thor 9h30–12h (serviço de 150 min), Mel 10h–11h, Rex 11h30–12h30. Na ordem
+    de início, o vizinho imediato do Rex é a Mel, que termina às 11h — comparar
+    com ELA acusaria um buraco de 30 min que não existe, porque o Thor ainda
+    está sendo atendido até meio-dia. A união é contínua e a reserva entra."""
+    longo = _cadastrar_servico_longo(fixo.fornecedor)
+    mel, rex = segundo_pet(fixo.cliente, "Mel"), segundo_pet(fixo.cliente, "Rex")
+
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor,
+        [item_fixo(fixo.pet, 9, 30, servicos=[longo]), item_fixo(mel, 10), item_fixo(rex, 11, 30)],
+    )
+
+    assert reserva.agendamentos.count() == 3
+    assert reserva.agendamentos.get(pet=fixo.pet).fim == local_(12)
+
+
+@pytest.mark.django_db
+def test_nove_e_vinte_horas_no_mesmo_dia_e_recusado(fixo):
+    """O caso que o G43 nomeia: a validação de "mesmo dia" deixava passar. E a
+    recusa é `ReservaInvalida`, não `HorarioIndisponivel` — a contiguidade é
+    conferida ANTES de o sistema sair procurando profissional às 20h."""
+    mel = segundo_pet(fixo.cliente)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 9), item_fixo(mel, 20)])
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="10h", inicio="20h", pet="Mel")
+
+
+@pytest.mark.django_db
+def test_buraco_de_trinta_minutos_e_recusado_com_a_tolerancia_em_zero(fixo):
+    mel = segundo_pet(fixo.cliente)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 11, 30)])
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="11h", inicio="11h30", pet="Mel")
+
+
+@pytest.mark.django_db
+def test_o_mesmo_buraco_passa_com_a_tolerancia_em_trinta(fixo, monkeypatch):
+    """§4.12 — a tolerância é parâmetro, não constante. O patch é no REGISTRO,
+    de onde `parametro()` lê: o acessor continua sendo o caminho, e não se
+    rebinda o símbolo que `agendamentos.services.reserva` importou (G42)."""
+    monkeypatch.setitem(
+        REGISTRO,
+        "INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS",
+        Parametro(30, "multiplos-pets.md §3.3", "tolerância deste teste"),
+    )
+    mel = segundo_pet(fixo.cliente)
+
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 11, 30)])
+
+    assert reserva.agendamentos.count() == 2
+
+
+@pytest.mark.django_db
+def test_movel_paradas_com_buraco_entre_as_vagas_e_recusado(movel):
+    """⚠️ Comportamento DECIDIDO, não bug. No móvel o `fim` é a vaga inteira
+    (regra A, §10.9): a vaga das 15h termina às 16h, e a parada das 16h30 deixa
+    meia hora de buraco. O tutor ficaria esperando com a van parada em outro
+    lugar — é exatamente o que o §3.3 proíbe."""
+    quinze = declarar(movel, 15, 1)
+    dezesseis_e_meia = declarar(movel, 16, 1, minuto=30)
+    mel = segundo_pet(movel.cliente)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, quinze), item_movel(mel, dezesseis_e_meia)],
+            endereco=movel.endereco,
+        )
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="16h", inicio="16h30", pet="Mel")
+
+
+@pytest.mark.django_db
+def test_movel_paradas_encostadas_passam(movel):
+    """O controle do anterior: 15h e 16h, com vaga de 60 min, se encostam."""
+    quinze, dezesseis = declarar(movel, 15, 1), declarar(movel, 16, 1)
+    mel = segundo_pet(movel.cliente)
+
+    reserva = criar_reserva(
+        movel.cliente,
+        movel.fornecedor,
+        [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)],
+        endereco=movel.endereco,
+    )
+
+    assert reserva.agendamentos.count() == 2
+
+
+# A parada que muda de dia sob o lock (§3.5.7, §4.23): antes do lock as duas
+# paradas são as do controle acima — 15h e 16h do DIA, encostadas —, e
+# `_validar` as aceita. O que recusa é o passo 1b de `_agendar_movel`, que
+# reconfere contra as linhas TRAVADAS; `travadas` prova que o lock foi alcançado.
+
+
+@pytest.mark.django_db
+def test_paradas_movidas_de_dia_com_buraco_sob_o_lock_sao_recusadas_pela_contiguidade(movel, monkeypatch):
+    """G43 na data nova: as duas paradas vão para terça, e a das 16h vira 17h.
+    No mesmo dia, então a ida única passa — mas com uma hora de buraco."""
+    quinze, dezesseis = declarar(movel, 15, 1), declarar(movel, 16, 1)
+    mel = segundo_pet(movel.cliente)
+    terca = DIA + datetime.timedelta(days=1)
+    travadas = _mover_antes_do_lock(
+        monkeypatch,
+        {quinze.pk: {"data": terca}, dezesseis.pk: {"data": terca, "horario_inicio": datetime.time(17)}},
+    )
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)],
+            endereco=movel.endereco,
+        )
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="16h", inicio="17h", pet="Mel")
+    assert travadas == [quinze.pk, dezesseis.pk]
+    assert not Agendamento.objects.filter(parada_movel__in=[quinze, dezesseis]).exists()  # §10.5
+
+
+@pytest.mark.django_db
+def test_parada_movida_de_dia_sob_o_lock_e_recusada_pela_ida_unica(movel, monkeypatch):
+    """Só a parada das 16h vai para terça: a reserva ficaria com um pet em cada
+    dia — duas idas da van ao mesmo tutor."""
+    quinze, dezesseis = declarar(movel, 15, 1), declarar(movel, 16, 1)
+    mel = segundo_pet(movel.cliente)
+    travadas = _mover_antes_do_lock(monkeypatch, {dezesseis.pk: {"data": DIA + datetime.timedelta(days=1)}})
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)],
+            endereco=movel.endereco,
+        )
+
+    assert str(excinfo.value) == "Uma reserva é uma ida só — todos os pets no mesmo dia."
+    assert travadas == [quinze.pk, dezesseis.pk]
+    assert not Agendamento.objects.filter(parada_movel__in=[quinze, dezesseis]).exists()  # §10.5
+
+
+@pytest.mark.django_db
+def test_recusa_por_contiguidade_nao_bloqueia_nem_grava_nada(fixo):
+    """§10.7 — a recusa sobe ANTES do primeiro `FOR UPDATE`: nenhum lock no SQL
+    capturado e nada no banco. Mesma prova de
+    `test_composicao_recusada_nao_bloqueia_nem_grava_nada` — não basta "nada foi
+    criado", que vale para qualquer `ReservaInvalida`."""
+    mel = segundo_pet(fixo.cliente)
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida):
+            criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 20)])
+
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith('INSERT INTO "agendamentos_reserva"') for sql in sqls)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_cancelar_o_pet_do_meio_de_uma_reserva_de_tres_e_permitido(fixo):
+    """⚠️ A contiguidade governa o que NASCE, nunca o que sobra. Cancelar a Mel
+    deixa um buraco das 11h às 12h, e está certo: reconferir aqui prenderia o
+    tutor na reserva inteira — cancelamento é por agendamento (§3.5 do
+    `multiplos-pets.md`)."""
+    mel, rex = segundo_pet(fixo.cliente, "Mel"), segundo_pet(fixo.cliente, "Rex")
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor,
+        [item_fixo(fixo.pet, 10), item_fixo(mel, 11), item_fixo(rex, 12)],
+    )
+    do_meio = reserva.agendamentos.get(pet=mel)
+
+    def mover(agendamento, para):
+        return transicionar(
+            agendamento,
+            para,
+            ator_user=fixo.membro_dono_a.user,
+            ator_tipo=AtorTipo.FORNECEDOR,
+            origem=Origem.FORNECEDOR,
+        )
+
+    mover(do_meio, StatusAgendamento.AGENDADO)
+    mover(do_meio, StatusAgendamento.CANCELADO)
+
+    do_meio.refresh_from_db()
+    assert do_meio.status == StatusAgendamento.CANCELADO
+    outros = reserva.agendamentos.exclude(pk=do_meio.pk)
+    assert {agendamento.status for agendamento in outros} == {StatusAgendamento.AGUARDANDO_PAGAMENTO}
+
+
+# ─── E3.5 — o endereço do atendimento (§3.6.10, §4.7) ───
+#
+# A van precisa saber aonde ir. No móvel a reserva exige um endereço DO tutor,
+# dentro da região de cada parada — a cidade, ou um bairro filho dela, a mesma
+# regra da busca —, e guarda uma CÓPIA dele: nunca uma FK para o `Endereco`,
+# que é dado pessoal e a E7 anonimiza (§16.4). No fixo sem taxi dog ninguém vai
+# até o cliente, e não se guarda endereço nenhum.
+
+
+def snapshot_do_endereco(reserva):
+    """As seis colunas do snapshot, relidas do banco."""
+    reserva.refresh_from_db()
+    return (
+        reserva.endereco_cep,
+        reserva.endereco_logradouro,
+        reserva.endereco_numero,
+        reserva.endereco_complemento,
+        reserva.endereco_bairro_texto,
+        reserva.endereco_regiao,
+    )
+
+
+def fora_da_vaga(pet, regiao):
+    return f"A vaga de {pet.nome} é em {regiao.nome}, e o endereço escolhido fica fora de lá."
+
+
+@pytest.mark.django_db
+def test_movel_sem_endereco_e_recusado_sem_travar_nem_gravar(movel):
+    """§3.6.10 — sem endereço a van não tem aonde ir. A recusa sobe ANTES do
+    primeiro `FOR UPDATE` e do primeiro INSERT: nenhuma parada fica travada por
+    uma reserva que não pode existir."""
+    p = declarar(movel, 15, 1)
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida) as excinfo:
+            criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)])
+
+    assert str(excinfo.value) == "Escolha o endereço onde a van vai atender."
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith("INSERT") for sql in sqls)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_endereco_de_outro_cliente_e_recusado(movel):
+    """O endereço é do tutor da reserva — senão a van iria à casa de outra
+    pessoa, e o endereço dela ficaria copiado numa reserva que não é dela
+    (§16.3). Na mesma cidade da parada: a recusa é pelo dono, não pela região."""
+    p = declarar(movel, 15, 1)
+    outro = outro_cliente(regiao=movel.cidade)
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=outro.endereco)
+
+    assert str(excinfo.value) == "Esse endereço não é seu."
+    assert contagem() == antes
+
+
+def _endereco_na_outra_cidade(movel):
+    p = declarar(movel, 15, 1)
+    return [item_movel(movel.pet, p)], endereco_em(movel.cliente, movel.outra), movel.pet, movel.cidade
+
+
+def _endereco_sem_regiao(movel):
+    """CEP fora das regiões curadas: a plataforma não sabe onde é, então não
+    promete (§3.8.2)."""
+    p = declarar(movel, 15, 1)
+    return [item_movel(movel.pet, p)], endereco_em(movel.cliente, None), movel.pet, movel.cidade
+
+
+def _endereco_em_bairro_de_outra_cidade(movel):
+    """Ser bairro não basta: o pai tem que ser a cidade da parada."""
+    bairro = Regiao.objects.create(nome="Bairro da Outra", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=movel.outra)
+    p = declarar(movel, 15, 1)
+    return [item_movel(movel.pet, p)], endereco_em(movel.cliente, bairro), movel.pet, movel.cidade
+
+
+def _um_dos_pets_em_parada_de_outra_cidade(movel):
+    """"De TODOS os pets": Thor às 15h na cidade do endereço, Mel às 16h na
+    outra. As vagas se encostam — a G43 passaria —, e é a da Mel que fica fora."""
+    quinze = declarar(movel, 15, 1)
+    dezesseis = declarar(movel, 16, 1, regiao=movel.outra)
+    mel = segundo_pet(movel.cliente)
+    return [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)], movel.endereco, mel, movel.outra
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "montar",
+    [
+        _endereco_na_outra_cidade,
+        _endereco_sem_regiao,
+        _endereco_em_bairro_de_outra_cidade,
+        _um_dos_pets_em_parada_de_outra_cidade,
+    ],
+    ids=["outra_cidade", "sem_regiao", "bairro_de_outra_cidade", "um_dos_pets_fora"],
+)
+def test_endereco_fora_da_regiao_da_parada_e_recusado(movel, montar):
+    """§3.6.10 — o endereço precisa cair na região da vaga escolhida; com a
+    vaga por cidade, é uma comparação de cidade."""
+    itens, endereco, pet_fora, regiao_da_parada = montar(movel)
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, itens, endereco=endereco)
+
+    assert str(excinfo.value) == fora_da_vaga(pet_fora, regiao_da_parada)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_endereco_em_bairro_filho_da_cidade_da_parada_e_aceito_e_guarda_o_bairro(movel):
+    """A mesma regra da busca (`busca._cobre_a_cidade`): a cidade, ou um bairro
+    filho dela. O snapshot guarda a região DO ENDEREÇO — o bairro —, não a da
+    parada; e complemento e bairro digitado vão junto."""
+    bairro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=movel.cidade)
+    no_bairro = endereco_em(movel.cliente, bairro, complemento="apto 12", bairro_texto="Centro")
+    p = declarar(movel, 15, 1)
+
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=no_bairro)
+
+    assert snapshot_do_endereco(reserva) == ("09000000", "Rua do Tutor", "10", "apto 12", "Centro", bairro)
+    assert reserva.agendamentos.get().parada_movel == p
+
+
+@pytest.mark.django_db
+def test_fixo_com_endereco_e_erro_de_programacao_e_sem_endereco_nasce_nulo(fixo):
+    """No fixo sem taxi dog ninguém vai até o cliente: receber endereço é bug de
+    quem chama, e guardá-lo seria dado pessoal à toa (§16.3). Estoura como está —
+    não é mensagem para a tela. O controle: sem endereço, as seis colunas nascem
+    nulas."""
+    antes = contagem()
+
+    with pytest.raises(ValueError, match="fixo"):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)], endereco=fixo.endereco)
+
+    assert contagem() == antes
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+    assert snapshot_do_endereco(reserva) == (None,) * 6
+
+
+@pytest.mark.django_db
+def test_o_snapshot_nao_muda_quando_o_endereco_e_editado_ou_apagado_depois(movel):
+    """§3.6.1, §4.7 — o tutor se muda depois da reserva: edita a casa e, mais
+    tarde, apaga. A ida já marcada continua com o endereço de quando foi
+    marcada. O `delete()` passar é a prova de que não há FK para o `Endereco`
+    (§16.4): nem PROTECT segurando a linha, nem SET_NULL esvaziando a reserva."""
+    p = declarar(movel, 15, 1)
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco)
+    congelado = ("09000000", "Rua do Tutor", "10", "", "", movel.cidade)
+    assert snapshot_do_endereco(reserva) == congelado
+
+    casa = movel.endereco
+    casa.cep, casa.logradouro, casa.numero = "09999999", "Rua Nova", "99"
+    casa.complemento, casa.bairro_texto, casa.regiao = "fundos", "Vila Nova", movel.outra
+    casa.save()
+    assert snapshot_do_endereco(reserva) == congelado
+
+    casa.delete()
+    assert snapshot_do_endereco(reserva) == congelado
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_outra_cidade_entre_a_leitura_e_o_lock_e_recusada(movel, monkeypatch):
+    """§3.6.10, §4.23 — o furo da antecedência, agora na região. `editar_parada`
+    troca a `regiao` enquanto não há reserva; entre a validação (sem lock) e o
+    `FOR UPDATE`, a parada vai para a outra cidade. Sem reconferir na linha
+    travada, a van seria mandada a um endereço fora da vaga, e nada estouraria."""
+    p = declarar(movel, 15, 1)
+    travar = servico._travar_parada
+
+    def muda_de_cidade_e_trava(parada):
+        ParadaMovel.objects.filter(pk=parada.pk).update(regiao=movel.outra)
+        return travar(parada)
+
+    monkeypatch.setattr(servico, "_travar_parada", muda_de_cidade_e_trava)
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco)
+
+    assert str(excinfo.value) == fora_da_vaga(movel.pet, movel.outra)
+    assert contagem() == antes  # §10.5 — a Reserva já inserida some junto

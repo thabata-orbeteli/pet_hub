@@ -20,8 +20,8 @@
 | Postgres | 16.15 validado, local via Docker Compose |
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
-| pytest + GitHub Actions | CI verde no PR |
-| Hook de pre-commit | `.githooks/pre-commit`, barra commit vermelho |
+| pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
+| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
 | Sentry | Projeto Django, região US, só Error Monitoring, plano Developer |
 | Render | Blueprint `pet-hub` → serviço `pethub-web`, plano Free, região Ohio |
@@ -319,14 +319,25 @@ Três decisões sustentam o recorte:
 
 ## Git hooks
 
-Hook de pre-commit versionado em `.githooks/pre-commit` (roda `pytest`, barra
-commit vermelho — para qualquer autor, Claude Code ou terminal). O
-`core.hooksPath` é config local do clone, **não vem junto com o repo** —
-cada pessoa roda uma vez:
+Hook de pre-commit versionado em `.githooks/pre-commit` (roda grep de segredo,
+`ruff` e `pytest`, barra commit vermelho — para qualquer autor, Claude Code ou
+terminal). O `core.hooksPath` é config local do clone, **não vem junto com o
+repo** — cada pessoa roda uma vez:
 
 ```bash
 git config core.hooksPath .githooks
 ```
+
+**A ordem é do mais barato ao mais caro** *(24/09/2026, E3.x2)*: grep de
+segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
+`ruff check .` antes do `pytest`.
+
+- **O ruff é só erro real:** `select = ["E9", "F"]` no `pyproject.toml` —
+  sintaxe, import morto, variável sem uso, nome indefinido. **Sem isort e sem
+  formatter, de propósito:** estilo não barra commit.
+- **Clone de antes de 24/09 precisa reinstalar** —
+  `.venv/bin/pip install -r requirements-dev.txt` traz o ruff. Sem ele, o hook
+  para com a mensagem de como instalar, em vez de pular a checagem.
 
 **Limitações conhecidas, não resolvidas agora:**
 

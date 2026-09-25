@@ -9,6 +9,8 @@ from .models import (
     AgendamentoEvento,
     AtorTipo,
     Bloqueio,
+    BuscaSemResultado,
+    ItemAgendamento,
     Origem,
     PadraoParadaMovel,
     ParadaMovel,
@@ -166,8 +168,40 @@ CAMPOS_DO_AGENDAMENTO = (
     "fim_previsto",
     "status",
     "confirmacao",
+    # O snapshot do §3.6.2 — readonly pela mesma razão do horário: congelado é
+    # congelado (§3.6.1). A única porta de escrita é `criar_reserva`.
+    "valor_centavos",
+    "porte",
+    "pelagem",
+    "peso_kg",
+    "condicoes_aplicadas",
+    "buffer_minutos",
     "criado_em",
 )
+
+CAMPOS_DO_ITEM = ("servico", "nome", "modo", "preco_centavos", "duracao_minutos")
+
+
+class ItemAgendamentoInline(admin.TabularInline):
+    """§3.6.3 — o carrinho congelado, só leitura. Mesma regra do
+    `AgendamentoEventoAdmin`: o que o banco recusaria (ou, aqui, o que nenhum
+    caminho de escrita deveria tocar) é dito na camada onde a pessoa clica, em
+    vez de deixá-la descobrir por erro."""
+
+    model = ItemAgendamento
+    extra = 0
+    can_delete = False
+    fields = CAMPOS_DO_ITEM
+    readonly_fields = CAMPOS_DO_ITEM
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 def _campo_do_recurso(agendamento):
@@ -215,6 +249,7 @@ class AgendamentoAdmin(admin.ModelAdmin):
     — `Agendamento` é registro financeiro e permanece."""
 
     form = AgendamentoForm
+    inlines = [ItemAgendamentoInline]
     list_display = ("pet", "inicio", "status", "confirmacao", "profissional", "van")
     list_filter = ("status", "confirmacao", "reserva__fornecedor")
     list_select_related = ("pet", "profissional", "van", "reserva__fornecedor")
@@ -278,3 +313,24 @@ class PadraoParadaMovelAdmin(admin.ModelAdmin):
     list_select_related = ("fornecedor", "regiao")
     ordering = ("fornecedor", "dia_semana", "horario_inicio")
     autocomplete_fields = ["regiao"]
+
+
+@admin.register(BuscaSemResultado)
+class BuscaSemResultadoAdmin(admin.ModelAdmin):
+    """§8.20 — só leitura: a linha nasce da busca (E3.3b) e não tem quem a
+    edite. O relatório de verdade é step 2; aqui é conferência."""
+
+    list_display = ("criado_em", "regiao", "especie", "porte", "pelagem", "servicos")
+    list_filter = ("regiao", "especie", "porte")
+    list_select_related = ("regiao",)
+    ordering = ("-criado_em",)
+    date_hierarchy = "criado_em"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

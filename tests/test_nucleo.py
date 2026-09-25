@@ -7,7 +7,8 @@ from django.test.utils import isolate_apps
 
 from nucleo.models import ModeloBase, ModeloImutavel
 from nucleo.parametros import REGISTRO, ParametroDesconhecido, parametro
-from nucleo.tempo import agora, hora_parede
+from nucleo.tempo import agora, hoje_parede, hora_parede, instante_local
+from tests.apoio_agenda import AGORA, HOJE
 
 
 @isolate_apps("nucleo")
@@ -64,6 +65,23 @@ def test_agora_devolve_datetime_com_timezone_em_utc():
     assert momento.utcoffset().total_seconds() == 0
 
 
+def test_fixture_relogio_congela_agora_e_hoje_parede_juntos(relogio):
+    """G42 — a armadilha era congelar a ligação `agora` que um módulo importou:
+    `agora()` parava e `hoje_parede()`, que resolve `agora` dentro de
+    `nucleo.tempo`, seguia no relógio de verdade. A fixture patcha a FONTE, e é
+    este teste que recusa a volta — se alguém trocar o ponto de patch por um
+    nome de módulo, `hoje_parede()` descongela e a segunda metade fica vermelha.
+    """
+    assert agora() == AGORA
+    assert hoje_parede() == HOJE
+
+    outro_dia = datetime.date(2027, 3, 4)
+    relogio.momento = instante_local(outro_dia, datetime.time(9))
+
+    assert agora() == relogio.momento
+    assert hoje_parede() == outro_dia
+
+
 @pytest.mark.parametrize(
     "instante_utc, texto",
     [
@@ -81,9 +99,12 @@ def test_hora_parede_escreve_a_hora_local_como_o_dono_le(instante_utc, texto):
 
 
 def test_parametro_devolve_o_valor_registrado():
-    """3.5.7 — os dois da antecedência são os primeiros do registro."""
+    """3.5.7 — os dois da antecedência são os primeiros do registro; o terceiro
+    é a tolerância de buraco entre pets da mesma reserva (`multiplos-pets.md`
+    §3.3), e **zero é valor, não "desligado"**: encostados ou simultâneos."""
     assert parametro("ANTECEDENCIA_MINIMA_MINUTOS") == 30
     assert parametro("ANTECEDENCIA_MAXIMA_DIAS") == 30
+    assert parametro("INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS") == 0
 
 
 def test_parametro_desconhecido_e_erro_barulhento():

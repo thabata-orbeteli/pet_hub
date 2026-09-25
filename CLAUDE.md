@@ -971,7 +971,6 @@ gratuito e local. `custos.md` §0.4.
 | Pendência | Onde |
 |---|---|
 | **Onde concentrar os 5 primeiros pet shops** — densidade local vale mais que cobertura larga | negócio |
-| **Curar as três cidades do ABC** — faixas de CEP e apelidos. Sem bairro na onda 1 | `architecture.md` G19 |
  
 ---
  

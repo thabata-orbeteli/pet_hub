@@ -212,6 +212,70 @@ def test_fim_nao_depois_do_inicio_falha(agenda, fim):
         criar_agendamento(agenda, as_(14), fim, profissional=agenda.profissional_a)
 
 
+# ─── O endereço da reserva entra inteiro ou não entra — §3.6.10, §4.19 (E3.5) ───
+
+
+def endereco_inteiro(agenda):
+    """Complemento e bairro vazios de propósito: ainda é endereço inteiro — o
+    ViaCEP devolve bairro vazio em cidade sem codificação por logradouro."""
+    return {
+        "endereco_cep": "09000000",
+        "endereco_logradouro": "Rua do Tutor",
+        "endereco_numero": "10",
+        "endereco_complemento": "",
+        "endereco_bairro_texto": "",
+        "endereco_regiao": agenda.regiao,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "furo",
+    [
+        {"endereco_cep": None},
+        {"endereco_logradouro": None},
+        {"endereco_numero": None},
+        {"endereco_complemento": None},
+        {"endereco_bairro_texto": None},
+        {"endereco_regiao": None},
+        {"endereco_cep": ""},
+        {"endereco_logradouro": ""},
+        {"endereco_numero": ""},
+    ],
+    ids=[
+        "sem_cep",
+        "sem_logradouro",
+        "sem_numero",
+        "sem_complemento",
+        "sem_bairro",
+        "sem_regiao",
+        "cep_vazio",
+        "logradouro_vazio",
+        "numero_vazio",
+    ],
+)
+def test_reserva_com_meio_endereco_falha(agenda, furo):
+    """Cada coluna, uma de cada vez, com as outras cheias: a van não sai com
+    meio endereço. `''` em CEP, logradouro ou número também é meio endereço."""
+    with deve_falhar_com(CheckViolation, "reserva_endereco_inteiro_ou_nenhum"):
+        Reserva.objects.create(
+            fornecedor=agenda.fornecedor_a_movel, cliente=agenda.cliente, **{**endereco_inteiro(agenda), **furo}
+        )
+
+
+@pytest.mark.django_db
+def test_controle_endereco_inteiro_e_nenhum_entram(agenda):
+    """Os dois ramos legítimos — sem este, o teste acima passaria com um CHECK
+    que recusa tudo. "Nenhum" é o fixo sem taxi dog, e é também o que a
+    anonimização da E7 deixa (§16.4)."""
+    com = Reserva.objects.create(
+        fornecedor=agenda.fornecedor_a_movel, cliente=agenda.cliente, **endereco_inteiro(agenda)
+    )
+    sem = Reserva.objects.create(fornecedor=agenda.fornecedor_a_fixo, cliente=agenda.cliente)
+
+    assert Reserva.objects.filter(pk__in=[com.pk, sem.pk]).count() == 2
+
+
 # ─── Concorrência real e remanejo — §10.2 "Por que DEFERRABLE", §10.6 ───
 
 
@@ -223,8 +287,10 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
             """
             INSERT INTO agendamentos_agendamento
                 (uuid, criado_em, atualizado_em, reserva_id, pet_id,
-                 profissional_id, van_id, inicio, fim, status, confirmacao)
-            VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s, %s)
+                 profissional_id, van_id, inicio, fim, status, confirmacao,
+                 valor_centavos, porte, pelagem, peso_kg, condicoes_aplicadas, buffer_minutos)
+            VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s)
             """,
             [
                 agenda.reserva_a_fixo.pk,
@@ -236,6 +302,14 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
                 # A coluna é NOT NULL e o Django larga o DEFAULT depois do
                 # AddField: quem enumera colunas na mão passa a preencher.
                 Confirmacao.AGUARDANDO.value,
+                # O snapshot do §3.6.2 (E3.2b), pelo mesmo motivo — e sem
+                # default de propósito (§4.23).
+                9000,
+                agenda.pet.porte,
+                agenda.pet.pelagem,
+                agenda.pet.peso_kg,
+                "[]",
+                0,
             ],
         )
 

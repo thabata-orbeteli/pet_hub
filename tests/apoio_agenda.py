@@ -12,6 +12,7 @@ comitam de verdade.
 """
 
 import contextlib
+import datetime
 import threading
 import time
 
@@ -20,6 +21,16 @@ from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import LockNotAvailable
 
 from agendamentos.models import Agendamento
+from contas.models import Endereco
+from nucleo.tempo import instante_local
+
+# ─── O instante congelado da suíte (§4.3) ───
+# Um só, para os três arquivos que o declaravam de três jeitos. Quem congela é
+# a fixture `relogio` do `conftest.py`; aqui fica só o valor, porque os testes
+# também comparam contra ele (`local_(9, 1, HOJE)`).
+
+HOJE = datetime.date(2026, 9, 16)  # quarta-feira — o dia do relógio congelado
+AGORA = instante_local(HOJE, datetime.time(9))  # 9h de parede = 12:00 UTC
 
 
 def constraints_imediatas():
@@ -137,7 +148,31 @@ def deve_falhar_com(violacao, constraint):
     assert causa.diag.constraint_name == constraint
 
 
+def endereco_em(cliente, regiao, **campos):
+    """Um `Endereco` do tutor com a região JÁ PRONTA — pelo ORM, sem passar pelo
+    CEP. A derivação CEP → região é de `contas.services.criar_endereco` e tem
+    teste próprio; aqui o que importa ao móvel é a região (§3.6.10).
+    `regiao=None` é o CEP fora das regiões curadas (§3.8.2)."""
+    campos.setdefault("cep", "09000000")
+    campos.setdefault("logradouro", "Rua do Tutor")
+    campos.setdefault("numero", "10")
+    return Endereco.objects.create(cliente=cliente, regiao=regiao, **campos)
+
+
 def criar_agendamento(agenda, inicio, fim, **campos):
-    """Helper de teste, não serviço: o `criar_reserva` de verdade é da E2.4."""
-    campos.setdefault("reserva", agenda.reserva_a_fixo)
+    """Helper de teste, não serviço: o `criar_reserva` de verdade é da E2.4.
+
+    O snapshot do §3.6.2 é NOT NULL e não tem default — de propósito (§4.23) —,
+    então o helper preenche um coerente com `agenda.pet`. Quem quiser provar
+    outro valor passa por `campos`."""
+    # Não `setdefault`: ele avalia o default mesmo com `reserva` informada, e
+    # aí toda fixture teria de ter `reserva_a_fixo` (a da busca não tem).
+    if "reserva" not in campos:
+        campos["reserva"] = agenda.reserva_a_fixo
+    campos.setdefault("valor_centavos", 9000)
+    campos.setdefault("porte", agenda.pet.porte)
+    campos.setdefault("pelagem", agenda.pet.pelagem)
+    campos.setdefault("peso_kg", agenda.pet.peso_kg)
+    campos.setdefault("condicoes_aplicadas", [])
+    campos.setdefault("buffer_minutos", 0)
     return Agendamento.objects.create(pet=agenda.pet, inicio=inicio, fim=fim, **campos)

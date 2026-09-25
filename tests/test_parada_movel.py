@@ -22,7 +22,7 @@ import pytest
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import transaction
 from psycopg.errors import CheckViolation, UniqueViolation
 
 from agendamentos.admin import ParadaMovelAdmin, ParadaMovelForm
@@ -54,27 +54,12 @@ from regioes.models import Regiao
 from tests.apoio_agenda import aguardar, criar_agendamento, deve_falhar_com, em_thread, esperando_lock
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
-AGORA = datetime.datetime(2026, 9, 16, 12, 0, tzinfo=datetime.UTC)
 T15 = datetime.time(15)
 
 
 def local_(hora, minuto=0, dia=DIA):
     """Hora de parede numa data, no fuso do projeto — compara por instante."""
     return datetime.datetime.combine(dia, datetime.time(hora, minuto), tzinfo=fuso_parede())
-
-
-@pytest.fixture
-def relogio(monkeypatch):
-    """Congela o relógio (§4.3 — um ponto só, patch de um lugar só).
-
-    É `timezone.now` e não `parada_movel.agora` de propósito: o serviço lê o
-    relógio por dois caminhos — `agora()`, que ele importou, e `hoje_parede()`,
-    que resolve `agora` dentro de `nucleo.tempo`. Patchar a ligação do módulo
-    congelaria só o primeiro, e o filtro de data de `_pico_de_vagas` ficaria no
-    relógio de verdade — verde ou vermelho conforme o dia em que a suíte roda.
-    """
-    monkeypatch.setattr("nucleo.tempo.timezone.now", lambda: AGORA)
-    return AGORA
 
 
 @pytest.fixture
