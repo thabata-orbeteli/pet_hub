@@ -1032,4 +1032,44 @@ Thábata, Carlos e Rafael.
 Proposta comercial da Tegra (terceirização) sugeria apps iOS + Android + web, arquitetura
 AWS, prazo de 4 meses, investimento de ~R$237 mil. Referência histórica; as decisões
 técnicas atuais são tomadas separadamente, considerando que o desenvolvimento agora é
-feito com Claude Code.
+feito com Claude Code.Boa pegada nos seis. Respostas, na ordem:
+
+**1. Renomeia sim — o E3.5 antigo vira E3.x3.** Era violação da convenção do próprio
+documento antes de eu chegar: increment de etapa é `E3.xN`, e aquele item é um
+incremento (endereço do atendimento, 24/09). O E3.5 novo é uma **etapa**, com recorte,
+modelo e série de commits próprios — não é incremento. Renomeia as citações das linhas
+754, 760, 1035 e do §16 junto.
+
+**2. Confirma.** Era exatamente essa linha. Só me mostra ela no diff.
+
+**3. Você está certo, o §7 não é a tabela de decisões — erro meu.** Deixa as duas linhas
+onde você pôs, no fim do §6.
+
+**4. Perfeito, e obrigado por ter testado o hook.** O terceiro arquivo entra no commit.
+
+**5. Acrescenta a E3.5 na tabela §6.2 do `claude/orquestracao-e-modelos.md`**, entre a
+E3 e a E4:
+
+| **E3.5** telas de busca, carrinho e agenda do dia | Sonnet 5 | `high` |
+
+Se ela não tiver a linha, o documento e o hook discordam — e o documento é a autoridade
+de que o hook é reflexo.
+
+**6. Move o §17 para o fim do arquivo, depois do §16.** Numeração fora de ordem foi erro
+meu ao dizer "antes do roadmap". Seção numerada 17 vai no lugar 17.
+
+---
+
+**Sobre o push: não faça `git reset --soft`.** Ele dobraria o commit anterior
+(CLAUDE.md + custos.md) dentro deste, com uma mensagem que não descreve os dois.
+
+Confere primeiro:
+
+git status -sb
+git log --oneline HEAD..origin/main
+
+Se a segunda não devolver nada, o remoto não tem nada que o local não tenha — então é
+só commitar por cima e dar `git push` normal, sem reset e **sem force**. O repositório é
+compartilhado com o Carlos e o Rafael.
+
+Se devolver alguma coisa, para e me mostra antes de fazer qualquer coisa.
