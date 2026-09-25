@@ -889,7 +889,7 @@ unidades são **onda 2**; comparativo entre meses, tendência e ponto de equilí
 > esconde qual processo morreu. **Background Worker do Render não tem plano gratuito**:
 > ~R$ 36/mês a mais.
  
-> ⚠️ **Render não tem região no Brasil.** App e banco ficam **juntos em Virginia** —
+> ⚠️ **Render não tem região no Brasil.** App e banco ficam **juntos em Ohio** —
 > ~120 ms de latência para o Brasil, aceito conscientemente. Separar (app fora, banco em
 > São Paulo) seria pior: **cada consulta** cruzaria o equador. **G29 mede isso no celular
 > de um cliente real durante o piloto.**
@@ -959,7 +959,7 @@ gratuito e local. `custos.md` §0.4.
 |---|---|
 | **A vaga declarada bate com a realidade?** — a janela estoura, ou sobra tempo? | `architecture.md` G27 |
 | **A van atribuída pelo sistema é a que foi de fato?** — se divergir, o custo por van mente | `architecture.md` G28 |
-| **Latência real de Virginia no celular de um cliente** | `architecture.md` G29 |
+| **Latência real de Ohio no celular de um cliente** | `architecture.md` G29 |
 | **Frequência de remarcação tardia** — decide se a multa sobe na fila | `cancelamentos.md` C12 · `architecture.md` G18 |
 | Remarcação tardia repetida alimenta o contador de restrição de conta? | `cancelamentos.md` C13 |
 | **Validar em campo o que faz o preço mudar** | `architecture.md` G5 |
