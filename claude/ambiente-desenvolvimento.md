@@ -358,8 +358,12 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
 ## Deploy — como funciona hoje
 
 ```
-push na main → Render → buildCommand (pip, collectstatic, migrate) → gunicorn
+push na main → CI (ruff, pytest) verde → Render → buildCommand (pip, collectstatic, migrate) → gunicorn
+                         vermelho → não publica
 ```
+
+**A porta do deploy é o CI** (`autoDeployTrigger: checksPass`, `architecture.md` §13.7):
+commit da `main` sem check verde não chega à produção.
 
 ⚠️ **G37 tira o `migrate` do `buildCommand`** na E5 — vira passo controlado
 (`preDeployCommand` ou manual), junto com o staging.

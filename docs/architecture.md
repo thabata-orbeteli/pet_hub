@@ -46,8 +46,7 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 21/09/2026 — **decisões de construção da E2.5: eventos, transições e
-remanejo (§10.10).**
+**Última atualização:** 25/09/2026 — **E3: busca e reserva.**
  
 ---
  
@@ -2226,7 +2225,16 @@ quando falhar.**
 - **Segredo de produção nem é gerado dentro da sessão do Claude Code** — quando o provedor
   souber gerar (`generateValue` no Render), ele gera; o que ninguém viu não vaza.
 - **Toda conta no e-mail da empresa**, nunca pessoal (G22).
-- **Deploy automático do `main`**, com `pytest` verde no PR como porta.
+- **Deploy automático do `main`, só depois do CI verde** — *25/09/2026*. **A porta do
+  deploy é o CI, não o merge:** o `render.yaml` declara `autoDeployTrigger: checksPass` no
+  `pethub-web`, e o Render só publica o commit da `main` cujos checks do GitHub passaram.
+  **Branch protection do GitHub não se aplica** — repo privado no plano free não tem —,
+  então nada impede um commit vermelho de chegar à `main`; o que ele não faz é chegar à
+  produção.
+  - O CI roda também no **push da `main`**, não só no PR: é no commit da `main` que o
+    Render procura o check. **Commit sem nenhum check não é publicado.**
+  - ⚠️ O Render conta `skipped` e `neutral` como aprovado. Filtro de caminho ou condição
+    que pule o job na `main` abre a porta sem avisar.
 ### 13.8 Por que isso é fácil de trocar depois
  
 | Peça | Como se troca |
