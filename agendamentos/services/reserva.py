@@ -281,7 +281,7 @@ def _validar_endereco(cliente, fornecedor, itens, endereco):
 
 def _endereco_cai_na(endereco, regiao_id):
     """O endereço está na região da parada: é ela, ou um bairro filho dela — a
-    mesma regra de `busca._cobre_a_cidade`, em Python. Endereço sem região (CEP
+    mesma regra de `busca._cobre_a_cidade`, em Python (G47). Endereço sem região (CEP
     fora das regiões curadas) não cai em lugar nenhum: a plataforma não sabe
     onde é, então não promete (§3.8.2)."""
     regiao = endereco.regiao
@@ -351,8 +351,8 @@ def _compor_atendimentos(fornecedor, itens):
     CADA pet, ainda sem nenhum lock: leitura de catálogo não entra na janela
     do FOR UPDATE. `data_atendimento` é a data LOCAL do início daquele item
     (R4, §3.4.9) — nunca hoje; o mesmo `_inicio` que a antecedência usa, com
-    a parada AINDA sem lock (a reconferência sob lock continua em
-    `_agendar_movel`, inalterada — a duração composta não muda com ela)."""
+    a parada AINDA sem lock. Se a parada travada mudou de dia, `_agendar_movel`
+    recompõe aquele item com a data dela (`_recompor_na_data_travada`)."""
     fuso = fuso_parede()
     return {
         id(item): compor_atendimento(
@@ -497,6 +497,20 @@ def _conferir_vagas(parada, pets):
     raise HorarioIndisponivel(mensagem, sem_vaga)
 
 
+def _recompor_na_data_travada(fornecedor, itens, travadas, composicoes):
+    """R4, §3.4.9 — a composição de cada pet valendo para a data da parada
+    TRAVADA. Só recompõe o item cuja parada mudou de dia: no caminho feliz a
+    data é a mesma, nada é relido, e a leitura de catálogo continua fora da
+    janela do lock (§10.7). Devolve um dicionário novo, no formato do de
+    `_compor_atendimentos`."""
+    recompostas = dict(composicoes)
+    for item in itens:
+        data = travadas[item.parada.pk].data
+        if data != item.parada.data:
+            recompostas[id(item)] = compor_atendimento(fornecedor, item.pet, item.servicos, data)
+    return recompostas
+
+
 def _vaga_da_parada(fornecedor, parada):
     """A leitura da E2.3, filtrada na parada — None se não sobra vaga OU van livre."""
     for vaga in vagas_livres_movel(fornecedor, parada.regiao_id, parada.data):
@@ -533,6 +547,11 @@ def _agendar_movel(reserva, fornecedor, itens, composicoes, endereco):
     # caminho feliz é só comparação de ids — `endereco.regiao` já veio da
     # primeira conferência.
     _conferir_regiao_do_endereco(endereco, [(item.pet, travadas[item.parada.pk]) for item in itens])
+    # 1c. R4 — e na composição: `IDOSO` foi derivado na data da parada do
+    # chamador. Se a travada mudou de dia, a condição pode ter mudado junto, e
+    # com ela a política e a duração — que a vaga (B) precisa reconferir.
+    composicoes = _recompor_na_data_travada(fornecedor, itens, travadas, composicoes)
+    _validar_vaga_movel(fornecedor, itens, composicoes)
     # 2. Conta +N de uma vez (D3b): multi-pet na mesma parada não entra pela metade.
     pets_por_parada = defaultdict(list)
     for item in itens:

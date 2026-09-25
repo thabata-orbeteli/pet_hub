@@ -404,6 +404,14 @@ carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, lo
   snapshot do pet (`especie`/`porte`/`pelagem`/`peso_kg`) no momento em que a célula foi
   escolhida, para a E3.2b congelar o `Agendamento` a partir daqui, nunca re-derivando do
   `Pet` ao vivo (§4.7).
+- **Parada que muda de dia sob o lock é recomposta** — *25/09/2026, ultrareview da E3*. A
+  composição do móvel usa a data da parada que o chamador trouxe, sem lock; a parada pode
+  ter sido movida até o `FOR UPDATE` (`editar_parada` só recusa mover depois que há
+  reserva). Com `IDOSO` derivado na data (R4), mudar de dia pode mudar a condição, e com
+  ela a política e a duração. `_agendar_movel` recompõe **só o item cuja parada mudou de
+  dia** e reconfere a vaga (§10.9-B) com a duração nova — a mesma reconferência sob lock que
+  a antecedência e a região já tinham. No caminho feliz a data é a mesma e o catálogo
+  continua fora da janela do lock.
 
 ### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026* · decisões de 16/09 em §10.8
  
@@ -1602,6 +1610,7 @@ background.
 | G44 | ⚠️ **A remarcação precisa reconferir a contiguidade** contra os **outros agendamentos da mesma reserva** (3.7.6, `multiplos-pets.md` §3.3). Mover um pet **é criar horário novo** — não vale a dispensa do cancelamento, que só tolera o buraco porque ele **sobra** de uma decisão já tomada | Quando a remarcação for construída |
 | G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | Antes da tela do fornecedor **FIXO** (onda 2) |
 | G46 | ⚠️ **`validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `save_model`/`save_formset` do Admin**, não no form — a recusa vira 500 em vez de mensagem no campo. A regra já mora no lugar certo (serviço, §4.1.1); falta a porta. **Correção:** chamar no `clean()` do form — não trava, então `clean()` e não `_post_clean` (§4.1.1), como `FormComDeclaracaoValidada` —, para o erro sair no campo como já sai na `ParadaMovel`. Teste nas duas portas | Antes do onboarding do 1º fornecedor |
+| G47 | **A regra "a região é ela ou um bairro filho dela" está escrita duas vezes** (ultrareview da E3, 25/09): `busca._cobre_a_cidade` (ORM, endereço do **fixo**) e `reserva._endereco_cai_na` (Python, endereço do **cliente** contra a parada do **móvel**). As duas nunca julgam o mesmo par, então hoje não há como discordarem — mas uma mudança na regra tem de ir às duas. Na onda 1 tudo é por cidade e o ramo do bairro filho nem é exercido. **Correção:** um lugar só em `regioes`, com a forma Python e a forma `Q`, quando o taxi dog por bairro trouxer o terceiro uso | Onda 2 — curadoria de bairro e área do taxi dog |
  
 ---
  

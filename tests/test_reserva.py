@@ -53,7 +53,7 @@ from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao,
 from nucleo.parametros import REGISTRO, Parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
-from pets.services import criar_pet
+from pets.services import criar_pet, pet_e_idoso
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE, corrida, criar_agendamento, em_thread, endereco_em
 
@@ -878,6 +878,96 @@ def test_parada_movida_para_horario_valido_entre_a_leitura_e_o_lock_passa(movel,
 
     [agendamento] = reserva.agendamentos.all()
     assert agendamento.inicio == local_(12)
+
+
+# A mesma corrida, na composição (R4, §3.4.9): `_compor_atendimentos` deriva
+# `IDOSO` na data da parada do CHAMADOR, antes do lock (§10.7). Se a parada
+# travada mudou de dia, a condição pode ter mudado junto.
+
+DIA_DO_IDOSO = DIA + datetime.timedelta(days=7)  # 28/09 — o Duque já fez 8 anos
+
+
+def _quase_idoso(cliente):
+    """Cão GRANDE (limiar de 8 anos, §3.3.2) que faz 8 anos em 25/09/2026:
+    não é IDOSO em DIA e já é em DIA_DO_IDOSO. A guarda abaixo impede que o
+    cenário deixe de atravessar o aniversário sem ninguém perceber."""
+    duque = criar_pet(
+        cliente=cliente,
+        nome="Duque",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2018, 9, 25),
+    )
+    assert duque.porte == "GRANDE"
+    assert not pet_e_idoso(duque, DIA) and pet_e_idoso(duque, DIA_DO_IDOSO)
+    return duque
+
+
+def _mover_de_dia_antes_do_lock(monkeypatch, dia):
+    travar = servico._travar_parada
+
+    def move_e_trava(parada):
+        ParadaMovel.objects.filter(pk=parada.pk).update(data=dia)
+        return travar(parada)
+
+    monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_recompoe_e_recusa(movel, monkeypatch):
+    """Movida de 21/09 para 28/09, a parada passa do aniversário do Duque: na
+    data real ele é IDOSO, e este fornecedor não atende IDOSO (política padrão,
+    `atende=False`). Composta só com a data de antes do lock, a reserva nasceria
+    fora da política, com o snapshot sem a condição — e nada estoura."""
+    duque = _quase_idoso(movel.cliente)
+    p = declarar(movel, 15, 1)
+    _mover_de_dia_antes_do_lock(monkeypatch, DIA_DO_IDOSO)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
+
+    assert str(excinfo.value) == 'Esse fornecedor não atende pets com a condição "Idoso".'
+    assert not p.agendamentos.exists()  # §10.5 — ou tudo, ou nada
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_congela_a_condicao(movel, monkeypatch):
+    """O controle: com o fornecedor atendendo IDOSO sem minuto a mais, a reserva
+    entra no dia para onde a parada foi — e o snapshot traz a condição da data
+    REAL. É a prova de que recompõe, e não só de que recusa."""
+    PoliticaCondicao.objects.filter(fornecedor=movel.fornecedor, condicao__slug="IDOSO").update(
+        atende=True, acrescimo_minutos=0
+    )
+    duque = _quase_idoso(movel.cliente)
+    p = declarar(movel, 15, 1)
+    _mover_de_dia_antes_do_lock(monkeypatch, DIA_DO_IDOSO)
+
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
+
+    [agendamento] = reserva.agendamentos.all()
+    assert agendamento.inicio == local_(15, dia=DIA_DO_IDOSO)
+    assert agendamento.condicoes_aplicadas == [{"slug": "IDOSO", "acrescimo_minutos": 0}]
+
+
+@pytest.mark.django_db
+def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_reconfere_a_vaga(movel, monkeypatch):
+    """B (§10.9-B) com a duração RECOMPOSTA: IDOSO com 15 min a mais faz o
+    banho de 60 virar 75, arredondado para 90 na grade — e a vaga do móvel é
+    de 60. Recompor sem reconferir a vaga deixaria o atendimento maior que o
+    bloco da van."""
+    PoliticaCondicao.objects.filter(fornecedor=movel.fornecedor, condicao__slug="IDOSO").update(
+        atende=True, acrescimo_minutos=15
+    )
+    duque = _quase_idoso(movel.cliente)
+    p = declarar(movel, 15, 1)
+    _mover_de_dia_antes_do_lock(monkeypatch, DIA_DO_IDOSO)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
+
+    assert str(excinfo.value) == "O serviço de Duque leva 90 min e a vaga desse pet móvel é de 60 min."
+    assert not p.agendamentos.exists()
 
 
 # ─── G43 — a reserva é contígua (`multiplos-pets.md` §3.3) ───
