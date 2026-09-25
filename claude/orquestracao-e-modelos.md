@@ -204,6 +204,7 @@ mecânica ligada ao plan mode.** Quem sabe o que é difícil é você.
 | **E1** cadastros e catálogo | Sonnet 5 | `high` |
 | ⚠️ **E2** agenda e concorrência | **Opus 5** | `xhigh` |
 | **E3** busca e reserva, telas | Sonnet 5 | `high` |
+| **E3.5** telas de busca, carrinho e agenda do dia | Sonnet 5 | `high` |
 | **E4** vagas, fila e custos | Sonnet · Opus no rateio | `high` |
 | ⚠️⚠️ **E5** dinheiro | **Opus 5** | `xhigh` |
 | ⚠️ **E6** motor de notificações | **Opus 5** | `xhigh` |

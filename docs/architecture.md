@@ -23,8 +23,8 @@
  
 ```
 E0 fundação e deploy   ·  E1 cadastros e catálogo  ·  E2 agenda e concorrência
-E3 busca e reserva     ·  E4 vagas, fila e custos  ·  E5 dinheiro
-E6 notificações        ·  E7 endurecimento e LGPD
+E3 busca e reserva     ·  E3.5 telas               ·  E4 vagas, fila e custos
+E5 dinheiro            ·  E6 notificações          ·  E7 endurecimento e LGPD
 ```
  
 > ⚠️ **Onda não é step.** Onda 1 e onda 2 são o **mesmo MVP**, em duas partidas: a onda 1 é
@@ -46,7 +46,7 @@ E6 notificações        ·  E7 endurecimento e LGPD
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 25/09/2026 — **E3: busca e reserva.**
+**Última atualização:** 25/09/2026 — **E3.5: as telas que a E3 deixou para trás (§17).**
  
 ---
  
@@ -751,13 +751,13 @@ decidiu o preço (§4.7).
  
 **Continua fora:** os agregados de dinheiro e o `status_pagamento` da `Reserva` (E5, §14) ·
 `ordem_fila` (E4) · `observacao_atendimento` e `registro_tecnico`. *(O `endereco_snapshot`
-entrou na E3.5, logo abaixo.)*
+entrou na E3.x3, logo abaixo.)*
  
 > ⬜ **Adiado, e é adiamento registrado, não esquecimento:** o **trigger append-only no
 > `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (§8.4).
 > Hoje não há o que ele barre, e o trigger do §10.10, decisão 1 é o molde pronto.
 
-##### ✅ O que a E3.5 construiu: o endereço do atendimento — *24/09/2026*
+##### ✅ O que a E3.x3 construiu: o endereço do atendimento — *24/09/2026*
 
 Lacuna achada pelo aceite da E3 (`tests/test_aceite_e3.py`): a reserva do móvel nascia sem
 dizer aonde a van vai.
@@ -1032,7 +1032,7 @@ serviço existir, ele chama `validar_numero`.
 
 **Sem CHECK no `Endereco`:** é regra de entrada com mensagem, não invariante catastrófica
 (§4.19). O backstop no banco é o `reserva_endereco_inteiro_ou_nenhum`, que recusa `''` no
-snapshot da reserva (§3.6.2, E3.5).
+snapshot da reserva (§3.6.2, E3.x3).
  
 #### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
  
@@ -1557,6 +1557,8 @@ background.
 | **Regra de disponibilidade por profissional — no cálculo, sem tela** | Fica no MVP | **16/09** |
 | **Locks do teto de vagas e da parada** · **ordem de lock com desempate** | Fica no MVP | **16/09** |
 | **Tela de jornada por profissional** | Step 2 (8.12) | **16/09** |
+| **E3.5 — telas de busca, carrinho e agenda do dia** | Entra antes da E4 | **25/09** |
+| **Etapa não fecha sem tela** | Fica no MVP — §17.4 | **25/09** |
  
 ---
  
@@ -2590,7 +2592,7 @@ dois se resolvem assim:
   `endereco_logradouro`, `endereco_numero`, `endereco_complemento`, `endereco_bairro_texto`
   e `endereco_regiao`, **os seis juntos**, porque o CHECK `reserva_endereco_inteiro_ou_nenhum`
   não aceita meio endereço. A cidade do atendimento continua em
-  `Agendamento.parada_movel.regiao` (3.6.2, E3.5);
+  `Agendamento.parada_movel.regiao` (3.6.2, E3.x3);
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 ### 16.5 O trio obrigatório — e ele é da E7
  
@@ -2617,3 +2619,80 @@ só para marketing** — e marketing não existe no MVP.
 - **Expiração de sessão.**
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em §13.10.
 - **Segredo só em variável de ambiente** (§13.7).
+ 
+---
+ 
+## 17. E3.5 — as telas que a E3 deixou para trás ✅ *fechado em 25/09/2026*
+
+A E3 fechou busca e reserva **como serviço**. O registro de aceite dela lista `views`
+entre o que ficou fora do recorte. Se a E4 seguir o mesmo padrão, o projeto chega ao
+fim da E4 com quase todo o domínio pronto e **nenhuma tela clicável**.
+
+### 17.1 Por que aqui, e não na E2 nem na E5
+
+**Services-first foi a decisão certa na E2 e será na E5.** As duas têm a mesma
+assinatura: **erro que não aparece na tela** (§6.2 de `orquestracao-e-modelos.md`).
+Constraint mal escrita agenda dois banhos na mesma van; split mal recomposto some com
+dinheiro de terceiro. Tela nenhuma denuncia isso — só teste.
+
+**Busca, carrinho e checkout são o inverso: o erro deles *só* aparece na tela.**
+
+| Regra | Onde está | O que a pega |
+|---|---|---|
+| "Incluso", nunca "R$ 0,00" | `catalogo-servicos.md` §5.3 | ❌ `pytest` · ✅ olho |
+| Faixa de ~10 min, nunca minuto cravado | §4.18 | ❌ `pytest` · ✅ olho |
+| Preço só com pet escolhido | §4.18 | ❌ `pytest` · ✅ olho |
+| Nota sempre com a quantidade | `cancelamentos.md` §8.1 | ❌ `pytest` · ✅ olho |
+| `[14h só o Thor]` `[15h os dois]` | §10.5 | ❌ `pytest` · ✅ olho |
+| "Esse horário acabou de ser ocupado" | §10.6 | ❌ `pytest` · ✅ olho |
+
+Todas passam num domínio perfeito. **São semanas de decisão que hoje não têm nenhum
+guardião no repositório.**
+
+> ⚠️ **E há um custo que não é técnico:** enquanto não existe tela, **o operador do
+> piloto não consegue olhar**. G27 e G28 dependem de um dono de pet móvel validar o
+> roteiro de vagas, e ele não valida lendo teste.
+
+### 17.2 O recorte — fatia vertical fina sobre serviço existente
+
+**1. Cliente: busca → carrinho → checkout (sem pagar)**
+
+- busca por cidade, listando os móveis que atendem ali
+- filtro opcional de pet no topo — sem pet, lista sem preço; com pet, preço real
+- carrinho com **um bloco por pet**, a caixa de observação dentro do bloco (§6.2 de
+  `catalogo-servicos.md`) e a observação permanente visível só para leitura
+- escolha de horário a partir das vagas reais
+- checkout que cria a reserva em `AGUARDANDO_PAGAMENTO` e **para aí**
+
+**2. Fornecedor: agenda do dia**
+
+- **primeira tela do painel**, com agendamento novo destacado
+- blocos de 30 min, com o status de confirmação do cliente visível
+
+> ⚠️ **A segunda não é escolha de escopo — é dívida.** É a contrapartida fechada do
+> **N3** (`notificacoes.md` §9.1): o fornecedor não recebe WhatsApp *porque* a agenda do
+> dia é a primeira tela. Sem ela, a decisão de não notificar vira o fornecedor
+> descobrindo tarde.
+
+### 17.3 Fora do recorte
+
+Pagamento (**E5**) · roteiro semanal de vagas e fila do dia (**E4**) · ordenação,
+distância, avaliação como filtro, taxi dog e fornecedor fixo (**onda 2**) · catálogo de
+estilos de tosa com foto (**step 2** — no MVP o estilo vai na observação).
+
+> ⚠️ **Nenhuma função nova na camada de serviço.** Se uma tela parecer precisar de
+> lógica de domínio nova, é escopo de outra etapa entrando pela porta dos fundos — para
+> e pergunta.
+
+### 17.4 A regra que fica
+
+> **Etapa não fecha sem tela.**
+
+Dívida de interface acumulada não se paga em prestações — estoura toda junta no fim,
+em cima do piloto. A **E4** fecha com o roteiro semanal e a fila do dia, que é
+exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem.
+
+### 17.5 Custo
+
+**Zero.** Django templates + HTMX sobre serviço que já existe, tudo em plano gratuito
+(`custos.md` §0.4). Modelo: **Sonnet 5, `high`** — não é etapa de Opus.
