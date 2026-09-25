@@ -904,14 +904,23 @@ def _quase_idoso(cliente):
     return duque
 
 
-def _mover_de_dia_antes_do_lock(monkeypatch, dia):
+def _mover_antes_do_lock(monkeypatch, movimentos):
+    """O que a edição concorrente faria entre a leitura e o `FOR UPDATE`:
+    `movimentos` é `{parada.pk: campos}`, aplicado a cada parada no instante em
+    que ela é travada; parada fora do dicionário não se mexe. Devolve os pks
+    que chegaram ao lock, em ordem — a prova de que uma recusa veio da
+    reconferência sob lock, e não da validação de antes dele."""
     travar = servico._travar_parada
+    travadas = []
 
     def move_e_trava(parada):
-        ParadaMovel.objects.filter(pk=parada.pk).update(data=dia)
+        travadas.append(parada.pk)
+        if parada.pk in movimentos:
+            ParadaMovel.objects.filter(pk=parada.pk).update(**movimentos[parada.pk])
         return travar(parada)
 
     monkeypatch.setattr(servico, "_travar_parada", move_e_trava)
+    return travadas
 
 
 @pytest.mark.django_db
@@ -922,7 +931,7 @@ def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_recompoe_e_recusa(move
     fora da política, com o snapshot sem a condição — e nada estoura."""
     duque = _quase_idoso(movel.cliente)
     p = declarar(movel, 15, 1)
-    _mover_de_dia_antes_do_lock(monkeypatch, DIA_DO_IDOSO)
+    _mover_antes_do_lock(monkeypatch, {p.pk: {"data": DIA_DO_IDOSO}})
 
     with pytest.raises(ReservaInvalida) as excinfo:
         criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
@@ -941,7 +950,7 @@ def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_congela_a_condicao(mov
     )
     duque = _quase_idoso(movel.cliente)
     p = declarar(movel, 15, 1)
-    _mover_de_dia_antes_do_lock(monkeypatch, DIA_DO_IDOSO)
+    _mover_antes_do_lock(monkeypatch, {p.pk: {"data": DIA_DO_IDOSO}})
 
     reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
 
@@ -961,7 +970,7 @@ def test_parada_movida_para_o_dia_em_que_o_pet_ja_e_idoso_reconfere_a_vaga(movel
     )
     duque = _quase_idoso(movel.cliente)
     p = declarar(movel, 15, 1)
-    _mover_de_dia_antes_do_lock(monkeypatch, DIA_DO_IDOSO)
+    _mover_antes_do_lock(monkeypatch, {p.pk: {"data": DIA_DO_IDOSO}})
 
     with pytest.raises(ReservaInvalida) as excinfo:
         criar_reserva(movel.cliente, movel.fornecedor, [item_movel(duque, p)], endereco=movel.endereco)
@@ -1128,6 +1137,58 @@ def test_movel_paradas_encostadas_passam(movel):
     )
 
     assert reserva.agendamentos.count() == 2
+
+
+# A parada que muda de dia sob o lock (§3.5.7, §4.23): antes do lock as duas
+# paradas são as do controle acima — 15h e 16h do DIA, encostadas —, e
+# `_validar` as aceita. O que recusa é o passo 1b de `_agendar_movel`, que
+# reconfere contra as linhas TRAVADAS; `travadas` prova que o lock foi alcançado.
+
+
+@pytest.mark.django_db
+def test_paradas_movidas_de_dia_com_buraco_sob_o_lock_sao_recusadas_pela_contiguidade(movel, monkeypatch):
+    """G43 na data nova: as duas paradas vão para terça, e a das 16h vira 17h.
+    No mesmo dia, então a ida única passa — mas com uma hora de buraco."""
+    quinze, dezesseis = declarar(movel, 15, 1), declarar(movel, 16, 1)
+    mel = segundo_pet(movel.cliente)
+    terca = DIA + datetime.timedelta(days=1)
+    travadas = _mover_antes_do_lock(
+        monkeypatch,
+        {quinze.pk: {"data": terca}, dezesseis.pk: {"data": terca, "horario_inicio": datetime.time(17)}},
+    )
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)],
+            endereco=movel.endereco,
+        )
+
+    assert str(excinfo.value) == MENSAGEM_ESPALHADA.format(fim="16h", inicio="17h", pet="Mel")
+    assert travadas == [quinze.pk, dezesseis.pk]
+    assert not Agendamento.objects.filter(parada_movel__in=[quinze, dezesseis]).exists()  # §10.5
+
+
+@pytest.mark.django_db
+def test_parada_movida_de_dia_sob_o_lock_e_recusada_pela_ida_unica(movel, monkeypatch):
+    """Só a parada das 16h vai para terça: a reserva ficaria com um pet em cada
+    dia — duas idas da van ao mesmo tutor."""
+    quinze, dezesseis = declarar(movel, 15, 1), declarar(movel, 16, 1)
+    mel = segundo_pet(movel.cliente)
+    travadas = _mover_antes_do_lock(monkeypatch, {dezesseis.pk: {"data": DIA + datetime.timedelta(days=1)}})
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, quinze), item_movel(mel, dezesseis)],
+            endereco=movel.endereco,
+        )
+
+    assert str(excinfo.value) == "Uma reserva é uma ida só — todos os pets no mesmo dia."
+    assert travadas == [quinze.pk, dezesseis.pk]
+    assert not Agendamento.objects.filter(parada_movel__in=[quinze, dezesseis]).exists()  # §10.5
 
 
 @pytest.mark.django_db
