@@ -21,6 +21,10 @@ qualquer lock e copiado para a `Reserva` da MESMA instância que foi conferida,
 nunca relido. Cópia, e não FK para o `Endereco`: é dado pessoal, e a E7
 anonimiza (§16.4).
 
+A observação do atendimento (E3.x4, `catalogo-servicos.md` §6.2) entra no
+`ItemFixo`/`ItemMovel`, é conferida contra `OBSERVACAO_MAX_CARACTERES` antes de
+qualquer lock (regra de entrada, §4.19 — sem CHECK) e gravada sem as bordas.
+
 Ordem de lock (§10.9): Fornecedor → ParadaMovel → Van/Profissional →
 Agendamento; recursos em (inicio, id). A reserva não pede FOR UPDATE no
 Fornecedor — não mexe no teto —, mas a FK da Reserva o segura em KEY SHARE
@@ -64,6 +68,7 @@ __all__ = [
     "ItemFixo",
     "ItemMovel",
     "criar_reserva",
+    "ultima_observacao",
 ]
 
 
@@ -88,6 +93,7 @@ class ItemFixo:
     pet: object
     inicio: datetime.datetime  # UTC (§4.3), na grade
     servicos: list  # Servico — o carrinho deste pet (§3.4.3); compor_atendimento deriva o resto
+    observacao: str = ""  # catalogo-servicos.md §6.2 — a instrução do tutor para esta vez
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -97,6 +103,7 @@ class ItemMovel:
     pet: object
     parada: ParadaMovel
     servicos: list  # Servico — o carrinho deste pet; só entra na regra B (A ignora a duração)
+    observacao: str = ""  # catalogo-servicos.md §6.2 — a instrução do tutor para esta vez
 
 
 class _Proximo(Exception):
@@ -173,6 +180,25 @@ def criar_reserva(cliente, fornecedor, itens, *, endereco=None):
         return reserva
 
 
+def ultima_observacao(pet):
+    """`catalogo-servicos.md` §6.2 — "o pedido da última vez", para a caixa do
+    carrinho vir pré-preenchida: a observação mais recente COM TEXTO deste pet.
+    Vale qualquer status (inclusive `EXPIRADO`) e qualquer fornecedor — é o
+    último desejo do tutor, e o tosador que vai ler é quem decide o que fazer
+    com ele. `""` quando não há histórico.
+
+    Sem `.para(membro)` (§16.1): é fluxo do cliente, sem `Membro`. Garantir que
+    o `pet` é do cliente logado é da view — aqui a chave é o próprio pet."""
+    return (
+        Agendamento.objects.filter(pet=pet)
+        .exclude(observacao_atendimento="")
+        .order_by("-criado_em", "-id")
+        .values_list("observacao_atendimento", flat=True)
+        .first()
+        or ""
+    )
+
+
 # ─── O congelamento (§3.6.2, §3.6.3, §4.7) ───
 
 
@@ -244,6 +270,7 @@ def _validar(cliente, fornecedor, itens):
     for pet in pets:
         if pet.cliente_id != cliente.pk:
             raise ReservaInvalida(f"{pet.nome} não é um pet seu.")
+    _conferir_observacoes(itens)
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         if fornecedor.duracao_vaga_minutos is None:  # erro de cadastro, não do cliente — como na E2.3
             raise DuracaoDaVagaAusente("Fornecedor móvel sem duração da vaga — é ela que dá o teto (§3.5.5.6).")
@@ -254,6 +281,24 @@ def _validar(cliente, fornecedor, itens):
     if len({inicio.astimezone(fuso_parede()).date() for inicio in inicios}) > 1:
         raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
     _conferir_antecedencia(inicios)
+
+
+def _observacao_do(item):
+    """O texto que se confere e se grava: sem as bordas, o mesmo nos dois
+    lugares — o que passa no limite é exatamente o que fica no banco."""
+    return item.observacao.strip()
+
+
+def _conferir_observacoes(itens):
+    """catalogo-servicos.md §6.2, §4.19 — regra de ENTRADA, com mensagem pronta
+    para a tela: fica aqui, e não num CHECK, porque o limite é parâmetro
+    (§4.12) e uma coluna `text` não tem teto. Roda antes de qualquer lock; a
+    primeira observação grande, por ordem do carrinho, nomeia o pet."""
+    limite = parametro("OBSERVACAO_MAX_CARACTERES")
+    for item in itens:
+        tamanho = len(_observacao_do(item))
+        if tamanho > limite:
+            raise ReservaInvalida(f"A observação de {item.pet.nome} tem {tamanho} caracteres; o máximo é {limite}.")
 
 
 def _validar_endereco(cliente, fornecedor, itens, endereco):
@@ -457,6 +502,7 @@ def _tentar_profissional(reserva, item, fim, candidato, data_local, composicao):
                 profissional=profissional,
                 inicio=item.inicio,
                 fim=fim,
+                observacao_atendimento=_observacao_do(item),
                 **_campos_do_snapshot(composicao),
             )
     except _Proximo:
@@ -599,6 +645,7 @@ def _tentar_van(reserva, item, parada, inicio, fim, van, composicao):
                 parada_movel=parada,
                 inicio=inicio,
                 fim=fim,
+                observacao_atendimento=_observacao_do(item),
                 **_campos_do_snapshot(composicao),
             )
     except _Proximo:

@@ -288,9 +288,10 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
             INSERT INTO agendamentos_agendamento
                 (uuid, criado_em, atualizado_em, reserva_id, pet_id,
                  profissional_id, van_id, inicio, fim, status, confirmacao,
-                 valor_centavos, porte, pelagem, peso_kg, condicoes_aplicadas, buffer_minutos)
+                 valor_centavos, porte, pelagem, peso_kg, condicoes_aplicadas, buffer_minutos,
+                 observacao_atendimento)
             VALUES (gen_random_uuid(), now(), now(), %s, %s, %s, NULL, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s, %s)
+                    %s, %s, %s, %s, %s, %s, %s)
             """,
             [
                 agenda.reserva_a_fixo.pk,
@@ -310,6 +311,8 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
                 agenda.pet.peso_kg,
                 "[]",
                 0,
+                # E3.x4 — o mesmo DEFAULT largado: vazio, como o tutor que não escreveu nada.
+                "",
             ],
         )
 

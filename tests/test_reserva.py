@@ -50,7 +50,7 @@ from agendamentos.services.reserva import (
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional, Van
-from nucleo.parametros import REGISTRO, Parametro
+from nucleo.parametros import REGISTRO, Parametro, parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from pets.services import criar_pet, pet_e_idoso
@@ -137,12 +137,12 @@ def outro_cliente(username="tutor2", regiao=None):
     return SimpleNamespace(cliente=cliente, pet=segundo_pet(cliente, nome="Rex"), endereco=endereco)
 
 
-def item_fixo(pet, hora, minuto=0, servicos=None, dia=DIA):
-    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), servicos=servicos or [_banho()])
+def item_fixo(pet, hora, minuto=0, servicos=None, dia=DIA, **campos):
+    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), servicos=servicos or [_banho()], **campos)
 
 
-def item_movel(pet, parada, servicos=None):
-    return ItemMovel(pet=pet, parada=parada, servicos=servicos or [_banho()])
+def item_movel(pet, parada, servicos=None, **campos):
+    return ItemMovel(pet=pet, parada=parada, servicos=servicos or [_banho()], **campos)
 
 
 def declarar(movel, hora, vagas, regiao=None, dia=DIA, minuto=0):
@@ -430,6 +430,79 @@ def test_composicao_recusada_nao_bloqueia_nem_grava_nada(fixo):
     sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
     assert not any("FOR UPDATE" in sql for sql in sqls)
     assert not any(sql.startswith('INSERT INTO "agendamentos_reserva"') for sql in sqls)
+    assert contagem() == antes
+
+
+# ─── j — o tamanho da observação (E3.x4, §4.19: regra de entrada, sem CHECK) ───
+
+
+@pytest.mark.django_db
+def test_observacao_no_limite_passa_e_um_caractere_acima_e_recusado_sem_nada_criado(fixo):
+    limite = parametro("OBSERVACAO_MAX_CARACTERES")
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida) as excinfo:
+            criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, observacao="a" * (limite + 1))])
+
+    assert str(excinfo.value) == f"A observação de Thor tem {limite + 1} caracteres; o máximo é {limite}."
+    # Recusa de entrada: sobe antes de qualquer lock e de qualquer INSERT (§10.7).
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith("INSERT") for sql in sqls)
+    assert contagem() == antes
+
+    # Controle: exatamente no limite passa, e o texto chega inteiro.
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, observacao="a" * limite)])
+    [agendamento] = reserva.agendamentos.all()
+    assert len(agendamento.observacao_atendimento) == limite
+
+
+@pytest.mark.django_db
+def test_o_limite_da_observacao_conta_depois_do_strip(fixo):
+    """O que se grava é o texto sem as bordas; espaço em volta não pode
+    recusar quem escreveu exatamente o máximo."""
+    limite = parametro("OBSERVACAO_MAX_CARACTERES")
+
+    reserva = criar_reserva(
+        fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, observacao="  " + "a" * limite + "  ")]
+    )
+
+    [agendamento] = reserva.agendamentos.all()
+    assert agendamento.observacao_atendimento == "a" * limite
+
+
+@pytest.mark.django_db
+def test_observacao_grande_de_um_pet_recusa_a_reserva_inteira_e_nomeia_o_pet(fixo):
+    """Tudo ou nada (§10.5): a observação boa do Thor não faz a reserva
+    nascer pela metade, e a mensagem diz de quem é o texto grande."""
+    mel = segundo_pet(fixo.cliente)
+    limite = parametro("OBSERVACAO_MAX_CARACTERES")
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida, match="observação de Mel"):
+        criar_reserva(
+            fixo.cliente,
+            fixo.fornecedor,
+            [item_fixo(fixo.pet, 10, observacao="tosa bem baixinha"), item_fixo(mel, 10, observacao="a" * (limite + 1))],
+        )
+
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_movel_tambem_recusa_observacao_acima_do_limite(movel):
+    limite = parametro("OBSERVACAO_MAX_CARACTERES")
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida, match="observação de Thor"):
+        criar_reserva(
+            movel.cliente,
+            movel.fornecedor,
+            [item_movel(movel.pet, movel.parada_a, observacao="a" * (limite + 1))],
+            endereco=movel.endereco,
+        )
+
     assert contagem() == antes
 
 

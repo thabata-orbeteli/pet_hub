@@ -797,6 +797,44 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 > endereço pela mesma porta (`_validar_endereco`). Contra qual região o endereço confere ali —
 > a área do taxi dog (§3.8.3) — é decisão da sessão do taxi dog, não desta.
  
+##### ✅ O que a E3.x4 construiu: a observação do atendimento e o que o carrinho vende — *29/09/2026*
+
+Lacuna achada ao planejar a E3.5 (§17): a caixa de observação do carrinho
+(`catalogo-servicos.md` §6.2) não tinha onde gravar, *"o pedido da última vez"* não tinha
+consulta, e o carrinho não tinha a lista do que o fornecedor oferece para aquele pet. Entrou
+**antes** das telas, para elas não inventarem regra de domínio (§17.3).
+
+**Construído:**
+
+- **`Agendamento.observacao_atendimento`** — `TextField(blank=True, default="")`, uma por
+  pet. Migration `0009`: um `AddField`, sem backfill e sem tocar dado (o `NOT NULL` sobe
+  com o default). O Django larga o `DEFAULT` logo depois, então **`INSERT` cru que
+  enumera colunas passa a preencher** (como já era com `confirmacao`).
+  ⚠️ **É o único campo do snapshot com default, de propósito:** vazio é resposta legítima
+  (a maioria dos banhos não tem instrução) — nos seis campos do §3.6.2 vazio é esquecimento.
+- **`ItemFixo`/`ItemMovel` ganham `observacao: str = ""`**, e `criar_reserva` grava o texto
+  **sem as bordas** — o mesmo `strip()` que confere o limite (`_observacao_do`).
+- **`OBSERVACAO_MAX_CARACTERES = 500`** em `nucleo/parametros.py` (§4.12). A recusa é
+  `ReservaInvalida` com mensagem pronta (*"A observação de Thor tem 501 caracteres; o máximo é
+  500."*), **antes de qualquer lock** e **sem CHECK no banco** — regra de entrada (§4.19), e
+  o limite é parâmetro. O teste da borda: 500 passa, 501 recusa.
+- **`ultima_observacao(pet)`** — a mais recente **com texto**, de **qualquer status** (inclusive
+  `EXPIRADO`) e **qualquer fornecedor**; `""` sem histórico. Sem `.para(membro)`: é fluxo do
+  cliente, e conferir que o pet é do cliente logado é da view.
+- **`catalogo.services.celulas_oferecidas(pet)` e `servicos_oferecidos(fornecedor, pet)`** — a
+  regra do que se pode vender a um pet num lugar só: célula do porte e da pelagem dele, de
+  item **ativo**, em modo `COBRADO`/`INCLUSO`, de serviço **ativo e não bloqueado** (§5.7).
+  **A busca passou a ler a mesma regra** (`busca._tem_celula_para`): o pet shop só aparece
+  na lista se o carrinho tem o que vender nele.
+- **Admin:** o campo entra em `CAMPOS_DO_AGENDAMENTO` e fica **readonly**. Como `save_model`
+  só chama `remanejar`, um campo editável ali seria edição que some em silêncio (§4.23).
+
+> ⚠️ **A busca com pet mudou em dois casos de borda.** Fornecedor cuja **única** célula é de
+> serviço **bloqueado** (§5.7) — só existe se alguém a criou à mão, porque `gerar_matriz` já
+> pula os bloqueados — ou de serviço **desativado pela plataforma** **sai da lista**. Antes
+> ele aparecia e não tinha nada para vender. É o efeito pedido, e os dois casos têm teste
+> com controle positivo.
+
 #### 3.6.3 Congela-se linha a linha, não só o total
  
 Congelar só o total quebra quatro coisas: **comprovante**, **contestação**, **relatório por
@@ -1612,6 +1650,8 @@ background.
 | G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | Antes da tela do fornecedor **FIXO** (onda 2) |
 | G46 | ⚠️ **`validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `save_model`/`save_formset` do Admin**, não no form — a recusa vira 500 em vez de mensagem no campo. A regra já mora no lugar certo (serviço, §4.1.1); falta a porta. **Correção:** chamar no `clean()` do form — não trava, então `clean()` e não `_post_clean` (§4.1.1), como `FormComDeclaracaoValidada` —, para o erro sair no campo como já sai na `ParadaMovel`. Teste nas duas portas | Antes do onboarding do 1º fornecedor |
 | G47 | **A regra "a região é ela ou um bairro filho dela" está escrita duas vezes** (ultrareview da E3, 25/09): `busca._cobre_a_cidade` (ORM, endereço do **fixo**) e `reserva._endereco_cai_na` (Python, endereço do **cliente** contra a parada do **móvel**). As duas nunca julgam o mesmo par, então hoje não há como discordarem — mas uma mudança na regra tem de ir às duas. Na onda 1 tudo é por cidade e o ramo do bairro filho nem é exercido. **Correção:** um lugar só em `regioes`, com a forma Python e a forma `Q`, quando o taxi dog por bairro trouxer o terceiro uso | Onda 2 — curadoria de bairro e área do taxi dog |
+| G48 | ⚠️ **`compor_atendimento` não confere aplicabilidade nem `Servico.ativo`** (achado na E3.x4, 29/09). A busca e o carrinho já leem `celulas_oferecidas` (§3.6.2, E3.x4), que exclui serviço bloqueado (§5.7) e desativado — mas `criar_reserva` compõe por `_celula_do_servico`, que só olha a célula e o item. Célula de serviço bloqueado criada à mão no Admin ainda seria **vendida** por quem chamar o serviço direto. A tela não expõe o furo (só oferece `servicos_oferecidos`); a porta do serviço continua aberta. **Correção:** `_celula_do_servico` passa a recusar pelo mesmo critério, com mensagem pronta. Decisão de quem fecha a E3.5, não da E3.x4 | Antes do checkout (C5 da E3.5, §17) |
+| G49 | **`ultima_observacao(pet)` vale em qualquer fornecedor — rever se passa a limitar ao mesmo** (decidido na E3.x4, 29/09). O pré-preenchimento da caixa do carrinho (`catalogo-servicos.md` §6.2) usa a observação mais recente **com texto** do pet, de qualquer status e de qualquer fornecedor. Na onda 1, com um fornecedor só, dá no mesmo. Com vários, a instrução pode ter sido **contextual** (*"tosa bem baixinha"* pedida a um pet shop que faz tosa na máquina, repetida em outro que só faz na tesoura) e vir pré-preenchida onde não faz sentido. O tutor vê e edita o texto antes de enviar, e ele é do próprio tutor — a leitura é pelo cliente e nunca por um fornecedor —, então o custo é confusão, não vazamento. **Correção, se o piloto mostrar o atrito:** filtrar por `agendamento__reserva__fornecedor` no caso do fornecedor com histórico, caindo para qualquer fornecedor só sem histórico ali | Onda 2 — quando houver mais de um fornecedor na mesma cidade, ou o primeiro relato de piloto sobre texto pré-preenchido fora de contexto |
  
 ---
  

@@ -49,6 +49,36 @@ def servicos_aplicaveis(especie, pelagem):
     return Servico.objects.filter(ativo=True).exclude(id__in=bloqueados)
 
 
+def celulas_oferecidas(pet):
+    """E3.x4 — A regra do que se pode vender a este pet, num lugar só: a célula
+    da matriz (espécie × porte × pelagem do pet) de item ATIVO, em modo
+    `COBRADO`/`INCLUSO` (`NAO_OFERECE` cadastrado não conta, §3.4.6), de um
+    serviço aplicável — ativo e não bloqueado (§5.7, `servicos_aplicaveis`).
+
+    Sem filtro de fornecedor, de propósito: quem chama filtra. A busca a usa
+    como subconsulta correlacionada (`Exists`, §3.8.8) e o carrinho por
+    fornecedor (`servicos_oferecidos`) — os dois leem ESTA regra, então a lista
+    mostra um pet shop só se o carrinho tem o que vender nele."""
+    return PrecoServico.objects.filter(
+        item_catalogo__ativo=True,
+        item_catalogo__servico__in=servicos_aplicaveis(pet.especie, pet.pelagem),
+        especie=pet.especie,
+        porte=pet.porte,
+        pelagem=pet.pelagem,
+        modo__in=[PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO],
+    )
+
+
+def servicos_oferecidos(fornecedor, pet):
+    """E3.x4 — o que o carrinho lista para este pet neste fornecedor, na ordem
+    do catálogo da plataforma (`Servico.Meta.ordering`). Escopo por
+    `fornecedor` explícito, não `.para(membro)`: quem chama é o fluxo do
+    cliente, sem `Membro` — o mesmo desenho de `compor_atendimento`. É leitura:
+    o preço e a duração continuam sendo de `compor_atendimento`."""
+    ofertados = celulas_oferecidas(pet).filter(item_catalogo__fornecedor=fornecedor)
+    return Servico.objects.filter(id__in=ofertados.values("item_catalogo__servico_id"))
+
+
 def _arredondar_preco_para_cima_na_dezena_de_centavos(preco_centavos):
     """§5.6 — arredondamento do preço gerado: sempre para cima, na dezena de
     centavos. `9999 → 10000`; `9000` fica.
