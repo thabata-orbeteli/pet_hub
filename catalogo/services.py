@@ -292,17 +292,17 @@ def compor(celulas, condicoes, buffer_minutos):
 def _celula_do_servico(fornecedor, pet, servico):
     """A célula da matriz para este serviço × pet, com escopo de fornecedor
     por join (§3.4.8) — sem `fornecedor_id` denormalizado em `PrecoServico`.
-    Célula ausente é `NAO_OFERECE` implícito (§3.4.6): recusa aqui, nomeando
-    o serviço, porque não há linha para `compor` examinar."""
+
+    Sai de `celulas_oferecidas` — a MESMA regra do carrinho
+    (`servicos_oferecidos`) e da busca (G48, E3.x5): o que não se oferece a
+    este pet aqui é recusado nomeando o serviço, porque não há célula vendável
+    para `compor` examinar. Isso inclui célula ausente (`NAO_OFERECE` implícito,
+    §3.4.6), `NAO_OFERECE` explícito, item inativo, e serviço bloqueado (§5.7)
+    ou desativado — célula criada à mão no Admin não se vende por quem chamar
+    o serviço direto. Uma mensagem só: o tutor não precisa do porquê."""
     preco = (
-        PrecoServico.objects.filter(
-            item_catalogo__fornecedor=fornecedor,
-            item_catalogo__servico=servico,
-            item_catalogo__ativo=True,
-            especie=pet.especie,
-            porte=pet.porte,
-            pelagem=pet.pelagem,
-        )
+        celulas_oferecidas(pet)
+        .filter(item_catalogo__fornecedor=fornecedor, item_catalogo__servico=servico)
         .select_related("item_catalogo")
         .first()
     )
@@ -334,7 +334,12 @@ def compor_atendimento(fornecedor, pet, servicos, data_atendimento):
     fornecedor, §3.4.8) e chama `compor`. `data_atendimento` é a data contra
     a qual `IDOSO` é derivado (R4) — nunca "hoje". Escopo por `fornecedor`
     explícito, não `.para(membro)`: quem chama é o fluxo do cliente, sem
-    `Membro` (mesmo desenho de `agendamentos.services.disponibilidade`)."""
+    `Membro` (mesmo desenho de `agendamentos.services.disponibilidade`).
+
+    Só compõe o que `servicos_oferecidos` mostraria (G48, E3.x5): a oferta é
+    `celulas_oferecidas`, lida em `_celula_do_servico`. Serviço bloqueado ou
+    desativado levanta `ReservaInvalida` — e, chamada por `criar_reserva`, isso
+    acontece antes do primeiro `FOR UPDATE` (§10.7)."""
     celulas = [_celula_do_servico(fornecedor, pet, servico) for servico in servicos]
     condicoes = [_condicao_aplicada(fornecedor, slug) for slug in condicoes_do_pet(pet, data_atendimento)]
     composicao = compor(celulas, condicoes, fornecedor.buffer_minutos)

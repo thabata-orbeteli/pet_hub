@@ -47,7 +47,7 @@ from agendamentos.services.reserva import (
     ReservaInvalida,
     criar_reserva,
 )
-from catalogo.models import ItemCatalogo, PrecoServico, Servico
+from catalogo.models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional, Van
 from nucleo.parametros import REGISTRO, Parametro, parametro
@@ -70,14 +70,14 @@ def _banho():
     return Servico.objects.get(slug="banho")
 
 
-def _cadastrar_banho(fornecedor):
+def _cadastrar_servico(fornecedor, slug="banho"):
     """§3.4.3 (E3.2a) — o mínimo de catálogo para `compor_atendimento` achar
     célula em todo teste que usa o helper `item_fixo`/`item_movel` padrão:
-    banho, 60 min, nos dois portes que os pets deste arquivo assumem — Thor
+    banho (ou o `slug` pedido — G48, E3.x5), 60 min, nos dois portes que os pets deste arquivo assumem — Thor
     (30kg → GRANDE) e Mel/Rex/segundo_pet (8kg → PEQUENO), sempre CURTO
     (Labrador). Buffer do fornecedor fica 0 (default do model), então o
     composto bate exatamente com o antigo `duracao=60`."""
-    item = ItemCatalogo.objects.create(fornecedor=fornecedor, servico=_banho())
+    item = ItemCatalogo.objects.create(fornecedor=fornecedor, servico=Servico.objects.get(slug=slug))
     for porte in ("GRANDE", "PEQUENO"):
         PrecoServico.objects.create(
             item_catalogo=item,
@@ -89,6 +89,10 @@ def _cadastrar_banho(fornecedor):
             duracao_minutos=60,
         )
     return item
+
+
+def _cadastrar_banho(fornecedor):
+    return _cadastrar_servico(fornecedor, "banho")
 
 
 @pytest.fixture
@@ -353,6 +357,22 @@ def _composicao_celula_ausente(fixo):
     return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[hidratacao])], "não oferece"
 
 
+def _composicao_servico_bloqueado(fixo):
+    """G48 (E3.x5) — tosa na máquina é bloqueada em cão de pelo curto (§5.7): a
+    célula existe, criada à mão, e o serviço não se vende."""
+    maquina = Servico.objects.get(slug="tosa-maquina")
+    _cadastrar_servico(fixo.fornecedor, "tosa-maquina")
+    return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[maquina])], "não oferece"
+
+
+def _composicao_servico_inativo(fixo):
+    """G48 (E3.x5) — serviço desativado pela plataforma com célula ainda viva."""
+    hidratacao = Servico.objects.get(slug="hidratacao")
+    _cadastrar_servico(fixo.fornecedor, "hidratacao")
+    Servico.objects.filter(pk=hidratacao.pk).update(ativo=False)
+    return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[hidratacao])], "não oferece"
+
+
 def _composicao_condicao_nao_atendida(fixo):
     """R3 — a política nasce com `atende=False` (§4.9); pet agressivo sem
     que o fornecedor tenha revisado a política recusa nomeando a condição."""
@@ -372,6 +392,8 @@ def _composicao_condicao_nao_atendida(fixo):
         _dois_dias,
         _sem_itens,
         _composicao_celula_ausente,
+        _composicao_servico_bloqueado,
+        _composicao_servico_inativo,
         _composicao_condicao_nao_atendida,
     ],
     ids=[
@@ -382,6 +404,8 @@ def _composicao_condicao_nao_atendida(fixo):
         "dois_dias",
         "sem_itens",
         "composicao_celula_ausente",
+        "composicao_servico_bloqueado",
+        "composicao_servico_inativo",
         "composicao_condicao_nao_atendida",
     ],
 )
@@ -431,6 +455,55 @@ def test_composicao_recusada_nao_bloqueia_nem_grava_nada(fixo):
     assert not any("FOR UPDATE" in sql for sql in sqls)
     assert not any(sql.startswith('INSERT INTO "agendamentos_reserva"') for sql in sqls)
     assert contagem() == antes
+
+
+# ─── G48 — serviço bloqueado ou desativado (E3.x5) ───
+
+
+def _sem_bloqueio(servico):
+    AplicabilidadeServico.objects.filter(servico=servico, especie="CAO", pelagem="CURTO").delete()
+
+
+@pytest.mark.django_db
+def test_servico_bloqueado_recusa_antes_do_lock_e_sem_o_bloqueio_a_mesma_reserva_conclui(fixo):
+    """A recusa de `compor_atendimento` sobe antes do primeiro `FOR UPDATE`
+    (§10.7): serviço bloqueado não trava recurso nenhum. O controle prova que é
+    o bloqueio que recusa — tirado ele, a MESMA reserva sai, congelada normal."""
+    maquina = Servico.objects.get(slug="tosa-maquina")
+    _cadastrar_servico(fixo.fornecedor, "tosa-maquina")
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida, match=maquina.nome):
+            criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[maquina])])
+
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith("INSERT") for sql in sqls)
+    assert contagem() == antes
+
+    _sem_bloqueio(maquina)
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, servicos=[maquina])])
+    [agendamento] = reserva.agendamentos.all()
+    assert agendamento.valor_centavos == 9000
+    assert [item.nome for item in agendamento.itens.all()] == [maquina.nome]
+
+
+@pytest.mark.django_db
+def test_movel_tambem_recusa_servico_bloqueado_e_sem_o_bloqueio_conclui(movel):
+    maquina = Servico.objects.get(slug="tosa-maquina")
+    _cadastrar_servico(movel.fornecedor, "tosa-maquina")
+    itens = [item_movel(movel.pet, movel.parada_a, servicos=[maquina])]
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida, match=maquina.nome):
+        criar_reserva(movel.cliente, movel.fornecedor, itens, endereco=movel.endereco)
+
+    assert contagem() == antes
+
+    _sem_bloqueio(maquina)
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, itens, endereco=movel.endereco)
+    assert reserva.agendamentos.count() == 1
 
 
 # ─── j — o tamanho da observação (E3.x4, §4.19: regra de entrada, sem CHECK) ───

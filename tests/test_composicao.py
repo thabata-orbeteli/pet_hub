@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.auth import get_user_model
 
-from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from catalogo.services import CelulaEscolhida, CondicaoAplicada, compor, compor_atendimento
+from catalogo.models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
+from catalogo.services import CelulaEscolhida, CondicaoAplicada, compor, compor_atendimento, servicos_oferecidos
 from contas.models import PerfilCliente
 from fornecedores.models import PoliticaCondicao
 from nucleo.services import ReservaInvalida
@@ -312,3 +312,129 @@ def test_compor_atendimento_isolamento_por_fornecedor(cenario):
 
     assert composicao_a.preco_centavos == 9000
     assert composicao_b.preco_centavos == 12000
+
+
+# ─── Aplicabilidade e serviço ativo — G48 (E3.x5) ───
+#
+# A oferta é `celulas_oferecidas`, a mesma de `servicos_oferecidos` (o carrinho)
+# e da busca: célula de serviço bloqueado (§5.7) ou desativado, criada à mão no
+# Admin, não pode ser vendida por quem chamar o serviço direto.
+
+HOJE = datetime.date(2026, 9, 22)
+
+
+def _bloqueio(servico):
+    """§5.7 — a linha que impede `servico` em cão de pelo curto (o Thor)."""
+    return AplicabilidadeServico.objects.filter(servico=servico, especie="CAO", pelagem="CURTO")
+
+
+@pytest.mark.django_db
+def test_compor_atendimento_servico_bloqueado_recusa_e_e_o_bloqueio_que_recusa(cenario):
+    """Tosa na máquina é bloqueada em cão de pelo curto: a célula existe (alguém
+    a criou à mão), o serviço não se vende."""
+    maquina = Servico.objects.get(slug="tosa-maquina")
+    cenario.cadastrar(cenario.fornecedor, maquina, 5000, 30)
+    assert _bloqueio(maquina).exists()
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        compor_atendimento(cenario.fornecedor, cenario.pet, [maquina], HOJE)
+
+    assert str(excinfo.value) == f'Esse fornecedor não oferece "{maquina.nome}" para o Thor.'
+
+    # Controle: sem a linha de bloqueio, a MESMA célula compõe — é o bloqueio que recusa.
+    _bloqueio(maquina).delete()
+    assert compor_atendimento(cenario.fornecedor, cenario.pet, [maquina], HOJE).preco_centavos == 5000
+
+
+@pytest.mark.django_db
+def test_compor_atendimento_servico_inativo_recusa_e_reativado_passa(cenario):
+    cenario.cadastrar(cenario.fornecedor, cenario.hidratacao, 3000, 30)
+    Servico.objects.filter(pk=cenario.hidratacao.pk).update(ativo=False)
+
+    with pytest.raises(ReservaInvalida) as excinfo:
+        compor_atendimento(cenario.fornecedor, cenario.pet, [cenario.hidratacao], HOJE)
+
+    assert str(excinfo.value) == 'Esse fornecedor não oferece "Hidratação" para o Thor.'
+
+    # Controle: reativado, a mesma célula compõe.
+    Servico.objects.filter(pk=cenario.hidratacao.pk).update(ativo=True)
+    assert compor_atendimento(cenario.fornecedor, cenario.pet, [cenario.hidratacao], HOJE).preco_centavos == 3000
+
+
+@pytest.mark.django_db
+def test_compor_atendimento_carrinho_com_um_servico_bloqueado_recusa_tudo(cenario):
+    """O banho está certo e não salva o carrinho: composição não sai pela metade."""
+    maquina = Servico.objects.get(slug="tosa-maquina")
+    cenario.cadastrar(cenario.fornecedor, maquina, 5000, 30)
+
+    with pytest.raises(ReservaInvalida, match=maquina.nome):
+        compor_atendimento(cenario.fornecedor, cenario.pet, [cenario.banho, maquina], HOJE)
+
+
+def _cadastrada(cenario, servico, modo=COBRADO):
+    cenario.cadastrar(cenario.fornecedor, servico, 3000, 30, modo=modo)
+
+
+def _com_item_inativo(cenario, servico):
+    _cadastrada(cenario, servico)
+    ItemCatalogo.objects.filter(fornecedor=cenario.fornecedor, servico=servico).update(ativo=False)
+
+
+def _com_servico_inativo(cenario, servico):
+    _cadastrada(cenario, servico)
+    Servico.objects.filter(pk=servico.pk).update(ativo=False)
+
+
+def _so_de_outro_porte(cenario, servico):
+    item = ItemCatalogo.objects.create(fornecedor=cenario.fornecedor, servico=servico)
+    PrecoServico.objects.create(
+        item_catalogo=item,
+        especie="CAO",
+        porte="PEQUENO",
+        pelagem="CURTO",
+        modo=COBRADO,
+        preco_centavos=3000,
+        duracao_minutos=30,
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("slug", "preparar", "esperado"),
+    [
+        ("hidratacao", lambda c, s: _cadastrada(c, s), True),
+        ("hidratacao", lambda c, s: _cadastrada(c, s, INCLUSO), True),
+        ("hidratacao", lambda c, s: _cadastrada(c, s, NAO_OFERECE), False),
+        ("hidratacao", _com_item_inativo, False),
+        ("hidratacao", _com_servico_inativo, False),
+        ("tosa-maquina", lambda c, s: _cadastrada(c, s), False),  # bloqueada em CAO·CURTO (§5.7)
+        ("hidratacao", _so_de_outro_porte, False),
+        ("hidratacao", lambda c, s: None, False),  # sem célula nenhuma
+    ],
+    ids=[
+        "cobrado",
+        "incluso",
+        "nao_oferece",
+        "item_inativo",
+        "servico_inativo",
+        "servico_bloqueado",
+        "so_de_outro_porte",
+        "sem_celula",
+    ],
+)
+def test_o_que_o_carrinho_oferece_e_o_que_a_composicao_aceita(cenario, slug, preparar, esperado):
+    """A trava estrutural do G48: `servicos_oferecidos` e `compor_atendimento`
+    respondem o MESMO para todo estado de célula, item e serviço. Se as duas
+    portas divergirem de novo, um destes oito cenários quebra."""
+    servico = Servico.objects.get(slug=slug)
+    preparar(cenario, servico)
+
+    oferecido = servico in servicos_oferecidos(cenario.fornecedor, cenario.pet)
+    try:
+        compor_atendimento(cenario.fornecedor, cenario.pet, [servico], HOJE)
+        compoe = True
+    except ReservaInvalida:
+        compoe = False
+
+    assert oferecido is esperado
+    assert compoe is oferecido
