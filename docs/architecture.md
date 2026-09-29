@@ -2784,3 +2784,32 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
   efetiva.
 - **Adiado:** o "último pet pré-selecionado" de quem já é cliente (CLAUDE.md) — precisa da
   última reserva, e reserva paga é E5.
+
+### 17.8 E3.x6 — dados de demonstração (`seed_demo`) — *29/09/2026*
+
+`python manage.py seed_demo` monta o cenário para olhar as telas no navegador. Ferramenta de
+desenvolvimento: nenhuma função nova na camada de serviço (§17.3), nenhuma migration. Tudo
+passa pelos serviços que existem — `declarar_parada` (lock e teto de vans), `criar_reserva`,
+`gerar_matriz`, `criar_endereco`, `criar_pet` — e o que não tem serviço (Empresa, Membro)
+passa por `full_clean()`.
+
+- **Recusa com `DEBUG=False`**, na primeira linha, antes de tocar o banco — o comando cria
+  usuário com senha conhecida. Tudo numa transação: falha no meio não deixa meia demonstração.
+- **Idempotente pela chave natural**, não por "apagar e refazer": cada peça é *procura, senão
+  cria pelo serviço*. Mesmo dia = nada novo; dia seguinte = só completa a janela de 7 dias. Célula
+  de preço que já existe não é tocada (o dono pode ter reajustado).
+- **Senhas geradas a cada execução** (`secrets.token_urlsafe`) e impressas ao fim; usuário que
+  já existe **troca** de senha — a do banco não é recuperável, e assim o que está no terminal
+  sempre entra. Nenhuma senha no código. E-mails em `@pethub.test` (TLD reservado); CNPJs
+  `9999999900010x`, com dígito verificador inválido — nunca colidem com empresa real.
+- **O cenário:** móvel 1 (duas vans, vaga de 120 min, São Bernardo) com banho, tosa higiênica
+  e corte de unhas — **incluso no banho** só no pequeno/longo (Shih Tzu), cobrado no médio/duplo
+  (Spitz); móvel 2 de **outra empresa**, sem nenhuma parada (*"sem vaga aberta ainda"*), com
+  preço próprio. Paradas nos próximos 7 dias, **o mesmo par de horários todo dia** (9h com 1
+  vaga, 14h com 2): blocos de 120 min não se sobrepõem, então rodar num dia seguinte não estoura
+  o teto de vans. A das 9h de amanhã é **lotada por uma reserva de um segundo cliente**
+  (`ocupante@pethub.test`, sem senha utilizável, não impresso), e a busca mostra a das 14h como
+  próxima vaga. O tutor da demonstração não nasce com reserva que não fez.
+- **A lotada é sempre "amanhã 9h"**, não uma parada fixa: a cada dia novo o comando lota a nova.
+  As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem worker de expiração
+  (E5) não sai sozinha; é dado de demonstração, não de produção.
