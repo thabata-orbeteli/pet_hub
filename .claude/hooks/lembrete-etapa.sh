@@ -16,7 +16,7 @@ case "$ETAPA" in
     E1) DESCRICAO="cadastros e catálogo";        MODELO="sonnet";                            EFFORT="high";   AVISO=0 ;;
     E2) DESCRICAO="agenda e concorrência";       MODELO="opus";                              EFFORT="xhigh";  AVISO=1 ;;
     E3) DESCRICAO="busca e reserva, telas";      MODELO="sonnet";                            EFFORT="high";   AVISO=0 ;;
-    E3.5) DESCRICAO="telas da E3";               MODELO="sonnet";                            EFFORT="high";   AVISO=0 ;;
+    E3.5) DESCRICAO="telas da E3";               MODELO="opusplan";                          EFFORT="high";   AVISO=0 ;;
     E4) DESCRICAO="vagas, fila e custos";        MODELO="sonnet (Opus no rateio)";           EFFORT="high";   AVISO=0 ;;
     E5) DESCRICAO="dinheiro";                    MODELO="opus";                              EFFORT="xhigh";  AVISO=1 ;;
     E6) DESCRICAO="motor de notificações";       MODELO="opus";                              EFFORT="xhigh";  AVISO=1 ;;
