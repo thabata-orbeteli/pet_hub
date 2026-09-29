@@ -95,6 +95,12 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = 'contas.Usuario'
 
+# E3.5 C1 — login por papel. `inicio` (`/`) despacha: Membro → agenda do dia,
+# PerfilCliente → busca.
+LOGIN_URL = 'entrar'
+LOGIN_REDIRECT_URL = 'inicio'
+LOGOUT_REDIRECT_URL = 'entrar'
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -156,7 +162,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'pt-br'
 
 # Fuso de PAREDE — o que o fornecedor declara e o cliente lê (§4.3, decisão de
 # 16/09/2026). O banco continua em UTC: com USE_TZ=True o Django fixa a conexão

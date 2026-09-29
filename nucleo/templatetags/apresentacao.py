@@ -1,0 +1,63 @@
+"""Filtros de apresentação (E3.5 C1, §17) — funções puras, sem regra de domínio.
+
+Guardam as regras de tela do §4.18 que passam num domínio perfeito e só
+aparecem no olho: "Incluso" em vez de "R$ 0,00", faixa de ~10 min em vez de
+minuto cravado. Estado que o domínio garante impossível (CHECK do
+`ItemAgendamento`, §3.4.9) levanta `ValueError` em vez de virar texto — falha
+barulhenta (§4.23), nunca um "R$ 0,00" em silêncio.
+"""
+
+import datetime
+
+from django import template
+
+from catalogo.models import PrecoServico
+from nucleo.parametros import parametro
+from nucleo.tempo import fuso_parede
+
+register = template.Library()
+
+
+def _hora(instante):
+    return f"{instante.hour}h{instante.minute:02d}"
+
+
+@register.filter
+def reais(centavos):
+    """`123450` → `"R$ 1.234,50"`. Negativo é recusado: `divmod` daria
+    `"R$ -1,99"` em silêncio, e o formato do negativo é decisão de quem
+    precisar dele (extrato, E5)."""
+    if centavos < 0:
+        raise ValueError(f"Valor negativo não é formatado aqui: {centavos}.")
+    inteiros, resto = divmod(centavos, 100)
+    return f"R$ {inteiros:,}".replace(",", ".") + f",{resto:02d}"
+
+
+@register.filter
+def preco_item(linha):
+    """Preço de um item do carrinho, a partir do modo EFETIVO (§3.4.9): `INCLUSO`
+    → `"Incluso"` (catalogo-servicos §5.3), `COBRADO` → o valor.
+
+    Só aceita os dois estados que `compor()` produz — `(modo = INCLUSO) =
+    (preco = 0)`. O resto (COBRADO a 0, INCLUSO com preço — a célula crua de
+    `PrecoServico` —, NAO_OFERECE) é bug a montante e levanta."""
+    modo, preco = linha.modo, linha.preco_centavos
+    if modo == PrecoServico.Modo.INCLUSO and preco == 0:
+        return "Incluso"
+    if modo == PrecoServico.Modo.COBRADO and preco > 0:
+        return reais(preco)
+    raise ValueError(f"Item sem preço apresentável: modo={modo}, preco_centavos={preco}.")
+
+
+@register.filter
+def faixa_horario(inicio):
+    """`15h00–15h10` — o início vira faixa de `FAIXA_HORARIO_MINUTOS`, em hora
+    de PAREDE (§4.3, §4.18). Hora sem zero à esquerda, como `hora_parede`.
+
+    Datetime naive é recusado: `astimezone` assumiria o fuso da MÁQUINA, e o CI
+    em UTC mostraria hora diferente do notebook em São Paulo."""
+    if inicio.tzinfo is None:
+        raise ValueError("faixa_horario exige datetime com fuso (aware).")
+    local = inicio.astimezone(fuso_parede())
+    fim = local + datetime.timedelta(minutes=parametro("FAIXA_HORARIO_MINUTOS"))
+    return f"{_hora(local)}–{_hora(fim)}"

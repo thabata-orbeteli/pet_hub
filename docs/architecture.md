@@ -2736,3 +2736,24 @@ exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem
 
 **Zero.** Django templates + HTMX sobre serviço que já existe, tudo em plano gratuito
 (`custos.md` §0.4). Modelo: **Sonnet 5, `high`** — não é etapa de Opus.
+
+### 17.6 Decisões de construção da C1 (infraestrutura das telas) — *29/09/2026*
+
+Base, login e filtros de apresentação. Nenhuma função nova na camada de serviço (§17.3).
+
+- **`/` é o despacho por papel**, não uma página: `Membro` → agenda do dia, `PerfilCliente`
+  → busca (Membro primeiro — dono de pet shop que também é tutor cai no painel). Sem
+  nenhum vínculo: `is_staff` → Admin; o resto → **403**. A página de demonstração da E0
+  saiu. Agenda exige `Membro` e busca exige `PerfilCliente` (`contas/acesso.py`) — a
+  checagem é só de *vínculo*; isolamento entre empresas continua em `.para(membro)` (§16.1).
+- **Filtros em `nucleo/templatetags/apresentacao.py`**: `reais`, `preco_item`,
+  `faixa_horario`. Estado que o banco garante impossível **levanta `ValueError`**, nunca
+  vira texto (§4.23): `COBRADO` a 0 centavos, `INCLUSO` com preço (a célula crua de
+  `PrecoServico` — o filtro recebe o modo **efetivo**, §3.4.9), `NAO_OFERECE`, valor
+  negativo e datetime *naive*.
+- **`FAIXA_HORARIO_MINUTOS = 10`** entra no registro de parâmetros (§4.18). Hora sem zero
+  à esquerda, como `hora_parede`: `9h00–9h10`, `23h55–0h05`.
+- **`LANGUAGE_CODE = pt-br`**: sem isso o Admin e as mensagens de formulário do Django
+  saem em inglês para o tutor.
+- **Adiado, com o espaço reservado:** rate limit do login → **E7**; cadastro de cliente →
+  fora da E3.5 (cliente, pet e endereço nascem no Admin).

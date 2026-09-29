@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Entrar · Pet Hub{% endblock %}
+
+{% block content %}
+<h1 class="text-xl font-semibold">Entrar</h1>
+
+<form method="post" action="{% url 'entrar' %}" class="mt-4 space-y-4">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+
+    {% if form.errors %}
+    <p class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
+        Usuário ou senha incorretos. Confira e tente de novo.
+    </p>
+    {% endif %}
+
+    <div>
+        <label for="id_username" class="block text-sm font-medium text-slate-700">Usuário</label>
+        <input type="text" name="username" id="id_username" autocomplete="username" autofocus required
+               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
+    </div>
+    <div>
+        <label for="id_password" class="block text-sm font-medium text-slate-700">Senha</label>
+        <input type="password" name="password" id="id_password" autocomplete="current-password" required
+               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
+    </div>
+
+    <button type="submit" class="w-full rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Entrar</button>
+</form>
+{% endblock %}

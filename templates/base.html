@@ -6,8 +6,35 @@
     <title>{% block title %}Pet Hub{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/output.css' %}">
 </head>
-<body>
-    {% block content %}{% endblock %}
+<body class="min-h-screen bg-slate-50 text-slate-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    <header class="border-b border-slate-200 bg-white">
+        <div class="mx-auto flex max-w-md items-center justify-between px-4 py-3">
+            <a href="{% url 'inicio' %}" class="text-lg font-bold text-teal-700">Pet Hub</a>
+            {% if user.is_authenticated %}
+            <form method="post" action="{% url 'sair' %}">
+                {% csrf_token %}
+                <button type="submit" class="text-sm text-slate-600 underline">Sair</button>
+            </form>
+            {% endif %}
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-md px-4 py-6">
+        {% if messages %}
+        <ul class="mb-4 space-y-2" role="status">
+            {% for message in messages %}
+            <li class="rounded-lg px-4 py-3 text-sm
+                {% if message.level_tag == 'success' %}bg-emerald-50 text-emerald-800
+                {% elif message.level_tag == 'error' %}bg-red-50 text-red-800
+                {% elif message.level_tag == 'warning' %}bg-amber-50 text-amber-800
+                {% else %}bg-slate-100 text-slate-800{% endif %}">{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
     <script src="{% static 'js/htmx.min.js' %}"></script>
 </body>
 </html>
