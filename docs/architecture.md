@@ -2757,3 +2757,30 @@ Base, login e filtros de apresentação. Nenhuma função nova na camada de serv
   saem em inglês para o tutor.
 - **Adiado, com o espaço reservado:** rate limit do login → **E7**; cadastro de cliente →
   fora da E3.5 (cliente, pet e endereço nascem no Admin).
+
+### 17.7 Decisões de construção da C2 (tela de busca) — *29/09/2026*
+
+A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada de serviço
+(§17.3). Filtros por GET (`endereco`, `pet`, `servico` repetível), URL compartilhável.
+
+- **Pet e endereço são sempre do tutor logado (§16.1):** id de outro cliente ou que não é
+  número é **404**, nunca "sem filtro". Sem `endereco`, vale o padrão (senão o primeiro).
+- **Serviço fora do catálogo aplicável ao pet é descartado, não 404.** O catálogo é da
+  plataforma (`servicos_aplicaveis`, §5.7), sem nada a isolar; e trocar de pet não pode deixar
+  um serviço bloqueado marcado quebrando a tela. Sem pet, `servico` é ignorado.
+- **Endereço sem região → "Ainda não atendemos esse endereço."** e a busca **não roda**
+  (nem grava `BuscaSemResultado`): a plataforma não sabe, então não promete (§3.8.2).
+- **Próxima vaga sempre com dia da semana e data:** `terça, 13/10, 14h`. O horizonte é de 30
+  dias, e "terça, 14h" sozinho seria lido como "esta terça". Filtro `proxima_vaga`, tabela
+  fixa de dias (sem locale). Sem vaga: **"sem vaga aberta ainda"** — o móvel não sai da lista
+  (§3.5.5.8).
+- **Preço só com pet e serviços**, direto do `preco_centavos` da composição; sem
+  estrelas/avaliação (onda 2).
+- **HTMX:** o formulário troca só `#resultados`; as caixas de serviço acompanham o pet por
+  *out-of-band swap* (`hx-swap-oob`, atributo, sem JS). A mesma URL devolve página ou
+  fragmento, então a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` (o
+  "voltar" do navegador) recebe a página inteira.
+- **Link do card** vai para `/fornecedores/<id>/carrinho/` (placeholder da C3) levando a query
+  efetiva.
+- **Adiado:** o "último pet pré-selecionado" de quem já é cliente (CLAUDE.md) — precisa da
+  última reserva, e reserva paga é E5.

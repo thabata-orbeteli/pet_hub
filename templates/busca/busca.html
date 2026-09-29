@@ -4,5 +4,37 @@
 
 {% block content %}
 <h1 class="text-xl font-semibold">Buscar pet shop</h1>
-<p class="mt-2 text-slate-600">Em construção.</p>
+
+<form method="get" action="{% url 'busca' %}"
+      hx-get="{% url 'busca' %}" hx-trigger="change" hx-target="#resultados" hx-push-url="true"
+      class="mt-4 space-y-4">
+    {% if enderecos %}
+    <div>
+        <label for="id_endereco" class="block text-sm font-medium text-slate-700">Onde</label>
+        <select name="endereco" id="id_endereco" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+            {% for e in enderecos %}
+            <option value="{{ e.pk }}"{% if e.pk == endereco.pk %} selected{% endif %}>{% if e.apelido %}{{ e.apelido }} · {% endif %}{{ e.logradouro }}, {{ e.numero }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
+
+    <div>
+        <label for="id_pet" class="block text-sm font-medium text-slate-700">Para quem? <span class="font-normal text-slate-500">(opcional)</span></label>
+        <select name="pet" id="id_pet" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+            <option value="">Sem pet</option>
+            {% for p in pets %}
+            <option value="{{ p.pk }}"{% if p.pk == pet.pk %} selected{% endif %}>{{ p.nome }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    {% include "busca/_servicos.html" %}
+
+    <noscript><button type="submit" class="w-full rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Buscar</button></noscript>
+</form>
+
+<div id="resultados" class="mt-6">
+    {% include "busca/_resultados.html" %}
+</div>
 {% endblock %}

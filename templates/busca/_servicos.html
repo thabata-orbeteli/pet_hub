@@ -1,0 +1,13 @@
+<fieldset id="servicos"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% if servicos_catalogo %}
+    <legend class="text-sm font-medium text-slate-700">O que o {{ pet.nome }} precisa? <span class="font-normal text-slate-500">(opcional)</span></legend>
+    <div class="mt-2 space-y-2">
+        {% for s in servicos_catalogo %}
+        <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="servico" value="{{ s.pk }}"{% if s.pk in servicos_marcados %} checked{% endif %}>
+            {{ s.nome }}
+        </label>
+        {% endfor %}
+    </div>
+    {% endif %}
+</fieldset>

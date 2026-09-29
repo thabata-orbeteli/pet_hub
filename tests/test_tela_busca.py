@@ -1,0 +1,339 @@
+"""Tela de busca (E3.5 C2, §17.2) — o que só aparece no HTML: preço só com pet E
+serviços, nunca 'a partir de', móvel que não some por falta de vaga (§3.5.5.8),
+pet e endereço de outro tutor como 404 (§16.1)."""
+
+import datetime
+from types import SimpleNamespace
+
+import pytest
+from django.contrib.auth import get_user_model
+
+from agendamentos.models import BuscaSemResultado, ParadaMovel
+from catalogo.models import ItemCatalogo, PrecoServico, Servico
+from catalogo.services import compor_atendimento
+from contas.models import PerfilCliente
+from fornecedores.models import Fornecedor
+from nucleo.templatetags.apresentacao import reais
+from nucleo.tempo import hoje_parede
+from pets.models import Raca
+from pets.services import criar_pet
+from regioes.models import Regiao
+from tests.apoio_agenda import HOJE, endereco_em
+
+URL = "/busca/"
+
+
+def _tutor(username, telefone):
+    user = get_user_model().objects.create_user(username=username)
+    return user, PerfilCliente.objects.create(user=user, telefone=telefone)
+
+
+def _labrador(cliente, nome="Thor"):
+    return criar_pet(
+        cliente=cliente,
+        nome=nome,
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2020, 1, 1),
+    )
+
+
+@pytest.fixture
+def tela(duas_empresas, relogio, client):
+    """Os dois móveis de `duas_empresas` cobrem `regiao`, com vaga de 60 min.
+    Thor (CAO·GRANDE·CURTO) tem célula de banho nos dois, a 90 e a 120 reais —
+    preços diferentes para provar que cada card mostra o SEU."""
+    d = duas_empresas
+    user, cliente = _tutor("tutor_tela", "11977776666")
+    pet = _labrador(cliente)
+    endereco = endereco_em(cliente, d.regiao, padrao=True, apelido="Casa")
+    banho = Servico.objects.get(slug="banho")
+
+    def cadastrar(fornecedor, servico, preco_centavos):
+        item, _ = ItemCatalogo.objects.get_or_create(fornecedor=fornecedor, servico=servico)
+        return PrecoServico.objects.create(
+            item_catalogo=item,
+            especie="CAO",
+            porte="GRANDE",
+            pelagem="CURTO",
+            modo=PrecoServico.Modo.COBRADO,
+            preco_centavos=preco_centavos,
+            duracao_minutos=60,
+        )
+
+    cadastrar(d.fornecedor_a_movel, banho, 9000)
+    cadastrar(d.fornecedor_b_movel, banho, 12000)
+    client.force_login(user)
+    return SimpleNamespace(
+        **vars(d), client=client, user=user, cliente=cliente, pet=pet, endereco=endereco, banho=banho,
+        cadastrar=cadastrar,
+    )
+
+
+def _parada(fornecedor, regiao, dia, hora, vagas=1):
+    return ParadaMovel.objects.create(
+        fornecedor=fornecedor, regiao=regiao, data=dia, horario_inicio=datetime.time(hora), vagas=vagas
+    )
+
+
+def _html(resposta):
+    return resposta.content.decode()
+
+
+def _card(html, nome):
+    """O trecho do card de UM fornecedor — a lista marca cada um com `data-fornecedor`."""
+    inicio = html.index(f'data-fornecedor="{nome}"')
+    fim = html.find('data-fornecedor="', inicio + 1)
+    return html[inicio:] if fim == -1 else html[inicio:fim]
+
+
+# ─── Preço: só com pet E serviços ───
+
+
+@pytest.mark.django_db
+def test_sem_pet_nao_ha_preco_nem_a_partir_de(tela):
+    resposta = tela.client.get(URL)
+
+    assert resposta.status_code == 200
+    html = _html(resposta)
+    assert "A Móvel" in html and "B Móvel" in html
+    assert "R$" not in html
+    assert "a partir de" not in html.lower()
+
+
+@pytest.mark.django_db
+def test_com_pet_sem_servicos_nao_ha_preco(tela):
+    html = _html(tela.client.get(URL, {"pet": tela.pet.pk}))
+
+    assert "A Móvel" in html
+    assert "R$" not in html
+    assert "a partir de" not in html.lower()
+
+
+@pytest.mark.django_db
+def test_com_pet_e_servicos_o_preco_e_o_da_composicao_de_cada_fornecedor(tela):
+    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [tela.banho.pk]}))
+
+    for fornecedor in (tela.fornecedor_a_movel, tela.fornecedor_b_movel):
+        esperado = compor_atendimento(fornecedor, tela.pet, [tela.banho], hoje_parede()).preco_centavos
+        assert reais(esperado) in _card(html, fornecedor.nome)
+    assert reais(9000) not in _card(html, "B Móvel")
+    assert "a partir de" not in html.lower()
+
+
+@pytest.mark.django_db
+def test_servico_bloqueado_para_o_pet_e_descartado_sem_quebrar_a_tela(tela):
+    """§5.7 — tosa na máquina é bloqueada em cão de pelo curto. Um id colado na
+    URL (ou sobrado de outro pet) não vira 500 nem preço: a busca roda sem ele."""
+    bloqueado = Servico.objects.get(slug="tosa-maquina")
+
+    resposta = tela.client.get(URL, {"pet": tela.pet.pk, "servico": [bloqueado.pk]})
+
+    html = _html(resposta)
+    assert resposta.status_code == 200
+    # Repassado à busca, ninguém compõe tosa na máquina para cão de pelo curto e a lista
+    # esvaziaria — os dois continuarem aqui prova que o id foi descartado antes.
+    assert "A Móvel" in html and "B Móvel" in html
+    assert "R$" not in html
+
+
+@pytest.mark.django_db
+def test_servicos_da_url_sao_ignorados_sem_pet(tela):
+    resposta = tela.client.get(URL, {"servico": [tela.banho.pk]})
+
+    html = _html(resposta)
+    assert resposta.status_code == 200
+    assert "A Móvel" in html
+    assert "R$" not in html
+
+
+# ─── Móvel: nunca some por falta de vaga ───
+
+
+@pytest.mark.django_db
+def test_movel_sem_vaga_aparece_com_o_selo_e_sem_vaga_aberta_ainda(tela):
+    assert not ParadaMovel.objects.exists()
+
+    card = _card(_html(tela.client.get(URL)), "A Móvel")
+
+    assert "vai até você" in card
+    assert "sem vaga aberta ainda" in card
+
+
+@pytest.mark.django_db
+def test_movel_com_vaga_mostra_a_proxima_com_dia_e_data(tela):
+    dia = HOJE + datetime.timedelta(days=1)  # quinta, 17/09/2026
+    _parada(tela.fornecedor_a_movel, tela.regiao, dia, 11)
+
+    html = _html(tela.client.get(URL))
+
+    assert "próxima vaga: quinta, 17/09, 11h" in _card(html, "A Móvel")
+    assert "sem vaga aberta ainda" in _card(html, "B Móvel")
+
+
+@pytest.mark.django_db
+def test_resultado_sem_estrelas_nem_avaliacao(tela):
+    html = _html(tela.client.get(URL))
+
+    assert "★" not in html
+    assert "avalia" not in html.lower()
+
+
+# ─── Isolamento (§16.1) ───
+
+
+@pytest.mark.django_db
+def test_pet_de_outro_tutor_e_404(tela):
+    _, outro = _tutor("outro_tutor", "11966665555")
+    pet_alheio = _labrador(outro, nome="Rex")
+
+    assert tela.client.get(URL, {"pet": pet_alheio.pk}).status_code == 404
+
+
+@pytest.mark.django_db
+def test_endereco_de_outro_tutor_e_404(tela):
+    _, outro = _tutor("outro_tutor", "11966665555")
+    endereco_alheio = endereco_em(outro, tela.regiao)
+
+    assert tela.client.get(URL, {"endereco": endereco_alheio.pk}).status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("parametro", ["pet", "endereco"])
+def test_id_que_nao_e_numero_e_404(tela, parametro):
+    assert tela.client.get(URL, {parametro: "abc"}).status_code == 404
+
+
+# ─── Endereço ───
+
+
+@pytest.mark.django_db
+def test_endereco_sem_regiao_avisa_e_nao_chama_a_busca(tela, monkeypatch):
+    def nao_deveria_ser_chamada(*args, **kwargs):
+        raise AssertionError("buscar_fornecedores não pode rodar sem região")
+
+    monkeypatch.setattr("agendamentos.views.buscar_fornecedores", nao_deveria_ser_chamada)
+    sem_regiao = endereco_em(tela.cliente, None, apelido="Sítio")
+
+    resposta = tela.client.get(URL, {"endereco": sem_regiao.pk})
+
+    assert resposta.status_code == 200
+    assert "Ainda não atendemos esse endereço." in _html(resposta)
+    assert not BuscaSemResultado.objects.exists()
+
+
+@pytest.mark.django_db
+def test_endereco_padrao_vem_selecionado_e_o_parametro_escolhe_o_outro(tela):
+    trabalho = endereco_em(tela.cliente, tela.regiao, apelido="Trabalho")
+
+    padrao = _html(tela.client.get(URL))
+    escolhido = _html(tela.client.get(URL, {"endereco": trabalho.pk}))
+
+    assert f'<option value="{tela.endereco.pk}" selected' in padrao
+    assert f'<option value="{trabalho.pk}" selected' in escolhido
+    assert f'<option value="{tela.endereco.pk}" selected' not in escolhido
+
+
+@pytest.mark.django_db
+def test_tutor_sem_endereco_recebe_orientacao(tela):
+    tela.cliente.enderecos.all().delete()
+
+    resposta = tela.client.get(URL)
+
+    assert resposta.status_code == 200
+    assert "ainda não tem endereço" in _html(resposta)
+
+
+# ─── Lista vazia ───
+
+
+@pytest.mark.django_db
+def test_lista_vazia_diz_claramente_e_a_busca_grava(tela):
+    cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    endereco = endereco_em(tela.cliente, cidade_vazia, apelido="Praia")
+
+    html = _html(tela.client.get(URL, {"endereco": endereco.pk}))
+
+    assert "Nenhum pet shop atende esse endereço" in html
+    assert BuscaSemResultado.objects.filter(regiao=cidade_vazia).count() == 1
+
+
+# ─── HTMX: só o fragmento ───
+
+
+@pytest.mark.django_db
+def test_requisicao_htmx_devolve_so_o_fragmento_da_lista(tela):
+    resposta = tela.client.get(URL, {"pet": tela.pet.pk}, HTTP_HX_REQUEST="true")
+
+    html = _html(resposta)
+    assert "<html" not in html
+    assert "A Móvel" in html
+    assert 'hx-swap-oob="true"' in html  # as caixas de serviço acompanham o pet
+    assert 'name="servico"' in html
+    assert "HX-Request" in resposta["Vary"]
+
+
+@pytest.mark.django_db
+def test_requisicao_htmx_sem_pet_esvazia_as_caixas_de_servico(tela):
+    html = _html(tela.client.get(URL, HTTP_HX_REQUEST="true"))
+
+    assert 'hx-swap-oob="true"' in html
+    assert 'name="servico"' not in html
+
+
+@pytest.mark.django_db
+def test_navegador_sem_htmx_recebe_a_pagina_inteira(tela):
+    resposta = tela.client.get(URL)
+
+    assert "<html" in _html(resposta)
+    assert 'hx-swap-oob' not in _html(resposta)
+    assert "HX-Request" in resposta["Vary"]
+
+
+@pytest.mark.django_db
+def test_restauracao_de_historico_do_htmx_recebe_a_pagina_inteira(tela):
+    """Voltar no navegador re-pede a URL com `HX-Request` E
+    `HX-History-Restore-Request` — o fragmento sozinho quebraria a página."""
+    resposta = tela.client.get(
+        URL, HTTP_HX_REQUEST="true", HTTP_HX_HISTORY_RESTORE_REQUEST="true"
+    )
+
+    assert "<html" in _html(resposta)
+
+
+# ─── Link para o carrinho (placeholder) ───
+
+
+@pytest.mark.django_db
+def test_card_leva_ao_carrinho_do_fornecedor_com_a_query_atual(tela):
+    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [tela.banho.pk]}))
+
+    link = f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/?"
+    assert link in _card(html, "A Móvel")
+    assert f"pet={tela.pet.pk}" in _card(html, "A Móvel")
+
+
+@pytest.mark.django_db
+def test_carrinho_placeholder_abre_para_o_cliente(tela):
+    resposta = tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/")
+
+    assert resposta.status_code == 200
+    assert "A Móvel" in _html(resposta)
+
+
+@pytest.mark.django_db
+def test_carrinho_de_fornecedor_inativo_e_404(tela):
+    Fornecedor.objects.filter(pk=tela.fornecedor_a_movel.pk).update(ativo=False)
+
+    assert tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_carrinho_exige_cliente(tela, client):
+    from contas.models import Membro
+
+    Membro.objects.create(user=tela.user, empresa=tela.empresa_a, papel=Membro.Papel.DONO)
+    tela.cliente.delete()
+
+    assert client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/").status_code == 403

@@ -13,9 +13,13 @@ from django import template
 
 from catalogo.models import PrecoServico
 from nucleo.parametros import parametro
-from nucleo.tempo import fuso_parede
+from nucleo.tempo import fuso_parede, hora_parede
 
 register = template.Library()
+
+# `weekday()` começa na segunda. Tabela fixa, sem locale: o texto da tela não
+# pode depender de qual `LANGUAGE_CODE` está ligado.
+_DIAS_DA_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 
 
 def _hora(instante):
@@ -61,3 +65,16 @@ def faixa_horario(inicio):
     local = inicio.astimezone(fuso_parede())
     fim = local + datetime.timedelta(minutes=parametro("FAIXA_HORARIO_MINUTOS"))
     return f"{_hora(local)}–{_hora(fim)}"
+
+
+@register.filter
+def proxima_vaga(inicio):
+    """`terça, 13/10, 14h` — o instante da próxima vaga do móvel, em hora de
+    PAREDE (§3.5.5.8, §4.18). Sempre com a data: o horizonte é de 30 dias, e
+    "terça, 14h" sozinho seria lido como "esta terça".
+
+    Datetime naive é recusado, pelo mesmo motivo de `faixa_horario`."""
+    if inicio.tzinfo is None:
+        raise ValueError("proxima_vaga exige datetime com fuso (aware).")
+    local = inicio.astimezone(fuso_parede())
+    return f"{_DIAS_DA_SEMANA[local.weekday()]}, {local:%d/%m}, {hora_parede(inicio)}"

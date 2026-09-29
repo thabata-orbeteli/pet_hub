@@ -10,7 +10,7 @@ from django.template import Context, Template
 from catalogo.models import PrecoServico
 from catalogo.services import LinhaComposta
 from nucleo.parametros import REGISTRO, Parametro, parametro
-from nucleo.templatetags.apresentacao import faixa_horario, preco_item, reais
+from nucleo.templatetags.apresentacao import faixa_horario, preco_item, proxima_vaga, reais
 
 UTC = datetime.UTC
 
@@ -124,6 +124,30 @@ def test_faixa_horario_le_a_largura_do_parametro(monkeypatch):
 
 def test_faixa_horario_minutos_e_10_no_registro():
     assert parametro("FAIXA_HORARIO_MINUTOS") == 10
+
+
+# ─── proxima_vaga ───
+
+
+@pytest.mark.parametrize(
+    "instante, texto",
+    [
+        (datetime.datetime(2026, 10, 13, 17, 0, tzinfo=UTC), "terça, 13/10, 14h"),
+        (datetime.datetime(2026, 10, 13, 17, 30, tzinfo=UTC), "terça, 13/10, 14h30"),
+        # 01h UTC de quarta ainda é terça à noite em São Paulo — o dia vem do fuso de parede.
+        (datetime.datetime(2026, 10, 14, 1, 0, tzinfo=UTC), "terça, 13/10, 22h"),
+        (datetime.datetime(2026, 10, 18, 12, 0, tzinfo=UTC), "domingo, 18/10, 9h"),
+        (datetime.datetime(2026, 10, 17, 15, 0, tzinfo=UTC), "sábado, 17/10, 12h"),
+    ],
+)
+def test_proxima_vaga_traz_dia_da_semana_e_data_em_hora_de_parede(instante, texto):
+    """O horizonte é de 30 dias: 'terça, 14h' sozinho seria lido como 'esta terça'."""
+    assert proxima_vaga(instante) == texto
+
+
+def test_proxima_vaga_recusa_datetime_naive():
+    with pytest.raises(ValueError):
+        proxima_vaga(datetime.datetime(2026, 10, 13, 14, 0))
 
 
 # ─── registro no Django ───

@@ -28,6 +28,7 @@ urlpatterns = [
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
     path('busca/', agendamentos_views.busca, name='busca'),
+    path('fornecedores/<int:pk>/carrinho/', agendamentos_views.carrinho, name='carrinho'),
     path('health/', nucleo_views.health, name='health'),
     path('admin/', admin.site.urls),
 ]
