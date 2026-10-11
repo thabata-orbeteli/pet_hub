@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Confirmar · {{ fornecedor.nome }} · Pet Hub{% endblock %}
+
+{% block content %}
+<h1 class="text-xl font-semibold">{{ fornecedor.nome }}</h1>
+
+<dl class="mt-4 space-y-2 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+    <div class="flex justify-between gap-4"><dt class="text-slate-600">Quando</dt><dd class="font-medium">{{ selecao.horario.inicio|faixa_horario }}</dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-slate-600">Dia</dt><dd class="font-medium">{{ selecao.horario.parada.data|dia }}</dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-slate-600">Para</dt><dd class="font-medium">{% for p in selecao.pets %}{{ p.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-slate-600">Onde</dt><dd class="font-medium">{{ endereco.logradouro }}, {{ endereco.numero }}</dd></div>
+</dl>
+
+<p class="mt-4 text-slate-600">Confirmação e pagamento em construção.</p>
+
+<a href="{% url 'escolher_horario' fornecedor.pk %}" class="mt-4 inline-block text-sm text-teal-700 underline">Voltar aos horários</a>
+{% endblock %}

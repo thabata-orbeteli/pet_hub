@@ -64,10 +64,15 @@ def _ids(valores):
     return [valor for valor in valores if isinstance(valor, int) and not isinstance(valor, bool)]
 
 
+def _estado(sessao, fornecedor):
+    """O dict do carrinho como está na sessão — `{}` se nem tem o formato."""
+    bruto = sessao.get(_chave(fornecedor))
+    return bruto if isinstance(bruto, dict) else {}
+
+
 def _entradas(sessao, fornecedor):
     """As entradas como estão na sessão, descartando o que nem tem o formato."""
-    bruto = sessao.get(_chave(fornecedor))
-    pets = bruto.get("pets") if isinstance(bruto, dict) else None
+    pets = _estado(sessao, fornecedor).get("pets")
     if not isinstance(pets, list):
         return []
     return [
@@ -81,8 +86,14 @@ def _entradas(sessao, fornecedor):
     ]
 
 
-def _gravar(sessao, fornecedor, entradas):
-    sessao[_chave(fornecedor)] = {"pets": entradas}
+def _gravar(sessao, fornecedor, entradas, *, derruba_escolha=False):
+    """Troca os pets e PRESERVA o resto do estado (endereço, escolha de horário).
+    `derruba_escolha`: o conjunto de pets mudou — "os dois" escolhido antes de
+    entrar um terceiro viraria metade da reserva em silêncio (§10.5)."""
+    estado = {**_estado(sessao, fornecedor), "pets": entradas}
+    if derruba_escolha:
+        estado.pop("escolha", None)
+    sessao[_chave(fornecedor)] = estado
 
 
 def servicos_validos(fornecedor, pet, ids):
@@ -96,12 +107,13 @@ def adicionar_pet(sessao, fornecedor, pet, servicos=None):
     `servicos` (ids já validados) substitui os marcados; `None` mantém."""
     entradas = _entradas(sessao, fornecedor)
     entrada = next((e for e in entradas if e["pet"] == pet.pk), None)
-    if entrada is None:
+    novo = entrada is None
+    if novo:
         entrada = {"pet": pet.pk, "servicos": [], "observacao": ultima_observacao(pet)}
         entradas.append(entrada)
     if servicos is not None:
         entrada["servicos"] = servicos
-    _gravar(sessao, fornecedor, entradas)
+    _gravar(sessao, fornecedor, entradas, derruba_escolha=novo)
 
 
 def atualizar_pet(sessao, fornecedor, pet, servicos, observacao=None):
@@ -119,7 +131,75 @@ def atualizar_pet(sessao, fornecedor, pet, servicos, observacao=None):
 
 
 def remover_pet(sessao, fornecedor, pet):
-    _gravar(sessao, fornecedor, [e for e in _entradas(sessao, fornecedor) if e["pet"] != pet.pk])
+    _gravar(
+        sessao,
+        fornecedor,
+        [e for e in _entradas(sessao, fornecedor) if e["pet"] != pet.pk],
+        derruba_escolha=True,
+    )
+
+
+# ─── Endereço e escolha de horário (E3.5 C4) ───
+#
+# Mesma chave de sessão do carrinho: o endereço e o horário escolhido pertencem a
+# ESTE fornecedor, e `remover`/`adicionar` pet derrubam a escolha (ver `_gravar`).
+# Como o resto, é ids: toda leitura re-filtra contra o tutor (§16.1) e contra a grade.
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Escolha:
+    """O que a sessão guarda de um horário escolhido. Só o formato foi conferido —
+    se a parada ainda tem vaga é `horario.escolha_vigente`, a cada leitura."""
+
+    parada_id: int
+    pet_ids: tuple[int, ...]
+    endereco_id: int
+
+
+def guardar_endereco(sessao, fornecedor, endereco):
+    """Guarda o endereço onde a van atende. A escolha de horário que foi feita
+    para OUTRO endereço cai: a parada pode nem ser da região do novo."""
+    estado = dict(_estado(sessao, fornecedor))
+    escolha = estado.get("escolha")
+    if not isinstance(escolha, dict) or escolha.get("endereco") != endereco.pk:
+        estado.pop("escolha", None)
+    estado["endereco"] = endereco.pk
+    sessao[_chave(fornecedor)] = estado
+
+
+def endereco_guardado(sessao, fornecedor, perfil):
+    """O endereço do tutor que vale agora: o guardado, se ainda é DELE (§16.1);
+    senão o primeiro na ordem da busca (padrão, depois o mais antigo). `None` se
+    o tutor não tem nenhum."""
+    enderecos = perfil.enderecos.select_related("regiao")
+    if guardado := _ids([_estado(sessao, fornecedor).get("endereco")]):
+        encontrado = enderecos.filter(pk=guardado[0]).first()
+        if encontrado is not None:
+            return encontrado
+    return enderecos.order_by("-padrao", "criado_em", "id").first()
+
+
+def guardar_escolha(sessao, fornecedor, parada, pets, endereco):
+    estado = dict(_estado(sessao, fornecedor))
+    estado["escolha"] = {"parada": parada.pk, "pets": [pet.pk for pet in pets], "endereco": endereco.pk}
+    sessao[_chave(fornecedor)] = estado
+
+
+def escolha_guardada(sessao, fornecedor):
+    """A `Escolha` da sessão, ou `None` se não há ou não tem o formato."""
+    bruto = _estado(sessao, fornecedor).get("escolha")
+    if not isinstance(bruto, dict) or not isinstance(bruto.get("pets"), list):
+        return None
+    parada, endereco, pets = _ids([bruto.get("parada")]), _ids([bruto.get("endereco")]), _ids(bruto["pets"])
+    if not parada or not endereco or not pets or len(pets) != len(bruto["pets"]):
+        return None
+    return Escolha(parada_id=parada[0], pet_ids=tuple(pets), endereco_id=endereco[0])
+
+
+def descartar_escolha(sessao, fornecedor):
+    estado = dict(_estado(sessao, fornecedor))
+    if estado.pop("escolha", None) is not None:
+        sessao[_chave(fornecedor)] = estado
 
 
 def montar(sessao, fornecedor, perfil):

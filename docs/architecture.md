@@ -2828,8 +2828,8 @@ camada de serviço (§17.3), nenhum model, nenhuma migration.
 - **Busca → carrinho por redirect.** O link do card (`?pet=…&servico=…`) põe o pet no carrinho com
   os serviços do filtro e **redireciona para a URL limpa** — senão recarregar reaplicaria o filtro
   por cima do que o tutor mudou. Link sem serviço **não apaga** o que já estava marcado. O
-  `endereco` da busca não entra no carrinho: quem escolhe onde é a C4 (no móvel, o endereço é
-  conferido contra a região da parada).
+  `endereco` da busca **não** entrava no carrinho na C3; desde a C4 ele fica guardado na sessão
+  (§17.10) — quem escolhe onde continua sendo a tela de horário, que o confere contra a cidade.
 - **Pet alheio é 404 em toda porta** (adicionar, atualizar, remover, `?pet=`); pet do tutor que não
   está no carrinho também é 404 no POST do bloco.
 - **O botão "Escolher horário" e o total só existem com TODOS os pets compondo** (≥ 1 serviço, sem
@@ -2850,5 +2850,47 @@ camada de serviço (§17.3), nenhum model, nenhuma migration.
   "atendimento de 02/08" de uma reserva que nunca aconteceu seria texto falso. Antes de mostrar
   data é preciso fechar **de qual status** ela vem; mudar a assinatura do serviço é decisão de
   outra etapa (§17.3). A caixa já vem preenchida, que é o que importa ao tutor.
-- **Fora do recorte:** a escolha de horário é a C4 — `/fornecedores/<id>/horario/` existe como
-  placeholder e só abre com o carrinho pronto.
+- **Fora do recorte:** a escolha de horário é a C4 (§17.10) — `/fornecedores/<id>/horario/` só
+  abre com o carrinho pronto.
+
+### 17.10 Decisões de construção da C4 (escolha de horário) — *11/10/2026*
+
+`/fornecedores/<id>/horario/` troca o placeholder: as vagas do móvel por dia, em faixa, com o
+multi-pet tudo-ou-nada (§10.5). Só **lê** `vagas_livres_movel`, `janela_de_antecedencia` e
+`cabe_na_vaga`, como estão — nenhuma função nova na camada de serviço (§17.3), nenhum model,
+nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada HTTP como o
+`carrinho.py`.
+
+- **A grade é a do checkout.** Horário só aparece dentro de `janela_de_antecedencia()` (bordas
+  inclusivas: 9h30 com o relógio em 9h) e com vaga **e** van livres; parada lotada não vira botão
+  e dia sem horário não vira título. Dia como `quinta, 17/09` (filtro `dia`, que recusa
+  `datetime`), horário sempre na faixa (`faixa_horario`). **Sem van, sem profissional.**
+- **Multi-pet em paralelo, na mesma parada.** `disponiveis >= N` → um botão "para os N";
+  `0 < disponiveis < N` → *"Cabe 1 dos 2 pets"* e um **`[Só Thor]`** por pet. Nunca agenda
+  metade em silêncio. Botão **sem artigo** ("Só Thor", "Só Mel"): o `Pet` não tem sexo, e o artigo
+  seria chute. ✅ *Decidido com a Thábata:* com 3 pets e 2 lugares **também** só `[Só X]` — quem
+  quer levar 2 de 3 tira um do carrinho e volta. Combinação na tela seria a busca do melhor
+  arranjo (§8.9, step 2) entrando pela porta dos fundos. O arranjo sequencial entre paradas
+  também é §8.9.
+- **Endereço guardado na sessão junto do carrinho**, vindo do `?endereco=` do link da busca, e
+  trocável por um seletor (GET, sem JS). Sempre do tutor (§16.1): alheio ou não numérico é 404, e a
+  leitura da sessão **re-filtra** — id adulterado cai no padrão do tutor. Sem região, fora da
+  cidade que o fornecedor declara (`AtendimentoRegiao`), ou com serviço que **não cabe na vaga**
+  (regra B): mensagem, sem horários.
+- **A escolha** (parada, pets, endereço) vive na sessão e é **reconferida contra a grade a cada
+  leitura** (`escolha_vigente`) — a parada pode ter lotado entre uma tela e outra (§10.6). Cai
+  quando o **conjunto de pets muda** (entrar ou sair pet) e quando o **endereço muda**; mudar só
+  serviço ou observação não derruba. POST de parada de outro fornecedor, pet alheio ou fora do
+  carrinho é 404 e **nada é guardado**; parada que não cabe mais os pets vira *"Esse horário não
+  está mais disponível — escolha outro."*. POST → redirect (recarregar não reenvia).
+- **"Revisar e confirmar"** leva a `/fornecedores/<id>/confirmar/`, **placeholder da C5**: só abre
+  com carrinho pronto e escolha vigente.
+- **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — fixo, distância e taxi
+  dog são onda 2.
+- **A constraint do banco manda na grade de teste:** `parada_movel_na_grade` só aceita horário em
+  múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
+- **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
+  `HorarioOcupado`, que viram a mensagem da grade. O que acontece com o pet que ficou de fora num
+  `[Só Thor]` (continua no carrinho para outra reserva?) é decisão dela. E `IDOSO` é derivado na
+  **data da parada** (R4): pode recusar no checkout o que o carrinho (que compõe em `hoje_parede()`)
+  aceitou.

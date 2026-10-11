@@ -68,6 +68,17 @@ def faixa_horario(inicio):
 
 
 @register.filter
+def dia(data):
+    """`quinta, 17/09` — o dia local da grade de horários, sempre com a data
+    (o horizonte é de 30 dias). Recebe `date`: um `datetime` é recusado, porque
+    o instante UTC de uma noite em São Paulo cai no dia seguinte e `.weekday()`
+    responderia o dia errado em silêncio."""
+    if isinstance(data, datetime.datetime):
+        raise ValueError("dia exige date; converta o instante para o dia local antes.")
+    return f"{_DIAS_DA_SEMANA[data.weekday()]}, {data:%d/%m}"
+
+
+@register.filter
 def proxima_vaga(inicio):
     """`terça, 13/10, 14h` — o instante da próxima vaga do móvel, em hora de
     PAREDE (§3.5.5.8, §4.18). Sempre com a data: o horizonte é de 30 dias, e
@@ -77,4 +88,4 @@ def proxima_vaga(inicio):
     if inicio.tzinfo is None:
         raise ValueError("proxima_vaga exige datetime com fuso (aware).")
     local = inicio.astimezone(fuso_parede())
-    return f"{_DIAS_DA_SEMANA[local.weekday()]}, {local:%d/%m}, {hora_parede(inicio)}"
+    return f"{dia(local.date())}, {hora_parede(inicio)}"

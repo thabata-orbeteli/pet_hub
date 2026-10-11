@@ -10,7 +10,7 @@ from django.template import Context, Template
 from catalogo.models import PrecoServico
 from catalogo.services import LinhaComposta
 from nucleo.parametros import REGISTRO, Parametro, parametro
-from nucleo.templatetags.apresentacao import faixa_horario, preco_item, proxima_vaga, reais
+from nucleo.templatetags.apresentacao import dia, faixa_horario, preco_item, proxima_vaga, reais
 
 UTC = datetime.UTC
 
@@ -148,6 +148,25 @@ def test_proxima_vaga_traz_dia_da_semana_e_data_em_hora_de_parede(instante, text
 def test_proxima_vaga_recusa_datetime_naive():
     with pytest.raises(ValueError):
         proxima_vaga(datetime.datetime(2026, 10, 13, 14, 0))
+
+
+@pytest.mark.parametrize(
+    "data, texto",
+    [
+        (datetime.date(2026, 9, 17), "quinta, 17/09"),
+        (datetime.date(2026, 9, 21), "segunda, 21/09"),
+        (datetime.date(2026, 10, 18), "domingo, 18/10"),
+    ],
+)
+def test_dia_traz_dia_da_semana_e_data(data, texto):
+    assert dia(data) == texto
+
+
+def test_dia_recusa_datetime_porque_o_fuso_decide_o_dia():
+    """Um instante UTC às 01h de quarta é terça à noite em São Paulo: quem passa
+    datetime está pedindo o dia errado em silêncio."""
+    with pytest.raises(ValueError):
+        dia(datetime.datetime(2026, 10, 14, 1, 0, tzinfo=UTC))
 
 
 # ─── registro no Django ───
