@@ -2813,3 +2813,42 @@ passa por `full_clean()`.
 - **A lotada é sempre "amanhã 9h"**, não uma parada fixa: a cada dia novo o comando lota a nova.
   As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem worker de expiração
   (E5) não sai sozinha; é dado de demonstração, não de produção.
+
+### 17.9 Decisões de construção da C3 (carrinho) — *11/10/2026*
+
+`/fornecedores/<id>/carrinho/` troca o placeholder da C2: um bloco por pet, preço de
+`compor_atendimento`, caixa de observação (`catalogo-servicos.md` §6.2). Nenhuma função nova na
+camada de serviço (§17.3), nenhum model, nenhuma migration.
+
+- **Estado na sessão do Django, chave por fornecedor** (`carrinho:<id>`), em
+  `agendamentos/carrinho.py` — camada HTTP, como `contas/acesso.py`. Guarda **ids** (pet, serviços)
+  e a observação. **Toda leitura re-filtra:** pet que não é do tutor some (§16.1, mesmo com sessão
+  adulterada) e serviço que o fornecedor deixou de oferecer também. Rascunho do tutor, não dado:
+  a reserva só nasce no checkout.
+- **Busca → carrinho por redirect.** O link do card (`?pet=…&servico=…`) põe o pet no carrinho com
+  os serviços do filtro e **redireciona para a URL limpa** — senão recarregar reaplicaria o filtro
+  por cima do que o tutor mudou. Link sem serviço **não apaga** o que já estava marcado. O
+  `endereco` da busca não entra no carrinho: quem escolhe onde é a C4 (no móvel, o endereço é
+  conferido contra a região da parada).
+- **Pet alheio é 404 em toda porta** (adicionar, atualizar, remover, `?pet=`); pet do tutor que não
+  está no carrinho também é 404 no POST do bloco.
+- **O botão "Escolher horário" e o total só existem com TODOS os pets compondo** (≥ 1 serviço, sem
+  recusa): reserva com mais de um pet é tudo ou nada, e a expectativa nasce certa. Pet sem
+  serviço mostra o que falta; recusa da composição (`ReservaInvalida`, ex.: condição não atendida)
+  é a mensagem do bloco, nunca 500. A composição usa `hoje_parede()` como data — a reserva reconfere
+  na data real do atendimento (R4), como na busca.
+- **HTMX:** o formulário do bloco é o estado inteiro do pet (serviços + observação). A resposta
+  traz só o preview, com o rodapé (total + botão) por *out-of-band swap*; **a caixa de texto fica
+  fora do alvo do swap**, para o que o tutor digita não se perder. Sem JavaScript, o mesmo
+  formulário faz POST e volta ao carrinho (`<noscript>`).
+- **Observação:** pré-preenchida por `ultima_observacao(pet)` **uma vez, na entrada do pet** —
+  depois vale o que o tutor deixou, inclusive vazio. `maxlength` = `OBSERVACAO_MAX_CARACTERES`; no
+  servidor a quebra de linha vira `\n` antes de contar (o navegador conta 1 e envia `\r\n`, 2),
+  e texto acima do limite **não é gravado** e avisa no bloco.
+- **Adiado, com o espaço reservado:** a linha *"↩ repetido do atendimento de DD/MM"* (§6.2).
+  `ultima_observacao` devolve só o texto e vale **qualquer status, inclusive `EXPIRADO`** —
+  "atendimento de 02/08" de uma reserva que nunca aconteceu seria texto falso. Antes de mostrar
+  data é preciso fechar **de qual status** ela vem; mudar a assinatura do serviço é decisão de
+  outra etapa (§17.3). A caixa já vem preenchida, que é o que importa ao tutor.
+- **Fora do recorte:** a escolha de horário é a C4 — `/fornecedores/<id>/horario/` existe como
+  placeholder e só abre com o carrinho pronto.

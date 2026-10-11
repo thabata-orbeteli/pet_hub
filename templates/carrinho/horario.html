@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block title %}Horário · {{ fornecedor.nome }} · Pet Hub{% endblock %}
+
+{% block content %}
+<h1 class="text-xl font-semibold">{{ fornecedor.nome }}</h1>
+<p class="mt-2 text-slate-600">Escolha do horário em construção.</p>
+<a href="{% url 'carrinho' fornecedor.pk %}" class="mt-4 inline-block text-sm text-teal-700 underline">Voltar ao carrinho</a>
+{% endblock %}

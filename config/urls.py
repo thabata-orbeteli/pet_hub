@@ -29,6 +29,14 @@ urlpatterns = [
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
     path('busca/', agendamentos_views.busca, name='busca'),
     path('fornecedores/<int:pk>/carrinho/', agendamentos_views.carrinho, name='carrinho'),
+    path('fornecedores/<int:pk>/carrinho/pets/', agendamentos_views.carrinho_adicionar_pet, name='carrinho_adicionar_pet'),
+    path('fornecedores/<int:pk>/carrinho/pets/<int:pet_pk>/', agendamentos_views.carrinho_pet, name='carrinho_pet'),
+    path(
+        'fornecedores/<int:pk>/carrinho/pets/<int:pet_pk>/remover/',
+        agendamentos_views.carrinho_remover_pet,
+        name='carrinho_remover_pet',
+    ),
+    path('fornecedores/<int:pk>/horario/', agendamentos_views.escolher_horario, name='escolher_horario'),
     path('health/', nucleo_views.health, name='health'),
     path('admin/', admin.site.urls),
 ]

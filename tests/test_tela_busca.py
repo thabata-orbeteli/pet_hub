@@ -302,7 +302,7 @@ def test_restauracao_de_historico_do_htmx_recebe_a_pagina_inteira(tela):
     assert "<html" in _html(resposta)
 
 
-# ─── Link para o carrinho (placeholder) ───
+# ─── Link para o carrinho (a tela é de `test_tela_carrinho.py`) ───
 
 
 @pytest.mark.django_db
@@ -315,7 +315,7 @@ def test_card_leva_ao_carrinho_do_fornecedor_com_a_query_atual(tela):
 
 
 @pytest.mark.django_db
-def test_carrinho_placeholder_abre_para_o_cliente(tela):
+def test_carrinho_abre_para_o_cliente(tela):
     resposta = tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/")
 
     assert resposta.status_code == 200
