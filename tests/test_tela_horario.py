@@ -19,7 +19,7 @@ from fornecedores.models import Fornecedor, Van
 from nucleo.parametros import parametro
 from nucleo.templatetags.apresentacao import faixa_horario
 from nucleo.tempo import hoje_parede
-from pets.models import Raca
+from pets.models import Pet, Raca, Sexo
 from pets.services import criar_pet
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE, criar_agendamento, endereco_em
@@ -280,6 +280,29 @@ def test_tres_pets_e_dois_lugares_so_oferece_um_pet_de_cada_vez(horario, abertas
     assert "Cabem 2 dos 3 pets" in _texto(li)
     assert all(f"Só {nome}" in li for nome in ("Thor", "Mel", "Bolinha"))
     assert not re.search(r"\bos 3\b", li)  # "dos 3 pets" não conta: é a frase, não o botão
+
+
+@pytest.mark.django_db
+def test_botao_so_um_pet_usa_o_artigo_do_sexo_e_nao_inventa_quando_nao_ha(horario, abertas):
+    """E3.x7 — macho "o", fêmea "a", não informado SEM artigo (§4.9): nunca um palpite."""
+    bolinha = criar_pet(
+        cliente=horario.cliente,
+        nome="Bolinha",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Shih Tzu", especie="CAO"),
+        peso_kg="7.00",
+        data_nascimento=datetime.date(2021, 1, 1),
+    )
+    Pet.objects.filter(pk=horario.pet.pk).update(sexo=Sexo.MACHO)
+    Pet.objects.filter(pk=horario.mel.pk).update(sexo=Sexo.FEMEA)
+    _pronto(horario, horario.pet, horario.mel, bolinha)
+
+    li = _li(_pagina(horario), abertas.dupla)  # 3 pets, 2 lugares: só um pet por vez
+
+    assert ">Só o Thor<" in li
+    assert ">Só a Mel<" in li
+    assert ">Só Bolinha<" in li  # sem sexo: sem artigo e sem espaço duplo
+    assert "Só  " not in li
 
 
 # ─── A janela de antecedência é a do checkout ───

@@ -48,7 +48,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="parada" value="{{ h.parada.pk }}">
                     <input type="hidden" name="pet" value="{{ bloco.pet.pk }}">
-                    <button type="submit" class="rounded-full border border-teal-700 px-3 py-1 text-sm font-medium text-teal-700">Só {{ bloco.pet.nome }}</button>
+                    <button type="submit" class="rounded-full border border-teal-700 px-3 py-1 text-sm font-medium text-teal-700">Só {{ bloco.pet|com_artigo }}</button>
                 </form>
                 {% endfor %}
             </div>

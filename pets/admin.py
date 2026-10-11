@@ -17,8 +17,8 @@ class CondicaoPetAdmin(admin.ModelAdmin):
 
 @admin.register(Pet)
 class PetAdmin(admin.ModelAdmin):
-    list_display = ("nome", "cliente", "especie", "raca", "peso_kg", "porte", "pelagem", "data_nascimento")
-    list_filter = ("especie", "porte", "pelagem")
+    list_display = ("nome", "cliente", "especie", "sexo", "raca", "peso_kg", "porte", "pelagem", "data_nascimento")
+    list_filter = ("especie", "sexo", "porte", "pelagem")
     search_fields = ("nome", "cliente__user__username")
     autocomplete_fields = ["raca"]
     # `porte` é derivado e recalculado no save() — editar direto no Admin

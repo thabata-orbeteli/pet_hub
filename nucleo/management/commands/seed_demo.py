@@ -32,7 +32,7 @@ from contas.services import criar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Van
 from fornecedores.services import criar_atendimento_regiao, criar_van, derivar_regiao_do_endereco
 from nucleo.tempo import hoje_parede
-from pets.models import Especie, Pet, Porte, Raca
+from pets.models import Especie, Pet, Porte, Raca, Sexo
 from pets.services import criar_pet
 from regioes.models import Regiao
 
@@ -110,8 +110,18 @@ class Command(BaseCommand):
             membro.save()
 
         tutor = self._cliente(tutor_user, "11999990001", ENDERECO_DO_TUTOR)
-        self._pet(tutor, "Thor", "Shih Tzu", "8.00", datetime.date(2022, 1, 15), observacoes_permanentes=OBSERVACAO_DO_THOR)
-        self._pet(tutor, "Mel", "Spitz Alemão (Lulu da Pomerânia)", "12.00", datetime.date(2023, 5, 20))
+        self._pet(
+            tutor,
+            "Thor",
+            "Shih Tzu",
+            "8.00",
+            datetime.date(2022, 1, 15),
+            sexo=Sexo.MACHO,
+            observacoes_permanentes=OBSERVACAO_DO_THOR,
+        )
+        self._pet(
+            tutor, "Mel", "Spitz Alemão (Lulu da Pomerânia)", "12.00", datetime.date(2023, 5, 20), sexo=Sexo.FEMEA
+        )
 
         ocupante = self._cliente(ocupante_user, "11999990002", ENDERECO_DO_OCUPANTE)
         pipoca = self._pet(ocupante, "Pipoca", "Shih Tzu", "6.00", datetime.date(2022, 3, 10))
@@ -236,6 +246,11 @@ class Command(BaseCommand):
                 acostumado_banho=True,
                 **campos,
             )
+        elif pet.sexo is None and campos.get("sexo") is not None:
+            # Banco de demonstração antigo, anterior ao campo: completa o que falta.
+            # Sexo já declarado nunca é sobrescrito — o que o dono mexeu não é tocado.
+            pet.sexo = campos["sexo"]
+            pet.save(update_fields=["sexo"])
         return pet
 
     def _paradas(self, fornecedor, regiao):

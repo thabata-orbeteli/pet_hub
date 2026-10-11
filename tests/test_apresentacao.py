@@ -3,6 +3,7 @@ num domínio perfeito e só aparecem no olho: "Incluso" em vez de "R$ 0,00", fai
 de ~10 min em vez de minuto cravado."""
 
 import datetime
+from types import SimpleNamespace
 
 import pytest
 from django.template import Context, Template
@@ -10,7 +11,8 @@ from django.template import Context, Template
 from catalogo.models import PrecoServico
 from catalogo.services import LinhaComposta
 from nucleo.parametros import REGISTRO, Parametro, parametro
-from nucleo.templatetags.apresentacao import dia, faixa_horario, preco_item, proxima_vaga, reais
+from pets.models import Sexo
+from nucleo.templatetags.apresentacao import artigo, com_artigo, dia, faixa_horario, preco_item, proxima_vaga, reais
 
 UTC = datetime.UTC
 
@@ -169,7 +171,57 @@ def test_dia_recusa_datetime_porque_o_fuso_decide_o_dia():
         dia(datetime.datetime(2026, 10, 14, 1, 0, tzinfo=UTC))
 
 
+def _pet(sexo, nome="Thor"):
+    """O filtro só lê `.sexo` e `.nome` — sem banco."""
+    return SimpleNamespace(sexo=sexo, nome=nome)
+
+
+@pytest.mark.parametrize(
+    "sexo, esperado",
+    [
+        (Sexo.MACHO, "o"),
+        (Sexo.FEMEA, "a"),
+        (None, ""),  # não informado: sem artigo, nunca um palpite (§4.9)
+    ],
+)
+def test_artigo_nos_tres_estados(sexo, esperado):
+    assert artigo(_pet(sexo)) == esperado
+
+
+@pytest.mark.parametrize("sexo", ["", "X", "macho", 1, True])
+def test_artigo_recusa_valor_impossivel(sexo):
+    """O banco não tem CHECK de choices (como `especie` e `pelagem`): quem denuncia
+    é o filtro, na tela — `""` inclusive, porque o "não informado" é só `None`."""
+    with pytest.raises(ValueError):
+        artigo(_pet(sexo))
+
+
+@pytest.mark.parametrize(
+    "sexo, nome, esperado",
+    [
+        (Sexo.MACHO, "Thor", "o Thor"),
+        (Sexo.FEMEA, "Mel", "a Mel"),
+        (None, "Bolinha", "Bolinha"),  # sem espaço sobrando na frente
+    ],
+)
+def test_com_artigo_junta_o_artigo_ao_nome_sem_espaco_sobrando(sexo, nome, esperado):
+    assert com_artigo(_pet(sexo, nome)) == esperado
+
+
+def test_com_artigo_recusa_valor_impossivel():
+    with pytest.raises(ValueError):
+        com_artigo(_pet("X"))
+
+
 # ─── registro no Django ───
+
+
+def test_artigo_e_com_artigo_estao_registrados_no_template():
+    template = Template("{% load apresentacao %}[{{ macho|artigo }}][{{ femea|artigo }}][{{ nulo|artigo }}]|{{ femea|com_artigo }}")
+
+    html = template.render(Context({"macho": _pet("MACHO"), "femea": _pet("FEMEA", "Mel"), "nulo": _pet(None)}))
+
+    assert html == "[o][a][]|a Mel"
 
 
 def test_os_tres_filtros_estao_registrados_no_template():

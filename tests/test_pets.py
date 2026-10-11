@@ -1,11 +1,14 @@
 import datetime
+from types import SimpleNamespace
 
 import pytest
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 
 from contas.models import Membro, PerfilCliente
 from fornecedores.models import Empresa, Fornecedor, PoliticaCondicao
-from pets.models import CondicaoPet, FaixaPesoPorte, IdadeIdosoPorPorte, Pet, Raca
+from pets.admin import PetAdmin
+from pets.models import CondicaoPet, FaixaPesoPorte, IdadeIdosoPorPorte, Pet, Raca, Sexo
 from pets.services import (
     FaixaPesoPorteNaoEncontrada,
     RegraIdadeIdosoNaoEncontrada,
@@ -310,6 +313,133 @@ def test_criar_pet_com_pelagem_explicita_para_srd(cliente, raca_srd_cao):
         pelagem="DUPLO",
     )
     assert pet.pelagem == "DUPLO"
+
+
+# ─── Sexo (E3.x7) — três estados, e "não informado" tem UMA representação: NULL ───
+
+
+def _criar(cliente, raca, **campos):
+    return criar_pet(
+        cliente=cliente,
+        nome="Thor",
+        especie="CAO",
+        raca=raca,
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2022, 1, 1),
+        **campos,
+    )
+
+
+def _sexo_no_banco(pet):
+    """O que está GRAVADO, sem passar pela instância em memória."""
+    return Pet.objects.filter(pk=pet.pk).values_list("sexo", flat=True).get()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("sexo", [Sexo.MACHO, Sexo.FEMEA])
+def test_criar_pet_grava_o_sexo(cliente, raca_labrador, sexo):
+    pet = _criar(cliente, raca_labrador, sexo=sexo)
+
+    assert _sexo_no_banco(pet) == sexo
+
+
+@pytest.mark.django_db
+def test_criar_pet_sem_sexo_nasce_nao_informado_e_nao_vira_macho_nem_femea(cliente, raca_labrador):
+    pet = _criar(cliente, raca_labrador)
+
+    assert pet.sexo is None
+    assert _sexo_no_banco(pet) is None
+
+
+@pytest.mark.django_db
+def test_criar_pet_com_sexo_vazio_grava_null(cliente, raca_labrador):
+    """"Não informado" tem uma representação só: `""` e `None` não coexistem."""
+    pet = _criar(cliente, raca_labrador, sexo="")
+
+    assert pet.sexo is None
+    assert _sexo_no_banco(pet) is None
+
+
+@pytest.mark.django_db
+def test_save_direto_com_sexo_vazio_tambem_grava_null(cliente, raca_labrador):
+    """O ponto único de escrita é `Pet.save()` — `criar_pet`, o Admin e o seed
+    passam por ele, então a normalização vale para qualquer caminho."""
+    pet = _criar(cliente, raca_labrador, sexo=Sexo.MACHO)
+    assert _sexo_no_banco(pet) == Sexo.MACHO  # controle: tinha valor
+
+    pet.sexo = ""
+    pet.save()
+
+    assert _sexo_no_banco(pet) is None
+
+
+@pytest.mark.django_db
+def test_save_com_update_fields_normaliza_o_sexo(cliente, raca_labrador):
+    pet = _criar(cliente, raca_labrador, sexo=Sexo.FEMEA)
+
+    pet.sexo = ""
+    pet.save(update_fields=["sexo"])
+
+    assert _sexo_no_banco(pet) is None
+
+
+# `get_form` monta os widgets de relação e pergunta a permissão ao request — daí o
+# usuário falso que responde "pode" a tudo (o mesmo de `test_contas.py`). O que
+# está sob teste é o campo, não a permissão.
+REQUEST_FALSO = SimpleNamespace(user=SimpleNamespace(has_perm=lambda *a, **k: True))
+
+
+def _form_do_admin(cliente, raca, **extra):
+    """A tela do `Pet` no Admin — pelo `get_form` do ModelAdmin, o form que ela monta de verdade."""
+    Form = PetAdmin(Pet, admin.site).get_form(REQUEST_FALSO)
+    return Form(
+        data={
+            "cliente": cliente.pk,
+            "nome": "Thor",
+            "especie": "CAO",
+            "raca": raca.pk,
+            "peso_kg": "30.00",
+            "pelagem": "CURTO",
+            "data_nascimento": "2022-01-01",
+            **extra,
+        }
+    )
+
+
+@pytest.mark.django_db
+def test_admin_do_pet_tem_o_campo_sexo(cliente, raca_labrador):
+    Form = PetAdmin(Pet, admin.site).get_form(REQUEST_FALSO)
+
+    assert "sexo" in Form.base_fields
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("sexo", [Sexo.MACHO, Sexo.FEMEA])
+def test_admin_do_pet_aceita_e_grava_o_sexo(cliente, raca_labrador, sexo):
+    form = _form_do_admin(cliente, raca_labrador, sexo=sexo)
+
+    assert form.is_valid(), form.errors
+    assert _sexo_no_banco(form.save()) == sexo
+
+
+@pytest.mark.django_db
+def test_admin_do_pet_com_sexo_vazio_grava_null(cliente, raca_labrador):
+    """A mesma regra da porta do serviço, na porta do formulário."""
+    form = _form_do_admin(cliente, raca_labrador, sexo="")
+
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["sexo"] is None
+    assert _sexo_no_banco(form.save()) is None
+
+
+@pytest.mark.django_db
+def test_admin_do_pet_recusa_sexo_fora_da_lista(cliente, raca_labrador):
+    form = _form_do_admin(cliente, raca_labrador, sexo="X")
+
+    assert not form.is_valid()
+    assert "sexo" in form.errors
+    # controle: o mesmo form, com um valor da lista, passa
+    assert _form_do_admin(cliente, raca_labrador, sexo=Sexo.MACHO).is_valid()
 
 
 # ─── Isolamento ───

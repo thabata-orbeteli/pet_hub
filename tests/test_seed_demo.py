@@ -17,7 +17,7 @@ from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import Endereco, Membro, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Van
 from nucleo.tempo import instante_local
-from pets.models import Pet
+from pets.models import Pet, Sexo
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE
 
@@ -113,6 +113,29 @@ def test_rodar_no_dia_seguinte_so_completa_a_janela(db, relogio, em_debug):
     assert {k: v for k, v in depois.items() if k not in ("ParadaMovel", "Reserva", "Agendamento")} == {
         k: v for k, v in antes.items() if k not in ("ParadaMovel", "Reserva", "Agendamento")
     }
+
+
+def _sexos():
+    return dict(Pet.objects.filter(nome__in=("Thor", "Mel")).values_list("nome", "sexo"))
+
+
+def test_thor_e_macho_e_mel_e_femea(db, relogio, em_debug):
+    """E3.x7 — para a tela falar "o Thor" / "a Mel"."""
+    _rodar()
+
+    assert _sexos() == {"Thor": Sexo.MACHO, "Mel": Sexo.FEMEA}
+
+
+def test_rodar_de_novo_completa_o_sexo_que_faltava_mas_nao_sobrescreve_o_declarado(db, relogio, em_debug):
+    """Um banco de demonstração antigo tem Thor e Mel sem sexo: rodar completa. Mas
+    sexo que alguém declarou não é tocado — o mesmo "o que o dono mexeu fica"."""
+    _rodar()
+    Pet.objects.filter(nome="Thor").update(sexo=None)  # banco antigo: ainda não informado
+    Pet.objects.filter(nome="Mel").update(sexo=Sexo.MACHO)  # alguém corrigiu à mão
+
+    _rodar()
+
+    assert _sexos() == {"Thor": Sexo.MACHO, "Mel": Sexo.MACHO}
 
 
 def test_as_senhas_impressas_entram_e_mudam_a_cada_execucao(db, relogio, em_debug):

@@ -166,6 +166,7 @@ Profissional      fornecedor_id, nome, ativo,
  
 ```
 Pet    uuid, cliente_id, nome, especie (CAO | GATO), raca_id,
+       sexo                    ← MACHO | FEMEA | nulo (não informado) — só para o texto
        peso_kg                 ← declarado pelo tutor
        porte                   ← DERIVADO de (especie, peso_kg)
        pelagem                 ← sugerida pela raça, corrigível
@@ -179,6 +180,19 @@ Pet    uuid, cliente_id, nome, especie (CAO | GATO), raca_id,
  
 **Pede-se o peso, não o porte.** **A pelagem determina quais serviços existem.**
 **Preço = serviço × porte × pelagem.**
+
+**Sexo — *11/10/2026 (E3.x7)*.** Existe **só para o texto falar "o Thor" / "a Mel"**: não entra em
+preço, serviço, condição nem agenda. É de **três estados** (§4.9): `MACHO`, `FEMEA` e **nulo =
+não informado**, e nulo é **sem artigo** (*"Só Thor"*) — nunca um palpite. Duas decisões:
+
+- **"Não informado" tem uma representação só: `NULL`.** `Pet.save()` normaliza `""` para `None`;
+  `criar_pet`, o Admin e o seed passam por ele. `Pet.objects.update(sexo="")` e `bulk_create`
+  contornam o `save()`.
+- **Sem CHECK no banco**, como `especie` e `pelagem`. Quem denuncia valor impossível é o filtro de
+  apresentação `artigo` (`nucleo/templatetags/apresentacao.py`), que **levanta `ValueError`** (§4.23).
+
+Hoje só o botão `[Só o Thor]` da escolha de horário (§17.10) usa o artigo. Os *"o {{ pet.nome }}"*
+fixos nos templates de busca e carrinho ainda não passam pelo filtro.
  
 **⚠️ A tabela de faixas peso→porte é dado versionado** (G8). **O porte é congelado em
 snapshot** (§4.7).

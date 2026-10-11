@@ -14,6 +14,7 @@ from django import template
 from catalogo.models import PrecoServico
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede, hora_parede
+from pets.models import Sexo
 
 register = template.Library()
 
@@ -65,6 +66,32 @@ def faixa_horario(inicio):
     local = inicio.astimezone(fuso_parede())
     fim = local + datetime.timedelta(minutes=parametro("FAIXA_HORARIO_MINUTOS"))
     return f"{_hora(local)}–{_hora(fim)}"
+
+
+@register.filter
+def artigo(pet):
+    """`"o"` (macho), `"a"` (fêmea) ou `""` (não informado) — para o texto falar
+    "o Thor" / "a Mel". Sexo nulo é SEM artigo: nunca um palpite (§4.9).
+
+    Só lê `pet.sexo`. Qualquer outro valor — inclusive `""`, que `Pet.save()` já
+    normaliza para `None` — é bug a montante e levanta, como os demais filtros:
+    o banco não tem CHECK de choices, então quem denuncia é a tela (§4.23)."""
+    if pet.sexo is None:
+        return ""
+    if pet.sexo == Sexo.MACHO:
+        return "o"
+    if pet.sexo == Sexo.FEMEA:
+        return "a"
+    raise ValueError(f"Sexo do pet fora da lista: {pet.sexo!r}.")
+
+
+@register.filter
+def com_artigo(pet):
+    """`"o Thor"` · `"a Mel"` · `"Bolinha"` — o nome com o artigo de `artigo`, sem
+    espaço sobrando quando não há. Existe para o template não precisar de `{% if %}`
+    em cada lugar que cita o pet."""
+    prefixo = artigo(pet)
+    return f"{prefixo} {pet.nome}" if prefixo else pet.nome
 
 
 @register.filter
