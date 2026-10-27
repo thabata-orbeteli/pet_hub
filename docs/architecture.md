@@ -2812,10 +2812,12 @@ passa por `full_clean()`.
 - **Idempotente pela chave natural**, não por "apagar e refazer": cada peça é *procura, senão
   cria pelo serviço*. Mesmo dia = nada novo; dia seguinte = só completa a janela de 7 dias. Célula
   de preço que já existe não é tocada (o dono pode ter reajustado).
-- **Senhas geradas a cada execução** (`secrets.token_urlsafe`) e impressas ao fim; usuário que
+- **Senha gerada a cada execução** (`secrets.token_urlsafe`) e impressa ao fim; usuário que
   já existe **troca** de senha — a do banco não é recuperável, e assim o que está no terminal
-  sempre entra. Nenhuma senha no código. E-mails em `@pethub.test` (TLD reservado); CNPJs
-  `9999999900010x`, com dígito verificador inválido — nunca colidem com empresa real.
+  sempre entra. Nenhuma senha no código. E-mails em `@pethub.test` (TLD reservado); CNPJs dos
+  dois móveis originais `9999999900010x`, com dígito verificador inválido — nunca colidem com
+  empresa real. *(Desde 27/10/2026 a senha é uma só para todos os logins, e as empresas novas
+  usam CNPJ com dígito válido — ver abaixo.)*
 - **O cenário:** móvel 1 (duas vans, vaga de 120 min, São Bernardo) com banho, tosa higiênica
   e corte de unhas — **incluso no banho** só no pequeno/longo (Shih Tzu), cobrado no médio/duplo
   (Spitz); móvel 2 de **outra empresa**, sem nenhuma parada (*"sem vaga aberta ainda"*), com
@@ -2827,6 +2829,40 @@ passa por `full_clean()`.
 - **A lotada é sempre "amanhã 9h"**, não uma parada fixa: a cada dia novo o comando lota a nova.
   As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem worker de expiração
   (E5) não sai sozinha; é dado de demonstração, não de produção.
+
+**Cenário ampliado — fixo e móvel — *27/10/2026*.** O seed só criava móveis, e fixo é 95–98% do
+mercado: todo teste manual passava pela exceção. Agora são **8 empresas e 11 fornecedores**, e o
+cenário completo (fornecedores, pets, flags, logins) está em `claude/testar-telas.md`. Nenhuma
+regra de domínio, campo ou migration nova. O que muda no comando:
+
+- **Flags `--fixo` e `--movel`.** Sem flag, ou as duas juntas, é tudo. A base (admin, tutor,
+  ocupante, pets, endereços) e a Empresa mista (Família Pet: uma loja FIXA e uma van MÓVEL) entram
+  com qualquer flag. Flag nunca apaga nada.
+- **Uma senha por execução, para todos os logins** — inclusive os de uma carga anterior que a flag
+  da vez não recriou, senão `--fixo` depois de uma carga completa deixaria os logins de móvel com a
+  senha antiga. A saída é a senha e a tabela *login · papel · empresa/unidade · cai em*.
+- **Autoverificação, dentro da transação:** Van e Veiculo nunca no mesmo fornecedor (nem Veiculo em
+  MOVEL, nem Van em FIXO); nenhum agendamento com profissional `DIRIGE`; a unidade sem catálogo
+  com a matriz de fato vazia; nenhuma célula com preço ≤ 0; e o teto Σ vagas ≤ vans em toda parada
+  futura, **pela mesma `conferir_teto` do produto** — não uma segunda cópia da desigualdade.
+  Qualquer falha é um `CommandError` com a lista, e a carga inteira é desfeita. O banco todo é
+  conferido, não só o que a execução criou.
+- **O fixo lotado.** O ocupante reserva, uma atrás da outra, todos os horários livres de
+  *amanhã* no Banho & Cia (`horarios_livres_fixo` + `criar_reserva`, com teto de iterações) — o
+  mesmo mecanismo da vaga lotada do móvel: reserva comum, em `AGUARDANDO_PAGAMENTO`. Os demais dias
+  ficam livres. O endereço que a van usa agora é o do ocupante **na cidade da parada**.
+- **`PoliticaCondicao` nunca fica sem linha** (§4.9): o `Fornecedor.save()` já cria as três com
+  `atende=False`, e o seed só liga as que o cenário pede — e só se ainda estão no estado padrão.
+- **CNPJ novo com dígito verificador válido** e determinístico. Troca consciente: a garantia de
+  nunca colidir com empresa real passa a ser só *improvável* (raízes `999999xx`), o que é aceitável
+  num banco de desenvolvimento que o comando recusa tocar fora de `DEBUG`.
+- **Taxi dog em nível de cidade.** `criar_atendimento_regiao` aceita a cidade, então o Banho & Cia
+  declara `TAXI_DOG` em Santo André. O §3.8.3 prevê **bairros** (onda 2) — a linha é uma
+  extrapolação do seed, não decisão de modelo. As duas lojas com veículo ganham
+  `deslocamento_medio_minutos` e `teto_tempo_fora_minutos` (§3.5.4), sem os quais a antecedência
+  mínima do taxi dog fica indefinida.
+- **Raça ausente.** "São Bernardo" não está na tabela fechada de raças (§3.3); o pet gigante do
+  cenário é SRD de pelagem dupla declarada. Nenhuma raça foi criada.
 
 ### 17.9 Decisões de construção da C3 (carrinho) — *11/10/2026*
 

@@ -23,6 +23,7 @@
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
 | Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho |
 | Subagentes | 8 em `.claude/agents/`, versionados |
+| `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução *(27/10/2026)* — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
 | Sentry | Projeto Django, região US, só Error Monitoring, plano Developer |
 | Render | Blueprint `pet-hub` → serviço `pethub-web`, plano Free, região Ohio |
@@ -34,7 +35,6 @@
 |---|---|
 | **`permissions.defaultMode: acceptEdits` + allowlist** | `orquestracao-e-modelos.md` §4.3 |
 | **Hook de lembrete de etapa** (`.claude/hooks/lembrete-etapa.sh`) | `orquestracao-e-modelos.md` §4.2 — **entra antes ou junto** do item acima |
-| **Fornecedor FIXO no `seed_demo`** | hoje o seed só cria móveis; ver `claude/testar-telas.md` |
 
 ### ⏳ Ainda bloqueado
 
@@ -485,12 +485,11 @@ C4 horário, C5 checkout e C6 agenda do dia.
 ## Próximo passo
 
 1. **Aplicar o §4.3 e o §4.2 da orquestração** — modo de permissão e hook de lembrete.
-2. **Corrigir o `seed_demo`:** hoje ele só cria fornecedores **móveis**, e fixo é 95–98%
-   do mercado. Enquanto isso não muda, todo teste manual passa pela exceção e o caminho
-   normal nunca é exercitado — ver `claude/testar-telas.md`.
+2. ~~**Corrigir o `seed_demo`**~~ ✅ *feito em 27/10/2026* — o seed agora tem fornecedores
+   **fixos** (95–98% do mercado) e móveis; cenário em `claude/testar-telas.md`.
 3. **Olhar o G45 com o fixo no banco** — *"o fixo continua sem horário na busca"*. A
    pendência existe desde E3 mas nunca apareceu na tela, porque não havia fixo para
-   renderizar.
+   renderizar. **Agora há:** `seed_demo --fixo` e a busca em Santo André.
 4. **Conferir se os templates de E3 têm premissa de móvel** — vocabulário de *parada* e
    *vaga* onde o fixo precisa de *slot de agenda*. Eles foram escritos quando o seed só
    tinha van.
