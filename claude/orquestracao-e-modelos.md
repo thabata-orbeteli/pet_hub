@@ -1,12 +1,13 @@
 # Pet Hub — Orquestração: hooks, skills, subagentes, MCPs e modelos
- 
+
 > Fecha o **ponto 10** da agenda de decisões (`architecture.md` §11).
-> Escrito em 08/09/2026 · **executado e revisado em 09/09/2026**.
- 
+> Escrito em 08/09/2026 · **executado e revisado em 09/09/2026**
+> · **modo de permissão e hook de lembrete fechados em 27/10/2026**.
+
 ---
- 
-## 0. Status — o que já está feito ✅ *09/09/2026*
- 
+
+## 0. Status — o que já está feito
+
 | | Situação |
 |---|---|
 | 3 plugins `voltagent` + marketplace de terceiro | ✅ removidos |
@@ -15,29 +16,37 @@
 | **Os 9 documentos no repositório e no GitHub** | ✅ `thabata-orbeteli/pet_hub` |
 | `.gitignore` antes do primeiro código | ✅ feito |
 | **Os 8 subagentes em `.claude/agents/`** | ✅ criados e commitados |
- 
-**Falta:** os 3 hooks (E0) e as 3 skills (E1/E4), que dependem de existir código.
- 
+| **Hook de pre-commit** (grep de segredo → ruff → pytest) | ✅ `.githooks/pre-commit` |
+| **Modo de permissão `acceptEdits` + allowlist** | ⬜ a aplicar (§4.3) |
+| **Hook de lembrete de etapa** | ⬜ a aplicar (§4.2) |
+| As 3 skills (E1/E4) | ⬜ dependem de existir código |
+
+> ⚠️ **Correção de 27/10/2026.** Este §0 dizia *"falta: os 3 hooks (E0)"*, mas o
+> `ambiente-desenvolvimento.md` — mais novo — já descreve o pre-commit funcionando em
+> `.githooks/pre-commit`, e **ele já inclui o grep de segredo**. Então dos três hooks de E0,
+> **dois existem dentro de um** e falta apenas o **lembrete de etapa** — que ganhou função
+> nova e virou pré-requisito do `acceptEdits` (§4.2).
+
 ---
- 
+
 ## 1. Onde decidir × onde construir — e a correção do teto
- 
+
 **A regra do §12 continua: planejar aqui, construir no Claude Code.**
- 
+
 ⚠️ **Mas o `ambiente-desenvolvimento.md` erra num ponto.** Lá está escrito que planejar no
 app "não pesa na janela do terminal". São duas coisas diferentes:
- 
+
 | | O que é | Compartilhado? |
 |---|---|---|
 | **Janela de contexto** | o que a sessão enxerga agora | **não** — cada sessão tem a sua |
 | **Teto do plano** | o limite de 5h e o semanal | ⚠️ **sim** — app e Claude Code, mesmo pool |
- 
+
 O ganho de decidir aqui permanece: não sujar a janela do terminal, e não transformar
 discussão em migration errada. Muda só o **quando** — conversa longa de manhã reduz o que
 sobra para o Claude Code à noite.
- 
+
 ### 1.1 Onde o plan mode entra
- 
+
 ```
 AQUI (app)      decide O QUÊ e POR QUÊ          → vira parágrafo em docs/
      ↓
@@ -49,55 +58,68 @@ CLAUDE CODE
   hooks         pytest verde, sem segredo
   revisores     julgam contra o documento
 ```
- 
+
 **Plan mode é o único lugar onde o plano encontra o código que existe.** Daqui eu raciocino
 sobre o §14, mas não sei que o `services.py` já tem uma função de recomposição.
- 
+
 ⚠️ **E é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
- 
+
+### 1.2 Os dois eixos são independentes — e confundi-los custa caro *(27/10/2026)*
+
+Plan mode e modo de permissão são **momentos diferentes da mesma tarefa**, não alternativas:
+
+| | O que é | Quando acontece |
+|---|---|---|
+| **Plan mode** | fase em que ele só lê e propõe | **antes** · não escreve, não pergunta nada |
+| **Modo de permissão** | quanto ele pergunta enquanto escreve | **depois** do plano aprovado |
+
+**Toda aprovação da fase de execução é repetição, não decisão.** A decisão foi aprovar o
+plano, uma vez. Aprovar trinta escritas de arquivo depois disso não acrescenta julgamento —
+só atrito. Foi essa constatação que motivou o §4.3.
+
 ---
- 
+
 ## 2. O princípio: três instrumentos, não um
- 
+
 ```
 SKILL     age ENQUANTO escreve   →  "escreva assim"
 AGENTE    age DEPOIS de pronto   →  "isso que você escreveu está errado aqui"
 HOOK      age NA PORTA           →  "não passa"
 ```
- 
+
 | | Quando roda | Custo | Use quando |
 |---|---|---|---|
 | **Hook** | sozinho, sempre | **zero token** | a checagem é mecânica: `pytest`, grep de segredo, lembrete |
 | **Skill** | quando o assunto aparece | contexto **todo turno** | é procedimento seguido **enquanto escreve** |
 | **Subagente** | você chama | **uma janela por invocação** | precisa de **julgamento contra documento** |
- 
+
 > **A regra:** se dá para ser hook, seja hook. Se não, skill. Só vira agente o que exige
 > ler um documento e formar juízo.
- 
+
 > ⚠️ **O teste de todo agente novo: qual documento ele citaria?** `revisor-financeiro` cita
 > o §14. Um "backend-developer" citaria nada — só teria opinião. Foi por isso que os 100
 > subagentes por cargo do VoltAgent saíram: **descrevem outro stack e começam frios**, e
 > começar frio é vantagem para revisar e defeito para construir.
- 
+
 ### 2.1 Onde os papéis realmente moram
- 
+
 | Papel | Onde existe |
 |---|---|
 | **PM / Produto** | app (`product-management`) + o `CLAUDE.md`, que é o PRD. Braço no repo: `guarda-de-escopo` |
 | **Arquiteto** | as conversas aqui — e o resultado são as 1.919 linhas do `architecture.md` |
 | **Backend** | **a sessão principal**, com os docs e as skills. É quem constrói |
-| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem do plugin `design`, na E3 |
+| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem do plugin `design` |
 | **QA** | hooks + skills + os revisores + TDD do `superpowers`. **Não é uma pessoa, é a rede** |
 | **Segurança** | `security-guidance` (OWASP genérico) + `revisor-de-seguranca` (o que só este projeto tem) |
 | **DevOps** | §13 fechado; deploy automático do `main` |
- 
+
 ---
- 
+
 ## 3. Os 8 subagentes ✅ *fechados em 09/09/2026*
- 
+
 Em `.claude/agents/`, escopo do repositório — versionados, revisáveis, e o Carlos e o
 Rafael ganham os mesmos revisores.
- 
+
 | Agente | Cita | Modelo | Entra |
 |---|---|---|---|
 | **`revisor-de-codigo`** | **§4** (23 práticas) + convenções Django | sonnet | **E1** |
@@ -108,66 +130,179 @@ Rafael ganham os mesmos revisores.
 | **`revisor-de-agenda`** | §10, §3.5, §4.19, §4.22 | opus | **E2** |
 | **`revisor-financeiro`** | §14, §3.6.7, `cancelamentos.md` §3 | opus | **E5** |
 | **`revisor-de-notificacoes`** | §15, `notificacoes.md` | sonnet | **E6** |
- 
+
 **Desenho comum:** todos são `Read, Grep, Glob` — **nenhum escreve**. Revisor que corrige é
 revisor que esconde o próprio achado. Todos mandam **ler o documento** em vez de repetir a
 regra: repetir criaria uma segunda fonte da verdade, que envelhece em silêncio.
- 
+
 **Formato de resposta fixo:** veredicto · achados com `[arquivo:linha]`, seção violada e
 **falha concreta** · e um bloco **NÃO VERIFICADO**. *"Pode ter problema de arredondamento"*
 não é achado; *"reserva de R$ 290 com 3 pets deixa 1 centavo órfão"* é.
- 
+
 ### 3.1 ⚠️ A disciplina de uso importa mais que a lista
- 
+
 Com oito, o risco deixa de ser falta de cobertura e passa a ser **gastar oito janelas num
 commit de duas linhas**.
- 
+
 | Situação | Quem chamar |
 |---|---|
 | Commit comum | `revisor-de-codigo` + `revisor-de-testes` |
 | Toca permissão, dado pessoal ou segredo | **+** `revisor-de-seguranca` |
 | Toca agenda, dinheiro ou notificação | **+** o revisor do domínio |
 | Tarefa nova, em plan mode | `guarda-de-escopo` **antes** |
- 
+
 **Nunca todos.** Dois é o normal; quatro é o pico numa mudança de E5.
- 
+
+### 3.1.1 ⚠️ Quando NÃO chamar revisor — *acrescentado em 27/10/2026*
+
+**Esta é a maior alavanca de tempo e de teto do projeto, maior que o modo de permissão.**
+Dois revisores por commit são duas janelas a mais por commit, e o teto é compartilhado com
+o app (§1).
+
+**Pule os revisores em:**
+
+- template e HTML
+- CSS e classe de Tailwind
+- migration de **um** campo, sem constraint
+- renomeação, docstring, comentário
+- ajuste de texto de interface
+
+**Chame sempre em:** agenda, dinheiro, notificação, permissão, dado pessoal, constraint de
+banco, qualquer coisa que envolva concorrência.
+
+> **O critério é um só:** *o teste pegaria esse erro?* Se pega, o revisor é redundante — o
+> hook já roda `pytest`. Se não pega, o revisor é a única rede.
+
 > ⚠️ **Dois revisores por commit são duas janelas a mais por commit.** É o preço de "tudo
 > revisado" — e é o que pode empurrar o Max para antes da E5. Se o teto apertar na E2, é
 > isso, e é a rede funcionando.
- 
+
 > **Consequência:** com o `revisor-de-codigo` no ar, o `pr-review-toolkit` vira redundante.
 > Reavaliar na E2 com dado de uso.
- 
+
 ---
- 
-## 4. Hooks e skills — o que falta construir
- 
-### 4.1 Hooks (E0) — zero token, rodam sempre
- 
-| Hook | Faz |
-|---|---|
-| **pre-commit** | roda `pytest`; teste vermelho não commita |
-| **grep de segredo** | procura formato de chave no diff (`ghp_`, `github_pat_`, string de conexão) |
-| **lembrete de etapa** | ao abrir a sessão, imprime *"E5 → `/model opus` · `/effort xhigh`"* |
- 
-### 4.2 Skills — "já nasce assim"
- 
+
+## 4. Hooks, modo de permissão e skills
+
+### 4.1 Hooks — zero token, rodam sempre
+
+| Hook | Faz | Status |
+|---|---|---|
+| **pre-commit** | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita | ✅ `.githooks/pre-commit` |
+| **lembrete de etapa** | imprime a etapa e o modelo na abertura da sessão | ⬜ §4.2 |
+
+> O grep de segredo **não é um hook separado** — vive dentro do pre-commit, como primeiro
+> passo, porque a ordem é do mais barato ao mais caro (`ambiente-desenvolvimento.md`).
+
+### 4.2 Hook de lembrete de etapa — *fechado em 27/10/2026*
+
+Era o terceiro hook de E0 e ganhou uma segunda função que o tornou **pré-requisito** do
+§4.3, não mais um conforto.
+
+**O problema que ele resolve:** com `defaultMode` em `acceptEdits`, a sessão **abre pronta
+para escrever**. Nada mais obriga a passar por plan mode — e sem plan mode o `opusplan` não
+liga, ou seja, **o Sonnet planeja e escreve sem ninguém perceber** (§1.1). A chuva de
+aprovações estava funcionando acidentalmente como lombada; tirando ela, precisa de outra.
+
+```
+.claude/hooks/lembrete-etapa.sh     o script, versionado
+.claude/etapa-atual                 uma linha, ex: E1 — você troca ao virar de etapa
+.claude/settings.json               registra o hook em SessionStart
+```
+
+**O que ele imprime:**
+
+1. a etapa atual, lida de `.claude/etapa-atual`;
+2. *"Shift+Tab → plan mode antes de executar — é o que liga o `opusplan`"*;
+3. se a etapa for **E2, E5 ou E6**: o aviso de `/model opus` + `/effort xhigh` **na execução
+   também**, com o motivo do §6.2 (erro que não quebra teste);
+4. a disciplina de revisores do §3.1.1;
+5. `/clear` entre tarefas.
+
+> ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
+> Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).
+
+### 4.3 Modo de permissão — `acceptEdits` + allowlist ✅ *fechado em 27/10/2026*
+
+> **Decisão: a sessão abre em `acceptEdits`. O que é irreversível vai para `deny`. O que é
+> repetitivo vai para `allow`.**
+
+**Nenhum documento tratava disso até aqui** — os dois falavam de plan mode e silenciavam
+sobre a execução, que é justamente onde moram as trinta aprovações por tarefa.
+
+**Por que dá para desligar com segurança, e o argumento é específico deste repo:** o
+pre-commit já barra segredo, erro de lint e teste vermelho; o CI já barra a `main`
+(`autoDeployTrigger: checksPass`). **O prompt de permissão é uma versão pior de checagens
+que já rodam sozinhas** — e checagem automática não cansa, enquanto a pessoa que aprovou
+trinta prompts aprova o trigésimo primeiro sem ler.
+
+#### Os dois escopos
+
+Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
+
+| Arquivo | Escopo | Contém |
+|---|---|---|
+| `~/.claude/settings.json` | user, **fora do Git** | `defaultMode`, git genérico, `deny` de segredo e de destrutivo |
+| `<repo>/.claude/settings.json` | project, **no Git** | `manage.py`, `pytest`, `ruff`, `npm`, `docker compose`, e o hook do §4.2 |
+
+> ⚠️ **Mesclar, nunca substituir, o `~/.claude/settings.json`** — ele já tem `opusplan`,
+> `effortLevel` e `modelSettings` (§6.1).
+
+#### O que fica liberado
+
+Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, migrate,
+makemigrations, check, seed_demo, collectstatic) · `npm run build` e `watch:css` ·
+`docker compose up -d db` · o ciclo de git (`status`, `diff`, `log`, `add`, `commit`,
+`push`).
+
+#### O que vai para `deny`, e por quê
+
+| Grupo | Itens | Motivo |
+|---|---|---|
+| **Segredo** | `.env` pelo Read e pelas vias de Bash (`cat`, `grep`, `head`, `env`, `printenv`) | regra do projeto: *chave que apareceu em qualquer output é chave queimada* |
+| **Irreversível** | `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fd`, `git rebase`, `sudo` | perda sem recuperação |
+| **Banco** | `manage.py flush`, `sqlflush`, `docker compose down -v`, `docker volume rm`, `psql` | apaga dado de desenvolvimento, e `psql` escapa do ORM |
+| **Burla a rede** | `git commit --no-verify` | ver abaixo |
+
+> ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
+> faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
+> ninguém está olhando.
+
+> ⚠️ **`--no-verify` no `deny` é decisão nova de 27/10/2026.** O
+> `ambiente-desenvolvimento.md` o documenta como saída de emergência consciente numa
+> madrugada com trabalho pela metade — e deve continuar sendo **sua** saída, não algo que o
+> agente encontra sozinho quando um teste incomoda.
+
+> ⚠️ **A trava do `.env` por Bash é leaky** — variação de shell escapa do padrão. A proteção
+> de verdade continua sendo `.env` fora do Git mais o grep do pre-commit. O `deny` é lombada,
+> não muro.
+
+#### Sequenciamento
+
+**O hook do §4.2 entra antes ou junto.** Sem ele, troca-se atrito por esquecimento.
+
+**E `--dangerously-skip-permissions` está descartado** — não por princípio genérico, mas
+porque em bypass nada impede um `cat .env` ou um `manage.py shell` imprimindo a connection
+string do Neon, e o grep do pre-commit olha o **diff**, não a saída do terminal.
+
+### 4.4 Skills — "já nasce assim"
+
 | Skill | Faz | Etapa |
 |---|---|---|
 | **`nova-entidade`** | model novo nasce com UUID público, UTC, snapshot (§4.7), três estados (§4.9) | **E1** |
 | **`migration-segura`** | migration nasce com índice parcial, `DEFERRABLE`, sem operação destrutiva | **E1** |
 | **`tarefa-do-worker`** | tarefa do motor nasce idempotente, com sinal de vida e alerta (§4.23) | **E4** |
- 
+
 > ⚠️ **`revisor-de-migration` foi renomeada para `migration-segura`** — ela não revisa, ela
 > molda. **Prefixo `revisor-` fica só para agente.**
 >
 > ⚠️ **`checklist-lgpd` deixou de existir** — foi absorvida pelo `revisor-de-seguranca`.
 > LGPD é julgamento sobre o que já existe, não instrução de escrita.
- 
+
 ---
- 
+
 ## 5. MCPs — hoje só o GitHub
- 
+
 | MCP | Etapa | Decisão |
 |---|---|---|
 | **GitHub** | já | ✅ ⚠️ o PAT expira **~21/11/2026** |
@@ -176,27 +311,34 @@ commit de duas linhas**.
 | **Neon** | E1/E5 | ⚠️ prefira a **CLI** — mesma capacidade de branch, sem custo de contexto |
 | **Browser** | E3 | ⚠️ teste Playwright **no repositório**, não MCP |
 | **Postgres · Render · docs de Django** | — | ❌ `psql`, dashboard e o treino já resolvem |
- 
+
 ---
- 
+
 ## 6. Modelos e intensidade
- 
+
 ### 6.1 `opusplan` é o padrão ✅ aplicado
- 
+
 ```json
-// ~/.claude/settings.json
+// ~/.claude/settings.json — ver §4.3 para o bloco permissions
 {
   "model": "opusplan",
   "effortLevel": "high",
   "modelSettings": { "claude-opus-5": { "effortLevel": "xhigh" } }
 }
 ```
- 
+
 Opus planeja, troca sozinho para Sonnet ao executar. **Não é inteligência — é uma regra
 mecânica ligada ao plan mode.** Quem sabe o que é difícil é você.
- 
+
+**Por que essa divisão vale a pena** *(explicitado em 27/10/2026)*: planejar é uma resposta,
+executar são dezenas de escritas e rodadas de teste. Com teto compartilhado (§1), Opus na
+parte longa queima rápido. E os erros têm visibilidade diferente: **erro de plano passa no
+teste, erro de implementação quebra.** Por isso o Opus vale onde o teste não salva.
+
+> ⚠️ **E é exatamente esse argumento que deixa de valer em E2, E5 e E6** — ver §6.2.
+
 ### 6.2 Por etapa
- 
+
 | Etapa / trabalho | Modelo | `/effort` |
 |---|---|---|
 | App do Claude — arquitetura, trade-off, doc | Opus | alto |
@@ -204,22 +346,23 @@ mecânica ligada ao plan mode.** Quem sabe o que é difícil é você.
 | **E1** cadastros e catálogo | Sonnet 5 | `high` |
 | ⚠️ **E2** agenda e concorrência | **Opus 5** | `xhigh` |
 | **E3** busca e reserva, telas | Sonnet 5 | `high` |
-| **E3.5** telas de busca, carrinho e agenda do dia | Sonnet 5 | `high` |
 | **E4** vagas, fila e custos | Sonnet · Opus no rateio | `high` |
 | ⚠️⚠️ **E5** dinheiro | **Opus 5** | `xhigh` |
 | ⚠️ **E6** motor de notificações | **Opus 5** | `xhigh` |
 | **E7** endurecimento e LGPD | Opus no isolamento, Sonnet no resto | `high` |
 | Bug que já resistiu a uma tentativa | Opus | `xhigh` |
- 
+
 ⚠️ **`opusplan` não cobre E2, E5 e E6** — ali o Opus precisa ficar **na execução**, não só
 no plano. É `/model opus` explícito, sessão inteira.
- 
+
 **Por que essas três:** têm a mesma assinatura — **erro que não aparece na tela**.
 Constraint mal escrita agenda dois banhos na mesma van; split mal recomposto some com
 dinheiro de terceiro; varredura não idempotente manda a mesma mensagem quinze vezes.
- 
+**Nenhum deles quebra teste** — então o argumento de §6.1 ("Sonnet executa porque o teste
+pega") não se aplica, e o hook do §4.2 avisa isso na abertura da sessão.
+
 ### 6.3 Intensidade
- 
+
 | Nível | Quando |
 |---|---|
 | `low` / `medium` | mecânico: renomear, template, migration de um campo |
@@ -227,58 +370,87 @@ dinheiro de terceiro; varredura não idempotente manda a mesma mensagem quinze v
 | `xhigh` | dinheiro, concorrência, motor de tempo, bug reincidente |
 | `max` | **uma sessão só**, quando `xhigh` já falhou |
 | `ultracode` | ⚠️ evitar no Pro — come o teto |
- 
+
 ### 6.4 O que não usar
- 
+
 **Fable 5.1** (o gargalo é revisão, não raciocínio de fronteira) e **contexto de 1M** (no
 Pro exige créditos; sessão que precisa de 1M devia ter sido três).
- 
+
 ---
- 
+
 ## 7. Pro → Max
- 
+
 | | Recomendação |
 |---|---|
 | **E0 → E4** | **Pro aguenta**, com `opusplan`, Sonnet no grosso, `/clear` entre tarefas |
 | ⚠️ **E5 em diante** | **Max 5x** — Opus vira o padrão da etapa e as sessões são longas |
 | **Max 20x** | ❌ é para 6+ h/dia. Com 10–15 h/semana, é capacidade que não cabe na agenda |
- 
+
 **Válvula intermediária:** antes de assinar, ligar **créditos de uso**. Dois meses de
 excedente dizem com número se o Max se paga — decisão barata de reverter (§1.1).
- 
+
+> ⚠️ **A disciplina de revisores (§3.1.1) muda essa conta.** Pular revisor em template e CSS
+> devolve mais teto que qualquer ajuste de modelo. Rever este §7 depois de duas semanas com
+> a regra valendo.
+
 ---
- 
+
 ## 8. ⚠️ Onde o projeto mora
- 
+
 **O Pet Hub vive em `~/projetos/pet_hub`, dentro do WSL. O backup é o GitHub.**
- 
+
 > ⚠️ **Nada do projeto na pasta `OneDrive - jumplabel.com.br`.** Dois motivos: OneDrive
 > sincroniza arquivo a arquivo e corrompe `.git`; e é o **tenant do empregador** — código,
 > custo e modelo de receita da Pet Hub lá embaralham a fronteira entre o CLT e a startup.
 > ⬜ **Pendente: esvaziar aquela pasta** depois de confirmar que nada exclusivo mora nela.
- 
+
+> ⚠️ **Consequência prática, verificada em 27/10/2026:** a ponte de arquivos do app do
+> Claude (sessão na nuvem → máquina) alcança apenas o lado **Windows** do computador
+> `jump` — `Documents`, `Downloads`, `OneDrive`, `AppData`. O WSL é outro filesystem e **não
+> aparece**. Portanto **nenhuma sessão da nuvem escreve no repositório nem no
+> `~/.claude/`**: quem aplica mudança de arquivo é sempre o Claude Code. Daqui saem o
+> parágrafo e o conteúdo; de lá sai o commit.
+
 **O Git é a fonte da verdade. O Project é onde a gente discute e escreve.** Decisão fechada
 aqui vira commit **na mesma noite** — senão o Claude Code planeja contra documento velho, e
 isso é falha silenciosa da família do §4.23: ele não erra, ele acerta a coisa errada.
- 
+
 ---
- 
+
 ## 9. O calendário
- 
+
 ```
 ✅ FEITO      voltagent fora · plugins do app enxugados · opusplan + effort
               9 documentos no GitHub · .gitignore · 8 subagentes
- 
-E0            3 hooks: pre-commit · grep de segredo · lembrete de etapa
-E1            skills nova-entidade e migration-segura
-              (revisor-de-codigo, -testes, -seguranca e guarda-de-escopo já existem)
-E2            revisor-de-agenda entra em uso · reavaliar o pr-review-toolkit
-E3            religar o plugin design (telas do cliente)
-E4            skill tarefa-do-worker
+              hook de pre-commit (grep de segredo + ruff + pytest)
+              E0 fundação, deploy, CI
+              E1 cadastros e catálogo
+              E2 agenda e concorrência
+              E3 busca e reserva · aceita e corrigida (E3.x1, x2, x3)
+
+              ⚠️ CONFERIR contra o código: itens de E1–E3 que podem ter sido pulados
+                 — skills nova-entidade e migration-segura (§4.4)
+                 — revisor-de-agenda em uso (§3)
+                 — plugin design religado
+
+◀ VOCÊ ESTÁ AQUI — E3.5
+
+AGORA         acceptEdits + allowlist (§4.3)
+              hook de lembrete de etapa (§4.2) — entra ANTES ou JUNTO
+              disciplina de revisores do §3.1.1 valendo
+              seed_demo com fornecedor FIXO (hoje só tem móvel)
+              G45 — o fixo sem horário na busca, agora visível na tela
+              conferir premissa de móvel nos templates de E3
+
+E4            vagas, fila e custos · skill tarefa-do-worker
+              ⚠️ o rateio é Opus (§6.2)
 E5            revisor-financeiro em uso · MCP do Asaas · Opus xhigh
+              ⚠️ /model opus na sessão inteira
               ↳ ponto de virada para o Max 5x
 E6            revisor-de-notificacoes em uso · MCP do Sentry
+              ⚠️ /model opus na sessão inteira
 E7            §16 revisado pelo revisor-de-seguranca
- 
+
 ⚠️ ~21/11/2026   o PAT do GitHub expira — refazer o MCP
 ⬜ pendente      esvaziar a pasta do OneDrive corporativo
+```
