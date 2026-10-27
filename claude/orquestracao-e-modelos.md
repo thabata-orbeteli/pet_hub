@@ -206,13 +206,13 @@ aprovações estava funcionando acidentalmente como lombada; tirando ela, precis
 
 ```
 .claude/hooks/lembrete-etapa.sh     o script, versionado
-.claude/etapa-atual                 uma linha, ex: E1 — você troca ao virar de etapa
+.claude/etapa                       uma linha, ex: E1 — você troca ao virar de etapa
 .claude/settings.json               registra o hook em SessionStart
 ```
 
 **O que ele imprime:**
 
-1. a etapa atual, lida de `.claude/etapa-atual`;
+1. a etapa atual, lida de `.claude/etapa`;
 2. *"Shift+Tab → plan mode antes de executar — é o que liga o `opusplan`"*;
 3. se a etapa for **E2, E5 ou E6**: o aviso de `/model opus` + `/effort xhigh` **na execução
    também**, com o motivo do §6.2 (erro que não quebra teste);
@@ -243,7 +243,12 @@ Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
 | Arquivo | Escopo | Contém |
 |---|---|---|
 | `~/.claude/settings.json` | user, **fora do Git** | `defaultMode`, git genérico, `deny` de segredo e de destrutivo |
-| `<repo>/.claude/settings.json` | project, **no Git** | `manage.py`, `pytest`, `ruff`, `npm`, `docker compose`, e o hook do §4.2 |
+| `<repo>/.claude/settings.json` | project, **no Git** | `manage.py`, `pytest`, `ruff`, `npm`, `docker compose`, o hook do §4.2 e o `deny` do grupo **Banco** |
+
+> ⚠️ **O grupo "Banco" do `deny` vai para o escopo de projeto, não para o de usuário.** Os
+> comandos são deste repo (`manage.py flush`, `docker compose down -v`), e o arquivo vai pro
+> Git: o time herda a mesma trava. Em escopo user ela protegeria só a máquina de quem a
+> configurou. Segredo, irreversível e `--no-verify` ficam no escopo user.
 
 > ⚠️ **Mesclar, nunca substituir, o `~/.claude/settings.json`** — ele já tem `opusplan`,
 > `effortLevel` e `modelSettings` (§6.1).

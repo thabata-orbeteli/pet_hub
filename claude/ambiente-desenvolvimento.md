@@ -115,7 +115,7 @@ contexto. Não afetam sessões abertas no terminal.
   agents/                os 8 subagentes (§3 da orquestração)
   hooks/
     lembrete-etapa.sh    imprime etapa e modelo na abertura
-  etapa-atual            uma linha, ex: E1 — trocar ao virar de etapa
+  etapa                  uma linha, ex: E1 — trocar ao virar de etapa
 ```
 
 ---

@@ -1,5 +1,5 @@
 #!/bin/sh
-# §4.1 do orquestracao-e-modelos.md — lembrete de etapa e modelo no início
+# §4.2 do orquestracao-e-modelos.md — lembrete de etapa e modelo no início
 # da sessão. A etapa vem de .claude/etapa (uma linha), nunca da branch —
 # branch é por sessão, etapa não é. Tabela: §6.2.
 set -e
@@ -36,12 +36,22 @@ if aviso == "2":
         "veja claude/orquestracao-e-modelos.md §6.2."
     )
 else:
-    linhas = [f"{etapa} · {descricao} — /model {modelo} · /effort {effort}"]
+    linhas = [
+        f"{etapa} · {descricao} — /model {modelo} · /effort {effort}",
+        "Shift+Tab → plan mode antes de executar — é o que liga o opusplan",
+    ]
     if aviso == "1":
         linhas.append(
-            "⚠️ opusplan NÃO cobre esta etapa: Opus precisa ficar na execução, "
-            "não só no plano (§6.2)"
+            "⚠️ opusplan NÃO cobre esta etapa: /model opus + /effort xhigh na "
+            "execução também — erro que não quebra teste (§6.2)"
         )
+    linhas.append(
+        "Revisores (§3.1.1): pule em template, CSS, migration de um campo, "
+        "renomeação e texto de interface; chame sempre em agenda, dinheiro, "
+        "notificação, permissão, dado pessoal, constraint e concorrência. "
+        "Critério: o teste pegaria esse erro?"
+    )
+    linhas.append("/clear entre tarefas — uma tarefa, uma sessão, um commit.")
     msg = "\n".join(linhas)
 
 print(json.dumps({"systemMessage": msg}))
