@@ -2843,16 +2843,24 @@ regra de domínio, campo ou migration nova. O que muda no comando:
   senha antiga. A saída é a senha e a tabela *login · papel · empresa/unidade · cai em*.
 - **Autoverificação, dentro da transação:** Van e Veiculo nunca no mesmo fornecedor (nem Veiculo em
   MOVEL, nem Van em FIXO); nenhum agendamento com profissional `DIRIGE`; a unidade sem catálogo
-  com a matriz de fato vazia; nenhuma célula com preço ≤ 0; e o teto Σ vagas ≤ vans em toda parada
-  futura, **pela mesma `conferir_teto` do produto** — não uma segunda cópia da desigualdade.
-  Qualquer falha é um `CommandError` com a lista, e a carga inteira é desfeita. O banco todo é
-  conferido, não só o que a execução criou.
+  com a matriz de fato vazia; e o teto Σ vagas ≤ vans em toda parada futura, **pela mesma
+  `conferir_teto` do produto** — não uma segunda cópia da desigualdade. Preço ≤ 0 **não** é
+  conferido: o `CHECK preco_servico_preco_positivo` o impede no banco, e a invariante mora num
+  lugar só (§4.19). Qualquer falha é um `CommandError` com a lista, e a carga inteira é desfeita.
+  O banco todo é conferido, não só o que a execução criou.
 - **O fixo lotado.** O ocupante reserva, uma atrás da outra, todos os horários livres de
   *amanhã* no Banho & Cia (`horarios_livres_fixo` + `criar_reserva`, com teto de iterações) — o
   mesmo mecanismo da vaga lotada do móvel: reserva comum, em `AGUARDANDO_PAGAMENTO`. Os demais dias
   ficam livres. O endereço que a van usa agora é o do ocupante **na cidade da parada**.
+- **Um pet do ocupante por fornecedor que ele ocupa** (Pipoca no Banho na Porta, Lola na Frota —
+  SCS, Cacau no Banho & Cia): o mesmo pet nos três teria agendamentos sobrepostos amanhã, um
+  cenário impossível. Um banco de dev populado antes desta mudança mantém a Pipoca nas reservas
+  que já existiam — o seed não altera reserva existente.
 - **`PoliticaCondicao` nunca fica sem linha** (§4.9): o `Fornecedor.save()` já cria as três com
-  `atende=False`, e o seed só liga as que o cenário pede — e só se ainda estão no estado padrão.
+  `atende=False`. O seed liga as que o cenário pede **só quando cria o fornecedor nesta
+  execução**; fornecedor que já existia **não é tocado**. "Estado padrão" e "o dono revogou" têm
+  o mesmo valor (`atende=False`, 0 min), então o seed não tem como saber o que é dele e o que o
+  dono mexeu.
 - **CNPJ novo com dígito verificador válido** e determinístico. Troca consciente: a garantia de
   nunca colidir com empresa real passa a ser só *improvável* (raízes `999999xx`), o que é aceitável
   num banco de desenvolvimento que o comando recusa tocar fora de `DEBUG`.

@@ -185,7 +185,7 @@ def test_com_debug_ligado_cria_o_cenario(db, relogio, em_debug):
     assert contagens["Profissional"] == 11
     assert contagens["AtendimentoRegiao"] == 8
     assert contagens["Membro"] == 11
-    assert contagens["Pet"] == 11  # os 10 do tutor e o Pipoca, do ocupante
+    assert contagens["Pet"] == 13  # os 10 do tutor e os 3 do ocupante: Pipoca, Lola e Cacau
     assert contagens["Endereco"] == 6  # 4 do tutor, 2 do ocupante
     assert get_user_model().objects.count() == 14
     assert get_user_model().objects.filter(is_superuser=True).count() == 1
@@ -241,9 +241,16 @@ def test_so_movel_cria_os_moveis_e_a_familia_inteira(db, relogio, em_debug):
 
 
 def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, em_debug):
+    """As duas juntas já fazem o cenário inteiro: rodar SEM flag em seguida não
+    acrescenta nada, e o que existe é tudo (`test_sem_flag_cria_tudo`)."""
     _rodar(fixo=True, movel=True)
+    das_duas = _contagens()
 
     assert _fornecedores_criados() == SO_MOVEIS | SO_FIXOS | FAMILIA
+
+    _rodar()
+
+    assert _contagens() == das_duas
 
 
 def test_sem_flag_cria_tudo(db, relogio, em_debug):
@@ -264,8 +271,9 @@ def test_flag_nunca_apaga_nada(db, relogio, em_debug, opcoes):
     assert _contagens() == completo
 
 
-def test_a_base_entra_com_qualquer_flag(db, relogio, em_debug):
-    _rodar(fixo=True)
+@pytest.mark.parametrize("opcoes", [{"fixo": True}, {"movel": True}])
+def test_a_base_entra_com_qualquer_flag(db, relogio, em_debug, opcoes):
+    _rodar(**opcoes)
 
     assert PerfilCliente.objects.filter(user__username__in=["tutor@pethub.test", "ocupante@pethub.test"]).count() == 2
     assert get_user_model().objects.filter(username="admin@pethub.test", is_superuser=True).exists()
@@ -368,6 +376,21 @@ def _van_e_veiculo():
     Veiculo.objects.create(fornecedor=_fornecedor(FROTA_SBC), apelido="Kombi", placa="KOM1B23", capacidade_pets=2)
 
 
+def _movel_sem_van_com_veiculo():
+    """Só a checagem "MOVEL tem Veiculo": sem Van, a de "Van e Veiculo" não dispara."""
+    movel = Fornecedor(
+        empresa=_fornecedor(FROTA_SBC).empresa,
+        nome="Móvel sem van",
+        tipo=Fornecedor.Tipo.MOVEL,
+        endereco_cep="09725000",  # já normalizado: aqui não passa por `derivar_regiao_do_endereco`
+        endereco_logradouro="Rua do Teste",
+        endereco_numero="1",
+        duracao_vaga_minutos=120,
+    )
+    movel.save()
+    Veiculo.objects.create(fornecedor=movel, apelido="Kombi", placa="SVN1A23", capacidade_pets=2)
+
+
 def _fixo_com_van():
     Van.objects.create(fornecedor=_fornecedor(AMIGO_FIEL), apelido="Van intrusa", placa="INT1R23")
 
@@ -407,8 +430,8 @@ def _paradas_acima_do_teto():
     ("violacao", "trecho"),
     [
         pytest.param(_van_e_veiculo, "Van e Veiculo", id="van-e-veiculo"),
-        pytest.param(_van_e_veiculo, "Veiculo", id="movel-com-veiculo"),
-        pytest.param(_fixo_com_van, "Van", id="fixo-com-van"),
+        pytest.param(_movel_sem_van_com_veiculo, "MOVEL e tem Veiculo", id="movel-com-veiculo"),
+        pytest.param(_fixo_com_van, "FIXO e tem Van", id="fixo-com-van"),
         pytest.param(_motorista_atendendo, "DIRIGE", id="motorista-atendendo"),
         pytest.param(_preco_em_matriz_vazia, PATINHAS_SCS, id="matriz-vazia-com-preco"),
         pytest.param(_paradas_acima_do_teto, "teto", id="paradas-acima-do-teto"),
@@ -434,13 +457,6 @@ def test_a_autoverificacao_desfaz_a_carga_inteira(db, relogio, em_debug):
         _rodar()
 
     assert _contagens() == antes
-
-
-def test_o_cenario_limpo_passa_na_autoverificacao(db, relogio, em_debug):
-    """O controle positivo dos casos acima: sem violação nenhuma, não levanta."""
-    _rodar()
-    _rodar(fixo=True)
-    _rodar(movel=True)
 
 
 # ─── Os fornecedores que já existiam ficam como estão ───
@@ -562,11 +578,13 @@ def test_as_patinhas_sa_nao_atendem_mais_gato_mas_guardam_o_preco_e_a_scs_nasce_
     assert Profissional.objects.filter(fornecedor=_fornecedor(PATINHAS_SA)).count() == 2
 
 
-def test_nenhuma_celula_cobrada_ou_inclusa_tem_preco_zero(db, relogio, em_debug):
+def test_o_cenario_tem_celula_incluso_so_no_corte_de_unhas(db, relogio, em_debug):
+    """É o "Incluso" que a tela mostra em vez de R$ 0,00 (`catalogo-servicos.md`
+    §5.3). Preço ≤ 0 nunca chega a existir — é do CHECK do banco, não do seed (§4.19)."""
     _rodar()
 
-    assert not PrecoServico.objects.filter(preco_centavos__lte=0).exists()
-    assert PrecoServico.objects.filter(modo=PrecoServico.Modo.INCLUSO, preco_centavos__gt=0).exists()
+    incluso = PrecoServico.objects.filter(modo=PrecoServico.Modo.INCLUSO)
+    assert set(incluso.values_list("item_catalogo__servico__slug", flat=True)) == {"corte-unhas"}
 
 
 def test_a_familia_loja_nao_tem_gigante_nem_gato(db, relogio, em_debug):
@@ -590,8 +608,6 @@ def test_o_banho_e_cia_tem_taxi_dog_em_sa_e_amanha_sem_nenhum_horario_livre(db, 
     assert horarios_livres_fixo(loja, amanha, 30) == []
     depois_de_amanha = HOJE + datetime.timedelta(days=2)
     assert horarios_livres_fixo(loja, depois_de_amanha, 30) != []
-    # Só a reserva do ocupante: nada do tutor.
-    assert not Reserva.objects.filter(fornecedor=loja, cliente__user__username="tutor@pethub.test").exists()
 
 
 def test_o_meio_periodo_do_amigo_fiel_so_vale_a_tarde_com_dois_profissionais(db, relogio, em_debug):
@@ -635,6 +651,80 @@ def test_as_politicas_de_condicao_so_mudam_onde_o_cenario_pede(db, relogio, em_d
     }
     for nome in (FROTA_SCS, BANHO_SOLO, PATINHAS_SA, PATINHAS_SCS, BANHO_E_CIA, FAMILIA_LOJA, FAMILIA_VAN):
         assert {atende for atende, _ in politicas(nome).values()} == {False}, nome
+
+
+def _politica_idoso(nome):
+    return PoliticaCondicao.objects.filter(fornecedor=_fornecedor(nome), condicao__slug="IDOSO")
+
+
+def test_fornecedor_que_ja_existia_nao_tem_a_politica_reconfigurada(db, relogio, em_debug):
+    """O seed só configura a `PoliticaCondicao` de um fornecedor que ELE cria
+    nesta execução. Um dono que revogou ou reajustou não é revertido na próxima:
+    "atende=False, 0 min" é estado padrão e também recusa declarada, e o seed
+    não tem como distinguir os dois (§4.9)."""
+    _rodar()
+    _politica_idoso(AMIGO_FIEL).update(atende=False, acrescimo_minutos=0)  # o dono revogou
+    _politica_idoso(FROTA_SBC).update(acrescimo_minutos=45)  # o dono reajustou
+
+    _rodar()
+
+    assert _politica_idoso(AMIGO_FIEL).values_list("atende", "acrescimo_minutos").get() == (False, 0)
+    assert _politica_idoso(FROTA_SBC).values_list("atende", "acrescimo_minutos").get() == (True, 45)
+
+
+def test_so_o_fornecedor_criado_agora_recebe_a_politica(db, relogio, em_debug):
+    """`--fixo` cria o Amigo Fiel; o dono revoga; `--movel` cria a Frota (que
+    ganha a política) e não toca no Amigo Fiel."""
+    _rodar(fixo=True)
+    _politica_idoso(AMIGO_FIEL).update(atende=False, acrescimo_minutos=0)
+
+    _rodar(movel=True)
+
+    assert _politica_idoso(AMIGO_FIEL).values_list("atende", "acrescimo_minutos").get() == (False, 0)
+    assert _politica_idoso(FROTA_SBC).values_list("atende", "acrescimo_minutos").get() == (True, 15)
+
+
+# ─── O ocupante ───
+
+
+def test_nenhuma_reserva_do_seed_e_do_tutor_e_o_ocupante_ocupa_tres_fornecedores(db, relogio, em_debug):
+    """O tutor da demonstração não nasce com reserva que não fez, em nenhum
+    fornecedor. O controle positivo: o ocupante tem reserva nos três que ocupa."""
+    _rodar()
+
+    assert set(Reserva.objects.values_list("cliente__user__username", flat=True)) == {"ocupante@pethub.test"}
+    assert set(Reserva.objects.values_list("fornecedor__nome", flat=True)) == {BANHO_NA_PORTA, FROTA_SCS, BANHO_E_CIA}
+
+
+def test_o_ocupante_usa_um_pet_por_fornecedor_que_ocupa(db, relogio, em_debug):
+    _rodar()
+
+    onde = {}
+    for pet, fornecedor in Agendamento.objects.values_list("pet__nome", "reserva__fornecedor__nome"):
+        onde.setdefault(pet, set()).add(fornecedor)
+
+    assert onde == {"Pipoca": {BANHO_NA_PORTA}, "Lola": {FROTA_SCS}, "Cacau": {BANHO_E_CIA}}
+
+
+def _sobreposicoes():
+    achadas = []
+    for pet in Pet.objects.all():
+        horarios = list(Agendamento.objects.filter(pet=pet).order_by("inicio", "fim").values_list("inicio", "fim"))
+        for (_, fim_anterior), (inicio, _) in zip(horarios, horarios[1:], strict=False):
+            if inicio < fim_anterior:
+                achadas.append(pet.nome)
+    return achadas
+
+
+def test_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, em_debug):
+    """Um pet não está em dois lugares ao mesmo tempo: o painel do ocupante, ou
+    o de quem olhar o dado, não pode mostrar um cenário impossível."""
+    _rodar()
+    assert _sobreposicoes() == []
+
+    relogio.momento += datetime.timedelta(days=1)
+    _rodar()
+    assert _sobreposicoes() == []
 
 
 # ─── Os pets e os endereços do tutor ───
@@ -718,8 +808,11 @@ def test_o_cenario_serve_a_tela_do_movel_lotado(db, relogio, em_debug):
     # Thor com os três serviços no Banho na Porta: o corte de unhas vem incluso
     # no banho (R$ 60 + R$ 30, e não R$ 110). A parada das 9h de amanhã está
     # lotada — a próxima vaga é a das 14h, não a primeira do dia.
-    por_nome = {r.fornecedor.nome: r for r in buscar_fornecedores(sao_bernardo, thor, [banho, higienica, unhas])}
-    movel_com_van = por_nome[BANHO_NA_PORTA]
+    # A lista é o conjunto inteiro: o Tosa Itinerante não oferece higiênica nem
+    # unhas, e é cortado; os outros quatro de São Bernardo oferecem tudo.
+    com_tres = {r.fornecedor.nome: r for r in buscar_fornecedores(sao_bernardo, thor, [banho, higienica, unhas])}
+    assert set(com_tres) == {BANHO_NA_PORTA, FAMILIA_VAN, FROTA_SBC, AMIGO_FIEL}
+    movel_com_van = com_tres[BANHO_NA_PORTA]
     assert movel_com_van.preco_centavos == 9000
     amanha = HOJE + datetime.timedelta(days=1)
     assert movel_com_van.proxima_vaga.inicio == instante_local(amanha, datetime.time(14))
@@ -727,17 +820,25 @@ def test_o_cenario_serve_a_tela_do_movel_lotado(db, relogio, em_debug):
     assert lotada.agendamentos.exists()
 
     # Mel: unhas cobrada (R$ 75 + R$ 37,50 + R$ 25) e a duração composta (115
-    # min → 120) cabe na vaga de 120 — a regra B não a tira da lista. O outro
-    # móvel antigo não oferece unhas.
-    linha_mel = {r.fornecedor.nome: r for r in buscar_fornecedores(sao_bernardo, mel, [banho, higienica, unhas])}
-    assert linha_mel[BANHO_NA_PORTA].preco_centavos == 13750
-    assert TOSA_ITINERANTE not in linha_mel
+    # min → 120) cabe na vaga de 120 — a regra B não a tira da lista. Com os três
+    # serviços o Tosa continua fora e a Frota e a Família passam dos 120 min da
+    # vaga (médio de pelo duplo); sobram o Banho na Porta e o Amigo Fiel (fixo,
+    # sem vaga).
+    mel_com_tres = {r.fornecedor.nome: r for r in buscar_fornecedores(sao_bernardo, mel, [banho, higienica, unhas])}
+    assert set(mel_com_tres) == {BANHO_NA_PORTA, AMIGO_FIEL}
+    assert mel_com_tres[BANHO_NA_PORTA].preco_centavos == 13750
+    # O controle positivo: só o banho, e o Tosa Itinerante aparece para a Mel — o
+    # que a tirava da lista acima era o serviço que ele não oferece, não a Mel.
+    mel_so_banho = _nomes(buscar_fornecedores(sao_bernardo, mel, [banho]))
+    assert mel_so_banho == {BANHO_NA_PORTA, TOSA_ITINERANTE, FROTA_SBC, FAMILIA_VAN, AMIGO_FIEL}
 
     # O Tosa Itinerante cobre a cidade e não abriu nenhuma vaga: aparece na lista,
-    # sem próxima vaga ("sem vaga aberta ainda"), e com preço próprio.
-    sem_vaga = {r.fornecedor.nome: r for r in buscar_fornecedores(sao_bernardo, thor, [banho])}[TOSA_ITINERANTE]
-    assert sem_vaga.proxima_vaga is None
-    assert sem_vaga.preco_centavos != por_nome[BANHO_NA_PORTA].preco_centavos
+    # sem próxima vaga ("sem vaga aberta ainda"), e com preço próprio — comparado
+    # com o Banho na Porta no MESMO carrinho (só o banho).
+    so_banho = {r.fornecedor.nome: r for r in buscar_fornecedores(sao_bernardo, thor, [banho])}
+    assert set(so_banho) == {BANHO_NA_PORTA, TOSA_ITINERANTE, FROTA_SBC, FAMILIA_VAN, AMIGO_FIEL}
+    assert so_banho[TOSA_ITINERANTE].proxima_vaga is None
+    assert so_banho[TOSA_ITINERANTE].preco_centavos != so_banho[BANHO_NA_PORTA].preco_centavos
 
 
 def test_a_frota_cobre_sa_sem_nenhuma_vaga_la(db, relogio, em_debug):
@@ -775,9 +876,8 @@ def test_scs_sem_pet_lista_as_patinhas_mesmo_com_a_matriz_vazia(db, relogio, em_
     sem_pet = _nomes(buscar_fornecedores(_cidade("São Caetano do Sul")))
     com_pet = _nomes(buscar_fornecedores(_cidade("São Caetano do Sul"), _pet("Thor"), [_banho()]))
 
-    assert PATINHAS_SCS in sem_pet
-    assert PATINHAS_SCS not in com_pet
-    assert {FROTA_SCS, FAMILIA_LOJA} <= com_pet
+    assert sem_pet == {FROTA_SCS, PATINHAS_SCS, FAMILIA_LOJA}
+    assert com_pet == {FROTA_SCS, FAMILIA_LOJA}
 
 
 def test_o_banho_solo_atende_o_thor_e_recusa_a_mel_pela_regra_b(db, relogio, em_debug):

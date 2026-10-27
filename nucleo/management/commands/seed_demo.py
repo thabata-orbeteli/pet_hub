@@ -302,14 +302,19 @@ class Command(BaseCommand):
             self._pet(tutor, nome, raca, peso_kg, _anos_atras(anos), especie=especie, **campos)
 
         ocupante = self._cliente(ocupante_user, "11999990002", [ENDERECO_DO_OCUPANTE, ENDERECO_DO_OCUPANTE_EM_SCS])
-        pipoca = self._pet(ocupante, "Pipoca", "Shih Tzu", "6.00", datetime.date(2022, 3, 10))
+        # Um pet por fornecedor que ele ocupa: o mesmo pet nos três teria reservas
+        # sobrepostas amanhã (9h no Banho na Porta, 10h na Frota — SCS, 9h–13h no
+        # Banho & Cia), um cenário impossível. Mesmo perfil (Shih Tzu, 6 kg), então
+        # a mesma célula de preço e a mesma duração em qualquer um deles.
         return SimpleNamespace(
             banho=banho,
             sao_bernardo=sao_bernardo,
             santo_andre=santo_andre,
             sao_caetano=sao_caetano,
             ocupante=ocupante,
-            pipoca=pipoca,
+            pipoca=self._pet(ocupante, "Pipoca", "Shih Tzu", "6.00", datetime.date(2022, 3, 10)),
+            lola=self._pet(ocupante, "Lola", "Shih Tzu", "6.00", datetime.date(2022, 6, 5)),
+            cacau=self._pet(ocupante, "Cacau", "Shih Tzu", "6.00", datetime.date(2021, 11, 20)),
         )
 
     def _moveis_antigos(self, base):
@@ -328,7 +333,7 @@ class Command(BaseCommand):
         self._membro(self._usuario("dono.tosa"), empresa_b, Membro.Papel.DONO)
 
         paradas = self._paradas(movel_1, base.sao_bernardo, PARADAS_DO_DIA)
-        self._ocupar_vaga(movel_1, paradas[0], base)
+        self._ocupar_vaga(movel_1, paradas[0], base, base.pipoca)
 
     def _frota(self, base):
         empresa = self._empresa("Frota Pet Móvel (demo)", _cnpj("99999901"))
@@ -337,6 +342,7 @@ class Command(BaseCommand):
             FROTA_SBC,
             Fornecedor.Tipo.MOVEL,
             {"cep": "09725-000", "logradouro": "Avenida Kennedy", "numero": "500"},
+            politicas={"IDOSO": 15},  # AGRESSIVO fica `atende=False`: nasce assim (§4.9)
             duracao_vaga_minutos=120,
         )
         scs = self._fornecedor(
@@ -355,13 +361,12 @@ class Command(BaseCommand):
             self._van(scs, f"Van {numero}", f"FRT2B0{numero}")
         self._catalogo_completo(sbc, OFERTA_COMPLETA)
         self._catalogo_completo(scs, OFERTA_COMPLETA, gigante=False)
-        self._politica(sbc, "IDOSO", 15)  # AGRESSIVO fica `atende=False`: nasce assim (§4.9)
 
         # Paradas só em São Bernardo — de propósito, nenhuma em Santo André: a
         # Frota cobre SA e aparece na busca sem vaga aberta (§3.5.5.8).
         self._paradas(sbc, base.sao_bernardo, [(datetime.time(14), 3)])
         paradas_scs = self._paradas(scs, base.sao_caetano, [(datetime.time(10), 2)])
-        self._ocupar_vaga(scs, paradas_scs[0], base)
+        self._ocupar_vaga(scs, paradas_scs[0], base, base.lola)
 
         self._membro(self._usuario("dono.frota"), empresa, Membro.Papel.DONO)
         self._membro(self._usuario("op.frota.scs"), empresa, Membro.Papel.OPERADOR, scs)
@@ -414,6 +419,7 @@ class Command(BaseCommand):
             AMIGO_FIEL,
             Fornecedor.Tipo.FIXO,
             {"cep": "09715-000", "logradouro": "Rua Jurubatuba", "numero": "800"},
+            politicas={"IDOSO": 15, "AGRESSIVO": 30},
         )
         for nome in ("Amanda", "João"):
             self._profissional(loja, nome, Profissional.Funcao.ATENDE)
@@ -422,8 +428,6 @@ class Command(BaseCommand):
         # Regra própria vale SÓ ela (§10.8 D2): a Maria não atende depois das 13h.
         self._horario_da_loja(loja, datetime.time(9), datetime.time(13), profissional=meio_periodo)
         self._catalogo_completo(loja, OFERTA_COMPLETA)
-        self._politica(loja, "IDOSO", 15)
-        self._politica(loja, "AGRESSIVO", 30)
 
         self._membro(self._usuario("dono.amigofiel"), empresa, Membro.Papel.DONO)
         self._membro(self._usuario("op.amigofiel"), empresa, Membro.Papel.OPERADOR)
@@ -448,7 +452,7 @@ class Command(BaseCommand):
         self._cobre(loja, base.santo_andre, AtendimentoRegiao.Tipo.TAXI_DOG)
 
         # Amanhã: reservas do ocupante até não sobrar horário. Os demais dias ficam livres.
-        self._lotar_agenda_do_fixo(loja, hoje_parede() + datetime.timedelta(days=1), base)
+        self._lotar_agenda_do_fixo(loja, hoje_parede() + datetime.timedelta(days=1), base, base.cacau)
         self._membro(self._usuario("dono.banhocia"), empresa, Membro.Papel.DONO)
 
     def _familia(self, base):
@@ -500,8 +504,14 @@ class Command(BaseCommand):
             empresa.save()
         return empresa
 
-    def _fornecedor(self, empresa, nome, tipo, endereco, **campos):
-        """Fornecedor novo: endereço `{cep, logradouro, numero}`, região derivada do CEP."""
+    def _fornecedor(self, empresa, nome, tipo, endereco, politicas=None, **campos):
+        """Fornecedor novo: endereço `{cep, logradouro, numero}`, região derivada do CEP.
+
+        `politicas` (`{slug da condição: minutos a mais}`) liga a `PoliticaCondicao`
+        do fornecedor — e SÓ quando o seed o cria nesta execução. Fornecedor que já
+        existia não é tocado: as três linhas nascem com `atende=False` (§4.9), e
+        "estado padrão" e "o dono revogou" são o mesmo valor, então o seed não tem
+        como saber o que é dele e o que o dono mexeu."""
         fornecedor = Fornecedor.objects.filter(empresa=empresa, nome=nome).first()
         if fornecedor is None:
             fornecedor = Fornecedor(
@@ -517,6 +527,8 @@ class Command(BaseCommand):
             derivar_regiao_do_endereco(fornecedor)
             fornecedor.full_clean()
             fornecedor.save()
+            for slug, minutos in (politicas or {}).items():
+                self._ligar_politica(fornecedor, slug, minutos)
         return fornecedor
 
     def _movel(self, empresa, nome, regiao):
@@ -571,16 +583,14 @@ class Command(BaseCommand):
             if not existe:
                 criar_regra_disponibilidade(fornecedor, dia_semana, inicio, fim, profissional=profissional)
 
-    def _politica(self, fornecedor, slug, minutos):
-        """As três linhas nascem com o Fornecedor, `atende=False` (§4.9). Liga a
-        que o cenário pede — e só se ela ainda está no estado padrão: o que o
-        dono mexeu não é tocado."""
+    def _ligar_politica(self, fornecedor, slug, minutos):
+        """As três linhas nascem com o Fornecedor, `atende=False` (§4.9); esta liga
+        uma. Só `_fornecedor` a chama, no fornecedor que acabou de criar."""
         politica = PoliticaCondicao.objects.get(fornecedor=fornecedor, condicao__slug=slug)
-        if not politica.atende and politica.acrescimo_minutos == 0:
-            politica.atende = True
-            politica.acrescimo_minutos = minutos
-            politica.full_clean()
-            politica.save()
+        politica.atende = True
+        politica.acrescimo_minutos = minutos
+        politica.full_clean()
+        politica.save()
 
     def _catalogar(self, fornecedor, oferta):
         """Um `ItemCatalogo` por serviço e, dele, só as `CELULAS` — `gerar_matriz`
@@ -732,26 +742,26 @@ class Command(BaseCommand):
                     primeiro_dia.append(parada)
         return primeiro_dia
 
-    def _ocupar_vaga(self, fornecedor, parada, base):
-        """Uma vaga da parada vai para a reserva do ocupante, e a busca tem de
-        pular para a próxima ("próxima vaga"). Reserva de outro cliente, para o
-        tutor da demonstração não nascer com uma que ele não fez. Fica em
-        `AGUARDANDO_PAGAMENTO`, como toda reserva sem pagamento, e conta como
-        ativa. O endereço é o do ocupante na cidade da parada."""
+    def _ocupar_vaga(self, fornecedor, parada, base, pet):
+        """Uma vaga da parada vai para a reserva do ocupante com o `pet` dele, e a
+        busca tem de pular para a próxima ("próxima vaga"). Reserva de outro
+        cliente, para o tutor da demonstração não nascer com uma que ele não fez.
+        Fica em `AGUARDANDO_PAGAMENTO`, como toda reserva sem pagamento, e conta
+        como ativa. O endereço é o do ocupante na cidade da parada."""
         if parada.agendamentos.filter(status__in=STATUS_ATIVOS).exists():
             return
         criar_reserva(
             base.ocupante,
             fornecedor,
-            [ItemMovel(pet=base.pipoca, parada=parada, servicos=[base.banho])],
+            [ItemMovel(pet=pet, parada=parada, servicos=[base.banho])],
             endereco=base.ocupante.enderecos.get(regiao=parada.regiao),
         )
 
-    def _lotar_agenda_do_fixo(self, fornecedor, dia, base):
-        """Reservas do ocupante, uma atrás da outra, até a loja não ter mais
-        horário livre em `dia` — o mesmo mecanismo da vaga do móvel (reserva
-        comum, sem pagamento). A duração é a que a reserva vai compor."""
-        duracao = compor_atendimento(fornecedor, base.pipoca, [base.banho], dia).duracao_minutos
+    def _lotar_agenda_do_fixo(self, fornecedor, dia, base, pet):
+        """Reservas do ocupante com o `pet` dele, uma atrás da outra, até a loja
+        não ter mais horário livre em `dia` — o mesmo mecanismo da vaga do móvel
+        (reserva comum, sem pagamento). A duração é a que a reserva vai compor."""
+        duracao = compor_atendimento(fornecedor, pet, [base.banho], dia).duracao_minutos
         for _ in range(LIMITE_DE_RESERVAS_DO_OCUPANTE):
             livres = horarios_livres_fixo(fornecedor, dia, duracao)
             if not livres:
@@ -759,7 +769,7 @@ class Command(BaseCommand):
             criar_reserva(
                 base.ocupante,
                 fornecedor,
-                [ItemFixo(pet=base.pipoca, inicio=livres[0].inicio, servicos=[base.banho])],
+                [ItemFixo(pet=pet, inicio=livres[0].inicio, servicos=[base.banho])],
             )
         raise CommandError(
             f"'{fornecedor.nome}' ainda tinha horário livre em {dia:%d/%m} depois de "
@@ -786,12 +796,12 @@ class Command(BaseCommand):
             celulas = PrecoServico.objects.filter(item_catalogo__fornecedor=fornecedor).count()
             if celulas:
                 falhas.append(f"'{fornecedor.nome}' devia ter a matriz vazia e tem {celulas} célula(s).")
-        sem_preco = PrecoServico.objects.filter(preco_centavos__lte=0).count()
-        if sem_preco:
-            falhas.append(f"{sem_preco} célula(s) com preço ≤ 0 — célula ausente é NAO_OFERECE (§3.4.6).")
         # O teto, pela mesma regra do produto (`conferir_teto`), parada a parada.
+        # Preço ≤ 0 não é conferido aqui: o CHECK `preco_servico_preco_positivo` o
+        # impede no banco, e a invariante mora num lugar só (§4.19).
         for parada in ParadaMovel.objects.filter(ativa=True, data__gte=hoje_parede()).select_related("fornecedor"):
             try:
+                # Chamada direta, sem o lock do Fornecedor que o docstring pede: aqui só lê, dentro do atomic, num comando de dev.
                 conferir_teto(parada.fornecedor, parada)
             except TetoDeVansEstourado as erro:
                 falhas.append(f"'{parada.fornecedor.nome}' estoura o teto de vans em {parada}: {erro}")

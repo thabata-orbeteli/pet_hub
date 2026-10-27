@@ -25,8 +25,9 @@ python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 - **Base** (sempre): admin, tutor, ocupante, pets, endereços. **Família Pet** entra inteira com
   qualquer flag.
 - **Falha barulhenta.** No fim o comando confere o que o cenário não pode violar (Van e Veiculo no
-  mesmo fornecedor, motorista como recurso de agendamento, unidade sem catálogo com célula, preço ≤ 0,
-  teto de vans). Se algo estiver errado, `CommandError` com a lista e a carga inteira é desfeita.
+  mesmo fornecedor, motorista como recurso de agendamento, unidade sem catálogo com célula, teto de
+  vans). Se algo estiver errado, `CommandError` com a lista e a carga inteira é desfeita. Preço ≤ 0 não
+  entra: o CHECK do banco já o impede.
 
 *SBC = São Bernardo do Campo · SA = Santo André · SCS = São Caetano do Sul.*
 
@@ -48,7 +49,9 @@ python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 
 **Políticas de condição** (`PoliticaCondicao`): Frota — SBC atende `IDOSO` (+15 min) e recusa
 `AGRESSIVO`; Amigo Fiel atende `IDOSO` (+15) e `AGRESSIVO` (+30). Nos demais as três linhas existem com
-`atende=False` — ausência declarada é recusa (§4.9). **Todo fornecedor nasce com as três linhas.**
+`atende=False` — ausência declarada é recusa (§4.9). **Todo fornecedor nasce com as três linhas.** O
+seed só as configura **quando cria o fornecedor**: rodar de novo não reverte o que o dono mexeu (revogar
+o `IDOSO` do Amigo Fiel, por exemplo, fica revogado).
 
 **Catálogo "completo":** os 11 serviços, com trimming e stripping só em pelagem dupla e dura, e sem
 trimming/stripping para gato. O corte de unhas é âncora do banho e vem **incluso** nos portes MINI e
@@ -114,7 +117,12 @@ Todos com a **mesma senha**, a impressa pelo comando. Profissional (ATENDE/DIRIG
 
 O `ocupante` também existe — é quem ocupa as vagas e os horários — mas **sem senha utilizável** e fora
 da tabela. Reservas dele ficam em `AGUARDANDO_PAGAMENTO` (não há pagamento nem worker de expiração
-antes da E5).
+antes da E5). Nenhuma reserva do seed é do tutor.
+
+Ele usa **um pet por fornecedor que ocupa** — Pipoca no Banho na Porta, Lola na Frota — SCS e Cacau no
+Banho & Cia (três Shih Tzu de 6 kg) —, para nenhum pet ter agendamentos sobrepostos. ⚠️ Um banco de dev
+populado antes dessa mudança mantém a Pipoca nas reservas que já existiam: o seed não altera reserva
+existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 
 > ⚠️ **A agenda do dia ainda é um placeholder** (`fornecedores/views.py`): os logins por unidade
 > (`dono.patinhas.sa`, `op.frota.scs`) só provam o vínculo e o redirecionamento, não o escopo na tela.
