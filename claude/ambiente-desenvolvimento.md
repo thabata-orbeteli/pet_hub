@@ -77,7 +77,8 @@ não vão pro Git.
 
 > **Nota sobre plugins:** o `superpowers` puxa subagente sozinho em boa parte dos
 > fluxos. Em tarefa pequena, o preâmbulo *"não abra subagentes nesta sessão"* resolve
-> sem precisar desativar o plugin.
+> sem precisar desativar o plugin — **mas desde 14/11/2026 ele não é mais o padrão**: no
+> regime Max valem os revisores do §3.1 e §3.1.1 da orquestração (§10).
 
 > ⚠️ Plugins executam código com os seus privilégios, e a Anthropic não verifica o que vem
 > de fora do marketplace oficial.

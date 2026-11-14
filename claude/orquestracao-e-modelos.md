@@ -2,7 +2,12 @@
 
 > Fecha o **ponto 10** da agenda de decisões (`architecture.md` §11).
 > Escrito em 08/09/2026 · **executado e revisado em 09/09/2026**
-> · **modo de permissão e hook de lembrete fechados em 27/10/2026**.
+> · **modo de permissão e hook de lembrete fechados em 27/10/2026**
+> · **regime Max em 14/11/2026 (§10)**.
+
+> ⚠️ **Desde 14/11/2026 vale o regime Max (§10)**: modelo padrão `opus` · `high`, tarefas na
+> fila (`docs/fila.md`), lista de parada e merge automático restrito. **Onde este documento
+> falar em `opusplan` como padrão (§6.1, §7), leia como o *fallback* do §10.**
 
 ---
 
@@ -12,13 +17,14 @@
 |---|---|
 | 3 plugins `voltagent` + marketplace de terceiro | ✅ removidos |
 | Plugins do app enxugados para `engineering` + `product-management` | ✅ feito |
-| `~/.claude/settings.json` com `opusplan` + `effortLevel` | ✅ aplicado |
+| `~/.claude/settings.json` com `opusplan` + `effortLevel` | ✅ aplicado — **trocado em 14/11/2026 por `opus` + `high`** (§10) |
+| **Regime Max** — fila, lista de parada, merge automático restrito | ✅ **§10** (14/11/2026) |
 | **Os 9 documentos no repositório e no GitHub** | ✅ `thabata-orbeteli/pet_hub` |
 | `.gitignore` antes do primeiro código | ✅ feito |
 | **Os 8 subagentes em `.claude/agents/`** | ✅ criados e commitados |
 | **Hook de pre-commit** (grep de segredo → ruff → pytest) | ✅ `.githooks/pre-commit` |
-| **Modo de permissão `acceptEdits` + allowlist** | ⬜ a aplicar (§4.3) |
-| **Hook de lembrete de etapa** | ⬜ a aplicar (§4.2) |
+| **Modo de permissão `acceptEdits` + allowlist** | ✅ aplicado — projeto desde `7ae627b`; escopo user em 14/11/2026 (§4.3) |
+| **Hook de lembrete de etapa** | ✅ aplicado — `7ae627b`; reescrito para o regime Max em 14/11/2026 (§4.2, §10) |
 | As 3 skills (E1/E4) | ⬜ dependem de existir código |
 
 > ⚠️ **Correção de 27/10/2026.** Este §0 dizia *"falta: os 3 hooks (E0)"*, mas o
@@ -321,7 +327,11 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 
 ## 6. Modelos e intensidade
 
-### 6.1 `opusplan` é o padrão ✅ aplicado
+### 6.1 `opusplan` é o padrão ✅ aplicado — **substituído em 14/11/2026 (§10)**
+
+> ⚠️ **Com o regime Max o padrão é `opus` · `high`, não `opusplan`** (§10.1). Esta seção
+> fica como o **fallback**: se o Max não renovar, volta o `opusplan` abaixo e **nada mais
+> muda** — fila, lista de parada e revisores continuam valendo.
 
 ```json
 // ~/.claude/settings.json — ver §4.3 para o bloco permissions
@@ -385,6 +395,9 @@ Pro exige créditos; sessão que precisa de 1M devia ter sido três).
 
 ## 7. Pro → Max
 
+> ✅ **Virou realidade em 14/11/2026: o projeto passou ao regime Max** (§10). A tabela abaixo
+> é o raciocínio original e serve de régua se o Max não renovar — não de plano.
+
 | | Recomendação |
 |---|---|
 | **E0 → E4** | **Pro aguenta**, com `opusplan`, Sonnet no grosso, `/clear` entre tarefas |
@@ -440,11 +453,13 @@ isso é falha silenciosa da família do §4.23: ele não erra, ele acerta a cois
 
 ◀ VOCÊ ESTÁ AQUI — E3.5
 
-AGORA         acceptEdits + allowlist (§4.3)
-              hook de lembrete de etapa (§4.2) — entra ANTES ou JUNTO
-              disciplina de revisores do §3.1.1 valendo
-              seed_demo com fornecedor FIXO (hoje só tem móvel)
-              G45 — o fixo sem horário na busca, agora visível na tela
+✅ FEITO      acceptEdits + allowlist (§4.3) · hook de lembrete de etapa (§4.2)
+              seed_demo com fornecedor FIXO e móvel (27/10)
+              regime Max (§10, 14/11) — fila em docs/fila.md
+
+AGORA         disciplina de revisores do §3.1.1 valendo
+              docs/status.md (auditoria de 14/11) → as tarefas viram a fila
+              G45 — o fixo sem horário na busca: agora é E3.5, o fixo entrou na onda 1
               conferir premissa de móvel nos templates de E3
 
 E4            vagas, fila e custos · skill tarefa-do-worker
@@ -459,3 +474,102 @@ E7            §16 revisado pelo revisor-de-seguranca
 ⚠️ ~21/11/2026   o PAT do GitHub expira — refazer o MCP
 ⬜ pendente      esvaziar a pasta do OneDrive corporativo
 ```
+
+---
+
+## 10. Regime Max ✅ *fechado em 14/11/2026*
+
+> **A Thábata aprova o plano e o PR, não cada ação.** Dentro de uma tarefa o agente executa
+> sem pedir licença; nas bordas — o plano antes, o PR depois, e a lista de parada (§10.4) no
+> meio — a decisão continua dela.
+
+**O que muda:** o modelo padrão (§10.1), os revisores deixam de ser opcionais (§10.2), o
+trabalho passa a vir de uma fila (§10.3), e há uma lista do que **para e pergunta** (§10.4).
+**O que não muda:** pre-commit, CI, plan mode por tarefa, a disciplina do §3.1.1 e os
+`deny` do §4.3.
+
+### 10.1 Modelo e esforço
+
+| | Padrão |
+|---|---|
+| Sessão comum | `opus` · `high` |
+| **E2, E5, E6** e o **rateio da E4** | `opus` · **`xhigh`, a sessão inteira** (§6.2) |
+| Bug que já resistiu a uma tentativa | `opus` · `xhigh` |
+| `max` | uma sessão só, quando `xhigh` já falhou |
+
+> ⚠️ **Fallback:** se o Max não renovar, volta o `opusplan` do §6.1 e **nada mais muda** —
+> fila, lista de parada e revisores valem igual. É por isso que o §6.1 não foi apagado.
+
+### 10.2 Revisores
+
+Valem o **§3.1** e o **§3.1.1**, sem mudança: dois é o normal, quatro é o pico, e se o teste
+pegaria o erro o revisor é redundante. **O preâmbulo *"não abra subagentes nesta sessão"*
+deixa de ser o padrão** — continua existindo para tarefa pequena, como escolha explícita.
+
+### 10.3 A fila — `docs/fila.md`
+
+`docs/fila.md` é a **fonte das tarefas**. A sessão não inventa o que fazer: pega a próxima.
+Cada tarefa tem:
+
+| Campo | Conteúdo |
+|---|---|
+| **id** | `T-001`, `T-002`… — nunca reaproveitado |
+| **etapa** | `E3.5`, `E4`… |
+| **modelo / esforço** | herdado do §10.1, salvo exceção escrita |
+| **revisores** | os que o §3.1 manda para esta tarefa |
+| **objetivo** | uma frase |
+| **referência** | documento + seção — a regra vive lá, não aqui |
+| **pronto quando** | **testes + tela** — etapa não fecha sem tela (`architecture.md` §17) |
+| **para se** | condições específicas da tarefa, além da lista do §10.4 |
+| **merge** | `auto` ou `manual` (§10.5) |
+| **status** | `a fazer` · `em andamento` · `feito` · `parado` |
+
+**O ciclo de cada tarefa:**
+
+```
+plan mode da tarefa (guarda-de-escopo antes) → executa → pytest → revisores aplicáveis
+→ commit → marca "feito" na fila → próxima
+```
+
+`/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
+as tarefas vêm da seção *"Lacunas para a fila"* do `docs/status.md`, depois que a Thábata
+a ordenar. Prioridade de produto é dela, não do agente.
+
+### 10.4 Lista de parada — para e pergunta, não decide sozinho
+
+1. **Migration que remove ou altera** coluna, constraint ou dado existente. *Campo novo
+   passa.*
+2. **Qualquer coisa de dinheiro** — a E5 inteira.
+3. **Dependência nova.**
+4. **Mudança em** `settings.py`, `.claude/`, `.githooks/`, `.github/` ou `render.yaml`.
+5. **Tarefa que contradiz um documento** — o documento vence, e a contradição é decisão dela.
+6. **O mesmo teste falhando depois de duas tentativas de correção.**
+
+> **Parar é registrar:** a tarefa vira `parado` na fila, com o motivo em uma linha, e a
+> sessão passa à próxima tarefa que não dependa dela. Perguntar e ficar esperando bloqueia a
+> fila inteira.
+
+### 10.5 Merge automático — restrito
+
+O PR vai à `main` **sem aprovação** só quando **todas** as condições valem:
+
+- **CI verde**;
+- **revisores de domínio sem achado bloqueante**;
+- **nenhum item da lista de parada (§10.4) tocado**;
+- a tarefa marcada **`merge: auto`** na fila.
+
+**Merge commit** — nunca squash, nunca force.
+
+> ⚠️ **Merge na `main` é deploy.** O `render.yaml` declara `autoDeployTrigger: checksPass`
+> (`architecture.md` §13.7): o que passa no CI sobe. E **não há branch protection** — o
+> repositório é privado no plano gratuito, que não oferece. Portanto **a regra é do agente,
+> não da plataforma; quem segura é o CI.** Um CI com teste fraco vira um deploy sem ninguém
+> olhando — e por isso o merge é `manual` por padrão e `auto` por escolha, tarefa a tarefa.
+>
+> **Este próprio PR (`chore/regime-max`) não tem merge automático** — ele mexe na rede de
+> segurança. **G50** (`architecture.md` §7) manda rever o merge automático **antes do piloto
+> com tutor real**.
+
+### 10.6 `/ultrareview`
+
+Continua **no fim de cada etapa**, e é rodado pela **Thábata** — o agente não o dispara.
