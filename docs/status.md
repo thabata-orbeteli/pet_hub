@@ -1,0 +1,198 @@
+# Status — auditoria de 14/11/2026
+
+> **Foto do repositório em `09c35df`**, feita para alimentar a fila (`docs/fila.md`).
+> **Nada foi corrigido** — só medido. Classificação: **feito** · **parcial** · **só no doc** ·
+> **só no código**. Prova sempre em `[arquivo:linha]` ou commit. Os testes **não foram
+> rodados** nesta auditoria; "tem teste" significa que o teste existe, não que passa agora.
+> Os achados vieram de leitura por três agentes e as provas mais pesadas foram conferidas à mão
+> (C5, C6, `MENSAGEM_FIXO`, `ATRASO_INFORMADO`, §17).
+
+## 1. Resumo
+
+- **E0–E3: feitas.** E3 fechou como serviço; telas só no Admin nas E1/E2, por decisão.
+- **E3.5: parcial.** C1–C4 existem; **C5 (checkout) e C6 (agenda do dia) são placeholders**, mas
+  `architecture.md:2713` diz *"✅ fechado em 25/09/2026"* — o fechamento é falso.
+- **O fixo não funciona na tela.** Domínio e seed estão prontos; a escolha de horário trava em
+  `MENSAGEM_FIXO` [agendamentos/views.py:39,248]. O código ainda trata o fixo como onda 2.
+- **E4: só no doc.** Existe `PadraoParadaMovel`; não há fila, deslize, custos nem rateio.
+- **Marca: nada implementado.** 91 cores cruas, 12 "Pet Hub" à mão, sem `@theme`, sem fonte.
+- **`deslocamento_medio_minutos` existe**, mas só o seed de lojas fixas o preenche.
+
+## 2. Etapas
+
+| Etapa | Classe | Prova | Observação |
+|---|---|---|---|
+| E0 fundação | feito | `913b5b9` `effed0f` `9ed2be2` · `render.yaml` · `.github/workflows/ci.yml` · `.githooks/pre-commit` · `nucleo/views.py:10` | monitor de uptime ⬜ (`architecture.md:2290`); `/health/` só checa o banco (G35) |
+| E1 cadastros e catálogo | feito | `a9774b8` `de2e511` `0cfd2a2` `360ca6f` · `tests/test_{contas,fornecedores,pets,regioes,catalogo}.py` | tela é o Admin, por decisão |
+| E2 agenda e concorrência | feito | `5459b25` `bfdb128` `5d64077` `26b5f65` · `tests/test_{disponibilidade,parada_movel,reserva,eventos,remanejo}.py` | `services/remarcacao.py` é só docstring (G44) |
+| E3 busca e reserva | feito | `399d2b3` `ea7aa56` `a27f3f8` `ac6f6f8` · `tests/test_{composicao,snapshot,busca,aceite_e3}.py` | fechada como serviço |
+| **E3.5 telas** | **parcial** | C1 `a344db8` · C2 `bd6ef3b` · C3 `c826b76` · C4 `03410fd` `d85f736` | C5 e C6 placeholders (§3) |
+| E4 vagas, fila, custos | só no doc | `PadraoParadaMovel` [agendamentos/models/parada_movel.py:73] | sem gerador de roteiro, `ordem_fila`, custos, alerta de horizonte |
+| E5–E7 | só no doc | `financeiro/` e `notificacoes/` vazios | fora do escopo desta foto |
+
+## 3. Telas da E3.5
+
+| Tela | Rota · view | Teste | Estado |
+|---|---|---|---|
+| C2 busca | `/busca/` · `busca` | `tests/test_tela_busca.py` | existe |
+| C3 carrinho | `/fornecedores/<pk>/carrinho/` · `carrinho` | `tests/test_tela_carrinho.py` | existe |
+| C4 horário | `/fornecedores/<pk>/horario/` · `escolher_horario` | `tests/test_tela_horario.py` | **só móvel** |
+| **C5 checkout** | `/fornecedores/<pk>/confirmar/` · `confirmar` [agendamentos/views.py:358] | indireto | **placeholder** — só GET, não chama `criar_reserva`, *"Confirmação e pagamento em construção"* [templates/carrinho/confirmar.html:16]. Sem *"esse horário acabou de ser ocupado"* |
+| **C6 agenda do dia** | `/painel/agenda/` [fornecedores/views.py:7] | só 200/403 [tests/test_acesso.py] | **placeholder** — *"Em construção"* [templates/painel/agenda_do_dia.html:7] |
+
+> ⚠️ **C6 é a contrapartida obrigatória do N3** (o fornecedor não recebe WhatsApp). Continua
+> sem existir.
+
+## 4. O fixo de ponta a ponta
+
+**Funciona (domínio e seed):** `seed_demo` cria 6 lojas fixas com profissionais, regra de
+disponibilidade e catálogo [nucleo/management/commands/seed_demo.py:394-479], inclusive um
+"fixo lotado" [:760-775]. `horarios_livres_fixo` [agendamentos/services/disponibilidade.py:131].
+`criar_reserva(ItemFixo)` [agendamentos/services/reserva.py:90,259]. Busca e preço do fixo
+[agendamentos/services/busca.py]. Carrinho não distingue o tipo.
+
+**Quebra ou não existe:**
+
+| Ponto | Prova |
+|---|---|
+| Escolha de horário do fixo cai em *"ainda não recebe agendamento pelo Pet Hub"* | [agendamentos/views.py:39,248] · teste que crava o oposto do que a onda 1 pede: [tests/test_tela_horario.py:418] |
+| "Escolher horário" aparece no fixo e leva ao beco | [templates/carrinho/_rodape.html:5] |
+| **G45** — `horarios_livres_fixo` não aplica `janela_de_antecedencia()`; o checkout recusa o que a grade ofereceria | [disponibilidade.py:131-187] × [reserva.py:440-451] |
+| Nenhuma tela chama `horarios_livres_fixo` | só `reserva.py`, seed e testes |
+| Multi-pet no fixo: "cabem os dois?" sem resposta | G45 (c) |
+| A busca não mostra horário nem endereço do fixo | [templates/busca/_resultados.html:11-16] |
+
+**Onde o código assume van:** `agendamentos/horario.py` (`Horario.parada`, `vagas_livres_movel`) ·
+`agendamentos/carrinho.py` (`Escolha(parada_id, …)`, descarta escolha sem parada ou sem endereço;
+docstring "endereço onde a van atende" `:160`) · `views.py` (`_sem_grade` exige
+`ATENDIMENTO_MOVEL`; `_escolher_horario_post` faz `get_object_or_404(ParadaMovel)`; `confirmar`
+lê parada) · templates `carrinho/horario.html:27,34-49`, `carrinho/confirmar.html:11,13` ("Onde"
+= endereço do tutor, que no fixo não é onde o atendimento acontece), `busca/_resultados.html:12,15`
+· filtro `proxima_vaga` em `nucleo/templatetags/apresentacao.py`.
+
+## 5. Gs abertos
+
+Gatilhos de negócio, financeiros, de piloto ou de marca (G1–G8, G11–G18, G20, G22, G23, G25–G28,
+G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum código esperado.
+
+| G | Classe | Prova | Observação |
+|---|---|---|---|
+| G21 | só no doc | `latitude` em `contas/migrations/0002` | nenhum geocodificador |
+| G24 | parcial | `gerar_matriz` em `catalogo/services.py` (`c934de7`) | serviço sim, tela de lote não |
+| G29 | só no doc | — | latência, ninguém mediu |
+| G33 | só no doc | `requirements.txt:3` | gatilho é a E4 |
+| G35 | só no doc | [nucleo/views.py:10-16] | `/health/` só banco |
+| G36–G38 | só no doc | `config/settings.py:65-70,189` · `render.yaml` | batem com o doc |
+| G39 | só no doc | [agendamentos/models/parada_movel.py:32] · [contas/services.py:15] | divergência de critério presente |
+| G40 | feito (alerta) | `_post_clean` em `agendamentos/admin.py`, `fornecedores/admin.py` · [tests/test_remanejo.py:331] | alarme de versão do Django |
+| G44 | só no doc | `services/remarcacao.py` (1 linha) | remarcação não existe |
+| **G45** | **parcial** | §4 acima | gatilho agora é E3.5; (a)(b)(c) abertos |
+| G46 | só no doc | [fornecedores/admin.py:158-200] fora do form · modelo certo em [agendamentos/admin.py:37-55] | sem teste de "erro no campo, não 500" |
+| G47 | só no doc | [busca.py:71] × [reserva.py:327] | duplicação existe |
+| G49 | só no doc | [reserva.py:183] | `ultima_observacao` sem filtro de fornecedor |
+| G50 | só no doc | `architecture.md:1698` · `orquestracao` §10 | sem branch protection, sem workflow de merge — a regra é do agente |
+| ~~G48~~ | **feito** | `fbd93cd` · [catalogo/services.py:292-317] (`_celula_do_servico` lê `celulas_oferecidas`) · [tests/test_composicao.py:425] · [tests/test_reserva.py:360-400,468,488] | recusa serviço bloqueado e desativado |
+
+## 6. O "CONFERIR" do §9 da orquestração
+
+| Item | Classe | Prova |
+|---|---|---|
+| skill `nova-entidade` | feito | `.claude/skills/nova-entidade/SKILL.md` · `dac6fbc` |
+| skill `migration-segura` | feito | `.claude/skills/migration-segura/SKILL.md` · `dac6fbc` |
+| `revisor-de-agenda` em uso | **só no doc** | agente existe (`d808c27`); `git log --grep revisor` não o cita. O que há na E2 é *ultrareview* (`9d4cc84` `b20c342` `26b5f65`), que não é o subagente. **Pode ter sido usado sem registro** — o repositório não prova |
+| plugin `design` religado | **não** | `enabledPlugins` do user não o lista; ausente de `installed_plugins.json`. A orquestração `:117` ainda diz *"UX vem do plugin design"* |
+
+## 7. Marca no frontend
+
+> Escopo: 13 templates em `templates/` e 1 CSS fonte (`static/css/input.css`, 3 linhas).
+> `output.css` e `.venv` fora.
+
+| Medida | Número |
+|---|---|
+| Classes de cor crua do Tailwind | **91** em 13 templates |
+| Cores hex (templates / CSS fonte) | 0 / 0 |
+| "Pet Hub" à mão em template | **10** (9 em `<title>`/texto + logo `base.html:12`) |
+| "Pet Hub" em texto de tela vindo de Python | **2** [agendamentos/views.py:37,39] |
+| `BRAND` em settings ou context processor | não existe (`config/settings.py:123-126`: só `request`, `auth`, `messages`) |
+| `@theme` | não existe |
+| Fontes carregadas | **nenhuma** (pilha sans padrão do Tailwind; único `<link>` é `base.html:7`) |
+| Controles clicáveis < 48px | ~14 explícitos, até ~25 (estimativa por grep, não medição em tela) |
+
+**Cores:** só slate, teal, amber e red. Top: `text-slate-700` 14 · `text-slate-600` 14 ·
+`text-teal-700` 9 · `text-amber-800` 7. Arquivos: `carrinho/horario.html` 21 · `base.html` 13 ·
+`busca/_resultados.html` 9 · `carrinho/_bloco.html` 8 · `registration/login.html` 7. O teal-700
+é o "primário" improvisado; amber vira aviso, red vira erro.
+
+**Toque:** nenhum template usa `h-12`/`min-h-12`/`py-3`. Botão principal é `px-4 py-2` (~40px)
+em 5 CTAs (`login.html:29` · `_rodape.html:5` · `horario.html:65` · `busca.html:34` ·
+`_bloco.html:37`); pílulas `px-3 py-1` (~28px); links de texto sem padding (~20px: `base.html:16`
+"Sair", `_bloco.html:6` "Tirar"). `text-sm` (14px) em 43 pontos, e o corpo do tutor pede 16px.
+Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
+
+**Riscos da troca:** `tests/test_frontend.py` tem 2 asserts de classe crua; testes com o texto
+"Pet Hub" quebram. **Concordância:** a marca é feminina — *"do Pet Hub"* vira *"da Auzza"*
+[403.html:7] [carrinho.html:28] e *"pelo Pet Hub"* vira *"pela Auzza"* [views.py:39];
+`{{ BRAND.name }}` sozinho não resolve. O logo é texto (`base.html:12`); não existe `static/img`.
+`input.css` tem `@source "../../nucleo"`, o que indica classe vinda de Python — o grep não achou.
+
+## 8. Motivo do atraso (N9) e a fila
+
+- **A E4 não começou no código.** Só comentários e docstrings mencionam fila ou deslize
+  [nucleo/tempo.py:12] [agendamentos/services/eventos.py:13,65,91].
+- **`inicio_previsto`** existe em `Agendamento` [agendamentos/models/reserva.py:202]
+  e na migration `0002`. **Nenhum código de produção escreve nele**; só
+  [tests/test_eventos.py:236].
+- **`AgendamentoEvento`** existe, *append-only* por trigger [agendamentos/models/eventos.py:92].
+  `TipoEvento` tem CRIADO, TRANSICAO, REMANEJADO, REAGENDADO [eventos.py:34-40].
+  **`ATRASO_INFORMADO` não existe** — só em docs (`architecture.md:1019`, `notificacoes.md:349`).
+- **`Fornecedor.deslocamento_medio_minutos` existe** [fornecedores/models.py:74], migration
+  `fornecedores/0001_initial.py:51` → **não é campo novo; `architecture.md:528` não dispara a
+  lista de parada.** Mas: o comentário diz *"só relevante para FIXO"* [models.py:73], o `clean`
+  não o exige nem valida para o móvel, e o **seed só o preenche em duas lojas fixas com
+  veículo** [seed_demo.py:442,465]. **Nenhum móvel tem valor — e sem valor a medição de
+  "trânsito" nunca confirma.**
+- **Faltam para o N9:** declaração "Trânsito pesado hoje" por van e por data (sem model) ·
+  `ATRASO_INFORMADO` · `MensagemEnviada.template` com a variante (§15.2) · um produtor de
+  `inicio_previsto`. O deslize do N5 (≥20 min, +30, 1h30) também não existe — esperado, é E4.
+
+## 9. Divergências doc × código
+
+1. **§17 "✅ fechado em 25/09"** [architecture.md:2713] × C5 e C6 placeholders. A regra *etapa
+   não fecha sem tela* (§17.4) está violada.
+2. **`claude/ambiente-desenvolvimento.md:482-487`** diz que `testar-telas.md` "já testa C2…C6";
+   o próprio `claude/testar-telas.md:5-8` tem só a seção do seed e `:127` admite a agenda como
+   placeholder.
+3. **Fixo na onda 1** (14/11) × `MENSAGEM_FIXO` e o comentário *"fixo… são onda 2"*
+   [views.py:248]. O `architecture.md:2928` já marca o trecho como "Superado em 14/11" — **o
+   código está atrás do doc.**
+4. **`orquestracao:117,452`** contam com o plugin `design`, não habilitado.
+5. **Seed × `testar-telas.md`:** o seed cria 6 lojas fixas, mas ninguém as testa no navegador —
+   a tela trava em `MENSAGEM_FIXO`.
+6. **`deslocamento_medio_minutos`**: decisão de 14/11 diz que vale para o móvel; código e
+   comentário dizem só fixo/taxi dog.
+
+## 10. Lacunas para a fila
+
+> **Rascunho agrupado por dependência técnica — não é prioridade de produto.** Quem ordena e
+> decide `merge: auto|manual` é a Thábata (`orquestracao` §10.3, §10.5). A coluna *Para?*
+> aponta o item da lista de parada (§10.4) provável, quando há.
+
+| # | Lacuna | Referência | Para? |
+|---|---|---|---|
+| L1 | **Fixo na tela de horário**: grade do fixo, `Escolha` sem parada, `confirmar` sem parada, texto de "Onde" (loja × endereço do tutor); remover `MENSAGEM_FIXO` e inverter o teste `test_fornecedor_fixo_ainda_nao_tem_grade` | G45 · §3.5 | teste existente contradiz o doc (item 5) |
+| L2 | **G45 (a)(b)(c)**: serviço único de "horários reserváveis do fixo" que aplique `janela_de_antecedencia()` e responda "cabem os dois pets?" | G45 | agenda → `revisor-de-agenda` |
+| L3 | **C5 checkout (sem pagar)**: `POST` que chama `criar_reserva`, *"esse horário acabou de ser ocupado"*, `[14h só o Thor]`, tela de reserva criada | §17 · CLAUDE.md | concorrência → `revisor-de-agenda` |
+| L4 | **C6 agenda do dia**: primeira tela do painel, agendamento novo destacado, status de confirmação | §17.2 · N3 | — |
+| L5 | **Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482` | §17.4 | só doc |
+| L6 | **`testar-telas.md`**: roteiro tela a tela de C2…C6, fixo e móvel | `claude/testar-telas.md` | só doc |
+| L7 | **Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens, fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina) | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
+| L8 | **Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py` | `marca-identidade.md` §3 | — |
+| L9 | **Alvo de toque 48px (tutor) / 56px (balcão)** nos ~14–25 controles | `ambiente-desenvolvimento.md` (frontend) | — |
+| L10 | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `architecture.md` §3.5.4 | só se virar obrigatório (aí é constraint) |
+| L11 | **G46**: validação do Admin de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` + teste "erro no campo, não 500" | G46 | — |
+| L12 | **G47**: unificar `_cobre_a_cidade` × `_endereco_cai_na` | G47 | — |
+| L13 | **G49**: filtro de `ultima_observacao` por fornecedor | G49 | só com mais de um fornecedor |
+| L14 | **Registro de uso do `revisor-de-agenda`** — ou decidir que o §9 do doc está resolvido | orquestração §9 | decisão |
+| L15 | **Plugin `design`**: religar ou tirar de `orquestracao:117,452` | orquestração §9 | decisão |
+| L16 | **N9 / E4 (motivo do atraso)**: `ATRASO_INFORMADO`, declaração "trânsito pesado" por van e data, produtor de `inicio_previsto`, `MensagemEnviada.template` | `notificacoes.md` §6.4 · `architecture.md` §3.7.5, §15.2 | migration de tabela nova passa; **depende da E4** |
+| L17 | **G50**: rever o merge automático antes do piloto com tutor real | `architecture.md:1698` | — |
