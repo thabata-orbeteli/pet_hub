@@ -845,7 +845,7 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 > de três meses atrás continua verdadeira.
 
 > ⬜ **Adiado, registrado em 24/09/2026:** o ramo **taxi dog** do §3.6.10. A `Reserva` ainda
-> não tem o campo `taxi_dog` (onda 2); quando ele entrar, o fixo com taxi dog passa a exigir
+> não tem o campo `taxi_dog` (onda 2 — **onda 1 desde 14/11/2026**, §3.5.4); quando ele entrar, o fixo com taxi dog passa a exigir
 > endereço pela mesma porta (`_validar_endereco`). Contra qual região o endereço confere ali —
 > a área do taxi dog (§3.8.3) — é decisão da sessão do taxi dog, não desta.
  
@@ -3041,7 +3041,8 @@ regra de domínio, campo ou migration nova. O que muda no comando:
   nunca colidir com empresa real passa a ser só *improvável* (raízes `999999xx`), o que é aceitável
   num banco de desenvolvimento que o comando recusa tocar fora de `DEBUG`.
 - **Taxi dog em nível de cidade.** `criar_atendimento_regiao` aceita a cidade, então o Banho & Cia
-  declara `TAXI_DOG` em Santo André. O §3.8.3 prevê **bairros** (onda 2) — a linha é uma
+  declara `TAXI_DOG` em Santo André. O §3.8.3 prevê **bairros** (onda 2 — **antes do piloto
+  desde 14/11/2026**, G55) — a linha é uma
   extrapolação do seed, não decisão de modelo. As duas lojas com veículo ganham
   `deslocamento_medio_minutos` e `teto_tempo_fora_minutos` (§3.5.4), sem os quais a antecedência
   mínima do taxi dog fica indefinida.

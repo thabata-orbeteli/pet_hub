@@ -230,7 +230,7 @@ genérico.** Ninguém escolhe o texto à mão.
 |---|---|---|
 | Atendimento anterior demorou | **deduzido:** o atendimento anterior da mesma van ainda está em andamento além do previsto | "O atendimento anterior levou mais tempo que o previsto. Nova previsão para o {pet}: entre {hora_inicio} e {hora_fim}. Avisamos de novo se mudar." |
 | Trânsito — van | **declarado + medido:** o operador ligou "Trânsito pesado hoje" **e** o tempo desde a conclusão do cliente anterior passou do deslocamento médio do fornecedor | "A equipe pegou trânsito a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
-| Trânsito — motorista do taxi dog (onda 2) | mesma regra da van | "{motorista} pegou trânsito no caminho. Nova previsão de busca: entre {hora_inicio} e {hora_fim}." |
+| Trânsito — motorista do taxi dog (onda 1 desde 14/11/2026) | mesma regra da van | "{motorista} pegou trânsito no caminho. Nova previsão de busca: entre {hora_inicio} e {hora_fim}." |
 | A caminho | **deduzido:** o anterior já foi concluído e a van não chegou — sem trânsito declarado, ou com trânsito declarado que a medição não confirmou | "A equipe já está a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
 | Sem motivo (**padrão**) | nenhum dos casos acima — ex.: o primeiro cliente do dia, que não tem medição | "A equipe está um pouco atrasada. Nova previsão: entre {hora_inicio} e {hora_fim}." |
 | Atraso longo | passou de {limite} | "O atraso passou de {limite}. Você pode esperar ou cancelar sem custo." Botões: "Vou esperar" · "Cancelar sem custo" |
@@ -302,7 +302,7 @@ Não compareceu**.
 
 ### 7.1 Atraso no trajeto ✅ *14/11/2026*
 
-Na tela da van (e, na onda 2, no fluxo do motorista do taxi dog, ao lado de "A caminho"):
+Na tela da van (e, no fluxo do motorista do taxi dog — onda 1 desde 14/11/2026 —, ao lado de "A caminho"):
 
 | Controle | Texto | Observação |
 |---|---|---|

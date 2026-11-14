@@ -182,17 +182,22 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | L1 | **Fixo na tela de horário**: grade do fixo, `Escolha` sem parada, `confirmar` sem parada, texto de "Onde" (loja × endereço do tutor); remover `MENSAGEM_FIXO` e inverter o teste `test_fornecedor_fixo_ainda_nao_tem_grade` | G45 · §3.5 | teste existente contradiz o doc (item 5) |
 | L2 | **G45 (a)(b)(c)**: serviço único de "horários reserváveis do fixo" que aplique `janela_de_antecedencia()` e responda "cabem os dois pets?" | G45 | agenda → `revisor-de-agenda` |
 | L3 | **C5 checkout (sem pagar)**: `POST` que chama `criar_reserva`, *"esse horário acabou de ser ocupado"*, `[14h só o Thor]`, tela de reserva criada | §17 · CLAUDE.md | concorrência → `revisor-de-agenda` |
-| L4 | **C6 agenda do dia**: primeira tela do painel, agendamento novo destacado, status de confirmação | §17.2 · N3 | — |
+| L4 | **C6 agenda do dia** *(revisto em 14/11, telas)*: primeira tela do painel, **só leitura**, atualiza a cada 60 s com aviso **"Sem conexão"**, rótulos "Confirmado" · "Não confirmado" · "Sem resposta" · "Pagamento pendente" · "Livre" · "↳ continua", selo **"1ª vez"** (cliente novo neste pet shop), layouts por van / por profissional | §17.11.5 · §4.23.1 caso 8 · N3 (G56) | — |
 | L5 | **Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482` | §17.4 | só doc |
 | L6 | **`testar-telas.md`**: roteiro tela a tela de C2…C6, fixo e móvel | `claude/testar-telas.md` | só doc |
-| L7 | **Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens, fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina) | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
+| L7 | **Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens (incluindo os tamanhos de 22 e 28 px dos mocks, *14/11*), fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina) | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
 | L8 | **Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py` | `marca-identidade.md` §3 | — |
 | L9 | **Alvo de toque 48px (tutor) / 56px (balcão)** nos ~14–25 controles | `ambiente-desenvolvimento.md` (frontend) | — |
 | L10 | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `architecture.md` §3.5.4 | só se virar obrigatório (aí é constraint) |
 | L11 | **G46**: validação do Admin de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` + teste "erro no campo, não 500" | G46 | — |
 | L12 | **G47**: unificar `_cobre_a_cidade` × `_endereco_cai_na` | G47 | — |
-| L13 | **G49**: filtro de `ultima_observacao` por fornecedor | G49 | só com mais de um fornecedor |
+| L13 | **G49**: filtro de `ultima_observacao` por fornecedor | G49 | gatilho revisto em 14/11: **durante o piloto**, no primeiro relato de texto fora de contexto |
 | L14 | **Registro de uso do `revisor-de-agenda`** — ou decidir que o §9 do doc está resolvido | orquestração §9 | decisão |
 | L15 | **Plugin `design`**: religar ou tirar de `orquestracao:117,452` | orquestração §9 | decisão |
 | L16 | **N9 / E4 (motivo do atraso)**: `ATRASO_INFORMADO`, declaração "trânsito pesado" por van e data, produtor de `inicio_previsto`, `MensagemEnviada.template` | `notificacoes.md` §6.4 · `architecture.md` §3.7.5, §15.2 | migration de tabela nova passa; **depende da E4** |
 | L17 | **G50**: rever o merge automático antes do piloto com tutor real | `architecture.md:1698` | — |
+| L18 | **G53 — carrinho com bloqueado/indisponível em cinza, com o motivo** *(14/11, telas)*: leitura nova ao lado de `servicos_oferecidos`, sem mexer nela (a busca e a composição dependem de ela trazer só o oferecido) | G53 · `catalogo-servicos.md` §6.2 | **função nova na camada de serviço** (§17.3) |
+| L19 | **G54 — `Pet.sexo` no texto** *(14/11, telas)*: filtro do/da/de ao lado de `artigo`, trocar os *"o {{ pet.nome }}"* fixos, "Subtotal · Mel"; a tela de cadastro do pet vem depois | G54 · `marca-identidade.md` §5.2.1 | — |
+| L20 | **G55 — curar `Regiao` tipo `BAIRRO`** *(14/11, telas)*: faixas de CEP por bairro das três cidades, antes do piloto | G55 · `architecture.md` §3.8.2 | migration de dados |
+| L21 | **Taxi dog na onda 1** *(14/11, telas)*: campo `taxi_dog` + valor na `Reserva` (0 = incluso), declaração de três estados no `Fornecedor`, linha própria no carrinho e o estado "fora do seu bairro" | `architecture.md` §3.5.4, §3.6.2 | **migration de coluna** · dinheiro → `revisor-financeiro` |
+| L22 | **G57 — busca das telas** *(14/11, telas)*: taxi dog e bairro no `ResultadoBusca`, filtro de tipo só com 2+ tipos, cartão sem km, sem resultado sem afirmar o motivo | G57 · `architecture.md` §3.8.6 | **função nova na camada de serviço** (§17.3); depende de L20 |

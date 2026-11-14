@@ -363,7 +363,7 @@ texto antigo (*"A equipe está no trânsito…"*).
   consulta formal só em 1h30.
 - **O que fica registrado:** o evento `ATRASO_INFORMADO` (`{motivo, minutos}`) no agendamento
   e a variante em `MensagemEnviada.template` (`architecture.md` §3.7.5 e §15.2).
-- **Taxi dog (onda 2):** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
+- **Taxi dog (onda 1 desde 14/11/2026; antes, onda 2):** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
 - **Os textos de tela e de WhatsApp são os mesmos** — a fonte é
   `docs/marca-identidade.md` §6.4 (cliente) e §7.1 (controles do operador).
 - **Efeito sobre confiabilidade e dinheiro: nenhum** — `cancelamentos.md` §7.
