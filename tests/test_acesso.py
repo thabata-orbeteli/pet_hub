@@ -41,7 +41,7 @@ def _entrar(client, usuario, next_=None):
 # ─── anônimo ───
 
 
-@pytest.mark.parametrize("rota", ["/", "/painel/agenda/", "/busca/"])
+@pytest.mark.parametrize("rota", ["/", "/painel/agenda/"])
 def test_anonimo_vai_para_o_login_e_volta_depois(client, rota):
     resposta = client.get(rota)
 
@@ -116,10 +116,25 @@ def test_cliente_nao_entra_na_agenda_do_fornecedor(client, usuario, perfil_clien
     assert client.get("/painel/agenda/").status_code == 403
 
 
-def test_membro_nao_entra_na_busca_do_cliente(client, usuario, membro):
+@pytest.mark.django_db
+def test_busca_e_publica_e_o_membro_a_ve_como_visitante(client, usuario, membro):
+    """Desde 14/11/2026 a busca não exige conta (§3.8.7) — é dado público. Quem
+    é do pet shop e abre a busca é um visitante: sem filtro de pet, sem 403."""
     client.force_login(usuario)
 
-    assert client.get("/busca/").status_code == 403
+    resposta = client.get("/busca/")
+
+    assert resposta.status_code == 200
+    assert b'name="pet"' not in resposta.content
+
+
+@pytest.mark.django_db
+def test_agendar_continua_exigindo_conta_de_cliente(client, usuario, membro):
+    """O que a busca soltou fica solto só na busca: o carrinho segue 403 para quem
+    não é tutor, e redireciona o anônimo (`test_busca_sem_cadastro.py`)."""
+    client.force_login(usuario)
+
+    assert client.get("/fornecedores/1/carrinho/").status_code == 403
 
 
 # ─── logout ───
