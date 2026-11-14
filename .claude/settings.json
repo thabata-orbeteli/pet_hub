@@ -50,7 +50,17 @@
       "Bash(git * --upload-pack*)",
       "Bash(git -c *)",
       "Bash(git --config-env*)",
-      "Bash(git * --config*)"
+      "Bash(git * --config*)",
+      "Bash(git checkout -f*)",
+      "Bash(git checkout --force*)",
+      "Bash(git checkout -B*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout * -- *)",
+      "Bash(git checkout .)",
+      "Bash(git switch -f*)",
+      "Bash(git switch --force*)",
+      "Bash(git switch -C*)",
+      "Bash(git switch --discard-changes*)"
     ]
   },
   "hooks": {
