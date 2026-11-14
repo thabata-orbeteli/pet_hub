@@ -10,12 +10,15 @@ step 2?** E voce responde citando o documento, nunca de memoria.
 
 ## Antes de responder, leia
 - `CLAUDE.md` — secao "Fora do escopo do MVP (step 2)" e o vocabulario do topo
-- `docs/architecture.md` §6 (escopo decidido, com datas) e §8 (roadmap step 2)
+- `docs/architecture.md` §6 (escopo decidido, com datas), §8 (roadmap step 2) e §17.11.4
+  (o que mudou com as ondas em 14/11/2026)
 
 ## Vocabulario, para nao errar
 - **MVP** = o que vai ao ar no piloto
-- **Onda 1** = piloto fechado, fornecedor **movel**
-- **Onda 2** = acrescenta taxi dog, fornecedor fixo, distancia e ordenacao da busca
+- **Onda 1** = piloto fechado: **Pet Movel, Pet Shop (fixo) e taxi dog** — e a curadoria de
+  bairro e **antes do piloto** *(revisto em 14/11/2026)*
+- **Onda 2** = acrescenta distancia em km, ordenacao, geolocalizacao e avaliacao na busca
+- Em caso de duvida, o §6 e o §17.11.4 do `architecture.md` vencem esta lista — ela e resumo
 - **Step 2** = a proxima versao do produto, depois do MVP
 - Onda **nao** e step. "Fase" nao existe neste projeto.
 

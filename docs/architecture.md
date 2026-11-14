@@ -2308,9 +2308,9 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 > ⚠️ **14/11/2026 — as ondas mudaram** (topo deste documento, §17.11.4): onda 1 = Pet Móvel,
 > Pet Shop e taxi dog; onda 2 = distância em km, ordenação, geolocalização e avaliação na busca;
 > curadoria de bairro antes do piloto. O `guarda-de-escopo` (hoje um **subagente**,
-> `.claude/agents/guarda-de-escopo.md`) ainda traz a definição antiga escrita no próprio
-> arquivo — *onda 1 = só o móvel; onda 2 = taxi dog, fixo, distância e ordenação* — e precisa
-> ser atualizado antes da próxima classificação de escopo.
+> `.claude/agents/guarda-de-escopo.md`) trazia a definição antiga escrita no próprio arquivo —
+> *onda 1 = só o móvel; onda 2 = taxi dog, fixo, distância e ordenação* — e foi **atualizado em
+> 14/11/2026**, passando a ler também o §17.11.4.
 | **Subagente `revisor-financeiro`** | revisa mudança que toca dinheiro contra §14 inteiro — invariante soma zero, idempotência, reconciliação | **antes de E5** |
  
 > ⚠️ **Corrigido em 10/09/2026: o hook de pre-commit não é `.claude/`, é git
@@ -3103,7 +3103,9 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
 - **Multi-pet em paralelo, na mesma parada.** `disponiveis >= N` → um botão "para os N";
   `0 < disponiveis < N` → *"Cabe 1 dos 2 pets"* e um **`[Só Thor]`** por pet. Nunca agenda
   metade em silêncio. Botão **sem artigo** ("Só Thor", "Só Mel"): o `Pet` não tem sexo, e o artigo
-  seria chute. ✅ *Decidido com a Thábata:* com 3 pets e 2 lugares **também** só `[Só X]` — quem
+  seria chute. ⚠️ **Superado:** o `Pet.sexo` entrou na E3.x7 (§3.3) e, desde 14/11/2026, o botão
+  segue a tabela do `marca-identidade.md` §5.2.1 — "Só o Thor", "Só a Lulu"; sem sexo, "Só Mel"
+  (G54). ✅ *Decidido com a Thábata:* com 3 pets e 2 lugares **também** só `[Só X]` — quem
   quer levar 2 de 3 tira um do carrinho e volta. Combinação na tela seria a busca do melhor
   arranjo (§8.9, step 2) entrando pela porta dos fundos. O arranjo sequencial entre paradas
   também é §8.9.
@@ -3123,6 +3125,8 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
 - **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — fixo, distância e taxi
   dog são onda 2. ⚠️ **Superado em 14/11/2026:** o fixo entrou na onda 1; a mensagem é uma
   **dívida da E3.5** (G45), não uma decisão de produto. Distância e taxi dog seguem onda 2.
+  ⚠️ **E, depois, nas telas da E3.5 (14/11/2026):** o taxi dog também entrou na onda 1; só a
+  distância em km segue onda 2 (§17.11.4).
 - **A constraint do banco manda na grade de teste:** `parada_movel_na_grade` só aceita horário em
   múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
 - **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
@@ -3194,7 +3198,7 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
 Consequências: o taxi dog (§3.5.4) e a área por bairro (§3.8.3, `notificacoes.md` §5.8) passam
 a valer no piloto; G45, G47 e G50 ganham o gatilho **antes do piloto**; o G49 foi revisto
 (fixo e móvel juntos já põem mais de um fornecedor na mesma cidade); o `guarda-de-escopo`
-precisa da definição nova (§12.2).
+foi atualizado com a definição nova (§12.2).
 
 #### 17.11.5 Agenda do dia do pet shop
 
