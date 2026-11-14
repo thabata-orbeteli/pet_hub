@@ -323,7 +323,7 @@ cada 60 s.
 | Pagamento | **Pagamento pendente** | reserva ainda sem pagamento |
 | Bloco | **Livre** | horário sem agendamento |
 | Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
-| Selo | **1ª vez** | só cliente novo — quem já foi atendido não recebe selo |
+| Selo | **1ª vez** | só cliente novo **neste pet shop** — quem já foi atendido por ele não recebe selo |
 | Conexão | **Sem conexão** | a atualização falhou; a agenda na tela pode estar velha |
 
 - **Uma ou duas palavras, sempre com ícone** (§4, §5.2) — **sem exceção**, inclusive na

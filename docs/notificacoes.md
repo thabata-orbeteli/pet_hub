@@ -420,7 +420,7 @@ recusada**, por três motivos:
 > Isso resolve o problema real — *"não vi que entrou"* — sem abrir o canal.
 
 > ⚠️ **Contrapartida revista em 14/11/2026:** o destaque agora é o selo **"1ª vez"**, que marca
-> só **cliente novo** — quem já foi atendido não recebe selo, e o cartão não mostra a hora em
+> só **cliente novo neste pet shop** — quem já foi atendido por ele não recebe selo, e o cartão não mostra a hora em
 > que o agendamento foi feito (`architecture.md` §17.11.5). A agenda continua sendo a primeira
 > tela. **Risco registrado:** um agendamento novo de cliente antigo passar despercebido —
 > exatamente o *"não vi que entrou"* acima (`architecture.md` **G56**).

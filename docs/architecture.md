@@ -1749,7 +1749,7 @@ background.
 | **Sexo do pet opcional no cadastro (`Pet.sexo`), decidindo o artigo** — com sexo, artigo; sem sexo, sem artigo; nos templates da Meta o artigo vai dentro da variável (§3.3, `marca-identidade.md` §5.2.1, `notificacoes.md` N10, G54) | Fica no MVP | **14/11** |
 | **Taxi dog com preço em três estados** — não oferece · oferece com taxa · oferece incluso; **valor 0 = incluso**, na tela "Incluso"; cobrado por reserva (§3.5.4, §4.9) | Fica no MVP (onda 1) | **14/11** |
 | **Busca:** sem cadastro · filtro `Todos · Pet Shop · Pet Móvel · Oferece taxi dog` só com 2+ tipos na região · nomes "Pet Shop" e "Pet Móvel", nunca "loja" · **sem km no piloto, o cartão mostra o bairro** · seletor de serviços depois do pet, nenhum marcado · preço só com pet e serviços · "próxima vaga" sem faixa · sem resultado não afirma o motivo (§3.8.6, G57) | Fica no MVP | **14/11** |
-| **Carrinho:** no Pet Móvel os serviços de um pet são feitos **em sequência**; dois pets ao mesmo tempo só com duas vans · observação repetida com *"Confira antes de seguir"* · prazo de cancelamento sem custo por pet antes de pagar · taxi dog em linha própria no total, e com o estado de fora do bairro (§17.11.2) | Fica no MVP | **14/11** |
+| **Carrinho:** os serviços de um pet são sempre feitos **em sequência**; dois pets ao mesmo tempo só com dois profissionais livres (Pet Shop) ou duas vans do mesmo fornecedor (Pet Móvel) · observação repetida com *"Confira antes de seguir"* · prazo de cancelamento sem custo por pet antes de pagar · taxi dog em linha própria no total, e com o estado de fora do bairro (§17.11.2) | Fica no MVP | **14/11** |
 | **Serviço bloqueado ou indisponível para o pet em cinza, com o motivo** — "nem aparece" só para o que não é oferecido em nenhum perfil (`catalogo-servicos.md` §5, §5.7, §6.2, G53) | Fica no MVP | 27/10 · **registrado em 14/11** |
 | **Escolher horário:** faixa de ~10 min; faixa de dias rolável, dia escolhido sempre visível (§17.11.3) | Fica no MVP | **14/11** |
 | **Agenda do dia na E3.5:** só a agenda, modo leitura, atualiza a cada 60 s, estado sem conexão; rótulos "Confirmado" · "Não confirmado" · "Sem resposta"; **contrapartida do N3 revista — o destaque é o selo "1ª vez"** (§17.11.5, §4.23.1 caso 8, G56) | Fica no MVP | **14/11** |
@@ -1815,7 +1815,7 @@ background.
 | G53 | **Serviço bloqueado ou indisponível para o pet aparece em cinza, com o motivo** *(decidido em 27/10 · registrado em 14/11)* — e o catálogo não tem leitura que devolva isso: `celulas_oferecidas` / `servicos_oferecidos` só trazem o oferecido e **omitem** o resto (§3.6.2, E3.x4). O motivo da plataforma vem de `AplicabilidadeServico.motivo`; o do fornecedor é *"não faz para esse perfil"*. **"Nem aparece" vale só para o que não é oferecido em nenhum perfil** (`catalogo-servicos.md` §5, §5.7, §6.2). É leitura nova na camada de serviço — passa pelo "para e pergunta" do §17.3 | **E3.5** — antes da tela do carrinho |
 | G54 | **`Pet.sexo` na tela e no texto** *(14/11)*. O campo existe desde a E3.x7 (§3.3), mas: **(a)** a tela de cadastro do pet ainda não existe e precisa pedi-lo, **opcional**; **(b)** os *"o {{ pet.nome }}"* fixos dos templates de busca e carrinho não passam pelo filtro `artigo` (tabela em `marca-identidade.md` §5.2.1); **(c)** nos templates da Meta o artigo vai **dentro** da variável (`notificacoes.md` N10), e isso muda o texto submetido | Antes da tela de cadastro do pet e antes de submeter os templates à Meta |
 | G55 | **Curar `Regiao` tipo `BAIRRO`** *(14/11)* — o taxi dog entrou na onda 1 e o cartão da busca mostra o bairro (§3.8.2, §3.5.5.7, §3.8.6). Sem a curadoria, o taxi dog não tem área e o cartão não tem bairro. A vaga do móvel segue por cidade | **Antes do piloto** |
-| G56 | ⚠️ **Risco: agendamento novo passar despercebido** *(14/11)*. A contrapartida do N3 (`notificacoes.md` §9.1) foi revista: o destaque deixou de ser "agendamento novo" e passou a ser o selo **"1ª vez"**, que só marca **cliente novo**. Um agendamento novo de cliente que **já foi atendido** entra sem destaque, e o cartão não mostra a hora em que foi feito (§17.11.5). Com o fornecedor sem WhatsApp, é o caso "não vi que entrou" que o N3 queria evitar | **Durante o piloto fechado** — primeiro relato de fornecedor que descobriu agendamento tarde |
+| G56 | ⚠️ **Risco: agendamento novo passar despercebido** *(14/11)*. A contrapartida do N3 (`notificacoes.md` §9.1) foi revista: o destaque deixou de ser "agendamento novo" e passou a ser o selo **"1ª vez"**, que só marca **cliente novo neste pet shop**. Um agendamento novo de cliente que **já foi atendido por este pet shop** entra sem destaque, e o cartão não mostra a hora em que foi feito (§17.11.5). Com o fornecedor sem WhatsApp, é o caso "não vi que entrou" que o N3 queria evitar | **Durante o piloto fechado** — primeiro relato de fornecedor que descobriu agendamento tarde |
 | G57 | **O `ResultadoBusca` não diz se o fornecedor oferece taxi dog nem se cobre o bairro do endereço** *(14/11)*. O filtro "Oferece taxi dog" e as linhas *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"* (§3.8.6) exigem os dois dados. Pet Shop e Pet Móvel não precisam: filtram por `tipo` | **Antes do piloto** — junto com o taxi dog, que entrou na onda 1 |
  
 ---
@@ -2750,7 +2750,7 @@ cancelamento pelo fornecedor.
  
 | | Decisão |
 |---|---|
-| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida. *Revisto em 14/11/2026:* o destaque é o selo **"1ª vez"** (cliente novo), não mais "agendamento novo" — risco no **G56** |
+| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida. *Revisto em 14/11/2026:* o destaque é o selo **"1ª vez"** (cliente novo neste pet shop), não mais "agendamento novo" — risco no **G56** |
 | **N5** | deslize da fila avisa a partir de **20 min**, e a cada **+30** |
 | **N7** | reconfirmação de peso é **tela, não mensagem** — e por isso não precisa de template |
 | **N8** | teto de tempo fora de casa em **minutos absolutos** |
@@ -3156,9 +3156,13 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
 
 #### 17.11.2 Carrinho
 
-- **Pet Móvel: os serviços de um pet são feitos em sequência**, na van, um de cada vez — é a
-  duração somada do §3.4.3, como já é. **Dois pets ao mesmo tempo só com duas vans** (duas vagas
-  no horário, §10.5).
+- **Os serviços de um pet são sempre feitos em sequência**, no Pet Shop e no Pet Móvel — banho,
+  depois tosa: é a duração somada do §3.4.3, como já é.
+- **"Simultâneo" é dois pets ao mesmo tempo, nunca dois serviços do mesmo pet.** No **Pet Shop**,
+  só com dois recursos livres no horário — o sistema conta **profissionais**, não banheiras
+  (capacidade física não é modelada, §3.5.2). No **Pet Móvel**, só com **duas vans do mesmo
+  fornecedor** livres no horário (duas vagas, §10.5) — a reserva é de um fornecedor só, então
+  nunca mistura vans de duas unidades da mesma empresa.
 - **Serviço bloqueado aparece em cinza, com o `motivo`** *(decisão de 27/10/2026)*. Motivo da
   plataforma: `AplicabilidadeServico.motivo`; do fornecedor: *"não faz para esse perfil"*. **"Nem
   aparece" vale só para o que não é oferecido em nenhum perfil** (`catalogo-servicos.md` §5,
@@ -3195,8 +3199,8 @@ precisa da definição nova (§12.2).
 #### 17.11.5 Agenda do dia do pet shop
 
 - **Na E3.5 o painel tem só a agenda, em modo leitura.**
-- **Atualiza sozinha a cada 60 s.** Se a atualização falhar, a agenda mostra o estado **sem
-  conexão** — nunca a agenda velha como se fosse a atual (§4.23.1, caso 8).
+- **Atualiza sozinha a cada 60 s.** Se a atualização falhar, a agenda mostra o aviso **"Sem
+  conexão"** — nunca a agenda velha como se fosse a atual (§4.23.1, caso 8).
 - **Status com ícone e palavra** (`marca-identidade.md` §4, §7.2). Confirmação, sobre os três
   estados que já existem (§3.7.1, `notificacoes.md` §2.3):
 
@@ -3208,7 +3212,8 @@ precisa da definição nova (§12.2).
 
   Outros: **Pagamento pendente** · **Livre** · **↳ continua**. Todos seguem a regra de uma ou
   duas palavras do balcão, **sem exceção** (`marca-identidade.md` §5.2).
-- **Selo "1ª vez" só para cliente novo.** Quem já foi atendido não recebe selo. **O cartão não
+- **Selo "1ª vez" só para cliente novo _neste pet shop_.** Quem já foi atendido **por este pet
+  shop** não recebe selo; atendimento em outro pet shop da plataforma não conta. **O cartão não
   mostra o horário em que o agendamento foi feito.** É a contrapartida do N3 revista
   (`notificacoes.md` §9.1) — risco no **G56**.
 - **Layouts:** tablet de 1024 px **organizado por van** (Pet Móvel) · celular de 390 px · Pet

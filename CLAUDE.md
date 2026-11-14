@@ -690,7 +690,7 @@ notificação sem resolver nada que o painel não resolva.
 > vira o fornecedor descobrindo tarde.
 >
 > ⚠️ **Revista em 14/11/2026:** o destaque passou a ser o selo **"1ª vez"**, que marca só
-> **cliente novo** — quem já foi atendido não recebe selo, e o cartão não mostra a hora em que
+> **cliente novo neste pet shop** — quem já foi atendido por ele não recebe selo, e o cartão não mostra a hora em que
 > o agendamento foi feito. **Risco registrado: agendamento novo de cliente antigo passar
 > despercebido (G56).** `architecture.md` §17.11.5.
 >
@@ -866,7 +866,8 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
 - **Agenda do dia como primeira tela**, com **agendamento novo destacado** — é a
   contrapartida de o fornecedor não receber WhatsApp (N3). **Entra na E3.5.**
   *(14/11/2026)* **Na E3.5 o painel tem só a agenda, em modo leitura**, atualizando a cada
-  60 s, com estado **sem conexão**. O destaque é o selo **"1ª vez"** (só cliente novo; G56).
+  60 s, com o aviso **"Sem conexão"**. O destaque é o selo **"1ª vez"** (só cliente novo
+  neste pet shop; G56).
   Layouts: tablet de 1024 px por van · celular de 390 px · Pet Shop por profissional.
 - **Agenda** — blocos de 30 min, com o **status de confirmação do cliente** visível:
   **Confirmado** · **Não confirmado** · **Sem resposta** *(14/11/2026)*; e ainda **Pagamento
