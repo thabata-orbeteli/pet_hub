@@ -23,7 +23,19 @@
       "Bash(.venv/bin/python manage.py collectstatic*)",
       "Bash(npm run build)",
       "Bash(npm run watch:css)",
-      "Bash(docker compose up -d db)"
+      "Bash(docker compose up -d db)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git fetch)",
+      "Bash(git fetch *)",
+      "Bash(git pull)",
+      "Bash(git pull *)",
+      "mcp__github__create_pull_request",
+      "mcp__github__pull_request_read",
+      "mcp__github__list_pull_requests"
+    ],
+    "ask": [
+      "mcp__github__merge_pull_request"
     ],
     "deny": [
       "Bash(python3 manage.py flush*)",

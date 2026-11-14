@@ -23,7 +23,7 @@
 | `.gitignore` antes do primeiro código | ✅ feito |
 | **Os 8 subagentes em `.claude/agents/`** | ✅ criados e commitados |
 | **Hook de pre-commit** (grep de segredo → ruff → pytest) | ✅ `.githooks/pre-commit` |
-| **Modo de permissão `acceptEdits` + allowlist** | ✅ aplicado — projeto desde `7ae627b`; escopo user em 14/11/2026 (§4.3) |
+| **Modo de permissão `auto` + allowlist + `deny`** | ✅ aplicado — projeto desde `7ae627b` (então em `acceptEdits`); **`auto` desde 14/11/2026** (§4.3) |
 | **Hook de lembrete de etapa** | ✅ aplicado — `7ae627b`; reescrito para o regime Max em 14/11/2026 (§4.2, §10) |
 | As 3 skills (E1/E4) | ⬜ dependem de existir código |
 
@@ -31,7 +31,7 @@
 > `ambiente-desenvolvimento.md` — mais novo — já descreve o pre-commit funcionando em
 > `.githooks/pre-commit`, e **ele já inclui o grep de segredo**. Então dos três hooks de E0,
 > **dois existem dentro de um** e falta apenas o **lembrete de etapa** — que ganhou função
-> nova e virou pré-requisito do `acceptEdits` (§4.2).
+> nova e virou pré-requisito do modo de permissão — então `acceptEdits`, hoje `auto` (§4.2, §4.3).
 
 ---
 
@@ -205,7 +205,8 @@ banco, qualquer coisa que envolva concorrência.
 Era o terceiro hook de E0 e ganhou uma segunda função que o tornou **pré-requisito** do
 §4.3, não mais um conforto.
 
-**O problema que ele resolve:** com `defaultMode` em `acceptEdits`, a sessão **abre pronta
+**O problema que ele resolve:** com `defaultMode` em `auto` *(era `acceptEdits` até
+14/11/2026 — o argumento é o mesmo)*, a sessão **abre pronta
 para escrever**. Nada mais obriga a passar por plan mode — e sem plan mode o `opusplan` não
 liga, ou seja, **o Sonnet planeja e escreve sem ninguém perceber** (§1.1). A chuva de
 aprovações estava funcionando acidentalmente como lombada; tirando ela, precisa de outra.
@@ -228,10 +229,22 @@ aprovações estava funcionando acidentalmente como lombada; tirando ela, precis
 > ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
 > Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).
 
-### 4.3 Modo de permissão — `acceptEdits` + allowlist ✅ *fechado em 27/10/2026*
+### 4.3 Modo de permissão — `auto` + allowlist ✅ *fechado em 27/10/2026 · `auto` em 14/11/2026*
 
-> **Decisão: a sessão abre em `acceptEdits`. O que é irreversível vai para `deny`. O que é
-> repetitivo vai para `allow`.**
+> ✅ **Em 14/11/2026 o modo padrão passou de `acceptEdits` para `auto`** — decisão que
+> **substitui** a de 27/10. **O que segura agora é o que já segurava:** o `deny` (abaixo), o
+> pre-commit e o CI. O modo `auto` deixa um classificador decidir o que pedir; ele **não
+> substitui** o `deny`, que vale antes dele. **`bypassPermissions` continua descartado**
+> (último parágrafo desta seção).
+>
+> ⚠️ **Duas regras de projeto acompanham a mudança:** (1) o `deny` do §4.3 tem de valer **em
+> `auto`** — conferido com `/permissions`, e se não valer a decisão cai; (2) **o merge de PR
+> do MCP do GitHub fica numa regra `ask`** em `.claude/settings.json` (§10.5): pergunta
+> **em qualquer modo**.
+
+> **Decisão original (27/10/2026): a sessão abre em `acceptEdits`. O que é irreversível vai
+> para `deny`. O que é repetitivo vai para `allow`.** *(O texto abaixo, até "Sequenciamento",
+> foi escrito para o `acceptEdits`; o argumento vale igual para o `auto`.)*
 
 **Nenhum documento tratava disso até aqui** — os dois falavam de plan mode e silenciavam
 sobre a execução, que é justamente onde moram as trinta aprovações por tarefa.
@@ -453,7 +466,7 @@ isso é falha silenciosa da família do §4.23: ele não erra, ele acerta a cois
 
 ◀ VOCÊ ESTÁ AQUI — E3.5
 
-✅ FEITO      acceptEdits + allowlist (§4.3) · hook de lembrete de etapa (§4.2)
+✅ FEITO      modo auto + allowlist + deny (§4.3, 14/11) · hook de lembrete de etapa (§4.2)
               seed_demo com fornecedor FIXO e móvel (27/10)
               regime Max (§10, 14/11) — fila em docs/fila.md
 
@@ -549,26 +562,32 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > sessão passa à próxima tarefa que não dependa dela. Perguntar e ficar esperando bloqueia a
 > fila inteira.
 
-### 10.5 Merge automático — restrito
+### 10.5 Merge com um toque — restrito *(ajustado em 14/11/2026)*
 
-O PR vai à `main` **sem aprovação** só quando **todas** as condições valem:
+> ✅ **Não é mais "merge automático": é merge com um toque.** A tool de merge do MCP do
+> GitHub está numa regra **`ask`** em `.claude/settings.json` — **pergunta sempre, em
+> qualquer modo**. Quando as condições abaixo valem, o agente **pede** o merge e a Thábata
+> **aprova com um toque**; ele nunca faz sozinho.
+
+O agente só **pede** o merge de um PR na `main` quando **todas** as condições valem:
 
 - **CI verde**;
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
-- a tarefa marcada **`merge: auto`** na fila.
+- a tarefa marcada **`merge: auto`** na fila — o campo agora significa *"pode pedir"*.
 
 **Merge commit** — nunca squash, nunca force.
 
 > ⚠️ **Merge na `main` é deploy.** O `render.yaml` declara `autoDeployTrigger: checksPass`
 > (`architecture.md` §13.7): o que passa no CI sobe. E **não há branch protection** — o
-> repositório é privado no plano gratuito, que não oferece. Portanto **a regra é do agente,
-> não da plataforma; quem segura é o CI.** Um CI com teste fraco vira um deploy sem ninguém
-> olhando — e por isso o merge é `manual` por padrão e `auto` por escolha, tarefa a tarefa.
+> repositório é privado no plano gratuito, que não oferece. Portanto **a regra do agente não
+> é trava da plataforma; quem segura é o CI — e agora também o `ask`**, que devolve a decisão
+> à Thábata a cada merge. Um CI com teste fraco ainda vira deploy, mas não mais *sem ninguém
+> olhando*. O merge é `manual` por padrão e `auto` (= "pode pedir") por escolha, tarefa a tarefa.
 >
 > **Este próprio PR (`chore/regime-max`) não tem merge automático** — ele mexe na rede de
-> segurança. **G50** (`architecture.md` §7) manda rever o merge automático **antes do piloto
-> com tutor real**.
+> segurança. **G50** (`architecture.md` §7) segue de pé: rever o merge — agora, o `ask` e o
+> que deveria virar branch protection — **antes do piloto com tutor real**.
 
 ### 10.6 `/ultrareview`
 

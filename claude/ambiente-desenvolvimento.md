@@ -33,7 +33,7 @@
 
 | Item | Onde está especificado |
 |---|---|
-| **`permissions.defaultMode: acceptEdits` + allowlist** | `orquestracao-e-modelos.md` §4.3 |
+| **`permissions.defaultMode: auto` + allowlist + `deny`** *(era `acceptEdits` até 14/11/2026)* | `orquestracao-e-modelos.md` §4.3 |
 | **Hook de lembrete de etapa** (`.claude/hooks/lembrete-etapa.sh`) | `orquestracao-e-modelos.md` §4.2 — **entra antes ou junto** do item acima |
 
 ### ⏳ Ainda bloqueado
@@ -147,7 +147,8 @@ código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, c
   (`architecture.md` §12.1). **E é o que liga o `opusplan`:** sem plan mode, a sessão
   fica em Sonnet o tempo todo, inclusive planejando.
 
-- **Modo de permissão: a sessão abre em `acceptEdits`** *(fechado em 27/10/2026)*.
+- **Modo de permissão: a sessão abre em `auto`** *(`acceptEdits` desde 27/10/2026; `auto`
+  desde 14/11/2026 — §4.3)*.
   Decisão e justificativa completas em `orquestracao-e-modelos.md` §4.3. Em resumo:
   aprovação durante a execução é **repetição, não decisão** — a decisão foi aprovar o
   plano. E o prompt de permissão é uma versão pior de checagens que já rodam sozinhas
@@ -435,7 +436,7 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
   `.venv/bin/pip install -r requirements-dev.txt` traz o ruff. Sem ele, o hook
   para com a mensagem de como instalar, em vez de pular a checagem.
 
-> ⚠️ **Este hook é o que sustenta o `acceptEdits`.** A decisão de reduzir aprovação
+> ⚠️ **Este hook é o que sustenta o modo de permissão (`auto`).** A decisão de reduzir aprovação
 > (`orquestracao-e-modelos.md` §4.3) se apoia nele e no CI: checagem automática não cansa,
 > e quem aprovou trinta prompts aprova o trigésimo primeiro sem ler. **Se este hook deixar
 > de rodar, a decisão do §4.3 perde o alicerce.**

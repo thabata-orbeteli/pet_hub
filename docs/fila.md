@@ -55,8 +55,10 @@ motivo.
 
 **Regras do campo `Merge`:**
 
-- `auto` só vale se **CI verde** + **revisores de domínio sem achado bloqueante** + **nenhum
-  item da lista de parada tocado** (orquestração §10.5). Merge commit, nunca squash nem force.
+- `auto` significa **"o agente pode pedir o merge"** — quem aprova, com um toque, é a Thábata
+  (a tool de merge está numa regra `ask`). Só vale se **CI verde** + **revisores de domínio
+  sem achado bloqueante** + **nenhum item da lista de parada tocado** (orquestração §10.5).
+  Merge commit, nunca squash nem force.
 - **O padrão é `manual`.** `auto` é escolha tarefa a tarefa, feita pela Thábata ao ordenar a
   fila — nunca pelo agente.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
