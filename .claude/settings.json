@@ -23,7 +23,19 @@
       "Bash(.venv/bin/python manage.py collectstatic*)",
       "Bash(npm run build)",
       "Bash(npm run watch:css)",
-      "Bash(docker compose up -d db)"
+      "Bash(docker compose up -d db)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git fetch)",
+      "Bash(git fetch origin)",
+      "Bash(git pull)",
+      "Bash(git pull --ff-only)",
+      "mcp__github__create_pull_request",
+      "mcp__github__pull_request_read",
+      "mcp__github__list_pull_requests"
+    ],
+    "ask": [
+      "mcp__github__merge_pull_request"
     ],
     "deny": [
       "Bash(python3 manage.py flush*)",
@@ -34,7 +46,21 @@
       "Bash(docker compose down * -v*)",
       "Bash(docker volume rm *)",
       "Bash(psql)",
-      "Bash(psql *)"
+      "Bash(psql *)",
+      "Bash(git * --upload-pack*)",
+      "Bash(git -c *)",
+      "Bash(git --config-env*)",
+      "Bash(git * --config*)",
+      "Bash(git checkout -f*)",
+      "Bash(git checkout --force*)",
+      "Bash(git checkout -B*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout * -- *)",
+      "Bash(git checkout .)",
+      "Bash(git switch -f*)",
+      "Bash(git switch --force*)",
+      "Bash(git switch -C*)",
+      "Bash(git switch --discard-changes*)"
     ]
   },
   "hooks": {

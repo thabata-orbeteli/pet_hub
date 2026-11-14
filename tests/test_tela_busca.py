@@ -224,25 +224,83 @@ def test_endereco_sem_regiao_avisa_e_nao_chama_a_busca(tela, monkeypatch):
 
 
 @pytest.mark.django_db
-def test_endereco_padrao_vem_selecionado_e_o_parametro_escolhe_o_outro(tela):
-    trabalho = endereco_em(tela.cliente, tela.regiao, apelido="Trabalho")
+def test_endereco_padrao_define_a_regiao_quando_nada_foi_escolhido_e_o_parametro_escolhe_o_outro(tela):
+    """Desde 14/11 a região vem de botão, CEP ou sessão (§3.8.7); o endereço
+    padrão é só a conveniência de quem já tem cadastro, e `?endereco=` segue
+    valendo. O seletor de endereço saiu da tela — ele reenviava o endereço a
+    cada mudança de pet e desfazia a cidade escolhida por botão."""
+    cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    praia = endereco_em(tela.cliente, cidade_vazia, apelido="Praia")
 
     padrao = _html(tela.client.get(URL))
-    escolhido = _html(tela.client.get(URL, {"endereco": trabalho.pk}))
+    escolhido = _html(tela.client.get(URL, {"endereco": praia.pk}))
 
-    assert f'<option value="{tela.endereco.pk}" selected' in padrao
-    assert f'<option value="{trabalho.pk}" selected' in escolhido
-    assert f'<option value="{tela.endereco.pk}" selected' not in escolhido
+    assert "A Móvel" in padrao
+    assert "A Móvel" not in escolhido and "Nenhum pet shop atende Cidade Vazia" in escolhido
+    assert 'name="endereco"' not in padrao
 
 
 @pytest.mark.django_db
-def test_tutor_sem_endereco_recebe_orientacao(tela):
+def test_o_endereco_que_vai_ao_carrinho_e_o_da_regiao_buscada(tela):
+    cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    praia = endereco_em(tela.cliente, cidade_vazia, apelido="Praia", padrao=False)
+    tela.client.post("/busca/regiao/", {"cidade": str(tela.regiao.uuid)})
+
+    html = _html(tela.client.get(URL))
+
+    assert f"endereco={tela.endereco.pk}" in html  # o da cidade buscada, não o da Praia
+    assert f"endereco={praia.pk}" not in html
+
+
+@pytest.mark.django_db
+def test_tutor_sem_endereco_na_cidade_buscada_vai_ao_carrinho_sem_endereco_de_outra_cidade(tela):
+    """O móvel precisa de um endereço (§3.6.10), mas nunca o de outra cidade: o
+    link sai sem `endereco=` e a tela de horário pede um (`_sem_grade`)."""
+    cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    tela.cliente.enderecos.all().delete()
+    praia = endereco_em(tela.cliente, cidade_vazia, apelido="Praia")
+    tela.client.post("/busca/regiao/", {"cidade": str(tela.regiao.uuid)})
+
+    html = _html(tela.client.get(URL))
+
+    assert "A Móvel" in html and "/carrinho/" in html
+    assert f"endereco={praia.pk}" not in html and "endereco=" not in html
+
+
+@pytest.mark.django_db
+def test_cidade_escolhida_por_botao_vence_o_endereco_padrao_e_nao_e_desfeita_ao_trocar_de_pet(tela):
+    cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
+
+    tela.client.post("/busca/regiao/", {"cidade": str(cidade_vazia.uuid)})
+    depois_de_trocar_o_pet = _html(tela.client.get(URL, {"pet": tela.pet.pk}))
+
+    assert "Nenhum pet shop atende Cidade Vazia" in depois_de_trocar_o_pet
+
+
+@pytest.mark.django_db
+def test_endereco_em_cidade_desativada_nao_busca_nem_grava_busca_vazia(tela):
+    """Os três caminhos de região descartam cidade desativada — o do endereço
+    também, senão cada visita gravaria uma `BuscaSemResultado` (§3.8.2)."""
+    cidade_apagada = Regiao.objects.create(nome="Cidade Apagada", uf="SP", tipo=Regiao.Tipo.CIDADE, ativa=False)
+    tela.cliente.enderecos.all().delete()
+    endereco_em(tela.cliente, cidade_apagada, padrao=True)
+
+    html = _html(tela.client.get(URL))
+
+    assert "Escolha a cidade" in html and "Nenhum pet shop atende" not in html
+    assert not BuscaSemResultado.objects.exists()
+
+
+@pytest.mark.django_db
+def test_tutor_sem_endereco_busca_por_cidade_ou_cep(tela):
     tela.cliente.enderecos.all().delete()
 
     resposta = tela.client.get(URL)
 
     assert resposta.status_code == 200
-    assert "ainda não tem endereço" in _html(resposta)
+    html = _html(resposta)
+    assert 'name="cep"' in html and "Escolha a cidade" in html
+    assert "ainda não tem endereço" not in html
 
 
 # ─── Lista vazia ───
@@ -255,7 +313,7 @@ def test_lista_vazia_diz_claramente_e_a_busca_grava(tela):
 
     html = _html(tela.client.get(URL, {"endereco": endereco.pk}))
 
-    assert "Nenhum pet shop atende esse endereço" in html
+    assert "Nenhum pet shop atende Cidade Vazia" in html
     assert BuscaSemResultado.objects.filter(regiao=cidade_vazia).count() == 1
 
 

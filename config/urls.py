@@ -28,6 +28,7 @@ urlpatterns = [
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
     path('busca/', agendamentos_views.busca, name='busca'),
+    path('busca/regiao/', agendamentos_views.escolher_regiao, name='busca_regiao'),
     path('fornecedores/<int:pk>/carrinho/', agendamentos_views.carrinho, name='carrinho'),
     path('fornecedores/<int:pk>/carrinho/pets/', agendamentos_views.carrinho_adicionar_pet, name='carrinho_adicionar_pet'),
     path('fornecedores/<int:pk>/carrinho/pets/<int:pet_pk>/', agendamentos_views.carrinho_pet, name='carrinho_pet'),

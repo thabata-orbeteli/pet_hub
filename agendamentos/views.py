@@ -22,6 +22,7 @@ from agendamentos.carrinho import (
 )
 from agendamentos.horario import escolha_vigente, grade, horario_da_parada
 from agendamentos.models import ParadaMovel
+from agendamentos.regiao_da_busca import guardar_regiao, regiao_guardada
 from agendamentos.services.busca import buscar_fornecedores
 from agendamentos.services.reserva import cabe_na_vaga
 from catalogo.services import servicos_aplicaveis
@@ -30,12 +31,25 @@ from contas.models import Endereco, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor
 from nucleo.parametros import parametro
 from pets.models import Pet
+from regioes import viacep
 from regioes.models import Regiao
+from regioes.services import (
+    cep_valido,
+    cidade_ativa_por_uuid,
+    cidade_da_busca,
+    cidades_atendidas,
+    normalizar_cep,
+    resolver_cidade_por_cep,
+)
 
 logger = logging.getLogger(__name__)
 
 MENSAGEM_SEM_ENDERECO = "Você ainda não tem endereço cadastrado. Fale com a equipe do Pet Hub."
 MENSAGEM_SEM_REGIAO = "Ainda não atendemos esse endereço."
+MENSAGEM_CEP_INVALIDO = "Digite um CEP com 8 números."
+MENSAGEM_CEP_NAO_ENCONTRADO = "Não encontramos esse CEP. Confira os números."
+MENSAGEM_FORA_DA_AREA = "Ainda não atendemos aqui."
+MENSAGEM_CIDADE_INDISPONIVEL = "Essa cidade não está disponível. Escolha uma da lista."
 MENSAGEM_FIXO = "Este pet shop ainda não recebe agendamento pelo Pet Hub."
 MENSAGEM_HORARIO_PERDIDO = "Esse horário não está mais disponível — escolha outro."
 MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
@@ -54,28 +68,37 @@ def _da_url(request, nome):
     return request.GET.get(nome) or None
 
 
-@exige_cliente
 def busca(request):
-    """Tela de busca (E3.5 C2, §17.2) — chama `buscar_fornecedores` como está.
+    """Tela de busca (E3.5 C2, §17.2) — PÚBLICA desde 14/11/2026 (§3.8.7): o
+    visitante busca pet shops sem conta; pet e login só são exigidos no
+    agendamento (o carrinho e o que vem depois continuam em `exige_cliente`).
 
-    Endereço e pet são SEMPRE do tutor logado (§16.1): id de outro cliente na
-    URL é 404, não "sem filtro". Os serviços vêm do catálogo da plataforma
-    (`servicos_aplicaveis`), que é público — id fora dele é descartado em vez de
-    quebrar a tela (trocar de pet não pode deixar um serviço bloqueado marcado).
-    Sem região no endereço a busca nem roda: a plataforma não sabe, então não
-    promete (§3.8.2)."""
-    perfil = PerfilCliente.objects.get(user=request.user)
-    enderecos = list(perfil.enderecos.order_by("-padrao", "criado_em", "id"))
-    pets = list(perfil.pets.order_by("nome", "id"))
+    A região vem, nesta ordem, de: (1) o `?endereco=` do tutor logado; (2) a
+    sessão — onde a escolha por botão ou por CEP fica, e pode ser trocada a
+    qualquer momento; (3) o endereço padrão do tutor, como conveniência para quem
+    já tem cadastro. ⚠️ **Esta view só LÊ a escolha** — quem a grava é
+    `escolher_regiao`, por POST: um GET que escrevesse sessão (e, numa cidade sem
+    pet shop, uma `BuscaSemResultado`) seria seguido por robô e embutível numa
+    página de terceiros. O CEP também nunca passa por aqui: entra no corpo de um
+    POST (§16.3).
+
+    O filtro de pet é só de quem está logado como tutor: pet e endereço de outro
+    tutor são 404, não "sem filtro" (§16.1); para o visitante o parâmetro é
+    ignorado. Os serviços vêm do catálogo da plataforma (`servicos_aplicaveis`),
+    que é público — id fora dele é descartado em vez de quebrar a tela. Sem região
+    a busca nem roda: a plataforma não sabe, então não promete (§3.8.2)."""
+    perfil = PerfilCliente.objects.filter(user=request.user).first() if request.user.is_authenticated else None
+    enderecos = (
+        list(perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id")) if perfil else []
+    )
+    pets = list(perfil.pets.order_by("nome", "id")) if perfil else []
 
     endereco = None
-    if (id_endereco := _da_url(request, "endereco")) is not None:
+    if perfil is not None and (id_endereco := _da_url(request, "endereco")) is not None:
         endereco = get_object_or_404(Endereco, pk=_id_ou_404(id_endereco), cliente=perfil)
-    elif enderecos:
-        endereco = enderecos[0]
 
     pet = None
-    if (id_pet := _da_url(request, "pet")) is not None:
+    if perfil is not None and (id_pet := _da_url(request, "pet")) is not None:
         pet = get_object_or_404(Pet, pk=_id_ou_404(id_pet), cliente=perfil)
 
     catalogo, marcados = [], []
@@ -84,13 +107,24 @@ def busca(request):
         catalogo = list(servicos_aplicaveis(pet.especie, pet.pelagem))
         marcados = [servico for servico in catalogo if servico.pk in ids]
 
-    mensagem, resultados = None, None
-    if endereco is None:
-        mensagem = MENSAGEM_SEM_ENDERECO
-    elif endereco.regiao is None:
-        mensagem = MENSAGEM_SEM_REGIAO
+    mensagem = None
+    if endereco is not None:
+        regiao = cidade_da_busca(endereco.regiao)
+        if regiao is None:
+            mensagem = MENSAGEM_SEM_REGIAO
     else:
-        resultados = buscar_fornecedores(endereco.regiao, pet, marcados or None)
+        regiao = regiao_guardada(request.session)
+        if regiao is None and enderecos:
+            regiao = cidade_da_busca(enderecos[0].regiao)
+
+    # O endereço que vai para o carrinho (o móvel precisa de um, §3.6.10) tem de
+    # ser da região buscada — senão o link leva um endereço de outra cidade.
+    if regiao is None:
+        endereco = None
+    elif perfil is not None and endereco is None:
+        endereco = next((e for e in enderecos if cidade_da_busca(e.regiao) == regiao), None)
+
+    resultados = buscar_fornecedores(regiao, pet, marcados or None) if regiao is not None else None
 
     consulta = [("endereco", endereco.pk)] if endereco else []
     if pet is not None:
@@ -98,8 +132,10 @@ def busca(request):
         consulta += [("servico", servico.pk) for servico in marcados]
 
     contexto = {
-        "enderecos": enderecos,
-        "endereco": endereco,
+        "perfil": perfil,
+        "cidades": list(cidades_atendidas()),
+        "regiao": regiao,
+        "sem_regiao": regiao is None and mensagem is None,
         "pets": pets,
         "pet": pet,
         "servicos_catalogo": catalogo,
@@ -119,6 +155,52 @@ def busca(request):
     # A mesma URL devolve página ou fragmento: sem isso um cache serviria um no lugar do outro.
     patch_vary_headers(resposta, ["HX-Request"])
     return resposta
+
+
+@require_POST
+def escolher_regiao(request):
+    """Escolhe a região da busca (§3.8.7) — a ÚNICA porta que grava a escolha, e
+    só por POST: um botão de cidade (`cidade`, o uuid público, §4.2) ou o CEP
+    digitado (`cep`). Os dois vão no CORPO — o CEP nunca na URL, que o log de
+    acesso do Render grava — e daqui o CEP não sai para lugar nenhum: nem
+    sessão, nem mensagem, nem log, nem `BuscaSemResultado`. Só o id da região
+    curada fica (`regiao_da_busca`).
+
+    **A nossa faixa (`RegiaoFaixaCep`) decide primeiro** — CEP é chave, nunca
+    régua de região (§3.8.1) — e só o CEP que ela cobre vai ao ViaCEP, para
+    confirmar que existe. CEP que não atendemos nem sai para o terceiro: menos
+    dado de visitante fora do servidor (§16) e menos chamada externa por POST
+    anônimo (G52). Com o ViaCEP fora do ar a faixa decide sozinha, e a falha
+    vira `logger.error` — evento no Sentry, não degradação em silêncio (§4.23) —
+    SEM o CEP. Sem região curada não há o que gravar em `BuscaSemResultado` (a
+    FK é NOT NULL)."""
+    if (valor := request.POST.get("cidade")) is not None:
+        regiao = cidade_ativa_por_uuid(valor)
+        if regiao is None:
+            messages.info(request, MENSAGEM_CIDADE_INDISPONIVEL)
+        else:
+            guardar_regiao(request.session, regiao)
+        return redirect("busca")
+
+    cep = normalizar_cep(request.POST.get("cep", ""))
+    if not cep_valido(cep):
+        messages.error(request, MENSAGEM_CEP_INVALIDO)
+        return redirect("busca")
+
+    regiao = resolver_cidade_por_cep(cep)
+    if regiao is None:
+        messages.info(request, MENSAGEM_FORA_DA_AREA)
+        return redirect("busca")
+
+    try:
+        if viacep.consultar_cep(cep) is None:
+            messages.error(request, MENSAGEM_CEP_NAO_ENCONTRADO)
+            return redirect("busca")
+    except viacep.ViaCepIndisponivel:
+        logger.error("ViaCEP indisponível: a busca por CEP seguiu só pela faixa de CEP (§3.8.7, G52).")
+
+    guardar_regiao(request.session, regiao)
+    return redirect("busca")
 
 
 def _fornecedor_ativo(pk):

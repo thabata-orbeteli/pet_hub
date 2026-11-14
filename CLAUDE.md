@@ -16,6 +16,7 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 | `docs/cancelamentos.md` | cancelamento pelos dois lados, ausência, atraso, retenção, repasse, confiabilidade |
 | `docs/multiplos-pets.md` | agendamento de mais de um pet numa mesma reserva |
 | `docs/custos.md` | **custo da plataforma** — infra, gateway, WhatsApp, legal e tributário |
+| `docs/marca-identidade.md` | nome provisório, tokens visuais, tipografia, regras de interface e os dois registros (tutor × balcão) |
  
 > ⚠️ **`custos.md` é o custo da Pet Hub, não o do pet shop.** O custo do fornecedor é uma
 > **funcionalidade do produto** — a área de custos do painel (`architecture.md` §3.9).
@@ -30,9 +31,14 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 | **Etapa** | degrau na **ordem de construção** — E0 a E7 (`architecture.md`, topo) |
 | **Onda** | o recorte do MVP que vai ao ar em cada piloto — **onda 1** e **onda 2** |
  
-**Onda 1** é o piloto fechado, com fornecedor **móvel**. **Onda 2** acrescenta **taxi dog,
-fornecedor fixo, distância e ordenação da busca**. As duas são o **mesmo MVP** — onda não é
-step.
+**Onda 1** é o piloto fechado, com fornecedor **fixo e móvel juntos** *(decidido em
+14/11/2026 — antes era só o móvel)*. **Onda 2** acrescenta **taxi dog, distância, ordenação
+da busca e curadoria de bairro**. As duas são o **mesmo MVP** — onda não é step.
+
+> ⚠️ **Marca — nome provisório "Auzza"** *(14/11/2026)*. Onde este arquivo diz **"Pet Hub"**
+> como nome de marca, leia o nome de trabalho em `docs/marca-identidade.md`. **"Pet Hub" segue
+> como nome interno** — repositório, `pet_hub`, apps, banco, variáveis — e **não é renomeado**.
+> Marca é configuração (`BRAND` + tokens no `@theme`), nunca texto fixo em template.
  
 > ⚠️ **E3.5 — as telas que a E3 deixou para trás** *(25/09/2026)*. A E3 fechou busca e
 > reserva **como serviço**, com `views` explicitamente fora do recorte. Antes da E4 entra
@@ -240,8 +246,10 @@ torne **o sistema de gestão deles**.
  
 ### Como o cliente encontra um pet shop
  
-A busca é por **região**, não por raio. O cliente informa o CEP no cadastro; a plataforma
-deriva a região e mostra quem atende ali.
+A busca é por **região**, não por raio, e **não exige conta** *(14/11/2026)*: o visitante
+escolhe uma das cidades curadas ou digita o CEP, e a plataforma mostra quem atende ali. Pet e
+conta só são exigidos no agendamento. O CEP vai no corpo de um POST, **nunca na URL**, e não é
+persistido nem logado (`architecture.md` §3.8.7).
  
 **Ordenação (o cliente escolhe, estilo iFood) — onda 2:**
  
@@ -251,7 +259,8 @@ deriva a região e mostra quem atende ali.
 | **Avaliação** | ⚠️ só ordena quem tem **10 avaliações ou mais**; o resto vai para o fim com *"sem avaliações ainda"* |
 | **Disponibilidade** | quem tem o horário livre mais cedo |
  
-Na onda 1, com um fornecedor só, não há o que ordenar.
+Na onda 1 a lista sai numa ordem provisória e determinística (`nome, id`); o cliente escolher
+o critério é onda 2.
  
 **⚠️ O fornecedor móvel não tem distância — ele vai até você.** Ou cobre a sua região e
 aparece, ou não aparece. Na lista ele leva o selo **"vai até você"** em vez de km.
@@ -298,8 +307,9 @@ Declarar a cidade = declarar todos os bairros dela. **E o fornecedor não fica p
 própria cidade** — no ABC as três cidades são vizinhas.
  
 > ✅ **No piloto, tudo é por cidade.** O nível `BAIRRO` existe no modelo, mas **não é
-> curado na onda 1**: o pet móvel abre vaga por cidade, e não há fornecedor fixo no piloto
-> fechado. Bairro entra na **onda 2**, junto com taxi dog e distância.
+> curado na onda 1**: o pet móvel abre vaga por cidade, e o fixo entra pela região do
+> endereço, que também é a cidade. Bairro entra na **onda 2**, junto com taxi dog e
+> distância.
  
 **Se o CEP do cliente não cai em nenhuma região curada, a opção não aparece.** A plataforma
 não sabe, então não promete.
@@ -336,6 +346,9 @@ depois, a viagem de três meses atrás continua verdadeira.
 > `architecture.md` §14.5.
  
 ### ⚠️ No MVP o cliente escolhe o horário, não quem atende
+
+> ✅ **Confirmado em 14/11/2026**, já com o fixo na onda 1. Escolher o profissional segue no
+> step 2 (`architecture.md` §3.5.6 e §8.11).
  
 O cliente diz **quando** quer. **O sistema atribui o recurso** — o profissional no pet shop
 fixo, a **van** no móvel — e o **fornecedor pode remanejar** no painel. A agenda é dele.
@@ -808,8 +821,8 @@ Estrelas + comentário livre, **sem NPS**. **Duas avaliações separadas** (pet 
 profissional), uma **por pet atendido**.
  
 > **Escopo MVP:** apenas a avaliação do **pet shop**, na onda 2. Coerente com o fluxo: quem
-> não escolheu o profissional não tem por que avaliá-lo — e, com um fornecedor só no piloto
-> fechado, nota não compara nada.
+> não escolheu o profissional não tem por que avaliá-lo — e, no piloto fechado, com poucos
+> fornecedores e poucas avaliações, a nota ainda não compara nada.
  
 ✅ **Amostra mínima: 10 avaliações** (C10). Abaixo disso o pet shop aparece como *"sem
 avaliações ainda"* e não entra na ordenação por avaliação. **E a nota nunca aparece

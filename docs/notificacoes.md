@@ -6,7 +6,7 @@
 > **O desenho do motor** (varredura, idempotência, status de entrega) está em
 > `architecture.md` **§15**. Aqui ficam as regras e os textos.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço
+> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço · **14/11/2026** — N9, o motivo do atraso (§6.4)
 > **Origem:** conhecimento de campo (Thábata) + desenho de régua
  
 > ⚠️ **Todos os parâmetros deste documento são configuráveis.**
@@ -316,7 +316,43 @@ deixa a pessoa esperando em casa sem saber.
  
 ⚠️ **O deslize escreve `inicio_previsto`, nunca `inicio`** — `architecture.md` §3.6.9. O
 aviso fala do previsto; o direito de recusa mede contra o combinado.
- 
+
+### 6.4 ✅ N9 — o motivo do atraso — *fechado em 14/11/2026*
+
+O aviso do §6.3 e a consulta de 1h30 passam a dizer **por que**, quando o sistema sabe. O
+motivo **muda só o texto** — não o gatilho, não o direito de recusa, não o dinheiro.
+
+**O texto é escolhido pelo sistema, nesta ordem: trânsito confirmado → motivo deduzido →
+genérico.** Ninguém escolhe o texto à mão.
+
+| Variante | Quando sai |
+|---|---|
+| **Atendimento anterior demorou** *(deduzido, sem toque)* | o anterior da **mesma van** ainda está `EM_ANDAMENTO` além do previsto |
+| **A caminho** *(deduzido, sem toque)* | o anterior está `CONCLUIDO` e a van ainda não chegou |
+| **Trânsito** *(declarado **e** medido)* | o operador ligou **"Trânsito pesado hoje"** **e** `agora − conclusão do anterior da mesma van` > `Fornecedor.deslocamento_medio_minutos` |
+| **Genérico** | nenhuma das anteriores — inclusive o **primeiro cliente do dia**, que não tem anterior para medir |
+
+**Trânsito só com declaração + medição.** Só a declaração, ou só a medição, vira **"a
+caminho"**: o botão sozinho não prova trânsito, e o relógio sozinho não distingue trânsito de
+parada para um café. Afirmar trânsito sem ninguém ter informado foi exatamente o defeito do
+texto antigo (*"A equipe está no trânsito…"*).
+
+- **A declaração vale pelo dia** e desliga à meia-noite. É **por van e por data**
+  (`architecture.md` §3.7.5).
+- **O estimado evolui:** deslocamento médio declarado (**MVP**) → média real por região
+  (**G12**, ~3 meses de dado) → **GPS com trânsito ao vivo** (**step 2**, com o app nativo,
+  §7 e `architecture.md` §5).
+- **Os botões `+15` `+30` `+45 min`** do operador ajustam o `inicio_previsto` do **próximo
+  agendamento da van** — **nunca `inicio`** (`architecture.md` §3.6.9).
+- **Os limites do §6.3 não mudam:** nada abaixo de 20 min de deslize; novo aviso a cada +30;
+  consulta formal só em 1h30.
+- **O que fica registrado:** o evento `ATRASO_INFORMADO` (`{motivo, minutos}`) no agendamento
+  e a variante em `MensagemEnviada.template` (`architecture.md` §3.7.5 e §15.2).
+- **Taxi dog (onda 2):** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
+- **Os textos de tela e de WhatsApp são os mesmos** — a fonte é
+  `docs/marca-identidade.md` §6.4 (cliente) e §7.1 (controles do operador).
+- **Efeito sobre confiabilidade e dinheiro: nenhum** — `cancelamentos.md` §7.
+
 ---
  
 ## 7. Gatilho por aproximação — step 2, e só para taxi dog
@@ -442,14 +478,35 @@ cedo é também a mais barata.**
  
 > 🚐 A fila atrasou um pouco. O **Thor** deve ser atendido por volta das **15h20**, em vez
 > de 14h50. Avisamos de novo se mudar.
- 
+
 *Disparo: §6.3 — a partir de 20 min de deslize, e a cada +30 min.*
+
+**Variantes com motivo** *(14/11/2026, §6.4)* — o corpo acima é a variante **genérica**; as
+outras três **trocam a frase de abertura** pelo texto de `docs/marca-identidade.md` §6.4,
+com a previsão em **faixa** (`{hora_inicio}`–`{hora_fim}`), nunca o minuto cravado:
+
+| Variante | Texto (fonte: marca §6.4) |
+|---|---|
+| Anterior demorou | "O atendimento anterior levou mais tempo que o previsto. Nova previsão para o {pet}: entre {hora_inicio} e {hora_fim}. Avisamos de novo se mudar." |
+| Trânsito | "A equipe pegou trânsito a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
+| A caminho | "A equipe já está a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
+| Genérico | "A equipe está um pouco atrasada. Nova previsão: entre {hora_inicio} e {hora_fim}." |
+
+⚠️ *Cada variante é um template a submeter à Meta (G2); `MensagemEnviada.template` registra
+qual saiu.*
  
 ### Atraso acima de 1h30 · `utility` · **não** respeita janela
  
 > Tata, o atendimento do **Thor** está atrasado e deve começar por volta das **15h40**.
 > Você consegue aguardar?
 > `[ Consigo aguardar ]` `[ Não consigo ]`
+
+**Variantes com motivo** *(14/11/2026, §6.4)*: a mesma regra do template acima — trânsito
+confirmado → motivo deduzido → genérico — troca a **frase que explica o atraso** pelo texto
+correspondente de `docs/marca-identidade.md` §6.4; a pergunta e os botões não mudam. Na
+tela, o equivalente é *"O atraso passou de {limite}. Você pode esperar ou cancelar sem
+custo."* — `[ Vou esperar ]` `[ Cancelar sem custo ]`. **Recusar continua sendo estorno
+integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
  
 ### Fornecedor cancelou · `utility` · **não** respeita janela
  
@@ -501,6 +558,7 @@ cedo é também a mais barata.**
 | ~~N6~~ | Modelagem de `ViagemTaxiDog` e `ParadaMovel` | ✅ `architecture.md` **3.5.4** e **3.5.5** |
 | ~~N7~~ | Onde a reconfirmação de peso de filhote encaixa | ✅ **Não é mensagem, é tela** (§2.4) *(07/09)* |
 | ~~N8~~ | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) *(07/09)* |
+| ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |
  
 **Nenhuma pendência aberta neste documento.**
  

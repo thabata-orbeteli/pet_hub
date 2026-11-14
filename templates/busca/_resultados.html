@@ -1,8 +1,10 @@
 {% load apresentacao %}
 {% if mensagem %}
 <p class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{{ mensagem }}</p>
+{% elif sem_regiao %}
+<p class="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700">Escolha a cidade ou digite o CEP para ver os pet shops que atendem aí.</p>
 {% elif not resultados %}
-<p class="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700">Nenhum pet shop atende esse endereço{% if pet %} para o {{ pet.nome }}{% if servicos_marcados %} com esses serviços{% endif %}{% endif %} ainda.</p>
+<p class="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-700">Nenhum pet shop atende {{ regiao.nome }}{% if pet %} para o {{ pet.nome }}{% if servicos_marcados %} com esses serviços{% endif %}{% endif %} ainda.</p>
 {% else %}
 <ul class="space-y-3">
     {% for r in resultados %}

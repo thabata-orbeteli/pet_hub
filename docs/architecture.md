@@ -28,8 +28,9 @@ E5 dinheiro            ·  E6 notificações          ·  E7 endurecimento e LGP
 ```
  
 > ⚠️ **Onda não é step.** Onda 1 e onda 2 são o **mesmo MVP**, em duas partidas: a onda 1 é
-> o fornecedor **móvel** (piloto fechado); a onda 2 acrescenta **taxi dog, fornecedor fixo,
-> distância e ordenação**.
+> o piloto fechado, com fornecedor **fixo e móvel juntos** *(decidido em 14/11/2026 — antes,
+> a onda 1 era só o móvel)*; a onda 2 acrescenta **taxi dog, distância, ordenação e curadoria
+> de bairro** (e o G21, geocodificar o fornecedor).
 >
 > ⚠️ "Fase" **não é usado**. **"No-show" também não** — é *não comparecimento*.
  
@@ -42,11 +43,14 @@ E5 dinheiro            ·  E6 notificações          ·  E7 endurecimento e LGP
 | `docs/cancelamentos.md` | cancelamento dos dois lados, ausência, atraso, retenção, repasse |
 | `docs/multiplos-pets.md` | reserva com mais de um pet |
 | `docs/custos.md` | custo da **plataforma** — infra, gateway, WhatsApp, legal e tributário |
+| `docs/marca-identidade.md` | nome provisório, tokens visuais, tipografia, regras de interface e os dois registros (tutor × balcão) |
  
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 25/09/2026 — **E3.5: as telas que a E3 deixou para trás (§17).**
+**Última atualização:** 14/11/2026 — **fixo e móvel entram juntos na onda 1; marca provisória
+"Auzza"; motivo do atraso (§3.7.5, §15.2); regime Max (orquestração §10).** Antes: 25/09/2026 —
+E3.5, as telas que a E3 deixou para trás (§17).
  
 ---
  
@@ -520,6 +524,12 @@ continua aparecendo na busca**.
 ##### 3.5.4.5 Deslocamento: um número, depois vários
  
 **Um tempo médio por fornecedor** no MVP; refinado **por região** com dado real (G12).
+
+> ✅ **`Fornecedor.deslocamento_medio_minutos` vale também para o móvel** *(14/11/2026)*. Esta
+> seção o previa só para o taxi dog. No móvel ele é a **medição** que confirma "trânsito" no
+> aviso de atraso: `agora − conclusão do atendimento anterior da mesma van` acima dele
+> (`notificacoes.md` §6.4). **Se o campo ainda não existe no código, é campo novo** —
+> migration de coluna nova, que passa pela lista de parada (orquestração §10).
  
 #### 3.5.5 Fornecedor móvel: a vaga é a disponibilidade ✅ *fechado em 30/08/2026*
  
@@ -663,6 +673,9 @@ modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
   `FOR UPDATE` da parada (D3b).
  
 #### 3.5.6 ⚠️ No MVP o cliente escolhe o **horário**, não o recurso
+ 
+> ✅ **Confirmado em 14/11/2026** — o cliente escolhe o horário e o sistema atribui o
+> profissional (fixo) ou a van (móvel). A escolha de profissional segue no **step 2** (§8.11).
  
 ```
 MVP:      pet  →  serviços  →  horário          (o sistema atribui o recurso)
@@ -1003,6 +1016,17 @@ AgendamentoEvento          append-only: nunca atualiza, nunca apaga
 **⚠️ `CANCELADO` e `REAGENDADO` gravam a antecedência calculada** — recomputar depois é
 impossível.
  
+**`ATRASO_INFORMADO`** *(14/11/2026)* — novo tipo de evento, com `dados = {motivo, minutos}`.
+Grava **o que o cliente foi avisado**: `motivo` é uma das quatro variantes de texto
+(`ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO` — nomes indicativos, a tarefa fecha) e
+`minutos` é o deslize informado. Vai no **agendamento para onde a van
+está indo** — o que está sendo atrasado —, não no que acabou de ser concluído. Não muda
+`status`, `origem` nem `inicio` (§3.6.9): só `inicio_previsto`.
+
+> **Onde mora a declaração "Trânsito pesado hoje"** é decisão da **tarefa** (plan mode, com o
+> código aberto), não desta seção: é **um registro por van e por data**, que desliga à
+> meia-noite, **sem coluna nova em `Agendamento`**.
+ 
 > **O dinheiro tem log próprio** — `MovimentoFinanceiro`, §14.2.
  
 #### 3.7.6 Remarcação move, não recria
@@ -1112,6 +1136,54 @@ sem a quantidade ao lado**.
 **O preço só aparece com pet _e_ serviços, e sai da composição** — `compor_atendimento`
 (§3.4.9), o mesmo número do checkout (§4.18). Pet sem serviços filtra aptidão e não mostra
 preço. Fornecedor que recusa a composição do carrinho sai da lista.
+
+##### Busca sem cadastro ✅ *fechado em 14/11/2026*
+
+**O visitante busca pet shops sem conta.** Pet e conta só são exigidos **no agendamento** —
+o carrinho e tudo o que vem depois seguem exigindo tutor logado. **Sem pet, a lista sai sem
+preço** (§4.18): o filtro de pet é só de quem está logado.
+
+**A região vem de dois lugares:**
+
+- **(a) botões** com as cidades **curadas e ativas** (`Regiao` tipo `CIDADE`) — `BAIRRO` não
+  entra, na onda 1 tudo é por cidade (§3.8.2). **Cada botão é um POST com o `uuid` da região**
+  (§4.2), não um link com a PK;
+- **(b) CEP digitado**, mapeado pela `RegiaoFaixaCep` (§3.8.1) e **consultado no ViaCEP pelo
+  servidor**. **A nossa faixa decide primeiro** — é ela que diz se **atendemos** — e **só o CEP
+  que ela cobre vai ao ViaCEP**, para confirmar que **existe**. CEP que não atendemos nem sai
+  para o terceiro: menos dado de visitante fora do servidor (§16) e menos chamada externa por
+  POST anônimo (G52). Faixa de bairro sobe para a cidade pai, e **uma só regra** faz isso para
+  endereço, sessão e CEP (`regioes.services.cidade_da_busca`). Com o ViaCEP fora do ar a faixa
+  decide sozinha — terceiro lento não derruba a busca — **mas a queda é `logger.error`**, evento
+  no Sentry, não degradação em silêncio (§4.23). O cliente não segue redirecionamento.
+
+> ⚠️ **Escolher a região é POST, nunca GET** — `/busca/regiao/` é a única porta que a grava. Um
+> GET que escrevesse sessão (e, numa cidade sem pet shop, uma `BuscaSemResultado`) seria
+> seguido por robô e embutível numa página de terceiros, e inflaria a demanda de uma cidade
+> escolhida a dedo. `GET /busca/` só **lê**.
+
+**A escolha vive na sessão** — só o id da `Regiao` — e pode ser trocada a qualquer momento.
+Quem já tem cadastro e ainda não escolheu parte da região do endereço padrão.
+
+**CEP fora das cidades atendidas** → *"Ainda não atendemos aqui."* A plataforma não sabe, então
+não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia + linha em
+`BuscaSemResultado` (§8.20), **só com a região — nunca o CEP** (§3.8.8).
+
+> ⚠️ **CEP sem região curada não vira `BuscaSemResultado`.** A linha exige `regiao` (FK `NOT
+> NULL`) e, sem região, não há o que gravar. Registrar a demanda de **onde ainda não
+> atendemos** exigiria coluna nova (região anulável, ou texto da cidade) e passa pela lista de
+> parada (`orquestracao` §10.4) — **decisão aberta**, `docs/status.md`.
+
+> ⚠️ **O CEP é o dado mais sensível que o visitante digita** (§16.3) e **nunca é persistido nem
+> logado**: vai no **corpo de um POST** (`/busca/regiao/`), **nunca na URL** — o log de acesso
+> do Render grava a URL. Não entra na sessão, em mensagem, em exceção (o cliente do ViaCEP
+> levanta erro de texto fixo, `from None`) nem em `BuscaSemResultado`. Um `?cep=` na URL de
+> busca é **ignorado**: nunca é consultado nem ecoado. **Residual, ainda não verificado:** num
+> erro **no mesmo request**, o Sentry pode levar o CEP por três caminhos — corpo do POST,
+> breadcrumb da chamada ao ViaCEP (o CEP é o path da URL) e variáveis locais — e a correção
+> mexe em `config/settings.py`: **G51**. Abuso do endpoint anônimo: **G52**.
+
+**Geolocalização do navegador: onda 2**, junto com a distância e a geocodificação (G21).
 
 #### 3.8.8 Decisões de construção da E3.3a e da E3.3b — *24/09/2026*
 
@@ -1590,7 +1662,7 @@ background.
 | **WhatsApp para o fornecedor** | **Descartado** — `notificacoes.md` §9.1 | **07/09** |
 | **Guardar número de cartão** | **Proibido** — §16.3 | **07/09** |
 | **Ambiente de staging** | **Entra na E5**, não antes | 31/08 |
-| **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** | 31/08 |
+| **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** — *e, desde 14/11, o fixo já não está aqui: entrou na onda 1* | 31/08 · **14/11** |
 | **Multa de remarcação · ajuste de valor · taxa por atraso** | **Step 2, os três juntos** | **07/09** |
 | **Refinar `IDOSO` por raça** | Step 2 (8.14) | **07/09** |
 | **Escolher a van nominalmente** | Step 2 (8.21) | 30/08 |
@@ -1611,6 +1683,12 @@ background.
 | **Tela de jornada por profissional** | Step 2 (8.12) | **16/09** |
 | **E3.5 — telas de busca, carrinho e agenda do dia** | Entra antes da E4 | **25/09** |
 | **Etapa não fecha sem tela** | Fica no MVP — §17.4 | **25/09** |
+| **Fixo e móvel entram juntos no piloto (onda 1)** — onda 2 = taxi dog, distância, ordenação, curadoria de bairro (G21) | Fica no MVP | **14/11** |
+| **Cliente escolhe o horário, o sistema atribui o profissional** — confirmado; escolha de profissional segue no step 2 (§3.5.6, §8.11) | Fica no MVP | **14/11** |
+| **Nome de marca provisório "Auzza"** — o nome interno (`pet_hub`, apps, banco) **não muda** · **marca é configuração**: `BRAND` no `settings` + context processor, tokens no `@theme`. A **implementação é tarefa da fila**, não decisão de código desta data (`docs/marca-identidade.md`) | Fica no MVP | **14/11** |
+| **Motivo do atraso na mensagem** — trânsito só com declaração **e** medição; `ATRASO_INFORMADO` no log; `deslocamento_medio_minutos` vale também para o móvel (`notificacoes.md` §6.4, N9) | Fica no MVP | **14/11** |
+| **Busca sem cadastro** — o visitante busca sem conta; região por botão (cidades curadas e ativas) ou por CEP (ViaCEP pelo servidor + `RegiaoFaixaCep`); CEP no corpo de um POST, nunca na URL, nunca persistido nem logado; geolocalização do navegador na onda 2 com G21 (§3.8.7) | Fica no MVP | **14/11** |
+| **Regime Max** — a Thábata aprova plano e PR; fila em `docs/fila.md`; lista de parada; merge automático restrito (`claude/orquestracao-e-modelos.md` §10) | Processo | **14/11** |
  
 ---
  
@@ -1661,11 +1739,14 @@ background.
 | ~~G42~~ | ~~Congelar relógio em teste patchando módulo por nome~~ | ✅ **Fechado em 23/09 (E3)** — a fixture `relogio` mora em `tests/conftest.py` e congela **`nucleo.tempo.timezone.now`**, a fonte: `agora()` e `hoje_parede()` param juntos. É o único lugar do repositório que nomeia o ponto de patch, e `test_nucleo.py::test_fixture_relogio_congela_agora_e_hoje_parede_juntos` recusa a volta ao patch por módulo. |
 | ~~G43~~ | ~~Multi-pet espalhado pelo dia~~ | ✅ **Fechado em 23/09** — a regra da contiguidade e a tolerância configurável vivem em `multiplos-pets.md` §3.3, que é a fonte |
 | G44 | ⚠️ **A remarcação precisa reconferir a contiguidade** contra os **outros agendamentos da mesma reserva** (3.7.6, `multiplos-pets.md` §3.3). Mover um pet **é criar horário novo** — não vale a dispensa do cancelamento, que só tolera o buraco porque ele **sobra** de uma decisão já tomada | Quando a remarcação for construída |
-| G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | Antes da tela do fornecedor **FIXO** (onda 2) |
+| G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | **E3.5** — o fixo entrou na onda 1 (14/11/2026); antes valia "antes da tela do fornecedor FIXO (onda 2)" |
 | G46 | ⚠️ **`validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `save_model`/`save_formset` do Admin**, não no form — a recusa vira 500 em vez de mensagem no campo. A regra já mora no lugar certo (serviço, §4.1.1); falta a porta. **Correção:** chamar no `clean()` do form — não trava, então `clean()` e não `_post_clean` (§4.1.1), como `FormComDeclaracaoValidada` —, para o erro sair no campo como já sai na `ParadaMovel`. Teste nas duas portas | Antes do onboarding do 1º fornecedor |
 | G47 | **A regra "a região é ela ou um bairro filho dela" está escrita duas vezes** (ultrareview da E3, 25/09): `busca._cobre_a_cidade` (ORM, endereço do **fixo**) e `reserva._endereco_cai_na` (Python, endereço do **cliente** contra a parada do **móvel**). As duas nunca julgam o mesmo par, então hoje não há como discordarem — mas uma mudança na regra tem de ir às duas. Na onda 1 tudo é por cidade e o ramo do bairro filho nem é exercido. **Correção:** um lugar só em `regioes`, com a forma Python e a forma `Q`, quando o taxi dog por bairro trouxer o terceiro uso | Onda 2 — curadoria de bairro e área do taxi dog |
 | ~~G48~~ | ~~`compor_atendimento` não confere aplicabilidade nem `Servico.ativo`~~ | ✅ **Fechado em 29/09 (E3.x5)** — `catalogo.services._celula_do_servico` passou a ler `celulas_oferecidas`, a **mesma regra** de `servicos_oferecidos` (o carrinho) e da aptidão da busca (§3.6.2, E3.x4): serviço **bloqueado** (§5.7) ou **desativado** é recusado por `compor_atendimento` e, por ele, por `criar_reserva` — `ReservaInvalida` com mensagem pronta (*"Esse fornecedor não oferece "X" para o Thor."*, a mesma de célula ausente), **antes do primeiro `FOR UPDATE`** (§10.7). Uma consulta por serviço, como antes: trocou a consulta, não acrescentou outra. O que trava a regra contra o furo voltar é `tests/test_composicao.py::test_o_que_o_carrinho_oferece_e_o_que_a_composicao_aceita` — oito cenários em que `servicos_oferecidos` e `compor_atendimento` têm de responder o mesmo — e o teste do lock em `tests/test_reserva.py`. **Efeitos:** `NAO_OFERECE` pelo wrapper passa a ser recusado em `_celula_do_servico` (o núcleo `compor()` segue recusando, R1); e na **busca com serviços escolhidos**, fornecedor com célula solta de serviço bloqueado ou desativado sai da lista em vez de cotar o que o checkout recusaria. Sem migration. |
 | G49 | **`ultima_observacao(pet)` vale em qualquer fornecedor — rever se passa a limitar ao mesmo** (decidido na E3.x4, 29/09). O pré-preenchimento da caixa do carrinho (`catalogo-servicos.md` §6.2) usa a observação mais recente **com texto** do pet, de qualquer status e de qualquer fornecedor. Na onda 1, com um fornecedor só, dá no mesmo. Com vários, a instrução pode ter sido **contextual** (*"tosa bem baixinha"* pedida a um pet shop que faz tosa na máquina, repetida em outro que só faz na tesoura) e vir pré-preenchida onde não faz sentido. O tutor vê e edita o texto antes de enviar, e ele é do próprio tutor — a leitura é pelo cliente e nunca por um fornecedor —, então o custo é confusão, não vazamento. **Correção, se o piloto mostrar o atrito:** filtrar por `agendamento__reserva__fornecedor` no caso do fornecedor com histórico, caindo para qualquer fornecedor só sem histórico ali | Onda 2 — quando houver mais de um fornecedor na mesma cidade, ou o primeiro relato de piloto sobre texto pré-preenchido fora de contexto |
+| G50 | **Rever o merge automático** (`claude/orquestracao-e-modelos.md` §10). Merge na `main` é deploy (`autoDeployTrigger: checksPass`) e não há branch protection — quem segura é o CI e a regra do agente | Antes do piloto com tutor real |
+| G51 | ⚠️ **O CEP pode chegar ao Sentry por três caminhos** (achado do `revisor-de-seguranca`, 14/11; **não verificado em evento real**). A busca sem cadastro (§3.8.7) só protege o CEP **até a nossa borda**; num erro **no mesmo request**, depois de o CEP ter sido digitado, o evento pode levar: **(1) o corpo do POST** (`max_request_body_size="medium"`; `cep` não está na lista padrão de campos escondidos); **(2) o breadcrumb do `http.client`** — a `StdlibIntegration` é padrão e grava a **URL** da chamada ao ViaCEP, cujo **path é o CEP**; **(3) as variáveis locais** das frames (`include_local_variables=True` é o padrão): `cep` em `escolher_regiao`, `consultar_cep`, `resolver_cidade_por_cep`. **O `from None` do cliente do ViaCEP e o `caplog` dos testes não cobrem nenhum dos três.** Correção: `sentry_sdk.init(include_local_variables=False, before_breadcrumb=<descarta o host do ViaCEP>, event_scrubber=EventScrubber(denylist=DEFAULT_DENYLIST + ["cep"]))` — o `denylist` remove por **chave**, não resolve (2) nem (3) sozinho. **Passa pela lista de parada** (`config/settings.py`, `orquestracao` §10.4), por isso **não foi feito junto com a busca**. **Conferir** com um 500 provocado no ambiente de teste, antes de decidir | Antes do piloto com tutor real |
+| G52 | ⚠️ **`POST /busca/regiao/` é anônimo, sem limite, e segura o worker esperando um terceiro.** O `render.yaml` sobe `gunicorn` **sem `--workers`** (um worker síncrono, salvo `WEB_CONCURRENCY` no painel — **não verificado**) e o `timeout=3` do ViaCEP vale por **operação de socket**, não para o pedido inteiro (o DNS fica de fora). Um script de POSTs simultâneos ocupa o worker e a agenda do dia do fornecedor — a contrapartida do N3 — não abre. **Já mitigado:** só o CEP que a nossa faixa cobre vai ao ViaCEP (§3.8.7). **Falta:** rate limit na borda (o repositório não tem throttle em lugar nenhum — **nem no login**, §16.6) e/ou mais de um worker, e prazo **total** para a consulta. Throttle em Django exige dependência nova ou configuração do Render — **lista de parada** (§10.4). **Mesma pressão:** cada visitante novo grava uma linha em `django_session` e não há `clearsessions` agendado. **E a métrica de demanda reprimida (§8.20) fica inflável** *(14/11/2026, revisão de segurança automática)*: com uma cidade sem pet shop guardada na sessão, **cada GET** de `/busca/` grava uma `BuscaSemResultado` — sem conta, um script faz um POST e recarrega à vontade. Não vaza dado (a linha não tem CEP nem quem buscou); o dano é número falso de demanda e tabela crescendo. **Decidido:** não muda o código agora — o conserto é o mesmo rate limit na borda. Gravar só no POST **não serve** (a busca vazia com pet e serviços nasce no GET do filtro); deduplicar por sessão mudaria a semântica de "conta buscas" do `BuscaSemResultado` e fica para quando o relatório do step 2 for desenhado | Antes do piloto com tutor real |
  
 ---
  
@@ -1704,6 +1785,9 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
 > ⚠️ **Não confundir com roteirização de van móvel**, **descartada por desenho** (§4.21).
  
 ### 8.11 Escolha e preferência de profissional · 8.12 Horário por profissional
+ 
+> ✅ **Confirmado como step 2 em 14/11/2026** — com o fixo na onda 1, a pergunta voltou e a
+> resposta foi a mesma de 25/08 (§3.5.6).
  
 **⚠️ O sistema mostra o trade-off, não escolhe por ele.** *Preparação:*
 `RegraDisponibilidade.profissional_id` já existe e o cálculo já o respeita (§10.8 D2) —
@@ -2555,7 +2639,8 @@ MensagemEnviada
   reserva_id · agendamento_id      ← nulo quando é por reserva (notificacoes.md §1.1)
   tipo            M1 | M2 | M3 | M4 | CHAMADA_FILA | CHAMADA_TAXI
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
-  template        qual variante foi usada (M4a × M4b)
+  template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
+                  motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
   status_entrega  ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
   motivo_supressao
@@ -2731,8 +2816,12 @@ guardião no repositório.**
 ### 17.3 Fora do recorte
 
 Pagamento (**E5**) · roteiro semanal de vagas e fila do dia (**E4**) · ordenação,
-distância, avaliação como filtro, taxi dog e fornecedor fixo (**onda 2**) · catálogo de
-estilos de tosa com foto (**step 2** — no MVP o estilo vai na observação).
+distância, avaliação como filtro e taxi dog (**onda 2**) · catálogo de estilos de tosa com
+foto (**step 2** — no MVP o estilo vai na observação).
+
+> ⚠️ **Corrigido em 14/11/2026:** esta lista trazia também *"fornecedor fixo (onda 2)"*. O
+> fixo **entrou na onda 1** e, com ele, a busca → carrinho → checkout do fixo passa a ser
+> escopo da E3.5 (G45 — gatilho agora é a E3.5).
 
 > ⚠️ **Nenhuma função nova na camada de serviço.** Se uma tela parecer precisar de
 > lógica de domínio nova, é escopo de outra etapa entrando pela porta dos fundos — para
@@ -2944,7 +3033,8 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
 - **"Revisar e confirmar"** leva a `/fornecedores/<id>/confirmar/`, **placeholder da C5**: só abre
   com carrinho pronto e escolha vigente.
 - **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — fixo, distância e taxi
-  dog são onda 2.
+  dog são onda 2. ⚠️ **Superado em 14/11/2026:** o fixo entrou na onda 1; a mensagem é uma
+  **dívida da E3.5** (G45), não uma decisão de produto. Distância e taxi dog seguem onda 2.
 - **A constraint do banco manda na grade de teste:** `parada_movel_na_grade` só aceita horário em
   múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
 - **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /

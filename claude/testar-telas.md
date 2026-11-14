@@ -126,3 +126,27 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 
 > ⚠️ **A agenda do dia ainda é um placeholder** (`fornecedores/views.py`): os logins por unidade
 > (`dono.patinhas.sa`, `op.frota.scs`) só provam o vínculo e o redirecionamento, não o escopo na tela.
+
+---
+
+## A busca sem cadastro *(14/11/2026)*
+
+`/busca/` é **pública**: abra numa janela anônima, sem logar. É o que o visitante vê (§3.8.7).
+
+1. **Sem região escolhida:** só os botões das cidades (SBC, SA, SCS) e o campo de CEP; nenhuma lista.
+2. **Botão de cidade:** a lista traz **fixo e móvel juntos**. O móvel leva o selo *"vai até você"* e a
+   próxima vaga; o fixo vem só com nome e *"Ver serviços"*. Sem pet, **nenhum preço**.
+3. **Trocar de cidade:** outro botão; a escolha fica na sessão e sobrevive a recarregar a página.
+4. **Por CEP:** digite um CEP de SBC, SA ou SCS no campo e confirme. O endereço do navegador
+   **não pode conter o CEP** — a página volta para `/busca/` limpa. ⚠️ O ViaCEP é consultado de
+   verdade pelo servidor: sem internet, o CEP coberto pela nossa faixa ainda funciona.
+5. **CEP fora das três cidades** (ex.: `01001-000`): *"Ainda não atendemos aqui."* A região anterior
+   continua valendo.
+6. **Agendar:** *"Ver serviços"* leva ao carrinho, que pede login; depois de entrar você volta ao
+   carrinho e a cidade escolhida continua lá. O filtro *"Para quem?"* só existe logado (`tutor@pethub.test`).
+
+> ⚠️ **O fixo aparece na busca, mas a tela de horário dele ainda não existe.** Do card ao carrinho
+> tudo funciona; em *"Escolher horário"* o fixo cai em *"ainda não recebe agendamento pelo Pet Hub"*
+> (`MENSAGEM_FIXO`). É o **G45**, tarefas L1 e L2 do `docs/status.md` — **tarefa da fila, não da busca**.
+> O seed **já** cria 6 lojas fixas (tabela acima); o que falta para testá-las ponta a ponta é a tela, não
+> o cenário.
