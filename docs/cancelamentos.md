@@ -361,6 +361,10 @@ passa a ser **consultado, não apenas informado**:
 > **[ Consigo aguardar ]  [ Não consigo ]**
  
 Se recusar, aplica-se §2. Valor de 1h30 configurável.
+
+> ✅ **O motivo do atraso muda só o texto.** Não muda origem, o direito de recusa com estorno
+> integral a partir de 1h30, nem as métricas de confiabilidade do fornecedor — **trânsito é
+> risco de quem monta o roteiro**. *(14/11/2026 — `notificacoes.md` §6.4.)*
  
 ### 7.2 Medir contra o horário **original**, nunca contra a última estimativa
  

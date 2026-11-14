@@ -336,14 +336,17 @@ sintaxe de `@source` mudar.
 
 ### Barra de qualidade do frontend — *fechada em 27/10/2026*
 
-> Estas regras valem para **tela nova**. As telas de E3 se ajustam quando a identidade
-> visual chegar — a troca de tokens vai mexer nelas de qualquer jeito. **Não é sprint de
-> retrabalho.**
+> Estas regras valem para **tela nova**. As telas da E3/E3.5 se ajustam à identidade de
+> `docs/marca-identidade.md` (chegou em 14/11/2026, provisória) — a troca de tokens vai
+> mexer nelas de qualquer jeito. **Não é sprint de retrabalho:** é tarefa da fila.
 
-**1. Token semântico, nunca valor cru.** `bg-surface`, `text-primary`, `border-subtle` —
-nunca `bg-blue-500`. A identidade visual ainda não existe; com token, trocar a marca é
-editar o `tailwind.config.js` e nada mais. **É esta regra que deixa o frontend e o branding
-correrem em paralelo** em vez de um esperar o outro.
+**1. Token semântico, nunca valor cru.** `bg-surface`, `text-main`, `border-border`,
+`bg-brand-primary` — nunca `bg-blue-500`, `teal-700` nem hex no template. **Os tokens
+moram no bloco `@theme` de `static/css/input.css`** (Tailwind v4 — **não existe
+`tailwind.config.js`**, §13.9 do `architecture.md`); os nomes e valores são os de
+`docs/marca-identidade.md` §3.1. Trocar a marca é editar `BRAND` (settings) + o `@theme` + o
+arquivo do logo, e nada mais. **É esta regra que deixa o frontend e o branding correrem em
+paralelo.** O nome da marca nunca é escrito à mão no template: `{{ BRAND.name }}`.
 
 **2. Dois registros visuais da mesma marca.** É a decisão de design mais difícil do
 produto, porque os dois usuários são opostos:
@@ -358,7 +361,9 @@ produto, porque os dois usuários são opostos:
 
 **3. Telas operacionais têm exigência maior de acessibilidade.** Contraste **AA em todo o
 produto e AAA no painel do fornecedor** — tela lida de longe, sob luz ruim. Alvo de toque
-mínimo de **44px**. **Status nunca comunicado só por cor** — sempre cor + texto ou ícone,
+mínimo de **48px no app do tutor e 56px no balcão do pet shop** (mão molhada, luva) —
+`docs/marca-identidade.md` §3.4, mais estrito que os 44px que valiam até 14/11/2026.
+**Status nunca comunicado só por cor** — sempre cor + texto ou ícone,
 porque `AGUARDANDO`/`CONFIRMADO`/`NÃO RESPONDEU` (`cancelamentos.md`) é informação
 operacional, não decoração.
 
@@ -380,9 +385,12 @@ não depois (`cancelamentos.md` §2.4.3). Observação do tutor aparece **na tel
 junto ao nome do pet — se fica só salva no agendamento, o campo existe e não funciona
 (`catalogo-servicos.md` §6.4).
 
-> **De onde vem o resto:** paleta, tipografia, componentes e tom de voz saem do chat de
-> marca — briefing em `docs/prompt-branding.md`. Quando chegarem, entram como valores no
-> `tailwind.config.js` e numa biblioteca de parciais, sem tocar na marcação.
+> **De onde vem o resto:** paleta, tipografia (Manrope nos títulos, Inter no texto, escala
+> por superfície), regras de interface, os dois registros (tutor × balcão) e a **microcopy**
+> saem de `docs/marca-identidade.md` — é a fonte da verdade, não um briefing. Os valores
+> entram no `@theme` de `static/css/input.css` e numa biblioteca de parciais, sem tocar na
+> marcação. Texto de WhatsApp continua em `docs/notificacoes.md`; tela e mensagem dizem a
+> mesma coisa.
 
 
 ## Os nove apps de domínio — fechado em 10/09/2026
