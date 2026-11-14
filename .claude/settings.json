@@ -27,9 +27,9 @@
       "Bash(git checkout *)",
       "Bash(git switch *)",
       "Bash(git fetch)",
-      "Bash(git fetch *)",
+      "Bash(git fetch origin)",
       "Bash(git pull)",
-      "Bash(git pull *)",
+      "Bash(git pull --ff-only)",
       "mcp__github__create_pull_request",
       "mcp__github__pull_request_read",
       "mcp__github__list_pull_requests"
