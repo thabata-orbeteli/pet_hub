@@ -46,7 +46,11 @@
       "Bash(docker compose down * -v*)",
       "Bash(docker volume rm *)",
       "Bash(psql)",
-      "Bash(psql *)"
+      "Bash(psql *)",
+      "Bash(git * --upload-pack*)",
+      "Bash(git -c *)",
+      "Bash(git --config-env*)",
+      "Bash(git * --config*)"
     ]
   },
   "hooks": {
