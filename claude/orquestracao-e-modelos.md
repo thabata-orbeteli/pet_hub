@@ -195,7 +195,7 @@ banco, qualquer coisa que envolva concorrência.
 | Hook | Faz | Status |
 |---|---|---|
 | **pre-commit** | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita | ✅ `.githooks/pre-commit` |
-| **lembrete de etapa** | imprime a etapa e o modelo na abertura da sessão | ⬜ §4.2 |
+| **lembrete de etapa** | imprime a etapa, a fila e a lista de parada na abertura da sessão | ✅ §4.2 · reescrito para o regime Max em 14/11/2026 (§10) |
 
 > O grep de segredo **não é um hook separado** — vive dentro do pre-commit, como primeiro
 > passo, porque a ordem é do mais barato ao mais caro (`ambiente-desenvolvimento.md`).
