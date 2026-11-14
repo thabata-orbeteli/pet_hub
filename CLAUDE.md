@@ -31,9 +31,11 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 | **Etapa** | degrau na **ordem de construção** — E0 a E7 (`architecture.md`, topo) |
 | **Onda** | o recorte do MVP que vai ao ar em cada piloto — **onda 1** e **onda 2** |
  
-**Onda 1** é o piloto fechado, com fornecedor **fixo e móvel juntos** *(decidido em
-14/11/2026 — antes era só o móvel)*. **Onda 2** acrescenta **taxi dog, distância, ordenação
-da busca e curadoria de bairro**. As duas são o **mesmo MVP** — onda não é step.
+**Onda 1** é o piloto fechado, com **Pet Móvel, Pet Shop e taxi dog** *(decidido em
+14/11/2026 — antes era só o móvel; o taxi dog veio com as telas da E3.5)*. **Onda 2**
+acrescenta **distância em km, ordenação, geolocalização e avaliação na busca**. A
+**curadoria de bairro é antes do piloto** (G55). As duas ondas são o **mesmo MVP** — onda não
+é step. `architecture.md` §17.11.4.
 
 > ⚠️ **Marca — nome provisório "Auzza"** *(14/11/2026)*. Onde este arquivo diz **"Pet Hub"**
 > como nome de marca, leia o nome de trabalho em `docs/marca-identidade.md`. **"Pet Hub" segue
@@ -261,6 +263,21 @@ persistido nem logado (`architecture.md` §3.8.7).
  
 Na onda 1 a lista sai numa ordem provisória e determinística (`nome, id`); o cliente escolher
 o critério é onda 2.
+
+**O que a tela da busca mostra** *(14/11/2026 · `architecture.md` §3.8.6)*:
+
+- **Filtro de tipo**, escolha única: **Todos · Pet Shop · Pet Móvel · Oferece taxi dog**. **Só
+  aparece quando a região tem 2 ou mais tipos.** "Pet Shop" é **só fornecedor fixo**, inclusive
+  os que fazem taxi dog.
+- **Os nomes são sempre "Pet Shop" e "Pet Móvel"**, em todas as telas — nunca "loja".
+- **"Oferece taxi dog" traz quem oferece**, mesmo sem cobrir o endereço — o cartão diz
+  *"busca no seu bairro"* ou avisa *"Taxi dog fora do seu bairro"*. Visitante que deu só a
+  cidade não vê essa linha.
+- **Sem km no piloto** — o cartão do Pet Shop mostra o **bairro**.
+- **O seletor de serviços aparece depois do pet, sem nenhum marcado.** Preço só com pet **e**
+  serviços.
+- **"Próxima vaga: terça, 14h" fica sem faixa** — é disponibilidade, não o horário prometido.
+- **Sem resultado, a tela não afirma o motivo** (nada de *"porte e pelagem"*).
  
 **⚠️ O fornecedor móvel não tem distância — ele vai até você.** Ou cobre a sua região e
 aparece, ou não aparece. Na lista ele leva o selo **"vai até você"** em vez de km.
@@ -281,8 +298,9 @@ Pet Shop Amigo Fiel      ★ 4,8 · 34 avaliações    1,2 km    Banho do Thor: 
 Banho & Cia              ★ 4,6 · 11 avaliações    2,0 km    Banho do Thor: R$ 75
 ```
  
-**Sem pet escolhido, a lista funciona sem preço. Com pet escolhido, o preço real
-aparece** — e quem já é cliente cai com o último pet pré-selecionado.
+**Sem pet escolhido, a lista funciona sem preço. Com pet e serviços escolhidos, o preço
+real aparece** *(serviços: corrigido em 14/11/2026)* — e quem já é cliente cai com o último
+pet pré-selecionado.
  
 Isso é o que o iFood **não** consegue fazer: lá o preço não depende de quem pede. É a
 vitrine mais diferenciada do produto.
@@ -300,7 +318,7 @@ como chave de busca; **não** define área — CEP é rota de entrega, não pol�
  
 | Fornecedor | O que declara |
 |---|---|
-| **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 2)* |
+| **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 1 desde 14/11/2026)* |
 | **Móvel** | **cidades** que atende |
  
 Declarar a cidade = declarar todos os bairros dela. **E o fornecedor não fica preso à
@@ -310,6 +328,9 @@ própria cidade** — no ABC as três cidades são vizinhas.
 > curado na onda 1**: o pet móvel abre vaga por cidade, e o fixo entra pela região do
 > endereço, que também é a cidade. Bairro entra na **onda 2**, junto com taxi dog e
 > distância.
+>
+> ✅ **Revisto em 14/11/2026: curar `BAIRRO` antes do piloto (G55)** — o taxi dog entrou na
+> onda 1 e o cartão da busca mostra o bairro. A vaga do móvel segue por cidade.
  
 **Se o CEP do cliente não cai em nenhuma região curada, a opção não aparece.** A plataforma
 não sabe, então não promete.
@@ -434,6 +455,7 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
 | **Pelagem** | sugerida pela raça, corrigível pelo tutor |
 | **Data de nascimento** | **nunca idade em número** |
 | Castrado · Acostumado com banho | |
+| **Sexo** | **opcional** — decide o artigo na microcopy *(14/11/2026 · `Pet.sexo`, G54)* |
 | **Bravo/agressivo** · **Necessidades especiais** | flags estruturadas → condições do pet |
 | Problema de saúde | texto livre — **complementa** a flag, não substitui |
 | Observações permanentes | manejo, medo, alergia — aparece em todo atendimento |
@@ -667,6 +689,11 @@ notificação sem resolver nada que o painel não resolva.
 > painel**, e **agendamento novo aparece destacado**. Sem isso, a decisão de não notificar
 > vira o fornecedor descobrindo tarde.
 >
+> ⚠️ **Revista em 14/11/2026:** o destaque passou a ser o selo **"1ª vez"**, que marca só
+> **cliente novo** — quem já foi atendido não recebe selo, e o cartão não mostra a hora em que
+> o agendamento foi feito. **Risco registrado: agendamento novo de cliente antigo passar
+> despercebido (G56).** `architecture.md` §17.11.5.
+>
 > ⚠️ **É por isso que essa tela entra na E3.5** (§17) — ela não é enfeite, é a
 > contrapartida de uma decisão já fechada.
  
@@ -680,10 +707,13 @@ submeter à Meta.
  
 ---
  
-## Taxi dog (MVP, onda 2)
+## Taxi dog (MVP, onda 1 — *desde 14/11/2026; antes, onda 2*)
  
-Serviço de buscar/levar o pet, com **valor fixo** no MVP. **Cobrado por reserva, não por
-pet** — é uma ida só.
+Serviço de buscar/levar o pet. **O preço é escolha do fornecedor, em três estados**
+*(14/11/2026 — antes era "valor fixo")*: **não oferece** · **oferece com taxa** · **oferece
+incluso**. No `taxi_dog` da reserva, **valor 0 significa incluso**, e a tela mostra
+**"Incluso"**, nunca "R$ 0,00" (`architecture.md` §3.5.4, §4.9, §4.18). **Cobrado por
+reserva, não por pet** — é uma ida só.
  
 > ⚠️ **Taxi dog é serviço do pet shop FIXO.** O veículo só transporta o pet até a loja; o
 > banho acontece lá. Fornecedor móvel não faz taxi dog — a van já vai até o cliente.
@@ -720,8 +750,9 @@ dói não é a rota — é o tempo total fora de casa.**
 por volta das 16h30"*.
  
 **Área de atendimento do taxi dog ≠ área de busca.** O cliente procura pet shop onde
-quiser; o taxi dog o fornecedor faz até certos bairros. Fora deles a opção não aparece no
-carrinho — e o pet shop continua aparecendo na busca.
+quiser; o taxi dog o fornecedor faz até certos bairros. Fora deles o carrinho **mostra o
+estado correspondente** — *"Taxi dog fora do seu bairro"* *(revisto em 14/11/2026; antes, a
+opção sumia do carrinho)* — e o pet shop continua aparecendo na busca.
  
 **Deslocamento:** um tempo médio por fornecedor no MVP. **É esse número que entra na
 antecedência mínima** quando há taxi dog.
@@ -834,7 +865,12 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
  
 - **Agenda do dia como primeira tela**, com **agendamento novo destacado** — é a
   contrapartida de o fornecedor não receber WhatsApp (N3). **Entra na E3.5.**
-- **Agenda** — blocos de 30 min, com o **status de confirmação do cliente** visível.
+  *(14/11/2026)* **Na E3.5 o painel tem só a agenda, em modo leitura**, atualizando a cada
+  60 s, com estado **sem conexão**. O destaque é o selo **"1ª vez"** (só cliente novo; G56).
+  Layouts: tablet de 1024 px por van · celular de 390 px · Pet Shop por profissional.
+- **Agenda** — blocos de 30 min, com o **status de confirmação do cliente** visível:
+  **Confirmado** · **Não confirmado** · **Sem resposta** *(14/11/2026)*; e ainda **Pagamento
+  pendente** · **Livre** · **↳ continua**. Ícone + palavra, uma ou duas palavras, sem exceção.
 - **Gestão de disponibilidade** — no fixo, horário por dia + abrir/fechar horários +
   **fechar agenda** em lote; no móvel, **o roteiro semanal de vagas por cidade**.
 - **Remanejar o recurso** de um agendamento — o profissional (fixo) ou a van (móvel).
@@ -1016,6 +1052,17 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 > **corrigir a van** no painel do dia; G29 só fecha se alguém medir. Sem o campo, o dado
 > não existe e a pendência não fecha nunca.
  
+### Antes das telas e do piloto *(14/11/2026 — telas da E3.5)*
+
+| Pendência | Gatilho | Onde |
+|---|---|---|
+| **G53 — serviço bloqueado em cinza, com o motivo**: falta a leitura que devolve o bloqueado em vez de omitir | **E3.5**, antes da tela do carrinho | `architecture.md` §7 |
+| **G54 — `Pet.sexo` na tela e no texto** (cadastro, artigo nos templates, Meta) | antes da tela de cadastro do pet e antes de submeter os templates à Meta | `architecture.md` §7 |
+| **G55 — curar `Regiao` tipo `BAIRRO`** | **antes do piloto** | `architecture.md` §7 |
+| ⚠️ **G56 — agendamento novo passar despercebido** (o destaque virou o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
+| **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
+| **G45 · G47 · G50** — gatilho revisto | **antes do piloto** | `architecture.md` §7 |
+
 ### Trabalho de negócio, sem bloqueio técnico
  
 | Pendência | Onde |

@@ -168,9 +168,24 @@ mãos."**
 |---|---|
 | **Calmo** | Nunca alarmista. Sem ponto de exclamação em alerta nem em dinheiro. Problema vem com a solução na mesma frase. |
 | **Claro** | Diz o que aconteceu e o que fazer. Dinheiro sempre com valor em R$ e o que ele é. Horário em faixa ("entre 10h e 10h10"), nunca minuto cravado (§4.18). |
-| **Cuidadoso** | O pet sempre pelo nome ("o banho do Thor"). Nada de "seu filho de quatro patas". |
+| **Cuidadoso** | O pet sempre pelo nome ("o banho do Thor"). Nada de "seu filho de quatro patas". **O artigo vem do cadastro** *(14/11/2026)*: com sexo informado, artigo ("o banho da Lulu"); sem sexo, sem artigo ("o banho de Mel") — nunca um palpite. Tabela em §5.2.1. |
 | **Respeitoso com os dois lados** | Quando o tutor perde dinheiro, explica que o pet shop reservou o horário. Nunca soa como punição. |
-| **Direto no balcão** | No painel do pet shop, uma ou duas palavras por status, sem frase. |
+| **Direto no balcão** | No painel do pet shop, uma ou duas palavras por status, sem frase. **Sem exceção** *(14/11/2026)* — vale também para a confirmação do cliente (§7.2). |
+
+#### 5.2.1 O artigo do pet ✅ *14/11/2026*
+
+O artigo sai de `Pet.sexo` (`architecture.md` §3.3), que é **opcional**. Sem sexo, o texto fica
+**sem artigo** — nunca um palpite.
+
+| `Pet.sexo` | Com "de" | Exemplo | Botão |
+|---|---|---|---|
+| `MACHO` | **do** | "o banho do Thor" | "Só o Thor" |
+| `FEMEA` | **da** | "o banho da Lulu" | "Só a Lulu" |
+| não informado | **de** | "o banho de Mel" | "Só Mel" |
+
+**Rótulo curto, sem artigo:** *"Subtotal · Mel"*.
+
+Nos templates do WhatsApp o artigo vai **dentro** da variável — `notificacoes.md` §10 (N10).
 
 ---
 
@@ -242,6 +257,42 @@ genérico.** Ninguém escolhe o texto à mão.
 |---|---|
 | Lista de pets | Título: **"Cadastre seu primeiro pet"**. Corpo: "Com o peso e a pelagem, a gente mostra o preço certo de cada serviço." Botão: "Cadastrar pet" |
 
+### 6.6 Busca ✅ *14/11/2026*
+
+Regra completa em `architecture.md` §3.8.6 e §17.11.1.
+
+- **Os tipos se chamam sempre "Pet Shop" e "Pet Móvel"**, em todas as telas. **Nunca "loja".**
+- **Filtro de tipo:** "Todos" · "Pet Shop" · "Pet Móvel" · "Oferece taxi dog" — só aparece
+  quando a região tem 2 ou mais tipos.
+- **Cartão sem km no piloto:** o Pet Shop mostra o **bairro**; o Pet Móvel, *"vai até você"*.
+- **Taxi dog no cartão:** *"busca no seu bairro"* ou *"Taxi dog fora do seu bairro"*.
+- **Próxima vaga sem faixa:** *"próxima vaga: terça, 14h"* — é disponibilidade, não horário
+  prometido.
+- **Preço só com pet e serviços escolhidos.** Sem eles, o cartão sai sem preço — nada de
+  "a partir de".
+- **Sem resultado, a tela não afirma o motivo** — nada de *"porte e pelagem"*: a busca não sabe
+  qual condição eliminou cada pet shop.
+
+### 6.7 Carrinho ✅ *14/11/2026*
+
+Regra completa em `architecture.md` §17.11.2 e `catalogo-servicos.md` §6.2.
+
+| Situação | Texto |
+|---|---|
+| Observação repetida | **"↩ Repetido do último atendimento. Confira antes de seguir."** |
+| Serviço bloqueado ou indisponível | em cinza, no fim da lista, com o **motivo** — o da plataforma (`AplicabilidadeServico.motivo`) ou *"não faz para esse perfil"* |
+| Subtotal por pet | **"Subtotal · Mel"** (§5.2.1) |
+| Taxi dog incluso | **"Incluso"**, nunca "R$ 0,00" |
+| Taxi dog fora do bairro | *"Taxi dog fora do seu bairro"* |
+
+O prazo de cancelamento sem custo aparece **por pet**, antes de pagar (§6.3, *"Você pode
+cancelar sem custo até {data_limite}."*).
+
+### 6.8 Escolher horário ✅ *14/11/2026*
+
+- **Horário em faixa de ~10 min** — *"entre 10h e 10h10"* (`architecture.md` §4.18).
+- **Faixa de dias rolável**, e o **dia escolhido fica sempre visível**.
+
 ---
 
 ## 7. Microcopy — balcão do pet shop
@@ -258,6 +309,28 @@ Na tela da van (e, na onda 2, no fluxo do motorista do taxi dog, ao lado de "A c
 | Liga/desliga, uma vez por dia | **"Trânsito pesado hoje"** · ligado: *"Ligado. Se a van atrasar no trajeto, os clientes serão avisados de trânsito."* | vale só para o dia; desliga sozinho à meia-noite |
 | Ajuste da previsão do próximo cliente | **"Vai atrasar no trajeto?"** `[ +15 min ]` `[ +30 min ]` `[ +45 min ]` | muda só a previsão, nunca o horário combinado |
 | Linha de apoio, sempre visível | *"Toque antes de sair ou com a van parada."* | ninguém deve mexer no celular dirigindo |
+
+### 7.2 Agenda do dia ✅ *14/11/2026*
+
+Regra completa em `architecture.md` §17.11.5. Na E3.5 é **só leitura** e atualiza sozinha a
+cada 60 s.
+
+| O quê | Texto | Quando |
+|---|---|---|
+| Confirmação | **Confirmado** | o cliente respondeu que vai |
+| Confirmação | **Não confirmado** | o lembrete foi enviado e o prazo para responder ainda não acabou |
+| Confirmação | **Sem resposta** | o prazo acabou e o cliente não respondeu |
+| Pagamento | **Pagamento pendente** | reserva ainda sem pagamento |
+| Bloco | **Livre** | horário sem agendamento |
+| Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
+| Selo | **1ª vez** | só cliente novo — quem já foi atendido não recebe selo |
+| Conexão | **Sem conexão** | a atualização falhou; a agenda na tela pode estar velha |
+
+- **Uma ou duas palavras, sempre com ícone** (§4, §5.2) — **sem exceção**, inclusive na
+  confirmação.
+- **O cartão não mostra o horário em que o agendamento foi feito.**
+- **Layouts:** tablet de 1024 px organizado **por van** · celular de 390 px · Pet Shop
+  organizado **por profissional**.
 
 ---
 

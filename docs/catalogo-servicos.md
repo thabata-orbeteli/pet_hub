@@ -395,7 +395,7 @@ tiver menos de ~1 ano. **Step 2** — `architecture.md` §8.8 e `notificacoes.md
 |---|---|
 | `COBRADO` | Item próprio no carrinho, com preço. |
 | `INCLUSO` | Não cobra quando vem junto do serviço âncora (banho). |
-| `NAO_OFERECE` | Nem aparece para o cliente. |
+| `NAO_OFERECE` | Nem aparece para o cliente — **se não é oferecido em nenhum perfil**. Oferecido em outro perfil, aparece em cinza com *"não faz para esse perfil"* *(14/11/2026, §6.2)*. |
  
 São **três estados, não dois** — "não oferece" é diferente de "oferece de graça", e
 tratar os dois como o mesmo faz o catálogo mentir para o cliente.
@@ -504,6 +504,9 @@ em manual clínico é assumir um papel que a Pet Hub não tem — ela não prest
 | **Tosa na máquina** | `CURTO` · **`DUPLO`** · `DURO` | nada a cortar · dano ao pelo e à termorregulação · descaracteriza |
 | **Tosa na tesoura** | `CURTO` | não há comprimento a modelar |
  
+> ✅ **No carrinho, o bloqueado aparece em cinza, com o `motivo`** da `AplicabilidadeServico`
+> *(decidido em 27/10 · registrado em 14/11/2026)* — não some. §6.2; `architecture.md` G53.
+
 **Nada mais é bloqueado pela plataforma.** Trimming, stripping, desembolo, hidratação e os
 adicionais o fornecedor oferece ou não oferece — e quando não oferece, o modo da célula é
 `NAO_OFERECE` (§5), que é declaração dele, não regra nossa.
@@ -553,7 +556,8 @@ secador"* não deveria ser redigitado a cada 20 dias.
 │  ┌─────────────────────────────────────────────────────┐  │
 │  │ tosa bem baixinha, deixar a orelha comprida         │  │
 │  └─────────────────────────────────────────────────────┘  │
-│  ↩ repetido do atendimento de 02/08 · editar              │
+│  ↩ Repetido do último atendimento.                        │
+│    Confira antes de seguir.                               │
 │                                                           │
 │  ⓘ Do perfil do Thor: fica nervoso com secador            │
 └───────────────────────────────────────────────────────────┘
@@ -582,10 +586,27 @@ Total                                           R$ 620
 Três detalhes fazem a caixa funcionar:
  
 - **Vem pré-preenchida com o pedido da última vez.** Na maioria das visitas o tutor não
-  digita nada — só confere.
+  digita nada — só confere. *(14/11/2026)* Vem o **texto**, editável, **sem data**, com a linha
+  *"Repetido do último atendimento. Confira antes de seguir."* — a data de uma reserva que pode
+  nunca ter acontecido seria texto falso (`architecture.md` §17.9, §17.11).
 - **O placeholder ensina pelo exemplo.** `Ex: tosa bem baixinha, deixar a orelha comprida`
   recebe resposta útil; "Observações" recebe resposta vazia.
 - **A observação permanente aparece ali, só para leitura.**
+
+**Serviços indisponíveis para o pet aparecem em cinza, no fim da lista, com o motivo**
+*(decidido em 27/10/2026 · registrado em 14/11/2026)*. O tutor vê que o serviço existe e por
+que não serve para este pet, em vez de achar que o pet shop não o tem:
+
+| Quem impede | Motivo exibido |
+|---|---|
+| **Plataforma** — bloqueio por dano (§5.7) | `AplicabilidadeServico.motivo` |
+| **Fornecedor** — oferece o serviço, mas não na célula do pet (`NAO_OFERECE` ou célula ausente, §5) | *"não faz para esse perfil"* |
+
+**"Nem aparece" vale só para o que o fornecedor não oferece em nenhum perfil** (§5).
+
+> ⬜ **Ainda não há leitura que devolva os indisponíveis com o motivo** —
+> `celulas_oferecidas` / `servicos_oferecidos` só trazem os oferecidos. `architecture.md` G53.
+
 ### 6.2.1 ⚠️ Para o tutor é texto livre — nada de lista de pentes — *decidido em 24/08/2026*
  
 **O tutor não sabe o que é pente 7.** Ele fala *"tosa bem baixinha"*, *"deixa a orelha

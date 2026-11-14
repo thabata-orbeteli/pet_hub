@@ -28,9 +28,11 @@ E5 dinheiro            ·  E6 notificações          ·  E7 endurecimento e LGP
 ```
  
 > ⚠️ **Onda não é step.** Onda 1 e onda 2 são o **mesmo MVP**, em duas partidas: a onda 1 é
-> o piloto fechado, com fornecedor **fixo e móvel juntos** *(decidido em 14/11/2026 — antes,
-> a onda 1 era só o móvel)*; a onda 2 acrescenta **taxi dog, distância, ordenação e curadoria
-> de bairro** (e o G21, geocodificar o fornecedor).
+> o piloto fechado, com **Pet Móvel, Pet Shop e taxi dog** *(decidido em 14/11/2026 — antes,
+> a onda 1 era só o móvel; o fixo entrou de manhã e o taxi dog com as telas da E3.5)*; a onda 2
+> acrescenta **distância em km, ordenação, geolocalização e avaliação na busca** (e o G21,
+> geocodificar o fornecedor). **A curadoria de bairro sai da onda 2: é antes do piloto (G55).**
+> O que mudou com isso: §17.11.4.
 >
 > ⚠️ "Fase" **não é usado**. **"No-show" também não** — é *não comparecimento*.
  
@@ -49,7 +51,9 @@ E5 dinheiro            ·  E6 notificações          ·  E7 endurecimento e LGP
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
 **Última atualização:** 14/11/2026 — **fixo e móvel entram juntos na onda 1; marca provisória
-"Auzza"; motivo do atraso (§3.7.5, §15.2); regime Max (orquestração §10).** Antes: 25/09/2026 —
+"Auzza"; motivo do atraso (§3.7.5, §15.2); regime Max (orquestração §10); decisões das telas da
+E3.5 — taxi dog e bairro antes do piloto, busca, carrinho, horário e agenda do dia (§17.11).**
+Antes: 25/09/2026 —
 E3.5, as telas que a E3 deixou para trás (§17).
  
 ---
@@ -197,6 +201,12 @@ não informado**, e nulo é **sem artigo** (*"Só Thor"*) — nunca um palpite. 
 
 Hoje só o botão `[Só o Thor]` da escolha de horário (§17.10) usa o artigo. Os *"o {{ pet.nome }}"*
 fixos nos templates de busca e carrinho ainda não passam pelo filtro.
+
+> ✅ **14/11/2026 — o sexo é campo opcional do cadastro, e decide o artigo na microcopy.** Com
+> sexo, artigo (*"o banho da Lulu"*); sem sexo, sem artigo (*"Subtotal · Mel"*, *"o banho de
+> Mel"*) — tabela em `marca-identidade.md` §5.2.1. Nos templates da Meta o artigo vai
+> **dentro** da variável (`notificacoes.md` §10, N10). O campo `Pet.sexo` já existe; falta a
+> tela e o texto: **G54**.
  
 **⚠️ A tabela de faixas peso→porte é dado versionado** (G8). **O porte é congelado em
 snapshot** (§4.7).
@@ -500,6 +510,12 @@ Fornecedor        + deslocamento_medio_minutos
 atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
  
 ⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — 8.18.
+
+✅ **14/11/2026 — o taxi dog entra no piloto (onda 1)**, e o preço é escolha do fornecedor, em
+**três estados** (§4.9): **não oferece** · **oferece com taxa** · **oferece incluso**. No
+snapshot `taxi_dog` da `Reserva` (§3.6.2), **valor 0 significa incluso**; na tela aparece
+**"Incluso"**, nunca "R$ 0,00" (§4.18). Continua **cobrado por reserva, não por pet**. A
+política com tipo `FIXO | DISTANCIA` do §8.1 segue como preparação do step 2.
  
 ##### 3.5.4.1 ⚠️ O sistema calcula, não compõe
  
@@ -520,6 +536,10 @@ serviço; o dono pensa em *"não quero pet fora mais de 4 horas"* (§4.21).
  
 Fora das regiões declaradas (3.8.3), a opção não aparece no carrinho — **o pet shop
 continua aparecendo na busca**.
+
+> ✅ **Revisto em 14/11/2026:** para endereço fora do bairro atendido, o carrinho **mostra o
+> estado correspondente** (*"Taxi dog fora do seu bairro"*) em vez de esconder a opção
+> (§17.11.2).
  
 ##### 3.5.4.5 Deslocamento: um número, depois vários
  
@@ -637,6 +657,10 @@ Declarar **a cidade** aceita qualquer endereço dela; declarar **o bairro** aper
  
 **✅ No piloto a vaga é por CIDADE.** A curadoria do MVP é só de cidade; bairro fica no
 modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
+
+> ✅ **Revisto em 14/11/2026: a curadoria de `Regiao` tipo `BAIRRO` é antes do piloto (G55)**
+> — o taxi dog entrou na onda 1 e o cartão da busca mostra o bairro (§3.8.6). Esta decisão
+> não muda a vaga do móvel, que segue declarada por cidade.
  
 ##### 3.5.5.8 Móvel que cobre a região mas não tem vaga aberta
  
@@ -721,6 +745,7 @@ Reserva                    ← o dinheiro e a ida
   valor_total_centavos           snapshot
   comissao_percentual            snapshot
   taxi_dog                       bool + valor_centavos snapshot   ← por RESERVA
+                                 ← valor 0 = incluso (14/11, §3.5.4)
   pagamento_id                   referência no gateway
   status_pagamento               PENDENTE | PAGO | ESTORNADO_PARCIAL | ESTORNADO
   serie_id                       ← nulo (recorrência, 8.5)
@@ -1075,6 +1100,9 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
  
 > ✅ **O nível `BAIRRO` existe no modelo mas não é usado na onda 1.** **O campo fica; o dado
 > espera.**
+>
+> ✅ **Revisto em 14/11/2026: o dado não espera mais — curar `BAIRRO` antes do piloto (G55).**
+> Taxi dog na onda 1 (§3.5.4) e bairro no cartão da busca (§3.8.6).
  
 #### 3.8.3 O que cada tipo de fornecedor declara
  
@@ -1085,7 +1113,7 @@ AtendimentoRegiao   fornecedor_id, regiao_id,
  
 | Fornecedor | Declara |
 |---|---|
-| **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 2)* |
+| **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 1 desde 14/11/2026 — antes, onda 2)* |
 | **Móvel** | **cidades** que atende |
  
 **⚠️ Cobertura ≠ agenda** (3.5.5.8).
@@ -1128,6 +1156,30 @@ onda 2.**
 **⚠️ O fornecedor móvel não tem distância** — selo **"vai até você"**.
 **⚠️ Avaliação exige amostra mínima de 10** (`cancelamentos.md` §8.1), **e nunca aparece
 sem a quantidade ao lado**.
+
+##### Filtros e cartão da busca ✅ *14/11/2026*
+
+- **Sem cadastro:** o visitante vê os resultados e só precisa entrar na hora de agendar
+  (§3.8.7).
+- **Filtro de tipo: `Todos · Pet Shop · Pet Móvel · Oferece taxi dog`**, escolha única. **Só
+  aparece quando a região tem 2 ou mais tipos.** "Pet Shop" = só fornecedores fixos, inclusive
+  os que fazem taxi dog. Pet Shop e Pet Móvel filtram por `ResultadoBusca.tipo` (§3.8.8).
+- **Os nomes dos tipos são sempre "Pet Shop" e "Pet Móvel"**, em todas as telas — **nunca
+  "loja"** (`marca-identidade.md` §6.6).
+- **"Oferece taxi dog" traz quem _oferece_, mesmo sem cobrir o endereço.** O cartão diz *"busca
+  no seu bairro"* ou avisa *"Taxi dog fora do seu bairro"* — o pet shop continua aparecendo
+  (§3.5.4.4). **Visitante que deu só a cidade não vê essa linha**: sem endereço, não há bairro a
+  conferir. ⚠️ **Exige dado novo no resultado da busca** (oferece; cobre o bairro), que o
+  `ResultadoBusca` não tem — **G57**.
+- **Sem km no piloto.** O cartão do Pet Shop mostra o **bairro**; o do Pet Móvel, *"vai até
+  você"*. Distância em km é onda 2.
+- **O seletor de serviços aparece depois do pet, sem nenhum marcado.** O preço só aparece com
+  pet **e** serviços escolhidos (§3.8.7).
+- **"Próxima vaga" fica sem faixa** — *"terça, 13/10, 14h"*, na convenção de data do §17.7. É
+  **disponibilidade**, não o horário prometido; a faixa de ~10 min (§4.18) é do horário que o
+  tutor escolhe.
+- **Sem resultado, a tela não afirma o motivo** — nada de *"nenhum pet shop atende esse porte e
+  pelagem"*: a busca não sabe qual condição eliminou cada fornecedor.
  
 #### 3.8.7 Preço na listagem: filtro opcional de pet
  
@@ -1466,7 +1518,8 @@ combinado**. **Corolário:** o que é **compra nova** usa o dado vivo.
 ### 4.9 Três estados, nunca dois, em toda declaração do fornecedor
  
 **Modo de cobrança** · **política de condição** · **acréscimo** · **confirmação** ·
-**rateio de custo**.
+**rateio de custo** · **preço do taxi dog** *(14/11/2026 — não oferece · oferece com taxa ·
+oferece incluso, §3.5.4)*.
  
 ### 4.10 Telas de operação têm orçamento fechado de campos
  
@@ -1522,8 +1575,10 @@ verificável em §14.2.
 |---|---|---|
 | Horário do atendimento | faixa de ~10 min | um minuto exato |
 | Serviço incluso | "Incluso" | "R$ 0,00" |
+| Taxi dog incluso *(14/11/2026)* | "Incluso" | "R$ 0,00" |
 | Taxi dog | previsão de retorno | só o horário do banho |
-| Listagem de busca | preço **para aquele pet** | "a partir de R$ 45" |
+| Listagem de busca | preço **para aquele pet**, só com pet **e serviços** escolhidos *(14/11/2026)* | "a partir de R$ 45" |
+| Distância no piloto *(14/11/2026)* | o **bairro** do Pet Shop | km (onda 2) |
 | Móvel sem vaga aberta | *"próxima vaga: terça, 14h"* | sumir da lista |
 | Avaliação | `★ 4,8 · 12 avaliações` | `★ 4,8` sozinho |
  
@@ -1589,6 +1644,7 @@ provar que rodou. Implementação em §13.5.
 | 5 | **Template reprovado, ou WABA bloqueada** | o sistema acha que enviou | ✅ **§15.2 — E6** |
 | 6 | **`pg_dump` semanal que falha** | backup que não existe | ✅ **E0** — mesmo alerta do worker |
 | 7 | **Repasse semanal que não roda** | o fornecedor reclama — mas **depois** | ✅ **§14.5 — E5** |
+| 8 | **Agenda do dia sem conexão** *(14/11/2026)* | a atualização de 60 s falha e o painel continua mostrando a agenda velha como se fosse a atual — o agendamento novo não aparece | ✅ **E3.5** — estado *"sem conexão"* visível na agenda (§17.11.5) |
  
 #### 4.23.2 A regra derivada
  
@@ -1624,7 +1680,7 @@ background.
 | **Condições — `atende` + `acrescimo_minutos`** | Fica no MVP | 25/08 |
 | **Grade de agenda de 30 min** | Fica no MVP | 25/08 |
 | **Cliente escolhe o horário; o sistema atribui o recurso** | Fica no MVP | 25/08 |
-| **Taxi dog: viagem, veículo, motorista com placa** | Fica no MVP (onda 2) | 25/08 |
+| **Taxi dog: viagem, veículo, motorista com placa** | Fica no MVP (onda 2 → **onda 1 desde 14/11**) | 25/08 |
 | **Captura imediata do pagamento**, Pix e cartão | Fica no MVP | 26/08 |
 | **Snapshot linha a linha** (`ItemAgendamento`) | Fica no MVP | 26/08 |
 | **`status` e `confirmacao` separados** · **`EXPIRADO`** | Fica no MVP | 26/08 |
@@ -1662,7 +1718,7 @@ background.
 | **WhatsApp para o fornecedor** | **Descartado** — `notificacoes.md` §9.1 | **07/09** |
 | **Guardar número de cartão** | **Proibido** — §16.3 | **07/09** |
 | **Ambiente de staging** | **Entra na E5**, não antes | 31/08 |
-| **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** — *e, desde 14/11, o fixo já não está aqui: entrou na onda 1* | 31/08 · **14/11** |
+| **Curadoria de bairro** · **ordenações da busca** · **taxi dog** | **Onda 2** — *e, desde 14/11, o fixo já não está aqui: entrou na onda 1.* **Revisto em 14/11 (telas da E3.5):** taxi dog → onda 1; curadoria de bairro → antes do piloto (G55); ordenação segue onda 2 | 31/08 · **14/11** |
 | **Multa de remarcação · ajuste de valor · taxa por atraso** | **Step 2, os três juntos** | **07/09** |
 | **Refinar `IDOSO` por raça** | Step 2 (8.14) | **07/09** |
 | **Escolher a van nominalmente** | Step 2 (8.21) | 30/08 |
@@ -1689,6 +1745,15 @@ background.
 | **Motivo do atraso na mensagem** — trânsito só com declaração **e** medição; `ATRASO_INFORMADO` no log; `deslocamento_medio_minutos` vale também para o móvel (`notificacoes.md` §6.4, N9) | Fica no MVP | **14/11** |
 | **Busca sem cadastro** — o visitante busca sem conta; região por botão (cidades curadas e ativas) ou por CEP (ViaCEP pelo servidor + `RegiaoFaixaCep`); CEP no corpo de um POST, nunca na URL, nunca persistido nem logado; geolocalização do navegador na onda 2 com G21 (§3.8.7) | Fica no MVP | **14/11** |
 | **Regime Max** — a Thábata aprova plano e PR; fila em `docs/fila.md`; lista de parada; merge automático restrito (`claude/orquestracao-e-modelos.md` §10) | Processo | **14/11** |
+| **Ondas revistas** — onda 1 (piloto): **Pet Móvel, Pet Shop e taxi dog**; onda 2: **distância em km, ordenação, geolocalização e avaliação na busca**; curadoria de bairro **antes do piloto** (topo, §17.11.4, G55) | Escopo | **14/11** |
+| **Sexo do pet opcional no cadastro (`Pet.sexo`), decidindo o artigo** — com sexo, artigo; sem sexo, sem artigo; nos templates da Meta o artigo vai dentro da variável (§3.3, `marca-identidade.md` §5.2.1, `notificacoes.md` N10, G54) | Fica no MVP | **14/11** |
+| **Taxi dog com preço em três estados** — não oferece · oferece com taxa · oferece incluso; **valor 0 = incluso**, na tela "Incluso"; cobrado por reserva (§3.5.4, §4.9) | Fica no MVP (onda 1) | **14/11** |
+| **Busca:** sem cadastro · filtro `Todos · Pet Shop · Pet Móvel · Oferece taxi dog` só com 2+ tipos na região · nomes "Pet Shop" e "Pet Móvel", nunca "loja" · **sem km no piloto, o cartão mostra o bairro** · seletor de serviços depois do pet, nenhum marcado · preço só com pet e serviços · "próxima vaga" sem faixa · sem resultado não afirma o motivo (§3.8.6, G57) | Fica no MVP | **14/11** |
+| **Carrinho:** no Pet Móvel os serviços de um pet são feitos **em sequência**; dois pets ao mesmo tempo só com duas vans · observação repetida com *"Confira antes de seguir"* · prazo de cancelamento sem custo por pet antes de pagar · taxi dog em linha própria no total, e com o estado de fora do bairro (§17.11.2) | Fica no MVP | **14/11** |
+| **Serviço bloqueado ou indisponível para o pet em cinza, com o motivo** — "nem aparece" só para o que não é oferecido em nenhum perfil (`catalogo-servicos.md` §5, §5.7, §6.2, G53) | Fica no MVP | 27/10 · **registrado em 14/11** |
+| **Escolher horário:** faixa de ~10 min; faixa de dias rolável, dia escolhido sempre visível (§17.11.3) | Fica no MVP | **14/11** |
+| **Agenda do dia na E3.5:** só a agenda, modo leitura, atualiza a cada 60 s, estado sem conexão; rótulos "Confirmado" · "Não confirmado" · "Sem resposta"; **contrapartida do N3 revista — o destaque é o selo "1ª vez"** (§17.11.5, §4.23.1 caso 8, G56) | Fica no MVP | **14/11** |
+| **Fluxo validado da E3.5** — busca (com ou sem conta) → carrinho → horário → carrinho com "Confirmar agendamento" → `AGUARDANDO_PAGAMENTO`, e para (§17.11) | E3.5 | **14/11** |
  
 ---
  
@@ -1739,14 +1804,19 @@ background.
 | ~~G42~~ | ~~Congelar relógio em teste patchando módulo por nome~~ | ✅ **Fechado em 23/09 (E3)** — a fixture `relogio` mora em `tests/conftest.py` e congela **`nucleo.tempo.timezone.now`**, a fonte: `agora()` e `hoje_parede()` param juntos. É o único lugar do repositório que nomeia o ponto de patch, e `test_nucleo.py::test_fixture_relogio_congela_agora_e_hoje_parede_juntos` recusa a volta ao patch por módulo. |
 | ~~G43~~ | ~~Multi-pet espalhado pelo dia~~ | ✅ **Fechado em 23/09** — a regra da contiguidade e a tolerância configurável vivem em `multiplos-pets.md` §3.3, que é a fonte |
 | G44 | ⚠️ **A remarcação precisa reconferir a contiguidade** contra os **outros agendamentos da mesma reserva** (3.7.6, `multiplos-pets.md` §3.3). Mover um pet **é criar horário novo** — não vale a dispensa do cancelamento, que só tolera o buraco porque ele **sobra** de uma decisão já tomada | Quando a remarcação for construída |
-| G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | **E3.5** — o fixo entrou na onda 1 (14/11/2026); antes valia "antes da tela do fornecedor FIXO (onda 2)" |
+| G45 | ⚠️ **O fixo não tem "horários reserváveis" num serviço só** (achado no aceite da E3). **(a)** `horarios_livres_fixo` não aplica a antecedência: a grade oferece horário que `criar_reserva` recusa (§4.18). **(b)** Falta um serviço único que componha **na data** escolhida (R4), peça os horários livres com essa duração e filtre por `janela_de_antecedencia()`. Hoje isso é a ponte do cenário do fixo em `tests/test_aceite_e3.py`. **(c)** Multi-pet no fixo: *"cabem os dois?"* não tem resposta num serviço só. No móvel a resposta é `proxima_vaga.disponiveis` (§3.8.8) | **Antes do piloto** *(14/11/2026, telas da E3.5)* — antes valia "E3.5" e, antes ainda, "antes da tela do fornecedor FIXO (onda 2)" |
 | G46 | ⚠️ **`validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `save_model`/`save_formset` do Admin**, não no form — a recusa vira 500 em vez de mensagem no campo. A regra já mora no lugar certo (serviço, §4.1.1); falta a porta. **Correção:** chamar no `clean()` do form — não trava, então `clean()` e não `_post_clean` (§4.1.1), como `FormComDeclaracaoValidada` —, para o erro sair no campo como já sai na `ParadaMovel`. Teste nas duas portas | Antes do onboarding do 1º fornecedor |
-| G47 | **A regra "a região é ela ou um bairro filho dela" está escrita duas vezes** (ultrareview da E3, 25/09): `busca._cobre_a_cidade` (ORM, endereço do **fixo**) e `reserva._endereco_cai_na` (Python, endereço do **cliente** contra a parada do **móvel**). As duas nunca julgam o mesmo par, então hoje não há como discordarem — mas uma mudança na regra tem de ir às duas. Na onda 1 tudo é por cidade e o ramo do bairro filho nem é exercido. **Correção:** um lugar só em `regioes`, com a forma Python e a forma `Q`, quando o taxi dog por bairro trouxer o terceiro uso | Onda 2 — curadoria de bairro e área do taxi dog |
+| G47 | **A regra "a região é ela ou um bairro filho dela" está escrita duas vezes** (ultrareview da E3, 25/09): `busca._cobre_a_cidade` (ORM, endereço do **fixo**) e `reserva._endereco_cai_na` (Python, endereço do **cliente** contra a parada do **móvel**). As duas nunca julgam o mesmo par, então hoje não há como discordarem — mas uma mudança na regra tem de ir às duas. Na onda 1 tudo é por cidade e o ramo do bairro filho nem é exercido. **Correção:** um lugar só em `regioes`, com a forma Python e a forma `Q`, quando o taxi dog por bairro trouxer o terceiro uso | **Antes do piloto** *(14/11/2026)* — curadoria de bairro (G55) e área do taxi dog, que deixaram de ser onda 2 |
 | ~~G48~~ | ~~`compor_atendimento` não confere aplicabilidade nem `Servico.ativo`~~ | ✅ **Fechado em 29/09 (E3.x5)** — `catalogo.services._celula_do_servico` passou a ler `celulas_oferecidas`, a **mesma regra** de `servicos_oferecidos` (o carrinho) e da aptidão da busca (§3.6.2, E3.x4): serviço **bloqueado** (§5.7) ou **desativado** é recusado por `compor_atendimento` e, por ele, por `criar_reserva` — `ReservaInvalida` com mensagem pronta (*"Esse fornecedor não oferece "X" para o Thor."*, a mesma de célula ausente), **antes do primeiro `FOR UPDATE`** (§10.7). Uma consulta por serviço, como antes: trocou a consulta, não acrescentou outra. O que trava a regra contra o furo voltar é `tests/test_composicao.py::test_o_que_o_carrinho_oferece_e_o_que_a_composicao_aceita` — oito cenários em que `servicos_oferecidos` e `compor_atendimento` têm de responder o mesmo — e o teste do lock em `tests/test_reserva.py`. **Efeitos:** `NAO_OFERECE` pelo wrapper passa a ser recusado em `_celula_do_servico` (o núcleo `compor()` segue recusando, R1); e na **busca com serviços escolhidos**, fornecedor com célula solta de serviço bloqueado ou desativado sai da lista em vez de cotar o que o checkout recusaria. Sem migration. |
-| G49 | **`ultima_observacao(pet)` vale em qualquer fornecedor — rever se passa a limitar ao mesmo** (decidido na E3.x4, 29/09). O pré-preenchimento da caixa do carrinho (`catalogo-servicos.md` §6.2) usa a observação mais recente **com texto** do pet, de qualquer status e de qualquer fornecedor. Na onda 1, com um fornecedor só, dá no mesmo. Com vários, a instrução pode ter sido **contextual** (*"tosa bem baixinha"* pedida a um pet shop que faz tosa na máquina, repetida em outro que só faz na tesoura) e vir pré-preenchida onde não faz sentido. O tutor vê e edita o texto antes de enviar, e ele é do próprio tutor — a leitura é pelo cliente e nunca por um fornecedor —, então o custo é confusão, não vazamento. **Correção, se o piloto mostrar o atrito:** filtrar por `agendamento__reserva__fornecedor` no caso do fornecedor com histórico, caindo para qualquer fornecedor só sem histórico ali | Onda 2 — quando houver mais de um fornecedor na mesma cidade, ou o primeiro relato de piloto sobre texto pré-preenchido fora de contexto |
-| G50 | **Rever o merge automático** (`claude/orquestracao-e-modelos.md` §10). Merge na `main` é deploy (`autoDeployTrigger: checksPass`) e não há branch protection — quem segura é o CI e a regra do agente | Antes do piloto com tutor real |
+| G49 | **`ultima_observacao(pet)` vale em qualquer fornecedor — rever se passa a limitar ao mesmo** (decidido na E3.x4, 29/09). O pré-preenchimento da caixa do carrinho (`catalogo-servicos.md` §6.2) usa a observação mais recente **com texto** do pet, de qualquer status e de qualquer fornecedor. Na onda 1, com um fornecedor só, dá no mesmo. Com vários, a instrução pode ter sido **contextual** (*"tosa bem baixinha"* pedida a um pet shop que faz tosa na máquina, repetida em outro que só faz na tesoura) e vir pré-preenchida onde não faz sentido. O tutor vê e edita o texto antes de enviar, e ele é do próprio tutor — a leitura é pelo cliente e nunca por um fornecedor —, então o custo é confusão, não vazamento. **Correção, se o piloto mostrar o atrito:** filtrar por `agendamento__reserva__fornecedor` no caso do fornecedor com histórico, caindo para qualquer fornecedor só sem histórico ali | **Revisto em 14/11/2026:** **durante o piloto** — com Pet Shop e Pet Móvel juntos na onda 1, já haverá mais de um fornecedor na mesma cidade; o gatilho passa a ser o primeiro relato de texto pré-preenchido fora de contexto. A linha *"Repetido do último atendimento. Confira antes de seguir."* (§17.11.2) reduz o atrito, mas não o elimina. *(Antes: "Onda 2 — quando houver mais de um fornecedor na mesma cidade".)* |
+| G50 | **Rever o merge automático** (`claude/orquestracao-e-modelos.md` §10). Merge na `main` é deploy (`autoDeployTrigger: checksPass`) e não há branch protection — quem segura é o CI e a regra do agente | **Antes do piloto** *(14/11/2026; antes: "antes do piloto com tutor real")* |
 | G51 | ⚠️ **O CEP pode chegar ao Sentry por três caminhos** (achado do `revisor-de-seguranca`, 14/11; **não verificado em evento real**). A busca sem cadastro (§3.8.7) só protege o CEP **até a nossa borda**; num erro **no mesmo request**, depois de o CEP ter sido digitado, o evento pode levar: **(1) o corpo do POST** (`max_request_body_size="medium"`; `cep` não está na lista padrão de campos escondidos); **(2) o breadcrumb do `http.client`** — a `StdlibIntegration` é padrão e grava a **URL** da chamada ao ViaCEP, cujo **path é o CEP**; **(3) as variáveis locais** das frames (`include_local_variables=True` é o padrão): `cep` em `escolher_regiao`, `consultar_cep`, `resolver_cidade_por_cep`. **O `from None` do cliente do ViaCEP e o `caplog` dos testes não cobrem nenhum dos três.** Correção: `sentry_sdk.init(include_local_variables=False, before_breadcrumb=<descarta o host do ViaCEP>, event_scrubber=EventScrubber(denylist=DEFAULT_DENYLIST + ["cep"]))` — o `denylist` remove por **chave**, não resolve (2) nem (3) sozinho. **Passa pela lista de parada** (`config/settings.py`, `orquestracao` §10.4), por isso **não foi feito junto com a busca**. **Conferir** com um 500 provocado no ambiente de teste, antes de decidir | Antes do piloto com tutor real |
 | G52 | ⚠️ **`POST /busca/regiao/` é anônimo, sem limite, e segura o worker esperando um terceiro.** O `render.yaml` sobe `gunicorn` **sem `--workers`** (um worker síncrono, salvo `WEB_CONCURRENCY` no painel — **não verificado**) e o `timeout=3` do ViaCEP vale por **operação de socket**, não para o pedido inteiro (o DNS fica de fora). Um script de POSTs simultâneos ocupa o worker e a agenda do dia do fornecedor — a contrapartida do N3 — não abre. **Já mitigado:** só o CEP que a nossa faixa cobre vai ao ViaCEP (§3.8.7). **Falta:** rate limit na borda (o repositório não tem throttle em lugar nenhum — **nem no login**, §16.6) e/ou mais de um worker, e prazo **total** para a consulta. Throttle em Django exige dependência nova ou configuração do Render — **lista de parada** (§10.4). **Mesma pressão:** cada visitante novo grava uma linha em `django_session` e não há `clearsessions` agendado. **E a métrica de demanda reprimida (§8.20) fica inflável** *(14/11/2026, revisão de segurança automática)*: com uma cidade sem pet shop guardada na sessão, **cada GET** de `/busca/` grava uma `BuscaSemResultado` — sem conta, um script faz um POST e recarrega à vontade. Não vaza dado (a linha não tem CEP nem quem buscou); o dano é número falso de demanda e tabela crescendo. **Decidido:** não muda o código agora — o conserto é o mesmo rate limit na borda. Gravar só no POST **não serve** (a busca vazia com pet e serviços nasce no GET do filtro); deduplicar por sessão mudaria a semântica de "conta buscas" do `BuscaSemResultado` e fica para quando o relatório do step 2 for desenhado | Antes do piloto com tutor real |
+| G53 | **Serviço bloqueado ou indisponível para o pet aparece em cinza, com o motivo** *(decidido em 27/10 · registrado em 14/11)* — e o catálogo não tem leitura que devolva isso: `celulas_oferecidas` / `servicos_oferecidos` só trazem o oferecido e **omitem** o resto (§3.6.2, E3.x4). O motivo da plataforma vem de `AplicabilidadeServico.motivo`; o do fornecedor é *"não faz para esse perfil"*. **"Nem aparece" vale só para o que não é oferecido em nenhum perfil** (`catalogo-servicos.md` §5, §5.7, §6.2). É leitura nova na camada de serviço — passa pelo "para e pergunta" do §17.3 | **E3.5** — antes da tela do carrinho |
+| G54 | **`Pet.sexo` na tela e no texto** *(14/11)*. O campo existe desde a E3.x7 (§3.3), mas: **(a)** a tela de cadastro do pet ainda não existe e precisa pedi-lo, **opcional**; **(b)** os *"o {{ pet.nome }}"* fixos dos templates de busca e carrinho não passam pelo filtro `artigo` (tabela em `marca-identidade.md` §5.2.1); **(c)** nos templates da Meta o artigo vai **dentro** da variável (`notificacoes.md` N10), e isso muda o texto submetido | Antes da tela de cadastro do pet e antes de submeter os templates à Meta |
+| G55 | **Curar `Regiao` tipo `BAIRRO`** *(14/11)* — o taxi dog entrou na onda 1 e o cartão da busca mostra o bairro (§3.8.2, §3.5.5.7, §3.8.6). Sem a curadoria, o taxi dog não tem área e o cartão não tem bairro. A vaga do móvel segue por cidade | **Antes do piloto** |
+| G56 | ⚠️ **Risco: agendamento novo passar despercebido** *(14/11)*. A contrapartida do N3 (`notificacoes.md` §9.1) foi revista: o destaque deixou de ser "agendamento novo" e passou a ser o selo **"1ª vez"**, que só marca **cliente novo**. Um agendamento novo de cliente que **já foi atendido** entra sem destaque, e o cartão não mostra a hora em que foi feito (§17.11.5). Com o fornecedor sem WhatsApp, é o caso "não vi que entrou" que o N3 queria evitar | **Durante o piloto fechado** — primeiro relato de fornecedor que descobriu agendamento tarde |
+| G57 | **O `ResultadoBusca` não diz se o fornecedor oferece taxi dog nem se cobre o bairro do endereço** *(14/11)*. O filtro "Oferece taxi dog" e as linhas *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"* (§3.8.6) exigem os dois dados. Pet Shop e Pet Móvel não precisam: filtram por `tipo` | **Antes do piloto** — junto com o taxi dog, que entrou na onda 1 |
  
 ---
  
@@ -2234,6 +2304,13 @@ conversa. **A decisão fechada vira parágrafo em `docs/` antes de virar código
 |---|---|---|
 | **Skill `nova-entidade`** | UUID público, UTC, snapshot onde §4.7 manda, três estados onde §4.9 manda | **E1** |
 | **Skill `guarda-de-escopo`** | responde se a tarefa é onda 1, onda 2 ou step 2, **citando o documento** | **E1** |
+
+> ⚠️ **14/11/2026 — as ondas mudaram** (topo deste documento, §17.11.4): onda 1 = Pet Móvel,
+> Pet Shop e taxi dog; onda 2 = distância em km, ordenação, geolocalização e avaliação na busca;
+> curadoria de bairro antes do piloto. O `guarda-de-escopo` (hoje um **subagente**,
+> `.claude/agents/guarda-de-escopo.md`) ainda traz a definição antiga escrita no próprio
+> arquivo — *onda 1 = só o móvel; onda 2 = taxi dog, fixo, distância e ordenação* — e precisa
+> ser atualizado antes da próxima classificação de escopo.
 | **Subagente `revisor-financeiro`** | revisa mudança que toca dinheiro contra §14 inteiro — invariante soma zero, idempotência, reconciliação | **antes de E5** |
  
 > ⚠️ **Corrigido em 10/09/2026: o hook de pre-commit não é `.claude/`, é git
@@ -2673,11 +2750,12 @@ cancelamento pelo fornecedor.
  
 | | Decisão |
 |---|---|
-| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida |
+| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida. *Revisto em 14/11/2026:* o destaque é o selo **"1ª vez"** (cliente novo), não mais "agendamento novo" — risco no **G56** |
 | **N5** | deslize da fila avisa a partir de **20 min**, e a cada **+30** |
 | **N7** | reconfirmação de peso é **tela, não mensagem** — e por isso não precisa de template |
 | **N8** | teto de tempo fora de casa em **minutos absolutos** |
 | **Textos** | os quatro que faltavam, escritos — `notificacoes.md` §10 |
+| **N10** *(14/11/2026)* | o artigo do pet vai **dentro** da variável do template: `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" — `notificacoes.md` §10 |
  
 ---
  
@@ -2805,7 +2883,8 @@ guardião no repositório.**
 
 **2. Fornecedor: agenda do dia**
 
-- **primeira tela do painel**, com agendamento novo destacado
+- **primeira tela do painel**, com agendamento novo destacado *(revisto em 14/11/2026: o
+  destaque é o selo "1ª vez" — §17.11.5, G56)*
 - blocos de 30 min, com o status de confirmação do cliente visível
 
 > ⚠️ **A segunda não é escolha de escopo — é dívida.** É a contrapartida fechada do
@@ -2822,6 +2901,14 @@ foto (**step 2** — no MVP o estilo vai na observação).
 > ⚠️ **Corrigido em 14/11/2026:** esta lista trazia também *"fornecedor fixo (onda 2)"*. O
 > fixo **entrou na onda 1** e, com ele, a busca → carrinho → checkout do fixo passa a ser
 > escopo da E3.5 (G45 — gatilho agora é a E3.5).
+>
+> ⚠️ **Corrigido de novo em 14/11/2026 (telas da E3.5):** o **taxi dog também saiu desta lista**
+> — entrou na onda 1 (§17.11.4). Seguem fora: ordenação, distância em km e avaliação (onda 2).
+> O gatilho do G45 passou a ser **antes do piloto**.
+
+> ⚠️ **14/11/2026 — as telas validadas dependem de leitura nova na camada de serviço:** os
+> bloqueados com motivo (**G53**) e o taxi dog no resultado da busca (**G57**). Pela regra
+> abaixo, cada uma para e pergunta antes de ser construída.
 
 > ⚠️ **Nenhuma função nova na camada de serviço.** Se uma tela parecer precisar de
 > lógica de domínio nova, é escopo de outra etapa entrando pela porta dos fundos — para
@@ -2997,6 +3084,7 @@ camada de serviço (§17.3), nenhum model, nenhuma migration.
   "atendimento de 02/08" de uma reserva que nunca aconteceu seria texto falso. Antes de mostrar
   data é preciso fechar **de qual status** ela vem; mudar a assinatura do serviço é decisão de
   outra etapa (§17.3). A caixa já vem preenchida, que é o que importa ao tutor.
+  ✅ *Resolvido em 14/11/2026: a linha sai **sem data** — §17.11.*
 - **Fora do recorte:** a escolha de horário é a C4 (§17.10) — `/fornecedores/<id>/horario/` só
   abre com o carrinho pronto.
 
@@ -3042,3 +3130,86 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   `[Só Thor]` (continua no carrinho para outra reserva?) é decisão dela. E `IDOSO` é derivado na
   **data da parada** (R4): pode recusar no checkout o que o carrinho (que compõe em `hoje_parede()`)
   aceitou.
+
+### 17.11 Telas validadas — *14/11/2026*
+
+O fluxo do tutor, validado tela a tela:
+
+```
+busca (com ou sem conta) → carrinho → escolher horário
+  → carrinho com "Confirmar agendamento" → reserva em AGUARDANDO_PAGAMENTO, e para
+```
+
+**Para aí: pagamento é E5.** O botão segue `marca-identidade.md` §6.1 ("Escolher horário" →
+"Confirmar agendamento", com o total acima e a linha do pagamento embaixo). A microcopy de cada
+tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
+
+#### 17.11.1 Busca
+
+- **Sem cadastro:** o visitante vê os resultados e só entra na hora de agendar (§3.8.7) —
+  botões das cidades ativas + CEP; sem pet, sem preço.
+- **Filtro de tipo** `Todos · Pet Shop · Pet Móvel · Oferece taxi dog`, só quando a região tem
+  2 ou mais tipos. Nomes sempre "Pet Shop" e "Pet Móvel", nunca "loja".
+- **Sem km no piloto** — o cartão mostra o bairro. Preço só com pet **e** serviços.
+- **Sem resultado, não afirmar o motivo.**
+- Regra completa: §3.8.6. Dado de taxi dog no resultado: **G57**.
+
+#### 17.11.2 Carrinho
+
+- **Pet Móvel: os serviços de um pet são feitos em sequência**, na van, um de cada vez — é a
+  duração somada do §3.4.3, como já é. **Dois pets ao mesmo tempo só com duas vans** (duas vagas
+  no horário, §10.5).
+- **Serviço bloqueado aparece em cinza, com o `motivo`** *(decisão de 27/10/2026)*. Motivo da
+  plataforma: `AplicabilidadeServico.motivo`; do fornecedor: *"não faz para esse perfil"*. **"Nem
+  aparece" vale só para o que não é oferecido em nenhum perfil** (`catalogo-servicos.md` §5,
+  §5.7, §6.2). Não há leitura que devolva isso — **G53**.
+- **"Repetir o último atendimento" sempre mostra o texto da última observação** para o tutor
+  conferir, com a linha *"↩ Repetido do último atendimento. Confira antes de seguir."* —
+  `ultima_observacao(pet)` devolve só o texto, sem data. Fecha o adiado do §17.9.
+- **O artigo do pet vem do cadastro** ("do Thor", "da Lulu"); sem sexo, sem artigo ("de Mel").
+  Rótulo curto: *"Subtotal · Mel"*. Tabela em `marca-identidade.md` §5.2.1 — **G54**.
+- **O prazo de cancelamento sem custo aparece por pet, antes de pagar** — o cancelamento é por
+  agendamento (`multiplos-pets.md` §3.5).
+- **Taxi dog em linha própria na soma do total** — por reserva, não por pet; incluso aparece
+  *"Incluso"* (§3.5.4). **Endereço fora do bairro atendido:** o carrinho mostra o estado
+  correspondente (§3.5.4.4).
+
+#### 17.11.3 Escolher horário
+
+- **O horário aparece como faixa de ~10 min** (§4.18).
+- **Faixa de dias rolável; o dia escolhido fica sempre visível.**
+
+#### 17.11.4 O que mudou com as ondas
+
+| | Antes de 14/11 (telas) | Agora |
+|---|---|---|
+| **Onda 1 (piloto)** | Pet Móvel + Pet Shop | **Pet Móvel, Pet Shop e taxi dog** |
+| **Onda 2** | taxi dog, distância, ordenação, curadoria de bairro | **distância em km, ordenação, geolocalização e avaliação na busca** |
+| **Curadoria de bairro** | onda 2 | **antes do piloto** (G55) |
+
+Consequências: o taxi dog (§3.5.4) e a área por bairro (§3.8.3, `notificacoes.md` §5.8) passam
+a valer no piloto; G45, G47 e G50 ganham o gatilho **antes do piloto**; o G49 foi revisto
+(fixo e móvel juntos já põem mais de um fornecedor na mesma cidade); o `guarda-de-escopo`
+precisa da definição nova (§12.2).
+
+#### 17.11.5 Agenda do dia do pet shop
+
+- **Na E3.5 o painel tem só a agenda, em modo leitura.**
+- **Atualiza sozinha a cada 60 s.** Se a atualização falhar, a agenda mostra o estado **sem
+  conexão** — nunca a agenda velha como se fosse a atual (§4.23.1, caso 8).
+- **Status com ícone e palavra** (`marca-identidade.md` §4, §7.2). Confirmação, sobre os três
+  estados que já existem (§3.7.1, `notificacoes.md` §2.3):
+
+  | `confirmacao` | Rótulo | Significa |
+  |---|---|---|
+  | `CONFIRMADO` | **Confirmado** | o cliente respondeu que vai |
+  | `AGUARDANDO` | **Não confirmado** | o lembrete foi enviado e o prazo para responder ainda não acabou |
+  | `NAO_RESPONDEU` | **Sem resposta** | o prazo acabou e o cliente não respondeu |
+
+  Outros: **Pagamento pendente** · **Livre** · **↳ continua**. Todos seguem a regra de uma ou
+  duas palavras do balcão, **sem exceção** (`marca-identidade.md` §5.2).
+- **Selo "1ª vez" só para cliente novo.** Quem já foi atendido não recebe selo. **O cartão não
+  mostra o horário em que o agendamento foi feito.** É a contrapartida do N3 revista
+  (`notificacoes.md` §9.1) — risco no **G56**.
+- **Layouts:** tablet de 1024 px **organizado por van** (Pet Móvel) · celular de 390 px · Pet
+  Shop **organizado por profissional**.

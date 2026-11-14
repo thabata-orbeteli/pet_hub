@@ -60,6 +60,11 @@ ainda é tempo hábil para o pet shop encaixar outro cliente.
  
 `AGUARDANDO` · `CONFIRMADO` · `NÃO RESPONDEU`. Um slot **NÃO RESPONDEU** às 4h é o sinal
 para o pet shop ligar ou aceitar um encaixe.
+
+**Na tela** *(14/11/2026)*: `CONFIRMADO` → **"Confirmado"** (o cliente respondeu que vai) ·
+`AGUARDANDO` → **"Não confirmado"** (o lembrete foi enviado e o prazo para responder ainda não
+acabou) · `NÃO RESPONDEU` → **"Sem resposta"** (o prazo acabou e o cliente não respondeu). **O
+prazo e o envio do lembrete não mudam** — muda só o rótulo (`marca-identidade.md` §7.2).
  
 ### 2.4 ✅ N7 — reconfirmação de peso do filhote **não é mensagem, é tela** — *fechado em 07/09/2026*
  
@@ -126,6 +131,11 @@ cima**.
 > **Taxi dog = transporte.** O veículo busca o pet, leva ao pet shop fixo, e depois
 > devolve. O pet não é atendido dentro do carro. **É serviço de fornecedor FIXO**, e entra
 > na **onda 2** (`architecture.md`).
+>
+> ✅ **Revisto em 14/11/2026: o taxi dog entra no piloto (onda 1).** O preço tem três estados,
+> por escolha do fornecedor — não oferece · oferece com taxa · oferece **incluso** (valor 0 no
+> `taxi_dog` da reserva; na mensagem e na tela, **"Incluso"**, nunca "R$ 0,00") —
+> `architecture.md` §3.5.4.
  
 ### 5.1 O problema de campo — o cliente não estar pronto
  
@@ -234,6 +244,11 @@ Mesma filosofia da faixa de 10 minutos e da grade de 30: **a expectativa nasce c
  
 Reaproveita a entidade `Regiao`. ⚠️ **No taxi dog a unidade é o bairro**, e por isso a
 curadoria de bairro entra na onda 2 (`architecture.md` §3.8.2).
+
+> ✅ **Revisto em 14/11/2026:** com o taxi dog na onda 1, **a curadoria de `BAIRRO` é antes do
+> piloto** (`architecture.md` G55). E para endereço fora do bairro atendido, **o carrinho
+> mostra o estado correspondente** (*"Taxi dog fora do seu bairro"*) em vez de esconder o
+> serviço (`architecture.md` §3.5.4.4).
  
 ### 5.9 Deslocamento: um número, depois vários — *fechado em 25/08/2026*
  
@@ -403,6 +418,12 @@ recusada**, por três motivos:
 > - agendamento criado **nas últimas horas vem destacado como novo**.
 >
 > Isso resolve o problema real — *"não vi que entrou"* — sem abrir o canal.
+
+> ⚠️ **Contrapartida revista em 14/11/2026:** o destaque agora é o selo **"1ª vez"**, que marca
+> só **cliente novo** — quem já foi atendido não recebe selo, e o cartão não mostra a hora em
+> que o agendamento foi feito (`architecture.md` §17.11.5). A agenda continua sendo a primeira
+> tela. **Risco registrado:** um agendamento novo de cliente antigo passar despercebido —
+> exatamente o *"não vi que entrou"* acima (`architecture.md` **G56**).
  
 ### 9.2 Mensagem `utility` dentro de janela de atendimento aberta é gratuita
  
@@ -423,6 +444,11 @@ cedo é também a mais barata.**
  
 > **Regras gerais:** prazo sempre com **data e hora explícitas**, e botão de saída em toda
 > mensagem.
+>
+> **O artigo vai dentro da variável** *(14/11/2026, N10)*: `{{1}}` = "do Thor" | "da Lulu" |
+> "de Mel", nunca "do {{1}}". O texto fixo do template aprovado pela Meta não muda de pet para
+> pet, e o artigo depende do sexo — que é opcional (`marca-identidade.md` §5.2.1,
+> `architecture.md` §3.3, G54).
  
 ### M1 — comprovante · `utility` · janela: não se aplica
  
@@ -559,6 +585,7 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 | ~~N7~~ | Onde a reconfirmação de peso de filhote encaixa | ✅ **Não é mensagem, é tela** (§2.4) *(07/09)* |
 | ~~N8~~ | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) *(07/09)* |
 | ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |
+| ~~N10~~ | Onde vai o artigo do pet nos templates? | ✅ **Dentro da variável** — `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" (§10) *(14/11)* |
  
 **Nenhuma pendência aberta neste documento.**
  
