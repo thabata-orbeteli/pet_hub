@@ -3,7 +3,8 @@
 > Requisito de produto e sua consequência de modelagem. Alimenta as sub-decisões
 > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/architecture.md`.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 (§3.1, §4) e **07/09/2026** (P1, P3, P4)
+> **Data:** 24/08/2026 · atualizado em 25/08 (§3.1, §4), **07/09/2026** (P1, P3, P4) e
+> **14/11/2026** (P5)
 > **Origem:** requisito de produto (Thábata)
  
 ---
@@ -110,6 +111,47 @@ espera sozinho e o segundo atrasa.
  
 É o critério de `architecture.md` §4.19: o fornecedor decide, o sistema torna visível. Na
 prática será raro, porque pets da mesma reserva costumam ter horários iguais ou colados.
+
+#### 3.2.2 ✅ P5 — o tutor diz o que prefere se juntos estourar o teto — *fechado em 14/11/2026*
+
+**Por padrão, pets da mesma reserva voltam juntos.** O P3 (§3.2.1) deixa o fornecedor separar,
+com alerta. Mas há um caso em que juntos também dói: um pet fica pronto muito antes do outro, e
+esperar o segundo faz o primeiro passar do **teto de tempo fora de casa** do fornecedor (N8,
+`notificacoes.md` §5.6). Aí os dois alertas apontam para lados opostos — e quem sabe o que
+prefere é o tutor: estar em casa duas vezes, ou o pet ficar mais tempo fora.
+
+**A pergunta aparece no carrinho só em reserva com 2+ pets e taxi dog, e vale só para a
+volta:**
+
+```
+Se um pet ficar pronto muito antes do outro:
+( • ) Esperar e trazer juntos              ← padrão
+(   ) Trazer cada um quando ficar pronto
+```
+
+**A preferência só entra em jogo se voltar juntos estourar o teto** — de algum pet:
+
+| Situação | Resultado |
+|---|---|
+| Juntos **não** estoura o teto | voltam juntos; a preferência não entra em jogo. Separar gera o alerta P3 normal |
+| Juntos estoura · tutor escolheu **"juntos"** | voltam juntos, com **alerta de teto** ao fornecedor |
+| Juntos estoura · tutor escolheu **"separado"** | o fornecedor pode separar **sem o alerta P3** |
+
+**Nada é bloqueado** (`architecture.md` §4.19) — a preferência só decide **qual alerta
+aparece**. Ela é atributo da **`Reserva`**, não do agendamento (é a volta da reserva), aparece
+no **painel de montagem das viagens** e entra na condição dos dois alertas — teto e P3.
+
+> ⬜ **(a) Modelagem do campo na `Reserva`** — pendência da sessão do taxi dog,
+> `architecture.md` §3.5.4.2 e **G58**.
+>
+> ⬜ **(b) Notificação da volta separada** — conferido em `notificacoes.md` em 14/11: a
+> previsão de retorno é **uma por reserva** (M1, §5.7), e a mensagem de conclusão com taxi
+> dog diz *"já está a caminho de casa"* mesmo quando o pet vai esperar o outro. Registrado
+> como **N11** (`notificacoes.md` §11).
+>
+> ⬜ **(c) Pendência visual** — a pergunta no carrinho e a preferência no painel de montagem
+> das viagens ainda não estão nos mocks (`docs/mocks/carrinho.html`, `docs/mocks/taxi-dog.html` e as
+> versões tablet/desktop).
  
 ### 3.3 ✅ A reserva é contígua — consecutivos **ou** simultâneos, nunca espalhados — *fechado em 23/09/2026 (G43)*
  
@@ -200,5 +242,8 @@ Uma avaliação **por agendamento** (portanto por pet), não por reserva.
 | ~~P2~~ | Arranjo sequencial apenas, ou também paralelo? | ✅ **Os dois** — e o cliente escolhe o horário, não o recurso *(25/08)* |
 | ~~P3~~ | Pets da mesma reserva nunca separados entre viagens? | ✅ **Podem, com alerta** — e o alerta da volta é o que importa (§3.2.1) *(07/09)* |
 | ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `architecture.md` **3.6.2** e **§14** |
+| ~~P5~~ | Volta com 2+ pets quando juntos estoura o teto de tempo fora | ✅ **O tutor diz no carrinho**; a preferência só vale se juntos estourar o teto, e nada é bloqueado (§3.2.2) *(14/11)* |
  
-**Nenhuma pendência aberta neste documento.**
+**Nenhuma decisão aberta neste documento.** O que resta do P5 é construção e tela: a
+modelagem (`architecture.md` G58), a notificação da volta separada (`notificacoes.md` N11) e
+os mocks (§3.2.2).

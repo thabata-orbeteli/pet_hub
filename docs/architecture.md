@@ -527,6 +527,24 @@ espera **por pet**. **Nenhuma composição é bloqueada.**
 O sistema **alerta — não bloqueia**. ✅ **N8 fechada em 07/09:** minutos absolutos, não
 múltiplo da duração — `notificacoes.md` §5.6. Múltiplo muda de significado conforme o
 serviço; o dono pensa em *"não quero pet fora mais de 4 horas"* (§4.21).
+
+✅ **14/11/2026 — P5: na volta de 2+ pets, o teto conversa com a preferência do tutor**
+(`multiplos-pets.md` §3.2.2). Em reserva com 2+ pets e taxi dog, o carrinho pergunta se, quando
+um pet ficar pronto muito antes do outro, o tutor prefere **esperar e trazer juntos** (padrão)
+ou **trazer cada um quando ficar pronto**. A preferência **só entra na conta se voltar juntos
+estourar o teto de algum pet** — e entra na condição dos dois alertas da montagem (teto e P3):
+
+| Situação | Resultado |
+|---|---|
+| Juntos **não** estoura o teto | voltam juntos; a preferência não entra em jogo. Separar gera o alerta P3 normal |
+| Juntos estoura · tutor escolheu **"juntos"** | voltam juntos, com **alerta de teto** ao fornecedor |
+| Juntos estoura · tutor escolheu **"separado"** | o fornecedor pode separar **sem o alerta P3** |
+
+**Nada é bloqueado** (§4.19). A preferência é atributo da **`Reserva`** (a volta é da reserva,
+não do pet) e aparece no painel de montagem das viagens.
+
+> ⬜ **Pendência de modelagem — G58.** O campo não existe na `Reserva` (§3.6.2); entra na
+> sessão do taxi dog (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog").
  
 ##### 3.5.4.3 O tutor vê a previsão de retorno
  
@@ -1588,7 +1606,7 @@ verificável em §14.2.
 |---|---|---|
 | **Banco** | catastrófico **e** expressável numa tabela só | dois banhos no mesmo profissional; dois na mesma van; agendamento sem recurso; webhook duplicado (§14.3) |
 | **Serviço** | catastrófico mas **não expressável numa constraint** — ou regra com mensagem amigável | **teto de vagas × vans**, **vagas ocupadas × vagas da parada**, antecedência, aptidão |
-| **Alerta** | o fornecedor decide, o sistema só mostra | capacidade física, teto de tempo fora, rota interna da vaga, **pets separados na volta** |
+| **Alerta** | o fornecedor decide, o sistema só mostra | capacidade física, teto de tempo fora, rota interna da vaga, **pets separados na volta** (salvo o P5, 3.5.4.2) |
  
 > ⚠️ **Não expressável numa constraint ≠ não crítico.** Na camada de serviço, a regra
 > crítica precisa de **lock** para valer sob concorrência — §10.8.
@@ -1817,6 +1835,7 @@ background.
 | G55 | **Curar `Regiao` tipo `BAIRRO`** *(14/11)* — o taxi dog entrou na onda 1 e o cartão da busca mostra o bairro (§3.8.2, §3.5.5.7, §3.8.6). Sem a curadoria, o taxi dog não tem área e o cartão não tem bairro. A vaga do móvel segue por cidade | **Antes do piloto** |
 | G56 | ⚠️ **Risco: agendamento novo passar despercebido** *(14/11)*. A contrapartida do N3 (`notificacoes.md` §9.1) foi revista: o destaque deixou de ser "agendamento novo" e passou a ser o selo **"1ª vez"**, que só marca **cliente novo neste pet shop**. Um agendamento novo de cliente que **já foi atendido por este pet shop** entra sem destaque, e o cartão não mostra a hora em que foi feito (§17.11.5). Com o fornecedor sem WhatsApp, é o caso "não vi que entrou" que o N3 queria evitar | **Durante o piloto fechado** — primeiro relato de fornecedor que descobriu agendamento tarde |
 | G57 | **O `ResultadoBusca` não diz se o fornecedor oferece taxi dog nem se cobre o bairro do endereço** *(14/11)*. O filtro "Oferece taxi dog" e as linhas *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"* (§3.8.6) exigem os dois dados. Pet Shop e Pet Móvel não precisam: filtram por `tipo` | **Antes do piloto** — junto com o taxi dog, que entrou na onda 1 |
+| G58 | **Preferência de volta do tutor na `Reserva` (P5)** *(14/11)*. Em reserva com 2+ pets e taxi dog, o carrinho pergunta *"esperar e trazer juntos"* (padrão) × *"trazer cada um quando ficar pronto"* (`multiplos-pets.md` §3.2.2). Falta: **(a)** o campo na `Reserva` (§3.6.2) — só faz sentido com taxi dog e 2+ pets; **(b)** a condição dos dois alertas da montagem — teto e P3 — passar a ler a preferência (§3.5.4.2); **(c)** a preferência visível no painel de montagem das viagens; **(d)** a pergunta no carrinho e nos mocks (`docs/mocks/`) | **Sessão do taxi dog** (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog") |
  
 ---
  

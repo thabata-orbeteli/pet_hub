@@ -443,6 +443,10 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
 - ✅ **Pets da mesma reserva podem ser separados entre viagens de taxi dog** (P3) — o
   sistema **alerta, não bloqueia**. Separar na **ida** custa pouco; separar na **volta**
   significa um pet pronto esperando dentro do pet shop, e é aí que o alerta importa.
+- ✅ **Se voltar juntos estoura o teto de tempo fora, vale o que o tutor disse no carrinho**
+  (P5, *14/11/2026*) — esperar e trazer juntos (padrão) ou trazer cada um quando ficar
+  pronto. A preferência decide qual alerta aparece; nada é bloqueado. `multiplos-pets.md`
+  §3.2.2.
 ---
  
 ## Cadastro do pet (obrigatório antes de agendar)
@@ -748,6 +752,28 @@ dói não é a rota — é o tempo total fora de casa.**
  
 **O tutor vê a previsão de retorno:** *"Busca entre 13h30 e 13h40 · Previsão de retorno:
 por volta das 16h30"*.
+
+### ✅ Volta de 2+ pets — o tutor decide se estourar o teto (P5) — *fechado em 14/11/2026*
+
+**Por padrão, pets da mesma reserva voltam juntos.** Em reserva com **2+ pets e taxi dog**, o
+carrinho pergunta, **só para a volta**:
+
+```
+Se um pet ficar pronto muito antes do outro:
+( • ) Esperar e trazer juntos              ← padrão
+(   ) Trazer cada um quando ficar pronto
+```
+
+**A resposta só conta se voltar juntos fizer algum pet passar do teto de tempo fora (N8):**
+
+| Situação | Resultado |
+|---|---|
+| Juntos **não** estoura o teto | voltam juntos; a preferência não entra em jogo. Separar gera o alerta P3 normal |
+| Juntos estoura · tutor escolheu **"juntos"** | voltam juntos, com **alerta de teto** ao fornecedor |
+| Juntos estoura · tutor escolheu **"separado"** | o fornecedor pode separar **sem o alerta P3** |
+
+**Nada é bloqueado** (`architecture.md` §4.19). A preferência é da **`Reserva`**, aparece na
+montagem das viagens e entra na condição dos dois alertas. `multiplos-pets.md` §3.2.2.
  
 **Área de atendimento do taxi dog ≠ área de busca.** O cliente procura pet shop onde
 quiser; o taxi dog o fornecedor faz até certos bairros. Fora deles o carrinho **mostra o
@@ -878,7 +904,8 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
 - **Catálogo** — serviços, preço e duração por porte e pelagem, profissionais vinculados.
 - **Declaração de aptidão** — **portes** e **espécies** atendidos, **condições do pet**
   aceitas com os minutos a mais, e **regiões atendidas**.
-- **Montagem de viagens de taxi dog**, com a espera por pet calculada e o alerta de teto.
+- **Montagem de viagens de taxi dog**, com a espera por pet calculada e o alerta de teto —
+  e a preferência de volta do tutor (P5) visível na reserva.
 - **Fila do dia** — a sequência de cada van, com o horário previsto.
 - **Relatório básico** — vendas e agendamentos, do estabelecimento e por profissional.
 - **Extrato financeiro** — comissão e taxa de pagamento **em linhas separadas**.
@@ -1062,6 +1089,8 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | **G55 — curar `Regiao` tipo `BAIRRO`** | **antes do piloto** | `architecture.md` §7 |
 | ⚠️ **G56 — agendamento novo passar despercebido** (o destaque virou o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
 | **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
+| **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, carrinho e mocks | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
+| **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |
 | **G45 · G47 · G50** — gatilho revisto | **antes do piloto** | `architecture.md` §7 |
 
 ### Trabalho de negócio, sem bloqueio técnico

@@ -204,7 +204,8 @@ tempo fora de casa    = previsão de retorno − janela de busca
 ```
  
 ⚠️ **E o alerta da volta** quando pets da mesma reserva ficam em viagens diferentes —
-`multiplos-pets.md` §3.2.1.
+`multiplos-pets.md` §3.2.1. Salvo quando juntos estoura o teto e o tutor preferiu a volta
+separada (P5, `multiplos-pets.md` §3.2.2).
  
 ### 5.6 ✅ N8 — teto de tempo fora de casa: **minutos absolutos** — *fechado em 07/09/2026*
  
@@ -586,8 +587,9 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 | ~~N8~~ | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) *(07/09)* |
 | ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |
 | ~~N10~~ | Onde vai o artigo do pet nos templates? | ✅ **Dentro da variável** — `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" (§10) *(14/11)* |
+| N11 | ⬜ **Volta separada do taxi dog (P5, `multiplos-pets.md` §3.2.2): a previsão de retorno e o aviso de entrega saem por pet?** *(14/11)* Hoje não: **(a)** a previsão de retorno é uma por reserva (M1, §5.7) — com a volta separada são dois horários, e o tutor não é avisado quando a montagem separa; **(b)** *"Serviço concluído"* com taxi dog diz *"já está a caminho de casa"*, falso para o pet que espera o outro para voltar junto; **(c)** o *"motorista a caminho"* da entrega é por viagem (§5.2), mas não está dito se lista só os pets daquela viagem | Antes de submeter os templates à Meta |
  
-**Nenhuma pendência aberta neste documento.**
+**Uma pendência aberta neste documento: N11.**
  
 ---
  
