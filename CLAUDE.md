@@ -246,8 +246,10 @@ torne **o sistema de gestão deles**.
  
 ### Como o cliente encontra um pet shop
  
-A busca é por **região**, não por raio. O cliente informa o CEP no cadastro; a plataforma
-deriva a região e mostra quem atende ali.
+A busca é por **região**, não por raio, e **não exige conta** *(14/11/2026)*: o visitante
+escolhe uma das cidades curadas ou digita o CEP, e a plataforma mostra quem atende ali. Pet e
+conta só são exigidos no agendamento. O CEP vai no corpo de um POST, **nunca na URL**, e não é
+persistido nem logado (`architecture.md` §3.8.7).
  
 **Ordenação (o cliente escolhe, estilo iFood) — onda 2:**
  

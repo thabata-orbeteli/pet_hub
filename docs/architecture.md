@@ -1137,6 +1137,54 @@ sem a quantidade ao lado**.
 (§3.4.9), o mesmo número do checkout (§4.18). Pet sem serviços filtra aptidão e não mostra
 preço. Fornecedor que recusa a composição do carrinho sai da lista.
 
+##### Busca sem cadastro ✅ *fechado em 14/11/2026*
+
+**O visitante busca pet shops sem conta.** Pet e conta só são exigidos **no agendamento** —
+o carrinho e tudo o que vem depois seguem exigindo tutor logado. **Sem pet, a lista sai sem
+preço** (§4.18): o filtro de pet é só de quem está logado.
+
+**A região vem de dois lugares:**
+
+- **(a) botões** com as cidades **curadas e ativas** (`Regiao` tipo `CIDADE`) — `BAIRRO` não
+  entra, na onda 1 tudo é por cidade (§3.8.2). **Cada botão é um POST com o `uuid` da região**
+  (§4.2), não um link com a PK;
+- **(b) CEP digitado**, mapeado pela `RegiaoFaixaCep` (§3.8.1) e **consultado no ViaCEP pelo
+  servidor**. **A nossa faixa decide primeiro** — é ela que diz se **atendemos** — e **só o CEP
+  que ela cobre vai ao ViaCEP**, para confirmar que **existe**. CEP que não atendemos nem sai
+  para o terceiro: menos dado de visitante fora do servidor (§16) e menos chamada externa por
+  POST anônimo (G52). Faixa de bairro sobe para a cidade pai, e **uma só regra** faz isso para
+  endereço, sessão e CEP (`regioes.services.cidade_da_busca`). Com o ViaCEP fora do ar a faixa
+  decide sozinha — terceiro lento não derruba a busca — **mas a queda é `logger.error`**, evento
+  no Sentry, não degradação em silêncio (§4.23). O cliente não segue redirecionamento.
+
+> ⚠️ **Escolher a região é POST, nunca GET** — `/busca/regiao/` é a única porta que a grava. Um
+> GET que escrevesse sessão (e, numa cidade sem pet shop, uma `BuscaSemResultado`) seria
+> seguido por robô e embutível numa página de terceiros, e inflaria a demanda de uma cidade
+> escolhida a dedo. `GET /busca/` só **lê**.
+
+**A escolha vive na sessão** — só o id da `Regiao` — e pode ser trocada a qualquer momento.
+Quem já tem cadastro e ainda não escolheu parte da região do endereço padrão.
+
+**CEP fora das cidades atendidas** → *"Ainda não atendemos aqui."* A plataforma não sabe, então
+não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia + linha em
+`BuscaSemResultado` (§8.20), **só com a região — nunca o CEP** (§3.8.8).
+
+> ⚠️ **CEP sem região curada não vira `BuscaSemResultado`.** A linha exige `regiao` (FK `NOT
+> NULL`) e, sem região, não há o que gravar. Registrar a demanda de **onde ainda não
+> atendemos** exigiria coluna nova (região anulável, ou texto da cidade) e passa pela lista de
+> parada (`orquestracao` §10.4) — **decisão aberta**, `docs/status.md`.
+
+> ⚠️ **O CEP é o dado mais sensível que o visitante digita** (§16.3) e **nunca é persistido nem
+> logado**: vai no **corpo de um POST** (`/busca/regiao/`), **nunca na URL** — o log de acesso
+> do Render grava a URL. Não entra na sessão, em mensagem, em exceção (o cliente do ViaCEP
+> levanta erro de texto fixo, `from None`) nem em `BuscaSemResultado`. Um `?cep=` na URL de
+> busca é **ignorado**: nunca é consultado nem ecoado. **Residual, ainda não verificado:** num
+> erro **no mesmo request**, o Sentry pode levar o CEP por três caminhos — corpo do POST,
+> breadcrumb da chamada ao ViaCEP (o CEP é o path da URL) e variáveis locais — e a correção
+> mexe em `config/settings.py`: **G51**. Abuso do endpoint anônimo: **G52**.
+
+**Geolocalização do navegador: onda 2**, junto com a distância e a geocodificação (G21).
+
 #### 3.8.8 Decisões de construção da E3.3a e da E3.3b — *24/09/2026*
 
 `buscar_fornecedores(regiao, pet=None, servicos=None)` → lista de `ResultadoBusca`
@@ -1639,6 +1687,7 @@ background.
 | **Cliente escolhe o horário, o sistema atribui o profissional** — confirmado; escolha de profissional segue no step 2 (§3.5.6, §8.11) | Fica no MVP | **14/11** |
 | **Nome de marca provisório "Auzza"** — o nome interno (`pet_hub`, apps, banco) **não muda** · **marca é configuração**: `BRAND` no `settings` + context processor, tokens no `@theme`. A **implementação é tarefa da fila**, não decisão de código desta data (`docs/marca-identidade.md`) | Fica no MVP | **14/11** |
 | **Motivo do atraso na mensagem** — trânsito só com declaração **e** medição; `ATRASO_INFORMADO` no log; `deslocamento_medio_minutos` vale também para o móvel (`notificacoes.md` §6.4, N9) | Fica no MVP | **14/11** |
+| **Busca sem cadastro** — o visitante busca sem conta; região por botão (cidades curadas e ativas) ou por CEP (ViaCEP pelo servidor + `RegiaoFaixaCep`); CEP no corpo de um POST, nunca na URL, nunca persistido nem logado; geolocalização do navegador na onda 2 com G21 (§3.8.7) | Fica no MVP | **14/11** |
 | **Regime Max** — a Thábata aprova plano e PR; fila em `docs/fila.md`; lista de parada; merge automático restrito (`claude/orquestracao-e-modelos.md` §10) | Processo | **14/11** |
  
 ---
@@ -1696,6 +1745,8 @@ background.
 | ~~G48~~ | ~~`compor_atendimento` não confere aplicabilidade nem `Servico.ativo`~~ | ✅ **Fechado em 29/09 (E3.x5)** — `catalogo.services._celula_do_servico` passou a ler `celulas_oferecidas`, a **mesma regra** de `servicos_oferecidos` (o carrinho) e da aptidão da busca (§3.6.2, E3.x4): serviço **bloqueado** (§5.7) ou **desativado** é recusado por `compor_atendimento` e, por ele, por `criar_reserva` — `ReservaInvalida` com mensagem pronta (*"Esse fornecedor não oferece "X" para o Thor."*, a mesma de célula ausente), **antes do primeiro `FOR UPDATE`** (§10.7). Uma consulta por serviço, como antes: trocou a consulta, não acrescentou outra. O que trava a regra contra o furo voltar é `tests/test_composicao.py::test_o_que_o_carrinho_oferece_e_o_que_a_composicao_aceita` — oito cenários em que `servicos_oferecidos` e `compor_atendimento` têm de responder o mesmo — e o teste do lock em `tests/test_reserva.py`. **Efeitos:** `NAO_OFERECE` pelo wrapper passa a ser recusado em `_celula_do_servico` (o núcleo `compor()` segue recusando, R1); e na **busca com serviços escolhidos**, fornecedor com célula solta de serviço bloqueado ou desativado sai da lista em vez de cotar o que o checkout recusaria. Sem migration. |
 | G49 | **`ultima_observacao(pet)` vale em qualquer fornecedor — rever se passa a limitar ao mesmo** (decidido na E3.x4, 29/09). O pré-preenchimento da caixa do carrinho (`catalogo-servicos.md` §6.2) usa a observação mais recente **com texto** do pet, de qualquer status e de qualquer fornecedor. Na onda 1, com um fornecedor só, dá no mesmo. Com vários, a instrução pode ter sido **contextual** (*"tosa bem baixinha"* pedida a um pet shop que faz tosa na máquina, repetida em outro que só faz na tesoura) e vir pré-preenchida onde não faz sentido. O tutor vê e edita o texto antes de enviar, e ele é do próprio tutor — a leitura é pelo cliente e nunca por um fornecedor —, então o custo é confusão, não vazamento. **Correção, se o piloto mostrar o atrito:** filtrar por `agendamento__reserva__fornecedor` no caso do fornecedor com histórico, caindo para qualquer fornecedor só sem histórico ali | Onda 2 — quando houver mais de um fornecedor na mesma cidade, ou o primeiro relato de piloto sobre texto pré-preenchido fora de contexto |
 | G50 | **Rever o merge automático** (`claude/orquestracao-e-modelos.md` §10). Merge na `main` é deploy (`autoDeployTrigger: checksPass`) e não há branch protection — quem segura é o CI e a regra do agente | Antes do piloto com tutor real |
+| G51 | ⚠️ **O CEP pode chegar ao Sentry por três caminhos** (achado do `revisor-de-seguranca`, 14/11; **não verificado em evento real**). A busca sem cadastro (§3.8.7) só protege o CEP **até a nossa borda**; num erro **no mesmo request**, depois de o CEP ter sido digitado, o evento pode levar: **(1) o corpo do POST** (`max_request_body_size="medium"`; `cep` não está na lista padrão de campos escondidos); **(2) o breadcrumb do `http.client`** — a `StdlibIntegration` é padrão e grava a **URL** da chamada ao ViaCEP, cujo **path é o CEP**; **(3) as variáveis locais** das frames (`include_local_variables=True` é o padrão): `cep` em `escolher_regiao`, `consultar_cep`, `resolver_cidade_por_cep`. **O `from None` do cliente do ViaCEP e o `caplog` dos testes não cobrem nenhum dos três.** Correção: `sentry_sdk.init(include_local_variables=False, before_breadcrumb=<descarta o host do ViaCEP>, event_scrubber=EventScrubber(denylist=DEFAULT_DENYLIST + ["cep"]))` — o `denylist` remove por **chave**, não resolve (2) nem (3) sozinho. **Passa pela lista de parada** (`config/settings.py`, `orquestracao` §10.4), por isso **não foi feito junto com a busca**. **Conferir** com um 500 provocado no ambiente de teste, antes de decidir | Antes do piloto com tutor real |
+| G52 | ⚠️ **`POST /busca/regiao/` é anônimo, sem limite, e segura o worker esperando um terceiro.** O `render.yaml` sobe `gunicorn` **sem `--workers`** (um worker síncrono, salvo `WEB_CONCURRENCY` no painel — **não verificado**) e o `timeout=3` do ViaCEP vale por **operação de socket**, não para o pedido inteiro (o DNS fica de fora). Um script de POSTs simultâneos ocupa o worker e a agenda do dia do fornecedor — a contrapartida do N3 — não abre. **Já mitigado:** só o CEP que a nossa faixa cobre vai ao ViaCEP (§3.8.7). **Falta:** rate limit na borda (o repositório não tem throttle em lugar nenhum — **nem no login**, §16.6) e/ou mais de um worker, e prazo **total** para a consulta. Throttle em Django exige dependência nova ou configuração do Render — **lista de parada** (§10.4). **Mesma pressão:** cada visitante novo grava uma linha em `django_session` e não há `clearsessions` agendado | Antes do piloto com tutor real |
  
 ---
  
