@@ -1,8 +1,11 @@
 # Fila de tarefas
 
+Branch aberta: e3.5
+
 > Fonte das tarefas do **regime Max** (`claude/orquestracao-e-modelos.md` §10).
 > Criada em 14/11/2026 · **43 tarefas em 15/11/2026** (T-001 a T-043), da conversa de
-> arquitetura de 15/11 sobre o `docs/status.md` §10.
+> arquitetura de 15/11 sobre o `docs/status.md` §10. **T-045** (fechar a E3.5) entrou depois, no
+> mesmo dia, logo após a T-017.
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -491,6 +494,29 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 
 **Para se.** A transição exigir valor novo de enum (item 1). Status e origem de *"Cancelar por
 falta de pagamento"* se decidem no plan mode desta tarefa.
+
+### T-045 · fechar a E3.5
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` — é deploy |
+
+**Objetivo.** `/ultrareview` da `e3.5`; PR `e3.5 → main` (merge commit, a Thábata aprova; leva as
+migrations: parar no `sqlmigrate` de cada uma e mostrar); depois do merge, criar a branch do
+próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.**
+- o `/ultrareview` (quem dispara é a Thábata) sai sem achado bloqueante; PR mergeado com merge
+  commit; branch do próximo bloco criada a partir da `main`; linha "Branch aberta:" trocada.
+- tela: não tem — processo.
+
+**Para se.** O ultrareview tiver achado bloqueante.
 
 ### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
 
