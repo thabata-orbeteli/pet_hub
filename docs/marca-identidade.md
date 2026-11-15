@@ -5,8 +5,10 @@
 > **microcopy de tela** (os textos de WhatsApp continuam em `docs/notificacoes.md` — tela e
 > mensagem precisam dizer a mesma coisa).
 >
-> **Última atualização:** 15/11/2026 — escala de status escurecida para AAA (§3.1). Antes:
-> 14/11/2026 — motivo do atraso decidido com o arquiteto (§6.4, §7).
+> **Última atualização:** 15/11/2026 — escala de status escurecida para AAA (§3.1) · textos
+> completos de busca, carrinho, horário e agenda do dia (§6.6–§6.8, §7.2) recuperados da cópia
+> do chat de marca e alinhados às decisões de 14/11. Antes: 14/11/2026 — motivo do atraso
+> decidido com o arquiteto (§6.4, §7).
 
 ---
 
@@ -290,6 +292,28 @@ Regra completa em `architecture.md` §3.8.6 e §17.11.1.
 - **Sem resultado, a tela não afirma o motivo** — nada de *"porte e pelagem"*: a busca não sabe
   qual condição eliminou cada pet shop.
 
+**Textos da tela** (`docs/mocks/busca.html`):
+
+| Momento | Texto |
+|---|---|
+| Visitante sem conta | Título: **"Onde vai ser o banho?"** Corpo: "Escolha a cidade para ver quem atende por lá." Botões das cidades ativas · "Ou digite o CEP" · "Buscar" · "Entrar" no canto |
+| Visitante com cidade | "O preço depende do peso e da pelagem do pet. Ele aparece quando você escolhe o pet, na hora de agendar." |
+| Filtros | "Endereço do atendimento" · "Para quem?" (opcional) · "Nenhum" · "Quais serviços?" · tipo **"Todos · Pet Shop · Pet Móvel · Oferece taxi dog"** (só com 2+ tipos na região) |
+| Contexto do preço | "Preço calculado para {o pet} · {peso} kg · pelo {pelagem}" |
+| Sem pet escolhido | "Escolha o pet para ver o preço certo para ele. O preço depende do peso e da pelagem." |
+| Pet sem serviço | "Escolha os serviços para ver o preço {do pet} em cada pet shop." |
+| Cartão | selo **"Vai até você"** (Pet Móvel) · Pet Shop: **bairro da loja** ("Jardim, Santo André") · "Próxima vaga: {dia}, {hora}" · "Ainda sem horários abertos" · "Para {o pet} · {serviços}" · botões "Ver horários" / "Ver serviços" |
+| Taxi dog no cartão | "Taxi dog · busca no seu bairro" · aviso: "**Taxi dog fora do seu bairro.** Dá para agendar levando {o pet} até lá." |
+| Vazio por serviço | Título: "Nenhum pet shop faz esses serviços para {o pet}". Corpo: "Em {cidade}, ninguém oferece {serviços} para {o pet}. Tire um dos serviços para ver quem faz o resto." Botão: "Limpar serviços" |
+| Vazio por tipo | Título: "Ainda não há {tipo} em {cidade}". Corpo: "Em {cidade}, por enquanto, o atendimento é com {outro tipo}…" Botão: "Ver {outro tipo}" |
+| Ninguém na cidade | Título: "Ainda não há pet shops em {cidade}". Corpo: "Se você tiver outro endereço cadastrado, dá para buscar por ele." Botão: "Usar outro endereço" |
+| CEP fora das regiões | Título: "Ainda não chegamos a esse endereço". Corpo: "A {BRAND.name} está começando por algumas cidades, e esse CEP ainda não está entre elas." |
+| Erro | "**Não foi possível atualizar.** Confira sua conexão e tente de novo. A lista abaixo é a da última busca." Botão: "Tentar de novo" |
+
+> **"Próxima vaga" sem faixa** é disponibilidade, não o horário prometido. Data por extenso
+> quando passa de 6 dias ("sábado, 21/11, 9h"). **Nunca prometer data de chegada a uma cidade**
+> ("em breve"). `{o pet}`, `{do pet}`: artigo pela tabela do §5.2.1.
+
 ### 6.7 Carrinho ✅ *14/11/2026*
 
 Regra completa em `architecture.md` §17.11.2 e `catalogo-servicos.md` §6.2.
@@ -305,6 +329,24 @@ Regra completa em `architecture.md` §17.11.2 e `catalogo-servicos.md` §6.2.
 O prazo de cancelamento sem custo aparece **por pet**, antes de pagar (§6.3, *"Você pode
 cancelar sem custo até {data_limite}."*).
 
+**Textos da tela** (`docs/mocks/carrinho.html`):
+
+| Momento | Texto |
+|---|---|
+| Seções | "Quem vai?" · "Algo para este atendimento?" (placeholder "Ex: tosa bem baixinha, deixar a orelha comprida") · "Ida e volta" · "Quando?" |
+| Pet não atendido | chip desativado "sem atendimento aqui" · "{Pet}: este pet shop não atende esse perfil." |
+| Serviço indisponível (cinza, com motivo) | plataforma: o `motivo` da tabela (ex.: "Não indicada para pelo duplo: danifica o pelo") · pet shop: "Este pet shop não faz para esse perfil" |
+| Observação do perfil | "Do perfil {do pet}: {texto}" |
+| Pet sem serviço | "**Sem serviço.** Escolha ao menos um para {o pet}, ou tire do agendamento." · motivo do botão: "Falta escolher os serviços {do pet}." |
+| Ida e volta (Pet Shop) | "Eu levo até a loja" · "Taxi dog · busca e entrega" · fora da área: "O taxi dog deste pet shop não busca no {bairro}, onde fica o endereço {apelido}." |
+| Quando? (vazio) | "Você escolhe o horário no próximo passo." |
+| Quando? (escolhido) | "{dia}, {data} · entre {hora_inicio} e {hora_fim}" · "{pet} e {pet} ao mesmo tempo" · ou por pet: "{pet} · em seguida, entre …" · "Trocar" |
+| Com taxi dog | "Busca entre {hora_inicio} e {hora_fim} · Previsão de retorno: por volta das {hora}" |
+| Cancelamento | "Cancelamento sem custo até {dia}: {hora} ({pet}) e {hora} ({pet})." — **por pet** |
+| Recalculando | "Calculando…" (subtotal e total) |
+| Erro de conexão | "**Não foi possível atualizar o valor.** Confira sua conexão. Suas escolhas não se perderam." · "O total aparece quando o valor for atualizado." |
+| Horário ocupado | "**Esse horário acabou de ser ocupado.** Escolha outro. Os serviços e as observações continuam aqui." |
+
 ### 6.8 Escolher horário ✅ *14/11/2026*
 
 - **Horário em faixa de ~10 min** — *"entre 10h e 10h10"* (`architecture.md` §4.18).
@@ -313,6 +355,22 @@ cancelar sem custo até {data_limite}."*).
   só sabe que não há vaga — e leva ao próximo dia com vaga.
 - **Dois pets: "Em sequência" primeiro, com o selo "Mais comum"**; "Os dois ao mesmo tempo"
   só quando o horário tem dois recursos (`architecture.md` §17.11.3).
+
+**Textos da tela** (`docs/mocks/escolher-horario.html`):
+
+| Momento | Texto |
+|---|---|
+| Cabeçalho | **"Escolher horário"** · "{pet shop} · {pets}" |
+| Faixa de dias | "{dia da semana} {dd}" · "com vaga" / "sem vaga" (apagado, nunca some) |
+| Horário (um pet) | "entre {hora_inicio} e {hora_fim}" |
+| Dois pets, em sequência | selo **"Mais comum"** · "Em sequência, a partir das {hora}" · "{pet} · entre …" · "{pet} · em seguida, entre …" — vem **primeiro** |
+| Dois pets, juntos | "Os dois ao mesmo tempo" · "{pet} e {pet} · entre …" — só com dois recursos no horário |
+| Só cabe um (`architecture.md` §10.5) | "Às {hora} há vaga para **um pet só**." · "{hora} só {o pet}" · "{dia}, às {hora}, os dois" · "Ver outros dias" |
+| Barra | "{dia}, {data} · entre …" · botão **"Usar este horário"** · sem escolha: "Escolha um horário." |
+| Dia sem vaga | Título: "Sem vaga na {dia}, {data}". Corpo: "O próximo dia com vaga em {cidade} é {dia}, {data}." Botão: "Ver {dia}, {data}" |
+| Nenhum horário no mês | Título: "Sem horários abertos no próximo mês". Corpo: "{O pet shop} ainda não abriu vagas em {cidade} para as próximas semanas." Botões: "Ver outros pet shops" · "Voltar para o carrinho" |
+| Pet Shop | horários da grade de 30 min, em **"Manhã"** e **"Tarde"**; o botão mostra o início, a faixa vai no resumo |
+| Erro | "**Não foi possível carregar os horários.** Confira sua conexão e tente de novo." Botão: "Tentar de novo" |
 
 ### 6.9 Conta do tutor ✅ *14/11/2026*
 
@@ -398,6 +456,19 @@ cada 60 s.
   (Pet Shop); a escolha fica guardada no aparelho. Com taxi dog, a faixa **"Taxi dog hoje"**;
   sem taxi dog, **"leva à loja"**. `architecture.md` §17.11.12.
 
+**Textos da tela** (`docs/mocks/agenda-do-dia.html`):
+
+| Momento | Texto |
+|---|---|
+| Cabeçalho | "{pet shop}" · **"Hoje"** · "{dia}, {data}" · setas de dia · "{n} agendamentos · {n} confirmados · {n} sem resposta" · "Atualizado às {hora}" |
+| Faixa de cidade (Pet Móvel) | "{cidade} · {hora} às {hora}" |
+| Dia sem agendamento | Título: "Nenhum agendamento hoje". Corpo: "Você tem {n} vagas abertas hoje em {cidades}." · sem vaga: "Você não abriu vagas para hoje." Botão: "Ver amanhã" |
+| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" |
+
+> ⚠️ **"Não confirmado", nunca "Aguardando"** — "Aguardando" é status do **atendimento** (o pet
+> ainda não chegou); a confirmação é do cliente. Rótulos fechados em 14/11 (tabela acima e
+> `notificacoes.md` §2.3).
+
 ### 7.3 Vagas (Pet Móvel) e Horários (Pet Shop) ✅ *14/11/2026*
 
 Regra em `architecture.md` §17.11.10 e §3.5.5.2.
@@ -436,3 +507,5 @@ Regra em `architecture.md` §17.11.12.
 - ⬜ Fechar nome e slogan definitivos — **antes do lançamento**
 - ⬜ Arte final do logo (SVG) — antes do lançamento
 - ⬜ Teste de percepção com tutores — depois do MVP, com equipe de marketing
+- ⬜ Tokens de texto do tutor (22 e 28 px) no `@theme` — hoje os mocks usam valor arbitrário
+  (`docs/status.md` L7)
