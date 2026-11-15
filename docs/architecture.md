@@ -7,7 +7,7 @@
  
 - Só entra aqui o que foi **efetivamente decidido**, com data.
 - Recomendação não fechada fica em **Insights** ou na **Agenda de decisões**.
-- Funcionalidade adiada vai para o **Roadmap (step 2)** — adiar não é descartar.
+- Funcionalidade adiada vai para o **Roadmap (step 2 e step 3)** — adiar não é descartar.
 - Coisa que precisa acontecer num momento futuro vai para **Pendências com gatilho**.
 ### Vocabulário do projeto
  
@@ -15,6 +15,7 @@
 |---|---|
 | **MVP** | o **escopo** do piloto |
 | **Step 2** | a próxima versão do produto, depois do MVP |
+| **Step 3** | a versão **depois** do step 2 — o que depende de funcionalidades do step 2 já em uso |
 | **Estágio** | degrau **dentro de uma funcionalidade só** — ex.: medir → alertar → punir |
 | **Etapa** | degrau na **ordem de construção** — E0 a E7, abaixo |
 | **Onda** | o recorte do que vai ao ar em cada piloto — **onda 1** e **onda 2** |
@@ -50,8 +51,9 @@ E5 dinheiro            ·  E6 notificações          ·  E7 endurecimento e LGP
 > ⚠️ **Não confundir `custos.md` com a área de custos do fornecedor (3.9).** O primeiro é
 > quanto a Pet Hub gasta; o segundo é a ferramenta que o pet shop usa para ver o lucro dele.
  
-**Última atualização:** 14/11/2026 — **fixo e móvel entram juntos na onda 1; marca provisória
-"Auzza"; motivo do atraso (§3.7.5, §15.2); regime Max (orquestração §10); decisões das telas da
+**Última atualização:** 15/11/2026 — **migração da carteira do pet shop registrada como step 3,
+sem espaço reservado no modelo (§8.22, §16.7).** Antes: 14/11/2026 — **fixo e móvel entram
+juntos na onda 1; marca provisória "Auzza"; motivo do atraso (§3.7.5, §15.2); regime Max (orquestração §10); decisões das telas da
 E3.5 — taxi dog e bairro antes do piloto, busca, carrinho, horário e agenda do dia (§17.11).**
 Antes: 25/09/2026 —
 E3.5, as telas que a E3 deixou para trás (§17).
@@ -1890,6 +1892,7 @@ background.
 | **Resultado por funcionário** | Step 2 (3.9.6) | **14/11** |
 | **Telas finais do tutor e do painel** — meus agendamentos, cancelar, remarcar, consulta por atraso, avaliar, contestar; fechar o dia, relatório básico, minha confiabilidade (§17.11.16, §17.11.17) | Fica no MVP | **14/11** |
 | **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi dog) — **exceto a do motorista do taxi dog, celular e tablet**; mocks em `docs/mocks/`, **todos validados em 14/11** (§17.4, §17.11.6) | Regra de trabalho | **14/11** |
+| **Migração da carteira do pet shop** — o dono pré-cadastra tutor + pets, programa os banhos fixos e passa o acesso ao cliente; depende do agendamento recorrente (8.5); quatro pré-requisitos em aberto; **sem espaço reservado no modelo agora** (§8.22, §16.7) | **Step 3** (8.22) | **15/11** |
  
 ---
  
@@ -1962,7 +1965,10 @@ background.
  
 ---
  
-## 8. Roadmap (step 2)
+## 8. Roadmap (step 2 e step 3)
+
+**8.1 a 8.21 são step 2. A partir do 8.22, step 3** — o que depende de funcionalidade do step
+2 já em uso.
  
 ### 8.1 Taxi dog com preço por distância · 8.2 Avaliação do profissional
  
@@ -2060,6 +2066,49 @@ Saiu do step 2: a escolha **opcional** da van na vaga está no 3.5.5.2, com o de
 3.5.5.10. **Exige migration** (as duas tabelas de ligação) — a preparação acima não bastava,
 porque a escolha é da **vaga**, e `Agendamento.van_id` é do atendimento. O que fica no step 2 é a
 **sugestão automática** (§8.20).
+
+### 8.22 Migração da carteira do pet shop — **step 3** · *15/11/2026*
+
+O dono (Pet Shop ou Pet Móvel) **pré-cadastra os clientes que já tem** — tutor e pets —,
+**programa os banhos fixos** deles e depois **passa o acesso ao cliente**, que a partir daí
+agenda sozinho. **Objetivo:** reduzir o choque da migração — a oferta é o gargalo do produto,
+e um dono que precisa convencer cada cliente a se cadastrar do zero não migra.
+
+> **Por que step 3, e não step 2:** os banhos fixos **são** o agendamento recorrente (8.5).
+> Sem ele em uso, não há o que programar. *(Cogitado como step 2 e corrigido no mesmo dia.)*
+
+**Pré-requisitos registrados — nenhum decidido:**
+
+1. **Consentimento LGPD.** O cadastro feito pelo dono nasce **pendente**; o cliente recebe o
+   convite, ativa e aceita os termos. **Sem ativação no prazo, os dados são apagados.** Dado
+   pendente não serve para nada além do convite. §16.7.
+2. **Pagamento.** Os banhos programados pelo dono ficam **"aguardando o cliente"** até ele
+   ativar e pagar (ou cadastrar cartão, §14.7) — mantém o pagamento antecipado (3.6.5).
+3. **Comissão sobre cliente trazido pelo próprio fornecedor** — menor, carência ou igual.
+   **Decisão de negócio antes de construir.**
+4. **Depende do agendamento recorrente (8.5)** — desenhar junto.
+
+**Avaliação do espaço no modelo — *15/11/2026*: não reservar agora.** A regra *"nunca adiar o
+espaço"* (§1) protege contra migração destrutiva ou com preenchimento ambíguo. Aqui não há
+nenhum dos dois:
+
+- **Um campo `origem_cadastro` (`PROPRIO` | `CONVIDADO_FORNECEDOR`) entra depois com
+  `default=PROPRIO`, e o default é exatamente verdadeiro** para toda linha que existir até lá —
+  todo tutor do MVP se cadastrou sozinho. É um `AddField` comum.
+- **O cadastro pendente provavelmente nem mora em `PerfilCliente`.** A conta do tutor exige
+  celular, e-mail e senha, com **celular e e-mail únicos** (§17.11.8) — e o mesmo tutor pode ser
+  cliente de dois pet shops, que mandariam dois convites para o mesmo celular. O desenho que
+  se insinua é uma **entidade própria do convite**, com dono (`Empresa`, isolada como no §16.1)
+  e **apagável no prazo** (apaga, não anonimiza: não há transação a preservar, §16.4), que na
+  ativação cria ou encontra a conta. Nesse desenho, nada no MVP precisa mudar.
+
+**Perguntas que o desenho vai ter que responder** *(registradas, não decididas)*:
+
+- **O banho "aguardando o cliente" segura a vaga?** Hoje a única coisa que trava slot sem
+  pagamento é `AGUARDANDO_PAGAMENTO`, por **20 minutos** (3.7.3, §10.2). Segurar dias sem
+  pagamento é outra regra — e quem perde se o cliente nunca ativar é o próximo tutor que
+  queria aquele horário.
+- **Quem é o controlador do dado pendente** — o pet shop, que digitou, ou a plataforma? §16.7.
  
 ---
  
@@ -2995,6 +3044,17 @@ só para marketing** — e marketing não existe no MVP.
 - **Expiração de sessão.**
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em §13.10.
 - **Segredo só em variável de ambiente** (§13.7).
+
+### 16.7 Dado pessoal inserido por terceiro — *15/11/2026*
+
+**No MVP todo dado do tutor é digitado pelo próprio tutor**, e a base é execução de contrato
+(§16.5). A **migração da carteira** (§8.22, step 3) quebra isso: o pet shop digita nome,
+celular e pets de alguém que **ainda não contratou nada com a plataforma** — e execução de
+contrato não cobre quem não é parte do contrato.
+
+Por isso o pré-requisito do 8.22: **cadastro pendente, usado só para o convite, apagado sem
+ativação no prazo, e aceite dos termos na ativação.** Base legal e controlador do dado
+pendente vão para o jurídico **junto com a política de privacidade (G60)**, antes de construir.
  
 ---
  

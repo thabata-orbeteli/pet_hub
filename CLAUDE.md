@@ -27,6 +27,7 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 |---|---|
 | **MVP** | o que vai ao ar no piloto |
 | **Step 2** | a **próxima versão do produto** inteiro, depois do MVP |
+| **Step 3** | a versão **depois** do step 2 — o que depende de funcionalidades do step 2 já em uso |
 | **Estágio** | degrau **dentro de uma funcionalidade só** — ex.: medir → alertar → punir |
 | **Etapa** | degrau na **ordem de construção** — E0 a E7 (`architecture.md`, topo) |
 | **Onda** | o recorte do MVP que vai ao ar em cada piloto — **onda 1** e **onda 2** |
@@ -1140,6 +1141,16 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 - App nativo (iOS/Android) · Outras verticais de serviço pet.
 > ⚠️ **Roteirização automática da van móvel não está adiada — está descartada por
 > desenho.** O dono já sabe a rota dele (`architecture.md` §4.21).
+
+## Step 3
+
+- **Migração da carteira do pet shop** *(15/11/2026)* — o dono pré-cadastra os clientes que
+  já tem (tutor + pets), programa os banhos fixos e depois passa o acesso ao cliente.
+  Objetivo: reduzir o choque da migração (a oferta é o gargalo). **Depende do agendamento
+  recorrente** (step 2). Pré-requisitos em aberto: **consentimento LGPD** (cadastro nasce
+  pendente; cliente ativa e aceita; sem ativação no prazo, dados apagados) · **pagamento**
+  (banhos ficam *"aguardando o cliente"* até ele pagar) · **comissão sobre cliente trazido
+  pelo fornecedor** (menor, carência ou igual). `architecture.md` §8.22 e §16.7.
  
 ## Pendências em aberto
  
