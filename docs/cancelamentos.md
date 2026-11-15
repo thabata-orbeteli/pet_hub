@@ -62,6 +62,11 @@ Isto não é escrúpulo: se cancelar custa quatro toques e remarcar custa um, pa
 pessoas desiste e simplesmente **não aparece** — convertendo um cancelamento gratuito
 e recuperável em uma ausência. Dificultar o cancelamento produz exatamente o problema
 que todo este documento existe para reduzir.
+
+> ✅ **As telas** *(14/11/2026, `architecture.md` §17.11.16, mock `tutor-agendamentos.html`)*: no
+> detalhe, **Remarcar vem antes de Cancelar**; na tela de cancelar, a ordem desta seção, a
+> retenção **por pet** com os valores que ficam e que voltam, e o botão principal **"Manter
+> agendamento"** — cancelar continua a um toque. Textos em `marca-identidade.md` §6.3.
  
 ### 2.2 "Outros pet shops na região" no MVP = busca pré-filtrada, não transferência
  
@@ -253,8 +258,14 @@ Um princípio só: **a âncora é o que foi combinado, nunca o estado atual da o
 **Consequência de interface:** o botão *"não compareceu"* **não existe no painel** antes
 de `fim do bloco + tolerância`.
  
-> ⚠️ **Não confundir com a tolerância de 10 minutos** do motorista e da fila do móvel
-> (`notificacoes.md` §8). Lá o recurso está **parado, esperando**.
+> ⚠️ **Não confundir com a tolerância de espera do motorista e da fila do móvel**
+> (`notificacoes.md` §8) — **15 minutos** desde 14/11/2026 (era 10). O número coincide, a regra
+> não: lá o recurso está **parado na porta, esperando**; aqui é o prazo do cliente, contado do fim
+> do bloco.
+>
+> ⚠️ **No taxi dog vale este mesmo prazo** *(decidido em 14/11/2026)*. O tutor que não desce na
+> busca (`notificacoes.md` §5.12, N12) só pode ser declarado **não compareceu** depois de `fim do
+> bloco + 15 min` — a busca acontece antes do bloco e não antecipa a âncora.
  
 ### 4.2 ⚠️ Quem declara é o fornecedor — e ele fica com o dinheiro
  
@@ -281,6 +292,10 @@ painel só permitir cancelamento individual, o comportamento real será cancelar
 não aparecer nos outros seis.
  
 O painel precisa de **fechar agenda** (dia ou período), operando em lote.
+
+✅ **A tela** *(14/11/2026, `architecture.md` §17.11.17)*: dia todo ou período, a lista de quem
+é atingido, o motivo da lista fechada (§5.2), a prévia da mensagem — e entra **pela agenda do
+dia** e **por Próximas semanas** (Vagas/Horários).
  
 > ⚠️ **Isto só vale quando há reserva dentro.** Fechar um horário **livre** é gestão de
 > agenda comum — `architecture.md` §3.5.3 — e a invariante é que **a primeira nunca pode
@@ -316,6 +331,28 @@ valor — regra geral em §3.0.
 ### 5.4 Sem multa em dinheiro para o fornecedor
  
 Por §1. A consequência dele é reputacional e de distribuição (§8), não financeira.
+
+### 5.5 ✅ Pedido de remarcação **não** é cancelamento do fornecedor — *fechado em 14/11/2026*
+
+Quando o dono **muda o padrão** — o horário da loja ou o roteiro da van — e a mudança atinge
+clientes agendados, ele não está fechando o dia: está **mudando a rotina**. Por isso o caminho é
+outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
+
+| | Fechar o dia (§5.1) | Pedido de remarcação |
+|---|---|---|
+| O agendamento | cancelado, com estorno integral | **continua valendo** |
+| Sem resposta do cliente | — | **o horário antigo fica de pé** |
+| O cliente pode | remarcar ou receber o estorno | escolher outro horário (2 sugestões ou *"Ver outros horários"*) **ou** cancelar com estorno integral |
+| Conta como cancelamento do fornecedor (§8) | **sim** | **não** |
+
+- O dono escolhe **"Para sempre"** ou **"Só por um período"** (de/até), e a mensagem diz qual.
+- Na agenda, o selo **"Remarcação pedida"**.
+
+> ⬜ **Em aberto — G61** (`architecture.md` §7): **`ator` e `origem`** da remarcação e do
+> cancelamento feitos por esse caminho (§3.7.4). O estorno é integral, mas o caso **não conta
+> como cancelamento do fornecedor** — e `origem` é o que decide dinheiro **e** métrica. Também
+> não está decidido se a remarcação por esse caminho consome o limite de remarcação tardia do
+> cliente (§2.4). Gatilho: antes de construir a tela (E4).
  
 ---
  

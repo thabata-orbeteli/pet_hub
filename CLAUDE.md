@@ -449,6 +449,25 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
   §3.2.2.
 ---
  
+## Conta do tutor *(14/11/2026)*
+
+**A busca não pede conta**; ela é exigida ao cadastrar o pet ou agendar, e **o carrinho
+continua guardado** enquanto o tutor entra ou cria a conta.
+
+- **Criar conta:** nome, **celular com WhatsApp**, e-mail e senha — **todos obrigatórios**.
+  **Sem endereço** (nasce na primeira reserva que precisa dele) e **sem CPF** (se o gateway
+  exigir, entra na E5).
+- **Celular e e-mail únicos. Uma conta por celular, sem exceção** — o celular é o canal inteiro
+  das notificações.
+- **Entrar:** *"Celular ou e-mail"* + senha. **Recuperação por e-mail.** Código pelo WhatsApp é
+  **step 2**.
+- **Minha conta:** dados editáveis, pets, *"Cadastrar pet"*, *"Sair"*. **Exclusão** (anonimiza)
+  **na E7**.
+- ⚠️ **Política de privacidade e termos de uso: antes do piloto (G60).** Até lá, os links ficam
+  fora da tela.
+
+`architecture.md` §17.11.8 · textos em `marca-identidade.md` §6.9.
+
 ## Cadastro do pet (obrigatório antes de agendar)
  
 | Campo | Observação |
@@ -466,6 +485,13 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
  
 **Por que peso e não porte:** as pessoas erram ao escolher "médio", mas sabem que o
 cachorro tem uns 8 quilos.
+
+**A tela** *(14/11/2026)*: **uma página, três blocos** — Perfil · Tamanho e pelo · Cuidados.
+**Obrigatórios:** nome, espécie, raça, peso, pelagem, nascimento, e **bravo** e **necessidades
+especiais** com Sim/Não **sem pré-marcação**. **Nascimento por mês e ano**, aceitando
+aproximação — grava o dia 1, sem campo novo. O **porte aparece calculado embaixo do peso**, e a
+pelagem vem sugerida pela raça (selo *"Pela raça"*; SRD sem sugestão; gato só Curto e Longo).
+`architecture.md` §17.11.9 · textos em `marca-identidade.md` §6.10.
  
 **Preço = serviço × porte × pelagem.** A pelagem informa **preço e duração**, e entra na
 chave da célula — por isso vive **no perfil, não no carrinho**.
@@ -624,6 +650,18 @@ Lista fechada é o que distingue imprevisto legítimo de descaso ao avaliar conf
  
 > ⚠️ Só vale quando **há reserva dentro**. Fechar horário livre é gestão de agenda comum —
 > e nunca pode apagar um horário reservado.
+
+### ✅ Pedido de remarcação — quando o dono muda horário ou roteiro *(14/11/2026)*
+
+Mudar o padrão (horário da loja, roteiro da van) **não é fechar o dia**. Se a mudança atinge
+clientes agendados, o dono escolhe **"Para sempre"** ou **"Só por um período"** (de/até), vê
+quem é atingido e a mensagem exata, e salva com *"Salvar e avisar {n} clientes"*.
+
+O cliente recebe um **pedido de remarcação**: duas sugestões de horário parecido (não
+reservadas) + *"Ver outros horários"*, ou cancelar com estorno integral. **Sem resposta, o
+horário antigo continua valendo.** **Não conta como cancelamento do fornecedor** — o
+agendamento continua de pé. Na agenda, o selo **"Remarcação pedida"**. `cancelamentos.md` §5.5
+· `notificacoes.md` N13 · `architecture.md` §17.11.11.
  
 ### Atraso do fornecedor — direito de recusa
  
@@ -669,8 +707,10 @@ dinheiro e alimenta as métricas. Na recusa por atraso, `ator = CLIENTE` e
 **Janela de silêncio: 07:00 às 21:00.** Disparo fora dela desliza para frente, nunca para
 trás. **Exceção:** mensagens **operacionais** de atendimento em curso.
  
-**Tolerância de espera do motorista e da fila: 10 minutos.** *(Diferente dos 15 min de
-chegada do cliente — lá o motorista está parado, esperando.)*
+**Tolerância de espera do motorista e da fila: 15 minutos** *(revista em 14/11/2026; era 10
+— N2)*. O número agora é igual ao da chegada do cliente, mas **são duas tolerâncias
+diferentes**: aqui o motorista ou a van está parado na porta, esperando; lá é o prazo do
+cliente contado do fim do bloco (`cancelamentos.md` §4.1).
  
 **A confirmação é termômetro, não portão.** Não responder e aparecer é normal; o problema
 é não responder **e** faltar. Painel: `AGUARDANDO` · `CONFIRMADO` · `NÃO RESPONDEU`.
@@ -737,7 +777,15 @@ chamada.**
  
 **1. O cliente não estar pronto.** Em prédio, descer leva 15 minutos. Por isso a sequência
 tem um estado intermediário: `SAIU` → **`A_CAMINHO (~10 min)`** → `CHEGOU`, e é o clique
-do meio que dispara *"desça com o Thor"*.
+do meio que dispara *"desça com o Thor"* — **só para os pets daquela viagem**. O motorista
+espera **até 15 min** *(revisto em 14/11/2026; era 10)*.
+
+> ✅ **E se ainda assim ninguém aparecer** *(14/11/2026, `notificacoes.md` N12)*: na **busca**,
+> o motorista segue a rota e o pet shop é avisado para falar com o tutor — pode **mandar o
+> motorista de novo** (mesmo trajeto), **remarcar** ou **cancelar**; na **entrega**, o motorista
+> segue as próximas e **volta depois**. O tutor é notificado em cada passo. ⚠️ **O não
+> comparecimento continua no prazo de sempre** — fim do bloco + 15 min (`cancelamentos.md`
+> §4.1); a busca não antecipa esse prazo.
  
 **2. O pet esperando.** 4 banhistas atendem 4 ao mesmo tempo, mas a van traz 6. **O que
 dói não é a rota — é o tempo total fora de casa.**
@@ -807,9 +855,19 @@ SEGUNDA
   São Caetano        9h        1 horário
 ```
  
-Ele **nunca escolhe "van 1"**. Como a van atende um pet por vez, o sistema deduz o resto:
-**3 vagas às 15h em São Bernardo = 3 vans lá às 15h.** Ele concentra ou espalha como
+Ele **não precisa escolher "van 1"**. Como a van atende um pet por vez, o sistema deduz o
+resto: **3 vagas às 15h em São Bernardo = 3 vans lá às 15h.** Ele concentra ou espalha como
 quiser, linha por linha.
+
+> ✅ **Revisto em 14/11/2026 (E4) — mas pode, se quiser.** Ao declarar a vaga, o dono pode
+> escolher vans — **"Qual van vai? · opcional"**, até o número de vagas. Sem escolha =
+> **"Qualquer van"**, e o sistema distribui como antes. É **preferência de rota, não contrato
+> com o tutor**: se a van escolhida estiver ocupada na hora da reserva, o pet vai para outra
+> livre (o tutor não é recusado) e o painel mostra *"Previsto: Van X · Foi: Van Y"*.
+>
+> A escolha **trava**: a mesma van não pode estar em dois lugares sobrepostos — *"A Van 2 já
+> está em Santo André das 17h às 18h30. Escolha outra van ou deixe 'Qualquer van'."* **O tutor
+> continua nunca vendo a van.** `architecture.md` §3.5.5.2 e §3.5.5.10; medição no G59.
  
 **É idêntico ao pet shop fixo**, que abre "4 horários às 15h" sem dizer que são a Amanda, o
 João, a Maria e o Pedro. Van no lugar de banhista, mesmo mecanismo.
@@ -840,7 +898,8 @@ são 4 vans às 15h. Ele não tem.
 num marketplace prometer e não cumprir é o defeito mais caro que existe.
  
 Por isso ele **cadastra as vans** — mas isso é só dizer *"eu tenho três"* e dar um apelido.
-**Não é escolher qual vai onde.**
+**Não o obriga a escolher qual vai onde** — escolher é opcional (acima). Sem van cadastrada, a
+tela pede *"Cadastre suas vans primeiro"*.
  
 ### A van entra depois, e só internamente
  
@@ -877,9 +936,13 @@ de se reorganizar, e a consulta formal ("consegue aguardar?") continua sendo só
 Estrelas + comentário livre, **sem NPS**. **Duas avaliações separadas** (pet shop e
 profissional), uma **por pet atendido**.
  
-> **Escopo MVP:** apenas a avaliação do **pet shop**, na onda 2. Coerente com o fluxo: quem
-> não escolheu o profissional não tem por que avaliá-lo — e, no piloto fechado, com poucos
-> fornecedores e poucas avaliações, a nota ainda não compara nada.
+> **Escopo MVP:** apenas a avaliação do **pet shop**. Coerente com o fluxo: quem não escolheu
+> o profissional não tem por que avaliá-lo — e, no piloto fechado, com poucos fornecedores e
+> poucas avaliações, a nota ainda não compara nada.
+>
+> ✅ **Revisto em 14/11/2026: coletada desde a onda 1** (*"Avaliar"* em Meus agendamentos, uma
+> por pet); **a nota na busca e a ordenação por ela seguem na onda 2**. Antes, a coleta também
+> era onda 2. `architecture.md` §17.11.7.
  
 ✅ **Amostra mínima: 10 avaliações** (C10). Abaixo disso o pet shop aparece como *"sem
 avaliações ainda"* e não entra na ordenação por avaliação. **E a nota nunca aparece
@@ -892,22 +955,31 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
 - **Agenda do dia como primeira tela**, com **agendamento novo destacado** — é a
   contrapartida de o fornecedor não receber WhatsApp (N3). **Entra na E3.5.**
   *(14/11/2026)* **Na E3.5 o painel tem só a agenda, em modo leitura**, atualizando a cada
-  60 s, com o aviso **"Sem conexão"**. O destaque é o selo **"1ª vez"** (só cliente novo
-  neste pet shop; G56).
+  60 s, com o aviso **"Sem conexão desde {hora}…"**. O destaque é o selo **"1ª vez"** (só
+  cliente novo neste pet shop; G56).
   Layouts: tablet de 1024 px por van · celular de 390 px · Pet Shop por profissional.
+  *(14/11, v2)* Três tamanhos, filtro **"Todas · Van 1 · …"** (ou por profissional), escolha
+  guardada no aparelho; selo novo **"Remarcação pedida"**. `architecture.md` §17.11.12.
 - **Agenda** — blocos de 30 min, com o **status de confirmação do cliente** visível:
   **Confirmado** · **Não confirmado** · **Sem resposta** *(14/11/2026)*; e ainda **Pagamento
   pendente** · **Livre** · **↳ continua**. Ícone + palavra, uma ou duas palavras, sem exceção.
 - **Gestão de disponibilidade** — no fixo, horário por dia + abrir/fechar horários +
-  **fechar agenda** em lote; no móvel, **o roteiro semanal de vagas por cidade**.
+  **fechar agenda** em lote; no móvel, **o roteiro semanal de vagas por cidade**, com a van
+  **opcional** por vaga *(14/11)*. Telas **"Horários"** (Pet Shop) e **"Vagas"** (Pet Móvel),
+  cada uma com o padrão e as **Próximas semanas**; mudança que atinge cliente vira **pedido de
+  remarcação**. `architecture.md` §17.11.10–11.
 - **Remanejar o recurso** de um agendamento — o profissional (fixo) ou a van (móvel).
 - **Catálogo** — serviços, preço e duração por porte e pelagem, profissionais vinculados.
 - **Declaração de aptidão** — **portes** e **espécies** atendidos, **condições do pet**
   aceitas com os minutos a mais, e **regiões atendidas**.
 - **Montagem de viagens de taxi dog**, com a espera por pet calculada e o alerta de teto —
   e a preferência de volta do tutor (P5) visível na reserva.
-- **Fila do dia** — a sequência de cada van, com o horário previsto.
+- **Fila do dia** — a sequência de cada van, com o horário previsto. *(14/11)* Botão grande
+  com o próximo passo (Chegou → Começar banho → Pronto), *"Previsto {hora} · combinado {hora}"*
+  quando desliza. `architecture.md` §17.11.12.
 - **Relatório básico** — vendas e agendamentos, do estabelecimento e por profissional.
+  *(14/11)* Vendas **antes da comissão e da taxa**; por profissional (Pet Shop) ou **por van**
+  (Pet Móvel); clientes novos; mais vendidos. `architecture.md` §17.11.17.
 - **Extrato financeiro** — comissão e taxa de pagamento **em linhas separadas**.
 - **Área de custos e resultado** — ver abaixo.
 - **Declarar não comparecimento** — botão só disponível **após o prazo do cliente**.
@@ -937,9 +1009,12 @@ A divisão dos custos gerais é escolha dele: **não ratear** · **dividir igual
 > **A diferença de custo entre vans é a razão de a área existir.** Se todas custassem o
 > mesmo, dividir o total por três resolveria. Elas não custam.
  
-> ⚠️ **Note a assimetria, e ela é proposital:** ele **não** escolhe a van ao abrir a vaga,
-> mas **escolhe** ao lançar o custo. São perguntas diferentes — na agenda ele pensa
-> *"quantos atendimentos consigo dar ali"*; no custo ele pensa *"de quem é essa despesa"*.
+> ⚠️ **Note a assimetria, e ela é proposital:** ao abrir a vaga, escolher a van é
+> **opcional** *(revisto em 14/11/2026 — antes, ele nunca escolhia)*; ao lançar o custo direto,
+> ele **sempre** diz de qual van é. São perguntas diferentes — na agenda ele pensa *"quantos
+> atendimentos consigo dar ali"*, e às vezes também *"qual van já vai estar lá"*; no custo ele
+> pensa *"de quem é essa despesa"*. E o custo por van lê **a van que atendeu**, não a escolhida
+> na vaga (`architecture.md` §3.5.5.4).
  
 **Custo recorrente é obrigatório, não refinamento.** Salário, aluguel, seguro e parcela do
 veículo são os maiores custos e os mais chatos de digitar. Declara uma vez, repete todo
@@ -1013,10 +1088,15 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 - **Telas de gestão multi-unidade** — seletor de unidade, consolidado entre unidades,
   catálogo herdado, profissional que circula entre unidades. *(O modelo já suporta.)*
 - **Comparativo de custos entre meses, tendência e ponto de equilíbrio por van.**
-- **Escolher a van nominalmente ao abrir a vaga** — *"essa é a van do João"*. No MVP ele
-  declara quantas vagas e o sistema atribui.
+- **Resultado por funcionário** no Pet Shop — no piloto ele vê a loja inteira *(14/11)*.
+- ~~**Escolher a van nominalmente ao abrir a vaga**~~ — *entrou no MVP (E4) em 14/11/2026,
+  opcional* (ver "Fornecedor móvel").
+- **Sugestão automática de van** pelo que já está declarado — sugere, nunca decide; **por GPS,
+  só com app nativo** *(14/11)*.
 - **Ajudar o dono a concentrar a rota** — *"12 pessoas procuraram a Vila Assunção e você
   não tem vaga lá"*, *"suas terças em Santo André ficam 60% vazias"*. Sugere, nunca decide.
+- **Código de acesso pelo WhatsApp** — no MVP a conta entra com senha e recupera por e-mail
+  *(14/11)*.
 - **Ida e volta do taxi dog como serviços separados** — só a ida, só a volta, ou endereços
   diferentes para buscar e entregar.
 - **Ordenar a busca por preço** — o preço já aparece na lista; falta definir *qual* preço
@@ -1068,6 +1148,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 |---|---|
 | **A vaga declarada bate com a realidade?** — a janela estoura, ou sobra tempo? | `architecture.md` G27 |
 | **A van atribuída pelo sistema é a que foi de fato?** — se divergir, o custo por van mente | `architecture.md` G28 |
+| **Quantas vagas com van escolhida foram atendidas por outra van, e por quê?** *(14/11)* | `architecture.md` G59 — junto do G28 |
 | **Latência real de Ohio no celular de um cliente** | `architecture.md` G29 |
 | **Frequência de remarcação tardia** — decide se a multa sobe na fila | `cancelamentos.md` C12 · `architecture.md` G18 |
 | Remarcação tardia repetida alimenta o contador de restrição de conta? | `cancelamentos.md` C13 |
@@ -1089,7 +1170,9 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | **G55 — curar `Regiao` tipo `BAIRRO`** | **antes do piloto** | `architecture.md` §7 |
 | ⚠️ **G56 — agendamento novo passar despercebido** (o destaque virou o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
 | **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
-| **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, carrinho e mocks | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
+| **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mock de celular `carrinho.html` ainda sem o P5) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
+| **G60 — política de privacidade e termos de uso** (até lá, links fora da tela de conta) | **antes do piloto** | `architecture.md` §7 |
+| **G61 — `ator` e `origem` do pedido de remarcação** (estorno integral sem contar como cancelamento do fornecedor; consome o limite?) | **E4**, antes da tela de Vagas/Horários | `architecture.md` §7 · `cancelamentos.md` §5.5 |
 | **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |
 | **G45 · G47 · G50** — gatilho revisto | **antes do piloto** | `architecture.md` §7 |
 

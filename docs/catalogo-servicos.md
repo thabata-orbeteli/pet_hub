@@ -484,6 +484,15 @@ a matriz, e deixa o dono ajustar as células fora da regra.
  
 **Os multiplicadores não são persistidos** — geram e desaparecem. Reajuste em massa se
 resolve com uma ação direta sobre a matriz (*"aumentar tudo em 8%"*).
+
+✅ **A tela de cadastro em lote** *(14/11/2026, `architecture.md` §17.11.14, G24)*:
+
+- Por serviço, o modo base — **"Cobro · Incluso no banho · Não faço"** — e o preço base.
+- **Os multiplicadores de porte e pelagem valem para o preço _e_ para a duração** — a célula
+  gerada carrega os dois.
+- A matriz gerada é ajustada nas exceções pela **"Tabela completa"**.
+- **Os bloqueios da plataforma (§5.7) aparecem como "—" e não são editáveis.**
+- **Gato tem tabela própria** (portes e pelagens dele).
  
 **A aplicabilidade é regra da plataforma, não do fornecedor** — tabela semente
 `AplicabilidadeServico(servico, especie, pelagem)`. **E ela é curta** — §5.7.

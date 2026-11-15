@@ -149,9 +149,10 @@ no **painel de montagem das viagens** e entra na condição dos dois alertas —
 > dog diz *"já está a caminho de casa"* mesmo quando o pet vai esperar o outro. Registrado
 > como **N11** (`notificacoes.md` §11).
 >
-> ⬜ **(c) Pendência visual** — a pergunta no carrinho e a preferência no painel de montagem
-> das viagens ainda não estão nos mocks (`docs/mocks/carrinho.html`, `docs/mocks/taxi-dog.html` e as
-> versões tablet/desktop).
+> ⬜ **(c) Pendência visual** — o P5 já está nos mocks: a pergunta em
+> `docs/mocks/carrinho-tablet-desktop.html` e, no celular, em `tutor-agendamentos.html`
+> (quadro H1); a preferência na montagem das viagens em `taxi-dog.html`. **Falta o
+> `carrinho.html`** (celular). Índice em `docs/mocks/telas.md`.
  
 ### 3.3 ✅ A reserva é contígua — consecutivos **ou** simultâneos, nunca espalhados — *fechado em 23/09/2026 (G43)*
  

@@ -220,6 +220,12 @@ pagar — senão desconfia.
 |---|---|
 | Sem custo | "Você pode cancelar sem custo até {data_limite}." |
 | Com retenção | Título: **"Cancelar o banho do {pet}?"** Corpo: "Faltam menos de {horas} horas. Se cancelar agora, {percentual}% do valor (R$ {retido}) fica com o pet shop, que reservou esse horário para vocês. R$ {estorno} voltam para você." Botões: **"Manter agendamento"** (principal) · "Cancelar mesmo assim" |
+| Antes de cancelar *(14/11)* | **"Antes de cancelar: dá para remarcar sem custo"** — na ordem de `cancelamentos.md` §2: horários do mesmo pet shop → outros pet shops → cancelar. Com mais de 4h, o botão vira **"Cancelar sem custo"** |
+| Remarcar com menos de 4h *(14/11)* | o contador **"1ª de 2"** e o limite de 30 dias (`cancelamentos.md` §2.4) |
+| Consulta por atraso *(14/11)* | **"Consigo aguardar"** · **"Não consigo"** → remarcar, outros pet shops ou estorno integral, sem custo (`cancelamentos.md` §7) |
+
+Telas: `architecture.md` §17.11.16 · mock `docs/mocks/tutor-agendamentos.html`. **No detalhe
+do agendamento, "Remarcar" vem antes de "Cancelar"**, e cancelar fica a um toque.
 
 ### 6.4 Atraso — com o motivo ✅ *decidido com o arquiteto em 14/11/2026*
 
@@ -292,6 +298,51 @@ cancelar sem custo até {data_limite}."*).
 
 - **Horário em faixa de ~10 min** — *"entre 10h e 10h10"* (`architecture.md` §4.18).
 - **Faixa de dias rolável**, e o **dia escolhido fica sempre visível**.
+- **Dias sem vaga apagados, nunca somem.** Tocar num dia apagado não diz o porquê — o sistema
+  só sabe que não há vaga — e leva ao próximo dia com vaga.
+- **Dois pets: "Em sequência" primeiro, com o selo "Mais comum"**; "Os dois ao mesmo tempo"
+  só quando o horário tem dois recursos (`architecture.md` §17.11.3).
+
+### 6.9 Conta do tutor ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.8.
+
+| Momento | Texto |
+|---|---|
+| Entrar | campo **"Celular ou e-mail"** + senha |
+| Erro de login | *"Celular, e-mail ou senha incorretos."* |
+| Muitas tentativas | *"Muitas tentativas. Tente de novo em {minutos} min."* |
+| Celular já cadastrado | *"Este celular já tem conta."* + **"Entrar com este celular"** |
+| Entrou no meio do agendamento | *"Seu carrinho no {pet shop} continua guardado."* |
+| Minha conta | dados editáveis · pets · **"Cadastrar pet"** · **"Sair"** |
+
+**Sem links de política e termos até eles existirem** (G60).
+
+### 6.10 Cadastro do pet ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.9. Três blocos: **Perfil · Tamanho e pelo · Cuidados**.
+
+| Campo | Pergunta / apoio |
+|---|---|
+| Peso → porte | porte e faixa embaixo do peso + *"O pet shop confere o peso no atendimento. Se for diferente, ajustamos o perfil e avisamos você."* |
+| Pelagem | selo **"Pela raça"** quando sugerida; exemplos de raças em cada opção |
+| Bravo | **"Fica bravo no banho ou costuma morder?"** + *"Não impede o agendamento. Só mostramos pet shops que atendem."* |
+| Necessidades especiais | *"Ex: cego, surdo, com limitação para andar."* |
+| Sexo | *"Usamos só para escrever certo: o banho do Thor, da Lulu."* |
+| Observações permanentes | **"Algo que o pet shop deve saber sempre?"** + *"Aparece para o pet shop em todo atendimento."* |
+| Erro | botão sempre ativo; *"Faltam {n} respostas."*, campo a campo |
+| Salvo | *"{Pet} cadastrado. Os preços já são para ele."* |
+
+### 6.11 Escolher outro horário (pedido de remarcação) ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.11 e `cancelamentos.md` §5.5.
+
+- A sugestão tocada no WhatsApp **já vem marcada**; *"mesmo serviço, mesmo preço"* — sem pagar de
+  novo.
+- **"Ver outros horários"** abre a tela de horário.
+- **"Cancelar com estorno integral"** em segundo plano.
+- *"Se não fizer nada, seu horário de {data} continua valendo."*
+- Sugestão ocupada no caminho: *"Esse horário acabou de ser ocupado. Escolha outro."*
 
 ---
 
@@ -324,13 +375,45 @@ cada 60 s.
 | Bloco | **Livre** | horário sem agendamento |
 | Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
 | Selo | **1ª vez** | só cliente novo **neste pet shop** — quem já foi atendido por ele não recebe selo |
-| Conexão | **Sem conexão** | a atualização falhou; a agenda na tela pode estar velha |
+| Selo *(14/11)* | **Remarcação pedida** | o dono mudou horário ou roteiro e pediu remarcação a este cliente (`cancelamentos.md` §5.5) |
+| Conexão | **Sem conexão desde {hora}** + *"A agenda abaixo pode estar desatualizada."* | a atualização falhou; a agenda na tela pode estar velha |
 
 - **Uma ou duas palavras, sempre com ícone** (§4, §5.2) — **sem exceção**, inclusive na
   confirmação.
 - **O cartão não mostra o horário em que o agendamento foi feito.**
 - **Layouts:** tablet de 1024 px organizado **por van** · celular de 390 px · Pet Shop
   organizado **por profissional**.
+- *(v2, 14/11)* Filtro **"Todas · Van 1 · …"** (Pet Móvel) ou **"Todos · {profissional} · …"**
+  (Pet Shop); a escolha fica guardada no aparelho. Com taxi dog, a faixa **"Taxi dog hoje"**;
+  sem taxi dog, **"leva à loja"**. `architecture.md` §17.11.12.
+
+### 7.3 Vagas (Pet Móvel) e Horários (Pet Shop) ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.10 e §3.5.5.2.
+
+| Momento | Texto |
+|---|---|
+| Van na vaga | **"Qual van vai? · opcional"** — *"Qualquer van"* · *"Van 1"* · … |
+| Van em dois lugares | *"A Van 2 já está em Santo André das 17h às 18h30. Escolha outra van ou deixe 'Qualquer van'."* |
+| Teto | *"Você tem 3 vans, e está abrindo 4 horários às 15h."* + a linha com que colidiu |
+| Sem van | *"Cadastre suas vans primeiro"* |
+| Ocupação | *"2 de 3 com cliente"* · selo **"Só nesta semana"** · *"Vagas abertas até {data}"* |
+| Capacidade do Pet Shop | *"3 profissionais atendem · até 3 clientes ao mesmo tempo"* |
+| Fechar horário com cliente | *"Às 15h tem cliente agendado (Thor). Feche só os horários livres, ou cancele com o cliente pelo agendamento."* |
+| Mudança que atinge cliente | **"Para sempre"** · **"Só por um período"** · botão **"Salvar e avisar {n} clientes"** |
+| Van escolhida × atendeu | *"Previsto: Van X · Foi: Van Y"* |
+
+### 7.4 Fila do dia ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.12.
+
+- **Botão grande com o próximo passo:** **Chegou → Começar banho → Pronto**. *"Pronto"* abre a
+  conclusão (peso na balança e **"O que foi feito"**, ambos opcionais).
+- Pet Móvel: **"Concluir e chamar o {próximo}"**.
+- Fila deslizou: *"Previsto {hora} · combinado {hora}"*.
+- **"Não compareceu"** só aparece depois do fim do bloco + 15 min, até o fim do dia.
+- Remanejar pelo menu **"…"** — só recursos livres; registra *"Previsto · Foi"*.
+- Atraso no trajeto: §7.1.
 
 ---
 

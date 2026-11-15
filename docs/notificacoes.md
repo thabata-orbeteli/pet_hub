@@ -281,6 +281,23 @@ terminou, saiu para entrega, entregou.
  
 Em três meses isso vira **tempo real de deslocamento por região e por horário**, e a
 otimização deixa de ser chute. **Step 2** (`architecture.md` §8.10).
+
+### 5.12 ✅ N12 — o tutor não desceu, ou não há ninguém em casa — *fechado em 14/11/2026*
+
+Passada a tolerância de espera (**15 min**, §8), o motorista **não fica parado**: a rota dos
+outros pets da viagem não pode pagar pelo atraso de um.
+
+| Momento | O motorista | O pet shop | O tutor |
+|---|---|---|---|
+| **Busca** — o tutor não desceu | segue a rota | é avisado no painel para falar com o tutor; pode **mandar o motorista de novo** (mesmo trajeto), **remarcar** ou **cancelar** | notificado em cada passo |
+| **Entrega** — ninguém em casa | segue as próximas entregas e **volta depois** para tentar de novo | é avisado no painel para falar com o tutor | notificado em cada passo |
+
+> ⚠️ **O não comparecimento continua no prazo do `cancelamentos.md` §4.1** — fim do bloco +
+> 15 min, também no taxi dog *(decidido em 14/11/2026)*. A busca acontece antes do bloco, e o
+> prazo dela **não antecipa** o do cliente: a âncora é o combinado (`architecture.md` §4.17).
+
+**Os textos dessas mensagens ainda não existem** — templates novos, a submeter com o **G2**. O
+aviso ao pet shop é **no painel**, nunca WhatsApp (N3, §9.1).
  
 ---
  
@@ -310,6 +327,10 @@ Agendamento   + van_id     ← o recurso, atribuído pelo sistema
  
 > ⚠️ **Revisto em 30/08:** a vaga declara **quantos atendimentos simultâneos**, não qual
 > van. A van entra no `Agendamento`. `architecture.md` §3.5.5.
+>
+> ✅ **Revisto em 14/11/2026:** a vaga **pode** nomear vans, opcionalmente (`ParadaMovelVan`,
+> `architecture.md` §3.5.5.2 e §3.5.5.10) — é preferência de rota do dono. **A fila continua
+> sendo por van atribuída** (`Agendamento.van_id`), e **nenhuma mensagem ao tutor cita a van**.
  
 Estruturalmente diferente de `ViagemTaxiDog`: **cada van atende um pet por vez** e **não há
 deslocamento entre pets da mesma vaga que o sistema precise modelar**.
@@ -390,9 +411,14 @@ A terceira condição é a de §5.2: raio sozinho notifica o prédio inteiro.
  
 ---
  
-## 8. Tolerância de espera do motorista — *fechada em 25/08/2026*
+## 8. Tolerância de espera do motorista — *fechada em 25/08/2026 · revista em 14/11/2026*
  
-**10 minutos**, configurável. Vale para o taxi dog e para a vaga do fornecedor móvel.
+**15 minutos**, configurável *(era 10 até 14/11/2026)*. Vale para o taxi dog **e** para a van do
+fornecedor móvel — os dois iguais. Passou disso: §5.12 (N12).
+
+> ⚠️ **Mesmo número, regra diferente** do prazo de chegada do cliente (`cancelamentos.md` §4.1):
+> aqui o recurso está **parado na porta, esperando**; lá é o prazo do cliente, contado do **fim
+> do bloco**, e é ele que decide o não comparecimento.
  
 **Declarada na tela do agendamento e repetida na mensagem de chamada** — é isso que faz o
 cliente descer antes, mais do que qualquer lembrete.
@@ -492,14 +518,14 @@ cedo é também a mais barata.**
  
 > 🚐 O **Carlos** está a caminho e chega em cerca de **10 minutos** para buscar o **Thor**.
 > Veículo: Fiat Fiorino branca · **ABC-1D23**
-> Pode descer! Ele aguarda até **10 minutos** no local.
+> Pode descer! Ele aguarda até **15 minutos** no local.
  
 *Variação para a entrega: "…para entregar o **Thor**."*
  
 ### Móvel — sua vez · `utility` · **não** respeita janela
  
 > 🚐 É a vez do **Thor**! A van está no local e pode recebê-lo agora.
-> Aguardamos até **10 minutos**.
+> Aguardamos até **15 minutos**.
  
 ### 🆕 Móvel — a fila atrasou · `utility` · **não** respeita janela
  
@@ -541,6 +567,21 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > imprevisto.
 > Escolha outro horário ou receba o estorno integral.
 > `[ Ver horários ]` `[ Quero o estorno ]`
+
+### 🆕 Pedido de remarcação (o dono mudou o horário ou o roteiro) · `utility` · respeita janela — *N13, 14/11/2026*
+
+**Não é o "Fornecedor cancelou"** — o agendamento **continua valendo** (`cancelamentos.md` §5.5).
+O que a mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
+
+- **se a mudança é pontual ou de vez** (o dono escolheu "Só por um período" ou "Para sempre");
+- **2 horários livres parecidos** com o original, como **botões**, + *"Ver outros horários"*;
+- que dá para **cancelar com estorno integral**;
+- que, **sem resposta, o horário antigo continua valendo**.
+
+**As sugestões não ficam reservadas**: se alguém ocupar antes, a página responde *"Esse horário
+acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md` §6.11.
+
+> ⚠️ **Template com botões** (quick reply / URL) — conferir os limites da Meta no **G2**.
  
 ### 🆕 Serviço concluído · `utility` · respeita janela
  
@@ -578,7 +619,7 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 | # | Pendência | Situação |
 |---|---|---|
 | ~~N1~~ | Janela de silêncio | ✅ **07:00–21:00** *(25/08)* |
-| ~~N2~~ | Tolerância de espera do motorista / da fila | ✅ **10 minutos** *(25/08)* |
+| ~~N2~~ | Tolerância de espera do motorista / da fila | ✅ **15 minutos** (§8) *(revista em 14/11; era 10 desde 25/08)* |
 | ~~N3~~ | Fornecedor recebe WhatsApp fora do expediente? | ✅ **Não** — com contrapartida no painel (§9.1) *(07/09)* |
 | ~~N4~~ | Textos dos templates | ✅ **Completos** — §10 *(07/09)* |
 | ~~N5~~ | Deslize de fila abaixo de 1h30 | ✅ **≥ 20 min, e a cada +30** (§6.3) *(07/09)* |
@@ -588,8 +629,11 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 | ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |
 | ~~N10~~ | Onde vai o artigo do pet nos templates? | ✅ **Dentro da variável** — `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" (§10) *(14/11)* |
 | N11 | ⬜ **Volta separada do taxi dog (P5, `multiplos-pets.md` §3.2.2): a previsão de retorno e o aviso de entrega saem por pet?** *(14/11)* Hoje não: **(a)** a previsão de retorno é uma por reserva (M1, §5.7) — com a volta separada são dois horários, e o tutor não é avisado quando a montagem separa; **(b)** *"Serviço concluído"* com taxi dog diz *"já está a caminho de casa"*, falso para o pet que espera o outro para voltar junto; **(c)** o *"motorista a caminho"* da entrega é por viagem (§5.2), mas não está dito se lista só os pets daquela viagem | Antes de submeter os templates à Meta |
- 
-**Uma pendência aberta neste documento: N11.**
+ | ~~N12~~ | Taxi dog: tutor não desceu na busca / ninguém em casa na entrega | ✅ **O motorista segue a rota**; o pet shop é avisado no painel; o tutor, em cada passo; não comparecimento só pelo `cancelamentos.md` §4.1 (§5.12) *(14/11)* |
+| ~~N13~~ | Mensagem quando o dono muda horário ou roteiro que atinge cliente | ✅ **Pedido de remarcação** — pontual ou de vez, 2 sugestões em botões, sem resposta o horário fica (§10) *(14/11)* |
+
+**Uma pendência aberta neste documento: N11.** Os templates novos do N12 e do N13 vão com o
+**G2**.
  
 ---
  
