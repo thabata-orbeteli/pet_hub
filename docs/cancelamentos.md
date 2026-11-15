@@ -393,11 +393,11 @@ outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
 - O dono escolhe **"Para sempre"** ou **"Só por um período"** (de/até), e a mensagem diz qual.
 - Na agenda, o selo **"Remarcação pedida"**.
 
-> ⬜ **Em aberto — G61** (`architecture.md` §7): **`ator` e `origem`** da remarcação e do
-> cancelamento feitos por esse caminho (§3.7.4). O estorno é integral, mas o caso **não conta
-> como cancelamento do fornecedor** — e `origem` é o que decide dinheiro **e** métrica. Também
-> não está decidido se a remarcação por esse caminho consome o limite de remarcação tardia do
-> cliente (§2.4). Gatilho: antes de construir a tela (E4).
+> ✅ **G61 — decidida em 14/11/2026.** O cancelamento e a remarcação feitos por esse caminho têm
+> **origem própria** — `MUDANCA_AGENDA_FORNECEDOR`, nem CLIENTE nem FORNECEDOR
+> (`architecture.md` §3.7.4): **estorno integral**, **não conta na confiabilidade do
+> fornecedor** (§8) e **aparece separada nos relatórios**. **Remarcar por esse pedido não consome
+> as 2 remarcações tardias** do cliente (§2.4).
  
 ---
  

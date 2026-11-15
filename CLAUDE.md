@@ -664,7 +664,12 @@ quem é atingido e a mensagem exata, e salva com *"Salvar e avisar {n} clientes"
 O cliente recebe um **pedido de remarcação**: duas sugestões de horário parecido (não
 reservadas) + *"Ver outros horários"*, ou cancelar com estorno integral. **Sem resposta, o
 horário antigo continua valendo.** **Não conta como cancelamento do fornecedor** — o
-agendamento continua de pé. Na agenda, o selo **"Remarcação pedida"**. `cancelamentos.md` §5.5
+agendamento continua de pé. Na agenda, o selo **"Remarcação pedida"**.
+
+✅ **G61 (14/11):** cancelar ou remarcar por esse pedido tem **origem própria** —
+`MUDANCA_AGENDA_FORNECEDOR`, nem tutor nem fornecedor: estorno integral, **fora da
+confiabilidade do fornecedor**, **separada nos relatórios**; e remarcar **não consome** as 2
+remarcações tardias do cliente. `cancelamentos.md` §5.5
 · `notificacoes.md` N13 · `architecture.md` §17.11.11.
  
 ### Atraso do fornecedor — direito de recusa
@@ -1185,9 +1190,9 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | **G55 — curar `Regiao` tipo `BAIRRO`** | **antes do piloto** | `architecture.md` §7 |
 | ⚠️ **G56 — agendamento novo passar despercebido** (o destaque virou o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
 | **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
-| **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mock de celular `carrinho.html` ainda sem o P5) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
+| **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mocks completos, inclusive o `carrinho.html` de celular) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
 | **G60 — política de privacidade e termos de uso** (até lá, links fora da tela de conta) | **antes do piloto** | `architecture.md` §7 |
-| **G61 — `ator` e `origem` do pedido de remarcação** (estorno integral sem contar como cancelamento do fornecedor; consome o limite?) | **E4**, antes da tela de Vagas/Horários | `architecture.md` §7 · `cancelamentos.md` §5.5 |
+| ✅ ~~**G61 — `ator` e `origem` do pedido de remarcação**~~ — **decidida 14/11**: origem própria `MUDANCA_AGENDA_FORNECEDOR`, não consome remarcação tardia; desbloqueia Vagas/Horários (E4); enum no código: L26 | — | `architecture.md` §3.7.4 · `cancelamentos.md` §5.5 |
 | **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
 | ✅ **G63 — busca do taxi dog não realizada** (decidida; falta construir: tentativa de contato na viagem, prova no log, prazo de 15 min no motor) | sessão do taxi dog | `architecture.md` §7 · `cancelamentos.md` §4.4 |
 | **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |

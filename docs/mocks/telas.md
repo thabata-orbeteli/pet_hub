@@ -28,7 +28,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
    - ✅ Dinheiro (G63): remarcar → o taxi dog de hoje fica com o pet shop (com taxi dog na nova data, paga de novo, como reserva nova); sem resposta → não comparecimento (50%) no prazo de sempre; "Problema nosso" → estorno integral.
    - ✅ A van do Pet Móvel também passa a **15 min** de tolerância (`notificacoes.md` §8: os dois iguais).
    - Templates novos de WhatsApp para esses avisos → G2.
-4. ✅ **P5 no carrinho (multiplos-pets §3.2.2):** com 2+ pets e taxi dog, o carrinho pergunta como voltar ("Esperar e trazer juntos" padrão · "Trazer cada um quando ficar pronto"); a montagem das viagens mostra a preferência. Está no `carrinho-tablet-desktop.html` e no `taxi-dog.html`; no celular está em `tutor-agendamentos.html` (quadro H1).
+4. ✅ **P5 no carrinho (multiplos-pets §3.2.2):** com 2+ pets e taxi dog, o carrinho pergunta como voltar ("Esperar e trazer juntos" padrão · "Trazer cada um quando ficar pronto"); a montagem das viagens mostra a preferência. Está no `carrinho.html` (celular, quadros 9 e 11), no `carrinho-tablet-desktop.html` e no `taxi-dog.html`; o quadro H1 de `tutor-agendamentos.html` é o mesmo trecho isolado.
 5. ✅ **P6 — taxi dog segue o último pet ativo (multiplos-pets §3.5.1, decidido com o arquiteto em 14/11):** cancelar só um pet mantém o taxi dog sem desconto; cancelar o último leva o taxi dog junto com o mesmo desfecho (0% / 25%); não comparecimento do último = 50%; cancelamento pelo fornecedor = estorno integral; "Incluso" não tem valor. Telas: `tutor-agendamentos.html` quadros C2 e C3.
 3. ✅ **Resultado do Pet Shop (14/11):** loja inteira no piloto; **por funcionário no step 2**; taxi dog sem corte próprio.
 
