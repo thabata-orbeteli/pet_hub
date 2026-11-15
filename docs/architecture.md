@@ -1859,7 +1859,7 @@ background.
 | **Tela de jornada por profissional** | Step 2 (8.12) | **16/09** |
 | **E3.5 — telas de busca, carrinho e agenda do dia** | Entra antes da E4 | **25/09** |
 | **Etapa não fecha sem tela** | Fica no MVP — §17.4 | **25/09** |
-| **Fixo e móvel entram juntos no piloto (onda 1)** — onda 2 = taxi dog, distância, ordenação, curadoria de bairro (G21) | Fica no MVP | **14/11** |
+| **Fixo e móvel entram juntos no piloto (onda 1)** — onda 2 = ~~taxi dog,~~ distância, ordenação~~, curadoria de bairro~~ (G21) · **taxi dog na onda 1 e curadoria de bairro antes do piloto (G55)** — linha "Ondas revistas" abaixo *(registrado em 15/11)* | Fica no MVP | **14/11** |
 | **Cliente escolhe o horário, o sistema atribui o profissional** — confirmado; escolha de profissional segue no step 2 (§3.5.6, §8.11) | Fica no MVP | **14/11** |
 | **Nome de marca provisório "Auzza"** — o nome interno (`pet_hub`, apps, banco) **não muda** · **marca é configuração**: `BRAND` no `settings` + context processor, tokens no `@theme`. A **implementação é tarefa da fila**, não decisão de código desta data (`docs/marca-identidade.md`) | Fica no MVP | **14/11** |
 | **Motivo do atraso na mensagem** — trânsito só com declaração **e** medição; `ATRASO_INFORMADO` no log; `deslocamento_medio_minutos` vale também para o móvel (`notificacoes.md` §6.4, N9) | Fica no MVP | **14/11** |
@@ -1921,7 +1921,7 @@ background.
 | G20 | **Revisar as faixas de CEP** | Anual |
 | G21 | **Geocodificar o endereço do fornecedor** | Onda 2 |
 | G22 | **Migrar para CNPJ próprio** (`custos.md` §5.2.1) | No primeiro fornecedor fora da família |
-| G23 | **Validar o produto com um fornecedor FIXO** — inclusive se `Bloqueio` + regra por profissional via Admin bastam para a jornada da equipe (§10.8 D2) | Antes do piloto aberto |
+| G23 | **Validar o produto com um fornecedor FIXO** — inclusive se `Bloqueio` + regra por profissional via Admin bastam para a jornada da equipe (§10.8 D2) | **Antes do piloto fechado** *(decidido em 14/11 · registrado em 15/11/2026 — o fixo está na onda 1)* — antes valia "antes do piloto aberto" |
 | G24 | **Tela de cadastro de catálogo em lote** | Antes do piloto aberto |
 | G25 | **Validar as categorias de custo com um operador real** | Junto com G5 |
 | G26 | ⚠️ **Um mesmo CNPJ pode ter mais de uma subconta?** | Com as 12 perguntas |
@@ -3058,7 +3058,7 @@ pendente vão para o jurídico **junto com a política de privacidade (G60)**, a
  
 ---
  
-## 17. E3.5 — as telas que a E3 deixou para trás ✅ *fechado em 25/09/2026*
+## 17. E3.5 — as telas que a E3 deixou para trás · *decisões fechadas em 25/09 · implementação incompleta — C5 (checkout) e C6 (agenda do dia) ainda são placeholders (status.md L5)*
 
 A E3 fechou busca e reserva **como serviço**. O registro de aceite dela lista `views`
 entre o que ficou fora do recorte. Se a E4 seguir o mesmo padrão, o projeto chega ao
@@ -3114,7 +3114,7 @@ guardião no repositório.**
 ### 17.3 Fora do recorte
 
 Pagamento (**E5**) · roteiro semanal de vagas e fila do dia (**E4**) · ordenação,
-distância, avaliação como filtro e taxi dog (**onda 2**) · catálogo de estilos de tosa com
+distância, avaliação como filtro ~~e taxi dog~~ (**onda 2**) · catálogo de estilos de tosa com
 foto (**step 2** — no MVP o estilo vai na observação).
 
 > ⚠️ **Corrigido em 14/11/2026:** esta lista trazia também *"fornecedor fixo (onda 2)"*. O
@@ -3642,7 +3642,9 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   cancelar); retenção **por pet**, com os valores que ficam e que voltam; botão principal
   **"Manter agendamento"**.
 - **Remarcar:** mesmo serviço e preço; com menos de 4h avisa *"1ª de 2"* e o limite de 30 dias
-  (§2.4); os pets da reserva continuam juntos (`multiplos-pets.md` §3.3).
+  (§2.4); os pets da reserva continuam juntos (`multiplos-pets.md` §3.3). **Onda 1** — depende do
+  **G44** (reconferir a contiguidade com os outros pets da reserva) *(decidido em 14/11 ·
+  registrado em 15/11/2026)*.
 - **Consulta por atraso** (1h30 do combinado, §7): *"Consigo aguardar"* / *"Não consigo"* →
   remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).

@@ -183,7 +183,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | L2 | **G45 (a)(b)(c)**: serviço único de "horários reserváveis do fixo" que aplique `janela_de_antecedencia()` e responda "cabem os dois pets?" | G45 | agenda → `revisor-de-agenda` |
 | L3 | **C5 checkout (sem pagar)**: `POST` que chama `criar_reserva`, *"esse horário acabou de ser ocupado"*, `[14h só o Thor]`, tela de reserva criada | §17 · CLAUDE.md | concorrência → `revisor-de-agenda` |
 | L4 | **C6 agenda do dia** *(revisto em 14/11, telas)*: primeira tela do painel, **só leitura**, atualiza a cada 60 s com aviso **"Sem conexão"**, rótulos "Confirmado" · "Não confirmado" · "Sem resposta" · "Pagamento pendente" · "Livre" · "↳ continua", selo **"1ª vez"** (cliente novo neste pet shop), layouts por van / por profissional | §17.11.5 · §4.23.1 caso 8 · N3 (G56) | — |
-| L5 | **Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482` | §17.4 | só doc |
+| ~~L5~~ | ~~**Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482`~~ ✅ **feito em 15/11/2026** — cabeçalho do §17 e `ambiente-desenvolvimento.md:487` corrigidos | §17.4 | só doc |
 | L6 | **`testar-telas.md`**: roteiro tela a tela de C2…C6, fixo e móvel | `claude/testar-telas.md` | só doc |
 | L7 | **Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens (incluindo os tamanhos de 22 e 28 px dos mocks, *14/11*), fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina) | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
 | L8 | **Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py` | `marca-identidade.md` §3 | — |

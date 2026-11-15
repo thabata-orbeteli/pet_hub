@@ -484,8 +484,10 @@ localmente.
 ## Onde o projeto está — **E3.5** *(confirmado em 27/10/2026)*
 
 E3 (busca e reserva) foi aceita e corrigida — `architecture.md` registra E3.x1 (24/09),
-E3.x2 e E3.x3, e o `claude/testar-telas.md` (30/09) já testa C2 busca, C3 carrinho,
-C4 horário, C5 checkout e C6 agenda do dia.
+E3.x2 e E3.x3. O `claude/testar-telas.md` tem o cenário do seed e a busca sem cadastro; o
+roteiro tela a tela de C2…C6 **ainda não foi escrito** (`docs/status.md` L6) — e C5 (checkout)
+e C6 (agenda do dia) ainda são placeholders (L5). *(Corrigido em 15/11/2026: esta frase dizia
+que o roteiro já testava C2…C6.)*
 
 > ⚠️ **O calendário do `orquestracao-e-modelos.md` §9 lista itens de E1 a E3 que podem ter
 > sido pulados** — as skills `nova-entidade` e `migration-segura`, o uso do

@@ -5,7 +5,8 @@
 > **microcopy de tela** (os textos de WhatsApp continuam em `docs/notificacoes.md` — tela e
 > mensagem precisam dizer a mesma coisa).
 >
-> **Última atualização:** 14/11/2026 — motivo do atraso decidido com o arquiteto (§6.4, §7).
+> **Última atualização:** 15/11/2026 — escala de status escurecida para AAA (§3.1). Antes:
+> 14/11/2026 — motivo do atraso decidido com o arquiteto (§6.4, §7).
 
 ---
 
@@ -83,18 +84,28 @@ usuários reais depois do MVP.
   --color-surface-raised: #FFFFFF;
   --color-border: #E4E2DC;
   --color-text-main: #17201F;
-  --color-text-muted: #55605E;
+  --color-text-muted: #4C5654;
 
-  /* Status: mesmo significado no tutor e no balcão */
-  --color-success: #1E7F4F;  --color-success-bg: #E9F4EE;
-  --color-warning: #B26A00;  --color-warning-bg: #FDF1DD;
-  --color-danger:  #B3261E;  --color-danger-bg:  #FCEBEA;
+  /* Status: uma escala só, tutor e balcão — todos ≥ 7:1 (AAA) · 14/11/2026 */
+  --color-success: #165D3A;  --color-success-bg: #E9F4EE;
+  --color-warning: #774700;  --color-warning-bg: #FDF1DD;
+  --color-danger:  #992019;  --color-danger-bg:  #FCEBEA;
 
   /* Tipografia */
   --font-display: "Manrope", sans-serif;
   --font-body: "Inter", sans-serif;
 }
 ```
+
+> ✅ **Escala de status escurecida — *decidido em 14/11 · registrado em 15/11/2026*.** Uma escala
+> só para os dois registros (tutor e balcão — regra 4 do §4), todos **≥ 7:1 (AAA)** sobre o fundo
+> em que são usados: success, warning e danger sobre o próprio `-bg` (7,00 · 7,00 · 7,07) e sobre
+> `surface`/branco; `text-muted` sobre `surface` e `surface-raised` (7,02 · 7,59). Os `-bg` não
+> mudaram.
+>
+> **Motivo:** o warning anterior (`#B26A00`) dava **3,8:1** sobre `--color-warning-bg`, abaixo do
+> AA (4,5:1) — e o success (`#1E7F4F`) dava 4,4:1, também abaixo. Valores anteriores:
+> `success #1E7F4F` · `warning #B26A00` · `danger #B3261E` · `text-muted #55605E`.
 
 ### 3.2 Fontes
 
