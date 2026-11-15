@@ -8,6 +8,13 @@
 >
 > **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas)
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
+>
+> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
+> comissão**: o tutor paga por Pix direto ao fornecedor. **As regras deste documento continuam
+> valendo** — retenção, estorno, prazos, origem — e aparecem nas telas; **no MVP quem aplica o
+> dinheiro é o fornecedor, fora da plataforma**, e o texto diz quem devolve (*"O {pet shop}
+> devolve R$ X pelo Pix"*). O sistema continua gravando status, origem e antecedência. Taxa do
+> gateway (§3.0), comissão (§3.1) e repasse (§6) valem para o step 2.
  
 > ⚠️ **Vocabulário:** o mercado chama de *no-show*; neste projeto o termo é
 > **não comparecimento**, e o estado no sistema é **`NAO_COMPARECEU`**.
@@ -170,6 +177,8 @@ Valores **configuráveis**, nunca hardcoded.
 sumir (50%). É o que ensina o caminho certo.
  
 ### 3.0 ⚠️ A taxa do gateway sai de quem retém — *fechado em 07/09/2026*
+
+> *Revisto em 15/11/2026 — step 2: o MVP não tem gateway. Ver `architecture.md` §6.*
  
 O fornecedor absorve a taxa do meio de pagamento (`architecture.md` §14.1). Mas a regra
 literal quebra num caso: **cancelamento com mais de 4h**, retenção 0%. A taxa já foi paga
@@ -183,6 +192,9 @@ existiu**.
 mesmo princípio**, em vez de ser exceção solta.
  
 ### 3.1 A plataforma abre mão da comissão sobre valor retido — *fechado em 24/08/2026*
+
+> *Revisto em 15/11/2026 — o MVP não cobra comissão nenhuma (G64); a regra vale quando a
+> comissão entrar. Ver `architecture.md` §6.*
  
 **O valor retido vai integralmente para o fornecedor** (menos a taxa do gateway, §3.0).
  
@@ -362,6 +374,10 @@ engessar a operação real; **se `OUTRO` virar maioria, a lista está errada** e
 revisá-la com dado do piloto.
  
 ### 5.3 Consequências imediatas — MVP
+
+> *Revisto em 15/11/2026 — no MVP o estorno integral é devolvido **pelo pet shop, pelo Pix**,
+> fora da plataforma; o estorno automático e a taxa do gateway são step 2. Ver
+> `architecture.md` §6.*
  
 | # | Ação |
 |---|---|
@@ -402,6 +418,10 @@ outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
 ---
  
 ## 6. Repasse ao fornecedor ✅ *fechado*
+
+> *Revisto em 15/11/2026 — step 2: no MVP não há repasse, o Pix já cai na conta do fornecedor.
+> A janela de contestação (§6.3) continua valendo para o não comparecimento. Ver
+> `architecture.md` §6.*
  
 ### 6.1 Regra base — *fechada em 24/08/2026*
  

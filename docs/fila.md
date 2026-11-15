@@ -1,7 +1,8 @@
 # Fila de tarefas
 
 > Fonte das tarefas do **regime Max** (`claude/orquestracao-e-modelos.md` §10).
-> Criada em 14/11/2026 · **sem tarefas ainda.**
+> Criada em 14/11/2026 · **43 tarefas em 15/11/2026** (T-001 a T-043), da conversa de
+> arquitetura de 15/11 sobre o `docs/status.md` §10.
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -19,6 +20,14 @@ plan mode da tarefa (guarda-de-escopo antes) → executa → pytest → revisore
 ```
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit.
+
+**O prompt de abertura de cada sessão** *(15/11/2026)*:
+
+```
+Pegue a próxima tarefa `a fazer` em docs/fila.md. Plan mode, guarda-de-escopo
+antes. Não abra subagentes além dos revisores da tarefa. Migration para no
+sqlmigrate e me mostra. Ao terminar: pytest, revisores, commit, marque `feito`.
+```
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -67,4 +76,1021 @@ motivo.
 
 ## Tarefas
 
-*(vazia — aguardando `docs/status.md`)*
+> **Ordem de 15/11/2026.** Os grupos seguem a dependência técnica; dentro de cada um, a ordem
+> é a dos ids. **Para se** foi conferido contra a lista de parada (orquestração §10.4): o item
+> vai entre parênteses. *"Função nova (§17.3)"* é parada do `architecture.md` §17.3, não do
+> §10.4. Migration de **tabela ou coluna nova passa** (§10.4 item 1).
+
+**— Base —**
+
+### T-001 · pre-commit pula o pytest se o commit só tem `docs/`
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Commit que só toca `docs/` não roda o pytest; o grep de segredo e o ruff
+continuam rodando sempre.
+
+**Referência.** backlog · `.githooks/pre-commit` · `claude/ambiente-desenvolvimento.md` (hook de
+pre-commit).
+
+**Pronto quando.**
+- testes: commit só com `docs/` → o hook não chama o pytest; commit com um `.py` → chama
+  (controle positivo); o grep de segredo roda nos dois.
+- tela: não tem — infra.
+
+**Para se.** Mexe em `.githooks/` (item 4) — mostra o diff do hook antes de aplicar.
+
+### T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub"
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** A marca vira configuração — `BRAND` + context processor, `@theme` com os tokens
+(inclusive 22 e 28 px), fonte e logo — e os 12 "Pet Hub" de tela saem, com a concordância
+feminina (*"da Auzza"*, *"pela Auzza"*).
+
+**Referência.** `docs/status.md` L7 e §7 · `docs/marca-identidade.md` · `architecture.md` §6
+(linha da marca, 14/11).
+
+**Pronto quando.**
+- testes: nenhum template nem texto de tela vindo de Python contém "Pet Hub"; o context
+  processor entrega `BRAND`; os testes que cravavam "Pet Hub" passam com a marca.
+- tela: `base.html` com logo e fonte nos três tamanhos; 403 e carrinho com *"da {marca}"*.
+
+**Para se.** `config/settings.py` — context processor e `BRAND` (item 4).
+
+### T-003 · toque 48 px (tutor) / 56 px (balcão) + 91 cores cruas → tokens
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `auto` |
+
+**Objetivo.** Todo controle clicável atinge 48 px no tutor e 56 px no balcão, e as 91 classes de
+cor crua do Tailwind viram os tokens do `@theme` *(depois da T-002)*.
+
+**Referência.** `docs/status.md` L8, L9 e §7 · `docs/marca-identidade.md` §3 ·
+`claude/ambiente-desenvolvimento.md` (frontend).
+
+**Pronto quando.**
+- testes: os 2 asserts de classe crua de `tests/test_frontend.py` passam a conferir token;
+  nenhuma classe de cor crua do Tailwind em `templates/`.
+- tela: CTAs, pílulas, checkboxes e links de texto com a área mínima, nos três tamanhos.
+
+**Para se.** —
+
+### T-004 · seed de desenvolvimento do teste do MVP
+
+| | |
+|---|---|
+| **Etapa** | dev |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O seed monta o teste: **Pet Shop fixo inventado com taxi dog** (veículo, motorista
+`DIRIGE`, deslocamento, teto); **Studio Pet Móvel** (3 vans; SBC, Santo André e São Caetano;
+seg–sex 8h–17h, sáb 8h–15h; **todas as vagas em Santo André**; banho, tosa higiênica, tosa na
+máquina, tosa na tesoura, trimming, stripping, unhas, ouvido); tutores e pets fictícios em volume,
+com reservas nos próximos dias; logins por perfil (vários tutores, dono do Studio, dono do fixo,
+operador da van, operador/motorista do fixo); `deslocamento_medio_minutos` nos móveis; roteiro de
+testar-telas por perfil e aparelho.
+
+**Referência.** `docs/status.md` L6, L10 (seed) e §8 · `architecture.md` §17.8 ·
+`claude/testar-telas.md`.
+
+**Pronto quando.**
+- testes: o seed roda num banco vazio e de novo sem erro; todo móvel tem
+  `deslocamento_medio_minutos`; o Studio tem 3 vans e vagas só em Santo André; cada login abre a
+  tela do perfil dele.
+- tela: `claude/testar-telas.md` com o roteiro por perfil e aparelho, percorrido uma vez.
+
+**Para se.** —
+
+### T-005 · ambiente de demonstração
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Serviço Render separado + branch do Neon para o teste do MVP; o seed só roda ali,
+liberado por variável explícita, **nunca em produção**.
+
+**Referência.** `architecture.md` §13.4 (nota de 15/11) · §6 (linhas de 15/11).
+
+**Pronto quando.**
+- testes: o seed recusa rodar sem a variável e em produção; roda com ela (controle positivo).
+- tela: a URL de demonstração no ar, com o seed e `/health/` 200.
+
+**Para se.** `config/settings.py` e `render.yaml` (item 4).
+
+**— Fixo —**
+
+### T-006 · serviço único "horários reserváveis do fixo"
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Um serviço só devolve os horários reserváveis do fixo: compõe **na data**, aplica
+`janela_de_antecedencia()` e responde *"cabem os dois?"*.
+
+**Referência.** `docs/status.md` L2 · G45 (a)(b)(c) · `architecture.md` §3.5.7 ·
+`multiplos-pets.md` §3.3.
+
+**Pronto quando.**
+- testes: horário dentro da antecedência mínima não aparece; **tudo o que o serviço oferece
+  `criar_reserva` aceita** (mesmo cenário nas duas funções); dois pets só aparecem onde cabem;
+  a ponte do cenário do fixo em `tests/test_aceite_e3.py` vira chamada ao serviço.
+- tela: nenhuma própria — a tela é a T-007.
+
+**Para se.** —
+
+### T-007 · fixo na tela de horário
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O fixo agenda pela tela de horário — grade da T-006, `Escolha` e `confirmar` sem
+parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
+
+**Referência.** `docs/status.md` L1 e §4 · decisão de 14/11 (fixo na onda 1) ·
+`architecture.md` §17.11.3.
+
+**Pronto quando.**
+- testes: `test_fornecedor_fixo_ainda_nao_tem_grade` **invertido — inversão autorizada pela
+  decisão de 14/11**; o fixo do seed chega ao carrinho com horário escolhido; o móvel continua
+  igual (controle).
+- tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
+
+**Para se.** —
+
+### T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O cartão do Pet Shop mostra bairro e endereço, sem km; o filtro *Todos · Pet Shop
+· Pet Móvel* só aparece com 2+ tipos na região *(o bairro depende da T-009)*.
+
+**Referência.** `docs/status.md` L22 (parte) · `architecture.md` §3.8.6, §17.11.1.
+
+**Pronto quando.**
+- testes: região com um tipo não mostra o filtro, com dois mostra; "Pet Shop" traz só fixo;
+  o cartão do fixo traz o bairro.
+- tela: `busca.html` e `busca-tablet-desktop.html`.
+
+**Para se.** Função nova na camada de serviço (§17.3).
+
+**— Região e taxi dog no carrinho —**
+
+### T-009 · curar `Regiao` `BAIRRO` das três cidades
+
+| | |
+|---|---|
+| **Etapa** | dados |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados, com faixas de CEP.
+
+**Referência.** G55 · `docs/status.md` L20 · `architecture.md` §3.8.1, §3.8.2.
+
+**Pronto quando.**
+- testes: CEP de bairro conhecido resolve para o bairro e a cidade-mãe; faixas de bairro não
+  se sobrepõem e caem dentro da faixa da cidade; a cidade continua resolvendo (controle).
+- tela: nenhuma — dado; aparece na T-008 e na T-012.
+
+**Para se.** Alterar faixa ou dado de cidade já semeado (item 1). Inserir bairros passa.
+
+### T-010 · regra única "a região é ela ou um bairro filho"
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Um lugar só em `regioes`, com a forma Python e a forma `Q`, usado por
+`busca._cobre_a_cidade` e `reserva._endereco_cai_na`.
+
+**Referência.** G47 · `docs/status.md` L12 · `architecture.md` §3.8.3.
+
+**Pronto quando.**
+- testes: a mesma tabela de casos dá o mesmo resultado nas duas formas — inclusive bairro filho
+  e bairro de outra cidade; busca e reserva seguem verdes.
+- tela: nenhuma — sem mudança visível.
+
+**Para se.** —
+
+### T-011 · taxi dog na `Reserva` e no carrinho
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Campo + valor do taxi dog na `Reserva` (0 = "Incluso"), três estados no
+`Fornecedor`, linha própria no total, endereço obrigatório, antecedência + deslocamento e
+*"Taxi dog fora do seu bairro"* *(depois da T-009 e da T-010)*.
+
+**Referência.** `docs/status.md` L21 · `architecture.md` §3.5.4, §3.5.7, §3.6.2, §4.9, §4.18,
+§17.11.2 · `multiplos-pets.md` §3.5.
+
+**Pronto quando.**
+- testes: cobrado por reserva, não por pet; valor 0 mostra "Incluso", nunca "R$ 0,00";
+  endereço fora dos bairros → "fora do seu bairro"; a antecedência soma o deslocamento (dentro
+  dela recusa, logo depois aceita); "não oferece" não mostra a opção.
+- tela: `carrinho.html` e `-tablet-desktop`, Pet Shop com e sem taxi dog.
+
+**Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa.
+
+### T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog"
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O `ResultadoBusca` diz se o fornecedor oferece taxi dog e se cobre o bairro do
+endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
+
+**Referência.** G57 · `docs/status.md` L22 · `architecture.md` §3.8.6.
+
+**Pronto quando.**
+- testes: quem oferece aparece no filtro mesmo sem cobrir o endereço, com *"Taxi dog fora do
+  seu bairro"*; quem cobre traz *"busca no seu bairro"*; visitante só com a cidade não vê a
+  linha.
+- tela: `busca.html` e `busca-tablet-desktop.html`.
+
+**Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57.
+
+**— Fluxo do tutor —**
+
+### T-013 · C5 checkout: cria a reserva, Pix direto ao pet shop
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** `POST` que chama `criar_reserva`; seletor de pagamento (Pix ativo; cartão, Apple
+Pay e Google Pay desabilitados, *"Em breve"*); chave Pix do fornecedor nos dados de recebimento
+da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / *"Confirmado"*;
+*"Esse horário acabou de ser ocupado"*; `[Só o Thor]`.
+
+**Referência.** `docs/status.md` L3 · `architecture.md` §3.6.5 e §3.9.1 (notas de 15/11), §6
+(15/11), §10.5, §17.11.2 · `docs/mocks/telas.md`, *Pendências para o designer* 1–3.
+
+**Pronto quando.**
+- testes: o `POST` cria a reserva em `AGUARDANDO_PAGAMENTO`; corrida perdida devolve a grade
+  recarregada com a mensagem, nunca 500; dois pets são tudo ou nada, com a oferta `[14h só o
+  Thor]`; cartão e carteiras não submetem; a chave Pix é só da `Empresa` daquele fornecedor.
+- tela: checkout e *"Reserva criada"*, três tamanhos.
+
+**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa.
+
+### T-014 · conta do tutor
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;
+a sessão preserva busca e carrinho. O rate limit fica na T-041.
+
+**Referência.** `docs/status.md` L24 · `architecture.md` §17.11.8, §16.6 ·
+`marca-identidade.md` §6.9.
+
+**Pronto quando.**
+- testes: entra com celular e com e-mail; celular e e-mail duplicados recusados no form e no
+  banco; a recuperação manda o e-mail; busca e carrinho sobrevivem ao login.
+- tela: `conta-tutor.html` e `-tablet-desktop`.
+
+**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1).
+
+### T-015 · tela de cadastro do pet
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Cadastro do pet em uma página, três blocos — sem campo novo.
+
+**Referência.** `architecture.md` §17.11.9, §3.3 · `marca-identidade.md` §6.10 ·
+`catalogo-servicos.md` (portes e pelagens).
+
+**Pronto quando.**
+- testes: bravo e necessidades sem resposta → *"Faltam {n} respostas."*; mês/ano grava o dia
+  1; porte nas bordas (9,99 kg `PEQUENO`, 10,00 kg `MEDIO`); pelagem sugerida pela raça, SRD sem
+  sugestão, gato só Curto e Longo; sexo opcional.
+- tela: `cadastro-pet.html` e `-tablet-desktop`.
+
+**Para se.** —
+
+### T-016 · meus agendamentos: lista + detalhe, leitura
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O tutor vê os próximos e os anteriores, e o detalhe de cada um, só leitura.
+
+**Referência.** `architecture.md` §17.11.16 (parte).
+
+**Pronto quando.**
+- testes: o tutor só vê as próprias reservas (a de outro → 404); próximos × anteriores pela
+  data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
+- tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
+
+**Para se.** —
+
+**— Operação —**
+
+### T-017 · C6 agenda do dia
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** A primeira tela do painel: atualiza a cada 60 s com *"Sem conexão desde {hora}…"*,
+selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"*, *"Recebi o
+Pix"* e *"Cancelar por falta de pagamento"*.
+
+**Referência.** `docs/status.md` L4 · `architecture.md` §17.11.5, §17.11.12, §4.23.1 caso 8,
+§3.7.3 e §16.2 (notas de 15/11) · N3 (G56).
+
+**Pronto quando.**
+- testes: o `OPERADOR` vê o celular e não vê valor; a empresa A não vê a agenda da B; *"Recebi o
+  Pix"* leva `AGUARDANDO_PAGAMENTO` → `AGENDADO` com evento (ator e origem); "1ª vez" só para
+  cliente novo neste pet shop; rótulos de confirmação pela tabela do §17.11.5.
+- tela: `agenda-do-dia.html` nos três tamanhos, Pet Móvel e Pet Shop com e sem taxi dog, com o
+  estado sem conexão.
+
+**Para se.** A transição exigir valor novo de enum (item 1). Status e origem de *"Cancelar por
+falta de pagamento"* se decidem no plan mode desta tarefa.
+
+### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)
+(`validar_declaracao_movel` vai para o serviço).
+
+**Referência.** `architecture.md` §3.5.5.5, §3.5.5.6, §13.5, §4.23.1 caso 4 · G39.
+
+**Pronto quando.**
+- testes: gerar duas vezes não duplica; padrão que estoura o teto é recusado sob lock, também
+  em duas gerações concorrentes; editar uma semana não mexe nas outras; o alerta dispara abaixo
+  do horizonte mínimo; G39(a) com as duas portas.
+- tela: nenhuma própria — *"Vagas abertas até {data}"* aparece na T-023.
+
+**Para se.** —
+
+### T-019 · catálogo em lote sem multiplicadores + "O que atendo"
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Preço e tempo **por porte** + acréscimo por pelagem (tempo sempre, valor só com
+*"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*.
+
+**Referência.** `docs/status.md` L25 · G24 · `catalogo-servicos.md` §5.6, §5.7 ·
+`architecture.md` §3.4.4, §17.11.14.
+
+**Pronto quando.**
+- testes: gerar → ajustar uma célula → gerar de novo mantém o ajuste e avisa; *"Recalcular esses
+  também"* sobrescreve; bloqueio da plataforma não é editável; sem *"Cobro a mais"* a pelagem
+  soma só tempo; o teste existente do gerador segue a regra nova (revê o K6).
+- tela: `catalogo.html`.
+
+**Para se.** Migration que altere coluna existente (item 1). A marca de célula ajustada, como
+campo novo, passa.
+
+### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
+
+| | |
+|---|---|
+| **Etapa** | E1 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** `validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `clean()`
+do form, e a recusa sai no campo.
+
+**Referência.** `docs/status.md` L11 · G46 · `architecture.md` §4.1.1.
+
+**Pronto quando.**
+- testes: erro no campo, não 500, nas duas portas (serviço e Admin), com controle positivo.
+- tela: o Admin (por decisão da E1).
+
+**Para se.** —
+
+**— Notificações —**
+
+### T-021 · worker do Render + sinal de vida no `/health/` + gerador agendado
+
+| | |
+|---|---|
+| **Etapa** | E6 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O Background Worker sobe, grava o sinal de vida, o `/health/` passa a checá-lo, e o
+gerador do horizonte (T-018) roda agendado.
+
+**Referência.** G35 · `architecture.md` §13.2, §13.5, §10.4.
+
+**Pronto quando.**
+- testes: `/health/` responde 503 com sinal de vida de mais de 5 min e 200 com sinal fresco
+  (relógio congelado); a tarefa do gerador está agendada.
+- tela: nenhuma — o `/health/` em produção.
+
+**Para se.** `render.yaml` (item 4) · dependência nova `django-q2` (item 3).
+
+### T-022 · motor de notificações por varredura, envio só em log
+
+| | |
+|---|---|
+| **Etapa** | E6 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-notificacoes` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O motor varre o estado atual e registra cada mensagem em `MensagemEnviada` (`UNIQUE`,
+`SUPRIMIDA` com motivo, `status_entrega`), com a janela de silêncio — **sem chamar a Meta**. O
+envio real liga quando os templates forem aprovados (G2).
+
+**Referência.** `architecture.md` §15 · `docs/notificacoes.md`.
+
+**Pronto quando.**
+- testes: duas varreduras não geram a mesma mensagem; M4 empurrada para depois do atendimento
+  vira `SUPRIMIDA` com motivo; disparo às 21h30 desliza para as 7h, nunca para trás; confirmar
+  muda M3/M4 pelo estado atual; nenhuma chamada de rede.
+- tela: nenhuma para o tutor; o log consultável no Admin.
+
+**Para se.** — *(tabela nova passa)*
+
+**— Agenda viva —**
+
+### T-023 · Vagas (Pet Móvel) e Horários (Pet Shop)
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
+
+**Referência.** `architecture.md` §17.11.10, §3.5.5 · `marca-identidade.md` §7.3.
+
+**Pronto quando.**
+- testes: o teto bloqueia com a mensagem e a linha da colisão; sem van → *"Cadastre suas vans
+  primeiro"*; exceção de um dia só onde não há reserva; com cliente só muda o nº de vagas.
+- tela: `vagas-e-horarios.html`, três tamanhos.
+
+**Para se.** —
+
+### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
+origem própria.
+
+**Referência.** `architecture.md` §17.11.11, §3.7.4 · `docs/status.md` L26 · G61 ·
+`cancelamentos.md` §5.5 · `notificacoes.md` N13.
+
+**Pronto quando.**
+- testes: sem resposta, o horário antigo vale; remarcar pelo pedido não consome as 2 tardias;
+  cancelar pelo pedido tem origem `MUDANCA_AGENDA_FORNECEDOR` e fica fora da confiabilidade;
+  sugestão ocupada → *"acabou de ser ocupado"*.
+- tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
+  agenda.
+
+**Para se.** Migration de choices — valor novo em `Origem` (item 1).
+
+### T-025 · fila do dia
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
+compareceu no prazo e remanejo na tela.
+
+**Referência.** `architecture.md` §17.11.12, §10.10 item 4 · `cancelamentos.md` §4.1, §4.2.
+
+**Pronto quando.**
+- testes: *"Não compareceu"* só depois do fim do bloco + 15 min e até o fim do dia; remanejo só
+  para recurso livre e registra *"Previsto · Foi"*; a conclusão grava os horários reais e o peso
+  como medição.
+- tela: `fila-do-dia.html`, três tamanhos.
+
+**Para se.** —
+
+### T-026 · deslize da fila + motivo do atraso + deslocamento no móvel
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Produtor de `inicio_previsto` com os avisos do N5; `ATRASO_INFORMADO` e *"Trânsito
+pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, `clean`).
+
+**Referência.** `docs/status.md` L16, L10 e §8 · N5, N9 · `notificacoes.md` §6.3, §6.4 ·
+`architecture.md` §3.6.9, §3.5.4.5, §3.7.5.
+
+**Pronto quando.**
+- testes: `inicio` nunca muda, só `inicio_previsto`; aviso aos 20 e aos 50 min, nada abaixo de
+  20; "trânsito" só com declaração **e** medição; móvel sem deslocamento recusado no `clean`.
+- tela: `fila-do-dia.html` — *"Previsto · combinado"* e *"Trânsito pesado hoje"*.
+
+**Para se.** Valor novo em `TipoEvento` — `ATRASO_INFORMADO` (item 1). A tabela nova passa.
+
+### T-027 · remarcação que reconfere a contiguidade da reserva
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
+reserva.
+
+**Referência.** G44 · `architecture.md` §3.7.6 · `multiplos-pets.md` §3.3 ·
+`cancelamentos.md` §2.4.
+
+**Pronto quando.**
+- testes: mover um pet para longe dos outros é recusado; mover os dois juntos passa; move a
+  mesma linha, não recria; a tardia conta 1 de 2 e respeita os 30 dias.
+- tela: nenhuma própria — a tela é a T-033.
+
+**Para se.** —
+
+### T-028 · van escolhida na vaga
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** *"Qual van vai? · opcional"* na vaga, com a trava de sobreposição e o *"Previsto ·
+Foi"* no painel.
+
+**Referência.** `docs/status.md` L23 · G59 · `architecture.md` §3.5.5.2, §3.5.5.10, §10.8 D1,
+§10.9 F.
+
+**Pronto quando.**
+- testes: a mesma van em dois lugares sobrepostos é recusada com a mensagem; van escolhida
+  ocupada → a reserva vai para outra livre; `criar_reserva` em duas fases sem deadlock
+  (concorrência); o gerador copia escolhas sem falhar; `desativar_van` só mexe em escolhas
+  futuras.
+- tela: `vagas-e-horarios.html` (*"Qual van vai?"*) e *"Previsto · Foi"* na agenda.
+
+**Para se.** — *(tabela nova passa)*
+
+**— Taxi dog completo —**
+
+### T-029 · `ViagemTaxiDog` e `ParadaTaxiDog` + tentativa de contato
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** As duas tabelas com exclusion constraints (dependem de
+`agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
+
+**Referência.** `architecture.md` §3.5.4, §10.2 · G34 · G63.
+
+**Pronto quando.**
+- testes: veículo ou motorista em duas viagens sobrepostas recusado pelo banco (`SET
+  CONSTRAINTS … IMMEDIATE`, com controle que falha); capacidade conta pets; a tentativa de
+  contato fica gravada.
+- tela: nenhuma própria — T-030 e T-031.
+
+**Para se.** — *(tabela nova passa)*
+
+### T-030 · montagem das viagens (dono) + preferência de volta P5
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e
+de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
+
+**Referência.** G58 · `architecture.md` §17.11.13, §3.5.4.1, §3.5.4.2, §4.19 ·
+`multiplos-pets.md` §3.2.2.
+
+**Pronto quando.**
+- testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
+- tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
+
+**Para se.** — *(coluna nova passa)*
+
+### T-031 · tela do motorista
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
+horários reais.
+
+**Referência.** `architecture.md` §17.11.13, §3.7.7, §8.3 (nota de 15/11) ·
+`notificacoes.md` §5.2.
+
+**Pronto quando.**
+- testes: *"A caminho"* dispara o *"desça"* só para os pets daquela viagem; cada passo grava o
+  horário real; a empresa A não vê viagem da B.
+- tela: `taxi-dog.html` (motorista), celular e tablet, **sem personalizar pela pessoa logada**.
+
+**Para se.** —
+
+### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Busca não realizada só com as 4 provas, `Reserva.originada_de` e o prazo de 15 min
+no motor; taxi dog segue o último pet ativo. O dinheiro é aplicado pelo fornecedor, fora da
+plataforma — status, origem e antecedência são gravados.
+
+**Referência.** G63 · G62 · `cancelamentos.md` §4.4 · `multiplos-pets.md` §3.5.1 ·
+`architecture.md` §6 (15/11).
+
+**Pronto quando.**
+- testes: sem as 4 provas não marca; 15 min sem resposta segue o não comparecimento; remarcar com
+  taxi dog cria reserva nova com `originada_de`; cancelar 1 de 2 pets mantém o taxi dog e o último
+  o leva com o mesmo desfecho.
+- tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
+
+**Para se.** Dinheiro (item 2). A coluna `originada_de` passa.
+
+**— Telas finais —**
+
+### T-033 · tutor: cancelar, remarcar, consulta por atraso
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` *(calcula e exibe retenção e estorno — o valor na tela precisa estar certo mesmo sem dinheiro passando pela plataforma)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Cancelar, remarcar (usa a T-027) e responder à consulta por atraso; retenção e
+estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
+
+**Referência.** `architecture.md` §17.11.16 · `cancelamentos.md` §2, §3, §7 ·
+`docs/mocks/telas.md`, *Pendências para o designer* 5.
+
+**Pronto quando.**
+- testes: a escada (0% · 25%) contra o horário combinado; o texto começa pelo total; recusa por
+  atraso tem origem `FORNECEDOR` e nenhuma retenção; remarcar vem antes de cancelar.
+- tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta), três tamanhos.
+
+**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2).
+
+### T-034 · avaliação + contestação do não comparecimento
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Avaliação coletada desde já (uma por pet; nota só com 10+, sempre com a
+quantidade) e contestação em 24 horas úteis.
+
+**Referência.** `architecture.md` §17.11.7, §17.11.16 · `cancelamentos.md` §4.2, §6.3, §8.1.
+
+**Pronto quando.**
+- testes: uma avaliação por pet atendido; a nota nunca aparece sem a quantidade e some abaixo
+  de 10; contestação fora das 24h úteis recusada.
+- tela: `tutor-agendamentos.html` (avaliar, contestar).
+
+**Para se.** — *(tabela nova passa)*
+
+### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** As três telas finais do painel.
+
+**Referência.** `architecture.md` §17.11.17 · `cancelamentos.md` §5, §8.
+
+**Pronto quando.**
+- testes: `OUTRO` exige texto; horário reservado só fecha pelo fluxo com cliente; relatório por
+  van ou por profissional; confiabilidade só para o dono (`OPERADOR` → 403).
+- tela: `painel-fechar-relatorio-confiabilidade.html`.
+
+**Para se.** —
+
+### T-036 · resultado do mês + custos pelo Admin
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
+custos lançados pelo Admin.
+
+**Referência.** `architecture.md` §17.11.15, §3.9.4, §3.9.5, §4.20.
+
+**Pronto quando.**
+- testes: a margem usa a van que atendeu; o rateio nos três estados fecha com o total; custo
+  recorrente repete no mês; `OPERADOR` não vê.
+- tela: `resultado-do-mes.html`.
+
+**Para se.** —
+
+### T-037 · serviço bloqueado em cinza com o motivo + `Pet.sexo` nos textos
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O carrinho mostra o bloqueado ou indisponível em cinza, com o motivo; o artigo dos
+textos sai do sexo do pet.
+
+**Referência.** G53 · G54 · `docs/status.md` L18, L19 · `catalogo-servicos.md` §5.7, §6.2 ·
+`marca-identidade.md` §5.2.1.
+
+**Pronto quando.**
+- testes: `servicos_oferecidos` não muda; a leitura nova devolve o bloqueado com o motivo; sem
+  sexo, sem artigo; *"Subtotal · Mel"*.
+- tela: `carrinho.html` (cinza com motivo) e os textos da busca.
+
+**Para se.** Função nova na camada de serviço (§17.3).
+
+**— Busca completa —**
+
+### T-038 · geocodificar o endereço do fornecedor
+
+| | |
+|---|---|
+| **Etapa** | busca |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O endereço do fornecedor ganha coordenada (Mapbox Permanent).
+
+**Referência.** G21 · `architecture.md` §3.8.5, §16.3.
+
+**Pronto quando.**
+- testes: o fornecedor ganha coordenada (cliente HTTP mockado); o endereço do tutor nunca é
+  geocodificado; falha do provedor não derruba o cadastro.
+- tela: nenhuma — dado para a T-039.
+
+**Para se.** Dependência nova (item 3) · chave em `settings.py` (item 4).
+
+### T-039 · distância em km, ordenação, geolocalização, nota na busca
+
+| | |
+|---|---|
+| **Etapa** | busca |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** A antiga onda 2 da busca, agora no MVP.
+
+**Referência.** `architecture.md` §3.8.6, §3.8.7, §17.11.4 (15/11), §17.11.7 ·
+`cancelamentos.md` §8.1.
+
+**Pronto quando.**
+- testes: a distância sai do centroide da região do cliente; o móvel não tem km (*"vai até
+  você"*); avaliação só ordena quem tem 10+; a geolocalização não persiste coordenada.
+- tela: `busca.html` e `-tablet-desktop` com km e ordenação — **o mock atual é sem km**: se não
+  houver mock novo, a tarefa para e pede ao designer.
+
+**Para se.** —
+
+**— Endurecimento —**
+
+### T-040 · Sentry sem CEP + HSTS de 1 ano
+
+| | |
+|---|---|
+| **Etapa** | E7 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Fechar os três caminhos do CEP até o Sentry e subir o HSTS para 1 ano.
+
+**Referência.** G51 · G36 · `architecture.md` §13.10.
+
+**Pronto quando.**
+- testes: o breadcrumb do ViaCEP é descartado; `include_local_variables=False` e `cep` no
+  `denylist`; HSTS 31536000; conferido com um 500 provocado no ambiente de demonstração.
+- tela: nenhuma.
+
+**Para se.** `config/settings.py` (item 4).
+
+### T-041 · rate limit no login e em `/busca/regiao/` + prazo total do ViaCEP
+
+| | |
+|---|---|
+| **Etapa** | E7 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
+na consulta ao ViaCEP.
+
+**Referência.** G52 · `architecture.md` §16.6, §3.8.7.
+
+**Pronto quando.**
+- testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
+  com mensagem, não 500.
+- tela: a mensagem de limite na conta e na busca.
+
+**Para se.** Dependência nova (item 3) · `settings.py` (item 4).
+
+### T-042 · exclusão de conta + teste de isolamento entre empresas + G39(b)
+
+| | |
+|---|---|
+| **Etapa** | E7 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Excluir conta anonimiza; todo modelo com dono tem teste entre empresas; G39(b)
+(`validar_numero` vai para o `Model.clean()`).
+
+**Referência.** `architecture.md` §16.4, §16.1, §4.1.1 · G39.
+
+**Pronto quando.**
+- testes: excluir anonimiza e mantém reservas e eventos; teste parametrizado por modelo com dono
+  (a empresa A não lê a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
+- tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`).
+
+**Para se.** —
+
+**— Teste —**
+
+### T-043 · preparar o teste do Studio
+
+| | |
+|---|---|
+| **Etapa** | teste |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Seed definitivo no ambiente de demonstração, logins por aparelho e roteiro de teste
+por perfil.
+
+**Referência.** `architecture.md` §13.4 (15/11) · T-004 · T-005 · `claude/testar-telas.md`.
+
+**Pronto quando.**
+- testes: o seed do ambiente de demonstração roda limpo.
+- tela: cada perfil percorre o roteiro no aparelho dele, no ambiente de demonstração.
+
+**Para se.** —

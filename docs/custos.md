@@ -4,6 +4,12 @@
 > tempo do custo** (§0.4) · **09/09/2026** — quem absorve a taxa do gateway deixou de ser
 > pendência (§0.3, §2.3, §6, Apêndice A) · **25/09/2026** — ⚠️ **correção: o worker entra na
 > E5, não na E4** (§0.4, §0.5, §1.1)
+>
+> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
+> comissão** (Pix direto ao fornecedor); a E5 foi para o **step 2**, e com ela o escrow, o Neon
+> pago por dinheiro real e a taxa por transação. O worker sobe **com o motor de notificações**.
+> **Os números deste documento não foram refeitos** — ele está parado desde 25/09
+> (`docs/status.md` §11, item 7).
 > **Câmbio usado:** US$ 1,00 = **R$ 5,14**
 >
 > **Escopo:** quanto custa manter a plataforma no ar. Infraestrutura, gateway, mensageria,
@@ -82,7 +88,7 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
 |---|---|---|
 | **E0 → E3.5** — fundação, cadastros, agenda, busca, **telas** | Claude Pro *(já existe)* · Render Web **Free** · Neon **Free** · Sentry, R2, Resend **Free** · GitHub Actions **Free** | **~R$ 103** |
 | **E4** — o pai começa a operar de verdade | ⬆️ **Render Starter** (o Free hiberna) · domínio | **~R$ 142** |
-| **E5** — dinheiro | ⬆️ **worker** sobe · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
+| **E5** — dinheiro *(step 2 desde 15/11/2026 — ver `architecture.md` §6; o worker sobe antes, com o motor de notificações, e o G1 fica antes do oficial)* | ⬆️ **worker** sobe · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
 | **E6 → E7** | nada novo · WhatsApp entra como custo por mensagem | **~R$ 569** |
  
 > ⚠️ **Correção de 25/09/2026 — o worker saiu da E4.** Esta tabela dizia que o Background
@@ -212,6 +218,10 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
 ## 2. Gateway de pagamento
  
 > Critérios eliminatórios em `architecture.md` §9.3. Aqui estão os **preços**.
+>
+> ✅ **Revisto em 15/11/2026 — o gateway é step 2.** O MVP não tem gateway (Pix direto ao
+> fornecedor); a pesquisa abaixo fica como **lista de candidatos**, e o Asaas deixa de ser "o
+> primeiro". Ver `architecture.md` §6 e §9.3.
  
 ### 2.1 ⚠️ O maior custo fixo do projeto é o escrow
  

@@ -19,6 +19,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | `painel-fechar-relatorio-confiabilidade.html` | Fechar o dia com clientes · relatório básico · minha confiabilidade | E4 | ✅ validada em 14/11 |
 
 **Fora dos mocks (ainda não dá para desenhar):** pagamento (Pix/cartão) e extrato — dependem do gateway (§9.3). Lançamento de custos — Admin no piloto, tela própria na onda 2.
+> ✅ **Revisto em 15/11/2026:** o pagamento do MVP é Pix direto ao pet shop, sem gateway, e já dá para desenhar — ver **Pendências para o designer (15/11/2026)**, no fim. Extrato e cartão seguem fora (step 2).
 
 ## Perguntas abertas que vieram das telas
 1. ✅ **Catálogo (14/11) — revê o K6 (multiplicadores):** o dono digita **preço e tempo por porte** para cada serviço (como a tabela de balcão). A **pelagem** entra como acréscimo: **tempo a mais sempre** (agenda) e **valor a mais opcional** (chave "Cobro a mais por pelagem", porque há pet shop que não cobra). A tabela é gerada e o dono ajusta exceções; **ao gerar de novo, os ajustes à mão são mantidos** (aviso "3 valores ajustados à mão foram mantidos" + "Recalcular esses também"). "Incluso no banho": com banho não cobra, só soma o tempo; sozinho cobra o preço avulso. Docs: `catalogo-servicos.md` §5.6 e K6.
@@ -39,3 +40,24 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 ## Decisões de 14/11 — aplicadas nos docs
 
 As Partes C a F (cadastro do pet e conta do tutor · Vagas e Horários com o pedido de remarcação · agenda do dia v2 · van opcional por horário) foram registradas em 14/11/2026: `architecture.md` §3.5.5.2, §3.5.5.10 e §17.11.6–§17.11.17 · `marca-identidade.md` §6.9–§6.11, §7.3–§7.4 · `cancelamentos.md` §5.5 · `notificacoes.md` N12, N13. Os detalhes só visuais ficam nos próprios mocks.
+
+---
+
+## Pendências para o designer (15/11/2026)
+
+Decisões da conversa de arquitetura de 15/11 (`architecture.md` §6, linhas de 15/11): **no MVP o
+pagamento é Pix direto ao pet shop, a plataforma não toca no dinheiro e não há gateway.**
+
+1. **Checkout:** seletor de pagamento com **Pix ativo**; **cartão, Apple Pay e Google Pay
+   desabilitados, com "Em breve"**.
+2. **Pix no MVP:** a **chave do pet shop** + *"O pet shop confirma o recebimento"*. O layout já
+   comporta a versão com QR code (step 2).
+3. **Tela "Reserva criada"** (sem mock): estados **"Aguardando confirmação do Pix"** e
+   **"Confirmado"**.
+4. **Agenda do dia:** **celular do tutor com "Ligar"** (dono e operador); **"Pagamento
+   pendente" = Pix não confirmado**; botões **"Recebi o Pix"** e **"Cancelar por falta de
+   pagamento"** (com confirmação).
+5. **Cancelar, remarcar e contestar:** retenção e estorno são devolvidos **pelo pet shop, fora da
+   plataforma**. O texto diz quem devolve: *"O {pet shop} devolve R$ X pelo Pix"*.
+6. **Tela do motorista e fila do dia:** o login é o do **OPERADOR da empresa** (sem login
+   individual). **Não personalizar pela pessoa logada.**
