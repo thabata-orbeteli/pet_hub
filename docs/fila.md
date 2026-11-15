@@ -21,13 +21,8 @@ plan mode da tarefa (guarda-de-escopo antes) → executa → pytest → revisore
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit.
 
-**O prompt de abertura de cada sessão** *(15/11/2026)*:
-
-```
-Pegue a próxima tarefa `a fazer` em docs/fila.md. Plan mode, guarda-de-escopo
-antes. Não abra subagentes além dos revisores da tarefa. Migration para no
-sqlmigrate e me mostra. Ao terminar: pytest, revisores, commit, marque `feito`.
-```
+**O prompt de abertura de cada sessão** *(15/11/2026)*: Abra cada sessão com /clear e depois
+/proxima-tarefa (o texto vive em .claude/commands/proxima-tarefa.md).
 
 **De onde a tarefa sai e para onde volta** *(15/11/2026)*: enquanto a `e3.5` estiver aberta,
 toda tarefa sai da `e3.5` e volta para ela; o campo Merge vale para a `e3.5`. A E3.5 fecha
