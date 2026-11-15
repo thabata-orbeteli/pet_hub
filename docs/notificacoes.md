@@ -442,6 +442,11 @@ recusada**, por três motivos:
 2. **Abrir o canal faz ele responder por WhatsApp** — e o produto decidiu que WhatsApp é
    canal de **notificação, não de atendimento** (`custos.md` §3.2). Uma mensagem nossa para
    ele convida a conversa que a gente não quer manter.
+
+   > **Conversa em tempo real é step 2, por chat in-app** *(14/11/2026)* — tutor ↔ pet shop,
+   > motorista ou equipe da van, só com a reserva em andamento e sem expor telefone; entra junto
+   > com o login individual do profissional (`architecture.md` §6, §8.3). No MVP: botão
+   > "Ligar" + as mensagens de passo daqui.
 3. **Cada mensagem é paga**, e a partir de 01/10/2026 as de serviço também.
 > ⚠️ **Mas com contrapartida obrigatória, e ela não é opcional:**
 >

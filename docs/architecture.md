@@ -1874,6 +1874,7 @@ background.
 | **Agenda do dia v2 e fila do dia** — três tamanhos, por van ou por profissional; selo "Remarcação pedida"; fila com o próximo passo em botão grande (§17.11.12) | E3.5 (leitura) · E4 (ações) | **14/11** |
 | **Tolerância de espera do motorista e da van: 15 min** (era 10) · tutor não desceu / ninguém em casa (§17.11.13, `notificacoes.md` §8, N2, N12) | Fica no MVP | **14/11** |
 | **Busca do taxi dog não realizada** — só com prova; a reserva não cai na hora; 15 min para o tutor responder; remarcar com taxi dog = encerrar + reserva nova, **sem cobrança avulsa** (`cancelamentos.md` §4.4, G63) | Fica no MVP (onda 1) | **14/11** |
+| **Chat in-app tutor ↔ fornecedor/motorista** — estilo iFood ↔ entregador; **depende do login individual do profissional e entra junto com ele** (8.3); só com a reserva em andamento, fecha depois; sem expor telefone; histórico é evidência de contestação, com prazo de retenção/anonimização (§16.4). No MVP: botão "Ligar" + mensagens de passo pelo WhatsApp (`notificacoes.md` §9.1) | Step 2 | **14/11** |
 | **Catálogo em lote e "O que atendo"** — **preço e tempo por porte** + acréscimo por pelagem (tempo sempre; valor opcional, "Cobro a mais por pelagem"); **sem multiplicadores** — revê o K6; regerar mantém os ajustes à mão (§17.11.14, `catalogo-servicos.md` §5.6, G24, L25) | Antes do piloto aberto | **14/11** |
 | **Resultado do mês** — margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop (§17.11.15) | Fica no MVP (onda 1) | **14/11** |
 | **Resultado por funcionário** | Step 2 (3.9.6) | **14/11** |
@@ -1961,6 +1962,9 @@ background.
  
 *Preparação:* `Profissional.user_id` já existe e fica nulo.
 > **A área de custos (3.9) é o outro candidato**, e provavelmente o mais forte.
+
+✅ *14/11/2026* — **o chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (§6):
+sem login individual, não há do outro lado uma pessoa identificada com quem conversar.
  
 ### 8.4 · 8.6 · 8.15 — os três que dependem de cobrança avulsa
  
@@ -3527,6 +3531,10 @@ Modelo em §3.3 — **sem campo novo**.
   **a reserva não é cancelada na hora** — o tutor tem 15 min para responder e escolhe entre
   remarcar sem taxi dog, remarcar com taxi dog (reserva nova) ou não comparecer pela regra de
   sempre. Voltar é opção do pet shop; levar à loja não é oferecido.
+  ✅ **Telas validadas em 14/11:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
+  estados, as 4 provas, *"Problema nosso"* separado, **sem "Remarcar"/"Cancelar" do pet shop** — e
+  `tutor-agendamentos.html` **I1–I3** — as opções do tutor; *"Pode voltar"* é **pedido**, e o pet
+  shop pode não conseguir voltar.
 - **P5:** a pergunta da volta aparece no carrinho e a preferência na montagem das viagens (G58).
 - Templates novos desses avisos → **G2**.
 

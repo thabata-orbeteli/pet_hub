@@ -1113,6 +1113,12 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 - **Busca por raio real** — no MVP a distância sai do centroide da região.
 - **Escolha do profissional pelo cliente** e **agenda por profissional**.
 - **Login individual do profissional.**
+- **Chat in-app durante o atendimento** *(14/11)* — estilo iFood ↔ entregador: o tutor conversa
+  pelo app com o motorista do taxi dog, com o pet shop e com a equipe da van. **Entra junto com o
+  login do profissional**, de que depende. Só existe com a reserva em andamento e fecha depois;
+  **telefones não são expostos** (evita desintermediação); o histórico é evidência em contestação
+  e precisa de prazo de retenção/anonimização (LGPD). **No MVP:** botão "Ligar" + mensagens de
+  passo pelo WhatsApp.
 - **Avaliação do profissional.**
 - **Pré-autorização de cartão.**
 - **Acréscimo em dinheiro por condição do pet.**
