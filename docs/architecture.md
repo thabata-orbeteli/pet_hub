@@ -335,6 +335,13 @@ agendamento e a capacidade da viagem de taxi dog.
 > §4.22.
  
 #### 3.4.4 Multiplicadores são tela, não dado
+
+> ✅ **Revisto em 14/11/2026 — o cadastro em lote deixou de usar multiplicadores** (K6 revisto,
+> `catalogo-servicos.md` §5.6): o dono digita **preço e tempo por porte** para cada serviço, e a
+> pelagem entra como **acréscimo** — tempo sempre, valor só com *"Cobro a mais por pelagem"*.
+> **O princípio desta seção continua: o dado é a célula, e a tela é só o jeito de preenchê-la.**
+> O texto abaixo descreve o gerador **como está no código hoje**; trocá-lo é a **L25**
+> (`docs/status.md` §10), junto com **manter os ajustes à mão** ao gerar de novo.
  
 **Não são persistidos.** Um multiplicador de porte e um de pelagem, combinados num fator só,
 escalam **preço e duração juntos** no gerador da matriz (`catalogo.services.gerar_matriz`) —
@@ -1860,11 +1867,11 @@ background.
 | **Pedido de remarcação quando o dono muda horário ou roteiro** — "Para sempre" × "Só por um período"; sem resposta, o horário antigo vale; **não é cancelamento do fornecedor** (§17.11.11, `notificacoes.md` N13) | Fica no MVP (E4) | **14/11** |
 | **Agenda do dia v2 e fila do dia** — três tamanhos, por van ou por profissional; selo "Remarcação pedida"; fila com o próximo passo em botão grande (§17.11.12) | E3.5 (leitura) · E4 (ações) | **14/11** |
 | **Tolerância de espera do motorista e da van: 15 min** (era 10) · tutor não desceu / ninguém em casa (§17.11.13, `notificacoes.md` §8, N2, N12) | Fica no MVP | **14/11** |
-| **Catálogo em lote e "O que atendo"** — multiplicadores de porte e pelagem valem para **preço e duração** (§17.11.14, G24) | Antes do piloto aberto | **14/11** |
+| **Catálogo em lote e "O que atendo"** — **preço e tempo por porte** + acréscimo por pelagem (tempo sempre; valor opcional, "Cobro a mais por pelagem"); **sem multiplicadores** — revê o K6; regerar mantém os ajustes à mão (§17.11.14, `catalogo-servicos.md` §5.6, G24, L25) | Antes do piloto aberto | **14/11** |
 | **Resultado do mês** — margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop (§17.11.15) | Fica no MVP (onda 1) | **14/11** |
 | **Resultado por funcionário** | Step 2 (3.9.6) | **14/11** |
 | **Telas finais do tutor e do painel** — meus agendamentos, cancelar, remarcar, consulta por atraso, avaliar, contestar; fechar o dia, relatório básico, minha confiabilidade (§17.11.16, §17.11.17) | Fica no MVP | **14/11** |
-| **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi dog); mocks em `docs/mocks/` (§17.4, §17.11.6) | Regra de trabalho | **14/11** |
+| **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi dog) — **exceto a do motorista do taxi dog, celular e tablet**; mocks em `docs/mocks/`, **todos validados em 14/11** (§17.4, §17.11.6) | Regra de trabalho | **14/11** |
  
 ---
  
@@ -1932,6 +1939,7 @@ background.
 | G59 | **Medir no piloto quantas vagas com van escolhida foram atendidas por outra van, e por quê** *(14/11)*. A escolha da vaga é preferência (3.5.5.2); quando a escolhida está ocupada, a reserva vai para outra e o painel mostra *"Previsto · Foi"* (3.5.5.4). Se divergir muito, ou a escolha não serve ao dono, ou a ordem de preferência do 3.5.5.10 está errada | **Durante o piloto** — junto com o **G28** |
 | G60 | **Política de privacidade e termos de uso** *(14/11)*. A tela de criar conta (§17.11.8) precisa dos dois; **até lá os links ficam fora da tela** — nunca link para página vazia | **Antes do piloto** |
 | G61 | **`ator` e `origem` do pedido de remarcação** *(14/11)* (§17.11.11, `cancelamentos.md` §5.5). Quando o dono muda horário ou roteiro, o cliente pode remarcar ou cancelar com **estorno integral**, mas o caso **não conta como cancelamento do fornecedor**. Como `origem` decide dinheiro **e** métrica (3.7.4), falta decidir: **(a)** a origem do cancelamento por esse caminho; **(b)** se a remarcação por esse caminho consome o limite de remarcação tardia do cliente (`cancelamentos.md` §2.4) | **E4** — antes da tela de Vagas/Horários |
+| G62 | **O taxi dog no estorno do último pet ativo (P6)** *(14/11)* (`multiplos-pets.md` §3.5.1). O taxi dog segue o último pet ativo: cancelamento parcial não mexe nele; o do último o leva junto, com a mesma retenção (0% · 25% · 50% no não comparecimento; integral se o fornecedor cancelou); "Incluso" (valor 0) não move nada. Falta: **(a)** o estorno do último cancelamento incluir a linha do taxi dog no **recálculo do split** (§3.6.7); **(b)** essa linha entrar na **invariante "soma zero"** (§14.2). **Teste previsto:** reserva de 2 pets + taxi dog → cancela 1 (o taxi dog fica, sem desconto) → cancela o outro (o taxi dog sai com a mesma retenção desse cancelamento) → soma zero | **Sessão do taxi dog** (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog") — dinheiro → `revisor-financeiro` |
  
 ---
  
@@ -3054,7 +3062,8 @@ exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem
 > ✅ **E toda tela nasce em três tamanhos** *(regra de trabalho, 14/11/2026)*: **celular, tablet
 > e desktop**, nas versões **Pet Móvel** e **Pet Shop** (com e sem taxi dog). Os mocks ficam em
 > `docs/mocks/`, com a situação de cada tela e as perguntas abertas em `docs/mocks/telas.md`
-> (§17.11.6).
+> (§17.11.6). **Exceção: a tela do motorista do taxi dog é celular e tablet, sem desktop** —
+> ela é usada dentro do veículo.
 
 ### 17.5 Custo
 
@@ -3373,10 +3382,11 @@ foi atualizado com a definição nova (§12.2).
 
 #### 17.11.6 Mocks e regra de trabalho das telas
 
-- **Mocks em `docs/mocks/`**, um HTML por tela, e a situação de cada uma (validada · para
-  validar) em `docs/mocks/telas.md`. Referência, não código (topo da §17.11).
+- **Mocks em `docs/mocks/`**, um HTML por tela. Referência, não código (topo da §17.11).
+- ✅ **Todas as telas de `docs/mocks/` foram validadas em 14/11/2026.** A lista, com a etapa de
+  cada tela, está em `docs/mocks/telas.md`.
 - **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi
-  dog) — §17.4.
+  dog) — §17.4. **Exceção: a tela do motorista do taxi dog, só celular e tablet.**
 - **Fora dos mocks por enquanto:** pagamento, confirmação pós-pagamento, cartão salvo e extrato
   (dependem do gateway, §9.3); lançamento de custos (Admin no piloto, 3.9.6).
 
@@ -3495,7 +3505,8 @@ Modelo em §3.3 — **sem campo novo**.
   `multiplos-pets.md` §3.2.2); **nada é bloqueado** (§4.19); capacidade em pets (3.5.4.1).
 - **Motorista:** paradas em ordem; *"A caminho"* (dispara o *"desça com o pet"* **só para os pets
   da viagem**, `notificacoes.md` §5.2) → *"Cheguei"* → *"Com o pet"* (ida) / *"Entregue"* (volta);
-  **horários reais gravados** (3.7.7); *"Vai atrasar no trajeto?"*.
+  **horários reais gravados** (3.7.7); *"Vai atrasar no trajeto?"*. **Celular e tablet, sem
+  desktop** — exceção à regra de três tamanhos (§17.4).
 - **Tolerância de espera: 15 min** (era 10) — vale também para a van do Pet Móvel
   (`notificacoes.md` §8, N2).
 - **Tutor não desceu na busca / ninguém em casa na entrega** (`notificacoes.md` §5.12, N12): o
@@ -3509,10 +3520,14 @@ Modelo em §3.3 — **sem campo novo**.
 
 #### 17.11.14 Catálogo e "O que atendo" — antes do piloto aberto (G24)
 
-- **Cadastro em lote:** preço e modo base por serviço (*"Cobro · Incluso no banho · Não faço"*) +
-  multiplicadores de porte e pelagem que valem para **preço e duração** (`catalogo-servicos.md`
-  §5.6); gera a matriz; exceções ajustadas na *"Tabela completa"*; **bloqueios da plataforma
-  aparecem como "—" e não são editáveis** (§5.7); **gato tem tabela própria**.
+- **Cadastro em lote** (revê o K6, `catalogo-servicos.md` §5.6): por serviço, o modo (*"Cobro ·
+  Incluso no banho · Não faço"*) e **preço e tempo POR PORTE**; a **pelagem** entra como
+  **acréscimo** — **tempo a mais sempre**, **valor a mais opcional** (chave *"Cobro a mais por
+  pelagem"*). **Sem multiplicadores.** *"Incluso no banho"*: com banho não cobra, só soma o tempo;
+  sozinho cobra o preço avulso (`catalogo-servicos.md` §5.2). Gera a matriz; exceções na
+  *"Tabela completa"*; **gerar de novo mantém os ajustes à mão** (aviso + *"Recalcular esses
+  também"*); **bloqueios da plataforma aparecem como "—" e não são editáveis** (§5.7); **gato tem
+  tabela própria**. Troca do gerador: **L25**.
 - **"O que atendo":** espécies, portes, condições (atende ou não + minutos a mais, §3.3), regiões,
   **taxi dog em três estados com os bairros** (3.5.4, 3.8.3), **teto de tempo fora** (min, N8) e
   **deslocamento médio** (3.5.4.5).

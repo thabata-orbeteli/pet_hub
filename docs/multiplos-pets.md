@@ -4,7 +4,7 @@
 > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/architecture.md`.
 >
 > **Data:** 24/08/2026 · atualizado em 25/08 (§3.1, §4), **07/09/2026** (P1, P3, P4) e
-> **14/11/2026** (P5)
+> **14/11/2026** (P5, P6)
 > **Origem:** requisito de produto (Thábata)
  
 ---
@@ -228,6 +228,28 @@ comparecimento.
 > ⚠️ **E a taxa do gateway não se divide por pet.** Ela é da transação, e sai de quem retém
 > valor da reserva — `architecture.md` §14.1. Numa reserva de dois pets em que um é
 > cancelado com antecedência, a taxa continua saindo do desfecho do outro.
+
+#### 3.5.1 ✅ P6 — o taxi dog segue o último pet ativo da reserva — *fechado em 14/11/2026*
+
+O taxi dog é **cobrado por reserva, não por pet** (§3.2) — é uma ida só. Então ele não se divide
+quando um pet sai: **o taxi dog existe enquanto houver pet para buscar.** Só o desfecho do
+**último pet ativo** decide o que acontece com ele.
+
+| Situação | Taxi dog |
+|---|---|
+| **Cancelamento parcial** — sobra ao menos 1 pet ativo | **continua, sem desconto**; a viagem ocupa um lugar a menos (capacidade conta pets, §3.2) |
+| **Cancelamento do último pet ativo** | **sai junto, com o mesmo desfecho desse cancelamento** — 0% com mais de 4h, 25% com menos de 4h —, aplicado sobre o **valor do taxi dog** |
+| **Não comparecimento do último pet ativo** | segue os **50%**, aplicados sobre o valor do taxi dog |
+| **Cancelamento pelo fornecedor** | **estorno integral**, como o resto da reserva |
+
+> ⚠️ **Taxi dog "Incluso" (valor 0, `architecture.md` §3.5.4) não tem valor a reter nem a
+> estornar** — a regra só move dinheiro quando o taxi dog foi cobrado.
+
+**Por que não dar desconto no cancelamento parcial:** a ida continua acontecendo — o motorista
+sai, vai ao mesmo endereço e volta. Um pet a menos libera **um lugar** no veículo, não a viagem.
+
+> ⬜ **Construção:** o estorno do último cancelamento inclui a linha do taxi dog no recálculo
+> do split e na invariante "soma zero" — `architecture.md` **G62**.
  
 ### 3.6 Avaliação
  
@@ -244,6 +266,7 @@ Uma avaliação **por agendamento** (portanto por pet), não por reserva.
 | ~~P3~~ | Pets da mesma reserva nunca separados entre viagens? | ✅ **Podem, com alerta** — e o alerta da volta é o que importa (§3.2.1) *(07/09)* |
 | ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `architecture.md` **3.6.2** e **§14** |
 | ~~P5~~ | Volta com 2+ pets quando juntos estoura o teto de tempo fora | ✅ **O tutor diz no carrinho**; a preferência só vale se juntos estourar o teto, e nada é bloqueado (§3.2.2) *(14/11)* |
+| ~~P6~~ | O que acontece com o taxi dog quando pets da reserva são cancelados | ✅ **Segue o último pet ativo** — parcial não dá desconto; o último leva o taxi dog com o mesmo desfecho (§3.5.1) *(14/11)* |
  
 **Nenhuma decisão aberta neste documento.** O que resta do P5 é construção e tela: a
 modelagem (`architecture.md` G58), a notificação da volta separada (`notificacoes.md` N11) e

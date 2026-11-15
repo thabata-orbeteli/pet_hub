@@ -159,6 +159,12 @@ Três propriedades que a tornam barata quando chegar a hora: **não entra em cus
 | **Não compareceu**, sem avisar | **50%** | 100% ao fornecedor | **fornecedor** |
  
 Valores **configuráveis**, nunca hardcoded.
+
+> ⚠️ **E o taxi dog segue o último pet ativo** *(P6, 14/11/2026 — `multiplos-pets.md` §3.5.1)*.
+> Cancelar um pet de uma reserva com outros **não mexe no taxi dog** — nem desconto. Quando o
+> cancelado (ou o ausente) é o **último pet ativo**, o taxi dog sai junto e **recebe a mesma linha
+> desta escada**, aplicada sobre o valor dele. No cancelamento pelo fornecedor, estorno integral.
+> Taxi dog **"Incluso"** não tem valor a reter.
  
 **A escada continua monótona** — remarcar (0% + consome limite) < cancelar (25%) <
 sumir (50%). É o que ensina o caminho certo.

@@ -4,34 +4,35 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 
 | Arquivo | Tela | Etapa | Situação |
 |---|---|---|---|
-| `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular validado · 🟡 tablet/desktop para validar |
-| `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho (checkout sem pagar) | E3.5 | ✅ celular · 🟡 tablet/desktop |
-| `escolher-horario.html` · `escolher-horario-tablet-desktop.html` | Escolher horário | E3.5 | ✅ celular · 🟡 tablet/desktop |
-| `cadastro-pet.html` · `cadastro-pet-tablet-desktop.html` | Cadastro do pet | E3.5 | ✅ celular · 🟡 tablet/desktop |
-| `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular · 🟡 tablet/desktop |
+| `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
+| `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho (checkout sem pagar) | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
+| `escolher-horario.html` · `escolher-horario-tablet-desktop.html` | Escolher horário | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
+| `cadastro-pet.html` · `cadastro-pet-tablet-desktop.html` | Cadastro do pet | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
+| `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
 | `agenda-do-dia.html` | Agenda do dia (balcão), só leitura | E3.5 | ✅ 3 tamanhos · todas as vans / uma van · Pet Shop com e sem taxi dog |
 | `vagas-e-horarios.html` | Vagas (Pet Móvel) · Horários (Pet Shop) · pedido de remarcação · página do tutor | E4 | ✅ 3 tamanhos · van opcional fechada com o arquiteto |
-| `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | 🟡 para validar |
-| `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | 🟡 para validar |
-| `catalogo.html` | Catálogo em lote · tabela completa · o que atendo | antes do piloto aberto (G24) | 🟡 para validar |
-| `resultado-do-mes.html` | Resultado do mês (margem por van / resultado da loja) | onda 1 | 🟡 para validar |
-| `tutor-agendamentos.html` | Meus agendamentos · detalhe · cancelar · remarcar · consulta por atraso · avaliação · contestar não comparecimento · P5 no carrinho de celular | E4/E5 (cancelar e remarcar mexem em dinheiro) | 🟡 para validar |
-| `painel-fechar-relatorio-confiabilidade.html` | Fechar o dia com clientes · relatório básico · minha confiabilidade | E4 | 🟡 para validar |
+| `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | ✅ validada em 14/11 |
+| `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada em 14/11 |
+| `catalogo.html` | Catálogo em lote · tabela completa · o que atendo | antes do piloto aberto (G24) | ✅ validada em 14/11 |
+| `resultado-do-mes.html` | Resultado do mês (margem por van / resultado da loja) | onda 1 | ✅ validada em 14/11 |
+| `tutor-agendamentos.html` | Meus agendamentos · detalhe · cancelar · remarcar · consulta por atraso · avaliação · contestar não comparecimento · P5 no carrinho de celular | E4/E5 (cancelar e remarcar mexem em dinheiro) | ✅ validada em 14/11 |
+| `painel-fechar-relatorio-confiabilidade.html` | Fechar o dia com clientes · relatório básico · minha confiabilidade | E4 | ✅ validada em 14/11 |
 
 **Fora dos mocks (ainda não dá para desenhar):** pagamento (Pix/cartão) e extrato — dependem do gateway (§9.3). Lançamento de custos — Admin no piloto, tela própria na onda 2.
 
 ## Perguntas abertas que vieram das telas
-1. ✅ **Catálogo (14/11):** os multiplicadores de porte e pelagem valem para o **preço e a duração**.
+1. ✅ **Catálogo (14/11) — revê o K6 (multiplicadores):** o dono digita **preço e tempo por porte** para cada serviço (como a tabela de balcão). A **pelagem** entra como acréscimo: **tempo a mais sempre** (agenda) e **valor a mais opcional** (chave "Cobro a mais por pelagem", porque há pet shop que não cobra). A tabela é gerada e o dono ajusta exceções; **ao gerar de novo, os ajustes à mão são mantidos** (aviso "3 valores ajustados à mão foram mantidos" + "Recalcular esses também"). "Incluso no banho": com banho não cobra, só soma o tempo; sozinho cobra o preço avulso. Docs: `catalogo-servicos.md` §5.6 e K6.
 2. **Taxi dog (14/11):** ✅ tolerância do motorista de 10 → **15 min**.
    - **Busca:** passou da tolerância → o motorista segue a rota; o pet shop é avisado para tentar falar com o tutor e pode **mandar o motorista de novo** (mesmo trajeto), **remarcar** ou **cancelar**. O tutor é notificado em cada passo.
    - **Entrega:** ninguém em casa → o motorista segue as próximas entregas e **volta depois** para tentar de novo; o pet shop recebe aviso para falar com o tutor; o tutor é notificado em cada passo.
-   - ✅ Cancelamento da busca porque o tutor não desceu = **não comparecimento do tutor** (com retenção).
+   - ✅ **Não comparecimento só no prazo de sempre** — fim do bloco + 15 min (`cancelamentos.md` §4.1), também no taxi dog: a busca acontece antes do bloco e não antecipa esse prazo *(revisto em 14/11; antes dizia que cancelar a busca já era não comparecimento)*. `notificacoes.md` §5.12 (N12).
    - ✅ A van do Pet Móvel também passa a **15 min** de tolerância (`notificacoes.md` §8: os dois iguais).
    - Templates novos de WhatsApp para esses avisos → G2.
 4. ✅ **P5 no carrinho (multiplos-pets §3.2.2):** com 2+ pets e taxi dog, o carrinho pergunta como voltar ("Esperar e trazer juntos" padrão · "Trazer cada um quando ficar pronto"); a montagem das viagens mostra a preferência. Está no `carrinho-tablet-desktop.html` e no `taxi-dog.html`; no celular está em `tutor-agendamentos.html` (quadro H1).
+5. ✅ **P6 — taxi dog segue o último pet ativo (multiplos-pets §3.5.1, decidido com o arquiteto em 14/11):** cancelar só um pet mantém o taxi dog sem desconto; cancelar o último leva o taxi dog junto com o mesmo desfecho (0% / 25%); não comparecimento do último = 50%; cancelamento pelo fornecedor = estorno integral; "Incluso" não tem valor. Telas: `tutor-agendamentos.html` quadros C2 e C3.
 3. ✅ **Resultado do Pet Shop (14/11):** loja inteira no piloto; **por funcionário no step 2**; taxi dog sem corte próprio.
 
-> Regra de trabalho (14/11): toda tela em celular, tablet e desktop, nas versões Pet Móvel e Pet Shop (com e sem taxi dog).
+> Regra de trabalho (14/11): toda tela em celular, tablet e desktop, nas versões Pet Móvel e Pet Shop (com e sem taxi dog). Onde o layout é idêntico entre as versões, o mock mostra uma versão por tamanho e diz isso na nota. Exceção: a tela do motorista do taxi dog é celular e tablet (sem desktop).
 
 ---
 

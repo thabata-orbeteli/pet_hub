@@ -479,20 +479,34 @@ duração** por célula. **Nenhum dono de pet shop preenche isso célula a célu
 oferta cadastrada não há produto.** É gargalo de negócio, não detalhe de UX.
  
 **Resolução do K6 — armazenar A, cadastrar com B:** o dado é a **matriz explícita**; a
-**tela** pede preço e modo base por serviço, mais multiplicadores de porte e pelagem, gera
-a matriz, e deixa o dono ajustar as células fora da regra.
- 
-**Os multiplicadores não são persistidos** — geram e desaparecem. Reajuste em massa se
-resolve com uma ação direta sobre a matriz (*"aumentar tudo em 8%"*).
+**tela** pede ~~preço e modo base por serviço, mais multiplicadores de porte e pelagem~~ o
+**cadastro em lote abaixo**, gera a matriz, e deixa o dono ajustar as células fora da regra.
 
-✅ **A tela de cadastro em lote** *(14/11/2026, `architecture.md` §17.11.14, G24)*:
+> ✅ **K6 revisto em 14/11/2026 — o "B" deixou de ser multiplicador.** O dado continua sendo a
+> **matriz explícita** (A). O que mudou é **como o dono cadastra**: ele não pensa em *"o grande
+> custa 1,4× o pequeno"* — ele tem a tabela de balcão na cabeça, **um preço e um tempo por
+> porte** (`architecture.md` §4.21). **Sem multiplicadores.**
 
-- Por serviço, o modo base — **"Cobro · Incluso no banho · Não faço"** — e o preço base.
-- **Os multiplicadores de porte e pelagem valem para o preço _e_ para a duração** — a célula
-  gerada carrega os dois.
-- A matriz gerada é ajustada nas exceções pela **"Tabela completa"**.
+✅ **O cadastro em lote** *(14/11/2026, `architecture.md` §17.11.14, G24)*:
+
+- **Por serviço, o modo** — **"Cobro · Incluso no banho · Não faço"** — e **preço e tempo POR
+  PORTE**.
+- **A pelagem entra como acréscimo:** **tempo a mais sempre** (é agenda) e **valor a mais
+  opcional**, pela chave **"Cobro a mais por pelagem"** — há pet shop que não cobra.
+- **"Incluso no banho"**: com banho, não cobra e **só soma o tempo**; sozinho, cobra o **preço
+  avulso** (§5.2) — por isso o "Incluso no banho" também pede preço e tempo por porte.
+- A tabela gerada é ajustada nas exceções pela **"Tabela completa"**.
+- **Gerar a tabela de novo mantém os ajustes feitos à mão**, com o aviso (*"3 valores
+  ajustados à mão foram mantidos"*) e a opção **"Recalcular esses também"**.
 - **Os bloqueios da plataforma (§5.7) aparecem como "—" e não são editáveis.**
 - **Gato tem tabela própria** (portes e pelagens dele).
+
+> ⬜ **Consequência de construção — L25** (`docs/status.md` §10): o gerador atual
+> (`catalogo.services.gerar_matriz`, `architecture.md` §3.4.4) usa multiplicadores, e
+> **manter os ajustes à mão** exige o sistema saber **quais células foram ajustadas** — dado
+> que hoje não existe. Decidir o formato na sessão da tela (G24).
+
+Reajuste em massa se resolve com uma ação direta sobre a matriz (*"aumentar tudo em 8%"*).
  
 **A aplicabilidade é regra da plataforma, não do fornecedor** — tabela semente
 `AplicabilidadeServico(servico, especie, pelagem)`. **E ela é curta** — §5.7.
@@ -705,7 +719,7 @@ as 15h* — e como oferecer as duas saídas ao cliente — está registrada em
 | ~~K3~~ | Escovação de dentes e tosa sanitária entram? | ✅ **Dentes sim** (§1.11); **tosa sanitária não** (§1.12) |
 | ~~K4~~ | Taxa de manejo | ✅ Virou condição do pet (§4.2, §4.6) |
 | ~~K5~~ | Declaração de portes, espécies e condições | ✅ Resolvida pelo desenho (§4.1, §4.6) |
-| ~~K6~~ | Matriz completa (A) ou multiplicadores (B) | ✅ **Armazenar A, cadastrar com B** (§5.6) |
+| ~~K6~~ | Matriz completa (A) ou multiplicadores (B) | ✅ **Armazenar A, cadastrar com B** (§5.6) — ✅ **revisto em 14/11:** o cadastro é **preço e tempo por porte** + acréscimo por pelagem (tempo sempre, valor opcional), **sem multiplicadores**; regerar mantém os ajustes à mão (§5.6) |
 | **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** |
 | ~~K8~~ | Registro técnico entra no MVP? | ✅ **Sim**, opcional por desenho (§6.3) |
 | ~~K9~~ | "Repetir último atendimento" entra no MVP? | ✅ **Sim**, com re-precificação (§6.5) e **trazendo o profissional** (§6.5.1) |
@@ -758,7 +772,8 @@ Ver §4.5 e §1.6. É o *ajuste de valor durante o atendimento* — `architectur
  
 ### 8.6 Reajuste de preço em massa
  
-Ação sobre a matriz (*"aumentar tudo em X%"*). Não exige persistir multiplicadores (§5.6).
+Ação sobre a matriz (*"aumentar tudo em X%"*). Não exige multiplicadores — que, desde 14/11,
+nem existem no cadastro (§5.6).
  
 ### 8.7 Escolha explícita de profissional
  

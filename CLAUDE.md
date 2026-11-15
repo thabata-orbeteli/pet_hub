@@ -439,6 +439,10 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
 - **Cancelamento e retenção por agendamento** (por pet); **estorno e repasse por reserva**.
 - **Notificações por reserva.**
 - **Taxi dog cobrado por reserva, não por pet** — é uma ida só.
+- ✅ **O taxi dog segue o último pet ativo da reserva** (P6, *14/11/2026*). Cancelou um e sobrou
+  outro: o taxi dog continua, sem desconto. Cancelou o último: o taxi dog sai junto, com o mesmo
+  desfecho (0% com +4h, 25% com −4h; 50% no não comparecimento); cancelamento pelo fornecedor,
+  estorno integral. "Incluso" não tem o que reter. `multiplos-pets.md` §3.5.1.
 - **Capacidade do taxi dog conta pets, não clientes.**
 - ✅ **Pets da mesma reserva podem ser separados entre viagens de taxi dog** (P3) — o
   sistema **alerta, não bloqueia**. Separar na **ida** custa pouco; separar na **volta**
@@ -1173,6 +1177,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mock de celular `carrinho.html` ainda sem o P5) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
 | **G60 — política de privacidade e termos de uso** (até lá, links fora da tela de conta) | **antes do piloto** | `architecture.md` §7 |
 | **G61 — `ator` e `origem` do pedido de remarcação** (estorno integral sem contar como cancelamento do fornecedor; consome o limite?) | **E4**, antes da tela de Vagas/Horários | `architecture.md` §7 · `cancelamentos.md` §5.5 |
+| **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
 | **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |
 | **G45 · G47 · G50** — gatilho revisto | **antes do piloto** | `architecture.md` §7 |
 
