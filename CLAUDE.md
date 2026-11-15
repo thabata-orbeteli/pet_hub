@@ -38,6 +38,12 @@ acrescenta **distância em km, ordenação, geolocalização e avaliação na bu
 **curadoria de bairro é antes do piloto** (G55). As duas ondas são o **mesmo MVP** — onda não
 é step. `architecture.md` §17.11.4.
 
+> ✅ **Revisto em 15/11/2026 — ondas não organizam mais o trabalho.** O MVP é um **teste não
+> oficial** (Studio Pet Móvel + Pet Shop fixo de colegas + dados fictícios num ambiente de
+> demonstração), que só começa com o MVP inteiro pronto; a antiga onda 2 da busca **entra no
+> MVP**. O lançamento oficial vem depois da lista *"Antes do oficial"* (`docs/status.md` §11).
+> `architecture.md` §6, linhas de 15/11.
+
 > ⚠️ **Marca — nome provisório "Auzza"** *(14/11/2026)*. Onde este arquivo diz **"Pet Hub"**
 > como nome de marca, leia o nome de trabalho em `docs/marca-identidade.md`. **"Pet Hub" segue
 > como nome interno** — repositório, `pet_hub`, apps, banco, variáveis — e **não é renomeado**.
@@ -177,6 +183,13 @@ Empresa (CNPJ)
 ## Modelo de receita
  
 **MVP: apenas comissão sobre agendamento pago.** Referência **10%**, configurável.
+
+> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há comissão** (decidir
+> antes do oficial, G64) e **não há gateway**: o tutor paga por **Pix direto ao fornecedor**,
+> antecipado, e o fornecedor confirma o recebimento na agenda do dia. Gateway, split, custódia,
+> cartão, cartão salvo, `MovimentoFinanceiro` e reconciliação vão para o **step 2** — e as regras
+> desta seção continuam valendo **para lá**. Retenção e estorno seguem sendo a regra; no MVP
+> quem aplica é o fornecedor, fora da plataforma.
  
 > ⚠️ **10% de comissão não são 10% de receita.** O líquido pós-imposto de uma reserva de
 > R$ 290 no cartão é **~5,2%**; no Pix, **~7,7%**. `docs/custos.md`, Apêndice A.
@@ -223,7 +236,8 @@ cancelamento pelo fornecedor.
  
 **Pagamento com captura imediata no ato do agendamento**, Pix e cartão iguais. É o que faz
 a escada de retenção funcionar: reter 25% só é mecânico porque a plataforma já tem o
-dinheiro.
+dinheiro. *(Revisto em 15/11/2026 — step 2; no MVP, Pix direto ao fornecedor. Ver
+`architecture.md` §6.)*
  
 **Ciclo de repasse: semanal, na segunda**, levando os atendimentos cuja **janela de
 contestação já fechou** (24h úteis). Espera efetiva de 4 a 10 dias — contra os 30 da
@@ -362,6 +376,9 @@ depois, a viagem de três meses atrás continua verdadeira.
 6. Pode agendar de hoje até um mês à frente.
 7. **Pagamento sempre antecipado** — Pix ou cartão, **cobrado no ato**. **O slot fica
    travado por 20 minutos** esperando o pagamento; passou disso, é liberado.
+   *(Revisto em 15/11/2026 — ver `architecture.md` §6: no MVP é Pix direto ao fornecedor,
+   que confirma com "Recebi o Pix"; cartão aparece "Em breve"; webhook, expiração automática
+   e reconciliação são step 2.)*
 > ⚠️ **Slot liberado por tempo é o caso clássico de falha silenciosa.** Se o webhook do
 > gateway não chegar, o cliente pagou e o horário expirou. Por isso existe **reconciliação
 > ativa**: todo pagamento `PENDENTE` há mais de 20 min é consultado no gateway.
@@ -408,6 +425,9 @@ incidente, não bug).
  
 Entra no MVP porque banho e tosa é naturalmente recorrente, e porque é o **precursor do
 agendamento recorrente** (step 2). `architecture.md` §14.7 e §16.3.
+
+> ✅ **Revisto em 15/11/2026 — step 2**, com o gateway: o MVP não tem cartão. Ver
+> `architecture.md` §6.
  
 ### Disponibilidade e antecedência
  
@@ -461,7 +481,7 @@ continua guardado** enquanto o tutor entra ou cria a conta.
 
 - **Criar conta:** nome, **celular com WhatsApp**, e-mail e senha — **todos obrigatórios**.
   **Sem endereço** (nasce na primeira reserva que precisa dele) e **sem CPF** (se o gateway
-  exigir, entra na E5).
+  exigir, entra na E5 — *step 2 desde 15/11/2026*).
 - **Celular e e-mail únicos. Uma conta por celular, sem exceção** — o celular é o canal inteiro
   das notificações.
 - **Entrar:** *"Celular ou e-mail"* + senha. **Recuperação por e-mail.** Código pelo WhatsApp é
@@ -641,7 +661,9 @@ timestamp e ator, **notificação ao cliente**, e **caminho de contestação**.
 **Ele não quer cancelar um horário — quer fechar o dia.** O painel precisa de **fechar
 agenda** em lote. Notificação imediata, oferta de remarcação (**que não consome o limite do
 cliente**), **estorno integral automático**, **taxa do gateway absorvida pela plataforma**.
-**Sem multa em dinheiro** para ele.
+**Sem multa em dinheiro** para ele. *(Revisto em 15/11/2026 — ver `architecture.md` §6: no
+MVP o estorno integral é **devolvido pelo pet shop, pelo Pix**, fora da plataforma; o
+automático e a taxa do gateway são step 2.)*
  
 ✅ **Motivo obrigatório, de lista fechada** (C7):
  
@@ -1081,7 +1103,9 @@ unidades são **onda 2**; comparativo entre meses, tendência e ponto de equilí
 > ~R$ 36/mês a mais.
 >
 > ✅ **Ele sobe na E5**, com a primeira tarefa agendada de verdade — até lá roda na máquina
-> local *(decisão de 10/09; `custos.md` §0.4 corrigido em 25/09)*.
+> local *(decisão de 10/09; `custos.md` §0.4 corrigido em 25/09)*. **Revisto em 15/11/2026:**
+> a E5 foi para o step 2; o worker sobe **com o motor de notificações** (envio só em log até a
+> Meta aprovar os templates) — G35, T-021. `architecture.md` §6.
  
 > ⚠️ **Render não tem região no Brasil.** App e banco ficam **juntos em Ohio** —
 > ~120 ms de latência para o Brasil, aceito conscientemente. Separar (app fora, banco em
@@ -1162,8 +1186,8 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
  
 | Pendência | Onde |
 |---|---|
-| ⚠️ **As 12 perguntas eliminatórias ao gateway** — subconta, split, custódia, webhook, estorno parcial | `architecture.md` §9.3 · **bloqueia o ponto 5 e a E5** |
-| ⚠️ **Base de cálculo do imposto: a comissão ou o valor total da reserva?** | `custos.md` G13 — **antes de faturar** |
+| ⚠️ **As 12 perguntas eliminatórias ao gateway** — subconta, split, custódia, webhook, estorno parcial | `architecture.md` §9.3 · **bloqueia o ponto 5 e a E5** — *revisto em 15/11/2026: escolha do gateway é step 2* |
+| ⚠️ **Base de cálculo do imposto: a comissão ou o valor total da reserva?** | `custos.md` G13 — **antes de faturar** · *15/11: antes do oficial* |
 | ⚠️ **Efeito da receita de comissão no Fator R da consultoria** | `custos.md` §5.2.1 — **mandar junto com a G13** |
 | **Um mesmo CNPJ pode ter mais de uma subconta no gateway?** | `architecture.md` G26 |
 | **Limite inicial de subcontas do gateway** | `custos.md` G14 |

@@ -114,7 +114,7 @@ HOOK      age NA PORTA           →  "não passa"
 | **PM / Produto** | app (`product-management`) + o `CLAUDE.md`, que é o PRD. Braço no repo: `guarda-de-escopo` |
 | **Arquiteto** | as conversas aqui — e o resultado são as 1.919 linhas do `architecture.md` |
 | **Backend** | **a sessão principal**, com os docs e as skills. É quem constrói |
-| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem do plugin `design` |
+| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem dos mocks validados (`docs/mocks/`) + `docs/marca-identidade.md` *(15/11/2026 — antes, de um plugin de design que não foi religado)* |
 | **QA** | hooks + skills + os revisores + TDD do `superpowers`. **Não é uma pessoa, é a rede** |
 | **Segurança** | `security-guidance` (OWASP genérico) + `revisor-de-seguranca` (o que só este projeto tem) |
 | **DevOps** | §13 fechado; deploy automático do `main` |
@@ -329,8 +329,8 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 
 | MCP | Etapa | Decisão |
 |---|---|---|
-| **GitHub** | já | ✅ ⚠️ o PAT expira **~21/11/2026** |
-| **Asaas** (`https://docs.asaas.com/mcp`) | **E5** | ✅ MCP de **documentação** — endpoints e schemas de split e subconta. Antídoto contra API inventada. Desinstalar depois. ⚠️ Sandbox só |
+| **GitHub** | já | ✅ ⚠️ o PAT expira **12/02/2027** (gerado em 14/11/2026, 90 dias) — renovar na semana anterior e refazer o MCP |
+| **Asaas** (`https://docs.asaas.com/mcp`) | **E5** → **step 2** *(15/11/2026: gateway saiu do MVP; o Asaas é candidato, não escolhido — `architecture.md` §9.3)* | ✅ MCP de **documentação** — endpoints e schemas de split e subconta. Antídoto contra API inventada. Desinstalar depois. ⚠️ Sandbox só |
 | **Sentry** | **E6** | ✅ quando houver erro real para triar |
 | **Neon** | E1/E5 | ⚠️ prefira a **CLI** — mesma capacidade de branch, sem custo de contexto |
 | **Browser** | E3 | ⚠️ teste Playwright **no repositório**, não MCP |
@@ -461,8 +461,10 @@ isso é falha silenciosa da família do §4.23: ele não erra, ele acerta a cois
 
               ⚠️ CONFERIR contra o código: itens de E1–E3 que podem ter sido pulados
                  — skills nova-entidade e migration-segura (§4.4)
-                 — revisor-de-agenda em uso (§3)
-                 — plugin design religado
+                 — revisor-de-agenda em uso (§3) → ✅ 15/11: o registro de uso é o
+                   campo "Revisores" de cada tarefa da fila (status.md L14)
+                 — ✅ 15/11: UX vem dos mocks validados + marca-identidade.md
+                   (status.md L15)
 
 ◀ VOCÊ ESTÁ AQUI — E3.5
 
@@ -477,14 +479,16 @@ AGORA         disciplina de revisores do §3.1.1 valendo
 
 E4            vagas, fila e custos · skill tarefa-do-worker
               ⚠️ o rateio é Opus (§6.2)
-E5            revisor-financeiro em uso · MCP do Asaas · Opus xhigh
+E5            ⚠️ step 2 desde 15/11/2026 — o MVP não tem gateway (architecture.md §6)
+              revisor-financeiro em uso · MCP do Asaas · Opus xhigh
               ⚠️ /model opus na sessão inteira
               ↳ ponto de virada para o Max 5x
 E6            revisor-de-notificacoes em uso · MCP do Sentry
               ⚠️ /model opus na sessão inteira
 E7            §16 revisado pelo revisor-de-seguranca
 
-⚠️ ~21/11/2026   o PAT do GitHub expira — refazer o MCP
+⚠️ 12/02/2027    o PAT do GitHub expira (gerado em 14/11/2026, 90 dias);
+                 renovar na semana anterior e refazer o MCP
 ⬜ pendente      esvaziar a pasta do OneDrive corporativo
 ```
 
@@ -552,7 +556,9 @@ a ordenar. Prioridade de produto é dela, não do agente.
 
 1. **Migration que remove ou altera** coluna, constraint ou dado existente. *Campo novo
    passa.*
-2. **Qualquer coisa de dinheiro** — a E5 inteira.
+2. **Qualquer coisa de dinheiro** — qualquer código que calcula ou exibe valor de dinheiro
+   (total, retenção, estorno, resultado) — e, no step 2, o gateway. *(Revisto em 15/11/2026;
+   antes: "a E5 inteira", que saiu do MVP.)*
 3. **Dependência nova.**
 4. **Mudança em** `settings.py`, `.claude/`, `.githooks/`, `.github/` ou `render.yaml`.
 5. **Tarefa que contradiz um documento** — o documento vence, e a contradição é decisão dela.
