@@ -712,9 +712,7 @@ dinheiro e alimenta as métricas. Na recusa por atraso, `ator = CLIENTE` e
 trás. **Exceção:** mensagens **operacionais** de atendimento em curso.
  
 **Tolerância de espera do motorista e da fila: 15 minutos** *(revista em 14/11/2026; era 10
-— N2)*. O número agora é igual ao da chegada do cliente, mas **são duas tolerâncias
-diferentes**: aqui o motorista ou a van está parado na porta, esperando; lá é o prazo do
-cliente contado do fim do bloco (`cancelamentos.md` §4.1).
+— N2)*.
  
 **A confirmação é termômetro, não portão.** Não responder e aparecer é normal; o problema
 é não responder **e** faltar. Painel: `AGUARDANDO` · `CONFIRMADO` · `NÃO RESPONDEU`.
@@ -784,12 +782,19 @@ tem um estado intermediário: `SAIU` → **`A_CAMINHO (~10 min)`** → `CHEGOU`,
 do meio que dispara *"desça com o Thor"* — **só para os pets daquela viagem**. O motorista
 espera **até 15 min** *(revisto em 14/11/2026; era 10)*.
 
-> ✅ **E se ainda assim ninguém aparecer** *(14/11/2026, `notificacoes.md` N12)*: na **busca**,
-> o motorista segue a rota e o pet shop é avisado para falar com o tutor — pode **mandar o
-> motorista de novo** (mesmo trajeto), **remarcar** ou **cancelar**; na **entrega**, o motorista
-> segue as próximas e **volta depois**. O tutor é notificado em cada passo. ⚠️ **O não
-> comparecimento continua no prazo de sempre** — fim do bloco + 15 min (`cancelamentos.md`
-> §4.1); a busca não antecipa esse prazo.
+> ✅ **E se ainda assim ninguém aparecer** *(14/11/2026, `notificacoes.md` N12)*: o motorista
+> segue a rota e o pet shop é avisado para falar com o tutor; na **entrega**, o motorista segue as
+> próximas e **volta depois**. O tutor é notificado em cada passo.
+>
+> ✅ **Busca não realizada — G63** *(14/11/2026)*. O pet shop só marca *"tutor não desceu"*
+> **com prova** — `CHEGOU`, *"desça"* enviada, tentativa de contato registrada, 15 min de espera —
+> e com motivo. **A reserva não cai na hora:** o tutor tem **15 min** para responder e escolhe
+> remarcar **sem** taxi dog (o taxi dog fica com o pet shop; consome 1 das 2 remarcações
+> tardias), remarcar **com** taxi dog (a reserva encerra com o taxi dog retido e os serviços
+> estornados, e ele faz uma reserva nova — **sem cobrança avulsa**) ou não comparecer pela regra
+> de sempre (50%, fim do bloco + 15 min). Voltar é opção do pet shop; levar à loja não é
+> oferecido. Busca não feita **por culpa do pet shop** = cancelamento pelo fornecedor, estorno
+> integral. `cancelamentos.md` §4.4.
  
 **2. O pet esperando.** 4 banhistas atendem 4 ao mesmo tempo, mas a van traz 6. **O que
 dói não é a rota — é o tempo total fora de casa.**
@@ -1178,6 +1183,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | **G60 — política de privacidade e termos de uso** (até lá, links fora da tela de conta) | **antes do piloto** | `architecture.md` §7 |
 | **G61 — `ator` e `origem` do pedido de remarcação** (estorno integral sem contar como cancelamento do fornecedor; consome o limite?) | **E4**, antes da tela de Vagas/Horários | `architecture.md` §7 · `cancelamentos.md` §5.5 |
 | **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
+| ✅ **G63 — busca do taxi dog não realizada** (decidida; falta construir: tentativa de contato na viagem, prova no log, prazo de 15 min no motor) | sessão do taxi dog | `architecture.md` §7 · `cancelamentos.md` §4.4 |
 | **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |
 | **G45 · G47 · G50** — gatilho revisto | **antes do piloto** | `architecture.md` §7 |
 

@@ -289,12 +289,16 @@ outros pets da viagem não pode pagar pelo atraso de um.
 
 | Momento | O motorista | O pet shop | O tutor |
 |---|---|---|---|
-| **Busca** — o tutor não desceu | segue a rota | é avisado no painel para falar com o tutor; pode **mandar o motorista de novo** (mesmo trajeto), **remarcar** ou **cancelar** | notificado em cada passo |
+| **Busca** — o tutor não desceu | segue a rota | é avisado no painel para falar com o tutor e **registra a tentativa de contato**; com a prova completa, marca **"Busca não realizada"** (G63); se o tutor responder, **pode** mandar o motorista de novo (mesmo trajeto) — é opção, não obrigação | recebe **"Busca não realizada"** (§10) e tem **15 min** para responder |
 | **Entrega** — ninguém em casa | segue as próximas entregas e **volta depois** para tentar de novo | é avisado no painel para falar com o tutor | notificado em cada passo |
 
 > ⚠️ **O não comparecimento continua no prazo do `cancelamentos.md` §4.1** — fim do bloco +
 > 15 min, também no taxi dog *(decidido em 14/11/2026)*. A busca acontece antes do bloco, e o
 > prazo dela **não antecipa** o do cliente: a âncora é o combinado (`architecture.md` §4.17).
+>
+> ✅ **O dinheiro da busca não realizada está fechado — G63** (`cancelamentos.md` §4.4): a reserva
+> **não é cancelada na hora**; o tutor responde em 15 min e escolhe entre remarcar sem taxi dog,
+> remarcar com taxi dog (reserva nova) ou não comparecer pela regra de sempre.
 
 **Os textos dessas mensagens ainda não existem** — templates novos, a submeter com o **G2**. O
 aviso ao pet shop é **no painel**, nunca WhatsApp (N3, §9.1).
@@ -568,6 +572,22 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > Escolha outro horário ou receba o estorno integral.
 > `[ Ver horários ]` `[ Quero o estorno ]`
 
+### 🆕 Busca não realizada — o tutor não desceu · `utility` · **não** respeita janela — *G63, 14/11/2026*
+
+Operacional de atendimento em curso — por isso fura a janela de silêncio (§3). Sai **quando o pet
+shop marca "Busca não realizada"**, com a prova completa (`cancelamentos.md` §4.4). O que a
+mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
+
+- que o motorista **esteve lá e esperou** (o horário do `CHEGOU` e a espera);
+- que **a reserva continua de pé** e que o tutor tem **15 minutos para responder**;
+- as opções: **remarcar sem taxi dog** (o valor do taxi dog fica com o pet shop) · **remarcar com
+  taxi dog** (uma reserva nova, paga na hora; os serviços desta voltam integralmente) · avisar
+  que consegue descer agora — e aí **o pet shop decide se volta**;
+- que, sem resposta e sem o pet no horário, vale **o não comparecimento** de sempre (50%).
+
+> ⚠️ **Nunca oferecer "levar o pet até a loja".** E o artigo do pet vai dentro da variável (N10).
+> Com taxi dog **"Incluso"**, a mensagem não fala em valor retido.
+
 ### 🆕 Pedido de remarcação (o dono mudou o horário ou o roteiro) · `utility` · respeita janela — *N13, 14/11/2026*
 
 **Não é o "Fornecedor cancelou"** — o agendamento **continua valendo** (`cancelamentos.md` §5.5).
@@ -629,7 +649,7 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
 | ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |
 | ~~N10~~ | Onde vai o artigo do pet nos templates? | ✅ **Dentro da variável** — `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" (§10) *(14/11)* |
 | N11 | ⬜ **Volta separada do taxi dog (P5, `multiplos-pets.md` §3.2.2): a previsão de retorno e o aviso de entrega saem por pet?** *(14/11)* Hoje não: **(a)** a previsão de retorno é uma por reserva (M1, §5.7) — com a volta separada são dois horários, e o tutor não é avisado quando a montagem separa; **(b)** *"Serviço concluído"* com taxi dog diz *"já está a caminho de casa"*, falso para o pet que espera o outro para voltar junto; **(c)** o *"motorista a caminho"* da entrega é por viagem (§5.2), mas não está dito se lista só os pets daquela viagem | Antes de submeter os templates à Meta |
- | ~~N12~~ | Taxi dog: tutor não desceu na busca / ninguém em casa na entrega | ✅ **O motorista segue a rota**; o pet shop é avisado no painel; o tutor, em cada passo; não comparecimento só pelo `cancelamentos.md` §4.1 (§5.12) *(14/11)* |
+ | ~~N12~~ | Taxi dog: tutor não desceu na busca / ninguém em casa na entrega | ✅ **O motorista segue a rota**; o pet shop é avisado no painel; o tutor, em cada passo; não comparecimento só pelo `cancelamentos.md` §4.1 (§5.12) *(14/11)* · o dinheiro da busca não realizada: **G63**, `cancelamentos.md` §4.4 |
 | ~~N13~~ | Mensagem quando o dono muda horário ou roteiro que atinge cliente | ✅ **Pedido de remarcação** — pontual ou de vez, 2 sugestões em botões, sem resposta o horário fica (§10) *(14/11)* |
 
 **Uma pendência aberta neste documento: N11.** Os templates novos do N12 e do N13 vão com o

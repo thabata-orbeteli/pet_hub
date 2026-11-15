@@ -508,6 +508,7 @@ ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional com DIRI
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   janela_inicio, janela_fim, [posicao ← nulo no MVP]
                   chegada_real, saida_real      ← 3.7.7
+                  + tentativa de contato        ← registro (14/11, G63) — forma na construção
  
 Fornecedor        + deslocamento_medio_minutos
                   + teto_tempo_fora_minutos      ← minutos absolutos (N8)
@@ -841,6 +842,8 @@ Reserva                    ← o dinheiro e a ida
   comissao_percentual            snapshot
   taxi_dog                       bool + valor_centavos snapshot   ← por RESERVA
                                  ← valor 0 = incluso (14/11, §3.5.4)
+  originada_de                   FK → Reserva, NULO   ← a reserva da qual esta nasceu
+                                 (14/11, G63 — genérica, não só taxi dog)
   pagamento_id                   referência no gateway
   status_pagamento               PENDENTE | PAGO | ESTORNADO_PARCIAL | ESTORNADO
   serie_id                       ← nulo (recorrência, 8.5)
@@ -1120,6 +1123,9 @@ agendamento expirou — **a solução é a reconciliação de §14.5.**
 | Não compareceu | FORNECEDOR *(declarou)* | CLIENTE | retém 50% |
 | Fornecedor fechou o dia | FORNECEDOR | FORNECEDOR | estorno integral |
 | **Recusa por atraso** | **CLIENTE** | **FORNECEDOR** | **estorno integral** |
+| Busca do taxi dog não realizada → remarca **sem** taxi dog *(14/11, G63)* | CLIENTE | CLIENTE | taxi dog retido · consome 1 das 2 |
+| Busca do taxi dog não realizada → remarca **com** taxi dog *(14/11, G63)* | CLIENTE | CLIENTE | reserva encerra: taxi dog retido, serviços estornados · reserva nova |
+| Busca não feita por culpa do pet shop *(14/11, G63)* | qualquer | **FORNECEDOR** | estorno integral |
 | Pagamento expirou | SISTEMA | SISTEMA | nada a estornar |
 | Admin decide contestação | ADMIN | PLATAFORMA | conforme a decisão |
  
@@ -1867,6 +1873,7 @@ background.
 | **Pedido de remarcação quando o dono muda horário ou roteiro** — "Para sempre" × "Só por um período"; sem resposta, o horário antigo vale; **não é cancelamento do fornecedor** (§17.11.11, `notificacoes.md` N13) | Fica no MVP (E4) | **14/11** |
 | **Agenda do dia v2 e fila do dia** — três tamanhos, por van ou por profissional; selo "Remarcação pedida"; fila com o próximo passo em botão grande (§17.11.12) | E3.5 (leitura) · E4 (ações) | **14/11** |
 | **Tolerância de espera do motorista e da van: 15 min** (era 10) · tutor não desceu / ninguém em casa (§17.11.13, `notificacoes.md` §8, N2, N12) | Fica no MVP | **14/11** |
+| **Busca do taxi dog não realizada** — só com prova; a reserva não cai na hora; 15 min para o tutor responder; remarcar com taxi dog = encerrar + reserva nova, **sem cobrança avulsa** (`cancelamentos.md` §4.4, G63) | Fica no MVP (onda 1) | **14/11** |
 | **Catálogo em lote e "O que atendo"** — **preço e tempo por porte** + acréscimo por pelagem (tempo sempre; valor opcional, "Cobro a mais por pelagem"); **sem multiplicadores** — revê o K6; regerar mantém os ajustes à mão (§17.11.14, `catalogo-servicos.md` §5.6, G24, L25) | Antes do piloto aberto | **14/11** |
 | **Resultado do mês** — margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop (§17.11.15) | Fica no MVP (onda 1) | **14/11** |
 | **Resultado por funcionário** | Step 2 (3.9.6) | **14/11** |
@@ -1940,6 +1947,7 @@ background.
 | G60 | **Política de privacidade e termos de uso** *(14/11)*. A tela de criar conta (§17.11.8) precisa dos dois; **até lá os links ficam fora da tela** — nunca link para página vazia | **Antes do piloto** |
 | G61 | **`ator` e `origem` do pedido de remarcação** *(14/11)* (§17.11.11, `cancelamentos.md` §5.5). Quando o dono muda horário ou roteiro, o cliente pode remarcar ou cancelar com **estorno integral**, mas o caso **não conta como cancelamento do fornecedor**. Como `origem` decide dinheiro **e** métrica (3.7.4), falta decidir: **(a)** a origem do cancelamento por esse caminho; **(b)** se a remarcação por esse caminho consome o limite de remarcação tardia do cliente (`cancelamentos.md` §2.4) | **E4** — antes da tela de Vagas/Horários |
 | G62 | **O taxi dog no estorno do último pet ativo (P6)** *(14/11)* (`multiplos-pets.md` §3.5.1). O taxi dog segue o último pet ativo: cancelamento parcial não mexe nele; o do último o leva junto, com a mesma retenção (0% · 25% · 50% no não comparecimento; integral se o fornecedor cancelou); "Incluso" (valor 0) não move nada. Falta: **(a)** o estorno do último cancelamento incluir a linha do taxi dog no **recálculo do split** (§3.6.7); **(b)** essa linha entrar na **invariante "soma zero"** (§14.2). **Teste previsto:** reserva de 2 pets + taxi dog → cancela 1 (o taxi dog fica, sem desconto) → cancela o outro (o taxi dog sai com a mesma retenção desse cancelamento) → soma zero | **Sessão do taxi dog** (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog") — dinheiro → `revisor-financeiro` |
+| G63 | ✅ **Decidida em 14/11 — busca do taxi dog não realizada: o tutor não desceu** (`cancelamentos.md` §4.4, `notificacoes.md` §10). Só se marca com prova (`CHEGOU`, *"desça"* enviada, tentativa de contato registrada, tolerância de 15 min vencida) e com motivo; **a reserva não cai na hora** — 15 min para o tutor responder: remarca **sem** taxi dog (taxi dog retido, consome 1 das 2) · remarca **com** taxi dog (**encerra + reserva nova**, sem cobrança avulsa, não consome) · não comparece (50%, prazo do §4.1). Culpa do pet shop = `origem FORNECEDOR`, estorno integral (3.7.4). "Incluso": nada a reter. **Cabe no dinheiro que já existe:** **(a)** *encerrar* é um estorno parcial da reserva original — os serviços voltam ao cliente, o taxi dog é `RETENCAO` ao fornecedor —, o split recalculado do 3.6.7 e a soma zero do §14.2 fecham **dentro dela**, sem lançamento cruzado; **(b)** a **reserva nova** é uma compra comum, com captura, split e soma zero próprios; **(c)** sobre o taxi dog retido **não há comissão** (§14, `cancelamentos.md` §3.1) e a **taxa do gateway sai do fornecedor**, que retém (§14.1); **(d)** a reserva nova passa por tudo de sempre — antecedência com taxi dog (3.5.7), vaga, área. **Falta construir:** o registro da **tentativa de contato** na `ParadaTaxiDog` (3.5.4); o **motivo** e a prova no `AgendamentoEvento` (3.7.5), que são a evidência da contestação (24h úteis); o prazo de 15 min da resposta no motor (§15); o carrinho pré-preenchido da reserva nova. **Decidido também em 14/11:** a reserva nova guarda **referência opcional à original** — `Reserva.originada_de`, FK anulável para `Reserva` (3.6.2). **O campo é genérico**, não do taxi dog: serve a qualquer reserva que nasce de outra. É o rastro da contestação e o que deixa contar quantas buscas falhadas viraram reserva nova. **Teste previsto:** reserva com taxi dog → busca não realizada → remarca com taxi dog → a original soma zero com o taxi dog retido e os serviços estornados, e a nova soma zero sozinha | **Sessão do taxi dog** — dinheiro → `revisor-financeiro` |
  
 ---
  
@@ -3511,10 +3519,14 @@ Modelo em §3.3 — **sem campo novo**.
   (`notificacoes.md` §8, N2).
 - **Tutor não desceu na busca / ninguém em casa na entrega** (`notificacoes.md` §5.12, N12): o
   motorista segue a rota, o pet shop é avisado para falar com o tutor, e o tutor é notificado em
-  cada passo. Na busca, o pet shop pode **mandar o motorista de novo** (mesmo trajeto),
-  **remarcar** ou **cancelar**; na entrega, o motorista **volta depois**. ⚠️ **O não comparecimento
-  continua no prazo do `cancelamentos.md` §4.1** — fim do bloco + 15 min —, também no taxi dog
-  *(decidido em 14/11/2026)*.
+  cada passo. Na entrega, o motorista **volta depois**. ⚠️ **O não comparecimento continua no
+  prazo do `cancelamentos.md` §4.1** — fim do bloco + 15 min —, também no taxi dog *(decidido em
+  14/11/2026)*.
+- **Busca não realizada — G63** (`cancelamentos.md` §4.4): o pet shop só marca com prova
+  (`CHEGOU`, *"desça"* enviada, tentativa de contato registrada, tolerância vencida) e com motivo;
+  **a reserva não é cancelada na hora** — o tutor tem 15 min para responder e escolhe entre
+  remarcar sem taxi dog, remarcar com taxi dog (reserva nova) ou não comparecer pela regra de
+  sempre. Voltar é opção do pet shop; levar à loja não é oferecido.
 - **P5:** a pergunta da volta aparece no carrinho e a preferência na montagem das viagens (G58).
 - Templates novos desses avisos → **G2**.
 

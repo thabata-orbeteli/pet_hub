@@ -271,7 +271,8 @@ de `fim do bloco + tolerância`.
 >
 > ⚠️ **No taxi dog vale este mesmo prazo** *(decidido em 14/11/2026)*. O tutor que não desce na
 > busca (`notificacoes.md` §5.12, N12) só pode ser declarado **não compareceu** depois de `fim do
-> bloco + 15 min` — a busca acontece antes do bloco e não antecipa a âncora.
+> bloco + 15 min` — a busca acontece antes do bloco e não antecipa a âncora. O que acontece
+> entre a busca e esse prazo está na **§4.4 (G63)**.
  
 ### 4.2 ⚠️ Quem declara é o fornecedor — e ele fica com o dinheiro
  
@@ -286,6 +287,44 @@ Vetor de fraude clássico, agravado por §3.1. Exige:
 ### 4.3 Dependência com o repasse
  
 O repasse do valor retido só ocorre **depois de fechada a janela de contestação** — §6.3.
+
+### 4.4 ✅ G63 — busca do taxi dog não realizada: o tutor não desceu — *fechado em 14/11/2026*
+
+A ida do taxi dog acontece **antes** do bloco. Se o tutor não desce, o motorista segue a rota
+(`notificacoes.md` §5.12) — e a pergunta é o que acontece com a reserva e com o dinheiro.
+
+**1. Só se marca com prova.** *"Busca não realizada — tutor não desceu"* só aparece quando há
+**os quatro**: `CHEGOU` registrado · mensagem *"desça"* enviada · **tentativa de contato
+registrada** · **tolerância de espera vencida** (15 min, `notificacoes.md` §8). Antes disso a
+opção **não existe** na tela. O botão **exige motivo**.
+
+**2. A reserva não é cancelada na hora.** O tutor recebe o aviso (`notificacoes.md` §10) e tem
+**15 minutos, a partir do aviso, para responder**:
+
+| O tutor | O que acontece | Taxi dog | Remarcação tardia (§2.4) |
+|---|---|---|---|
+| **Responde, e o pet shop consegue voltar** | nada muda — **voltar é opção do pet shop, não obrigação** | segue | não consome |
+| **Remarca sem taxi dog** | remarcação normal; o tutor leva o pet no horário novo | **fica com o pet shop** | **consome 1 das 2** |
+| **Remarca com taxi dog** | a reserva original **encerra** — taxi dog **retido**, serviços **estornados integralmente** — e o tutor faz **uma reserva nova**, paga no ato, com o carrinho pré-preenchido | o original fica com o pet shop; **o tutor paga outro** | **não consome** |
+| **Não comparece** | **não comparecimento pela regra de sempre** — 50% (§3), declarado no prazo de sempre: fim do bloco + 15 min (§4.1). **Sem regra especial** | segue os 50% (P6, `multiplos-pets.md` §3.5.1) | — |
+
+> ⚠️ **"Levar o pet até a loja agora" não é opção oferecida.**
+>
+> ⚠️ **"Remarca com taxi dog" é resolvido sem cobrança avulsa** (corolário de escopo do MVP):
+> nada de pedir dinheiro novo dentro da reserva antiga. Ela fecha, e a nova é uma compra comum,
+> paga no ato, que guarda **referência à original** (`Reserva.originada_de`) — é o rastro de uma
+> contestação. `architecture.md` G63.
+
+**3. Busca não feita por culpa do pet shop** — sem motorista, veículo quebrado — é
+**cancelamento pelo fornecedor** (§5): estorno integral, `origem = FORNECEDOR` (`architecture.md`
+§3.7.4), qualquer que seja o `ator`.
+
+**4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
+remarcação tardia.
+
+**5. Contestação:** a janela de **24 horas úteis** que já existe (§6.3). A evidência é o que a
+regra 1 exige: `CHEGOU`, a mensagem *"desça"* **com o status de entrega**, a tentativa de
+contato e a espera registrada.
  
 ---
  
