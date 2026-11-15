@@ -29,6 +29,11 @@ antes. Não abra subagentes além dos revisores da tarefa. Migration para no
 sqlmigrate e me mostra. Ao terminar: pytest, revisores, commit, marque `feito`.
 ```
 
+**De onde a tarefa sai e para onde volta** *(15/11/2026)*: enquanto a `e3.5` estiver aberta,
+toda tarefa sai da `e3.5` e volta para ela; o campo Merge vale para a `e3.5`. A E3.5 fecha
+depois da T-017: `/ultrareview` e PR `e3.5 → main` (deploy, com as migrations). A partir daí,
+uma branch por bloco da fila, cada uma com PR para a `main`.
+
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
 não dependa dela.
