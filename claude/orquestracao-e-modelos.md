@@ -24,7 +24,7 @@
 | **Os 8 subagentes em `.claude/agents/`** | ✅ criados e commitados |
 | **Hook de pre-commit** (grep de segredo → ruff → pytest) | ✅ `.githooks/pre-commit` |
 | **Modo de permissão `auto` + allowlist + `deny`** | ✅ aplicado — projeto desde `7ae627b` (então em `acceptEdits`); **`auto` desde 14/11/2026** (§4.3) |
-| **Hook de lembrete de etapa** | ✅ aplicado — `7ae627b`; reescrito para o regime Max em 14/11/2026 (§4.2, §10) |
+| **Hook de lembrete de etapa** | ✅ aplicado — `7ae627b`; reescrito para o regime Max em 14/11/2026 (§4.2, §10); lê a fila desde 16/11/2026 (T-044) |
 | As 3 skills (E1/E4) | ⬜ dependem de existir código |
 
 > ⚠️ **Correção de 27/10/2026.** Este §0 dizia *"falta: os 3 hooks (E0)"*, mas o
@@ -195,7 +195,7 @@ banco, qualquer coisa que envolva concorrência.
 | Hook | Faz | Status |
 |---|---|---|
 | **pre-commit** | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita | ✅ `.githooks/pre-commit` |
-| **lembrete de etapa** | imprime a etapa, a fila e a lista de parada na abertura da sessão | ✅ §4.2 · reescrito para o regime Max em 14/11/2026 (§10) · **→ T-044** (16/11: próxima tarefa, modelo/esforço, fechamento de etapa) |
+| **lembrete de etapa** | imprime a próxima tarefa da fila, com modelo/esforço, e a lista de parada na abertura da sessão | ✅ §4.2 · reescrito para o regime Max em 14/11/2026 (§10) · **lê a `docs/fila.md` desde 16/11/2026 (T-044)** |
 
 > O grep de segredo **não é um hook separado** — vive dentro do pre-commit, como primeiro
 > passo, porque a ordem é do mais barato ao mais caro (`ambiente-desenvolvimento.md`).
@@ -213,18 +213,26 @@ aprovações estava funcionando acidentalmente como lombada; tirando ela, precis
 
 ```
 .claude/hooks/lembrete-etapa.sh     o script, versionado
-.claude/etapa                       uma linha, ex: E1 — você troca ao virar de etapa
 .claude/settings.json               registra o hook em SessionStart
+docs/fila.md                        a fonte: próxima tarefa, etapa, modelo e esforço
 ```
 
-**O que ele imprime:**
+**O que ele imprime** *(reescrito em 16/11/2026, T-044 — antes lia a etapa de
+`.claude/etapa`, um arquivo de uma linha trocado à mão, que foi apagado)*:
 
-1. a etapa atual, lida de `.claude/etapa`;
-2. *"Shift+Tab → plan mode antes de executar — é o que liga o `opusplan`"*;
-3. se a etapa for **E2, E5 ou E6**: o aviso de `/model opus` + `/effort xhigh` **na execução
-   também**, com o motivo do §6.2 (erro que não quebra teste);
-4. a disciplina de revisores do §3.1.1;
-5. `/clear` entre tarefas.
+1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, com id, título, etapa e
+   "Modelo / esforço";
+2. se o modelo da tarefa for **`opus`**: *"Rode /model opus e /effort {esforço} antes do
+   /proxima-tarefa"* — o esforço por etapa do §6.2 já vem escrito na tarefa (§10.1);
+3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: revisão com os revisores do
+   projeto"**;
+4. plan mode (Shift+Tab), `guarda-de-escopo` antes e `/clear` entre tarefas;
+5. a disciplina de revisores do §3.1.1 e a lista de parada do §10.4.
+
+Sem tarefa `a fazer` (fila vazia ou só `parado`), **avisa** e lista as paradas; tarefa sem
+"Modelo / esforço" legível vira aviso de formato; erro de leitura vira aviso, nunca traceback
+na abertura da sessão. Sem `docs/fila.md` (sessão fora do repositório), sai quieto. Testes em
+`tests/test_lembrete_etapa.py`.
 
 > ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
 > Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).

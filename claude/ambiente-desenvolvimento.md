@@ -115,8 +115,7 @@ contexto. Não afetam sessões abertas no terminal.
   settings.json          allowlist do projeto + registro do hook
   agents/                os 8 subagentes (§3 da orquestração)
   hooks/
-    lembrete-etapa.sh    imprime etapa e modelo na abertura
-  etapa                  uma linha, ex: E1 — trocar ao virar de etapa
+    lembrete-etapa.sh    imprime a próxima tarefa da docs/fila.md, com modelo e esforço
 ```
 
 ---

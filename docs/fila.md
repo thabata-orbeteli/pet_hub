@@ -152,7 +152,7 @@ outros; o CI continua rodando a suíte inteira. Hoje a suíte leva ~6 min no hoo
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** No `SessionStart`, imprimir:
@@ -174,6 +174,12 @@ com os revisores do projeto"**.
 
 **Para se.** Precisar de dependência fora de bash/coreutils · mexe em `.claude/settings.json`
 (item 4).
+
+**Feito (16/11/2026).** O hook lê a `docs/fila.md` (só depois de `## Tarefas`, fora de bloco de
+código, na ordem física) e imprime os quatro itens, o destaque de fechamento e, como já fazia,
+a lista de parada do §10.4. Fila sem `a fazer` avisa e lista as `parado`. `.claude/etapa` foi
+apagado — a etapa e o modelo vêm da tarefa. `settings.json` não mudou (o registro já existia);
+o `python3` do JSON já era usado pelo hook. Testes em `tests/test_lembrete_etapa.py`.
 
 ### T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub"
 
