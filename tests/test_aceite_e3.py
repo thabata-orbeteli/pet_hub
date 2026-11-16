@@ -14,10 +14,10 @@ As cidades são as do piloto, semeadas com a faixa de CEP real.
 No móvel não há ponte: `ResultadoBusca.proxima_vaga` traz a `parada`, que vai
 direto para `criar_reserva` (E3.x1).
 
-⚠️ A ponte que a E4 ainda teria de repetir, escrita aqui com serviços públicos
-— atrito, não falta (G45): no fixo a busca não traz horário. Compõe-se NA DATA
-escolhida (R4), pedem-se os `horarios_livres_fixo` com essa duração e filtra-se
-pela `janela_de_antecedencia()` — que `horarios_livres_fixo` não aplica.
+No fixo a busca não traz horário: ele sai de `horarios_reservaveis_fixo`, que
+compõe NA DATA escolhida (R4), pede os horários livres com essa duração e
+filtra pela `janela_de_antecedencia()`. Até a T-006 isso era uma ponte escrita
+aqui à mão (G45).
 """
 
 import datetime
@@ -30,9 +30,10 @@ from django.contrib.auth import get_user_model
 
 from agendamentos.models import BuscaSemResultado, DiaSemana, ParadaMovel, StatusAgendamento
 from agendamentos.services.busca import buscar_fornecedores
-from agendamentos.services.disponibilidade import criar_regra_disponibilidade, horarios_livres_fixo
+from agendamentos.services.disponibilidade import criar_regra_disponibilidade
+from agendamentos.services.horarios_fixo import horarios_reservaveis_fixo
 from agendamentos.services.parada_movel import declarar_parada
-from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva, janela_de_antecedencia
+from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
 from contas.models import Endereco, PerfilCliente
@@ -272,10 +273,10 @@ def test_fixo_pet_que_vira_idoso_ate_a_data_tem_o_acrescimo_e_o_preco_da_busca(a
     afere na data e vê. O preço concorda mesmo assim — o acréscimo é minuto,
     não dinheiro (R5) — e o `fim` carrega o acréscimo.
 
-    O fluxo é o que a E4 fará no fixo, que não tem próxima vaga: compor NA DATA
-    escolhida, pedir os horários com essa duração e filtrar pela janela de
-    antecedência. Composto em hoje (60 min), a grade ofereceria 17h, e a
-    reserva recusaria."""
+    O fluxo é o que a T-007 fará no fixo, que não tem próxima vaga: pedir a
+    `horarios_reservaveis_fixo` os horários do dia escolhido — ela compõe NA
+    DATA. Composto em hoje (60 min), a grade ofereceria 17h, e a reserva
+    recusaria."""
     a = aceite
     fixo = a.fornecedor_a_fixo
     # O CEP do fixo (09000-000) é de Santo André: a região sai dele (§3.8.1).
@@ -294,13 +295,7 @@ def test_fixo_pet_que_vira_idoso_ate_a_data_tem_o_acrescimo_e_o_preco_da_busca(a
     resultado = _do(buscar_fornecedores(a.cidade, pet=duque, servicos=[a.banho]), fixo)
     assert resultado.proxima_vaga is None
 
-    composicao = compor_atendimento(fixo, duque, [a.banho], SEGUNDA)
-    primeiro, ultimo = janela_de_antecedencia()
-    horarios = [
-        horario
-        for horario in horarios_livres_fixo(fixo, SEGUNDA, composicao.duracao_minutos)
-        if primeiro <= horario.inicio <= ultimo
-    ]
+    horarios = horarios_reservaveis_fixo(fixo, SEGUNDA, [(duque, [a.banho])])
     # A grade é a dos 90 min compostos na data: o último início é 16h30, não 17h.
     assert horarios[-1].inicio == instante_local(SEGUNDA, datetime.time(16, 30))
     escolhido = horarios[0]
@@ -315,7 +310,8 @@ def test_fixo_pet_que_vira_idoso_ate_a_data_tem_o_acrescimo_e_o_preco_da_busca(a
     assert agendamento.fim - agendamento.inicio == datetime.timedelta(minutes=90)  # 60 + 15 = 75 → 90 na grade
     assert agendamento.condicoes_aplicadas == [{"slug": "IDOSO", "acrescimo_minutos": 15}]
     assert agendamento.valor_centavos == resultado.preco_centavos == _soma_dos_itens(agendamento) == 9000
-    assert agendamento.profissional == escolhido.profissionais[0] == a.profissional_a
+    assert escolhido.cabem == (duque,)
+    assert agendamento.profissional == a.profissional_a  # D1 — o horário não expõe quem atende
 
 
 # ─── Busca vazia ───

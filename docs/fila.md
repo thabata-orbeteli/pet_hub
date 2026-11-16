@@ -298,7 +298,7 @@ liberado por variável explícita, **nunca em produção**.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Um serviço só devolve os horários reserváveis do fixo: compõe **na data**, aplica
@@ -337,7 +337,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
   igual (controle).
 - tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
 
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) · o **G67** (sequencial no fixo: a grade oferece ou não?) ainda sem decisão da Thábata *(16/11/2026, da T-006)*.
 
 ### T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo
 
