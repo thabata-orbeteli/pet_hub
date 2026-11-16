@@ -1,8 +1,15 @@
 # Kickoff — próximo chat de arquitetura
 
-> *15/11/2026.* Colar no início da próxima conversa de arquitetura. Substitui qualquer kickoff
-> anterior. O Git é a fonte da verdade (`orquestracao-e-modelos.md` §8): ler do repositório,
-> não da memória da conversa passada.
+> **Ponto de partida.** 16/11: PRs #10–#14 mergeados (T-046, T-044, T-002, T-004, T-006).
+> Triagem da revisão da e3.5 (§12, A1–A21) feita: T-054 a T-057; G67 decidido (sequencial no
+> fixo) → T-058. Decisões: [D1] `/` anônimo → `/busca/`; [D2] demanda = visitante + região +
+> dia; [D3] sessão de 14 dias explícita; [D4] migrate/makemigrations/seed_demo em ask; [D5]
+> T-037 antes da T-047; [D6] fixo oferece o sequencial. Próximo chat de arquitetura: triar os
+> achados da T-047 (fechar a E3.5) quando ela rodar, ou antes disso se surgir `parado` na fila.
+>
+> Colar no início da próxima conversa de arquitetura. Substitui qualquer kickoff anterior. O
+> Git é a fonte da verdade (`orquestracao-e-modelos.md` §8): ler do repositório, não da memória
+> da conversa passada.
 
 ```
 Antes de propor qualquer coisa, leia:
