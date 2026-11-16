@@ -93,7 +93,7 @@ motivo.
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Commit que só toca `docs/` não roda o pytest; o grep de segredo e o ruff

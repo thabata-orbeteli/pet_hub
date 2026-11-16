@@ -21,7 +21,7 @@
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
-| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho |
+| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de `docs/` pula o pytest *(16/11/2026)* |
 | Subagentes | 8 em `.claude/agents/`, versionados |
 | `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução *(27/10/2026)* — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
@@ -436,6 +436,24 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
   `.venv/bin/pip install -r requirements-dev.txt` traz o ruff. Sem ele, o hook
   para com a mensagem de como instalar, em vez de pular a checagem.
 
+**Commit só de `docs/` pula o pytest** *(16/11/2026, T-001)*. Nenhum teste lê
+arquivo de `docs/`, e o commit de decisão é o mais frequente. **Grep de segredo
+e ruff continuam rodando sempre.** A decisão olha o **stage**
+(`git diff --cached --name-only --no-renames -z`) e, na dúvida, roda:
+
+- basta **um** arquivo fora de `docs/` — inclusive `claude/`, `.githooks/`,
+  `.github/` — para o pytest rodar;
+- **mover** código para `docs/` roda (`--no-renames` mostra a remoção na
+  origem);
+- **stage vazio** (`--allow-empty`) roda;
+- nome com acento é reconhecido (`-z` evita as aspas do `core.quotePath`).
+
+Testes em `tests/test_pre_commit.py`, com repo git de verdade em `tmp_path`.
+**O alicerce do §4.3 não muda:** o que o hook deixa de rodar não pode quebrar
+teste nenhum, e o CI segue rodando ruff + pytest em todo PR. ⚠️ **Se um teste
+passar a ler arquivo de `docs/`, esta regra cai** — o hook teria que rodar o
+pytest também nesse caso.
+
 > ⚠️ **Este hook é o que sustenta o modo de permissão (`auto`).** A decisão de reduzir aprovação
 > (`orquestracao-e-modelos.md` §4.3) se apoia nele e no CI: checagem automática não cansa,
 > e quem aprovou trinta prompts aprova o trigésimo primeiro sem ler. **Se este hook deixar
@@ -448,6 +466,9 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
   diferente do que foi de fato commitado. Resolver exige stash dentro do
   hook, que tem os próprios modos de falhar — fica como limitação
   conhecida.
+- **`git commit --amend` só com `docs/` em stage pula o pytest**, mesmo que o
+  commit emendado tenha código — o hook vê só o que mudou agora. O código
+  já passou pelo pytest no commit original.
 - **`git commit --no-verify` pula o hook.** Documentado de propósito: numa
   madrugada com trabalho pela metade, a saída mais fácil é desabilitar o
   hook de vez — melhor que a pessoa saiba que `--no-verify` já resolve o
