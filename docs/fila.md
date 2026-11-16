@@ -1,11 +1,11 @@
 # Fila de tarefas
 
-Branch aberta: e3.5
-
 > Fonte das tarefas do **regime Max** (`claude/orquestracao-e-modelos.md` §10).
 > Criada em 14/11/2026 · **43 tarefas em 15/11/2026** (T-001 a T-043), da conversa de
 > arquitetura de 15/11 sobre o `docs/status.md` §10. **T-045** (fechar a E3.5) entrou depois, no
-> mesmo dia, logo após a T-017.
+> mesmo dia, logo após a T-017 — **descartada em 16/11**. Em 16/11 entraram **T-044 e T-046**
+> (infra, logo depois da T-001), **T-047 a T-051** (fechamento de etapa) e **T-052 e T-053**
+> (revisão da e3.5, `docs/status.md` §12).
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -18,19 +18,24 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-plan mode da tarefa (guarda-de-escopo antes) → executa → pytest → revisores aplicáveis
-→ commit → marca "feito" aqui → próxima
+branch tarefa/T-0xx-… a partir da main atualizada → plan mode da tarefa (guarda-de-escopo
+antes) → executa → pytest → revisores aplicáveis → commit → marca "feito" aqui → push e PR
+para a main → próxima
 ```
 
-`/clear` entre tarefas — uma tarefa, uma sessão, um commit.
+`/clear` entre tarefas — uma tarefa, uma sessão, uma branch, um PR.
 
 **O prompt de abertura de cada sessão** *(15/11/2026)*: Abra cada sessão com /clear e depois
 /proxima-tarefa (o texto vive em .claude/commands/proxima-tarefa.md).
 
-**De onde a tarefa sai e para onde volta** *(15/11/2026)*: enquanto a `e3.5` estiver aberta,
-toda tarefa sai da `e3.5` e volta para ela; o campo Merge vale para a `e3.5`. A E3.5 fecha
-depois da T-017: `/ultrareview` e PR `e3.5 → main` (deploy, com as migrations). A partir daí,
-uma branch por bloco da fila, cada uma com PR para a `main`.
+**De onde a tarefa sai e para onde volta** *(16/11/2026; antes, tudo saía da `e3.5`)*: Cada
+tarefa sai da main atualizada, numa branch tarefa/T-0xx-titulo-curto, e volta por PR para a main
+(merge commit; o campo Merge diz se o agente pode pedir o merge ou se é manual). Merge na main é
+deploy.
+
+**Ordem de execução** *(16/11/2026)*: a ordem física da fila, com uma exceção na Base —
+**T-001 (feito) → T-046 → T-044 → T-002…** As tarefas *"fechar …"* (T-047 a T-051) ficam no
+ponto em que a etapa delas termina.
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -108,6 +113,58 @@ pre-commit).
 - tela: não tem — infra.
 
 **Para se.** Mexe em `.githooks/` (item 4) — mostra o diff do hook antes de aplicar.
+
+### T-046 · pre-commit rápido: marcar os testes lentos e o hook rodar só os outros
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os testes lentos ganham um marcador do pytest e o hook de pre-commit roda só os
+outros; o CI continua rodando a suíte inteira. Hoje a suíte leva ~6 min no hook.
+
+**Referência.** `claude/ambiente-desenvolvimento.md` (hook de pre-commit) · T-001.
+
+**Pronto quando.**
+- testes: o hook leva menos de 1 min; o CI roda tudo; nenhum teste fica sem rodar no CI.
+- tela: não tem — infra.
+
+**Para se.** Exigir dependência nova, ex.: `pytest-xdist` (item 3) · mexe em `.githooks/`
+(item 4).
+
+### T-044 · hook de abertura de sessão (lembrete de etapa)
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** No `SessionStart`, imprimir:
+1. a próxima tarefa `a fazer` da `docs/fila.md`, com id, título e "Modelo / esforço";
+2. se o modelo for `opus`, *"Rode /model opus e /effort <esforço> antes do /proxima-tarefa"*;
+3. o lembrete de plan mode e de `/clear`;
+4. a disciplina de revisores do §3.1.1.
+
+Quando a próxima tarefa for *"fechar …"*, imprime em destaque: **"Fechamento de etapa: revisão
+com os revisores do projeto"**.
+
+**Referência.** `claude/orquestracao-e-modelos.md` §4.1, §4.2 · `.claude/hooks/lembrete-etapa.sh`.
+
+**Pronto quando.**
+- testes: abrir uma sessão nova mostra a tarefa certa; com a fila vazia ou só com tarefas
+  `parado`, avisa em vez de falhar; o script fica em `.claude/hooks/`, registrado no
+  `.claude/settings.json` do repositório.
+- tela: não tem — infra.
+
+**Para se.** Precisar de dependência fora de bash/coreutils · mexe em `.claude/settings.json`
+(item 4).
 
 ### T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub"
 
@@ -554,7 +611,7 @@ falta de pagamento"* se decidem no plan mode desta tarefa.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
-| **Status** | `a fazer` |
+| **Status** | `descartado` — branch fechada em 16/11; fluxo virou branch por tarefa |
 | **Merge** | `manual` — é deploy |
 
 **Objetivo.** `/ultrareview` da `e3.5`; PR `e3.5 → main` (merge commit, a Thábata aprova; leva as
@@ -569,6 +626,32 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 - tela: não tem — processo.
 
 **Para se.** O ultrareview tiver achado bloqueante.
+
+### T-047 · fechar a E3.5
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.**
+1. Conferir que a etapa tem tela (§17.4).
+2. Revisão local sobre o recorte **da última tag `etapa/*` até a `main` atual**, com os
+   revisores do projeto aplicáveis ao que a etapa tocou: agenda, financeiro, notificações ou
+   segurança, além de `revisor-de-codigo` e `revisor-de-testes`.
+3. Perguntar à Thábata se ela quer rodar também o `/code-review ultra`. É opcional.
+4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e marcar `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
+
+**Pronto quando.**
+- a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
+- tela: não tem — processo; o item (1) confere as telas da etapa.
+
+**Para se.** Houver achado bloqueante.
 
 ### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
 
@@ -686,6 +769,27 @@ envio real liga quando os templates forem aprovados (G2).
 - tela: nenhuma para o tutor; o log consultável no Admin.
 
 **Para se.** — *(tabela nova passa)*
+
+### T-048 · fechar a E6 (notificações)
+
+| | |
+|---|---|
+| **Etapa** | E6 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-notificacoes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/E6-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
 
 **— Agenda viva —**
 
@@ -1014,6 +1118,27 @@ custos lançados pelo Admin.
 
 **Para se.** —
 
+### T-049 · fechar a E4
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/E4-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
+
 ### T-037 · serviço bloqueado em cinza com o motivo + `Pet.sexo` nos textos
 
 | | |
@@ -1082,6 +1207,27 @@ textos sai do sexo do pet.
   houver mock novo, a tarefa para e pede ao designer.
 
 **Para se.** —
+
+### T-050 · fechar a busca completa
+
+| | |
+|---|---|
+| **Etapa** | busca completa |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, §16.3) |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/busca-completa-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
 
 **— Endurecimento —**
 
@@ -1154,6 +1300,27 @@ na consulta ao ViaCEP.
 - tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`).
 
 **Para se.** —
+
+### T-051 · fechar a E7
+
+| | |
+|---|---|
+| **Etapa** | E7 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/E7-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
 
 **— Teste —**
 
