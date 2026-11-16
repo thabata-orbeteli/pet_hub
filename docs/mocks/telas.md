@@ -48,6 +48,10 @@ As Partes C a F (cadastro do pet e conta do tutor · Vagas e Horários com o ped
 Decisões da conversa de arquitetura de 15/11 (`architecture.md` §6, linhas de 15/11): **no MVP o
 pagamento é Pix direto ao pet shop, a plataforma não toca no dinheiro e não há gateway.**
 
+> *16/11/2026:* **pendência aberta trava a tarefa da tela** (`docs/fila.md`, "Para se" de toda
+> tarefa que constrói tela). Quando o designer resolve uma pendência, a linha dela é marcada aqui
+> como resolvida: **✅ resolvida em {data}** e o mock que a resolve.
+
 1. **Checkout:** seletor de pagamento com **Pix ativo**; **cartão, Apple Pay e Google Pay
    desabilitados, com "Em breve"**.
 2. **Pix no MVP:** a **chave do pet shop** + *"O pet shop confirma o recebimento"*. O layout já

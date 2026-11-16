@@ -1,11 +1,11 @@
 # Fila de tarefas
 
-Branch aberta: e3.5
-
 > Fonte das tarefas do **regime Max** (`claude/orquestracao-e-modelos.md` §10).
 > Criada em 14/11/2026 · **43 tarefas em 15/11/2026** (T-001 a T-043), da conversa de
 > arquitetura de 15/11 sobre o `docs/status.md` §10. **T-045** (fechar a E3.5) entrou depois, no
-> mesmo dia, logo após a T-017.
+> mesmo dia, logo após a T-017 — **descartada em 16/11**. Em 16/11 entraram **T-044 e T-046**
+> (infra, logo depois da T-001), **T-047 a T-051** (fechamento de etapa) e **T-052 e T-053**
+> (revisão da e3.5, `docs/status.md` §12).
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -18,23 +18,37 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-plan mode da tarefa (guarda-de-escopo antes) → executa → pytest → revisores aplicáveis
-→ commit → marca "feito" aqui → próxima
+branch tarefa/T-0xx-… a partir da main atualizada → plan mode da tarefa (guarda-de-escopo
+antes) → executa → pytest → revisores aplicáveis → commit → marca "feito" aqui → push e PR
+para a main → próxima
 ```
 
-`/clear` entre tarefas — uma tarefa, uma sessão, um commit.
+`/clear` entre tarefas — uma tarefa, uma sessão, uma branch, um PR.
 
 **O prompt de abertura de cada sessão** *(15/11/2026)*: Abra cada sessão com /clear e depois
 /proxima-tarefa (o texto vive em .claude/commands/proxima-tarefa.md).
 
-**De onde a tarefa sai e para onde volta** *(15/11/2026)*: enquanto a `e3.5` estiver aberta,
-toda tarefa sai da `e3.5` e volta para ela; o campo Merge vale para a `e3.5`. A E3.5 fecha
-depois da T-017: `/ultrareview` e PR `e3.5 → main` (deploy, com as migrations). A partir daí,
-uma branch por bloco da fila, cada uma com PR para a `main`.
+**De onde a tarefa sai e para onde volta** *(16/11/2026; antes, tudo saía da `e3.5`)*: Cada
+tarefa sai da main atualizada, numa branch tarefa/T-0xx-titulo-curto, e volta por PR para a main
+(merge commit; o campo Merge diz se o agente pode pedir o merge ou se é manual). Merge na main é
+deploy.
+
+**Ordem de execução** *(16/11/2026)*: a ordem física da fila, com uma exceção na Base —
+**T-001 (feito) → T-046 → T-044 → T-002…** As tarefas *"fechar …"* (T-047 a T-051) ficam no
+ponto em que a etapa delas termina.
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
 não dependa dela.
+
+**Pendência de design para a tela** *(16/11/2026)*: toda tarefa que constrói tela para se
+houver pendência aberta para essa tela em *"Pendências para o designer"*
+(`docs/mocks/telas.md`). Quando o designer resolve uma pendência, a linha dela é marcada como
+resolvida naquela seção, e a tarefa volta a andar.
+
+**"Atualizar no Project"** *(16/11/2026)*: toda sessão que mexe em documentação, seja tarefa,
+fechamento de etapa ou outra, termina com esse bloco. Ele lista o caminho completo de cada
+`.md` que mudou na sessão. Se nenhum mudou, o bloco diz *"Nada para atualizar no Project"*.
 
 **Ids nunca são reaproveitados.** Tarefa abandonada fica na fila como `descartado`, com o
 motivo.
@@ -109,6 +123,58 @@ pre-commit).
 
 **Para se.** Mexe em `.githooks/` (item 4) — mostra o diff do hook antes de aplicar.
 
+### T-046 · pre-commit rápido: marcar os testes lentos e o hook rodar só os outros
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os testes lentos ganham um marcador do pytest e o hook de pre-commit roda só os
+outros; o CI continua rodando a suíte inteira. Hoje a suíte leva ~6 min no hook.
+
+**Referência.** `claude/ambiente-desenvolvimento.md` (hook de pre-commit) · T-001.
+
+**Pronto quando.**
+- testes: o hook leva menos de 1 min; o CI roda tudo; nenhum teste fica sem rodar no CI.
+- tela: não tem — infra.
+
+**Para se.** Exigir dependência nova, ex.: `pytest-xdist` (item 3) · mexe em `.githooks/`
+(item 4).
+
+### T-044 · hook de abertura de sessão (lembrete de etapa)
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** No `SessionStart`, imprimir:
+1. a próxima tarefa `a fazer` da `docs/fila.md`, com id, título e "Modelo / esforço";
+2. se o modelo for `opus`, *"Rode /model opus e /effort <esforço> antes do /proxima-tarefa"*;
+3. o lembrete de plan mode e de `/clear`;
+4. a disciplina de revisores do §3.1.1.
+
+Quando a próxima tarefa for *"fechar …"*, imprime em destaque: **"Fechamento de etapa: revisão
+com os revisores do projeto"**.
+
+**Referência.** `claude/orquestracao-e-modelos.md` §4.1, §4.2 · `.claude/hooks/lembrete-etapa.sh`.
+
+**Pronto quando.**
+- testes: abrir uma sessão nova mostra a tarefa certa; com a fila vazia ou só com tarefas
+  `parado`, avisa em vez de falhar; o script fica em `.claude/hooks/`, registrado no
+  `.claude/settings.json` do repositório.
+- tela: não tem — infra.
+
+**Para se.** Precisar de dependência fora de bash/coreutils · mexe em `.claude/settings.json`
+(item 4).
+
 ### T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub"
 
 | | |
@@ -131,7 +197,7 @@ feminina (*"da Auzza"*, *"pela Auzza"*).
   processor entrega `BRAND`; os testes que cravavam "Pet Hub" passam com a marca.
 - tela: `base.html` com logo e fonte nos três tamanhos; 403 e carrinho com *"da {marca}"*.
 
-**Para se.** `config/settings.py` — context processor e `BRAND` (item 4).
+**Para se.** `config/settings.py` — context processor e `BRAND` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-003 · toque 48 px (tutor) / 56 px (balcão) + 91 cores cruas → tokens
 
@@ -154,7 +220,7 @@ cor crua do Tailwind viram os tokens do `@theme` *(depois da T-002)*.
   nenhuma classe de cor crua do Tailwind em `templates/`.
 - tela: CTAs, pílulas, checkboxes e links de texto com a área mínima, nos três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-004 · seed de desenvolvimento do teste do MVP
 
@@ -256,7 +322,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
   igual (controle).
 - tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo
 
@@ -278,7 +344,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
   o cartão do fixo traz o bairro.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
-**Para se.** Função nova na camada de serviço (§17.3).
+**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-052 · URLs públicas com `uuid` em vez da PK sequencial do `Fornecedor`
 
@@ -396,7 +462,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
   dela recusa, logo depois aceita); "não oferece" não mostra a opção.
 - tela: `carrinho.html` e `-tablet-desktop`, Pet Shop com e sem taxi dog.
 
-**Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa.
+**Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog"
 
@@ -419,7 +485,7 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
   linha.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
-**Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57.
+**Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Fluxo do tutor —**
 
@@ -447,7 +513,7 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
   Thor]`; cartão e carteiras não submetem; a chave Pix é só da `Empresa` daquele fornecedor.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa.
+**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-014 · conta do tutor
 
@@ -472,7 +538,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   celular ou e-mail para o Sentry nem para a tela.
 - tela: `conta-tutor.html` e `-tablet-desktop`.
 
-**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1).
+**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-015 · tela de cadastro do pet
 
@@ -495,7 +561,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   sugestão, gato só Curto e Longo; sexo opcional.
 - tela: `cadastro-pet.html` e `-tablet-desktop`.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-016 · meus agendamentos: lista + detalhe, leitura
 
@@ -516,7 +582,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
 - tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Operação —**
 
@@ -545,7 +611,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
   estado sem conexão.
 
 **Para se.** A transição exigir valor novo de enum (item 1). Status e origem de *"Cancelar por
-falta de pagamento"* se decidem no plan mode desta tarefa.
+falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-045 · fechar a E3.5
 
@@ -554,7 +620,7 @@ falta de pagamento"* se decidem no plan mode desta tarefa.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
-| **Status** | `a fazer` |
+| **Status** | `descartado` — branch fechada em 16/11; fluxo virou branch por tarefa |
 | **Merge** | `manual` — é deploy |
 
 **Objetivo.** `/ultrareview` da `e3.5`; PR `e3.5 → main` (merge commit, a Thábata aprova; leva as
@@ -569,6 +635,32 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 - tela: não tem — processo.
 
 **Para se.** O ultrareview tiver achado bloqueante.
+
+### T-047 · fechar a E3.5
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.**
+1. Conferir que a etapa tem tela (§17.4).
+2. Revisão local sobre o recorte **da última tag `etapa/*` até a `main` atual**, com os
+   revisores do projeto aplicáveis ao que a etapa tocou: agenda, financeiro, notificações ou
+   segurança, além de `revisor-de-codigo` e `revisor-de-testes`.
+3. Perguntar à Thábata se ela quer rodar também o `/code-review ultra`. É opcional.
+4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e marcar `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
+
+**Pronto quando.**
+- a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
+- tela: não tem — processo; o item (1) confere as telas da etapa.
+
+**Para se.** Houver achado bloqueante.
 
 ### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
 
@@ -616,7 +708,7 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 - tela: `catalogo.html`.
 
 **Para se.** Migration que altere coluna existente (item 1). A marca de célula ajustada, como
-campo novo, passa.
+campo novo, passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
 
@@ -687,6 +779,27 @@ envio real liga quando os templates forem aprovados (G2).
 
 **Para se.** — *(tabela nova passa)*
 
+### T-048 · fechar a E6 (notificações)
+
+| | |
+|---|---|
+| **Etapa** | E6 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-notificacoes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/E6-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
+
 **— Agenda viva —**
 
 ### T-023 · Vagas (Pet Móvel) e Horários (Pet Shop)
@@ -708,7 +821,7 @@ envio real liga quando os templates forem aprovados (G2).
   primeiro"*; exceção de um dia só onde não há reserva; com cliente só muda o nº de vagas.
 - tela: `vagas-e-horarios.html`, três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
 
@@ -733,7 +846,7 @@ origem própria.
 - tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
   agenda.
 
-**Para se.** Migration de choices — valor novo em `Origem` (item 1).
+**Para se.** Migration de choices — valor novo em `Origem` (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-025 · fila do dia
 
@@ -756,7 +869,7 @@ compareceu no prazo e remanejo na tela.
   como medição.
 - tela: `fila-do-dia.html`, três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-026 · deslize da fila + motivo do atraso + deslocamento no móvel
 
@@ -779,7 +892,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
   20; "trânsito" só com declaração **e** medição; móvel sem deslocamento recusado no `clean`.
 - tela: `fila-do-dia.html` — *"Previsto · combinado"* e *"Trânsito pesado hoje"*.
 
-**Para se.** Valor novo em `TipoEvento` — `ATRASO_INFORMADO` (item 1). A tabela nova passa.
+**Para se.** Valor novo em `TipoEvento` — `ATRASO_INFORMADO` (item 1). A tabela nova passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-027 · remarcação que reconfere a contiguidade da reserva
 
@@ -827,7 +940,7 @@ Foi"* no painel.
   futuras.
 - tela: `vagas-e-horarios.html` (*"Qual van vai?"*) e *"Previsto · Foi"* na agenda.
 
-**Para se.** — *(tabela nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(tabela nova passa)*
 
 **— Taxi dog completo —**
 
@@ -874,7 +987,7 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 - testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
 
-**Para se.** — *(coluna nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(coluna nova passa)*
 
 ### T-031 · tela do motorista
 
@@ -897,7 +1010,7 @@ horários reais.
   horário real; a empresa A não vê viagem da B.
 - tela: `taxi-dog.html` (motorista), celular e tablet, **sem personalizar pela pessoa logada**.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
 
@@ -922,7 +1035,7 @@ plataforma — status, origem e antecedência são gravados.
   o leva com o mesmo desfecho.
 - tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
 
-**Para se.** Dinheiro (item 2). A coluna `originada_de` passa.
+**Para se.** Dinheiro (item 2). A coluna `originada_de` passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Telas finais —**
 
@@ -947,7 +1060,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
   atraso tem origem `FORNECEDOR` e nenhuma retenção; remarcar vem antes de cancelar.
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta), três tamanhos.
 
-**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2).
+**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
 
@@ -969,7 +1082,7 @@ quantidade) e contestação em 24 horas úteis.
   de 10; contestação fora das 24h úteis recusada.
 - tela: `tutor-agendamentos.html` (avaliar, contestar).
 
-**Para se.** — *(tabela nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(tabela nova passa)*
 
 ### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
 
@@ -990,7 +1103,7 @@ quantidade) e contestação em 24 horas úteis.
   van ou por profissional; confiabilidade só para o dono (`OPERADOR` → 403).
 - tela: `painel-fechar-relatorio-confiabilidade.html`.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-036 · resultado do mês + custos pelo Admin
 
@@ -1012,7 +1125,28 @@ custos lançados pelo Admin.
   recorrente repete no mês; `OPERADOR` não vê.
 - tela: `resultado-do-mes.html`.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+### T-049 · fechar a E4
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-agenda` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/E4-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
 
 ### T-037 · serviço bloqueado em cinza com o motivo + `Pet.sexo` nos textos
 
@@ -1035,7 +1169,7 @@ textos sai do sexo do pet.
   sexo, sem artigo; *"Subtotal · Mel"*.
 - tela: `carrinho.html` (cinza com motivo) e os textos da busca.
 
-**Para se.** Função nova na camada de serviço (§17.3).
+**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Busca completa —**
 
@@ -1081,7 +1215,28 @@ textos sai do sexo do pet.
 - tela: `busca.html` e `-tablet-desktop` com km e ordenação — **o mock atual é sem km**: se não
   houver mock novo, a tarefa para e pede ao designer.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+### T-050 · fechar a busca completa
+
+| | |
+|---|---|
+| **Etapa** | busca completa |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, §16.3) |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/busca-completa-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
 
 **— Endurecimento —**
 
@@ -1131,7 +1286,7 @@ na consulta ao ViaCEP.
   com mensagem, não 500.
 - tela: a mensagem de limite na conta e na busca.
 
-**Para se.** Dependência nova (item 3) · `settings.py` (item 4).
+**Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-042 · exclusão de conta + teste de isolamento entre empresas + G39(b)
 
@@ -1153,7 +1308,28 @@ na consulta ao ViaCEP.
   (a empresa A não lê a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
 - tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`).
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+### T-051 · fechar a E7
+
+| | |
+|---|---|
+| **Etapa** | E7 |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
+`etapa/E7-fechada` e `feito`.
+
+**Referência.** `architecture.md` §17.4 · processo.
+
+**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
+processo.
+
+**Para se.** Houver achado bloqueante.
 
 **— Teste —**
 
