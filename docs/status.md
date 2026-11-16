@@ -56,6 +56,11 @@ disponibilidade e catálogo [nucleo/management/commands/seed_demo.py:394-479], i
 
 **Quebra ou não existe:**
 
+> ✅ *16/11/2026 — T-006:* o G45 e o *"cabem os dois?"* estão fechados —
+> `horarios_reservaveis_fixo` (`agendamentos/services/horarios_fixo.py`) compõe na data,
+> aplica a janela de antecedência e responde `cabem` / `para_todos`. **Nenhuma tela o chama
+> ainda** — é a T-007. A tabela abaixo é o retrato de 14/11.
+
 | Ponto | Prova |
 |---|---|
 | Escolha de horário do fixo cai em *"ainda não recebe agendamento pelo Pet Hub"* | [agendamentos/views.py:39,248] · teste que crava o oposto do que a onda 1 pede: [tests/test_tela_horario.py:418] |
@@ -89,7 +94,7 @@ G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum códig
 | G39 | só no doc | [agendamentos/models/parada_movel.py:32] · [contas/services.py:15] | divergência de critério presente |
 | G40 | feito (alerta) | `_post_clean` em `agendamentos/admin.py`, `fornecedores/admin.py` · [tests/test_remanejo.py:331] | alarme de versão do Django |
 | G44 | só no doc | `services/remarcacao.py` (1 linha) | remarcação não existe |
-| **G45** | **parcial** | §4 acima | gatilho agora é E3.5; (a)(b)(c) abertos |
+| ~~G45~~ | **feito** | `agendamentos/services/horarios_fixo.py` · `tests/test_horarios_fixo.py` | ✅ *16/11/2026 (T-006)*: (a)(b)(c) fechados; G66 registra o limite da atribuição |
 | G46 | só no doc | [fornecedores/admin.py:158-200] fora do form · modelo certo em [agendamentos/admin.py:37-55] | sem teste de "erro no campo, não 500" |
 | G47 | só no doc | [busca.py:71] × [reserva.py:327] | duplicação existe |
 | G49 | só no doc | [reserva.py:183] | `ultima_observacao` sem filtro de fornecedor |
@@ -183,7 +188,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | # | Lacuna | Referência | Para? |
 |---|---|---|---|
 | L1 → **T-007** | **Fixo na tela de horário**: grade do fixo, `Escolha` sem parada, `confirmar` sem parada, texto de "Onde" (loja × endereço do tutor); remover `MENSAGEM_FIXO` e inverter o teste `test_fornecedor_fixo_ainda_nao_tem_grade` | G45 · §3.5 | teste existente contradiz o doc (item 5) |
-| L2 → **T-006** | **G45 (a)(b)(c)**: serviço único de "horários reserváveis do fixo" que aplique `janela_de_antecedencia()` e responda "cabem os dois pets?" | G45 | agenda → `revisor-de-agenda` |
+| ~~L2 → **T-006**~~ | ~~**G45 (a)(b)(c)**: serviço único de "horários reserváveis do fixo" que aplique `janela_de_antecedencia()` e responda "cabem os dois pets?"~~ ✅ **feito em 16/11/2026 (T-006)** — `agendamentos/services/horarios_fixo.py` (`horarios_reservaveis_fixo`); limite da atribuição no G66 | G45 | agenda → `revisor-de-agenda` |
 | L3 → **T-013** | **C5 checkout (sem pagar)**: `POST` que chama `criar_reserva`, *"esse horário acabou de ser ocupado"*, `[14h só o Thor]`, tela de reserva criada | §17 · CLAUDE.md | concorrência → `revisor-de-agenda` |
 | L4 → **T-017** | **C6 agenda do dia** *(revisto em 14/11, telas)*: primeira tela do painel, **só leitura**, atualiza a cada 60 s com aviso **"Sem conexão"**, rótulos "Confirmado" · "Não confirmado" · "Sem resposta" · "Pagamento pendente" · "Livre" · "↳ continua", selo **"1ª vez"** (cliente novo neste pet shop), layouts por van / por profissional | §17.11.5 · §4.23.1 caso 8 · N3 (G56) | — |
 | ~~L5~~ | ~~**Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482`~~ ✅ **feito em 15/11/2026** — cabeçalho do §17 e `ambiente-desenvolvimento.md:487` corrigidos | §17.4 | só doc |
