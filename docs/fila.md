@@ -202,6 +202,8 @@ liberado por variável explícita, **nunca em produção**.
 
 **Pronto quando.**
 - testes: o seed recusa rodar sem a variável e em produção; roda com ela (controle positivo).
+- G51 *(16/11)*: provocar um erro controlado no ambiente de demonstração e conferir no Sentry
+  que o evento não traz CEP, corpo da requisição nem variáveis locais.
 - tela: a URL de demonstração no ar, com o seed e `/health/` 200.
 
 **Para se.** `config/settings.py` e `render.yaml` (item 4).
@@ -277,6 +279,54 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
 **Para se.** Função nova na camada de serviço (§17.3).
+
+### T-052 · URLs públicas com `uuid` em vez da PK sequencial do `Fornecedor`
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O cartão da busca e as rotas `fornecedores/<pk>/…` passam a usar o `uuid` público
+do `Fornecedor` (`ModeloBase.uuid`, já existe), como a `Regiao` já faz; a chave de sessão do
+carrinho acompanha.
+
+**Referência.** `architecture.md` §4.2, §3.8.7 · revisão da e3.5, `docs/status.md` §12 (A1).
+
+**Pronto quando.**
+- testes: o HTML da busca do visitante não traz a PK do fornecedor; a rota com o `uuid` abre o
+  carrinho e com a PK dá 404; carrinho e escolha guardados na sessão continuam depois do login
+  (controle); fornecedor inativo segue 404.
+- tela: nenhuma visível — os links da busca, do carrinho e do horário mudam.
+
+**Para se.** —
+
+### T-053 · validar os parâmetros numéricos da busca
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Parâmetro numérico inválido na busca é ignorado, não 500: `servico=²` passa no
+`isdigit` e quebra o `int()` (`agendamentos/views.py:106`); um id com mais de 4.300 dígitos
+estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
+
+**Referência.** revisão da e3.5, `docs/status.md` §12 (A2, A3) · `views.py:226` já usa
+`isdecimal`.
+
+**Pronto quando.**
+- testes: `servico=²`, dígito de outro alfabeto e id de 5.000 dígitos → 200 sem o filtro;
+  `servico=<id válido>` continua filtrando (controle).
+- tela: nenhuma.
+
+**Para se.** —
 
 **— Região e taxi dog no carrinho —**
 
@@ -418,6 +468,8 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 **Pronto quando.**
 - testes: entra com celular e com e-mail; celular e e-mail duplicados recusados no form e no
   banco; a recuperação manda o e-mail; busca e carrinho sobrevivem ao login.
+- testes *(16/11)*: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
+  celular ou e-mail para o Sentry nem para a tela.
 - tela: `conta-tutor.html` e `-tablet-desktop`.
 
 **Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1).
@@ -1033,7 +1085,12 @@ textos sai do sexo do pet.
 
 **— Endurecimento —**
 
-### T-040 · Sentry sem CEP + HSTS de 1 ano
+### T-040 · HSTS de 1 ano (G36)
+
+> *16/11/2026:* **parte do Sentry (G51) feita na e3.5 em 16/11** — `max_request_body_size="never"`,
+> `include_local_variables=False` e `before_breadcrumb` sem o ViaCEP, com os testes em
+> `tests/test_settings.py` (seção "O CEP não chega ao Sentry"). Era bloqueante da revisão da
+> e3.5: o merge levava a busca sem cadastro para produção. A tarefa ficou só com o HSTS.
 
 | | |
 |---|---|
@@ -1043,13 +1100,13 @@ textos sai do sexo do pet.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** Fechar os três caminhos do CEP até o Sentry e subir o HSTS para 1 ano.
+**Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
 
-**Referência.** G51 · G36 · `architecture.md` §13.10.
+**Referência.** G36 · `architecture.md` §13.10, §16.6.
 
 **Pronto quando.**
-- testes: o breadcrumb do ViaCEP é descartado; `include_local_variables=False` e `cep` no
-  `denylist`; HSTS 31536000; conferido com um 500 provocado no ambiente de demonstração.
+- testes: `SECURE_HSTS_SECONDS = 31536000` com `DEBUG=False`; `includeSubDomains`/`preload`
+  avaliados e a decisão registrada no G36.
 - tela: nenhuma.
 
 **Para se.** `config/settings.py` (item 4).

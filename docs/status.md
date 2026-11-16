@@ -230,4 +230,51 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | 10 | **`WEB_CONCURRENCY` no painel do Render** | G52 | `architecture.md` §7 |
 | 11 | **Merge automático revisto** — o `ask` e o que deveria virar branch protection | G50 | `orquestracao` §10.5 |
 
-> Os G com código (G36, G51, G52) estão na fila: **T-040** e **T-041**.
+> Os G com código (G36, G52) estão na fila: **T-040** e **T-041**. O G51 (Sentry sem CEP) foi
+> feito na e3.5 em 16/11 (§12).
+
+## 12. Achados da revisão da e3.5 (16/11)
+
+> *16/11/2026.* Revisão local do diff de código `e3.5` × `revisao/e3.5-base`, no lugar do
+> `/code-review ultra`, com três revisores: `revisor-de-codigo`, `revisor-de-testes` e
+> `revisor-de-seguranca`. As linhas foram conferidas em `32bdc51`.
+>
+> **Um bloqueante, corrigido antes do PR:** o CEP do visitante ia ao Sentry pelo corpo do POST,
+> pelo breadcrumb da chamada ao ViaCEP e pelas variáveis locais (G51). A correção está em
+> `config/settings.py`, e os testes em `tests/test_settings.py`. Do G51 só a correção saiu da
+> T-040, que ficou com o HSTS (G36).
+>
+> **Os não bloqueantes ficam aqui para a Thábata triar** no próximo chat de arquitetura. Quando
+> o achado já tem tarefa, a coluna *Encaminhamento* diz qual.
+
+| # | Achado | Onde | Revisor | Encaminhamento |
+|---|---|---|---|---|
+| A1 | **A PK sequencial do `Fornecedor` aparece na URL e no formulário da busca pública**, contra o §4.2 e o §3.8.7. A `Regiao` já usa `uuid`. Não é IDOR, porque a posse é conferida, mas trocar a URL fica mais caro depois do deploy, já que a chave de sessão `carrinho:<pk>` também depende dela | [templates/busca/_resultados.html:22] · [config/urls.py:32-41] | código · segurança | **→ T-052** |
+| A2 | **`servico=²` dá 500.** O `isdigit` aceita "²" e o `int()` quebra. Só acontece para tutor logado com pet | [agendamentos/views.py:106] | código | **→ T-053** |
+| A3 | **Um id com mais de 4.300 dígitos dá 500**, porque estoura o limite do `int()`. Só acontece para usuário logado | [agendamentos/views.py:106] · [agendamentos/views.py:227] | código | **→ T-053** |
+| A4 | **"o Mel":** o texto escreve "o" fixo antes do nome do pet, embora o filtro `com_artigo` já exista | [templates/busca/_resultados.html:20] · `_servicos.html` · `_bloco.html` | código | **→ T-037** (G54) |
+| A5 | **O anônimo que abre `/` vai para `/entrar/`**, e nem o login nem o `base.html` têm link para `/busca/`. Pela decisão de 14/11 a busca não pede conta, mas o visitante só chega a ela digitando a URL, e o teste trava esse comportamento antigo | [tests/test_acesso.py:44] · `inicio` | testes | triar |
+| A6 | **`BuscaSemResultado` é gravada também em GET**: uma linha a cada resultado vazio, inclusive em recarga e em troca de filtro por HTMX. A contagem de demanda (§4.13) fica inflada, e a docstring da `busca` diz que a view "só LÊ" | [agendamentos/services/busca.py:171] · [agendamentos/views.py:79] | código · segurança | triar |
+| A7 | **O preview do carrinho usa a data de hoje, não a da parada.** Um pet que vira `IDOSO` antes do dia reservado ganha minutos no checkout, e a regra B pode recusar um horário que a grade ofereceu. Não há teste desse descompasso | [agendamentos/carrinho.py:212] | código · testes | triar (aparece com a C5, T-013) |
+| A8 | **Alguns GETs gravam na sessão:** `carrinho` com `?pet=`/`?endereco=` e `escolher_horario` com `?endereco=`. É inofensivo, porque só aceita ids do próprio tutor, mas contradiz a regra da `busca`, e o teste de 405 cobre só as rotas POST | [agendamentos/views.py:253-255] · [agendamentos/views.py:384] | código · testes | triar |
+| A9 | **A regra de cobertura está repetida:** `_sem_grade` refaz a mesma checagem de `busca._cobre_a_cidade`. Se uma mudar, a outra diverge | [agendamentos/views.py:321-330] | código | triar (junto da T-010, G47?) |
+| A10 | **A allowlist do `.claude/settings.json` roda sem confirmação** `migrate*`, `makemigrations*` e `seed_demo*`, contra qualquer banco que esteja no `.env`, apesar da regra "parar antes de migration". Além disso, `git checkout *` deixa passar `git checkout <ref> <arquivo>` sem `--`, que sobrescreve o arquivo | [.claude/settings.json:13-22] · [.claude/settings.json:27] | código · segurança | triar |
+| A11 | **A trava do `seed_demo` olha o `DEBUG`, não o banco.** Com `DJANGO_DEBUG=True` e um `DATABASE_URL` apontando para o Neon de produção, o comando cria lá o superusuário `admin@pethub.test` | [nucleo/management/commands/seed_demo.py:247] | segurança | triar |
+| A12 | **`criar_pet(sexo="X")` grava o valor inválido**, porque o serviço não chama `full_clean`. O Admin recusa, mas o filtro `artigo` levanta `ValueError` e a tela dá 500. Falta o teste da porta do serviço | [pets/services.py:82] | testes | triar |
+| A13 | **`Agendamento.observacao_atendimento` precisa entrar na lista de anonimização** (§16.4). É texto livre do tutor, como "portão azul, interfone 32" | [agendamentos/models/reserva.py:246] | segurança | triar (E7, T-042?) |
+| A14 | **Cada POST anônimo cria uma linha em `django_session`**, e a sessão do carrinho guarda a observação. Não há `clearsessions` agendado, e a duração da sessão ficou no padrão do Django, 2 semanas, sem decisão explícita (§16.6) | `settings.py` (sem `SESSION_COOKIE_AGE`) · worker | segurança | triar |
+| A15 | **Faltam testes de borda na grade e na janela:** <br>• nenhuma parada de outra cidade do mesmo fornecedor, nem com `ativa=False` (o `regiao=` do helper `_parada` nunca é usado); <br>• o teto da antecedência é testado com 8h e 10h, e não exatamente às 9h, onde o `<=` é inclusivo; <br>• o ramo `duracao_vaga_minutos is None` de `_sem_grade` não tem teste, nem do `logger.error` nem da mensagem | [tests/test_tela_horario.py:97] · [tests/test_tela_horario.py:312-318] · [agendamentos/views.py:345] | testes | triar |
+| A16 | **O ViaCEP tem dois ramos sem teste:** o 400 que vira `None` e a variante antiga `{"erro": "true"}`, em string | [regioes/viacep.py:66] · [regioes/viacep.py:82] | testes | triar |
+| A17 | **Falta um teste HTTP da corrida:** duas sessões na mesma parada de 1 vaga, e a segunda recebendo "esse horário acabou de ser ocupado". Hoje só existe a versão por `_ocupar` | — (nasce com a C5) | testes | **→ T-013** (C5) |
+| A18 | **Não há rate limit** no `/entrar/`, agora público, nem no `/busca/regiao/`, que faz uma chamada externa a cada POST anônimo | — | código · segurança | **→ T-041** (G52), já na fila |
+| A19 | **Algumas telas vão como placeholder para produção:** a agenda do painel, o `confirmar` e o fixo, que ainda cai em `MENSAGEM_FIXO` | [agendamentos/views.py:53] · [agendamentos/views.py:330] | código | já na fila: **T-007 · T-013 · T-017** (§9 deste arquivo) |
+
+> O HSTS em 3600 s também foi apontado. É o G36, que continua na **T-040**.
+
+**Da revisão da correção do G51** (`revisor-de-seguranca`, 16/11). Não há bloqueante. Dois riscos
+ficam registrados:
+
+| # | Achado | Onde | Encaminhamento |
+|---|---|---|---|
+| A20 | **O span do `http.client` leva o CEP** (`GET https://viacep.com.br/ws/<CEP>/json/`), e o `before_breadcrumb` não alcança spans. Hoje não sai, porque não há `traces_sample_rate`. No dia em que alguém ligar o tracing, por exemplo para medir o G29, o CEP vai junto e nenhum teste quebra. Isso pede um `before_send_transaction` que tire o path, ou um teste que trave o `traces_sample_rate` sem esse filtro | [config/settings.py:81-88] | triar (antes de ligar tracing) |
+| A21 | **O texto da exceção (`exception.value`) não passa por filtro.** Um `IntegrityError` de unicidade que escape como 500 pode levar o `DETAIL: Key (...)=(...)` do Postgres, com celular ou e-mail. Hoje a proteção depende da disciplina do código (`from None`, mensagem fixa), não da configuração. O texto do psycopg 3 não foi conferido | [config/settings.py:81-88] | triar (junto da T-014, celular e e-mail únicos) |
