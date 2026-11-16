@@ -197,7 +197,7 @@ o `python3` do JSON já era usado pelo hook. Testes em `tests/test_lembrete_etap
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** A marca vira configuração — `BRAND` + context processor, `@theme` com os tokens

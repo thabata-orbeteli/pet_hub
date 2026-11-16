@@ -3,13 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Pet Hub{% endblock %}</title>
+    <title>{% block title %}{{ BRAND.name }}{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Inter:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="{% static 'css/output.css' %}">
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="min-h-screen bg-slate-50 font-body text-slate-900" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <header class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-md items-center justify-between px-4 py-3">
-            <a href="{% url 'inicio' %}" class="text-lg font-bold text-teal-700">Pet Hub</a>
+            <a href="{% url 'inicio' %}" class="flex items-center">
+                {% if BRAND.logo %}<img src="{% static BRAND.logo %}" alt="{{ BRAND.name }}" class="h-7 w-auto">{% else %}<span class="font-display text-xl font-bold lowercase text-brand-primary" data-logo>{{ BRAND.name }}</span>{% endif %}
+            </a>
             {% if user.is_authenticated %}
             <form method="post" action="{% url 'sair' %}">
                 {% csrf_token %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ fornecedor.nome }} · Pet Hub{% endblock %}
+{% block title %}{{ fornecedor.nome }} · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
 <h1 class="text-xl font-semibold">{{ fornecedor.nome }}</h1>
@@ -25,7 +25,7 @@
     </div>
 </section>
 {% elif not carrinho.blocos %}
-<p class="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Você ainda não tem pet cadastrado. Fale com a equipe do Pet Hub.</p>
+<p class="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">Você ainda não tem pet cadastrado. Fale com a equipe {{ BRAND.de }}.</p>
 {% endif %}
 
 {% include "carrinho/_rodape.html" %}
