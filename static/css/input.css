@@ -1,3 +1,45 @@
 @import "tailwindcss";
 @source "../../templates";
 @source "../../nucleo";
+
+/* Tokens da marca — `docs/marca-identidade.md` §3. Trocar a marca = editar
+   estes valores + `settings.BRAND` + o arquivo do logo (§2).
+   `static`: emite todas as variáveis, mesmo as que nenhum template usa ainda —
+   o Tailwind v4 descarta as não usadas, e o token tem que existir antes da tela. */
+@theme static {
+  /* Marca */
+  --color-brand-primary: #0E5A5C;
+  --color-brand-primary-hover: #0A4547;
+  --color-brand-primary-fg: #FFFFFF;
+  --color-brand-accent: #F2A93B;     /* só destaques pontuais */
+  --color-brand-accent-fg: #3A2600;  /* texto sobre o accent */
+
+  /* Superfícies e texto */
+  --color-surface: #F7F6F2;
+  --color-surface-raised: #FFFFFF;
+  --color-border: #E4E2DC;
+  --color-text-main: #17201F;
+  --color-text-muted: #4C5654;
+
+  /* Status: uma escala só, tutor e balcão — todos ≥ 7:1 (AAA) · §3.1 */
+  --color-success: #165D3A;  --color-success-bg: #E9F4EE;
+  --color-warning: #774700;  --color-warning-bg: #FDF1DD;
+  --color-danger:  #992019;  --color-danger-bg:  #FCEBEA;
+
+  /* Tipografia — §3.2 */
+  --font-display: "Manrope", sans-serif;
+  --font-body: "Inter", sans-serif;
+
+  /* Escala do tutor: 12 · 14 · 16 · 18 · 22 · 28 (§3.3). 22 e 28 não existem no
+     Tailwind — os mocks usavam valor arbitrário. */
+  --text-titulo: 1.375rem;              /* 22px — título de seção e de cartão */
+  --text-titulo--line-height: 1.75rem;
+  --text-titulo-pagina: 1.75rem;        /* 28px — h1 da tela */
+  --text-titulo-pagina--line-height: 2.25rem;
+}
+
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-display);
+  }
+}

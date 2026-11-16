@@ -149,10 +149,22 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'nucleo.context_processors.marca',
             ],
         },
     },
 ]
+
+# Marca — configuração, nunca texto fixo (`docs/marca-identidade.md` §2). Nome e
+# slogan provisórios (§1, §5.1). `genero` decide a concordância ("da Auzza"):
+# ver `nucleo/marca.py`. `logo` vazio = logo em texto até a arte final (§8).
+BRAND = {
+    'name': 'Auzza',
+    'genero': 'feminino',
+    'tagline': 'Fácil de agendar. Fácil de confiar.',
+    'support_whatsapp': '',
+    'logo': '',
+}
 
 WSGI_APPLICATION = 'config.wsgi.application'
 

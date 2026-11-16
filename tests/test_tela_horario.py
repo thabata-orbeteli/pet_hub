@@ -361,7 +361,7 @@ def test_tutor_sem_endereco_nao_ve_horario(horario, abertas):
 
     html = _pagina(horario)
 
-    assert "ainda não tem endereço cadastrado" in html
+    assert "ainda não tem endereço cadastrado. Fale com a equipe da Auzza." in html
     assert "data-parada" not in html
 
 
@@ -423,7 +423,7 @@ def test_fornecedor_fixo_ainda_nao_tem_grade(horario):
 
     html = _pagina(horario)
 
-    assert "ainda não recebe agendamento pelo Pet Hub" in html
+    assert "ainda não recebe agendamento pela Auzza" in html
     assert "data-parada" not in html
 
 

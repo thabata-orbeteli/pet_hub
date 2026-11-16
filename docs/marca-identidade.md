@@ -5,7 +5,9 @@
 > **microcopy de tela** (os textos de WhatsApp continuam em `docs/notificacoes.md` — tela e
 > mensagem precisam dizer a mesma coisa).
 >
-> **Última atualização:** 15/11/2026 — escala de status escurecida para AAA (§3.1) · textos
+> **Última atualização:** 16/11/2026 — T-002: `BRAND` com `genero` e `logo`, concordância por
+> `{{ BRAND.de }}` (§2), tokens de 22 e 28 px (§3.1), nota do Google Fonts (§3.2). Antes:
+> 15/11/2026 — escala de status escurecida para AAA (§3.1) · textos
 > completos de busca, carrinho, horário e agenda do dia (§6.6–§6.8, §7.2) recuperados da cópia
 > do chat de marca e alinhados às decisões de 14/11. Antes: 14/11/2026 — motivo do atraso
 > decidido com o arquiteto (§6.4, §7).
@@ -45,14 +47,22 @@ fechar · pedido no INPI assim que o nome fechar (G16 de `architecture.md`).
 # settings.py + context processor
 BRAND = {
     "name": "Auzza",
+    "genero": "feminino",                                # decide "da/pela/na" (§1)
     "tagline": "Fácil de agendar. Fácil de confiar.",   # provisório (§5.1)
     "support_whatsapp": "",
+    "logo": "",                                          # vazio = logo em texto (§3.5)
 }
 ```
 
 - Nenhum template escreve o nome à mão — sempre `{{ BRAND.name }}`.
+- **Concordância vem do `genero`, nunca do template** *(T-002, 16/11/2026)*: o texto escreve a
+  preposição e a marca chega contraída — `{{ BRAND.de }}` → *"da Auzza"*, `{{ BRAND.por }}` →
+  *"pela Auzza"*, `{{ BRAND.em }}` → *"na Auzza"*. Em Python, `nucleo.marca.marca()` devolve o
+  mesmo dicionário. *"Fale com a equipe {{ BRAND.de }}"*, nunca *"do {{ BRAND.name }}"*.
 - Nenhum hex nem classe de cor crua (`teal-700`) nos templates — sempre o token.
-- Logo é **um arquivo só** em `static/`.
+- Logo é **um arquivo só** em `static/`. Enquanto a arte final não existe (§8), `logo` fica
+  vazio e o cabeçalho escreve o nome em Manrope 700, minúsculas, `brand-primary`; com o arquivo
+  (ex.: `"img/logo.svg"`), o `base.html` troca para `<img>` sem mexer em template.
 - Valores de regra na microcopy (minutos, percentuais, horas) vêm de `nucleo/parametros.py`,
   nunca escritos no texto (§4.12 de `architecture.md`).
 
@@ -96,8 +106,16 @@ usuários reais depois do MVP.
   /* Tipografia */
   --font-display: "Manrope", sans-serif;
   --font-body: "Inter", sans-serif;
+
+  /* Tamanhos do tutor que o Tailwind não tem (§3.3) — T-002, 16/11/2026 */
+  --text-titulo: 1.375rem;          /* 22px → classe text-titulo */
+  --text-titulo-pagina: 1.75rem;    /* 28px → classe text-titulo-pagina */
 }
 ```
+
+> *16/11/2026 (T-002):* os mocks usavam `text-[22px]` e `text-[28px]`; no código são
+> `text-titulo` (título de seção e de cartão) e `text-titulo-pagina` (`h1` da tela). Os tokens
+> vivem em `static/css/input.css`.
 
 > ✅ **Escala de status escurecida — *decidido em 14/11 · registrado em 15/11/2026*.** Uma escala
 > só para os dois registros (tutor e balcão — regra 4 do §4), todos **≥ 7:1 (AAA)** sobre o fundo
@@ -114,6 +132,11 @@ usuários reais depois do MVP.
 `https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Inter:wght@400;500;600&display=swap`
 
 Manrope nos títulos e no logo; Inter no texto e na interface.
+
+> ⚠️ *16/11/2026 (T-002):* carregar do Google Fonts entrega o IP do visitante ao Google. Para o
+> teste do MVP é aceito; **antes do lançamento oficial**, avaliar hospedar os `.woff2` em
+> `static/fonts/` (sem terceiro, sem dependência nova) — anotar no aviso de privacidade (G60)
+> se continuar no Google.
 
 ### 3.3 Escala de tipografia
 
@@ -507,5 +530,5 @@ Regra em `architecture.md` §17.11.12.
 - ⬜ Fechar nome e slogan definitivos — **antes do lançamento**
 - ⬜ Arte final do logo (SVG) — antes do lançamento
 - ⬜ Teste de percepção com tutores — depois do MVP, com equipe de marketing
-- ⬜ Tokens de texto do tutor (22 e 28 px) no `@theme` — hoje os mocks usam valor arbitrário
-  (`docs/status.md` L7)
+- ✅ ~~Tokens de texto do tutor (22 e 28 px) no `@theme`~~ — feito em 16/11/2026 (T-002):
+  `text-titulo` e `text-titulo-pagina` (§3.1)

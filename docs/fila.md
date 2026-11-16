@@ -182,7 +182,7 @@ com os revisores do projeto"**.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** A marca vira configuração — `BRAND` + context processor, `@theme` com os tokens

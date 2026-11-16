@@ -107,6 +107,10 @@ G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum códig
 
 ## 7. Marca no frontend
 
+> ✅ *16/11/2026 — T-002:* `BRAND`, context processor, `@theme`, fonte e logo existem; nenhum
+> "Pet Hub" de tela sobra (`tests/test_marca.py` vigia templates e strings de Python). As
+> cores cruas e o toque seguem abertos — **T-003**. Os números abaixo são o retrato de 15/11.
+
 > Escopo: 13 templates em `templates/` e 1 CSS fonte (`static/css/input.css`, 3 linhas).
 > `output.css` e `.venv` fora.
 
@@ -188,7 +192,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | L4 → **T-017** | **C6 agenda do dia** *(revisto em 14/11, telas)*: primeira tela do painel, **só leitura**, atualiza a cada 60 s com aviso **"Sem conexão"**, rótulos "Confirmado" · "Não confirmado" · "Sem resposta" · "Pagamento pendente" · "Livre" · "↳ continua", selo **"1ª vez"** (cliente novo neste pet shop), layouts por van / por profissional | §17.11.5 · §4.23.1 caso 8 · N3 (G56) | — |
 | ~~L5~~ | ~~**Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482`~~ ✅ **feito em 15/11/2026** — cabeçalho do §17 e `ambiente-desenvolvimento.md:487` corrigidos | §17.4 | só doc |
 | L6 → **T-004** | **`testar-telas.md`**: roteiro tela a tela de C2…C6, fixo e móvel | `claude/testar-telas.md` | só doc |
-| L7 → **T-002** | **Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens (incluindo os tamanhos de 22 e 28 px dos mocks, *14/11*), fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina) | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
+| ~~L7 → **T-002**~~ | ~~**Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens (incluindo os tamanhos de 22 e 28 px dos mocks, *14/11*), fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina)~~ ✅ **feito em 16/11/2026 (T-002)** — `nucleo/marca.py` + context processor, `{{ BRAND.de }}`/`{{ BRAND.por }}` pela concordância, logo em texto até a arte final | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
 | L8 → **T-003** | **Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py` | `marca-identidade.md` §3 | — |
 | L9 → **T-003** | **Alvo de toque 48px (tutor) / 56px (balcão)** nos ~14–25 controles | `ambiente-desenvolvimento.md` (frontend) | — |
 | L10 → **T-004 · T-026** | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `architecture.md` §3.5.4 | só se virar obrigatório (aí é constraint) |

@@ -29,6 +29,7 @@ from catalogo.services import servicos_aplicaveis
 from contas.acesso import exige_cliente
 from contas.models import Endereco, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor
+from nucleo.marca import marca
 from nucleo.parametros import parametro
 from pets.models import Pet
 from regioes import viacep
@@ -44,13 +45,14 @@ from regioes.services import (
 
 logger = logging.getLogger(__name__)
 
-MENSAGEM_SEM_ENDERECO = "Você ainda não tem endereço cadastrado. Fale com a equipe do Pet Hub."
+# `{de}` e `{por}` levam a marca com a concordância (`nucleo/marca.py`): formatar no uso.
+MENSAGEM_SEM_ENDERECO = "Você ainda não tem endereço cadastrado. Fale com a equipe {de}."
 MENSAGEM_SEM_REGIAO = "Ainda não atendemos esse endereço."
 MENSAGEM_CEP_INVALIDO = "Digite um CEP com 8 números."
 MENSAGEM_CEP_NAO_ENCONTRADO = "Não encontramos esse CEP. Confira os números."
 MENSAGEM_FORA_DA_AREA = "Ainda não atendemos aqui."
 MENSAGEM_CIDADE_INDISPONIVEL = "Essa cidade não está disponível. Escolha uma da lista."
-MENSAGEM_FIXO = "Este pet shop ainda não recebe agendamento pelo Pet Hub."
+MENSAGEM_FIXO = "Este pet shop ainda não recebe agendamento {por}."
 MENSAGEM_HORARIO_PERDIDO = "Esse horário não está mais disponível — escolha outro."
 MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
 
@@ -327,9 +329,9 @@ def _sem_grade(fornecedor, endereco, carrinho_atual):
     checkout). Em todos os casos a tela não mostra horário: a plataforma não sabe,
     então não promete (§3.8.2)."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
-        return MENSAGEM_FIXO, None  # fixo, distância e taxi dog são onda 2
+        return MENSAGEM_FIXO.format(**marca()), None  # fixo, distância e taxi dog são onda 2
     if endereco is None:
-        return MENSAGEM_SEM_ENDERECO, None
+        return MENSAGEM_SEM_ENDERECO.format(**marca()), None
     if endereco.regiao is None:
         return MENSAGEM_SEM_REGIAO, None
     cidade = endereco.regiao.pai if endereco.regiao.tipo == Regiao.Tipo.BAIRRO else endereco.regiao
