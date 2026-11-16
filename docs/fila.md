@@ -5,7 +5,8 @@
 > arquitetura de 15/11 sobre o `docs/status.md` §10. **T-045** (fechar a E3.5) entrou depois, no
 > mesmo dia, logo após a T-017 — **descartada em 16/11**. Em 16/11 entraram **T-044 e T-046**
 > (infra, logo depois da T-001), **T-047 a T-051** (fechamento de etapa) e **T-052 e T-053**
-> (revisão da e3.5, `docs/status.md` §12).
+> (revisão da e3.5, `docs/status.md` §12). Em 16/11, da triagem da revisão da e3.5
+> (`docs/status.md` §12), entraram **T-054 a T-057**, e **T-058** do G67.
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -34,8 +35,12 @@ tarefa sai da main atualizada, numa branch tarefa/T-0xx-titulo-curto, e volta po
 deploy.
 
 **Ordem de execução** *(16/11/2026)*: a ordem física da fila, com uma exceção na Base —
-**T-001 (feito) → T-046 → T-044 → T-002…** As tarefas *"fechar …"* (T-047 a T-051) ficam no
-ponto em que a etapa delas termina.
+**T-001 → T-046 → T-044 → T-054 → T-002…** (as feitas são puladas). As tarefas *"fechar …"*
+(T-047 a T-051) ficam no ponto em que a etapa delas termina. Da triagem de 16/11: **T-055 e
+T-058** ficam logo depois da T-006 e antes da T-007, nessa ordem; **T-056** fica logo depois da
+T-053; **T-057** fica logo depois da T-012; **T-037** [D5] sai de *"Telas finais"* e vai para
+logo antes da T-047. Cada uma já está nessa posição física na fila — é ela que o hook de
+abertura lê.
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -190,6 +195,29 @@ a lista de parada do §10.4. Fila sem `a fazer` avisa e lista as `parado`. `.cla
 apagado — a etapa e o modelo vêm da tarefa. `settings.json` não mudou (o registro já existia);
 o `python3` do JSON já era usado pelo hook. Testes em `tests/test_lembrete_etapa.py`.
 
+### T-054 · allowlist do Claude Code: migration e seed pedem confirmação; `git checkout` restrito
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Em `.claude/settings.json`, `migrate*`, `makemigrations*` e `seed_demo*` saem do
+`allow` e vão para `ask` [D4]; `git checkout *` vira só as formas que não sobrescrevem arquivo
+(troca de branch e `-b`), e o resto pede confirmação.
+
+**Referência.** `docs/status.md` §12 A10.
+
+**Pronto quando.**
+- testes: os três comandos pedem confirmação; `git checkout <ref> <arquivo>` pede confirmação;
+  trocar de branch continua sem pedir (controle).
+- tela: não tem — infra.
+
+**Para se.** Mexe em `.claude/settings.json` (item 4) — mostra o diff antes.
+
 ### T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub"
 
 | | |
@@ -285,6 +313,7 @@ liberado por variável explícita, **nunca em produção**.
 - testes: o seed recusa rodar sem a variável e em produção; roda com ela (controle positivo).
 - G51 *(16/11)*: provocar um erro controlado no ambiente de demonstração e conferir no Sentry
   que o evento não traz CEP, corpo da requisição nem variáveis locais.
+- testes *(16/11)*: `DEBUG=True` sozinho não libera o seed; só a variável explícita (A11).
 - tela: a URL de demonstração no ar, com o seed e `/health/` 200.
 
 **Para se.** `config/settings.py` e `render.yaml` (item 4).
@@ -315,6 +344,56 @@ liberado por variável explícita, **nunca em produção**.
 
 **Para se.** —
 
+### T-055 · testes de borda da grade, da janela e do ViaCEP
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Só testes, sobre o comportamento atual.
+
+**Referência.** `docs/status.md` §12 A15, A16.
+
+**Pronto quando.**
+- testes: parada de outra cidade do mesmo fornecedor e parada com `ativa=False` (usando o
+  `regiao=` do helper `_parada`); teto da antecedência exatamente às 9h (o `<=` é inclusivo);
+  ramo `duracao_vaga_minutos is None` de `_sem_grade`, com o `logger.error` e a mensagem;
+  ViaCEP com 400 → `None` e com a variante antiga `{"erro": "true"}` em string.
+- tela: nenhuma.
+
+**Para se.** Um teste de borda revelar bug — registra e para, sem corrigir.
+
+### T-058 · fixo: a grade oferece os pets em sequência (G67) [D6]
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opus` · `xhigh` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** `horarios_reservaveis_fixo` passa a oferecer também o arranjo em sequência — dois
+ou mais pets com o mesmo profissional, um logo depois do outro, dentro da contiguidade de
+`multiplos-pets.md` §3.3 —, atribuídos como `criar_reserva` atribui, para que tudo o que a grade
+oferece o checkout aceite.
+
+**Referência.** G67 · `multiplos-pets.md` §3.1, §3.3 · `marca-identidade.md` §6.8 ·
+`architecture.md` §17.11.3.
+
+**Pronto quando.**
+- testes: Pet Shop com um profissional só, Thor (60 min) e Mel (90 min) → a grade oferece "em
+  sequência a partir das 14h", e `criar_reserva` aceita o mesmo arranjo (mesmo cenário nas duas
+  funções); o paralelo continua igual (controle); a antecedência vale para o início do primeiro
+  pet; sequência que passa do fim do expediente não aparece.
+- tela: nenhuma própria — a tela é a T-007.
+
+**Para se.** Precisar mudar a atribuição de `criar_reserva` sob lock (é o G66) — registra e para.
+
 ### T-007 · fixo na tela de horário
 
 | | |
@@ -337,7 +416,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
   igual (controle).
 - tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
 
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) · o **G67** (sequencial no fixo: a grade oferece ou não?) ainda sem decisão da Thábata *(16/11/2026, da T-006)*.
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) · roda depois da T-058 (G67 decidido em 16/11).
 
 ### T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo
 
@@ -409,6 +488,27 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 
 **Para se.** —
 
+### T-056 · visitante anônimo chega à busca
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** `/` do anônimo vai para `/busca/` [D1]; link "Buscar" no `base.html` e no login.
+
+**Referência.** `docs/status.md` §12 A5 · decisão de 14/11 (busca sem conta).
+
+**Pronto quando.**
+- testes: `tests/test_acesso.py:44` invertido — **inversão autorizada pela decisão de 14/11**; o
+  logado continua indo para onde vai hoje (controle).
+- tela: busca e login nos três tamanhos.
+
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
 **— Região e taxi dog no carrinho —**
 
 ### T-009 · curar `Regiao` `BAIRRO` das três cidades
@@ -443,7 +543,8 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Merge** | `manual` |
 
 **Objetivo.** Um lugar só em `regioes`, com a forma Python e a forma `Q`, usado por
-`busca._cobre_a_cidade` e `reserva._endereco_cai_na`.
+`busca._cobre_a_cidade` e `reserva._endereco_cai_na`. `views._sem_grade` é o terceiro chamador
+da regra única (A9, *16/11*).
 
 **Referência.** G47 · `docs/status.md` L12 · `architecture.md` §3.8.3.
 
@@ -502,6 +603,30 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 
 **Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
+### T-057 · busca sem resultado conta demanda, não requisição
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `medium` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** `BuscaSemResultado` registra uma linha por visitante + região + dia [D2], sem
+contar recarga nem troca de filtro por HTMX; a docstring da `busca` passa a dizer a regra *"GET
+não grava no banco, exceto o registro de demanda; pode guardar a seleção (pet, endereço) na
+sessão"* (A8).
+
+**Referência.** `docs/status.md` §12 A6, A8 · `architecture.md` §4.13.
+
+**Pronto quando.**
+- testes: recarregar e trocar filtro não criam linha nova; outra região ou outro dia criam
+  (controle); GET de `carrinho` e `escolher_horario` não cria linha no banco.
+- tela: nenhuma.
+
+**Para se.** Migration que altere coluna existente (item 1); coluna nova passa.
+
 **— Fluxo do tutor —**
 
 ### T-013 · C5 checkout: cria a reserva, Pix direto ao pet shop
@@ -526,6 +651,10 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 - testes: o `POST` cria a reserva em `AGUARDANDO_PAGAMENTO`; corrida perdida devolve a grade
   recarregada com a mensagem, nunca 500; dois pets são tudo ou nada, com a oferta `[14h só o
   Thor]`; cartão e carteiras não submetem; a chave Pix é só da `Empresa` daquele fornecedor.
+- testes *(16/11)*: o preview compõe na data da parada — pet que vira IDOSO entre hoje e o dia
+  não muda o tempo entre a grade e o checkout (A7).
+- testes *(16/11)*: corrida em HTTP — duas sessões na mesma parada de 1 vaga, a segunda recebe
+  *"Esse horário acabou de ser ocupado"* (A17).
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
 **Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -551,9 +680,11 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   banco; a recuperação manda o e-mail; busca e carrinho sobrevivem ao login.
 - testes *(16/11)*: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
   celular ou e-mail para o Sentry nem para a tela.
+- testes *(16/11)*: `SESSION_COOKIE_AGE` explícito em 14 dias [D3] (A14).
 - tela: `conta-tutor.html` e `-tablet-desktop`.
 
-**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) ·
+`config/settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-015 · tela de cadastro do pet
 
@@ -574,6 +705,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 - testes: bravo e necessidades sem resposta → *"Faltam {n} respostas."*; mês/ano grava o dia
   1; porte nas bordas (9,99 kg `PEQUENO`, 10,00 kg `MEDIO`); pelagem sugerida pela raça, SRD sem
   sugestão, gato só Curto e Longo; sexo opcional.
+- testes *(16/11)*: `criar_pet` com sexo fora das opções é recusado na porta do serviço (A12).
 - tela: `cadastro-pet.html` e `-tablet-desktop`.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -650,6 +782,33 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 - tela: não tem — processo.
 
 **Para se.** O ultrareview tiver achado bloqueante.
+
+### T-037 · serviço bloqueado em cinza com o motivo + `Pet.sexo` nos textos
+
+> *16/11/2026 [D5]:* saiu de *"Telas finais"* e veio para logo antes da T-047 — o "o Mel" (A4) é
+> texto de tela da E3.5.
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O carrinho mostra o bloqueado ou indisponível em cinza, com o motivo; o artigo dos
+textos sai do sexo do pet.
+
+**Referência.** G53 · G54 · `docs/status.md` L18, L19 · `catalogo-servicos.md` §5.7, §6.2 ·
+`marca-identidade.md` §5.2.1 · `docs/status.md` §12 A4.
+
+**Pronto quando.**
+- testes: `servicos_oferecidos` não muda; a leitura nova devolve o bloqueado com o motivo; sem
+  sexo, sem artigo; *"Subtotal · Mel"*.
+- testes *(16/11)*: sexo fora das opções → sem artigo, nunca 500 (A12).
+- tela: `carrinho.html` (cinza com motivo) e os textos da busca.
+
+**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-047 · fechar a E3.5
 
@@ -759,7 +918,7 @@ do form, e a recusa sai no campo.
 | **Merge** | `manual` |
 
 **Objetivo.** O Background Worker sobe, grava o sinal de vida, o `/health/` passa a checá-lo, e o
-gerador do horizonte (T-018) roda agendado.
+gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente (A14, *16/11*).
 
 **Referência.** G35 · `architecture.md` §13.2, §13.5, §10.4.
 
@@ -1163,29 +1322,6 @@ processo.
 
 **Para se.** Houver achado bloqueante.
 
-### T-037 · serviço bloqueado em cinza com o motivo + `Pet.sexo` nos textos
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** O carrinho mostra o bloqueado ou indisponível em cinza, com o motivo; o artigo dos
-textos sai do sexo do pet.
-
-**Referência.** G53 · G54 · `docs/status.md` L18, L19 · `catalogo-servicos.md` §5.7, §6.2 ·
-`marca-identidade.md` §5.2.1.
-
-**Pronto quando.**
-- testes: `servicos_oferecidos` não muda; a leitura nova devolve o bloqueado com o motivo; sem
-  sexo, sem artigo; *"Subtotal · Mel"*.
-- tela: `carrinho.html` (cinza com motivo) e os textos da busca.
-
-**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
-
 **— Busca completa —**
 
 ### T-038 · geocodificar o endereço do fornecedor
@@ -1277,6 +1413,8 @@ processo.
 **Pronto quando.**
 - testes: `SECURE_HSTS_SECONDS = 31536000` com `DEBUG=False`; `includeSubDomains`/`preload`
   avaliados e a decisão registrada no G36.
+- testes *(16/11)*: teste que falha se `traces_sample_rate` for ligado sem um
+  `before_send_transaction` que tire o path do ViaCEP (A20).
 - tela: nenhuma.
 
 **Para se.** `config/settings.py` (item 4).
@@ -1294,7 +1432,7 @@ processo.
 **Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
 na consulta ao ViaCEP.
 
-**Referência.** G52 · `architecture.md` §16.6, §3.8.7.
+**Referência.** G52 · `architecture.md` §16.6, §3.8.7 · `docs/status.md` §12 A18.
 
 **Pronto quando.**
 - testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
@@ -1321,6 +1459,8 @@ na consulta ao ViaCEP.
 **Pronto quando.**
 - testes: excluir anonimiza e mantém reservas e eventos; teste parametrizado por modelo com dono
   (a empresa A não lê a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
+- testes *(16/11)*: `Agendamento.observacao_atendimento` anonimizado, e o campo na lista do
+  `architecture.md` §16.4 (A13).
 - tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`).
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
