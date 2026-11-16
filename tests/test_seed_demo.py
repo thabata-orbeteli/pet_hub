@@ -37,6 +37,10 @@ from pets.services import pet_e_idoso
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE
 
+# T-046: cada teste roda o comando inteiro (3–7 s); o arquivo é ~3/4 da suíte.
+# Fora do pre-commit, dentro do CI.
+pytestmark = pytest.mark.lento
+
 # Tudo que o comando cria, e nada mais: a contagem de cada um antes e depois
 # de rodar de novo é a prova da idempotência.
 MODELOS_SEMEADOS = [

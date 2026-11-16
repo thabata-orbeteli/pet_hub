@@ -21,7 +21,7 @@
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
-| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de `docs/` pula o pytest *(16/11/2026)* |
+| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de `docs/` pula o pytest *(16/11/2026)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos *(16/11/2026, T-046)* |
 | Subagentes | 8 em `.claude/agents/`, versionados |
 | `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução *(27/10/2026)* — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
@@ -454,6 +454,41 @@ teste nenhum, e o CI segue rodando ruff + pytest em todo PR. ⚠️ **Se um test
 passar a ler arquivo de `docs/`, esta regra cai** — o hook teria que rodar o
 pytest também nesse caso.
 
+**O hook roda o pytest sem os testes `lento`; o CI roda todos** *(16/11/2026,
+T-046)*. A suíte inteira levava ~5 min no hook. Medido em 16/11, com 959 testes:
+
+| | Tempo |
+|---|---|
+| Suíte inteira (CI) | ~5 min 20 s |
+| Hook (`pytest -m "not lento"`) | **~70–87 s** (886 testes; varia entre execuções) |
+
+O marcador está registrado no `pyproject.toml`, e hoje `lento` é:
+
+- **o `tests/test_seed_demo.py` inteiro** (`pytestmark`). Cada teste roda o comando
+  inteiro, e o arquivo é ~3/4 da suíte;
+- **todo `django_db(transaction=True)`**, que leva ~1,2 s cada (flush do banco e
+  `serialized_rollback`). São os testes de concorrência e lock. **Quem marca é o
+  `tests/conftest.py`** (`pytest_collection_modifyitems`), e não o decorator: transacional
+  novo já nasce lento.
+
+O hook imprime que pulou os lentos, e o pulo não é silencioso. Os testes estão em
+`tests/test_marcador_lento.py`. Eles conferem que o CI e o `addopts` não filtram nenhum teste
+(`-m`, `-k`, `--ignore`, `--deselect`, `PYTEST_ADDOPTS`), que todo transacional e todo teste
+do seed estão marcados, e que um teste comum não está, como controle positivo. Um deles coleta
+a suíte de verdade, num subprocesso, com o mesmo `-m` do hook. É ele que pega a marca chegando
+depois da deseleção (o `tryfirst` do conftest). O argumento do hook é
+conferido em `tests/test_pre_commit.py`.
+
+⚠️ **O CI é a única porta dos testes `lento`.** Uma regressão de concorrência ou do seed passa
+pelo commit e só aparece no PR. Isso é aceitável porque merge na `main` exige CI verde
+(`autoDeployTrigger: checksPass`). **Nunca pôr `-m` no CI nem no `addopts`**, porque aí o
+teste deixa de rodar em lugar nenhum.
+
+**A próxima alavanca é o `pytest-xdist`** (`-n auto`, testes em paralelo), **a usar quando o
+hook passar de 2 min**. Ele é dependência nova e **exige aprovação** (lista de parada,
+`orquestracao-e-modelos.md` §10.4 item 3). O que sobra hoje no hook é o custo das fixtures,
+~0,07 s por teste. Só marcar mais tiraria do hook testes de domínio, e não é esse o caminho.
+
 > ⚠️ **Este hook é o que sustenta o modo de permissão (`auto`).** A decisão de reduzir aprovação
 > (`orquestracao-e-modelos.md` §4.3) se apoia nele e no CI: checagem automática não cansa,
 > e quem aprovou trinta prompts aprova o trigésimo primeiro sem ler. **Se este hook deixar
@@ -475,8 +510,10 @@ pytest também nesse caso.
   bloqueio pontual sem precisar tocar em configuração.
   ⚠️ **Mas está no `deny` do Claude Code desde 27/10/2026** — continua sendo **sua** saída
   de emergência, não algo que o agente encontra sozinho quando um teste incomoda.
-- **Quando a suíte passar de ~10s**, o hook deixa de ser barato e a regra
-  vira "hook roda subconjunto rápido, CI roda tudo". Não é agora.
+- ~~**Quando a suíte passar de ~10s**, o hook deixa de ser barato e a regra
+  vira "hook roda subconjunto rápido, CI roda tudo". Não é agora.~~ **Feito em
+  16/11/2026 (T-046)**: os testes `lento` saíram do hook, ver acima. Se o hook passar de
+  2 min, a próxima alavanca é o `pytest-xdist`, com aprovação de dependência nova.
 
 ---
 

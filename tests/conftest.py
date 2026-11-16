@@ -13,6 +13,21 @@ from regioes.models import Regiao
 from tests.apoio_agenda import AGORA, endereco_em
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """T-046: todo `django_db(transaction=True)` é `lento` — fica fora do
+    pre-commit e roda no CI. Cada um custa ~1,2 s (flush do banco +
+    `serialized_rollback`), contra ~0,07 s de um teste comum.
+
+    Marcado aqui, e não no decorator, para que transacional novo já nasça
+    lento sem ninguém lembrar. `tryfirst`: a marca tem que existir antes de o
+    `-m "not lento"` do hook deselecionar. `tests/test_marcador_lento.py`."""
+    for item in items:
+        marcador = item.get_closest_marker("django_db")
+        if marcador is not None and marcador.kwargs.get("transaction", False):
+            item.add_marker(pytest.mark.lento)
+
+
 class Relogio:
     """`agora()` congelado e ajustável dentro do teste: `relogio.momento = ...`."""
 
