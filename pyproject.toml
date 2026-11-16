@@ -5,6 +5,7 @@ testpaths = ["."]
 pythonpath = ["."]
 markers = [
     "demonstracao: prova o que acontece SEM a proteção — documenta o risco, não protege nada",
+    "lento: fica fora do pre-commit (T-046), o CI roda — test_seed_demo.py e todo django_db(transaction=True), este marcado pelo conftest",
 ]
 
 [tool.ruff]

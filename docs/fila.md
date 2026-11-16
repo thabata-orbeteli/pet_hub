@@ -130,7 +130,7 @@ pre-commit).
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-testes` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Os testes lentos ganham um marcador do pytest e o hook de pre-commit roda só os
@@ -138,9 +138,18 @@ outros; o CI continua rodando a suíte inteira. Hoje a suíte leva ~6 min no hoo
 
 **Referência.** `claude/ambiente-desenvolvimento.md` (hook de pre-commit) · T-001.
 
-**Pronto quando.**
-- testes: o hook leva menos de 1 min; o CI roda tudo; nenhum teste fica sem rodar no CI.
+**Pronto quando.** *(ajustado em 16/11/2026: era "menos de 1 min". Com marcador, menos de 1
+min só sairia tirando do hook testes de domínio. Decisão da Thábata: marcar o seed e os
+transacionais, e deixar o `pytest-xdist` registrado como a próxima alavanca)*
+- testes: o hook fica abaixo de ~90 s (medido: ~70 s); o CI roda tudo; nenhum teste fica sem
+  rodar no CI.
 - tela: não tem — infra.
+
+**Feito (16/11/2026).** `lento` marca o `test_seed_demo.py` inteiro e todo
+`django_db(transaction=True)`, este pelo `conftest.py`. O hook roda `pytest -m "not lento"`:
+885 testes em ~70 s, contra ~5 min 20 s da suíte inteira (959). Testes em
+`tests/test_marcador_lento.py` e `tests/test_pre_commit.py`. Usar o `pytest-xdist` quando o
+hook passar de 2 min, com aprovação de dependência nova (§10.4 item 3).
 
 **Para se.** Exigir dependência nova, ex.: `pytest-xdist` (item 3) · mexe em `.githooks/`
 (item 4).

@@ -61,9 +61,13 @@ class Repo:
     def chamou(self, ferramenta):
         return (self.raiz / f"chamou-{ferramenta}").exists()
 
+    def argumentos(self, ferramenta):
+        return (self.raiz / f"chamou-{ferramenta}").read_text().split()
+
 
 def _ferramenta_falsa(caminho, nome):
-    caminho.write_text(f'#!/bin/sh\ntouch "chamou-{nome}"\nexit 0\n')
+    # A marca guarda os argumentos — é por ela que se vê o `-m "not lento"`.
+    caminho.write_text(f'#!/bin/sh\necho "$@" > "chamou-{nome}"\nexit 0\n')
     caminho.chmod(0o755)
 
 
@@ -114,6 +118,20 @@ def test_commit_com_py_chama_o_pytest(repo):
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
     assert repo.chamou("pytest")
     assert repo.chamou("ruff")
+
+
+def test_commit_com_py_roda_o_pytest_sem_os_lentos(repo):
+    # T-046: o hook deixa de fora o que é `lento` (seed_demo e transacionais);
+    # o CI roda tudo — `test_marcador_lento.py` guarda esse lado.
+    repo.escrever("agendamentos/servicos.py", "x = 4\n")
+    repo.git("add", "agendamentos/servicos.py")
+
+    resultado = repo.commit()
+
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    argumentos = repo.argumentos("pytest")
+    assert "-m" in argumentos, argumentos
+    assert argumentos[argumentos.index("-m") + 1 :][:2] == ["not", "lento"], argumentos
 
 
 def test_commit_misto_docs_e_py_chama_o_pytest(repo):

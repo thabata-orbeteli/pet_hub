@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-# grep de segredo (§4.1) — milissegundos, roda antes do pytest (~30s).
+# grep de segredo (§4.1) — milissegundos, roda antes do pytest.
 git diff --cached -U0 | .githooks/grep-segredo.py
 
 # ruff (E9 + F, no pyproject.toml) — só erro real, milissegundos; barra antes
@@ -36,4 +36,7 @@ else
     echo "  python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
     exit 1
 fi
-exec "$PYTEST" -q
+# Sem os testes marcados `lento` (T-046): o seed_demo e os transacionais
+# custam ~4 dos 5 min da suíte. O CI roda TODOS — é ele a porta do deploy.
+echo "pre-commit: pytest sem os testes lentos (-m 'not lento') — o CI roda todos."
+exec "$PYTEST" -q -m "not lento"
