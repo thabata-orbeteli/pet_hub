@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import dj_database_url
 import sentry_sdk
@@ -53,13 +54,37 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
+
+def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
+    """G51 (2): o breadcrumb do `http.client` guarda a URL da chamada, e no
+    ViaCEP o path É o CEP (`regioes/viacep.py`, `URL`). As outras chamadas HTTP
+    ficam — são elas que explicam um erro. `url.full` é a chave do modo de spans
+    em stream (`trace_lifecycle="stream"`), que troca a `url` do modo antigo."""
+    data = breadcrumb.get("data") or {}
+    url = data.get("url") or data.get("url.full") or ""
+    if urlsplit(url).hostname == "viacep.com.br":
+        return None
+    return breadcrumb
+
+
 # Sentry vira no-op quando SENTRY_DSN não está no ambiente — dev local não manda evento.
+# G51 — o CEP do visitante (§3.8.7, §16.3) não pode ir ao Sentry, e
+# `send_default_pii=False` NÃO basta: ele esconde cookie, usuário e IP, mas o
+# corpo do POST e as variáveis das frames vão mesmo assim. Por isso:
+#   - `max_request_body_size="never"`: nenhum corpo de request (o `cep` vem no POST);
+#   - `include_local_variables=False`: nenhuma variável local (`cep`, `endereco`,
+#     `perfil`, a observação do tutor) — o traceback continua, sem os valores;
+#   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP.
+# Testes: `tests/test_settings.py`, seção "O CEP não chega ao Sentry".
 SENTRY_DSN = os.environ.get("SENTRY_DSN")
 if SENTRY_DSN:
     sentry_sdk.init(
         dsn=SENTRY_DSN,
         integrations=[DjangoIntegration()],
         send_default_pii=False,
+        max_request_body_size="never",
+        include_local_variables=False,
+        before_breadcrumb=_sem_breadcrumb_do_viacep,
     )
 
 # Endurecimento de produção — §16.6. G36: subir SECURE_HSTS_SECONDS de 3600 para
