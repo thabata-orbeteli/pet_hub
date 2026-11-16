@@ -1,0 +1,511 @@
+# Marca e identidade visual — MVP
+
+> Documento de **marca do MVP**. Nome, paleta, tipografia, tom de voz e microcopy que o front
+> usa enquanto a marca definitiva não é fechada. Fonte da verdade dos **tokens visuais** e da
+> **microcopy de tela** (os textos de WhatsApp continuam em `docs/notificacoes.md` — tela e
+> mensagem precisam dizer a mesma coisa).
+>
+> **Última atualização:** 15/11/2026 — escala de status escurecida para AAA (§3.1) · textos
+> completos de busca, carrinho, horário e agenda do dia (§6.6–§6.8, §7.2) recuperados da cópia
+> do chat de marca e alinhados às decisões de 14/11. Antes: 14/11/2026 — motivo do atraso
+> decidido com o arquiteto (§6.4, §7).
+
+---
+
+## 1. Nome — provisório ✅ *decidido em 14/11/2026*
+
+**Nome de trabalho do MVP: Auzza.** Substitui "Pet Hub" como nome de marca. O nome interno
+do código (`pet_hub`, apps, banco, variáveis) **não muda**.
+
+> ⚠️ **Nome e slogan serão 100% decididos antes do lançamento na web** — e antes de
+> qualquer contato com pet shop ou tutor real no piloto, porque o nome que eles veem gruda.
+> Ajuste posterior com equipe de marketing é esperado.
+
+| | |
+|---|---|
+| Escrita no texto | **Auzza** |
+| Slug, domínio, @ | `auzza` |
+| Gênero | **feminino** — "agende **na** Auzza", "**a** Auzza confirmou" |
+
+**Por que Auzza:** tem o "au" do latido escondido (que também está no "miau" — serve para
+cão e gato); o ZZ dá elegância de marca (inspiração Arezzo); leitura única em português;
+funciona em escala nacional e para várias classes; sem colisão aparente no setor pet
+brasileiro nas buscas feitas em 11/2026. **Finalistas reserva:** Uau, Auvvi, Ozzo, Aupia.
+
+**Pendências com gatilho:** checar INPI (classes 44, 35, 42, 9), registro.br e @ antes de
+fechar · pedido no INPI assim que o nome fechar (G16 de `architecture.md`).
+
+---
+
+## 2. Regra de ouro para o código
+
+**Marca é configuração, nunca texto fixo.**
+
+```python
+# settings.py + context processor
+BRAND = {
+    "name": "Auzza",
+    "tagline": "Fácil de agendar. Fácil de confiar.",   # provisório (§5.1)
+    "support_whatsapp": "",
+}
+```
+
+- Nenhum template escreve o nome à mão — sempre `{{ BRAND.name }}`.
+- Nenhum hex nem classe de cor crua (`teal-700`) nos templates — sempre o token.
+- Logo é **um arquivo só** em `static/`.
+- Valores de regra na microcopy (minutos, percentuais, horas) vêm de `nucleo/parametros.py`,
+  nunca escritos no texto (§4.12 de `architecture.md`).
+
+Trocar a marca depois = editar `BRAND` + os valores do `@theme` + o arquivo do logo.
+
+---
+
+## 3. Direção visual — Água profunda ✅ *escolhida em 14/11/2026*
+
+Calma, limpa, confiável; conversa com o banho sem ser literal. **Fugiu-se do roxo** de
+propósito: é a cor da Petlove, principal concorrente.
+
+Base da escolha (não é ciência exata): tons frios e escuros tendem a ser associados a
+competência e confiança na literatura de marca (Labrecque & Milne, 2012); o que a pesquisa
+sustenta é o **encaixe com a personalidade** da marca, não o hex exato. Validar com
+usuários reais depois do MVP.
+
+### 3.1 Tokens (Tailwind v4, `@theme` no CSS principal)
+
+```css
+@theme {
+  /* Marca */
+  --color-brand-primary: #0E5A5C;
+  --color-brand-primary-hover: #0A4547;
+  --color-brand-primary-fg: #FFFFFF;
+  --color-brand-accent: #F2A93B;     /* só destaques pontuais */
+  --color-brand-accent-fg: #3A2600;  /* texto sobre o accent */
+
+  /* Superfícies e texto */
+  --color-surface: #F7F6F2;
+  --color-surface-raised: #FFFFFF;
+  --color-border: #E4E2DC;
+  --color-text-main: #17201F;
+  --color-text-muted: #4C5654;
+
+  /* Status: uma escala só, tutor e balcão — todos ≥ 7:1 (AAA) · 14/11/2026 */
+  --color-success: #165D3A;  --color-success-bg: #E9F4EE;
+  --color-warning: #774700;  --color-warning-bg: #FDF1DD;
+  --color-danger:  #992019;  --color-danger-bg:  #FCEBEA;
+
+  /* Tipografia */
+  --font-display: "Manrope", sans-serif;
+  --font-body: "Inter", sans-serif;
+}
+```
+
+> ✅ **Escala de status escurecida — *decidido em 14/11 · registrado em 15/11/2026*.** Uma escala
+> só para os dois registros (tutor e balcão — regra 4 do §4), todos **≥ 7:1 (AAA)** sobre o fundo
+> em que são usados: success, warning e danger sobre o próprio `-bg` (7,00 · 7,00 · 7,07) e sobre
+> `surface`/branco; `text-muted` sobre `surface` e `surface-raised` (7,02 · 7,59). Os `-bg` não
+> mudaram.
+>
+> **Motivo:** o warning anterior (`#B26A00`) dava **3,8:1** sobre `--color-warning-bg`, abaixo do
+> AA (4,5:1) — e o success (`#1E7F4F`) dava 4,4:1, também abaixo. Valores anteriores:
+> `success #1E7F4F` · `warning #B26A00` · `danger #B3261E` · `text-muted #55605E`.
+
+### 3.2 Fontes
+
+`https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Inter:wght@400;500;600&display=swap`
+
+Manrope nos títulos e no logo; Inter no texto e na interface.
+
+### 3.3 Escala de tipografia
+
+| Superfície | Escala (px) | Corpo |
+|---|---|---|
+| App do tutor | 12 · 14 · **16** · 18 · 22 · 28 | 16 |
+| Balcão do pet shop | 16 · **20** · 24 · 32 | 20 — horário e nome do pet ≥ 24 |
+
+### 3.4 Espaçamento e toque
+
+Escala padrão do Tailwind (múltiplos de 4px). Alvo de toque mínimo: **48px no tutor**,
+**56px no balcão** (mão molhada, luva).
+
+### 3.5 Logo (provisório)
+
+"auzza" em minúsculas, Manrope 700, cor `brand-primary`, com os **dois Z desenhados como
+ondas d'água**. O "zz" ondulado sozinho é o ícone do app. Sem pegada de cachorro, sem
+tipografia arredondada infantil, sem pastel.
+
+---
+
+## 4. Regras de interface
+
+1. **Status sempre com ícone + palavra**, nunca só cor.
+2. **"No banho" / em atendimento usa `brand-primary`**; verde fica reservado para
+   "pronto / confirmado".
+3. `brand-accent` (âmbar) **nunca** como fundo de texto branco — só com `brand-accent-fg`.
+4. **A mesma cor sempre significa a mesma coisa** nos dois registros.
+
+### 4.1 Dois registros da mesma marca
+
+| | App do tutor | Tela do balcão |
+|---|---|---|
+| **Igual** | logo, paleta, fontes, significado das cores, tom de voz | (o mesmo) |
+| Fundo | claro, arejado, com foto/inicial do pet | claro, alto contraste |
+| Texto | 16px no corpo | ≥ 20px; horário e pet ≥ 24px |
+| Toque | 48px, ação principal embaixo (uma mão) | ≥ 56px, espaçado |
+| Status | suave, com texto explicativo | blocos sólidos com ícone + palavra |
+| Densidade | uma decisão por tela | o dia inteiro visível sem rolar |
+| Tom | acolhedor, tranquilizador | direto, ferramenta de trabalho |
+
+---
+
+## 5. Slogan e tom de voz
+
+### 5.1 Slogan — provisório ✅ *decidido em 14/11/2026*
+
+**"Fácil de agendar. Fácil de confiar."**
+
+Junta as duas promessas centrais — praticidade e confiança — numa estrutura repetida, que
+gruda. Não promete que a Auzza executa o serviço (quem presta é o pet shop).
+
+Frase de apoio (tela de confirmação, e-mails): **"Pode relaxar. Seu pet está em boas
+mãos."**
+
+> ⚠️ Evitar "a gente cuida" e "cuidado garantido": a frase não pode prometer o que a
+> plataforma não executa.
+>
+> Descartados em 14/11/2026: "Agendou, cuidou, relaxou." · "Cuidado que dá pra confiar."
+> Reservas: "Marcou, sossegou." · "Agendou, relaxou."
+
+### 5.2 Tom de voz ✅ *aprovado em 14/11/2026*
+
+| Atributo | O que vira na escrita |
+|---|---|
+| **Calmo** | Nunca alarmista. Sem ponto de exclamação em alerta nem em dinheiro. Problema vem com a solução na mesma frase. |
+| **Claro** | Diz o que aconteceu e o que fazer. Dinheiro sempre com valor em R$ e o que ele é. Horário em faixa ("entre 10h e 10h10"), nunca minuto cravado (§4.18). |
+| **Cuidadoso** | O pet sempre pelo nome ("o banho do Thor"). Nada de "seu filho de quatro patas". **O artigo vem do cadastro** *(14/11/2026)*: com sexo informado, artigo ("o banho da Lulu"); sem sexo, sem artigo ("o banho de Mel") — nunca um palpite. Tabela em §5.2.1. |
+| **Respeitoso com os dois lados** | Quando o tutor perde dinheiro, explica que o pet shop reservou o horário. Nunca soa como punição. |
+| **Direto no balcão** | No painel do pet shop, uma ou duas palavras por status, sem frase. **Sem exceção** *(14/11/2026)* — vale também para a confirmação do cliente (§7.2). |
+
+#### 5.2.1 O artigo do pet ✅ *14/11/2026*
+
+O artigo sai de `Pet.sexo` (`architecture.md` §3.3), que é **opcional**. Sem sexo, o texto fica
+**sem artigo** — nunca um palpite.
+
+| `Pet.sexo` | Com "de" | Exemplo | Botão |
+|---|---|---|---|
+| `MACHO` | **do** | "o banho do Thor" | "Só o Thor" |
+| `FEMEA` | **da** | "o banho da Lulu" | "Só a Lulu" |
+| não informado | **de** | "o banho de Mel" | "Só Mel" |
+
+**Rótulo curto, sem artigo:** *"Subtotal · Mel"*.
+
+Nos templates do WhatsApp o artigo vai **dentro** da variável — `notificacoes.md` §10 (N10).
+
+---
+
+## 6. Microcopy — app do tutor
+
+Valores entre chaves vêm dos parâmetros do sistema, nunca fixos no texto.
+
+### 6.1 Agendar ✅ *14/11/2026*
+
+| Estado | Texto |
+|---|---|
+| Antes de escolher o horário | "Escolher horário" |
+| Tudo escolhido | **"Confirmar agendamento"** |
+| Carregando | "Reservando…" |
+
+⚠️ **O total aparece logo acima do botão, e embaixo dele a linha:** *"Pagamento por Pix ou
+cartão na próxima etapa."* O botão é leve, mas o tutor precisa saber que o próximo passo é
+pagar — senão desconfia.
+
+### 6.2 Pagamento e confirmação
+
+| Momento | Texto |
+|---|---|
+| Pix pendente | "Pague o Pix em até {minutos} min para garantir o horário. Depois disso, ele volta a ficar livre." |
+| Confirmado | Título: **"Tudo certo, o banho do {pet} está confirmado"**. Corpo: "{dia}, entre {hora_inicio} e {hora_fim} · {pet_shop}. Você recebe um lembrete na véspera." |
+| Erro de pagamento | "O pagamento não passou e nada foi cobrado. Confira os dados do cartão ou pague com Pix. Seu horário fica reservado por mais {minutos} min." |
+| Horário ocupado (§10.6) | "Esse horário acabou de ser ocupado. Escolha outro." |
+
+### 6.3 Cancelamento
+
+| Momento | Texto |
+|---|---|
+| Sem custo | "Você pode cancelar sem custo até {data_limite}." |
+| Com retenção | Título: **"Cancelar o banho do {pet}?"** Corpo: "Faltam menos de {horas} horas. Se cancelar agora, {percentual}% do valor (R$ {retido}) fica com o pet shop, que reservou esse horário para vocês. R$ {estorno} voltam para você." Botões: **"Manter agendamento"** (principal) · "Cancelar mesmo assim" |
+| Antes de cancelar *(14/11)* | **"Antes de cancelar: dá para remarcar sem custo"** — na ordem de `cancelamentos.md` §2: horários do mesmo pet shop → outros pet shops → cancelar. Com mais de 4h, o botão vira **"Cancelar sem custo"** |
+| Remarcar com menos de 4h *(14/11)* | o contador **"1ª de 2"** e o limite de 30 dias (`cancelamentos.md` §2.4) |
+| Consulta por atraso *(14/11)* | **"Consigo aguardar"** · **"Não consigo"** → remarcar, outros pet shops ou estorno integral, sem custo (`cancelamentos.md` §7) |
+
+Telas: `architecture.md` §17.11.16 · mock `docs/mocks/tutor-agendamentos.html`. **No detalhe
+do agendamento, "Remarcar" vem antes de "Cancelar"**, e cancelar fica a um toque.
+
+### 6.4 Atraso — com o motivo ✅ *decidido com o arquiteto em 14/11/2026*
+
+O texto é escolhido pelo sistema, nesta ordem: **trânsito confirmado → motivo deduzido →
+genérico.** Ninguém escolhe o texto à mão.
+
+| Situação | Quando sai | Texto |
+|---|---|---|
+| Atendimento anterior demorou | **deduzido:** o atendimento anterior da mesma van ainda está em andamento além do previsto | "O atendimento anterior levou mais tempo que o previsto. Nova previsão para o {pet}: entre {hora_inicio} e {hora_fim}. Avisamos de novo se mudar." |
+| Trânsito — van | **declarado + medido:** o operador ligou "Trânsito pesado hoje" **e** o tempo desde a conclusão do cliente anterior passou do deslocamento médio do fornecedor | "A equipe pegou trânsito a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
+| Trânsito — motorista do taxi dog (onda 1 desde 14/11/2026) | mesma regra da van | "{motorista} pegou trânsito no caminho. Nova previsão de busca: entre {hora_inicio} e {hora_fim}." |
+| A caminho | **deduzido:** o anterior já foi concluído e a van não chegou — sem trânsito declarado, ou com trânsito declarado que a medição não confirmou | "A equipe já está a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
+| Sem motivo (**padrão**) | nenhum dos casos acima — ex.: o primeiro cliente do dia, que não tem medição | "A equipe está um pouco atrasada. Nova previsão: entre {hora_inicio} e {hora_fim}." |
+| Atraso longo | passou de {limite} | "O atraso passou de {limite}. Você pode esperar ou cancelar sem custo." Botões: "Vou esperar" · "Cancelar sem custo" |
+
+> **Regras que acompanham a decisão** (detalhe técnico em `notificacoes.md` e
+> `architecture.md`):
+>
+> - **"Trânsito" só aparece quando a declaração e a medição concordam.** O botão sozinho
+>   não basta; o relógio confirma. O estimado é o **deslocamento médio** declarado pelo
+>   fornecedor no MVP → a **média real** depois de ~3 meses de dados (G12) → **GPS com
+>   trânsito ao vivo** no step 2, junto com o app nativo.
+> - **O motivo muda só o texto.** Não muda o direito de cancelar sem custo no atraso longo,
+>   não muda estorno nem as métricas do pet shop — mesmo com chuva, o tutor também não teve
+>   culpa.
+> - **Os limites de aviso continuam:** nada abaixo de 20 min de atraso; depois, um aviso a
+>   cada +30 min.
+> - ⚠️ **O texto "A equipe está no trânsito a caminho de vocês" foi trocado** por duas
+>   linhas — "pegou trânsito" (confirmado) e "já está a caminho" (deduzido) —, porque
+>   afirmava trânsito sem ninguém ter informado.
+
+### 6.5 Estado vazio
+
+| Tela | Texto |
+|---|---|
+| Lista de pets | Título: **"Cadastre seu primeiro pet"**. Corpo: "Com o peso e a pelagem, a gente mostra o preço certo de cada serviço." Botão: "Cadastrar pet" |
+
+### 6.6 Busca ✅ *14/11/2026*
+
+Regra completa em `architecture.md` §3.8.6 e §17.11.1.
+
+- **Os tipos se chamam sempre "Pet Shop" e "Pet Móvel"**, em todas as telas. **Nunca "loja".**
+- **Filtro de tipo:** "Todos" · "Pet Shop" · "Pet Móvel" · "Oferece taxi dog" — só aparece
+  quando a região tem 2 ou mais tipos.
+- **Cartão sem km no piloto:** o Pet Shop mostra o **bairro**; o Pet Móvel, *"vai até você"*.
+- **Taxi dog no cartão:** *"busca no seu bairro"* ou *"Taxi dog fora do seu bairro"*.
+- **Próxima vaga sem faixa:** *"próxima vaga: terça, 14h"* — é disponibilidade, não horário
+  prometido.
+- **Preço só com pet e serviços escolhidos.** Sem eles, o cartão sai sem preço — nada de
+  "a partir de".
+- **Sem resultado, a tela não afirma o motivo** — nada de *"porte e pelagem"*: a busca não sabe
+  qual condição eliminou cada pet shop.
+
+**Textos da tela** (`docs/mocks/busca.html`):
+
+| Momento | Texto |
+|---|---|
+| Visitante sem conta | Título: **"Onde vai ser o banho?"** Corpo: "Escolha a cidade para ver quem atende por lá." Botões das cidades ativas · "Ou digite o CEP" · "Buscar" · "Entrar" no canto |
+| Visitante com cidade | "O preço depende do peso e da pelagem do pet. Ele aparece quando você escolhe o pet, na hora de agendar." |
+| Filtros | "Endereço do atendimento" · "Para quem?" (opcional) · "Nenhum" · "Quais serviços?" · tipo **"Todos · Pet Shop · Pet Móvel · Oferece taxi dog"** (só com 2+ tipos na região) |
+| Contexto do preço | "Preço calculado para {o pet} · {peso} kg · pelo {pelagem}" |
+| Sem pet escolhido | "Escolha o pet para ver o preço certo para ele. O preço depende do peso e da pelagem." |
+| Pet sem serviço | "Escolha os serviços para ver o preço {do pet} em cada pet shop." |
+| Cartão | selo **"Vai até você"** (Pet Móvel) · Pet Shop: **bairro da loja** ("Jardim, Santo André") · "Próxima vaga: {dia}, {hora}" · "Ainda sem horários abertos" · "Para {o pet} · {serviços}" · botões "Ver horários" / "Ver serviços" |
+| Taxi dog no cartão | "Taxi dog · busca no seu bairro" · aviso: "**Taxi dog fora do seu bairro.** Dá para agendar levando {o pet} até lá." |
+| Vazio por serviço | Título: "Nenhum pet shop faz esses serviços para {o pet}". Corpo: "Em {cidade}, ninguém oferece {serviços} para {o pet}. Tire um dos serviços para ver quem faz o resto." Botão: "Limpar serviços" |
+| Vazio por tipo | Título: "Ainda não há {tipo} em {cidade}". Corpo: "Em {cidade}, por enquanto, o atendimento é com {outro tipo}…" Botão: "Ver {outro tipo}" |
+| Ninguém na cidade | Título: "Ainda não há pet shops em {cidade}". Corpo: "Se você tiver outro endereço cadastrado, dá para buscar por ele." Botão: "Usar outro endereço" |
+| CEP fora das regiões | Título: "Ainda não chegamos a esse endereço". Corpo: "A {BRAND.name} está começando por algumas cidades, e esse CEP ainda não está entre elas." |
+| Erro | "**Não foi possível atualizar.** Confira sua conexão e tente de novo. A lista abaixo é a da última busca." Botão: "Tentar de novo" |
+
+> **"Próxima vaga" sem faixa** é disponibilidade, não o horário prometido. Data por extenso
+> quando passa de 6 dias ("sábado, 21/11, 9h"). **Nunca prometer data de chegada a uma cidade**
+> ("em breve"). `{o pet}`, `{do pet}`: artigo pela tabela do §5.2.1.
+
+### 6.7 Carrinho ✅ *14/11/2026*
+
+Regra completa em `architecture.md` §17.11.2 e `catalogo-servicos.md` §6.2.
+
+| Situação | Texto |
+|---|---|
+| Observação repetida | **"↩ Repetido do último atendimento. Confira antes de seguir."** |
+| Serviço bloqueado ou indisponível | em cinza, no fim da lista, com o **motivo** — o da plataforma (`AplicabilidadeServico.motivo`) ou *"não faz para esse perfil"* |
+| Subtotal por pet | **"Subtotal · Mel"** (§5.2.1) |
+| Taxi dog incluso | **"Incluso"**, nunca "R$ 0,00" |
+| Taxi dog fora do bairro | *"Taxi dog fora do seu bairro"* |
+
+O prazo de cancelamento sem custo aparece **por pet**, antes de pagar (§6.3, *"Você pode
+cancelar sem custo até {data_limite}."*).
+
+**Textos da tela** (`docs/mocks/carrinho.html`):
+
+| Momento | Texto |
+|---|---|
+| Seções | "Quem vai?" · "Algo para este atendimento?" (placeholder "Ex: tosa bem baixinha, deixar a orelha comprida") · "Ida e volta" · "Quando?" |
+| Pet não atendido | chip desativado "sem atendimento aqui" · "{Pet}: este pet shop não atende esse perfil." |
+| Serviço indisponível (cinza, com motivo) | plataforma: o `motivo` da tabela (ex.: "Não indicada para pelo duplo: danifica o pelo") · pet shop: "Este pet shop não faz para esse perfil" |
+| Observação do perfil | "Do perfil {do pet}: {texto}" |
+| Pet sem serviço | "**Sem serviço.** Escolha ao menos um para {o pet}, ou tire do agendamento." · motivo do botão: "Falta escolher os serviços {do pet}." |
+| Ida e volta (Pet Shop) | "Eu levo até a loja" · "Taxi dog · busca e entrega" · fora da área: "O taxi dog deste pet shop não busca no {bairro}, onde fica o endereço {apelido}." |
+| Quando? (vazio) | "Você escolhe o horário no próximo passo." |
+| Quando? (escolhido) | "{dia}, {data} · entre {hora_inicio} e {hora_fim}" · "{pet} e {pet} ao mesmo tempo" · ou por pet: "{pet} · em seguida, entre …" · "Trocar" |
+| Com taxi dog | "Busca entre {hora_inicio} e {hora_fim} · Previsão de retorno: por volta das {hora}" |
+| Cancelamento | "Cancelamento sem custo até {dia}: {hora} ({pet}) e {hora} ({pet})." — **por pet** |
+| Recalculando | "Calculando…" (subtotal e total) |
+| Erro de conexão | "**Não foi possível atualizar o valor.** Confira sua conexão. Suas escolhas não se perderam." · "O total aparece quando o valor for atualizado." |
+| Horário ocupado | "**Esse horário acabou de ser ocupado.** Escolha outro. Os serviços e as observações continuam aqui." |
+
+### 6.8 Escolher horário ✅ *14/11/2026*
+
+- **Horário em faixa de ~10 min** — *"entre 10h e 10h10"* (`architecture.md` §4.18).
+- **Faixa de dias rolável**, e o **dia escolhido fica sempre visível**.
+- **Dias sem vaga apagados, nunca somem.** Tocar num dia apagado não diz o porquê — o sistema
+  só sabe que não há vaga — e leva ao próximo dia com vaga.
+- **Dois pets: "Em sequência" primeiro, com o selo "Mais comum"**; "Os dois ao mesmo tempo"
+  só quando o horário tem dois recursos (`architecture.md` §17.11.3).
+
+**Textos da tela** (`docs/mocks/escolher-horario.html`):
+
+| Momento | Texto |
+|---|---|
+| Cabeçalho | **"Escolher horário"** · "{pet shop} · {pets}" |
+| Faixa de dias | "{dia da semana} {dd}" · "com vaga" / "sem vaga" (apagado, nunca some) |
+| Horário (um pet) | "entre {hora_inicio} e {hora_fim}" |
+| Dois pets, em sequência | selo **"Mais comum"** · "Em sequência, a partir das {hora}" · "{pet} · entre …" · "{pet} · em seguida, entre …" — vem **primeiro** |
+| Dois pets, juntos | "Os dois ao mesmo tempo" · "{pet} e {pet} · entre …" — só com dois recursos no horário |
+| Só cabe um (`architecture.md` §10.5) | "Às {hora} há vaga para **um pet só**." · "{hora} só {o pet}" · "{dia}, às {hora}, os dois" · "Ver outros dias" |
+| Barra | "{dia}, {data} · entre …" · botão **"Usar este horário"** · sem escolha: "Escolha um horário." |
+| Dia sem vaga | Título: "Sem vaga na {dia}, {data}". Corpo: "O próximo dia com vaga em {cidade} é {dia}, {data}." Botão: "Ver {dia}, {data}" |
+| Nenhum horário no mês | Título: "Sem horários abertos no próximo mês". Corpo: "{O pet shop} ainda não abriu vagas em {cidade} para as próximas semanas." Botões: "Ver outros pet shops" · "Voltar para o carrinho" |
+| Pet Shop | horários da grade de 30 min, em **"Manhã"** e **"Tarde"**; o botão mostra o início, a faixa vai no resumo |
+| Erro | "**Não foi possível carregar os horários.** Confira sua conexão e tente de novo." Botão: "Tentar de novo" |
+
+### 6.9 Conta do tutor ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.8.
+
+| Momento | Texto |
+|---|---|
+| Entrar | campo **"Celular ou e-mail"** + senha |
+| Erro de login | *"Celular, e-mail ou senha incorretos."* |
+| Muitas tentativas | *"Muitas tentativas. Tente de novo em {minutos} min."* |
+| Celular já cadastrado | *"Este celular já tem conta."* + **"Entrar com este celular"** |
+| Entrou no meio do agendamento | *"Seu carrinho no {pet shop} continua guardado."* |
+| Minha conta | dados editáveis · pets · **"Cadastrar pet"** · **"Sair"** |
+
+**Sem links de política e termos até eles existirem** (G60).
+
+### 6.10 Cadastro do pet ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.9. Três blocos: **Perfil · Tamanho e pelo · Cuidados**.
+
+| Campo | Pergunta / apoio |
+|---|---|
+| Peso → porte | porte e faixa embaixo do peso + *"O pet shop confere o peso no atendimento. Se for diferente, ajustamos o perfil e avisamos você."* |
+| Pelagem | selo **"Pela raça"** quando sugerida; exemplos de raças em cada opção |
+| Bravo | **"Fica bravo no banho ou costuma morder?"** + *"Não impede o agendamento. Só mostramos pet shops que atendem."* |
+| Necessidades especiais | *"Ex: cego, surdo, com limitação para andar."* |
+| Sexo | *"Usamos só para escrever certo: o banho do Thor, da Lulu."* |
+| Observações permanentes | **"Algo que o pet shop deve saber sempre?"** + *"Aparece para o pet shop em todo atendimento."* |
+| Erro | botão sempre ativo; *"Faltam {n} respostas."*, campo a campo |
+| Salvo | *"{Pet} cadastrado. Os preços já são para ele."* |
+
+### 6.11 Escolher outro horário (pedido de remarcação) ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.11 e `cancelamentos.md` §5.5.
+
+- A sugestão tocada no WhatsApp **já vem marcada**; *"mesmo serviço, mesmo preço"* — sem pagar de
+  novo.
+- **"Ver outros horários"** abre a tela de horário.
+- **"Cancelar com estorno integral"** em segundo plano.
+- *"Se não fizer nada, seu horário de {data} continua valendo."*
+- Sugestão ocupada no caminho: *"Esse horário acabou de ser ocupado. Escolha outro."*
+
+---
+
+## 7. Microcopy — balcão do pet shop
+
+Status, sempre com ícone ao lado: **Aguardando · Chegou · No banho · Pronto · Atrasado ·
+Não compareceu**.
+
+### 7.1 Atraso no trajeto ✅ *14/11/2026*
+
+Na tela da van (e, no fluxo do motorista do taxi dog — onda 1 desde 14/11/2026 —, ao lado de "A caminho"):
+
+| Controle | Texto | Observação |
+|---|---|---|
+| Liga/desliga, uma vez por dia | **"Trânsito pesado hoje"** · ligado: *"Ligado. Se a van atrasar no trajeto, os clientes serão avisados de trânsito."* | vale só para o dia; desliga sozinho à meia-noite |
+| Ajuste da previsão do próximo cliente | **"Vai atrasar no trajeto?"** `[ +15 min ]` `[ +30 min ]` `[ +45 min ]` | muda só a previsão, nunca o horário combinado |
+| Linha de apoio, sempre visível | *"Toque antes de sair ou com a van parada."* | ninguém deve mexer no celular dirigindo |
+
+### 7.2 Agenda do dia ✅ *14/11/2026*
+
+Regra completa em `architecture.md` §17.11.5. Na E3.5 é **só leitura** e atualiza sozinha a
+cada 60 s.
+
+| O quê | Texto | Quando |
+|---|---|---|
+| Confirmação | **Confirmado** | o cliente respondeu que vai |
+| Confirmação | **Não confirmado** | o lembrete foi enviado e o prazo para responder ainda não acabou |
+| Confirmação | **Sem resposta** | o prazo acabou e o cliente não respondeu |
+| Pagamento | **Pagamento pendente** | reserva ainda sem pagamento |
+| Bloco | **Livre** | horário sem agendamento |
+| Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
+| Selo | **1ª vez** | só cliente novo **neste pet shop** — quem já foi atendido por ele não recebe selo |
+| Selo *(14/11)* | **Remarcação pedida** | o dono mudou horário ou roteiro e pediu remarcação a este cliente (`cancelamentos.md` §5.5) |
+| Conexão | **Sem conexão desde {hora}** + *"A agenda abaixo pode estar desatualizada."* | a atualização falhou; a agenda na tela pode estar velha |
+
+- **Uma ou duas palavras, sempre com ícone** (§4, §5.2) — **sem exceção**, inclusive na
+  confirmação.
+- **O cartão não mostra o horário em que o agendamento foi feito.**
+- **Layouts:** tablet de 1024 px organizado **por van** · celular de 390 px · Pet Shop
+  organizado **por profissional**.
+- *(v2, 14/11)* Filtro **"Todas · Van 1 · …"** (Pet Móvel) ou **"Todos · {profissional} · …"**
+  (Pet Shop); a escolha fica guardada no aparelho. Com taxi dog, a faixa **"Taxi dog hoje"**;
+  sem taxi dog, **"leva à loja"**. `architecture.md` §17.11.12.
+
+**Textos da tela** (`docs/mocks/agenda-do-dia.html`):
+
+| Momento | Texto |
+|---|---|
+| Cabeçalho | "{pet shop}" · **"Hoje"** · "{dia}, {data}" · setas de dia · "{n} agendamentos · {n} confirmados · {n} sem resposta" · "Atualizado às {hora}" |
+| Faixa de cidade (Pet Móvel) | "{cidade} · {hora} às {hora}" |
+| Dia sem agendamento | Título: "Nenhum agendamento hoje". Corpo: "Você tem {n} vagas abertas hoje em {cidades}." · sem vaga: "Você não abriu vagas para hoje." Botão: "Ver amanhã" |
+| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" |
+
+> ⚠️ **"Não confirmado", nunca "Aguardando"** — "Aguardando" é status do **atendimento** (o pet
+> ainda não chegou); a confirmação é do cliente. Rótulos fechados em 14/11 (tabela acima e
+> `notificacoes.md` §2.3).
+
+### 7.3 Vagas (Pet Móvel) e Horários (Pet Shop) ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.10 e §3.5.5.2.
+
+| Momento | Texto |
+|---|---|
+| Van na vaga | **"Qual van vai? · opcional"** — *"Qualquer van"* · *"Van 1"* · … |
+| Van em dois lugares | *"A Van 2 já está em Santo André das 17h às 18h30. Escolha outra van ou deixe 'Qualquer van'."* |
+| Teto | *"Você tem 3 vans, e está abrindo 4 horários às 15h."* + a linha com que colidiu |
+| Sem van | *"Cadastre suas vans primeiro"* |
+| Ocupação | *"2 de 3 com cliente"* · selo **"Só nesta semana"** · *"Vagas abertas até {data}"* |
+| Capacidade do Pet Shop | *"3 profissionais atendem · até 3 clientes ao mesmo tempo"* |
+| Fechar horário com cliente | *"Às 15h tem cliente agendado (Thor). Feche só os horários livres, ou cancele com o cliente pelo agendamento."* |
+| Mudança que atinge cliente | **"Para sempre"** · **"Só por um período"** · botão **"Salvar e avisar {n} clientes"** |
+| Van escolhida × atendeu | *"Previsto: Van X · Foi: Van Y"* |
+
+### 7.4 Fila do dia ✅ *14/11/2026*
+
+Regra em `architecture.md` §17.11.12.
+
+- **Botão grande com o próximo passo:** **Chegou → Começar banho → Pronto**. *"Pronto"* abre a
+  conclusão (peso na balança e **"O que foi feito"**, ambos opcionais).
+- Pet Móvel: **"Concluir e chamar o {próximo}"**.
+- Fila deslizou: *"Previsto {hora} · combinado {hora}"*.
+- **"Não compareceu"** só aparece depois do fim do bloco + 15 min, até o fim do dia.
+- Remanejar pelo menu **"…"** — só recursos livres; registra *"Previsto · Foi"*.
+- Atraso no trajeto: §7.1.
+
+---
+
+## 8. A fazer
+
+- ✅ ~~Decidir com o arquiteto se o motivo do atraso entra no modelo (§6.4)~~ — decidido em
+  14/11/2026: declaração + medição (§6.4, §7.1)
+- ⬜ Conferir a microcopy contra os textos de `docs/notificacoes.md`
+- ⬜ Fechar nome e slogan definitivos — **antes do lançamento**
+- ⬜ Arte final do logo (SVG) — antes do lançamento
+- ⬜ Teste de percepção com tutores — depois do MVP, com equipe de marketing
+- ⬜ Tokens de texto do tutor (22 e 28 px) no `@theme` — hoje os mocks usam valor arbitrário
+  (`docs/status.md` L7)

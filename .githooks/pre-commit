@@ -17,6 +17,16 @@ else
 fi
 "$RUFF" check --quiet .
 
+# Commit só de docs/ não roda o pytest (T-001) — nenhum teste lê docs/.
+# -z: nome com acento não vem entre aspas (core.quotePath) e é reconhecido.
+# --no-renames: mover agendamentos/x.py para docs/ aparece como remoção fora
+# de docs/ e chama o pytest. Stage vazio (--allow-empty) também chama.
+ARQUIVOS=$(git diff --cached --name-only --no-renames -z | tr '\0' '\n')
+if [ -n "$ARQUIVOS" ] && ! printf '%s\n' "$ARQUIVOS" | grep -qv '^docs/'; then
+    echo "pre-commit: só docs/ em stage — pytest não roda."
+    exit 0
+fi
+
 if [ -x .venv/bin/pytest ]; then
     PYTEST=.venv/bin/pytest
 elif command -v pytest > /dev/null 2>&1; then

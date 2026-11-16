@@ -49,6 +49,36 @@ def servicos_aplicaveis(especie, pelagem):
     return Servico.objects.filter(ativo=True).exclude(id__in=bloqueados)
 
 
+def celulas_oferecidas(pet):
+    """E3.x4 — A regra do que se pode vender a este pet, num lugar só: a célula
+    da matriz (espécie × porte × pelagem do pet) de item ATIVO, em modo
+    `COBRADO`/`INCLUSO` (`NAO_OFERECE` cadastrado não conta, §3.4.6), de um
+    serviço aplicável — ativo e não bloqueado (§5.7, `servicos_aplicaveis`).
+
+    Sem filtro de fornecedor, de propósito: quem chama filtra. A busca a usa
+    como subconsulta correlacionada (`Exists`, §3.8.8) e o carrinho por
+    fornecedor (`servicos_oferecidos`) — os dois leem ESTA regra, então a lista
+    mostra um pet shop só se o carrinho tem o que vender nele."""
+    return PrecoServico.objects.filter(
+        item_catalogo__ativo=True,
+        item_catalogo__servico__in=servicos_aplicaveis(pet.especie, pet.pelagem),
+        especie=pet.especie,
+        porte=pet.porte,
+        pelagem=pet.pelagem,
+        modo__in=[PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO],
+    )
+
+
+def servicos_oferecidos(fornecedor, pet):
+    """E3.x4 — o que o carrinho lista para este pet neste fornecedor, na ordem
+    do catálogo da plataforma (`Servico.Meta.ordering`). Escopo por
+    `fornecedor` explícito, não `.para(membro)`: quem chama é o fluxo do
+    cliente, sem `Membro` — o mesmo desenho de `compor_atendimento`. É leitura:
+    o preço e a duração continuam sendo de `compor_atendimento`."""
+    ofertados = celulas_oferecidas(pet).filter(item_catalogo__fornecedor=fornecedor)
+    return Servico.objects.filter(id__in=ofertados.values("item_catalogo__servico_id"))
+
+
 def _arredondar_preco_para_cima_na_dezena_de_centavos(preco_centavos):
     """§5.6 — arredondamento do preço gerado: sempre para cima, na dezena de
     centavos. `9999 → 10000`; `9000` fica.
@@ -262,17 +292,17 @@ def compor(celulas, condicoes, buffer_minutos):
 def _celula_do_servico(fornecedor, pet, servico):
     """A célula da matriz para este serviço × pet, com escopo de fornecedor
     por join (§3.4.8) — sem `fornecedor_id` denormalizado em `PrecoServico`.
-    Célula ausente é `NAO_OFERECE` implícito (§3.4.6): recusa aqui, nomeando
-    o serviço, porque não há linha para `compor` examinar."""
+
+    Sai de `celulas_oferecidas` — a MESMA regra do carrinho
+    (`servicos_oferecidos`) e da busca (G48, E3.x5): o que não se oferece a
+    este pet aqui é recusado nomeando o serviço, porque não há célula vendável
+    para `compor` examinar. Isso inclui célula ausente (`NAO_OFERECE` implícito,
+    §3.4.6), `NAO_OFERECE` explícito, item inativo, e serviço bloqueado (§5.7)
+    ou desativado — célula criada à mão no Admin não se vende por quem chamar
+    o serviço direto. Uma mensagem só: o tutor não precisa do porquê."""
     preco = (
-        PrecoServico.objects.filter(
-            item_catalogo__fornecedor=fornecedor,
-            item_catalogo__servico=servico,
-            item_catalogo__ativo=True,
-            especie=pet.especie,
-            porte=pet.porte,
-            pelagem=pet.pelagem,
-        )
+        celulas_oferecidas(pet)
+        .filter(item_catalogo__fornecedor=fornecedor, item_catalogo__servico=servico)
         .select_related("item_catalogo")
         .first()
     )
@@ -304,7 +334,12 @@ def compor_atendimento(fornecedor, pet, servicos, data_atendimento):
     fornecedor, §3.4.8) e chama `compor`. `data_atendimento` é a data contra
     a qual `IDOSO` é derivado (R4) — nunca "hoje". Escopo por `fornecedor`
     explícito, não `.para(membro)`: quem chama é o fluxo do cliente, sem
-    `Membro` (mesmo desenho de `agendamentos.services.disponibilidade`)."""
+    `Membro` (mesmo desenho de `agendamentos.services.disponibilidade`).
+
+    Só compõe o que `servicos_oferecidos` mostraria (G48, E3.x5): a oferta é
+    `celulas_oferecidas`, lida em `_celula_do_servico`. Serviço bloqueado ou
+    desativado levanta `ReservaInvalida` — e, chamada por `criar_reserva`, isso
+    acontece antes do primeiro `FOR UPDATE` (§10.7)."""
     celulas = [_celula_do_servico(fornecedor, pet, servico) for servico in servicos]
     condicoes = [_condicao_aplicada(fornecedor, slug) for slug in condicoes_do_pet(pet, data_atendimento)]
     composicao = compor(celulas, condicoes, fornecedor.buffer_minutos)

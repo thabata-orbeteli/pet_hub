@@ -234,6 +234,16 @@ class Agendamento(ModeloBase):
     # FK ao dado vivo.
     condicoes_aplicadas = models.JSONField()
     buffer_minutos = models.PositiveIntegerField()
+    # ─── A observação do atendimento (catalogo-servicos.md §6.2) — E3.x4 ───
+    # A instrução do tutor para ESTA vez — "tosa bem baixinha, deixar a orelha
+    # comprida" —, uma por pet. É o campo que carrega o estilo da tosa (§6.1).
+    # Texto livre, na linguagem dele (§6.2.1); `criar_reserva` grava com `strip()`
+    # e é a única porta de escrita (readonly no Admin).
+    #
+    # ⚠️ É o ÚNICO campo daqui COM default: vazio é resposta legítima (a maioria
+    # dos banhos não tem instrução), ao contrário do snapshot acima, onde vazio
+    # é esquecimento (§4.23). Por isso a migration é um `AddField` sem backfill.
+    observacao_atendimento = models.TextField(blank=True, default="")
 
     objects = QuerySetDoAgendamento.as_manager()
 

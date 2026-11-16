@@ -1,18 +1,18 @@
 # Pet Hub — Ambiente de Desenvolvimento
- 
-Última atualização: 11/09/2026
- 
+
+Última atualização: **27/10/2026**
+
 ---
- 
+
 ## Status atual
- 
+
 ### ✅ Pronto
- 
+
 | Item | Detalhe |
 |---|---|
 | Claude Code | Instalação nativa no WSL, atualiza sozinho |
 | PATH | `~/.local/bin` adicionado ao `~/.bashrc` |
-| Plugins no Claude Code | 7 ativos, escopo `user` (ver abaixo) |
+| Plugins no Claude Code | 4 ativos, escopo `user` (ver abaixo) |
 | MCP do GitHub | Conectado via PAT fine-grained, 45 tools |
 | Repositório | Pasta `~/projetos/pet_hub` + repo no GitHub |
 | `docs/architecture.md` | Criado. **Ponto 1 (stack) fechado em 24/08/2026** |
@@ -21,147 +21,175 @@
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
-| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho |
+| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de `docs/` pula o pytest *(16/11/2026)* |
+| Subagentes | 8 em `.claude/agents/`, versionados |
+| `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução *(27/10/2026)* — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
 | Sentry | Projeto Django, região US, só Error Monitoring, plano Developer |
 | Render | Blueprint `pet-hub` → serviço `pethub-web`, plano Free, região Ohio |
 | No ar | `/health/` responde 200 contra o Neon |
- 
-### 🔓 Destravado pela arquitetura — instalar agora
- 
-O ponto 1 fechou **Django 5 + HTMX + Tailwind + PostgreSQL 16+**, o que libera:
- 
-| Item | Escopo | Observação |
-|---|---|---|
-| `pyright-lsp` | `project` | Python confirmado. **`typescript-lsp` não é mais necessário** — não haverá frontend em TS |
-| **Docker + Docker Compose** | máquina | Postgres local é obrigatório: com `ExclusionConstraint` no schema, a migration não roda em SQLite (`architecture.md` §2.4) |
-| Extensão `btree_gist` no Postgres local | banco | Requisito da exclusion constraint de agenda |
- 
+
+### ⬜ A aplicar agora
+
+| Item | Onde está especificado |
+|---|---|
+| **`permissions.defaultMode: auto` + allowlist + `deny`** *(era `acceptEdits` até 14/11/2026)* | `orquestracao-e-modelos.md` §4.3 |
+| **Hook de lembrete de etapa** (`.claude/hooks/lembrete-etapa.sh`) | `orquestracao-e-modelos.md` §4.2 — **entra antes ou junto** do item acima |
+
 ### ⏳ Ainda bloqueado
- 
+
 | Item | Bloqueado por |
 |---|---|
 | Background Worker | **G35** — entra na E5, com a primeira tarefa agendada |
 | Cloudflare R2 | vai junto com o worker |
 | Monitor de uptime | — |
 | Gateway de pagamento | Ponto 5 — critérios eliminatórios em `architecture.md` §9.3 |
- 
+
 ### ❌ Removido da lista
- 
+
 - **`supabase`** — descartado como opção preferencial em 24/08/2026
   (`architecture.md` §9.6). Não instalar.
 - **`vercel`** — era pressuposto de stack JS. Com Django, não se aplica.
 - **Fluxo nativo do Neon** (`neon.ts`, `neon deploy`, driver serverless, MCP do Neon) —
   recusado por desenho, criaria caminho de deploy concorrente com o Render
   (`architecture.md` §13.8). Do Neon usa-se só a connection string direta.
+- **`typescript-lsp`** — não haverá frontend em TS.
+- **Os 3 plugins `voltagent` e o marketplace de terceiro** — removidos em 09/09/2026
+  (`orquestracao-e-modelos.md` §0). Duplicavam `security-guidance` e `pr-review-toolkit`,
+  descrevem outro stack, e começavam frios.
+
 ---
- 
-## Ambiente local a montar (Fase 0)
- 
-```
-Python 3.12+  ·  Django 5  ·  Postgres 16+ em Docker Compose
-Tailwind (build via CLI)  ·  HTMX (arquivo estático, sem build)
-```
- 
-Pontos de atenção já decididos em `architecture.md`:
- 
-- **Postgres local na mesma versão major da produção** (§2.4)
-- **`CREATE EXTENSION btree_gist`** na inicialização do contêiner
-- **Camada de serviços desde o primeiro commit** — `<app>/services.py`, sem `request` (§4.1)
-- **UUID como identificador público** (§4.2)
-- **UTC no banco** — não desligar o padrão do Django (§4.3)
----
- 
+
 ## Plugins ativos no Claude Code
- 
+
 Todos no **escopo user** — valem em todos os projetos, ficam em `~/.claude/`,
 não vão pro Git.
- 
-| Plugin | Marketplace | Função |
-|---|---|---|
-| `security-guidance` | oficial | Revisa cada mudança procurando vulnerabilidade |
-| `commit-commands` | oficial | Fluxo de commit, push e PR |
-| `pr-review-toolkit` | oficial | Agentes de review de pull request |
-| `superpowers` | oficial | Pacote de skills de desenvolvimento |
-| `voltagent-biz` | `voltagent-subagents` | Subagentes de negócio |
-| `voltagent-core-dev` | `voltagent-subagents` | Subagentes de desenvolvimento |
-| `voltagent-qa-sec` | `voltagent-subagents` | Subagentes de QA e segurança |
- 
-Os quatro últimos já existiam antes deste setup. **A revisar agora que a arquitetura
-fechou**, com estes critérios:
- 
-1. **Sobreposição** — `voltagent-qa-sec` provavelmente duplica o que
-   `security-guidance` + `pr-review-toolkit` já fazem. Dois revisores dizendo
-   a mesma coisa dobram custo e ruído, não qualidade.
-2. **Context cost somado** dos quatro, visível no painel `/plugin`.
-3. **Uso real** — a aba **Installed** agrupa sob "Not used recently" o que não
-   é usado há 2 semanas ao longo de 10+ sessões. Esse é o dado objetivo.
-Nota: `voltagent-subagents` é marketplace de terceiro. Plugins executam código
-com os seus privilégios, e a Anthropic não verifica o que vem de fora do
-marketplace oficial.
- 
-## Plugins ativos no app do Claude (conta claude.ai)
- 
-| Plugin | Uso no Pet Hub |
+
+| Plugin | Função |
 |---|---|
-| `engineering` | Arquitetura, code review, testing strategy, documentação |
-| `product-management` | Spec de feature, roadmap, priorização de MVP |
-| `design` | UX copy, acessibilidade, design system |
-| `data` | Análise e visualização — métricas do marketplace mais adiante |
-| `canva` | Pitch e apresentações (Sebrae, investidor) |
-| `figma` | Design, se e quando houver arquivo de design |
- 
-São coisas diferentes dos plugins do Claude Code: estes ficam na conta e são
-carregados como *synced plugins* em sessões do Cowork e da nuvem, somando
-contexto. Não afetam sessões abertas no terminal.
- 
-Manter o conjunto enxuto importa porque cada plugin injeta as descrições das
-suas skills no contexto a cada turno.
- 
----
- 
-## Escopos de plugin — referência rápida
- 
-| Escopo | Onde vale | Vai pro Git? | Usar para |
-|---|---|---|---|
-| `user` | Todos os seus projetos | Não | Genérico: commit, review, segurança |
-| `project` | Só este repositório | Sim (`.claude/settings.json`) | Específico: LSP, infra |
-| `local` | Só este repo, só você | Não | Experimentos |
- 
----
- 
-## Estratégia de uso do Claude Code (plano Pro)
- 
-> Ponto 10 da agenda de decisões, ainda em aberto — mas estas práticas valem desde já.
- 
-O plano Pro tem teto por janela de 5h e teto semanal, essencialmente com Sonnet. O
-gargalo do projeto não é gerar código, é **revisar** — e num sistema que movimenta
-dinheiro de terceiros, código não lido é passivo.
- 
-- **Planejar no app, executar no Claude Code.** Discussão de arquitetura consome muito
-  contexto e não pesa na janela do terminal.
-- **Contexto fixo em arquivo** (`CLAUDE.md` + `docs/`). Sessão que começa reexplicando
-  o projeto paga o mesmo custo toda vez; contexto em arquivo se paga uma vez.
-- **Sessões curtas e escopadas**, `/clear` entre tarefas. Uma tarefa = uma sessão =
-  um commit revisável.
-- **Avaliar Max na fase pesada de implementação** — na segunda vez que bater o teto
-  semanal com trabalho real esperando.
-- **Plan mode é trava, não pedido.** Entrar em plan mode antes de executar não é
-  cortesia — é o que impede código de virar migration antes da decisão fechar
-  (`architecture.md` §12.1).
-- **Subagente só onde há julgamento** — configuração com teste objetivo não se
-  beneficia, e cada subagente reconstrói o contexto do zero (`architecture.md` §12.1).
+| `security-guidance` | Revisa cada mudança procurando vulnerabilidade |
+| `commit-commands` | Fluxo de commit, push e PR |
+| `pr-review-toolkit` | Agentes de review de pull request |
+| `superpowers` | Pacote de skills de desenvolvimento |
+
+> ⚠️ **`pr-review-toolkit` a reavaliar na E2.** Com o `revisor-de-codigo` no ar, ele
+> provavelmente virou redundante (`orquestracao-e-modelos.md` §3.1).
 
 > **Nota sobre plugins:** o `superpowers` puxa subagente sozinho em boa parte dos
 > fluxos. Em tarefa pequena, o preâmbulo *"não abra subagentes nesta sessão"* resolve
-> sem precisar desativar o plugin.
+> sem precisar desativar o plugin — **mas desde 14/11/2026 ele não é mais o padrão**: no
+> regime Max valem os revisores do §3.1 e §3.1.1 da orquestração (§10).
+
+> ⚠️ Plugins executam código com os seus privilégios, e a Anthropic não verifica o que vem
+> de fora do marketplace oficial.
+
+## Plugins ativos no app do Claude (conta claude.ai)
+
+| Plugin | Uso no Pet Hub |
+|---|---|
+| `engineering` | Arquitetura, code review, testing strategy, documentação |
+| `product-management` | Spec de feature, roadmap, priorização de escopo |
+
+> Os plugins `design`, `data`, `canva` e `figma` foram desligados no enxugamento de
+> 09/09/2026. **`design` religa quando as telas entrarem em ritmo** — cada plugin injeta as
+> descrições das suas skills no contexto a cada turno.
+
+São coisas diferentes dos plugins do Claude Code: estes ficam na conta e são
+carregados como *synced plugins* em sessões do Cowork e da nuvem, somando
+contexto. Não afetam sessões abertas no terminal.
+
 ---
- 
+
+## Escopos de configuração — referência rápida
+
+| Escopo | Arquivo | Vai pro Git? | Usar para |
+|---|---|---|---|
+| `user` | `~/.claude/settings.json` | **Não** | Genérico: modelo, `defaultMode`, git, `deny` de segredo |
+| `project` | `<repo>/.claude/settings.json` | **Sim** | Específico: `manage.py`, `pytest`, `npm`, hooks, LSP |
+| `local` | `<repo>/.claude/settings.local.json` | Não | Experimentos |
+
+**O que vive em `.claude/` no repositório:**
+
+```
+.claude/
+  settings.json          allowlist do projeto + registro do hook
+  agents/                os 8 subagentes (§3 da orquestração)
+  hooks/
+    lembrete-etapa.sh    imprime etapa e modelo na abertura
+  etapa                  uma linha, ex: E1 — trocar ao virar de etapa
+```
+
+---
+
+## Estratégia de uso do Claude Code (plano Pro)
+
+> Ponto 10 fechado em `orquestracao-e-modelos.md`. Estas práticas valem desde já.
+
+O plano Pro tem teto por janela de 5h e teto semanal. O gargalo do projeto não é gerar
+código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, código não lido
+é passivo.
+
+- **Planejar no app, executar no Claude Code.**
+  ⚠️ **Correção de 09/09/2026:** este documento dizia que planejar no app *"não pesa na
+  janela do terminal"*. A **janela de contexto** não é compartilhada, mas o **teto do
+  plano é** — app e Claude Code usam o mesmo pool. O ganho de decidir aqui permanece
+  (não sujar a janela do terminal, não virar migration errada); muda o **quando**.
+  `orquestracao-e-modelos.md` §1.
+
+- **Contexto fixo em arquivo** (`CLAUDE.md` + `docs/`). Sessão que começa reexplicando
+  o projeto paga o mesmo custo toda vez; contexto em arquivo se paga uma vez.
+
+- **Sessões curtas e escopadas**, `/clear` entre tarefas. Uma tarefa = uma sessão =
+  um commit revisável.
+
+- **Plan mode é trava, não pedido.** Entrar em plan mode antes de executar não é
+  cortesia — é o que impede código de virar migration antes da decisão fechar
+  (`architecture.md` §12.1). **E é o que liga o `opusplan`:** sem plan mode, a sessão
+  fica em Sonnet o tempo todo, inclusive planejando.
+
+- **Modo de permissão: a sessão abre em `auto`** *(`acceptEdits` desde 27/10/2026; `auto`
+  desde 14/11/2026 — §4.3)*.
+  Decisão e justificativa completas em `orquestracao-e-modelos.md` §4.3. Em resumo:
+  aprovação durante a execução é **repetição, não decisão** — a decisão foi aprovar o
+  plano. E o prompt de permissão é uma versão pior de checagens que já rodam sozinhas
+  (pre-commit e CI).
+  ⚠️ **O hook de lembrete de etapa é pré-requisito**, não conforto: sem ele a sessão abre
+  pronta para escrever e nada mais empurra para o plan mode.
+
+- **Pular revisor em template, CSS e migration de um campo**
+  (`orquestracao-e-modelos.md` §3.1.1). É a maior alavanca de teto do projeto — maior que
+  qualquer ajuste de modelo. O critério: *o teste pegaria esse erro?*
+
+- **Avaliar Max na fase pesada de implementação** — na segunda vez que bater o teto
+  semanal com trabalho real esperando. Reavaliar depois de duas semanas com a regra de
+  revisores valendo.
+
+- **Subagente só onde há julgamento** — configuração com teste objetivo não se
+  beneficia, e cada subagente reconstrói o contexto do zero (`architecture.md` §12.1).
+
+---
+
 ## Máquina
- 
+
 - WSL (Ubuntu) no Windows, pelo terminal integrado do VS Code (Remote - WSL).
 - Usuário Linux `thabata`, projeto em `~/projetos/pet_hub`.
 - Node via nvm (v24 na época do setup) — usado só para o build do Tailwind.
+- Nome do computador no app do Claude: **`jump`**.
+
+### ⚠️ A ponte da nuvem não alcança o WSL — *verificado em 27/10/2026*
+
+Sessões do Claude na nuvem (Cowork) conseguem ler e escrever arquivos da máquina, mas
+**só do lado Windows** — `Documents`, `Downloads`, `OneDrive`, `AppData`. O WSL é outro
+filesystem e **não aparece** na lista de pastas.
+
+**Consequência:** nenhuma sessão da nuvem escreve no repositório nem no `~/.claude/`.
+Quem aplica mudança de arquivo é **sempre o Claude Code**. Daqui sai o parágrafo e o
+conteúdo; de lá sai o commit. E não vale contornar movendo o projeto para o lado
+Windows — é exatamente o que a armadilha do `/mnt/c` abaixo proíbe.
+
+**Transporte de arquivo da nuvem para o repo, quando necessário:** salvar em `Downloads`,
+mover para a raiz do repo, e pedir ao Claude Code que **mescle** (nunca substitua) e
+apague o arquivo de transporte no fim.
 
 ### Ambiente
 
@@ -184,31 +212,34 @@ venv. Todo comando usa `python3` ou o venv ativado (`.venv/bin/python`).
   corrigido com `chown -R` de volta para `thabata`.
 
 ## Claude Code
- 
+
 Instalado com o **instalador nativo**, não npm:
- 
+
 ```bash
 curl -fsSL https://claude.ai/install.sh | bash
 ```
- 
+
 O npm global falhou com `native binary not installed` (o postinstall não rodou).
 O nativo também atualiza sozinho em background, o que o npm global não faz.
- 
+
 Binário em `~/.local/bin/claude`. Foi preciso adicionar ao PATH:
- 
+
 ```bash
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 ```
- 
+
 Diagnóstico da instalação: `claude doctor`.
- 
+Conferir configuração aplicada: `/permissions` e `/hooks` dentro da sessão.
+
+> ⚠️ **Mudança de permissão não pega na sessão corrente** — sair e abrir de novo.
+
 ## MCP do GitHub
- 
+
 Configurado manualmente com PAT, porque o OAuth do plugin
 `github@claude-plugins-official` não completava no WSL — o fluxo precisa abrir
 o navegador do Windows a partir do Linux e falha silenciosamente. O plugin foi
 desinstalado; só o servidor MCP configurado à mão ficou.
- 
+
 ```bash
 read -rsp "Cole o token e Enter: " TOKEN; echo; echo ${#TOKEN}
 # conferir que imprime ~93 ANTES de continuar
@@ -216,7 +247,7 @@ claude mcp add --transport http github https://api.githubcopilot.com/mcp/ \
   --header "Authorization: Bearer $TOKEN" --scope user
 unset TOKEN
 ```
- 
+
 - Escopo **user**: o token fica em `~/.claude.json` e **não corre risco de ir
   pro Git**. Nunca usar `--scope project` com segredo — aí ele vai parar no
   `.mcp.json` do repositório.
@@ -226,8 +257,9 @@ unset TOKEN
   é isso — refazer o bloco acima com um token novo.
 - 45 tools, mas o custo de contexto é baixo: o Claude Code usa *tool search* por
   padrão, carregando só os nomes e buscando a definição sob demanda.
+
 ### Armadilhas que custaram tempo
- 
+
 - `Authorization header is badly formatted` com `Bearer` vazio = a variável
   `$TOKEN` estava vazia na hora do `add`. Sempre conferir com `echo ${#TOKEN}`,
   que mostra o tamanho sem revelar o valor.
@@ -235,18 +267,19 @@ unset TOKEN
   `Ctrl+V` não funciona. Colar duas vezes dá tamanho 196 em vez de 93.
 - Comandos que começam com `claude`, `git`, `read`, `npm` rodam no **terminal**.
   Comandos que começam com `/` rodam **dentro da sessão** do Claude Code.
+
 ---
- 
+
 ## Regra de segurança do projeto
- 
+
 Credencial nunca passa por chat — nem com o Claude, nem com ninguém.
 Vale para o PAT do GitHub, e valerá para a chave do gateway de pagamento, a
 string de conexão do banco e qualquer chave de API. Tudo em variável de ambiente
 e `.env` fora do Git.
- 
+
 Hábito adotado: conferir variável de segredo com `echo ${#VAR}` — mostra o
 tamanho sem imprimir o conteúdo.
- 
+
 ### Segredos
 
 - **Nunca editar linha de `.env` com `sed`, `awk` ou regex** — caractere
@@ -256,6 +289,11 @@ tamanho sem imprimir o conteúdo.
   `echo ${#DJANGO_SECRET_KEY}`.
 - **Chave que apareceu em qualquer output é chave queimada** — rotaciona,
   não avalia o risco.
+
+> ⚠️ **As duas regras acima agora também estão no `deny` do Claude Code**
+> (`orquestracao-e-modelos.md` §4.3) — `.env` barrado pelo Read e pelas vias de Bash.
+> **A trava por Bash é lombada, não muro:** variação de shell escapa do padrão. A proteção
+> de verdade continua sendo `.env` fora do Git mais o grep do pre-commit.
 
 ### Variáveis de produção (Render)
 
@@ -298,6 +336,65 @@ commitar os três arquivos juntos (`package.json`, `package-lock.json`,
 `static/css/input.css` — troca de major do Tailwind é o momento mais provável de a
 sintaxe de `@source` mudar.
 
+### Barra de qualidade do frontend — *fechada em 27/10/2026*
+
+> Estas regras valem para **tela nova**. As telas da E3/E3.5 se ajustam à identidade de
+> `docs/marca-identidade.md` (chegou em 14/11/2026, provisória) — a troca de tokens vai
+> mexer nelas de qualquer jeito. **Não é sprint de retrabalho:** é tarefa da fila.
+
+**1. Token semântico, nunca valor cru.** `bg-surface`, `text-main`, `border-border`,
+`bg-brand-primary` — nunca `bg-blue-500`, `teal-700` nem hex no template. **Os tokens
+moram no bloco `@theme` de `static/css/input.css`** (Tailwind v4 — **não existe
+`tailwind.config.js`**, §13.9 do `architecture.md`); os nomes e valores são os de
+`docs/marca-identidade.md` §3.1. Trocar a marca é editar `BRAND` (settings) + o `@theme` + o
+arquivo do logo, e nada mais. **É esta regra que deixa o frontend e o branding correrem em
+paralelo.** O nome da marca nunca é escrito à mão no template: `{{ BRAND.name }}`.
+
+**2. Dois registros visuais da mesma marca.** É a decisão de design mais difícil do
+produto, porque os dois usuários são opostos:
+
+| | Tutor | Painel do fornecedor |
+|---|---|---|
+| Contexto | celular, na rua, uma mão | recepção ou tablet, ambiente molhado e barulhento |
+| Distância | perto | **de longe, com a mão suja** |
+| Emoção | está entregando um **ser vivo** a um estranho — confiança, não encantamento | ferramenta de trabalho |
+| Otimizar para | clareza e tranquilidade | **densidade, contraste e velocidade** |
+| Pressupõe | nada | **nunca usou sistema de gestão** (`CLAUDE.md`) |
+
+**3. Telas operacionais têm exigência maior de acessibilidade.** Contraste **AA em todo o
+produto e AAA no painel do fornecedor** — tela lida de longe, sob luz ruim. Alvo de toque
+mínimo de **48px no app do tutor e 56px no balcão do pet shop** (mão molhada, luva) —
+`docs/marca-identidade.md` §3.4, mais estrito que os 44px que valiam até 14/11/2026.
+**Status nunca comunicado só por cor** — sempre cor + texto ou ícone,
+porque `AGUARDANDO`/`CONFIRMADO`/`NÃO RESPONDEU` (`cancelamentos.md`) é informação
+operacional, não decoração.
+
+**4. Peso da página é requisito, não refinamento.** Público brasileiro, muitos em Android
+antigo e 4G. Sem fonte paga, sem biblioteca de ícones inteira, sem imagem pesada. O stack
+já ajuda: HTMX é arquivo estático e o CSS é um `output.css` buildado.
+
+**5. Cada etapa entrega suas telas.** Em Django + HTMX **não existe frontend separado** — o
+template é a saída da view, e a interação é definida pela resposta parcial do servidor.
+Etapa que entrega só serviço descobre tarde que a assinatura devolve a forma errada para
+renderizar parcial. **E4, E5 e E6 não voltam a ser só backend.**
+
+> ⚠️ **O Admin não é a tela do produto** (`claude/testar-telas.md`). Ele mostra o modelo de
+> dados; dá para ter schema correto e produto inusável.
+
+**6. Microcopy é parte da tela.** Mostrar *"Incluso"*, nunca *"R$ 0,00"* — zero parece erro
+de sistema (`catalogo-servicos.md` §5.2). O custo de cada opção aparece **antes** do clique,
+não depois (`cancelamentos.md` §2.4.3). Observação do tutor aparece **na tela de execução**,
+junto ao nome do pet — se fica só salva no agendamento, o campo existe e não funciona
+(`catalogo-servicos.md` §6.4).
+
+> **De onde vem o resto:** paleta, tipografia (Manrope nos títulos, Inter no texto, escala
+> por superfície), regras de interface, os dois registros (tutor × balcão) e a **microcopy**
+> saem de `docs/marca-identidade.md` — é a fonte da verdade, não um briefing. Os valores
+> entram no `@theme` de `static/css/input.css` e numa biblioteca de parciais, sem tocar na
+> marcação. Texto de WhatsApp continua em `docs/notificacoes.md`; tela e mensagem dizem a
+> mesma coisa.
+
+
 ## Os nove apps de domínio — fechado em 10/09/2026
 
 ```
@@ -339,6 +436,29 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
   `.venv/bin/pip install -r requirements-dev.txt` traz o ruff. Sem ele, o hook
   para com a mensagem de como instalar, em vez de pular a checagem.
 
+**Commit só de `docs/` pula o pytest** *(16/11/2026, T-001)*. Nenhum teste lê
+arquivo de `docs/`, e o commit de decisão é o mais frequente. **Grep de segredo
+e ruff continuam rodando sempre.** A decisão olha o **stage**
+(`git diff --cached --name-only --no-renames -z`) e, na dúvida, roda:
+
+- basta **um** arquivo fora de `docs/` — inclusive `claude/`, `.githooks/`,
+  `.github/` — para o pytest rodar;
+- **mover** código para `docs/` roda (`--no-renames` mostra a remoção na
+  origem);
+- **stage vazio** (`--allow-empty`) roda;
+- nome com acento é reconhecido (`-z` evita as aspas do `core.quotePath`).
+
+Testes em `tests/test_pre_commit.py`, com repo git de verdade em `tmp_path`.
+**O alicerce do §4.3 não muda:** o que o hook deixa de rodar não pode quebrar
+teste nenhum, e o CI segue rodando ruff + pytest em todo PR. ⚠️ **Se um teste
+passar a ler arquivo de `docs/`, esta regra cai** — o hook teria que rodar o
+pytest também nesse caso.
+
+> ⚠️ **Este hook é o que sustenta o modo de permissão (`auto`).** A decisão de reduzir aprovação
+> (`orquestracao-e-modelos.md` §4.3) se apoia nele e no CI: checagem automática não cansa,
+> e quem aprovou trinta prompts aprova o trigésimo primeiro sem ler. **Se este hook deixar
+> de rodar, a decisão do §4.3 perde o alicerce.**
+
 **Limitações conhecidas, não resolvidas agora:**
 
 - **O hook testa a árvore de trabalho, não o stage.** Se o commit é parcial
@@ -346,10 +466,15 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
   diferente do que foi de fato commitado. Resolver exige stash dentro do
   hook, que tem os próprios modos de falhar — fica como limitação
   conhecida.
+- **`git commit --amend` só com `docs/` em stage pula o pytest**, mesmo que o
+  commit emendado tenha código — o hook vê só o que mudou agora. O código
+  já passou pelo pytest no commit original.
 - **`git commit --no-verify` pula o hook.** Documentado de propósito: numa
   madrugada com trabalho pela metade, a saída mais fácil é desabilitar o
   hook de vez — melhor que a pessoa saiba que `--no-verify` já resolve o
   bloqueio pontual sem precisar tocar em configuração.
+  ⚠️ **Mas está no `deny` do Claude Code desde 27/10/2026** — continua sendo **sua** saída
+  de emergência, não algo que o agente encontra sozinho quando um teste incomoda.
 - **Quando a suíte passar de ~10s**, o hook deixa de ser barato e a regra
   vira "hook roda subconjunto rápido, CI roda tudo". Não é agora.
 
@@ -363,7 +488,8 @@ push na main → CI (ruff, pytest) verde → Render → buildCommand (pip, colle
 ```
 
 **A porta do deploy é o CI** (`autoDeployTrigger: checksPass`, `architecture.md` §13.7):
-commit da `main` sem check verde não chega à produção.
+commit da `main` sem check verde não chega à produção. **É o segundo alicerce do §4.3** —
+`git push` está liberado sem prompt justamente porque o CI é a porta, não a aprovação.
 
 ⚠️ **G37 tira o `migrate` do `buildCommand`** na E5 — vira passo controlado
 (`preDeployCommand` ou manual), junto com o staging.
@@ -375,8 +501,30 @@ localmente.
 **Os ~50s do primeiro acesso são o plano gratuito acordando, não bug** (G30).
 
 ---
- 
+
+## Onde o projeto está — **E3.5** *(confirmado em 27/10/2026)*
+
+E3 (busca e reserva) foi aceita e corrigida — `architecture.md` registra E3.x1 (24/09),
+E3.x2 e E3.x3. O `claude/testar-telas.md` tem o cenário do seed e a busca sem cadastro; o
+roteiro tela a tela de C2…C6 **ainda não foi escrito** (`docs/status.md` L6) — e C5 (checkout)
+e C6 (agenda do dia) ainda são placeholders (L5). *(Corrigido em 15/11/2026: esta frase dizia
+que o roteiro já testava C2…C6.)*
+
+> ⚠️ **O calendário do `orquestracao-e-modelos.md` §9 lista itens de E1 a E3 que podem ter
+> sido pulados** — as skills `nova-entidade` e `migration-segura`, o uso do
+> `revisor-de-agenda`, o religamento do plugin `design`. Conferir contra o código antes de
+> considerar aquelas etapas fechadas.
+
 ## Próximo passo
- 
-**E1 — cadastros e catálogo.** Usar as skills `nova-entidade` e `guarda-de-escopo`
-(`architecture.md` §12.2), e lembrar do **G34**.
+
+1. **Aplicar o §4.3 e o §4.2 da orquestração** — modo de permissão e hook de lembrete.
+2. ~~**Corrigir o `seed_demo`**~~ ✅ *feito em 27/10/2026* — o seed agora tem fornecedores
+   **fixos** (95–98% do mercado) e móveis; cenário em `claude/testar-telas.md`.
+3. **Olhar o G45 com o fixo no banco** — *"o fixo continua sem horário na busca"*. A
+   pendência existe desde E3 mas nunca apareceu na tela, porque não havia fixo para
+   renderizar. **Agora há:** `seed_demo --fixo` e a busca em Santo André.
+4. **Conferir se os templates de E3 têm premissa de móvel** — vocabulário de *parada* e
+   *vaga* onde o fixo precisa de *slot de agenda*. Eles foram escritos quando o seed só
+   tinha van.
+5. Seguir para **E4 — vagas, fila e custos**. ⚠️ O **rateio** de E4 é Opus (§6.2).
+

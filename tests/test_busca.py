@@ -21,7 +21,7 @@ from agendamentos.services.busca import ResultadoBusca, buscar_fornecedores
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente
 from agendamentos.services.reserva import ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from catalogo.services import compor_atendimento
+from catalogo.services import compor_atendimento, servicos_oferecidos
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
 from fornecedores.services import criar_van
@@ -224,6 +224,92 @@ def test_celula_de_item_de_catalogo_inativo_nao_conta(busca):
     ItemCatalogo.objects.filter(fornecedor=busca.fornecedor_b_movel).update(ativo=False)
 
     assert _nomes(buscar_fornecedores(busca.regiao, pet=busca.pet)) == ["A Móvel"]
+
+
+# ─── A mesma regra do carrinho — E3.x4 ───
+#
+# `servicos_oferecidos` (o que o carrinho lista) e a aptidão da busca leem a
+# MESMA regra: busca que mostra o pet shop e carrinho que não tem o que vender
+# é a discordância que este bloco impede.
+
+
+def _slugs(servicos):
+    return [servico.slug for servico in servicos]
+
+
+@pytest.mark.django_db
+def test_servicos_oferecidos_lista_so_o_que_o_pet_pode_comprar_na_ordem_do_catalogo(busca):
+    movel = busca.fornecedor_a_movel
+    # Cadastrado fora de ordem de propósito: quem ordena é o catálogo, não o cadastro.
+    busca.cadastrar(movel, busca.corte, modo=INCLUSO)
+    busca.cadastrar(movel, Servico.objects.get(slug="hidratacao"))
+    busca.cadastrar(movel, busca.banho)
+    busca.cadastrar(movel, Servico.objects.get(slug="limpeza-ouvido"), modo=NAO_OFERECE)
+    busca.cadastrar(movel, Servico.objects.get(slug="escovacao-dentes"), porte="PEQUENO")  # célula de outro porte
+
+    assert _slugs(servicos_oferecidos(movel, busca.pet)) == ["banho", "hidratacao", "corte-unhas"]
+
+
+@pytest.mark.django_db
+def test_servicos_oferecidos_nunca_traz_a_celula_de_outro_fornecedor(busca):
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho)
+    busca.cadastrar(busca.fornecedor_b_movel, busca.banho)
+    busca.cadastrar(busca.fornecedor_b_movel, busca.corte)
+
+    assert _slugs(servicos_oferecidos(busca.fornecedor_a_movel, busca.pet)) == ["banho"]
+    assert _slugs(servicos_oferecidos(busca.fornecedor_b_movel, busca.pet)) == ["banho", "corte-unhas"]
+
+
+@pytest.mark.django_db
+def test_servicos_oferecidos_exclui_item_inativo_servico_inativo_e_servico_bloqueado(busca):
+    movel = busca.fornecedor_a_movel
+    busca.cadastrar(movel, busca.banho)  # o controle: continua na lista
+    busca.cadastrar(movel, busca.corte)
+    ItemCatalogo.objects.filter(fornecedor=movel, servico=busca.corte).update(ativo=False)
+    busca.cadastrar(movel, Servico.objects.get(slug="hidratacao"))
+    Servico.objects.filter(slug="hidratacao").update(ativo=False)
+    # §5.7 — tosa na máquina é bloqueada em cão de pelo curto: a célula existe (criada à mão), o serviço não se vende.
+    busca.cadastrar(movel, Servico.objects.get(slug="tosa-maquina"))
+
+    assert _slugs(servicos_oferecidos(movel, busca.pet)) == ["banho"]
+
+
+@pytest.mark.django_db
+def test_busca_com_pet_tira_quem_so_tem_celula_de_servico_bloqueado(busca):
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho)
+    busca.cadastrar(busca.fornecedor_b_movel, Servico.objects.get(slug="tosa-maquina"))
+
+    assert _nomes(buscar_fornecedores(busca.regiao, pet=busca.pet)) == ["A Móvel"]
+
+    # Controle: com o banho, o B volta.
+    busca.cadastrar(busca.fornecedor_b_movel, busca.banho)
+    assert _nomes(buscar_fornecedores(busca.regiao, pet=busca.pet)) == ["A Móvel", "B Móvel"]
+
+
+@pytest.mark.django_db
+def test_busca_com_pet_tira_quem_so_tem_celula_de_servico_inativo(busca):
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho)
+    busca.cadastrar(busca.fornecedor_b_movel, busca.corte)
+    Servico.objects.filter(slug="corte-unhas").update(ativo=False)
+
+    assert _nomes(buscar_fornecedores(busca.regiao, pet=busca.pet)) == ["A Móvel"]
+
+    # Controle: o serviço reativado devolve o B.
+    Servico.objects.filter(slug="corte-unhas").update(ativo=True)
+    assert _nomes(buscar_fornecedores(busca.regiao, pet=busca.pet)) == ["A Móvel", "B Móvel"]
+
+
+@pytest.mark.django_db
+def test_todo_fornecedor_da_busca_com_pet_tem_o_que_oferecer_no_carrinho(busca):
+    """A paridade em si: quem a busca mostra para o pet tem o que vender a ele."""
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho)
+    busca.cadastrar(busca.fornecedor_b_movel, busca.corte, modo=INCLUSO)
+
+    resultados = buscar_fornecedores(busca.regiao, pet=busca.pet)
+
+    assert _nomes(resultados) == ["A Móvel", "B Móvel"]
+    for resultado in resultados:
+        assert servicos_oferecidos(resultado.fornecedor, busca.pet).exists()
 
 
 # ─── Aptidão pela política de condição — R3, §4.9 ───

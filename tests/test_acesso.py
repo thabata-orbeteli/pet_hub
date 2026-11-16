@@ -1,0 +1,178 @@
+"""Login, logout e despacho por papel (E3.5 C1, §17) — a porta das telas."""
+
+import re
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.template.loader import render_to_string
+from django.test import RequestFactory
+
+from contas.models import Membro, PerfilCliente
+from fornecedores.models import Empresa
+
+SENHA = "senha-de-teste-123"
+
+
+@pytest.fixture
+def usuario(db):
+    """Com senha de verdade — é o único teste que passa pelo formulário de login
+    (o hasher MD5 do conftest mantém o custo baixo)."""
+    return get_user_model().objects.create_user(username="pessoa", password=SENHA)
+
+
+@pytest.fixture
+def membro(usuario):
+    empresa = Empresa.objects.create(razao_social="Empresa A", cnpj="11111111000111")
+    return Membro.objects.create(user=usuario, empresa=empresa, papel=Membro.Papel.DONO)
+
+
+@pytest.fixture
+def perfil_cliente(usuario):
+    return PerfilCliente.objects.create(user=usuario, telefone="11999990000")
+
+
+def _entrar(client, usuario, next_=None):
+    dados = {"username": usuario.username, "password": SENHA}
+    if next_:
+        dados["next"] = next_
+    return client.post("/entrar/", dados)
+
+
+# ─── anônimo ───
+
+
+@pytest.mark.parametrize("rota", ["/", "/painel/agenda/"])
+def test_anonimo_vai_para_o_login_e_volta_depois(client, rota):
+    resposta = client.get(rota)
+
+    assert resposta.status_code == 302
+    assert resposta.url == f"/entrar/?next={rota}"
+
+
+def test_pagina_de_login_abre_para_anonimo(client):
+    resposta = client.get("/entrar/")
+
+    assert resposta.status_code == 200
+    assert b'name="password"' in resposta.content
+
+
+def test_login_com_senha_errada_avisa_em_portugues(client, usuario):
+    resposta = client.post("/entrar/", {"username": usuario.username, "password": "errada"})
+
+    assert resposta.status_code == 200
+    assert "senha" in resposta.content.decode().lower()
+    assert "Please enter" not in resposta.content.decode()
+
+
+# ─── despacho por papel: o caminho inteiro, com POST no login ───
+
+
+def test_membro_cai_na_agenda_do_dia(client, usuario, membro):
+    resposta = _entrar(client, usuario)
+
+    assert resposta.status_code == 302
+    assert resposta.url == "/"
+    assert client.get("/", follow=False).url == "/painel/agenda/"
+    assert client.get("/painel/agenda/").status_code == 200
+
+
+def test_cliente_cai_na_busca(client, usuario, perfil_cliente):
+    _entrar(client, usuario)
+
+    assert client.get("/").url == "/busca/"
+    assert client.get("/busca/").status_code == 200
+
+
+def test_quem_e_membro_e_cliente_cai_na_agenda(client, usuario, membro, perfil_cliente):
+    """Dono de pet shop que também é tutor: o painel vem primeiro."""
+    _entrar(client, usuario)
+
+    assert client.get("/").url == "/painel/agenda/"
+
+
+def test_staff_sem_papel_cai_no_admin(client, usuario):
+    usuario.is_staff = True
+    usuario.save()
+    _entrar(client, usuario)
+
+    assert client.get("/").url == "/admin/"
+
+
+def test_usuario_sem_papel_e_sem_staff_recebe_403(client, usuario):
+    _entrar(client, usuario)
+
+    resposta = client.get("/")
+
+    assert resposta.status_code == 403
+    assert "não tem acesso" in resposta.content.decode()
+
+
+# ─── cada rota confere o papel ───
+
+
+def test_cliente_nao_entra_na_agenda_do_fornecedor(client, usuario, perfil_cliente):
+    client.force_login(usuario)
+
+    assert client.get("/painel/agenda/").status_code == 403
+
+
+@pytest.mark.django_db
+def test_busca_e_publica_e_o_membro_a_ve_como_visitante(client, usuario, membro):
+    """Desde 14/11/2026 a busca não exige conta (§3.8.7) — é dado público. Quem
+    é do pet shop e abre a busca é um visitante: sem filtro de pet, sem 403."""
+    client.force_login(usuario)
+
+    resposta = client.get("/busca/")
+
+    assert resposta.status_code == 200
+    assert b'name="pet"' not in resposta.content
+
+
+@pytest.mark.django_db
+def test_agendar_continua_exigindo_conta_de_cliente(client, usuario, membro):
+    """O que a busca soltou fica solto só na busca: o carrinho segue 403 para quem
+    não é tutor, e redireciona o anônimo (`test_busca_sem_cadastro.py`)."""
+    client.force_login(usuario)
+
+    assert client.get("/fornecedores/1/carrinho/").status_code == 403
+
+
+# ─── logout ───
+
+
+def test_sair_encerra_a_sessao(client, usuario, membro):
+    client.force_login(usuario)
+
+    resposta = client.post("/sair/")
+
+    assert resposta.status_code == 302
+    assert resposta.url == "/entrar/"
+    assert client.get("/painel/agenda/").status_code == 302
+
+
+# ─── base.html ───
+
+
+def test_pagina_logada_manda_o_csrf_em_todo_pedido_htmx(client, usuario, membro):
+    client.force_login(usuario)
+
+    html = client.get("/painel/agenda/").content.decode()
+
+    assert re.search(r"""hx-headers='\{"X-CSRFToken": "[A-Za-z0-9]{32,}"\}'""", html), "token ausente ou vazio"
+
+
+def test_base_mostra_as_mensagens_do_django(usuario):
+    from django.contrib.messages.storage.fallback import FallbackStorage
+    from django.contrib import messages
+
+    request = RequestFactory().get("/")
+    request.user = usuario
+    request.session = {}
+    request._messages = FallbackStorage(request)
+    messages.success(request, "Deu certo.")
+    messages.error(request, "Deu errado.")
+
+    html = render_to_string("registration/login.html", {"form": None}, request=request)
+
+    assert "Deu certo." in html
+    assert "Deu errado." in html

@@ -33,6 +33,16 @@ REGISTRO = {
         "multiplos-pets.md §3.3",
         "Buraco máximo entre atendimentos da MESMA reserva — 0 = encostados ou simultâneos",
     ),
+    "OBSERVACAO_MAX_CARACTERES": Parametro(
+        500,
+        "catalogo-servicos.md §6.2 · architecture.md §4.19",
+        "Tamanho máximo da observação do atendimento, por pet, contado depois do strip — regra de entrada, sem CHECK",
+    ),
+    "FAIXA_HORARIO_MINUTOS": Parametro(
+        10,
+        "architecture.md §4.18",
+        "Largura da faixa de horário mostrada ao cliente — nunca o minuto cravado",
+    ),
 }
 
 

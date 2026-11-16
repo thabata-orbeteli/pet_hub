@@ -1,0 +1,14 @@
+{% load apresentacao %}
+{% if aviso %}<p class="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ aviso }}</p>{% endif %}
+{% if bloco.recusa %}
+<p class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{{ bloco.recusa }}</p>
+{% elif bloco.composicao %}
+<ul class="space-y-1 border-t border-slate-100 pt-2 text-sm">
+    {% for linha in bloco.composicao.linhas %}
+    <li class="flex justify-between gap-2"><span>{{ linha.nome }}</span><span class="font-medium">{{ linha|preco_item }}</span></li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">Marque pelo menos um serviço para esse atendimento, ou tire {{ bloco.pet.nome }} do carrinho.</p>
+{% endif %}
+{% if oob %}{% include "carrinho/_rodape.html" %}{% endif %}

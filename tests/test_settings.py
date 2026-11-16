@@ -1,12 +1,23 @@
+import http.client
 import importlib
+import io
+import json
 import os
 
 import pytest
+import sentry_sdk
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
+from django.test import Client
+from sentry_sdk.transport import Transport
 
-ENV_KEYS = ("DJANGO_SECRET_KEY", "DJANGO_DEBUG", "DJANGO_ALLOWED_HOSTS")
+from agendamentos import views as views_da_busca
+from regioes import viacep
+
+# SENTRY_DSN entra para o reload nunca herdar o DSN de verdade de um `.env` de
+# dev: só os testes do Sentry ligam, e com DSN falso e transporte que não envia.
+ENV_KEYS = ("DJANGO_SECRET_KEY", "DJANGO_DEBUG", "DJANGO_ALLOWED_HOSTS", "SENTRY_DSN")
 
 # §16.6 — settei condicionais: `if not DEBUG:` do settings.py só os atribui
 # quando entra no bloco. `importlib.reload` reexecuta o módulo do topo, mas
@@ -106,3 +117,176 @@ def test_dominio_apps_estao_instalados():
         "catalogo", "agendamentos", "financeiro", "notificacoes",
     }
     assert esperados.issubset(set(settings.INSTALLED_APPS))
+
+
+# ─── O CEP não chega ao Sentry (G51, §3.8.7, §16.3) ───
+#
+# Três caminhos, num erro DENTRO do request em que o CEP foi digitado: (1) o
+# corpo do POST, (2) o breadcrumb do `http.client` com a URL do ViaCEP — o path
+# é o CEP — e (3) as variáveis locais das frames. O `caplog` dos testes da busca
+# não enxerga nenhum dos três; aqui o evento é o que o Sentry MANDARIA.
+
+# CEP real de Santo André: o banco de teste já traz o ABC curado por migration,
+# então ele cai numa faixa nossa e a busca vai ao ViaCEP.
+CEP = "09010100"
+CEP_DIGITADO = "09010-100"
+DSN_FALSO = "https://chave-falsa@o0.ingest.sentry.io/0"
+
+
+class _TransporteQueGuarda(Transport):
+    """No lugar do HTTP do Sentry: guarda o evento em vez de mandar."""
+
+    def __init__(self):
+        super().__init__()
+        self.eventos = []
+
+    def capture_envelope(self, envelope):
+        evento = envelope.get_event()
+        if evento is not None:
+            self.eventos.append(evento)
+
+
+@pytest.fixture
+def eventos_do_sentry(reload_settings):
+    """Liga o Sentry pelo `sentry_sdk.init` do PRÓPRIO settings.py (é ele que
+    está sob teste) e troca só o transporte. O `isolation_scope` impede que um
+    breadcrumb de um teste apareça no evento de outro."""
+    reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "SENTRY_DSN": DSN_FALSO})
+    cliente = sentry_sdk.get_client()
+    assert cliente.is_active()  # o controle: o settings.py ligou o Sentry
+    cliente.transport.kill()
+    transporte = _TransporteQueGuarda()
+    cliente.transport = transporte
+    try:
+        with sentry_sdk.isolation_scope():
+            yield transporte.eventos
+    finally:
+        cliente.close()
+        sentry_sdk.get_global_scope().set_client(None)
+
+
+def _onde_aparece(valor, *pedacos, caminho="evento"):
+    """Os caminhos do evento em que algum dos pedaços aparece — a falha diz por
+    onde o CEP vazou, não só que vazou."""
+    if isinstance(valor, dict):
+        return [
+            achado
+            for chave, filho in valor.items()
+            for achado in _onde_aparece(filho, *pedacos, caminho=f"{caminho}.{chave}")
+        ]
+    if isinstance(valor, (list, tuple)):
+        return [
+            achado
+            for indice, filho in enumerate(valor)
+            for achado in _onde_aparece(filho, *pedacos, caminho=f"{caminho}[{indice}]")
+        ]
+    texto = str(valor)
+    return [f"{caminho} = {texto[:120]!r}" for pedaco in pedacos if pedaco in texto][:1]
+
+
+class _SocketDoViaCepCaido:
+    """O ViaCEP responde 500 pelo `http.client` de verdade — é ele que a
+    integração do Sentry instrumenta — sem sair para a rede."""
+
+    def sendall(self, _dados):
+        pass
+
+    def makefile(self, *_args, **_kwargs):
+        return io.BytesIO(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n")
+
+    def close(self):
+        pass
+
+
+def _viacep_cai_no_meio_da_busca(eventos, monkeypatch):
+    """Caminhos (1) e (2): o `logger.error` da queda do ViaCEP (§4.23) É o
+    evento, e ele nasce no request que tem o CEP."""
+    conexoes = []
+
+    def conectar(self):
+        conexoes.append(self.host)
+        self.sock = _SocketDoViaCepCaido()
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", conectar)
+
+    resposta = Client().post("/busca/regiao/", {"cep": CEP_DIGITADO})
+
+    assert resposta.status_code == 302
+    assert conexoes == ["viacep.com.br"]  # a chamada ao ViaCEP saiu pelo http.client
+    assert len(eventos) == 1
+    assert "ViaCEP indisponível" in json.dumps(eventos[0], ensure_ascii=False)  # o alarme chegou
+
+
+def _banco_cai_no_meio_da_busca(eventos, monkeypatch):
+    """Caminho (3), e o (1) de novo: qualquer exceção não tratada depois de o
+    CEP ser lido leva as variáveis da frame — `cep` em `escolher_regiao`."""
+
+    def banco_caiu(_cep):
+        raise RuntimeError("o banco caiu")
+
+    monkeypatch.setattr(views_da_busca, "resolver_cidade_por_cep", banco_caiu)
+
+    resposta = Client(raise_request_exception=False).post("/busca/regiao/", {"cep": CEP_DIGITADO})
+
+    assert resposta.status_code == 500
+    assert any("o banco caiu" in json.dumps(evento) for evento in eventos)  # o 500 chegou
+
+
+@pytest.mark.django_db
+def test_viacep_fora_do_ar_vira_evento_no_sentry_sem_o_cep(eventos_do_sentry, monkeypatch):
+    """É o caso comum, não o raro: toda queda do ViaCEP durante uma busca."""
+    _viacep_cai_no_meio_da_busca(eventos_do_sentry, monkeypatch)
+
+    assert _onde_aparece(eventos_do_sentry, CEP, CEP_DIGITADO) == []
+
+
+@pytest.mark.django_db
+def test_erro_500_na_busca_por_cep_vai_ao_sentry_sem_o_cep(eventos_do_sentry, monkeypatch):
+    _banco_cai_no_meio_da_busca(eventos_do_sentry, monkeypatch)
+
+    assert _onde_aparece(eventos_do_sentry, CEP, CEP_DIGITADO) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("cenario", "onde_o_cep_vaza"),
+    [
+        (_viacep_cai_no_meio_da_busca, {"request.data.cep", "breadcrumbs", "data.url"}),
+        (_banco_cai_no_meio_da_busca, {"request.data.cep", "vars.cep"}),
+    ],
+)
+def test_sem_as_tres_opcoes_o_cep_vaza_pelos_tres_caminhos(eventos_do_sentry, monkeypatch, cenario, onde_o_cep_vaza):
+    """Controle positivo dos dois testes acima: com as opções do G51 desfeitas
+    (os padrões do SDK), os mesmos cenários LEVAM o CEP ao evento — prova que o
+    detector acha o vazamento e que a ausência dele vem da configuração."""
+    opcoes = sentry_sdk.get_client().options
+    monkeypatch.setitem(opcoes, "max_request_body_size", "medium")
+    monkeypatch.setitem(opcoes, "include_local_variables", True)
+    monkeypatch.setitem(opcoes, "before_breadcrumb", None)
+
+    cenario(eventos_do_sentry, monkeypatch)
+
+    achados = " ".join(_onde_aparece(eventos_do_sentry, CEP, CEP_DIGITADO))
+    for trecho in onde_o_cep_vaza:
+        assert trecho in achados
+
+
+def test_o_filtro_de_breadcrumb_so_descarta_o_viacep(reload_settings):
+    """O filtro não pode engolir todo breadcrumb HTTP — os das outras chamadas
+    são o que explica um erro. `url.full` é a chave do modo de spans em stream
+    (`trace_lifecycle="stream"`), que troca a `url` do modo antigo."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    filtro = fresh._sem_breadcrumb_do_viacep
+    url_do_viacep = viacep.URL.format(cep=CEP)
+
+    do_viacep = {"category": "httplib", "data": {"url": url_do_viacep}}
+    do_viacep_em_stream = {"category": "httplib", "data": {"url.full": url_do_viacep}}
+    de_outro = {"category": "httplib", "data": {"url": "https://api.exemplo.com/ws/1/json/"}}
+    de_log = {"category": "agendamentos.views", "message": "qualquer coisa"}
+    sem_data = {"category": "httplib", "data": None}
+
+    assert filtro(do_viacep, {}) is None
+    assert filtro(do_viacep_em_stream, {}) is None
+    assert filtro(de_outro, {}) == de_outro
+    assert filtro(de_log, {}) == de_log
+    assert filtro(sem_data, {}) == sem_data

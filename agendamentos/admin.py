@@ -176,6 +176,10 @@ CAMPOS_DO_AGENDAMENTO = (
     "peso_kg",
     "condicoes_aplicadas",
     "buffer_minutos",
+    # E3.x4 — a instrução do tutor para esta vez. Readonly porque `save_model` só
+    # chama `remanejar`: campo editável aqui seria edição que some em silêncio
+    # (§4.23). A única porta de escrita é `criar_reserva`.
+    "observacao_atendimento",
     "criado_em",
 )
 

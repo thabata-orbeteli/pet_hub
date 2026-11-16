@@ -105,6 +105,8 @@ def test_parametro_devolve_o_valor_registrado():
     assert parametro("ANTECEDENCIA_MINIMA_MINUTOS") == 30
     assert parametro("ANTECEDENCIA_MAXIMA_DIAS") == 30
     assert parametro("INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS") == 0
+    assert parametro("OBSERVACAO_MAX_CARACTERES") == 500
+    assert parametro("FAIXA_HORARIO_MINUTOS") == 10
 
 
 def test_parametro_desconhecido_e_erro_barulhento():

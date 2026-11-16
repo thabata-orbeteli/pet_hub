@@ -17,16 +17,19 @@ princípio inteiro desta etapa.
 
 import datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.contrib import admin
+from django.contrib.auth import get_user_model
 from django.db import DataError, connection
+from django.test import RequestFactory
 from psycopg.errors import CheckViolation, UniqueViolation
 
 from agendamentos.admin import CAMPOS_DO_AGENDAMENTO, AgendamentoAdmin, ItemAgendamentoInline
 from agendamentos.models import Agendamento, ItemAgendamento, StatusAgendamento
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade
-from agendamentos.services.reserva import HorarioIndisponivel, ItemFixo, ItemMovel, criar_reserva
+from agendamentos.services.reserva import HorarioIndisponivel, ItemFixo, ItemMovel, criar_reserva, ultima_observacao
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import definir_ancora
 from fornecedores.models import PoliticaCondicao
@@ -108,12 +111,12 @@ def segundo_pet(cliente, nome="Mel", **campos):
     )
 
 
-def item_fixo(pet, hora, slugs=("banho",)):
-    return ItemFixo(pet=pet, inicio=local_(hora), servicos=[_servico(slug) for slug in slugs])
+def item_fixo(pet, hora, slugs=("banho",), **campos):
+    return ItemFixo(pet=pet, inicio=local_(hora), servicos=[_servico(slug) for slug in slugs], **campos)
 
 
-def item_movel(pet, parada, slugs=("banho",)):
-    return ItemMovel(pet=pet, parada=parada, servicos=[_servico(slug) for slug in slugs])
+def item_movel(pet, parada, slugs=("banho",), **campos):
+    return ItemMovel(pet=pet, parada=parada, servicos=[_servico(slug) for slug in slugs], **campos)
 
 
 def _item(agendamento, **campos):
@@ -419,6 +422,115 @@ def test_reserva_desfeita_no_meio_nao_deixa_item_nenhum(fixo):
     assert Agendamento.objects.filter(reserva__cliente=fixo.cliente).count() == 1  # só o que o teste plantou
 
 
+# ─── 2b. A observação do atendimento (E3.x4, catalogo-servicos.md §6.2) ───
+
+
+def _criado_em(agendamento, dia):
+    """`criado_em` é `auto_now_add` e o relógio congelado empataria tudo: quem
+    decide "a mais recente" precisa de instantes diferentes, então o teste os
+    fixa por UPDATE."""
+    Agendamento.objects.filter(pk=agendamento.pk).update(
+        criado_em=datetime.datetime(2026, 9, dia, 12, tzinfo=datetime.timezone.utc)
+    )
+
+
+@pytest.mark.django_db
+def test_fixo_multi_pet_grava_a_observacao_de_cada_pet_sem_as_bordas(fixo):
+    mel = segundo_pet(fixo.cliente)
+
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor_a_fixo,
+        [
+            item_fixo(fixo.pet, 10, observacao="  tosa bem baixinha  "),
+            item_fixo(mel, 10, observacao="deixar a orelha comprida"),
+        ],
+    )
+
+    por_pet = {agendamento.pet: agendamento.observacao_atendimento for agendamento in reserva.agendamentos.all()}
+    assert por_pet == {fixo.pet: "tosa bem baixinha", mel: "deixar a orelha comprida"}
+
+
+@pytest.mark.django_db
+def test_movel_grava_a_observacao(movel):
+    reserva = criar_reserva(
+        movel.cliente,
+        movel.fornecedor_a_movel,
+        [item_movel(movel.pet, movel.parada_a, observacao="tosa ursinho")],
+        endereco=movel.endereco,
+    )
+
+    [agendamento] = reserva.agendamentos.all()
+    assert agendamento.observacao_atendimento == "tosa ursinho"
+
+
+@pytest.mark.django_db
+def test_sem_observacao_o_agendamento_nasce_com_texto_vazio(fixo):
+    """Controle: quem não escreve nada não grava `None` nem espaço."""
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor_a_fixo,
+        [item_fixo(fixo.pet, 10), item_fixo(segundo_pet(fixo.cliente), 10, observacao="   ")],
+    )
+
+    assert {agendamento.observacao_atendimento for agendamento in reserva.agendamentos.all()} == {""}
+
+
+@pytest.mark.django_db
+def test_ultima_observacao_e_a_mais_recente_com_texto(agenda):
+    velha = criar_agendamento(
+        agenda, local_(9), local_(10), profissional=agenda.profissional_a, observacao_atendimento="tosa ursinho"
+    )
+    recente = criar_agendamento(
+        agenda, local_(10), local_(11), profissional=agenda.profissional_a, observacao_atendimento="tosa bem baixinha"
+    )
+    sem_texto = criar_agendamento(agenda, local_(11), local_(12), profissional=agenda.profissional_a)
+    _criado_em(velha, 1)
+    _criado_em(recente, 2)
+    _criado_em(sem_texto, 3)  # a mais nova não tem texto: pedido vazio não apaga o anterior
+
+    assert ultima_observacao(agenda.pet) == "tosa bem baixinha"
+
+
+@pytest.mark.django_db
+def test_ultima_observacao_vale_qualquer_status_e_qualquer_fornecedor(agenda):
+    """É o último desejo do tutor, mesmo que aquela reserva tenha expirado ou
+    tenha sido em outro pet shop."""
+    expirado = criar_agendamento(
+        agenda,
+        local_(9),
+        local_(10),
+        reserva=agenda.reserva_b_fixo,
+        profissional=agenda.profissional_b,
+        status=StatusAgendamento.EXPIRADO,
+        observacao_atendimento="deixar a orelha comprida",
+    )
+    _criado_em(expirado, 1)
+
+    assert ultima_observacao(agenda.pet) == "deixar a orelha comprida"
+
+
+@pytest.mark.django_db
+def test_ultima_observacao_nao_mistura_os_pets_do_mesmo_tutor(agenda):
+    mel = segundo_pet(agenda.cliente)
+    da_mel = criar_agendamento(
+        SimpleNamespace(**{**vars(agenda), "pet": mel}),
+        local_(9),
+        local_(10),
+        profissional=agenda.profissional_a,
+        observacao_atendimento="tosa da Mel",
+    )
+    _criado_em(da_mel, 1)
+
+    assert ultima_observacao(mel) == "tosa da Mel"
+    assert ultima_observacao(agenda.pet) == ""  # o Thor não herda a da Mel
+
+
+@pytest.mark.django_db
+def test_ultima_observacao_sem_historico_e_texto_vazio(agenda):
+    assert ultima_observacao(agenda.pet) == ""
+
+
 # ─── 3. Admin: o congelado é só leitura ───
 
 
@@ -441,3 +553,19 @@ def test_admin_nao_deixa_criar_editar_nem_apagar_item(agendado):
     assert inline.has_change_permission(None, agendado) is False
     assert inline.has_delete_permission(None, agendado) is False
     assert set(inline.readonly_fields) == set(inline.fields)
+
+
+@pytest.mark.django_db
+def test_admin_nao_abre_a_observacao_para_edicao(agenda, agendado):
+    """A porta é o form, não a lista: `save_model` só chama `remanejar`, que
+    grava o recurso. Campo editável aqui seria edição que some em silêncio
+    (§4.23) — e a única porta de escrita da observação é `criar_reserva`."""
+    modeladmin = AgendamentoAdmin(Agendamento, admin.site)
+    request = RequestFactory().get("/")
+    request.user = get_user_model().objects.create_user(username="admin_obs", is_staff=True, is_superuser=True)
+
+    assert "observacao_atendimento" in CAMPOS_DO_AGENDAMENTO
+    assert "observacao_atendimento" in modeladmin.get_readonly_fields(request, agendado)
+    assert "observacao_atendimento" not in modeladmin.get_form(request, agendado).base_fields
+    # Controle: o recurso continua sendo a única coisa editável.
+    assert "profissional" in modeladmin.get_form(request, agendado).base_fields

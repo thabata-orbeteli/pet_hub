@@ -8,6 +8,13 @@
 >
 > **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas)
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
+>
+> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
+> comissão**: o tutor paga por Pix direto ao fornecedor. **As regras deste documento continuam
+> valendo** — retenção, estorno, prazos, origem — e aparecem nas telas; **no MVP quem aplica o
+> dinheiro é o fornecedor, fora da plataforma**, e o texto diz quem devolve (*"O {pet shop}
+> devolve R$ X pelo Pix"*). O sistema continua gravando status, origem e antecedência. Taxa do
+> gateway (§3.0), comissão (§3.1) e repasse (§6) valem para o step 2.
  
 > ⚠️ **Vocabulário:** o mercado chama de *no-show*; neste projeto o termo é
 > **não comparecimento**, e o estado no sistema é **`NAO_COMPARECEU`**.
@@ -62,6 +69,11 @@ Isto não é escrúpulo: se cancelar custa quatro toques e remarcar custa um, pa
 pessoas desiste e simplesmente **não aparece** — convertendo um cancelamento gratuito
 e recuperável em uma ausência. Dificultar o cancelamento produz exatamente o problema
 que todo este documento existe para reduzir.
+
+> ✅ **As telas** *(14/11/2026, `architecture.md` §17.11.16, mock `tutor-agendamentos.html`)*: no
+> detalhe, **Remarcar vem antes de Cancelar**; na tela de cancelar, a ordem desta seção, a
+> retenção **por pet** com os valores que ficam e que voltam, e o botão principal **"Manter
+> agendamento"** — cancelar continua a um toque. Textos em `marca-identidade.md` §6.3.
  
 ### 2.2 "Outros pet shops na região" no MVP = busca pré-filtrada, não transferência
  
@@ -154,11 +166,19 @@ Três propriedades que a tornam barata quando chegar a hora: **não entra em cus
 | **Não compareceu**, sem avisar | **50%** | 100% ao fornecedor | **fornecedor** |
  
 Valores **configuráveis**, nunca hardcoded.
+
+> ⚠️ **E o taxi dog segue o último pet ativo** *(P6, 14/11/2026 — `multiplos-pets.md` §3.5.1)*.
+> Cancelar um pet de uma reserva com outros **não mexe no taxi dog** — nem desconto. Quando o
+> cancelado (ou o ausente) é o **último pet ativo**, o taxi dog sai junto e **recebe a mesma linha
+> desta escada**, aplicada sobre o valor dele. No cancelamento pelo fornecedor, estorno integral.
+> Taxi dog **"Incluso"** não tem valor a reter.
  
 **A escada continua monótona** — remarcar (0% + consome limite) < cancelar (25%) <
 sumir (50%). É o que ensina o caminho certo.
  
 ### 3.0 ⚠️ A taxa do gateway sai de quem retém — *fechado em 07/09/2026*
+
+> *Revisto em 15/11/2026 — step 2: o MVP não tem gateway. Ver `architecture.md` §6.*
  
 O fornecedor absorve a taxa do meio de pagamento (`architecture.md` §14.1). Mas a regra
 literal quebra num caso: **cancelamento com mais de 4h**, retenção 0%. A taxa já foi paga
@@ -172,6 +192,9 @@ existiu**.
 mesmo princípio**, em vez de ser exceção solta.
  
 ### 3.1 A plataforma abre mão da comissão sobre valor retido — *fechado em 24/08/2026*
+
+> *Revisto em 15/11/2026 — o MVP não cobra comissão nenhuma (G64); a regra vale quando a
+> comissão entrar. Ver `architecture.md` §6.*
  
 **O valor retido vai integralmente para o fornecedor** (menos a taxa do gateway, §3.0).
  
@@ -253,8 +276,15 @@ Um princípio só: **a âncora é o que foi combinado, nunca o estado atual da o
 **Consequência de interface:** o botão *"não compareceu"* **não existe no painel** antes
 de `fim do bloco + tolerância`.
  
-> ⚠️ **Não confundir com a tolerância de 10 minutos** do motorista e da fila do móvel
-> (`notificacoes.md` §8). Lá o recurso está **parado, esperando**.
+> ⚠️ **Não confundir com a tolerância de espera do motorista e da fila do móvel**
+> (`notificacoes.md` §8) — **15 minutos** desde 14/11/2026 (era 10). O número coincide, a regra
+> não: lá o recurso está **parado na porta, esperando**; aqui é o prazo do cliente, contado do fim
+> do bloco.
+>
+> ⚠️ **No taxi dog vale este mesmo prazo** *(decidido em 14/11/2026)*. O tutor que não desce na
+> busca (`notificacoes.md` §5.12, N12) só pode ser declarado **não compareceu** depois de `fim do
+> bloco + 15 min` — a busca acontece antes do bloco e não antecipa a âncora. O que acontece
+> entre a busca e esse prazo está na **§4.4 (G63)**.
  
 ### 4.2 ⚠️ Quem declara é o fornecedor — e ele fica com o dinheiro
  
@@ -269,6 +299,44 @@ Vetor de fraude clássico, agravado por §3.1. Exige:
 ### 4.3 Dependência com o repasse
  
 O repasse do valor retido só ocorre **depois de fechada a janela de contestação** — §6.3.
+
+### 4.4 ✅ G63 — busca do taxi dog não realizada: o tutor não desceu — *fechado em 14/11/2026*
+
+A ida do taxi dog acontece **antes** do bloco. Se o tutor não desce, o motorista segue a rota
+(`notificacoes.md` §5.12) — e a pergunta é o que acontece com a reserva e com o dinheiro.
+
+**1. Só se marca com prova.** *"Busca não realizada — tutor não desceu"* só aparece quando há
+**os quatro**: `CHEGOU` registrado · mensagem *"desça"* enviada · **tentativa de contato
+registrada** · **tolerância de espera vencida** (15 min, `notificacoes.md` §8). Antes disso a
+opção **não existe** na tela. O botão **exige motivo**.
+
+**2. A reserva não é cancelada na hora.** O tutor recebe o aviso (`notificacoes.md` §10) e tem
+**15 minutos, a partir do aviso, para responder**:
+
+| O tutor | O que acontece | Taxi dog | Remarcação tardia (§2.4) |
+|---|---|---|---|
+| **Responde, e o pet shop consegue voltar** | nada muda — **voltar é opção do pet shop, não obrigação** | segue | não consome |
+| **Remarca sem taxi dog** | remarcação normal; o tutor leva o pet no horário novo | **fica com o pet shop** | **consome 1 das 2** |
+| **Remarca com taxi dog** | a reserva original **encerra** — taxi dog **retido**, serviços **estornados integralmente** — e o tutor faz **uma reserva nova**, paga no ato, com o carrinho pré-preenchido | o original fica com o pet shop; **o tutor paga outro** | **não consome** |
+| **Não comparece** | **não comparecimento pela regra de sempre** — 50% (§3), declarado no prazo de sempre: fim do bloco + 15 min (§4.1). **Sem regra especial** | segue os 50% (P6, `multiplos-pets.md` §3.5.1) | — |
+
+> ⚠️ **"Levar o pet até a loja agora" não é opção oferecida.**
+>
+> ⚠️ **"Remarca com taxi dog" é resolvido sem cobrança avulsa** (corolário de escopo do MVP):
+> nada de pedir dinheiro novo dentro da reserva antiga. Ela fecha, e a nova é uma compra comum,
+> paga no ato, que guarda **referência à original** (`Reserva.originada_de`) — é o rastro de uma
+> contestação. `architecture.md` G63.
+
+**3. Busca não feita por culpa do pet shop** — sem motorista, veículo quebrado — é
+**cancelamento pelo fornecedor** (§5): estorno integral, `origem = FORNECEDOR` (`architecture.md`
+§3.7.4), qualquer que seja o `ator`.
+
+**4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
+remarcação tardia.
+
+**5. Contestação:** a janela de **24 horas úteis** que já existe (§6.3). A evidência é o que a
+regra 1 exige: `CHEGOU`, a mensagem *"desça"* **com o status de entrega**, a tentativa de
+contato e a espera registrada.
  
 ---
  
@@ -281,6 +349,10 @@ painel só permitir cancelamento individual, o comportamento real será cancelar
 não aparecer nos outros seis.
  
 O painel precisa de **fechar agenda** (dia ou período), operando em lote.
+
+✅ **A tela** *(14/11/2026, `architecture.md` §17.11.17)*: dia todo ou período, a lista de quem
+é atingido, o motivo da lista fechada (§5.2), a prévia da mensagem — e entra **pela agenda do
+dia** e **por Próximas semanas** (Vagas/Horários).
  
 > ⚠️ **Isto só vale quando há reserva dentro.** Fechar um horário **livre** é gestão de
 > agenda comum — `architecture.md` §3.5.3 — e a invariante é que **a primeira nunca pode
@@ -302,6 +374,10 @@ engessar a operação real; **se `OUTRO` virar maioria, a lista está errada** e
 revisá-la com dado do piloto.
  
 ### 5.3 Consequências imediatas — MVP
+
+> *Revisto em 15/11/2026 — no MVP o estorno integral é devolvido **pelo pet shop, pelo Pix**,
+> fora da plataforma; o estorno automático e a taxa do gateway são step 2. Ver
+> `architecture.md` §6.*
  
 | # | Ação |
 |---|---|
@@ -316,10 +392,36 @@ valor — regra geral em §3.0.
 ### 5.4 Sem multa em dinheiro para o fornecedor
  
 Por §1. A consequência dele é reputacional e de distribuição (§8), não financeira.
+
+### 5.5 ✅ Pedido de remarcação **não** é cancelamento do fornecedor — *fechado em 14/11/2026*
+
+Quando o dono **muda o padrão** — o horário da loja ou o roteiro da van — e a mudança atinge
+clientes agendados, ele não está fechando o dia: está **mudando a rotina**. Por isso o caminho é
+outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
+
+| | Fechar o dia (§5.1) | Pedido de remarcação |
+|---|---|---|
+| O agendamento | cancelado, com estorno integral | **continua valendo** |
+| Sem resposta do cliente | — | **o horário antigo fica de pé** |
+| O cliente pode | remarcar ou receber o estorno | escolher outro horário (2 sugestões ou *"Ver outros horários"*) **ou** cancelar com estorno integral |
+| Conta como cancelamento do fornecedor (§8) | **sim** | **não** |
+
+- O dono escolhe **"Para sempre"** ou **"Só por um período"** (de/até), e a mensagem diz qual.
+- Na agenda, o selo **"Remarcação pedida"**.
+
+> ✅ **G61 — decidida em 14/11/2026.** O cancelamento e a remarcação feitos por esse caminho têm
+> **origem própria** — `MUDANCA_AGENDA_FORNECEDOR`, nem CLIENTE nem FORNECEDOR
+> (`architecture.md` §3.7.4): **estorno integral**, **não conta na confiabilidade do
+> fornecedor** (§8) e **aparece separada nos relatórios**. **Remarcar por esse pedido não consome
+> as 2 remarcações tardias** do cliente (§2.4).
  
 ---
  
 ## 6. Repasse ao fornecedor ✅ *fechado*
+
+> *Revisto em 15/11/2026 — step 2: no MVP não há repasse, o Pix já cai na conta do fornecedor.
+> A janela de contestação (§6.3) continua valendo para o não comparecimento. Ver
+> `architecture.md` §6.*
  
 ### 6.1 Regra base — *fechada em 24/08/2026*
  
@@ -361,6 +463,10 @@ passa a ser **consultado, não apenas informado**:
 > **[ Consigo aguardar ]  [ Não consigo ]**
  
 Se recusar, aplica-se §2. Valor de 1h30 configurável.
+
+> ✅ **O motivo do atraso muda só o texto.** Não muda origem, o direito de recusa com estorno
+> integral a partir de 1h30, nem as métricas de confiabilidade do fornecedor — **trânsito é
+> risco de quem monta o roteiro**. *(14/11/2026 — `notificacoes.md` §6.4.)*
  
 ### 7.2 Medir contra o horário **original**, nunca contra a última estimativa
  

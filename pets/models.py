@@ -8,6 +8,15 @@ class Especie(models.TextChoices):
     GATO = "GATO", "Gato"
 
 
+class Sexo(models.TextChoices):
+    """§3.3 — só para o texto falar "o Thor" / "a Mel". Não entra em preço,
+    serviço, condição nem agenda. O "não informado" não é um valor: é `NULL` no
+    `Pet.sexo` (três estados, §4.9)."""
+
+    MACHO = "MACHO", "Macho"
+    FEMEA = "FEMEA", "Fêmea"
+
+
 class Pelagem(models.TextChoices):
     """`docs/catalogo-servicos.md` §3 — a pelagem determina QUAIS serviços
     existem, não só o preço. Gato usa apenas CURTO e LONGO (§3.6)."""
@@ -104,6 +113,10 @@ class Pet(ModeloBase):
     especie = models.CharField(max_length=4, choices=Especie.choices)
     # PROTECT: raça sai de circulação por `ativa=False`, nunca por DELETE.
     raca = models.ForeignKey(Raca, on_delete=models.PROTECT, related_name="pets")
+    # Nulo = não informado (§4.9): o texto fica sem artigo ("Só Thor"), nunca um
+    # palpite. Sem default e sem CHECK, como `especie` e `pelagem` — quem
+    # denuncia valor impossível é o filtro `artigo`, na tela.
+    sexo = models.CharField(max_length=5, choices=Sexo.choices, null=True, blank=True)
 
     peso_kg = models.DecimalField(max_digits=5, decimal_places=2)
     # DERIVADO de (especie, peso_kg) e ARMAZENADO — recalculado no save().
@@ -130,6 +143,10 @@ class Pet(ModeloBase):
         from .services import derivar_porte
 
         self.porte = derivar_porte(self.especie, self.peso_kg)
+        # "Não informado" tem UMA representação: NULL. `criar_pet`, o Admin e o seed
+        # passam por aqui, então `""` nunca chega ao banco por eles (§4.9).
+        if self.sexo == "":
+            self.sexo = None
         super().save(*args, **kwargs)
 
     def __str__(self):

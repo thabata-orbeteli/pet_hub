@@ -26,8 +26,7 @@ from django.db.models import Exists, OuterRef, Q
 from agendamentos.models import BuscaSemResultado, ParadaMovel
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from agendamentos.services.reserva import cabe_na_vaga, janela_de_antecedencia
-from catalogo.models import PrecoServico
-from catalogo.services import compor_atendimento
+from catalogo.services import celulas_oferecidas, compor_atendimento
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
 from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede, hoje_parede
@@ -88,18 +87,11 @@ def _cobre_a_cidade(regiao):
 
 def _tem_celula_para(pet):
     """§3.4.7 — não atende gigante = não tem célula ativa de gigante. A
-    aptidão é leitura da matriz, nunca uma segunda fonte da verdade (§4.8);
-    `NAO_OFERECE` cadastrado não conta (§3.4.6)."""
-    return Exists(
-        PrecoServico.objects.filter(
-            item_catalogo__fornecedor=OuterRef("pk"),
-            item_catalogo__ativo=True,
-            especie=pet.especie,
-            porte=pet.porte,
-            pelagem=pet.pelagem,
-            modo__in=[PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO],
-        )
-    )
+    aptidão é leitura da matriz, nunca uma segunda fonte da verdade (§4.8): é
+    `catalogo.services.celulas_oferecidas`, a MESMA regra do carrinho
+    (`servicos_oferecidos`, E3.x4) — `NAO_OFERECE` cadastrado não conta
+    (§3.4.6), e célula de serviço bloqueado (§5.7) ou desativado tampouco."""
+    return Exists(celulas_oferecidas(pet).filter(item_catalogo__fornecedor=OuterRef("pk")))
 
 
 def _atende_a_condicao(slug):
