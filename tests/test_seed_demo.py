@@ -904,3 +904,341 @@ def test_pet_idoso_e_agressivo_dependem_da_politica_de_cada_fornecedor(db, relog
     agressivo = _nomes(buscar_fornecedores(sbc, _pet("Rex"), [_banho()]))
     assert AMIGO_FIEL in agressivo
     assert FROTA_SBC not in agressivo
+
+
+# ─── O cenário do teste do MVP: `--teste` (T-004, 16/11/2026) ───
+#
+# O teste não oficial (architecture.md §6, 15/11): Studio Pet Móvel + um Pet
+# Shop fixo inventado + tutores fictícios em volume. Flag própria: o cenário de
+# dev continua o mesmo sem ela, e o ambiente de demonstração roda só o do teste.
+
+STUDIO = "Studio Pet Móvel"
+BOM_PELO = "Pet Shop Bom Pelo (demo)"
+SERVICOS_DO_STUDIO = {
+    "banho",
+    "tosa-higienica",
+    "tosa-maquina",
+    "tosa-tesoura",
+    "trimming",
+    "stripping",
+    "corte-unhas",
+    "limpeza-ouvido",
+}
+LOGINS_DO_TESTE_POR_PERFIL = {
+    "dono.studio": "DONO",
+    "op.studio": "OPERADOR",
+    "dono.bompelo": "DONO",
+    "op.bompelo": "OPERADOR",
+    "mot.bompelo": "OPERADOR",
+}
+
+
+def _tutores_do_teste():
+    return PerfilCliente.objects.filter(user__username__startswith="tutor.")
+
+
+def test_teste_recusa_rodar_com_debug_desligado(db, settings):
+    settings.DEBUG = False
+
+    with pytest.raises(CommandError, match="DEBUG"):
+        _rodar(teste=True)
+
+    assert _contagens() == {modelo.__name__: 0 for modelo in MODELOS_SEMEADOS}
+
+
+@pytest.mark.parametrize("outra", ["fixo", "movel"])
+def test_teste_nao_se_mistura_com_as_flags_do_cenario_de_dev(db, relogio, em_debug, outra):
+    with pytest.raises(CommandError, match="--teste"):
+        _rodar(teste=True, **{outra: True})
+
+    assert Fornecedor.objects.count() == 0
+
+
+def test_teste_cria_so_o_cenario_do_teste(db, relogio, em_debug):
+    _rodar(teste=True)
+
+    assert _fornecedores_criados() == {STUDIO, BOM_PELO}
+    usuarios = set(get_user_model().objects.values_list("username", flat=True))
+    assert "tutor@pethub.test" not in usuarios
+    assert "ocupante@pethub.test" not in usuarios
+    assert "admin@pethub.test" in usuarios
+
+
+def test_sem_flag_o_cenario_de_dev_nao_ganha_o_do_teste(db, relogio, em_debug):
+    """O controle do teste acima: sem `--teste`, nada do Studio."""
+    _rodar()
+
+    assert not Fornecedor.objects.filter(nome__in=[STUDIO, BOM_PELO]).exists()
+    assert not _tutores_do_teste().exists()
+
+
+def test_teste_rodar_duas_vezes_nao_duplica(db, relogio, em_debug):
+    _rodar(teste=True)
+    primeira = _contagens()
+
+    _rodar(teste=True)
+
+    assert _contagens() == primeira
+
+
+def test_teste_no_dia_seguinte_so_completa_a_janela(db, relogio, em_debug):
+    """Quarta 16/09 → quinta 17/09: a janela ganha a quinta 24/09 (9 paradas do
+    Studio) e as reservas dela; nenhuma reserva de um dia que já estava na
+    janela é refeita."""
+    _rodar(teste=True)
+    antes = _contagens()
+    reservas_antes = set(Reserva.objects.values_list("id", flat=True))
+
+    relogio.momento += datetime.timedelta(days=1)
+    _rodar(teste=True)
+    depois = _contagens()
+
+    assert depois["ParadaMovel"] == antes["ParadaMovel"] + 9
+    novas = Reserva.objects.exclude(id__in=reservas_antes)
+    novo_dia = HOJE + datetime.timedelta(days=8)
+    assert novas.exists()
+    for agendamento in Agendamento.objects.filter(reserva__in=novas):
+        assert agendamento.inicio.astimezone(fuso_parede()).date() == novo_dia
+    tempo = ("ParadaMovel", "Reserva", "Agendamento")
+    assert {k: v for k, v in depois.items() if k not in tempo} == {k: v for k, v in antes.items() if k not in tempo}
+
+
+def test_teste_e_sem_flag_no_mesmo_banco_convivem(db, relogio, em_debug):
+    """Um banco de dev com os dois cenários: rodar um depois do outro não quebra
+    a autoverificação, e a senha da execução vale para os logins dos dois."""
+    _rodar()
+    saida = _rodar(teste=True)
+    senha = _senha(saida)
+
+    assert authenticate(username="tutor@pethub.test", password=senha) is not None
+    assert authenticate(username="dono.studio@pethub.test", password=senha) is not None
+
+
+# ─── O Studio ───
+
+
+def test_o_studio_tem_3_vans_vaga_de_60_e_cobre_as_tres_cidades(db, relogio, em_debug):
+    _rodar(teste=True)
+    studio = _fornecedor(STUDIO)
+
+    assert studio.tipo == Fornecedor.Tipo.MOVEL
+    assert studio.vans.count() == 3
+    assert studio.duracao_vaga_minutos == 60
+    cidades = set(
+        AtendimentoRegiao.objects.filter(fornecedor=studio, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL).values_list(
+            "regiao__nome", flat=True
+        )
+    )
+    assert cidades == {"São Bernardo do Campo", "Santo André", "São Caetano do Sul"}
+
+
+def test_o_studio_so_abre_vaga_em_santo_andre_seg_a_sex_8_17_e_sab_8_15(db, relogio, em_debug):
+    _rodar(teste=True)
+    paradas = ParadaMovel.objects.filter(fornecedor=_fornecedor(STUDIO))
+
+    assert set(paradas.values_list("regiao__nome", flat=True)) == {"Santo André"}
+    assert set(paradas.values_list("vagas", flat=True)) == {3}
+    por_dia = {}
+    for parada in paradas:
+        por_dia.setdefault(parada.data, []).append(parada.horario_inicio.hour)
+    for dia, horas in por_dia.items():
+        assert dia.weekday() != 6, "domingo sem vaga"
+        # Vaga de 60 min: a última começa uma hora antes de fechar.
+        esperado = list(range(8, 15)) if dia.weekday() == 5 else list(range(8, 17))
+        assert sorted(horas) == esperado, dia
+    # Os 7 dias da janela: 5 dias úteis, 1 sábado e o domingo vazio.
+    assert sorted(len(h) for h in por_dia.values()) == [7, 9, 9, 9, 9, 9]
+
+
+def test_o_studio_oferece_exatamente_os_8_servicos(db, relogio, em_debug):
+    _rodar(teste=True)
+
+    slugs = set(ItemCatalogo.objects.filter(fornecedor=_fornecedor(STUDIO)).values_list("servico__slug", flat=True))
+
+    assert slugs == SERVICOS_DO_STUDIO
+
+
+@pytest.mark.parametrize("opcoes", [{}, {"teste": True}])
+def test_todo_movel_tem_deslocamento_medio(db, relogio, em_debug, opcoes):
+    _rodar(**opcoes)
+
+    moveis = Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL)
+    assert moveis.exists()
+    assert list(moveis.filter(deslocamento_medio_minutos__isnull=True).values_list("nome", flat=True)) == []
+
+
+def test_movel_que_ja_existia_sem_deslocamento_e_completado_e_o_declarado_nao_muda(db, relogio, em_debug):
+    """Banco de dev de antes da T-004: o móvel sem o campo ganha o valor; o que
+    o dono declarou fica como está — o mesmo princípio do `sexo` do pet."""
+    _rodar()
+    Fornecedor.objects.filter(nome=BANHO_NA_PORTA).update(deslocamento_medio_minutos=None)
+    Fornecedor.objects.filter(nome=FROTA_SBC).update(deslocamento_medio_minutos=35)
+
+    _rodar()
+
+    assert _fornecedor(BANHO_NA_PORTA).deslocamento_medio_minutos is not None
+    assert _fornecedor(FROTA_SBC).deslocamento_medio_minutos == 35
+
+
+def test_teste_num_banco_de_dev_antigo_completa_o_deslocamento_dos_outros_moveis(db, relogio, em_debug):
+    """O caso que apareceu ao rodar no banco de dev: o cenário de dev já estava
+    lá, de antes da T-004, com os móveis sem o campo. `--teste` não recria
+    aqueles fornecedores, mas o banco inteiro tem de sair com o deslocamento."""
+    _rodar()
+    Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL).exclude(nome=FROTA_SBC).update(
+        deslocamento_medio_minutos=None
+    )
+    Fornecedor.objects.filter(nome=FROTA_SBC).update(deslocamento_medio_minutos=35)
+
+    _rodar(teste=True)
+
+    assert not Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL, deslocamento_medio_minutos__isnull=True).exists()
+    assert _fornecedor(FROTA_SBC).deslocamento_medio_minutos == 35
+
+
+# ─── O Pet Shop fixo ───
+
+
+def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, em_debug):
+    _rodar(teste=True)
+    loja = _fornecedor(BOM_PELO)
+
+    assert loja.tipo == Fornecedor.Tipo.FIXO
+    assert loja.endereco_regiao == _cidade("Santo André")
+    assert loja.veiculos.count() == 1
+    assert loja.profissionais.filter(funcao=Profissional.Funcao.DIRIGE).count() == 1
+    assert loja.profissionais.filter(funcao=Profissional.Funcao.ATENDE).count() == 3
+    assert loja.deslocamento_medio_minutos
+    assert loja.teto_tempo_fora_minutos
+    assert AtendimentoRegiao.objects.filter(
+        fornecedor=loja, tipo=AtendimentoRegiao.Tipo.TAXI_DOG, regiao=_cidade("Santo André")
+    ).exists()
+    # Seg a sáb; domingo fechado.
+    assert set(RegraDisponibilidade.objects.filter(fornecedor=loja).values_list("dia_semana", flat=True)) == set(
+        range(6)
+    )
+
+
+# ─── Tutores, pets e reservas ───
+
+
+def test_ha_tutores_e_pets_em_volume_todos_com_endereco_em_santo_andre(db, relogio, em_debug):
+    _rodar(teste=True)
+    santo_andre = _cidade("Santo André")
+    tutores = _tutores_do_teste()
+
+    assert tutores.count() >= 10
+    assert Pet.objects.filter(cliente__in=tutores).count() >= 20
+    for tutor in tutores:
+        assert tutor.enderecos.filter(regiao=santo_andre).exists(), tutor.user.username
+    especies = set(Pet.objects.filter(cliente__in=tutores).values_list("especie", flat=True))
+    assert especies == {"CAO", "GATO"}
+    assert Pet.objects.filter(cliente__in=tutores, agressivo=True).exists()
+    assert any(pet_e_idoso(p, HOJE) for p in Pet.objects.filter(cliente__in=tutores))
+
+
+def test_as_reservas_espalham_pelos_proximos_dias_nos_dois_fornecedores(db, relogio, em_debug):
+    _rodar(teste=True)
+
+    for nome in (STUDIO, BOM_PELO):
+        dias = {
+            a.inicio.astimezone(fuso_parede()).date()
+            for a in Agendamento.objects.filter(reserva__fornecedor__nome=nome)
+        }
+        assert len(dias) >= 4, nome
+        assert all(HOJE < dia <= HOJE + datetime.timedelta(days=7) for dia in dias), nome
+    # Feitas pelos próprios tutores do teste, e ainda sem o "Recebi o Pix" (T-017).
+    assert set(Reserva.objects.values_list("cliente__user__username", flat=True)) <= set(
+        _tutores_do_teste().values_list("user__username", flat=True)
+    )
+    assert set(Agendamento.objects.values_list("status", flat=True)) == {"AGUARDANDO_PAGAMENTO"}
+
+
+def test_toda_reserva_do_studio_e_em_santo_andre(db, relogio, em_debug):
+    _rodar(teste=True)
+    santo_andre = _cidade("Santo André")
+
+    reservas = Reserva.objects.filter(fornecedor__nome=STUDIO)
+    assert reservas.exists()
+    for reserva in reservas:
+        assert reserva.endereco_regiao == santo_andre  # o snapshot (§3.6.10)
+    for agendamento in Agendamento.objects.filter(reserva__in=reservas):
+        assert agendamento.parada_movel.regiao == santo_andre
+
+
+def test_ha_reserva_com_dois_pets_nos_dois_fornecedores_e_uma_parada_lotada(db, relogio, em_debug):
+    _rodar(teste=True)
+
+    for nome in (STUDIO, BOM_PELO):
+        com_dois = [r for r in Reserva.objects.filter(fornecedor__nome=nome) if r.agendamentos.count() == 2]
+        assert com_dois, nome
+    lotadas = [
+        p
+        for p in ParadaMovel.objects.filter(fornecedor=_fornecedor(STUDIO))
+        if p.agendamentos.filter(status__in=["AGUARDANDO_PAGAMENTO", "AGENDADO"]).count() == p.vagas
+    ]
+    assert lotadas
+
+
+def test_teste_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, em_debug):
+    _rodar(teste=True)
+    assert _sobreposicoes() == []
+
+    relogio.momento += datetime.timedelta(days=1)
+    _rodar(teste=True)
+    assert _sobreposicoes() == []
+
+
+def _pet_do_teste(nome):
+    return Pet.objects.get(cliente__in=_tutores_do_teste(), nome=nome)
+
+
+def test_o_banho_cabe_na_vaga_de_60_e_banho_com_tosa_do_porte_medio_para_cima_nao(db, relogio, em_debug):
+    """A vaga de 60 min do Studio (decisão de 16/11): o banho cabe em qualquer
+    porte, inclusive o gigante; banho + tosa na tesoura cabe no pequeno de pelo
+    longo e passa da vaga no médio de pelo longo — a regra B tira o Studio da
+    lista. O banho sozinho, no mesmo pet, é o controle."""
+    _rodar(teste=True)
+    santo_andre = _cidade("Santo André")
+    tesoura = Servico.objects.get(slug="tosa-tesoura")
+    pequeno, medio, gigante = _pet_do_teste("Theo"), _pet_do_teste("Lola"), _pet_do_teste("Duque")
+    assert (pequeno.porte, pequeno.pelagem) == (Porte.PEQUENO, "LONGO")
+    assert (medio.porte, medio.pelagem) == (Porte.MEDIO, "LONGO")
+    assert gigante.porte == Porte.GIGANTE
+
+    for pet in (pequeno, medio, gigante):
+        resultado = {r.fornecedor.nome: r for r in buscar_fornecedores(santo_andre, pet, [_banho()])}
+        assert STUDIO in resultado, pet.nome
+        assert resultado[STUDIO].proxima_vaga is not None, pet.nome
+
+    assert STUDIO in _nomes(buscar_fornecedores(santo_andre, pequeno, [_banho(), tesoura]))
+    assert STUDIO not in _nomes(buscar_fornecedores(santo_andre, medio, [_banho(), tesoura]))
+
+
+# ─── Logins ───
+
+
+def test_cada_login_do_teste_abre_a_tela_do_perfil_dele(db, relogio, em_debug, client):
+    senha = _senha(_rodar(teste=True))
+
+    logins = [*LOGINS_DO_TESTE_POR_PERFIL, *(t.user.username.split("@")[0] for t in _tutores_do_teste())]
+    for login in logins:
+        assert client.login(username=f"{login}@pethub.test", password=senha), login
+        resposta = client.get(reverse("inicio"))
+        esperado = reverse("busca") if login.startswith("tutor.") else reverse("agenda_do_dia")
+        assert resposta.status_code == 302, login
+        assert resposta.url == esperado, login
+        client.logout()
+
+
+def test_os_logins_da_equipe_sao_membros_e_profissional_nao_tem_login(db, relogio, em_debug):
+    _rodar(teste=True)
+
+    for login, papel in LOGINS_DO_TESTE_POR_PERFIL.items():
+        membro = _membro(login)
+        assert membro.papel == papel, login
+        if papel == "OPERADOR":
+            # O operador é da unidade dele, não da empresa inteira.
+            esperado = STUDIO if login.endswith(".studio") else BOM_PELO
+            assert membro.fornecedor.nome == esperado, login
+    assert not Profissional.objects.filter(user__isnull=False).exists()

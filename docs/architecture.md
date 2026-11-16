@@ -3367,6 +3367,42 @@ regra de domínio, campo ou migration nova. O que muda no comando:
 - **Raça ausente.** "São Bernardo" não está na tabela fechada de raças (§3.3); o pet gigante do
   cenário é SRD de pelagem dupla declarada. Nenhuma raça foi criada.
 
+**Cenário do teste do MVP — `--teste` — *16/11/2026 (T-004)*.** O teste não oficial (§6, 15/11)
+ganha um cenário próprio, separado do de dev. Os dois convivem no mesmo banco. Detalhe e roteiro
+por perfil e aparelho em `claude/testar-telas.md`. Continua sem função nova na camada de serviço,
+sem migration e sem campo novo.
+
+- **Flag própria, sozinha.** `--teste` cria só o Studio, o fixo inventado, os tutores e o admin.
+  Com `--fixo` ou `--movel` dá `CommandError`. O ambiente de demonstração (T-005/T-043) roda só
+  esse cenário, sem os casos de borda do cenário de dev na busca de Santo André.
+- **Studio Pet Móvel: vaga de 60 min** *(decidido com a Thábata em 16/11)*.
+  - **Paradas:** 3 vans, 3 vagas por parada, só em Santo André; seg–sex das 8h às 16h, sáb das 8h
+    às 14h. Uma parada termina quando a próxima começa, então o teto nunca estoura.
+  - **Tabela de preço e duração própria,** com multiplicadores mais suaves que os do cenário de
+    dev: o banho cabe em todo porte; banho + tosa cabe no pequeno e passa da vaga do médio para
+    cima (regra B, §10.9).
+  - **É dado de demonstração, não declaração do Studio:** o real entra pelo catálogo em lote
+    (T-019).
+- **Pet Shop Bom Pelo (demo), fixo com taxi dog.**
+  - Tem veículo, motorista `DIRIGE`, deslocamento, teto e `TAXI_DOG` em Santo André.
+  - O taxi dog ainda é por cidade (os bairros vêm na T-009), e as reservas saem sem ele (T-011).
+- **Equipe como `OPERADOR`.** Banhista, motorista e equipe da van entram como `Membro` OPERADOR da
+  unidade (§6, 15/11). O `Profissional` continua sem `user` (8.3).
+- **Reservas dos próprios tutores, escolhidas pela data.**
+  - O pet de cada horário sai de `data.toordinal()`, não da distância de hoje: num dia seguinte a
+    escolha dos dias que já estavam na janela se repete.
+  - A carga pula o pet que já tem agendamento naquele fornecedor naquele dia, **em qualquer
+    status**: reserva cancelada pela tela não volta.
+  - A carga também pula a parada sem vaga para todos: alguém pode ter reservado pela tela.
+  - Os pets do Studio e os do fixo são grupos separados, então nenhum pet fica em dois lugares.
+  - Tudo fica em `AGUARDANDO_PAGAMENTO`: o "Recebi o Pix" é da T-017.
+- **`deslocamento_medio_minutos` em todo móvel** (L10, decisão de 14/11).
+  - Cada carga, nos dois cenários, preenche o campo **no banco inteiro**, só onde está nulo.
+  - Valor declarado não é tocado.
+  - O motivo apareceu ao rodar no banco de dev: os móveis do cenário de dev, de antes, ficariam sem
+    o campo.
+  - O comentário e o `clean` do model continuam com a T-026 (§3.5.4.5).
+
 ### 17.9 Decisões de construção da C3 (carrinho) — *11/10/2026*
 
 `/fornecedores/<id>/carrinho/` troca o placeholder da C2: um bloco por pet, preço de

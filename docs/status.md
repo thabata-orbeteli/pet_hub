@@ -184,6 +184,15 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 > decide `merge: auto|manual` é a Thábata (`orquestracao` §10.3, §10.5). A coluna *Para?*
 > aponta o item da lista de parada (§10.4) provável, quando há.
 
+> ✅ *16/11/2026 — T-004:*
+> - **L6 feito.** `claude/testar-telas.md` ganhou o cenário `seed_demo --teste` e o roteiro por
+>   perfil e aparelho. Os passos de C5 e C6 ficam marcados como "ainda não", com a tarefa de cada
+>   um: T-013 e T-017.
+> - **L10, parte do seed, feita.** Todo móvel sai do seed com `deslocamento_medio_minutos`. O
+>   comentário e o `clean` continuam com a **T-026**.
+>
+> As linhas da tabela abaixo ficam como estavam, no retrato de 15/11.
+
 | # | Lacuna | Referência | Para? |
 |---|---|---|---|
 | L1 → **T-007** | **Fixo na tela de horário**: grade do fixo, `Escolha` sem parada, `confirmar` sem parada, texto de "Onde" (loja × endereço do tutor); remover `MENSAGEM_FIXO` e inverter o teste `test_fornecedor_fixo_ainda_nao_tem_grade` | G45 · §3.5 | teste existente contradiz o doc (item 5) |

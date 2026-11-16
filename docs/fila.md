@@ -244,7 +244,7 @@ cor crua do Tailwind viram os tokens do `@theme` *(depois da T-002)*.
 | **Etapa** | dev |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** O seed monta o teste: **Pet Shop fixo inventado com taxi dog** (veículo, motorista

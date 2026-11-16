@@ -1,11 +1,12 @@
 # Pet Hub — Testar as telas no navegador
 
-Última atualização: **27/10/2026**
+Última atualização: **16/11/2026**
 
-> ⚠️ **Este arquivo ainda tem uma seção só.** O roteiro tela a tela (busca, carrinho, horário,
-> checkout, agenda do dia) que o `ambiente-desenvolvimento.md` cita **não estava versionado** quando
-> o cenário do seed foi ampliado — foi criado aqui com o que já existe. O roteiro entra quando for
-> escrito.
+> **Dois cenários, dois usos** *(16/11/2026, T-004)*. O **cenário de dev** (`seed_demo`, sem
+> flag) é o zoológico de casos de borda: vaga lotada, gigante sem fornecedor, unidade sem
+> catálogo. O **cenário do teste do MVP** (`seed_demo --teste`) é o que o Studio e os tutores do
+> teste veem, com o **roteiro por perfil e aparelho**. Ele está na seção *"O cenário do teste do
+> MVP"*, no fim deste arquivo. Os dois convivem no mesmo banco de dev.
 
 ---
 
@@ -150,3 +151,149 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 > (`MENSAGEM_FIXO`). É o **G45**, tarefas L1 e L2 do `docs/status.md` — **tarefa da fila, não da busca**.
 > O seed **já** cria 6 lojas fixas (tabela acima); o que falta para testá-las ponta a ponta é a tela, não
 > o cenário.
+
+---
+
+## O cenário do teste do MVP — `--teste` *(16/11/2026, T-004)*
+
+```bash
+python manage.py seed_demo --teste    # só o cenário do teste (+ o admin)
+```
+
+É o teste não oficial do MVP (`architecture.md` §6, 15/11): o **Studio Pet Móvel**, um **Pet Shop
+fixo inventado** com taxi dog e **12 tutores fictícios**, com reservas nos próximos 7 dias.
+
+- **As mesmas regras do outro cenário:** só roda com `DEBUG=True`, é idempotente, usa uma senha
+  por execução para todos os logins e confere o resultado ao final, desfazendo tudo se falhar.
+- **Não se combina** com `--fixo` nem `--movel`. Dá para rodar os dois cenários, um depois do
+  outro, no mesmo banco.
+- **Liberar a carga só no ambiente de demonstração** é a T-005.
+
+### Fornecedores
+
+| Empresa · unidade | Tipo | Cobre | Recursos | Agenda |
+|---|---|---|---|---|
+| **Studio Pet Móvel** | MÓVEL · **vaga de 60 min** · deslocamento 20 min | SBC, SA e SCS | 3 vans | **só em Santo André**, 3 vagas por parada: seg–sex 8h às 16h (a última fecha às 17h), sáb 8h às 14h (fecha às 15h), domingo nada |
+| **Pet Shop Bom Pelo (demo)** | FIXO (SA) | taxi dog em SA (por cidade até a T-009) | 3 ATENDE + 1 DIRIGE + 1 veículo (4 pets) · deslocamento 20 · teto 4 h fora | loja seg–sáb 8h–18h, domingo fechado |
+
+**Serviços do Studio:** banho, tosa higiênica, tosa na máquina, tosa na tesoura, trimming,
+stripping (os dois só em pelo duplo e duro, e nunca em gato), corte de unhas (incluso no banho em
+mini e pequeno) e limpeza de ouvido.
+
+**O que cabe na vaga de 60 min:**
+- o **banho** cabe em qualquer porte, até o gigante de pelo duplo;
+- **banho + tosa** cabe no **pequeno**; do **médio** para cima passa da vaga, e o Studio some da
+  busca para aquele carrinho (regra B). É efeito da vaga de 60, não defeito.
+
+**Políticas:**
+- o Studio atende **idoso** (+10 min) e **não atende agressivo**;
+- o Bom Pelo atende os dois (+15 e +30).
+
+### Tutores e pets
+
+Todo tutor mora em **Santo André**. Bruno, Gabi e Lucas têm também um endereço em SBC; Diego e Iara,
+em SCS.
+
+| Tutor (`tutor.<nome>`) | Reserva em | Pets |
+|---|---|---|
+| ana | Studio | Paçoca (Shih Tzu, pequeno longo) · Biscoito (Maltês, mini) |
+| bruno | Studio | Luna (Golden, grande duplo) |
+| carla | Studio | Bolt (Border Collie, médio duplo) · Mia (Siamês, gato) |
+| diego | Studio | Max (Labrador, grande curto) · Fred (Pug, pequeno) · Nala (Persa, gato longo) |
+| elisa | Studio | Duque (SRD, **gigante** duplo) |
+| fabio | Studio | Pituca (Yorkshire, 12 anos → **idoso**) · Theo (Lhasa, pequeno longo) |
+| gabi | Bom Pelo | Amora (Poodle) · Kiara (Schnauzer, duro) |
+| heitor | Bom Pelo | Zeus (Rottweiler, gigante, **agressivo**) |
+| iara | Bom Pelo | Lola (Cocker, médio longo) · Simba (SRD, gato) |
+| joao | Bom Pelo | Bento (Bulldog Francês) · Cookie (Bichon Frisé) |
+| karina | Bom Pelo | Belinha (Dachshund, 11 anos → **idoso**) · Chica (Chihuahua, mini) |
+| lucas | Bom Pelo | Apolo (Husky, médio duplo) · Jade (Spitz, mini duplo) |
+
+### Reservas
+
+Ficam em **`AGUARDANDO_PAGAMENTO`**, que o painel mostra como *"Pagamento pendente"*. O *"Recebi o
+Pix"* vem na T-017.
+
+- **Quem reserva:** os próprios tutores, por `criar_reserva`.
+- **Studio:** 4 reservas por dia útil e 3 no sábado, às 8h, 10h, 13h e 15h, só com banho.
+- **Bom Pelo:** 4 por dia, no primeiro horário livre a partir das 8h, 10h, 13h e 15h; uma sim, uma
+  não, com tosa higiênica.
+- **Quarta:** a parada das **11h** do Studio fica **lotada**, com a Ana (Paçoca + Biscoito, uma
+  reserva com 2 pets) e o Bruno (Luna).
+- **Quinta:** o **João leva Bento e Cookie juntos** ao Bom Pelo, às 11h, numa reserva com 2 pets.
+- **Quem cai em cada dia sai da data**, então rodar no dia seguinte só completa o dia novo.
+- **O que nunca acontece:**
+  - um pet com dois agendamentos no mesmo horário;
+  - uma reserva que algum tutor cancelou pela tela voltar na próxima carga;
+  - a carga lotar uma vaga que alguém já reservou pela tela.
+
+### Logins
+
+Todos com a mesma senha, a que o comando imprime. O **profissional não tem login** (step 2): quem dá
+banho e quem dirige entram como `OPERADOR` da unidade (`architecture.md` §6, 15/11).
+
+| Login (`@pethub.test`) | Papel | Unidade | Cai em |
+|---|---|---|---|
+| `tutor.ana` … `tutor.lucas` (12) | Tutor | — | `/busca/` |
+| `dono.studio` | DONO | Studio · todas | `/painel/agenda/` |
+| `op.studio` | OPERADOR (equipe da van) | Studio Pet Móvel | `/painel/agenda/` |
+| `dono.bompelo` | DONO | Bom Pelo · todas | `/painel/agenda/` |
+| `op.bompelo` | OPERADOR (banhista) | Pet Shop Bom Pelo | `/painel/agenda/` |
+| `mot.bompelo` | OPERADOR (motorista) | Pet Shop Bom Pelo | `/painel/agenda/` |
+| `admin` | Superusuário | — | `/admin/` |
+
+### Roteiro por perfil e aparelho
+
+**Os aparelhos:** celular de **390 px**, tablet de **1024 px** e desktop. No navegador do
+computador, use o modo de dispositivo do DevTools.
+
+**Como marcar:** cada passo diz o que conferir; o que ainda não existe aparece com a tarefa que o
+traz. Quando a tarefa entrar, o passo deixa de ser "ainda não".
+
+**Visitante** (janela anônima · celular, tablet e desktop)
+1. `/busca/` sem região mostra só os botões das cidades e o CEP.
+2. Em **Santo André** aparecem o Studio, com *"vai até você · próxima vaga"*, e o Bom Pelo, com
+   *"Ver serviços"*. Nenhum preço.
+3. Em **SBC** ou **SCS**, o Studio aparece **sem próxima vaga**: cobre a cidade, mas não abriu vaga
+   lá.
+
+**Tutor** (`tutor.fabio` no celular; `tutor.ana` no tablet; `tutor.gabi` no desktop)
+1. Entrar leva a `/busca/`, com Santo André já escolhida pelo endereço padrão.
+2. *"Para quem?"* → **Theo** + banho: os dois fornecedores aparecem com o preço do Theo.
+   - Com **banho + tosa na tesoura**, o Theo (pequeno) continua vendo o Studio.
+   - A **Lola** (`tutor.iara`, médio), com o mesmo carrinho, não vê o Studio: é a regra B.
+3. **Zeus** (`tutor.heitor`, agressivo) + banho: **só o Bom Pelo**.
+4. **Pituca** (idosa) + banho: o Studio aparece, porque atende idoso.
+5. Studio → **carrinho** → **Escolher horário**:
+   - a grade traz faixas de ~10 min, só em SA, sem domingo, e o último horário do sábado é às 14h;
+   - na **quarta, às 11h**, não há vaga: está lotada.
+6. Com `tutor.ana` e os dois pets no carrinho, a escolha de horário pede vaga para os dois, tudo ou
+   nada.
+7. Escolher um horário leva a **Confirmar** (C4).
+   - **Ainda não:** pagar e criar a reserva pela tela é a **T-013**.
+8. Bom Pelo → carrinho → **Escolher horário**.
+   - **Ainda não:** a tela mostra *"ainda não recebe agendamento"*; a grade do fixo é a **T-007**.
+9. **Ainda não:** *Meus agendamentos*, com as reservas que o seed criou para o tutor, é a
+   **T-016**.
+
+**Dono e operador do Studio** (`dono.studio` e `op.studio` · tablet de 1024 px e celular)
+1. Entrar leva a `/painel/agenda/`.
+2. **Ainda não:** a agenda do dia por van, com *"Pagamento pendente"*, o selo *"1ª vez"*, o
+   *"Recebi o Pix"* e o *"Ligar"*, é a **T-017**. Hoje a tela ainda é o placeholder.
+3. **Ainda não:** o roteiro de *Vagas* é a **T-023**, e a fila do dia é a **T-025**.
+
+**Dono, banhista e motorista do Bom Pelo** (`dono.bompelo`, `op.bompelo`, `mot.bompelo` · tablet e
+celular)
+1. Entrar leva a `/painel/agenda/`.
+2. **Ainda não:** a agenda do dia por profissional é a **T-017**.
+3. **Ainda não:** a montagem das viagens é a **T-030**, e a tela do motorista é a **T-031**.
+
+**Admin** (desktop)
+1. `/admin/` mostra o Studio com as 3 vans e as paradas só em Santo André, e o Bom Pelo com o
+   veículo e o motorista.
+
+> **Percorrido em 16/11/2026, por HTTP, contra o `runserver` local, depois de duas cargas
+> `--teste`.** Todos os logins caíram na tela certa. O visitante viu os dois fornecedores em SA. Os
+> 12 tutores viram o preço do primeiro pet. Studio: carrinho → horário (51 vagas na janela) →
+> Confirmar, tudo em 200. Bom Pelo: ainda a mensagem do fixo (T-007). O **visual nos três
+> tamanhos** ainda precisa ser conferido no navegador.

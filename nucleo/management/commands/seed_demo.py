@@ -21,6 +21,11 @@ Flags: sem flag (ou `--fixo --movel`) = tudo; `--fixo` e `--movel` pedem só um
 dos lados. A base (admin, tutor, ocupante, pets, endereços) e a Empresa mista
 (Família Pet) entram sempre. Flag nunca apaga nada.
 
+`--teste` (T-004, 16/11/2026) é OUTRO cenário, sozinho: o do teste não oficial
+do MVP (architecture.md §6, 15/11) — Studio Pet Móvel, um Pet Shop fixo
+inventado e tutores fictícios em volume, com reservas nos próximos dias. Não
+se mistura com `--fixo`/`--movel`; o admin é o único login em comum.
+
 No fim, `_autoverificar` confere o que o cenário não pode violar e levanta
 `CommandError` — dentro da transação, então a carga inteira é desfeita.
 """
@@ -50,7 +55,7 @@ from fornecedores.services import (
     criar_veiculo,
     derivar_regiao_do_endereco,
 )
-from nucleo.tempo import hoje_parede
+from nucleo.tempo import hoje_parede, instante_local
 from pets.models import PORTES_POR_ESPECIE, Especie, Pelagem, Pet, Porte, Raca, Sexo
 from pets.services import criar_pet
 from regioes.models import Regiao
@@ -213,6 +218,124 @@ PETS_DO_TUTOR = [
     ("Rex", "Labrador Retriever", Especie.CAO, "30.00", 3, {"sexo": Sexo.MACHO, "agressivo": True}),
 ]
 
+# ─── O cenário do teste do MVP (`--teste`, T-004) ───
+
+STUDIO = "Studio Pet Móvel"
+# O fixo é inventado — o "(demo)" diz isso na tela; o Studio é o parceiro do teste.
+BOM_PELO = "Pet Shop Bom Pelo (demo)"
+LOGINS_DA_EQUIPE_DO_TESTE = ["dono.studio", "op.studio", "dono.bompelo", "op.bompelo", "mot.bompelo"]
+
+# Vaga de 60 min (decisão de 16/11): a próxima parada começa quando a anterior
+# termina, então 3 vagas por parada nunca passam das 3 vans (§3.5.5.6). A última
+# começa uma hora antes de fechar: seg–sex 8h–17h, sáb 8h–15h, domingo nada.
+DURACAO_VAGA_STUDIO = 60
+VAGAS_POR_PARADA_STUDIO = 3
+_HORAS_DIA_UTIL = [(datetime.time(hora), VAGAS_POR_PARADA_STUDIO) for hora in range(8, 17)]
+GRADE_DO_STUDIO = {
+    **dict.fromkeys(range(5), _HORAS_DIA_UTIL),
+    5: [(datetime.time(hora), VAGAS_POR_PARADA_STUDIO) for hora in range(8, 15)],
+}
+# Os 8 serviços do Studio. Tabela própria, calibrada para a vaga de 60: o banho
+# cabe em todo porte (gigante de pelo duplo: 20 × 2 × 1,2 = 48 → 50); banho +
+# tosa na tesoura cabe no pequeno de pelo longo (25 + 30 → 60) e não no médio
+# (30 + 35 → 90, regra B).
+OFERTA_STUDIO = [
+    ("banho", 5000, 20),
+    ("tosa-higienica", 2500, 10),
+    ("tosa-maquina", 6000, 20),
+    ("tosa-tesoura", 8000, 25),
+    ("trimming", 9000, 25),
+    ("stripping", 11000, 25),
+    ("corte-unhas", 1500, 5),
+    ("limpeza-ouvido", 1500, 5),
+]
+MULTIPLICADORES_STUDIO = (
+    {
+        Especie.CAO: {Porte.MINI: 1, Porte.PEQUENO: 1.1, Porte.MEDIO: 1.3, Porte.GRANDE: 1.6, Porte.GIGANTE: 2},
+        Especie.GATO: {Porte.PEQUENO: 1, Porte.MEDIO: 1.1, Porte.GRANDE: 1.2},
+    },
+    {
+        Especie.CAO: {
+            Pelagem.CURTO: 1,
+            Pelagem.DUPLO: 1.2,
+            Pelagem.LONGO: 1.1,
+            Pelagem.ENCARACOLADO: 1.2,
+            Pelagem.DURO: 1.1,
+        },
+        Especie.GATO: {Pelagem.CURTO: 1, Pelagem.LONGO: 1.2},
+    },
+)
+# Reservas do teste. Cada dia da janela escolhe os pets pela DATA (ordinal), não
+# pela distância de hoje: rodar num dia seguinte refaz a mesma escolha para os
+# dias que já estavam na janela, e a checagem "esse pet já tem agendamento ali
+# nesse dia" a pula.
+HORAS_DAS_RESERVAS_DO_STUDIO = [8, 10, 13, 15]
+HORAS_DAS_RESERVAS_DO_FIXO = [8, 10, 13, 15]
+# Toda quarta, a parada das 11h do Studio enche: uma reserva com 2 pets da Ana e
+# uma do Bruno (3 de 3). Toda quinta, o João leva os dois ao Bom Pelo juntos.
+DIA_DA_LOTADA, HORA_DA_LOTADA = 2, 11
+DIA_DOS_DOIS_NO_FIXO, HORA_DOS_DOIS_NO_FIXO = 3, 11
+
+# (apelido, grupo, pets). O grupo diz onde o pet reserva — STUDIO ou FIXO —, e os
+# dois grupos não se cruzam: nenhum pet fica em dois lugares no mesmo dia.
+# Pet: (nome, raça, espécie, peso, anos, campos).
+TUTORES_DO_TESTE = [
+    ("ana", "STUDIO", [
+        ("Paçoca", "Shih Tzu", Especie.CAO, "7.00", 4, {"sexo": Sexo.FEMEA}),
+        ("Biscoito", "Maltês", Especie.CAO, "3.00", 2, {"sexo": Sexo.MACHO}),
+    ]),
+    ("bruno", "STUDIO", [
+        ("Luna", "Golden Retriever", Especie.CAO, "30.00", 5, {"sexo": Sexo.FEMEA}),
+    ]),
+    ("carla", "STUDIO", [
+        ("Bolt", "Border Collie", Especie.CAO, "18.00", 3, {"sexo": Sexo.MACHO}),
+        ("Mia", "Siamês", Especie.GATO, "4.50", 6, {"sexo": Sexo.FEMEA}),
+    ]),
+    ("diego", "STUDIO", [
+        ("Max", "Labrador Retriever", Especie.CAO, "32.00", 4, {"sexo": Sexo.MACHO}),
+        ("Fred", "Pug", Especie.CAO, "8.00", 3, {"sexo": Sexo.MACHO}),
+        ("Nala", "Persa", Especie.GATO, "5.00", 2, {"sexo": Sexo.FEMEA}),
+    ]),
+    ("elisa", "STUDIO", [
+        ("Duque", "SRD", Especie.CAO, "48.00", 4, {"sexo": Sexo.MACHO, "pelagem": Pelagem.DUPLO}),
+    ]),
+    ("fabio", "STUDIO", [
+        ("Pituca", "Yorkshire Terrier", Especie.CAO, "2.50", 12, {"sexo": Sexo.FEMEA}),  # IDOSO
+        ("Theo", "Lhasa Apso", Especie.CAO, "6.00", 3, {"sexo": Sexo.MACHO}),
+    ]),
+    ("gabi", "FIXO", [
+        ("Amora", "Poodle", Especie.CAO, "6.00", 3, {"sexo": Sexo.FEMEA}),
+        ("Kiara", "Schnauzer", Especie.CAO, "8.00", 5, {"sexo": Sexo.FEMEA}),
+    ]),
+    ("heitor", "FIXO", [
+        ("Zeus", "Rottweiler", Especie.CAO, "46.00", 4, {"sexo": Sexo.MACHO, "agressivo": True}),
+    ]),
+    ("iara", "FIXO", [
+        ("Lola", "Cocker Spaniel", Especie.CAO, "13.00", 6, {"sexo": Sexo.FEMEA}),
+        ("Simba", "SRD", Especie.GATO, "6.00", 3, {"sexo": Sexo.MACHO, "pelagem": Pelagem.CURTO}),
+    ]),
+    ("joao", "FIXO", [
+        ("Bento", "Bulldog Francês", Especie.CAO, "11.00", 3, {"sexo": Sexo.MACHO}),
+        ("Cookie", "Bichon Frisé", Especie.CAO, "5.00", 2, {"sexo": Sexo.MACHO}),
+    ]),
+    ("karina", "FIXO", [
+        ("Belinha", "Dachshund", Especie.CAO, "7.00", 11, {"sexo": Sexo.FEMEA}),  # IDOSO
+        ("Chica", "Chihuahua", Especie.CAO, "2.00", 4, {"sexo": Sexo.FEMEA}),
+    ]),
+    ("lucas", "FIXO", [
+        ("Apolo", "Husky Siberiano", Especie.CAO, "24.00", 3, {"sexo": Sexo.MACHO}),
+        ("Jade", "Spitz Alemão (Lulu da Pomerânia)", Especie.CAO, "3.50", 2, {"sexo": Sexo.FEMEA}),
+    ]),
+]
+# Todo tutor do teste mora em Santo André (onde o Studio abre vaga); alguns têm
+# também um endereço em São Bernardo ou São Caetano, para a busca por outra cidade.
+TUTORES_COM_ENDERECO_EM_SBC = {"bruno", "gabi", "lucas"}
+TUTORES_COM_ENDERECO_EM_SCS = {"diego", "iara"}
+LOGINS_DO_TESTE = [*LOGINS_DA_EQUIPE_DO_TESTE, *(f"tutor.{apelido}" for apelido, _, _ in TUTORES_DO_TESTE)]
+
+# Toda conta que recebe a senha da execução: os dois cenários. Na ordem da tabela final.
+TODOS_OS_LOGINS = [*(login for login in LOGINS if login != "admin"), *LOGINS_DO_TESTE, "admin"]
+
 
 def _cnpj(raiz):
     """CNPJ fictício e determinístico: `raiz` (8 dígitos) + filial 0001 + os dois
@@ -226,6 +349,15 @@ def _cnpj(raiz):
     primeiro = digito(base, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
     segundo = digito(base + primeiro, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2])
     return base + primeiro + segundo
+
+
+def _girar(itens, dia):
+    """`itens` começando na posição que a DATA escolhe: o mesmo dia dá sempre a
+    mesma ordem, qualquer que seja o dia em que o comando roda."""
+    if not itens:
+        return []
+    inicio = dia.toordinal() % len(itens)
+    return itens[inicio:] + itens[:inicio]
 
 
 def _anos_atras(anos):
@@ -242,17 +374,28 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--fixo", action="store_true", help="Base + empresas com fornecedor FIXO.")
         parser.add_argument("--movel", action="store_true", help="Base + empresas com fornecedor MÓVEL.")
+        parser.add_argument(
+            "--teste",
+            action="store_true",
+            help="Só o cenário do teste do MVP: Studio Pet Móvel, Pet Shop fixo e tutores em volume.",
+        )
 
     def handle(self, *args, **opcoes):
         if not settings.DEBUG:
             raise CommandError(
                 "seed_demo só roda com DEBUG=True: cria usuários com senha conhecida e dados de mentira."
             )
+        if opcoes["teste"] and (opcoes["fixo"] or opcoes["movel"]):
+            raise CommandError("--teste é um cenário próprio: não se combina com --fixo nem --movel.")
         # Nenhuma flag e as duas juntas pedem a mesma coisa: tudo.
         tudo = opcoes["fixo"] == opcoes["movel"]
         senha = secrets.token_urlsafe(12)
         with transaction.atomic():
-            self._semear(fixo=opcoes["fixo"] or tudo, movel=opcoes["movel"] or tudo)
+            if opcoes["teste"]:
+                self._teste_mvp()
+            else:
+                self._semear(fixo=opcoes["fixo"] or tudo, movel=opcoes["movel"] or tudo)
+            self._completar_deslocamento_dos_moveis()
             self._autoverificar()
             self._aplicar_senha(senha)
             linhas = self._linhas_da_tabela()
@@ -488,6 +631,206 @@ class Command(BaseCommand):
 
         self._membro(self._usuario("dono.familia"), empresa, Membro.Papel.DONO)
 
+    # ─── O cenário do teste do MVP (`--teste`) ───
+
+    def _teste_mvp(self):
+        """Studio Pet Móvel + Pet Shop Bom Pelo + os tutores do teste, com
+        reservas feitas por eles nos próximos `DIAS_A_FRENTE` dias. Nada do
+        cenário de dev entra, nem o tutor e o ocupante: só o admin é comum."""
+        sao_bernardo = self._cidade("São Bernardo do Campo")
+        santo_andre = self._cidade("Santo André")
+        sao_caetano = self._cidade("São Caetano do Sul")
+        self._usuario("admin", superusuario=True)
+
+        studio = self._studio(santo_andre, [sao_bernardo, santo_andre, sao_caetano])
+        loja = self._bom_pelo(santo_andre)
+        tutores = self._tutores_do_teste(santo_andre)
+
+        hoje = hoje_parede()
+        servicos = SimpleNamespace(
+            banho=Servico.objects.get(slug="banho"),
+            higienica=Servico.objects.get(slug="tosa-higienica"),
+        )
+        for dias in range(1, DIAS_A_FRENTE + 1):
+            dia = hoje + datetime.timedelta(days=dias)
+            self._reservas_do_studio(studio, santo_andre, tutores, dia, servicos)
+            self._reservas_do_fixo(loja, tutores, dia, servicos)
+
+    def _studio(self, santo_andre, cidades):
+        empresa = self._empresa("Studio Pet Móvel (demo)", _cnpj("99999907"))
+        studio = self._fornecedor(
+            empresa,
+            STUDIO,
+            Fornecedor.Tipo.MOVEL,
+            {"cep": "09060-000", "logradouro": "Rua das Paineiras", "numero": "77"},
+            politicas={"IDOSO": 10},
+            duracao_vaga_minutos=DURACAO_VAGA_STUDIO,
+        )
+        for cidade in cidades:
+            self._cobre(studio, cidade, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
+        for numero in (1, 2, 3):
+            self._van(studio, f"Van {numero}", f"STU1A0{numero}")
+        self._catalogo_completo(studio, OFERTA_STUDIO, multiplicadores=MULTIPLICADORES_STUDIO)
+        # Cobre as três cidades, abre vaga só em Santo André: em SBC e SCS o
+        # Studio aparece na busca sem próxima vaga (§3.5.5.8).
+        self._paradas(studio, santo_andre, GRADE_DO_STUDIO)
+
+        self._membro(self._usuario("dono.studio"), empresa, Membro.Papel.DONO)
+        # A equipe da van entra como OPERADOR da unidade (§6, 15/11) — o
+        # Profissional continua sem login (step 2, 8.3).
+        self._membro(self._usuario("op.studio"), empresa, Membro.Papel.OPERADOR, studio)
+        return studio
+
+    def _bom_pelo(self, santo_andre):
+        empresa = self._empresa(BOM_PELO, _cnpj("99999908"))
+        loja = self._fornecedor(
+            empresa,
+            BOM_PELO,
+            Fornecedor.Tipo.FIXO,
+            {"cep": "09030-000", "logradouro": "Rua dos Jasmins", "numero": "350"},
+            politicas={"IDOSO": 15, "AGRESSIVO": 30},
+            deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS,
+            teto_tempo_fora_minutos=TETO_TEMPO_FORA_MINUTOS,
+        )
+        for nome in ("Renata", "Paulo", "Sônia"):
+            self._profissional(loja, nome, Profissional.Funcao.ATENDE)
+        self._profissional(loja, "Valdir", Profissional.Funcao.DIRIGE)
+        self._veiculo(loja, "Fiorino", "BOM1A01")
+        self._horario_da_loja(loja, datetime.time(8), datetime.time(18), dias=range(6))  # seg a sáb
+        self._catalogo_completo(loja, OFERTA_COMPLETA)
+        # Taxi dog por cidade; os bairros vêm com a curadoria (T-009, G55).
+        self._cobre(loja, santo_andre, AtendimentoRegiao.Tipo.TAXI_DOG)
+
+        self._membro(self._usuario("dono.bompelo"), empresa, Membro.Papel.DONO)
+        # Banhista e motorista: OPERADOR da loja, cada um com o seu login (§6, 15/11).
+        self._membro(self._usuario("op.bompelo"), empresa, Membro.Papel.OPERADOR, loja)
+        self._membro(self._usuario("mot.bompelo"), empresa, Membro.Papel.OPERADOR, loja)
+        return loja
+
+    def _tutores_do_teste(self, santo_andre):
+        """`{apelido: SimpleNamespace(cliente, grupo, pets, endereco_sa)}`, na
+        ordem de `TUTORES_DO_TESTE`. Endereço em Santo André para todos; CEPs
+        09010-000, 09015-000… dentro da faixa curada da cidade."""
+        tutores = {}
+        for indice, (apelido, grupo, pets) in enumerate(TUTORES_DO_TESTE):
+            enderecos = [
+                {
+                    "cep": f"090{10 + 5 * indice:02d}-000",
+                    "logradouro": "Rua das Figueiras",
+                    "numero": str(100 + 10 * indice),
+                    "bairro_texto": "Centro",
+                    "apelido": "Casa",
+                    "padrao": True,
+                }
+            ]
+            if apelido in TUTORES_COM_ENDERECO_EM_SBC:
+                enderecos.append(
+                    {"cep": "09720-000", "logradouro": "Rua Jurubatuba", "numero": str(200 + indice), "apelido": "Trabalho"}
+                )
+            if apelido in TUTORES_COM_ENDERECO_EM_SCS:
+                enderecos.append(
+                    {"cep": "09520-100", "logradouro": "Rua Baraldi", "numero": str(300 + indice), "apelido": "Trabalho"}
+                )
+            cliente = self._cliente(self._usuario(f"tutor.{apelido}"), f"119888800{indice:02d}", enderecos)
+            tutores[apelido] = SimpleNamespace(
+                cliente=cliente,
+                grupo=grupo,
+                pets=[
+                    self._pet(cliente, nome, raca, peso_kg, _anos_atras(anos), especie=especie, **campos)
+                    for nome, raca, especie, peso_kg, anos, campos in pets
+                ],
+                endereco_sa=cliente.enderecos.filter(regiao=santo_andre).order_by("id").first(),
+            )
+        return tutores
+
+    def _reservas_do_studio(self, studio, santo_andre, tutores, dia, servicos):
+        """Um dia do Studio: às quartas, a parada das 11h lotada; nas outras
+        horas de `HORAS_DAS_RESERVAS_DO_STUDIO` que tiverem parada, um pet do
+        grupo STUDIO em cada, escolhido pela data. Só o banho — cabe em todo porte."""
+        paradas = {
+            p.horario_inicio.hour: p
+            for p in ParadaMovel.objects.filter(fornecedor=studio, regiao=santo_andre, data=dia, ativa=True)
+        }
+        if not paradas:
+            return  # domingo
+        ana, bruno = tutores["ana"], tutores["bruno"]
+        reservados = []
+        if dia.weekday() == DIA_DA_LOTADA and HORA_DA_LOTADA in paradas:
+            lotada = paradas[HORA_DA_LOTADA]
+            self._reservar_no_studio(studio, lotada, ana, ana.pets[:2], servicos)
+            self._reservar_no_studio(studio, lotada, bruno, bruno.pets[:1], servicos)
+            reservados = [*ana.pets[:2], *bruno.pets[:1]]
+
+        horas = [hora for hora in HORAS_DAS_RESERVAS_DO_STUDIO if hora in paradas]
+        candidatos = [(t, pet) for t in tutores.values() if t.grupo == "STUDIO" for pet in t.pets if pet not in reservados]
+        for hora, (tutor, pet) in zip(horas, _girar(candidatos, dia), strict=False):
+            self._reservar_no_studio(studio, paradas[hora], tutor, [pet], servicos)
+
+    def _reservar_no_studio(self, studio, parada, tutor, pets, servicos):
+        """Uma reserva do `tutor` na `parada`, um item por pet — pulada se algum
+        dos pets já tem agendamento no Studio nesse dia (idempotência) ou se a
+        parada não tem vaga para todos (alguém reservou pela tela)."""
+        if any(self._ja_agendado(pet, studio, parada.data) for pet in pets):
+            return
+        if parada.agendamentos.filter(status__in=STATUS_ATIVOS).count() + len(pets) > parada.vagas:
+            return
+        criar_reserva(
+            tutor.cliente,
+            studio,
+            [ItemMovel(pet=pet, parada=parada, servicos=[servicos.banho]) for pet in pets],
+            endereco=tutor.endereco_sa,
+        )
+
+    def _reservas_do_fixo(self, loja, tutores, dia, servicos):
+        """Um dia do Bom Pelo: às quintas, o João leva os dois pets juntos às
+        11h; nas horas de `HORAS_DAS_RESERVAS_DO_FIXO`, um pet do grupo FIXO
+        cada, escolhido pela data, no primeiro horário livre a partir dela.
+        Banho, e um sim um não com a tosa higiênica."""
+        if dia.weekday() not in loja.regras_disponibilidade.values_list("dia_semana", flat=True):
+            return  # domingo: loja fechada
+        joao = tutores["joao"]
+        reservados = []
+        if dia.weekday() == DIA_DOS_DOIS_NO_FIXO:
+            self._reservar_no_fixo(loja, joao, joao.pets, dia, HORA_DOS_DOIS_NO_FIXO, [servicos.banho])
+            reservados = list(joao.pets)
+
+        candidatos = [(t, pet) for t in tutores.values() if t.grupo == "FIXO" for pet in t.pets if pet not in reservados]
+        for indice, (hora, (tutor, pet)) in enumerate(
+            zip(HORAS_DAS_RESERVAS_DO_FIXO, _girar(candidatos, dia), strict=False)
+        ):
+            carrinho = [servicos.banho] if indice % 2 == 0 else [servicos.banho, servicos.higienica]
+            self._reservar_no_fixo(loja, tutor, [pet], dia, hora, carrinho)
+
+    def _reservar_no_fixo(self, loja, tutor, pets, dia, hora, carrinho):
+        """Os `pets` juntos no primeiro horário livre a partir de `hora`, com
+        um profissional livre para cada — pulada se algum já tem agendamento na
+        loja nesse dia (idempotência) ou se não sobrou horário."""
+        if any(self._ja_agendado(pet, loja, dia) for pet in pets):
+            return
+        duracao = max(compor_atendimento(loja, pet, carrinho, dia).duracao_minutos for pet in pets)
+        a_partir = instante_local(dia, datetime.time(hora))
+        livre = next(
+            (
+                h
+                for h in horarios_livres_fixo(loja, dia, duracao)
+                if h.inicio >= a_partir and len(h.profissionais) >= len(pets)
+            ),
+            None,
+        )
+        if livre is None:
+            return
+        criar_reserva(tutor.cliente, loja, [ItemFixo(pet=pet, inicio=livre.inicio, servicos=carrinho) for pet in pets])
+
+    def _ja_agendado(self, pet, fornecedor, dia):
+        """Qualquer agendamento do pet no fornecedor naquele dia, em qualquer
+        status: reserva que um tutor cancelou pela tela não volta na próxima carga."""
+        return Agendamento.objects.filter(
+            pet=pet,
+            reserva__fornecedor=fornecedor,
+            inicio__gte=instante_local(dia, datetime.time.min),
+            inicio__lt=instante_local(dia + datetime.timedelta(days=1), datetime.time.min),
+        ).exists()
+
     # ─── Peças, cada uma "procura, senão cria pelo serviço" ───
 
     def _cidade(self, nome):
@@ -550,6 +893,16 @@ class Command(BaseCommand):
         self._cobre(fornecedor, regiao, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
         return fornecedor
 
+    def _completar_deslocamento_dos_moveis(self):
+        """O móvel também tem deslocamento médio (decisão de 14/11, §3.5.4.5):
+        é o tempo entre um cliente e o outro, e sem ele a medição de "trânsito"
+        nunca confirma. Roda no banco inteiro, em qualquer cenário — um banco de
+        dev de antes da T-004 tem os móveis do outro cenário sem o campo. Só
+        preenche o que está nulo; valor que o dono declarou não é tocado."""
+        Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL, deslocamento_medio_minutos__isnull=True).update(
+            deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS
+        )
+
     def _cobre(self, fornecedor, regiao, tipo):
         if not AtendimentoRegiao.objects.filter(fornecedor=fornecedor, regiao=regiao, tipo=tipo).exists():
             criar_atendimento_regiao(fornecedor, regiao, tipo)
@@ -569,10 +922,10 @@ class Command(BaseCommand):
         )
         return profissional
 
-    def _horario_da_loja(self, fornecedor, inicio, fim, profissional=None):
-        """Os 7 dias da semana. `profissional=None` é o horário da loja; com
-        profissional, é a regra própria dele (§3.5.3, §10.8 D2)."""
-        for dia_semana in range(7):
+    def _horario_da_loja(self, fornecedor, inicio, fim, profissional=None, dias=range(7)):
+        """`dias` da semana (0 = segunda; padrão, todos). `profissional=None` é o
+        horário da loja; com profissional, é a regra própria dele (§3.5.3, §10.8 D2)."""
+        for dia_semana in dias:
             existe = RegraDisponibilidade.objects.filter(
                 fornecedor=fornecedor,
                 profissional=profissional,
@@ -628,13 +981,25 @@ class Command(BaseCommand):
             if slug == "corte-unhas" and item.incluido_em_id is None:
                 definir_ancora(item, Servico.objects.get(slug="banho"))
 
-    def _catalogo_completo(self, fornecedor, oferta, *, gato=True, gigante=True, gato_nao_oferece=False):
+    def _catalogo_completo(
+        self,
+        fornecedor,
+        oferta,
+        *,
+        gato=True,
+        gigante=True,
+        gato_nao_oferece=False,
+        multiplicadores=(MULTIPLICADORES_PORTE, MULTIPLICADORES_PELAGEM),
+    ):
         """A matriz inteira de cada serviço da `oferta`, por `gerar_matriz`, para
         cão e (se `gato`) gato. `gigante=False` tira o porte da declaração
         ("não atende gigante" = sem célula dele, §3.4.7). `gato_nao_oferece`
         grava as células de gato desligadas, com o preço preservado (§3.4.6).
+        `multiplicadores` é o par (porte, pelagem) por espécie — o Studio tem o
+        dele, calibrado para a vaga de 60 min.
         Célula que já existe não é tocada. O banho vem primeiro na `oferta`: ele
         é a âncora do corte de unhas."""
+        multiplicadores_porte, multiplicadores_pelagem = multiplicadores
         especies = [Especie.CAO, Especie.GATO] if gato else [Especie.CAO]
         for slug, preco_centavos, duracao_minutos in oferta:
             servico = Servico.objects.get(slug=slug)
@@ -651,8 +1016,8 @@ class Command(BaseCommand):
                     preco_centavos,
                     duracao_minutos,
                     PrecoServico.Modo.COBRADO,
-                    multiplicadores_porte=MULTIPLICADORES_PORTE[especie],
-                    multiplicadores_pelagem=MULTIPLICADORES_PELAGEM[especie],
+                    multiplicadores_porte=multiplicadores_porte[especie],
+                    multiplicadores_pelagem=multiplicadores_pelagem[especie],
                     portes_atendidos=portes,
                 ):
                     if (str(especie), str(celula.porte), str(celula.pelagem)) in existentes:
@@ -678,8 +1043,8 @@ class Command(BaseCommand):
     def _usuario(self, apelido, superusuario=False):
         """Cria a conta SEM senha utilizável; quem dá a senha é `_aplicar_senha`,
         uma vez, para todos os logins. O `ocupante` nunca a recebe."""
-        if apelido != OCUPANTE and apelido not in LOGINS:
-            raise ValueError(f"'{apelido}' não está em LOGINS — a tabela final e a senha o esqueceriam.")
+        if apelido != OCUPANTE and apelido not in TODOS_OS_LOGINS:
+            raise ValueError(f"'{apelido}' não está em TODOS_OS_LOGINS — a tabela final e a senha o esqueceriam.")
         email = f"{apelido}@{DOMINIO}"
         Usuario = get_user_model()
         usuario = Usuario.objects.filter(username=email).first()
@@ -720,11 +1085,14 @@ class Command(BaseCommand):
     def _paradas(self, fornecedor, regiao, grade):
         """As paradas dos próximos `DIAS_A_FRENTE` dias, por `declarar_parada`
         (lock e teto de vans). `grade` é a lista de `(horário, vagas)` de todo
-        dia. Devolve as do primeiro dia, na ordem da grade."""
+        dia, ou um dict `{dia da semana: lista}` — dia ausente não tem parada.
+        Devolve as do primeiro dia, na ordem da grade."""
         hoje = hoje_parede()
         primeiro_dia = []
         for dias in range(1, DIAS_A_FRENTE + 1):
-            for horario, vagas in grade:
+            dia = hoje + datetime.timedelta(days=dias)
+            do_dia = grade.get(dia.weekday(), []) if isinstance(grade, dict) else grade
+            for horario, vagas in do_dia:
                 parada = ParadaMovel.objects.filter(
                     fornecedor=fornecedor, regiao=regiao, data=hoje + datetime.timedelta(days=dias), horario_inicio=horario
                 ).first()
@@ -812,8 +1180,9 @@ class Command(BaseCommand):
 
     def _aplicar_senha(self, senha):
         """A mesma senha em todo login do cenário que exista no banco — inclusive
-        os de uma carga anterior que a flag desta execução não recriou."""
-        for apelido in LOGINS:
+        os de uma carga anterior que a flag desta execução não recriou, e os do
+        outro cenário, se o banco tiver os dois."""
+        for apelido in TODOS_OS_LOGINS:
             usuario = get_user_model().objects.filter(username=f"{apelido}@{DOMINIO}").first()
             if usuario is not None:
                 usuario.set_password(senha)
@@ -823,7 +1192,7 @@ class Command(BaseCommand):
         """`(login, papel, empresa · unidade, cai em)` — a mesma ordem de despacho
         de `nucleo.views.inicio`: vínculo com empresa, depois cliente, depois equipe."""
         linhas = []
-        for apelido in LOGINS:
+        for apelido in TODOS_OS_LOGINS:
             email = f"{apelido}@{DOMINIO}"
             usuario = get_user_model().objects.filter(username=email).first()
             if usuario is None:
