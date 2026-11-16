@@ -15,3 +15,11 @@ tarefa. Migration para no sqlmigrate e me mostra. Ao terminar: pytest,
 revisores, commit, marque `feito`. Depois, push da branch e PR para a `main`
 (merge commit). Com Merge `auto`, CI verde e revisores sem bloqueante, peça o
 merge; com `manual`, pare no PR e me passe o link. Merge na `main` é deploy.
+
+Se a tarefa constrói tela, confira antes "Pendências para o designer" em
+docs/mocks/telas.md: pendência aberta para essa tela trava a tarefa (`parado`).
+
+Termine sempre, depois do commit e do PR, com o bloco "Atualizar no Project":
+a lista dos `.md` que mudaram na sessão, com o caminho completo. Se nenhum
+mudou, escreva "Nada para atualizar no Project". A mesma regra vale para os
+fechamentos de etapa e para qualquer sessão que mexa em documentação.

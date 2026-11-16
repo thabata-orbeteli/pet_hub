@@ -41,6 +41,15 @@ ponto em que a etapa delas termina.
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
 não dependa dela.
 
+**Pendência de design para a tela** *(16/11/2026)*: toda tarefa que constrói tela para se
+houver pendência aberta para essa tela em *"Pendências para o designer"*
+(`docs/mocks/telas.md`). Quando o designer resolve uma pendência, a linha dela é marcada como
+resolvida naquela seção, e a tarefa volta a andar.
+
+**"Atualizar no Project"** *(16/11/2026)*: toda sessão que mexe em documentação, seja tarefa,
+fechamento de etapa ou outra, termina com esse bloco. Ele lista o caminho completo de cada
+`.md` que mudou na sessão. Se nenhum mudou, o bloco diz *"Nada para atualizar no Project"*.
+
 **Ids nunca são reaproveitados.** Tarefa abandonada fica na fila como `descartado`, com o
 motivo.
 
@@ -188,7 +197,7 @@ feminina (*"da Auzza"*, *"pela Auzza"*).
   processor entrega `BRAND`; os testes que cravavam "Pet Hub" passam com a marca.
 - tela: `base.html` com logo e fonte nos três tamanhos; 403 e carrinho com *"da {marca}"*.
 
-**Para se.** `config/settings.py` — context processor e `BRAND` (item 4).
+**Para se.** `config/settings.py` — context processor e `BRAND` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-003 · toque 48 px (tutor) / 56 px (balcão) + 91 cores cruas → tokens
 
@@ -211,7 +220,7 @@ cor crua do Tailwind viram os tokens do `@theme` *(depois da T-002)*.
   nenhuma classe de cor crua do Tailwind em `templates/`.
 - tela: CTAs, pílulas, checkboxes e links de texto com a área mínima, nos três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-004 · seed de desenvolvimento do teste do MVP
 
@@ -313,7 +322,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
   igual (controle).
 - tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo
 
@@ -335,7 +344,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
   o cartão do fixo traz o bairro.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
-**Para se.** Função nova na camada de serviço (§17.3).
+**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-052 · URLs públicas com `uuid` em vez da PK sequencial do `Fornecedor`
 
@@ -453,7 +462,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
   dela recusa, logo depois aceita); "não oferece" não mostra a opção.
 - tela: `carrinho.html` e `-tablet-desktop`, Pet Shop com e sem taxi dog.
 
-**Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa.
+**Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog"
 
@@ -476,7 +485,7 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
   linha.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
-**Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57.
+**Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Fluxo do tutor —**
 
@@ -504,7 +513,7 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
   Thor]`; cartão e carteiras não submetem; a chave Pix é só da `Empresa` daquele fornecedor.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa.
+**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-014 · conta do tutor
 
@@ -529,7 +538,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   celular ou e-mail para o Sentry nem para a tela.
 - tela: `conta-tutor.html` e `-tablet-desktop`.
 
-**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1).
+**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-015 · tela de cadastro do pet
 
@@ -552,7 +561,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   sugestão, gato só Curto e Longo; sexo opcional.
 - tela: `cadastro-pet.html` e `-tablet-desktop`.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-016 · meus agendamentos: lista + detalhe, leitura
 
@@ -573,7 +582,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
 - tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Operação —**
 
@@ -602,7 +611,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
   estado sem conexão.
 
 **Para se.** A transição exigir valor novo de enum (item 1). Status e origem de *"Cancelar por
-falta de pagamento"* se decidem no plan mode desta tarefa.
+falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-045 · fechar a E3.5
 
@@ -699,7 +708,7 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 - tela: `catalogo.html`.
 
 **Para se.** Migration que altere coluna existente (item 1). A marca de célula ajustada, como
-campo novo, passa.
+campo novo, passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
 
@@ -812,7 +821,7 @@ processo.
   primeiro"*; exceção de um dia só onde não há reserva; com cliente só muda o nº de vagas.
 - tela: `vagas-e-horarios.html`, três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
 
@@ -837,7 +846,7 @@ origem própria.
 - tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
   agenda.
 
-**Para se.** Migration de choices — valor novo em `Origem` (item 1).
+**Para se.** Migration de choices — valor novo em `Origem` (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-025 · fila do dia
 
@@ -860,7 +869,7 @@ compareceu no prazo e remanejo na tela.
   como medição.
 - tela: `fila-do-dia.html`, três tamanhos.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-026 · deslize da fila + motivo do atraso + deslocamento no móvel
 
@@ -883,7 +892,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
   20; "trânsito" só com declaração **e** medição; móvel sem deslocamento recusado no `clean`.
 - tela: `fila-do-dia.html` — *"Previsto · combinado"* e *"Trânsito pesado hoje"*.
 
-**Para se.** Valor novo em `TipoEvento` — `ATRASO_INFORMADO` (item 1). A tabela nova passa.
+**Para se.** Valor novo em `TipoEvento` — `ATRASO_INFORMADO` (item 1). A tabela nova passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-027 · remarcação que reconfere a contiguidade da reserva
 
@@ -931,7 +940,7 @@ Foi"* no painel.
   futuras.
 - tela: `vagas-e-horarios.html` (*"Qual van vai?"*) e *"Previsto · Foi"* na agenda.
 
-**Para se.** — *(tabela nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(tabela nova passa)*
 
 **— Taxi dog completo —**
 
@@ -978,7 +987,7 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 - testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
 
-**Para se.** — *(coluna nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(coluna nova passa)*
 
 ### T-031 · tela do motorista
 
@@ -1001,7 +1010,7 @@ horários reais.
   horário real; a empresa A não vê viagem da B.
 - tela: `taxi-dog.html` (motorista), celular e tablet, **sem personalizar pela pessoa logada**.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
 
@@ -1026,7 +1035,7 @@ plataforma — status, origem e antecedência são gravados.
   o leva com o mesmo desfecho.
 - tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
 
-**Para se.** Dinheiro (item 2). A coluna `originada_de` passa.
+**Para se.** Dinheiro (item 2). A coluna `originada_de` passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Telas finais —**
 
@@ -1051,7 +1060,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
   atraso tem origem `FORNECEDOR` e nenhuma retenção; remarcar vem antes de cancelar.
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta), três tamanhos.
 
-**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2).
+**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
 
@@ -1073,7 +1082,7 @@ quantidade) e contestação em 24 horas úteis.
   de 10; contestação fora das 24h úteis recusada.
 - tela: `tutor-agendamentos.html` (avaliar, contestar).
 
-**Para se.** — *(tabela nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(tabela nova passa)*
 
 ### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
 
@@ -1094,7 +1103,7 @@ quantidade) e contestação em 24 horas úteis.
   van ou por profissional; confiabilidade só para o dono (`OPERADOR` → 403).
 - tela: `painel-fechar-relatorio-confiabilidade.html`.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-036 · resultado do mês + custos pelo Admin
 
@@ -1116,7 +1125,7 @@ custos lançados pelo Admin.
   recorrente repete no mês; `OPERADOR` não vê.
 - tela: `resultado-do-mes.html`.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-049 · fechar a E4
 
@@ -1160,7 +1169,7 @@ textos sai do sexo do pet.
   sexo, sem artigo; *"Subtotal · Mel"*.
 - tela: `carrinho.html` (cinza com motivo) e os textos da busca.
 
-**Para se.** Função nova na camada de serviço (§17.3).
+**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 **— Busca completa —**
 
@@ -1206,7 +1215,7 @@ textos sai do sexo do pet.
 - tela: `busca.html` e `-tablet-desktop` com km e ordenação — **o mock atual é sem km**: se não
   houver mock novo, a tarefa para e pede ao designer.
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-050 · fechar a busca completa
 
@@ -1277,7 +1286,7 @@ na consulta ao ViaCEP.
   com mensagem, não 500.
 - tela: a mensagem de limite na conta e na busca.
 
-**Para se.** Dependência nova (item 3) · `settings.py` (item 4).
+**Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-042 · exclusão de conta + teste de isolamento entre empresas + G39(b)
 
@@ -1299,7 +1308,7 @@ na consulta ao ViaCEP.
   (a empresa A não lê a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
 - tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`).
 
-**Para se.** —
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-051 · fechar a E7
 
