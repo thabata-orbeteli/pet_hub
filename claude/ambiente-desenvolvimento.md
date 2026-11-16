@@ -460,7 +460,7 @@ T-046)*. A suíte inteira levava ~5 min no hook. Medido em 16/11, com 959 testes
 | | Tempo |
 |---|---|
 | Suíte inteira (CI) | ~5 min 20 s |
-| Hook (`pytest -m "not lento"`) | **~70 s** (885 testes) |
+| Hook (`pytest -m "not lento"`) | **~70–87 s** (886 testes; varia entre execuções) |
 
 O marcador está registrado no `pyproject.toml`, e hoje `lento` é:
 
