@@ -116,6 +116,15 @@ G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum códig
 > "Pet Hub" de tela sobra (`tests/test_marca.py` vigia templates e strings de Python). As
 > cores cruas e o toque seguem abertos — **T-003**. Os números abaixo são o retrato de 15/11.
 
+> ✅ *17/11/2026 — T-003:* **nenhuma cor crua** sobra em `templates/` nem em `nucleo/` (eram
+> 115, não 91), e **todo controle clicável tem `min-h-toque`**: 48 px no tutor e 56 px no
+> balcão, pelo `data-registro` do `<body>` (`marca-identidade.md` §3.4). `tests/test_frontend.py`
+> vigia as duas regras, com controle positivo. **Achado:** o Tailwind v4 varria o repositório
+> inteiro, inclusive `docs/mocks/`, e o `output.css` carregava classe de mock. Com
+> `source(none)` caiu de 30,9 KB para 13,4 KB. **Fica aberto:** o corpo de 16 px do tutor
+> (`text-sm` → `text-base`, 43 pontos) e a escala do balcão (§3.3). A T-003 trocou só cor e
+> área de toque.
+
 > Escopo: 13 templates em `templates/` e 1 CSS fonte (`static/css/input.css`, 3 linhas).
 > `output.css` e `.venv` fora.
 
@@ -207,8 +216,8 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | ~~L5~~ | ~~**Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482`~~ ✅ **feito em 15/11/2026** — cabeçalho do §17 e `ambiente-desenvolvimento.md:487` corrigidos | §17.4 | só doc |
 | L6 → **T-004** | **`testar-telas.md`**: roteiro tela a tela de C2…C6, fixo e móvel | `claude/testar-telas.md` | só doc |
 | ~~L7 → **T-002**~~ | ~~**Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens (incluindo os tamanhos de 22 e 28 px dos mocks, *14/11*), fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina)~~ ✅ **feito em 16/11/2026 (T-002)** — `nucleo/marca.py` + context processor, `{{ BRAND.de }}`/`{{ BRAND.por }}` pela concordância, logo em texto até a arte final | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
-| L8 → **T-003** | **Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py` | `marca-identidade.md` §3 | — |
-| L9 → **T-003** | **Alvo de toque 48px (tutor) / 56px (balcão)** nos ~14–25 controles | `ambiente-desenvolvimento.md` (frontend) | — |
+| ~~L8 → **T-003**~~ | ~~**Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py`~~ ✅ **feito em 17/11/2026 (T-003)** — 115 classes cruas (a contagem de 15/11 era 91) viram token; `test_frontend.py` vigia a ausência | `marca-identidade.md` §3 | — |
+| ~~L9 → **T-003**~~ | ~~**Alvo de toque 48px (tutor) / 56px (balcão)** nos ~14–25 controles~~ ✅ **feito em 17/11/2026 (T-003)** — token `min-h-toque`, valor decidido pelo `data-registro` do `<body>` | `ambiente-desenvolvimento.md` (frontend) | — |
 | L10 → **T-004 · T-026** | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `architecture.md` §3.5.4 | só se virar obrigatório (aí é constraint) |
 | L11 → **T-020** | **G46**: validação do Admin de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` + teste "erro no campo, não 500" | G46 | — |
 | L12 → **T-010** | **G47**: unificar `_cobre_a_cidade` × `_endereco_cai_na` | G47 | — |

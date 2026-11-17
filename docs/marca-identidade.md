@@ -110,6 +110,10 @@ usuários reais depois do MVP.
   /* Tamanhos do tutor que o Tailwind não tem (§3.3) — T-002, 16/11/2026 */
   --text-titulo: 1.375rem;          /* 22px → classe text-titulo */
   --text-titulo-pagina: 1.75rem;    /* 28px → classe text-titulo-pagina */
+
+  /* Alvo de toque (§3.4) — T-003, 17/11/2026 */
+  --spacing-toque: 3rem;            /* 48px → classe min-h-toque / min-w-toque */
+  --spacing-toque-balcao: 3.5rem;   /* 56px — vale sob data-registro="balcao" */
 }
 ```
 
@@ -149,6 +153,14 @@ Manrope nos títulos e no logo; Inter no texto e na interface.
 
 Escala padrão do Tailwind (múltiplos de 4px). Alvo de toque mínimo: **48px no tutor**,
 **56px no balcão** (mão molhada, luva).
+
+> *17/11/2026 (T-003):* no código, todo controle clicável usa **`min-h-toque`**. Link e botão
+> curtos também usam `min-w-toque`, e o checkbox mede pelo `<label>` que o envolve. **Quem
+> decide o valor é a tela, não o controle:** `base.html` escreve
+> `<body data-registro="{% block registro %}tutor{% endblock %}">`, e a tela do painel
+> sobrescreve o bloco com `balcao`, o que troca `--spacing-toque` para 56px. Assim o mesmo
+> template (cabeçalho, botão) serve aos dois registros. `tests/test_frontend.py` acusa
+> controle sem `min-h-toque` e cor crua.
 
 ### 3.5 Logo (provisório)
 

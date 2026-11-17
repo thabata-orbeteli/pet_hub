@@ -335,6 +335,11 @@ commitar os três arquivos juntos (`package.json`, `package-lock.json`,
 `static/css/input.css` — troca de major do Tailwind é o momento mais provável de a
 sintaxe de `@source` mudar.
 
+**O que o build varre** *(17/11/2026, T-003)*: só `templates/` e `nucleo/`. O
+`@import "tailwindcss" source(none)` desliga a detecção automática do v4, que varria o
+repositório inteiro, inclusive `docs/mocks/`, e punha no `output.css` classe que nenhuma tela
+usa. Template em pasta nova precisa de um `@source` novo no `input.css`.
+
 ### Barra de qualidade do frontend — *fechada em 27/10/2026*
 
 > Estas regras valem para **tela nova**. As telas da E3/E3.5 se ajustam à identidade de

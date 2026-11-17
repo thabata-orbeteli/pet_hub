@@ -249,7 +249,7 @@ feminina (*"da Auzza"*, *"pela Auzza"*).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
-| **Status** | `a fazer` |
+| **Status** | `feito` — 17/11/2026 |
 | **Merge** | `auto` |
 
 **Objetivo.** Todo controle clicável atinge 48 px no tutor e 56 px no balcão, e as 91 classes de
