@@ -193,17 +193,25 @@ terminal e não no log de build, e um deploy não troca as senhas de quem está 
    O `migrate` do build monta tudo do zero, inclusive as regiões curadas, que entram por
    migration. Criar um banco é uma operação que não apaga nada: se cair no branch errado, só sobra
    um banco vazio. Se você apontar para um banco com conta de verdade, o seed recusa.
-1. Crie um `.env.demo` na raiz, que o `.gitignore` já ignora (`.env.*`), com `DATABASE_URL` (a
-   string do `pethub_demo`), `PETHUB_AMBIENTE=demonstracao` e `SEED_DEMO_BANCO=<host>/<banco>`
-   (o host e o banco dessa mesma string).
+1. Crie um `.env.demo` na raiz, que o `.gitignore` já ignora (`.env.*`), com três variáveis:
+   - `DATABASE_URL`, a string do banco, **entre aspas simples**;
+   - `PETHUB_AMBIENTE=demonstracao`;
+   - `SEED_DEMO_BANCO=<host>/<banco>`, com o host e o banco dessa mesma string.
+
+   O banco que está no ar chama `peethub_demo`, com dois "e", e foi criado assim no Neon em
+   17/11.
+
+   As aspas simples são necessárias porque a string do Neon tem `&`
+   (`?sslmode=require&channel_binding=require`). Sem aspas, o shell corta a linha ali, e o
+   `DATABASE_URL` não chega inteiro *(corrigido em 17/11/2026)*.
 2. **No seu terminal, não pelo `!` do Claude Code** (as senhas impressas entrariam no chat):
 
    ```bash
-   set -a; . ./.env.demo; set +a
-   python manage.py seed_demo --teste
+   ( set -a; . ./.env.demo; set +a; python manage.py seed_demo --teste )
    ```
 
-   As variáveis exportadas vencem o `.env`, porque o `load_dotenv` não sobrescreve.
+   Os parênteses abrem um subshell, e as variáveis da demonstração não ficam no seu terminal
+   depois. As variáveis exportadas vencem o `.env`, porque o `load_dotenv` não sobrescreve.
 3. **Rodar de novo troca a senha de todos os logins** (é a regra do seed). Avise quem está
    testando.
 4. **A senha da tabela vai para quem testa. A do `admin`, não.** Ela fica com a equipe.
