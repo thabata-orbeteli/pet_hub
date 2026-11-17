@@ -301,7 +301,7 @@ testar-telas por perfil e aparelho.
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
-| **Status** | `feito` — 17/11/2026 · código; painel e G51 com a Thábata (abaixo) |
+| **Status** | `feito` — 17/11/2026 |
 | **Merge** | `manual` |
 
 > *17/11/2026:* **feito no código**:
@@ -318,6 +318,16 @@ testar-telas por perfil e aparelho.
 > 3. rodar `seed_demo --teste` contra o branch;
 > 4. conferir o `/health/` 200;
 > 5. provocar o erro do G51 e conferir o evento no Sentry.
+>
+> ✅ *17/11/2026:* **os cinco passos manuais estão feitos.**
+> - **No ar:** `pethub-demo` em `https://pethub-demo.onrender.com`, com o banco `peethub_demo` no
+>   branch `demonstracao` do Neon. O seed `--teste` rodou e o `/health/` responde 200.
+> - **G51 conferido no JSON de um evento real:** o CEP não aparece em nenhum dos três caminhos.
+>   - corpo: `"data": ""`, com `_meta` `!config`;
+>   - breadcrumbs: sem a chamada ao ViaCEP;
+>   - variáveis: frames sem valores.
+> - **Achado novo no mesmo evento:** o IP do visitante vai ao Sentry. Virou o **A22**
+>   (`docs/status.md` §12) e foi para a **T-040**.
 
 **Objetivo.** Serviço Render separado + branch do Neon para o teste do MVP; o seed só roda ali,
 liberado por variável explícita, **nunca em produção**.
@@ -1423,13 +1433,15 @@ processo.
 
 **Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
 
-**Referência.** G36 · `architecture.md` §13.10, §16.6.
+**Referência.** G36 · A22 (`docs/status.md` §12) · `architecture.md` §13.10, §16.6.
 
 **Pronto quando.**
 - testes: `SECURE_HSTS_SECONDS = 31536000` com `DEBUG=False`; `includeSubDomains`/`preload`
   avaliados e a decisão registrada no G36.
 - testes *(16/11)*: teste que falha se `traces_sample_rate` for ligado sem um
   `before_send_transaction` que tire o path do ViaCEP (A20).
+- testes *(17/11)*: os cabeçalhos `Cf-Connecting-Ip`, `True-Client-Ip` e `X-Forwarded-For` não
+  chegam ao Sentry (A22), com teste que trave isso.
 - tela: nenhuma.
 
 **Para se.** `config/settings.py` (item 4).
