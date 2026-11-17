@@ -9,6 +9,37 @@ services:
     startCommand: "gunicorn config.wsgi:application"
     healthCheckPath: /health/
     envVars:
+      - key: PETHUB_AMBIENTE
+        value: producao
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+  # T-005 — ambiente de demonstração do teste do MVP (architecture.md §13.4).
+  # Mesmo código da main, branch próprio do Neon, dados fictícios. Free hiberna:
+  # sobe para Starter quando o teste começar (G30). Sem SEED_DEMO_BANCO aqui —
+  # o seed roda da máquina local, apontado para o branch (claude/testar-telas.md).
+  - type: web
+    name: pethub-demo
+    runtime: python
+    plan: free
+    region: ohio
+    autoDeployTrigger: checksPass
+    buildCommand: "pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate"
+    startCommand: "gunicorn config.wsgi:application"
+    healthCheckPath: /health/
+    envVars:
+      - key: PETHUB_AMBIENTE
+        value: demonstracao
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_DEBUG

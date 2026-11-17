@@ -301,8 +301,23 @@ testar-telas por perfil e aparelho.
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
-| **Status** | `a fazer` |
+| **Status** | `feito` — 17/11/2026 · código; painel e G51 com a Thábata (abaixo) |
 | **Merge** | `manual` |
+
+> *17/11/2026:* **feito no código**:
+> - `PETHUB_AMBIENTE` e `SEED_DEMO_BANCO` em `config/settings.py`;
+> - o portão do seed olha o banco conectado, não o `DEBUG`, e recusa banco com conta fora de
+>   `@pethub.test`;
+> - o `admin` do seed tem senha própria;
+> - `pethub-demo` no `render.yaml`, plano Free (decidido em 17/11);
+> - a rota `/demonstracao/erro/`.
+>
+> **Fica com a Thábata**, e o passo a passo está em `claude/testar-telas.md`:
+> 1. criar o branch `demonstracao` no Neon e, dentro dele, o banco vazio `pethub_demo`;
+> 2. preencher as variáveis `sync: false` do `pethub-demo`;
+> 3. rodar `seed_demo --teste` contra o branch;
+> 4. conferir o `/health/` 200;
+> 5. provocar o erro do G51 e conferir o evento no Sentry.
 
 **Objetivo.** Serviço Render separado + branch do Neon para o teste do MVP; o seed só roda ali,
 liberado por variável explícita, **nunca em produção**.

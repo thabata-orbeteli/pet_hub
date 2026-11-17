@@ -18,11 +18,19 @@ python manage.py seed_demo --fixo     # base + empresas com fornecedor FIXO
 python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 ```
 
-- **Só com `DEBUG=True`** — o comando cria usuário com senha conhecida e recusa antes de tocar o banco.
+- **Só fora de produção e contra o banco liberado** *(T-005, 17/11/2026; antes, `DEBUG=True`)* — o
+  comando cria usuário com senha conhecida, então recusa antes de tocar o banco se
+  `PETHUB_AMBIENTE` for `producao` (ou faltar) ou se `SEED_DEMO_BANCO` não nomear o banco
+  conectado (`<host>/<banco>` do `DATABASE_URL`; em dev, `localhost/pethub` — `.env.example`). O
+  `DEBUG` não entra. **E recusa banco que tenha conta fora de `@pethub.test`**: esse é o sinal
+  de que o banco tem gente de verdade, e ele pega até a string do branch errado copiada para as
+  duas variáveis.
 - **Idempotente.** Rodar de novo não duplica nada; num dia seguinte só completa a janela de 7 dias de
   paradas e as reservas de "amanhã". Flag nunca apaga nada.
 - **Uma senha por execução, a mesma para todos os logins** — inclusive os que já existiam. Ela e a
-  tabela de logins saem no fim; a mais recente é a que vale.
+  tabela de logins saem no fim; a mais recente é a que vale. **O `admin` é a exceção** *(T-005)*:
+  ele tem senha própria, numa linha à parte, só para a equipe. A senha da tabela vai para quem
+  testa, e o superusuário vê todas as empresas, tutores e endereços.
 - **Base** (sempre): admin, tutor, ocupante, pets, endereços. **Família Pet** entra inteira com
   qualquer flag.
 - **Falha barulhenta.** No fim o comando confere o que o cenário não pode violar (Van e Veiculo no
@@ -98,7 +106,7 @@ dos dois lados do corte.
 
 ### Logins
 
-Todos com a **mesma senha**, a impressa pelo comando. Profissional (ATENDE/DIRIGE) não tem login.
+Todos com a **mesma senha**, a impressa pelo comando, menos o `admin`, que tem a própria (T-005). Profissional (ATENDE/DIRIGE) não tem login.
 
 | Login (`@pethub.test`) | Papel | Empresa · unidade | Cai em |
 |---|---|---|---|
@@ -163,11 +171,48 @@ python manage.py seed_demo --teste    # só o cenário do teste (+ o admin)
 É o teste não oficial do MVP (`architecture.md` §6, 15/11): o **Studio Pet Móvel**, um **Pet Shop
 fixo inventado** com taxi dog e **12 tutores fictícios**, com reservas nos próximos 7 dias.
 
-- **As mesmas regras do outro cenário:** só roda com `DEBUG=True`, é idempotente, usa uma senha
-  por execução para todos os logins e confere o resultado ao final, desfazendo tudo se falhar.
+- **As mesmas regras do outro cenário:** o mesmo portão (fora de produção, banco liberado), é
+  idempotente, usa uma senha por execução para todos os logins e confere o resultado ao final,
+  desfazendo tudo se falhar.
 - **Não se combina** com `--fixo` nem `--movel`. Dá para rodar os dois cenários, um depois do
   outro, no mesmo banco.
-- **Liberar a carga só no ambiente de demonstração** é a T-005.
+
+### No ambiente de demonstração *(T-005, 17/11/2026)*
+
+O serviço `pethub-demo` do Render (`render.yaml`) usa o branch `demonstracao` do Neon. **O seed
+roda da sua máquina, apontado para o branch**, não no build do Render: assim a senha sai no seu
+terminal e não no log de build, e um deploy não troca as senhas de quem está testando.
+
+0. **O banco da demonstração nasce vazio.** O branch do Neon copia os dados do pai, e o pai é
+   produção. Por isso:
+   - crie o branch `demonstracao`;
+   - **dentro dele**, crie um banco novo, `pethub_demo`, pelo console do Neon, em *Databases →
+     New database*;
+   - aponte o `DATABASE_URL` do `pethub-demo` para ele.
+
+   O `migrate` do build monta tudo do zero, inclusive as regiões curadas, que entram por
+   migration. Criar um banco é uma operação que não apaga nada: se cair no branch errado, só sobra
+   um banco vazio. Se você apontar para um banco com conta de verdade, o seed recusa.
+1. Crie um `.env.demo` na raiz, que o `.gitignore` já ignora (`.env.*`), com `DATABASE_URL` (a
+   string do `pethub_demo`), `PETHUB_AMBIENTE=demonstracao` e `SEED_DEMO_BANCO=<host>/<banco>`
+   (o host e o banco dessa mesma string).
+2. **No seu terminal, não pelo `!` do Claude Code** (as senhas impressas entrariam no chat):
+
+   ```bash
+   set -a; . ./.env.demo; set +a
+   python manage.py seed_demo --teste
+   ```
+
+   As variáveis exportadas vencem o `.env`, porque o `load_dotenv` não sobrescreve.
+3. **Rodar de novo troca a senha de todos os logins** (é a regra do seed). Avise quem está
+   testando.
+4. **A senha da tabela vai para quem testa. A do `admin`, não.** Ela fica com a equipe.
+
+**Erro controlado do G51.** No `pethub-demo`, entre como `admin@pethub.test` (com a senha própria) e abra
+`/demonstracao/erro/`. A rota é 404 em qualquer outro ambiente e para quem não é superusuário.
+Mande um CEP. A tela dá 500 de propósito. Depois confira no Sentry, filtrando
+`environment:demonstracao`, que o evento não traz o CEP em nenhum de três lugares: no corpo do
+request, no breadcrumb do ViaCEP e nas variáveis das frames.
 
 ### Fornecedores
 
@@ -229,7 +274,7 @@ Pix"* vem na T-017.
 
 ### Logins
 
-Todos com a mesma senha, a que o comando imprime. O **profissional não tem login** (step 2): quem dá
+Todos com a mesma senha, a que o comando imprime, menos o `admin` (senha própria, T-005). O **profissional não tem login** (step 2): quem dá
 banho e quem dirige entram como `OPERADOR` da unidade (`architecture.md` §6, 15/11).
 
 | Login (`@pethub.test`) | Papel | Unidade | Cai em |

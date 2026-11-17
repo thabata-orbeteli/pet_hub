@@ -1,7 +1,7 @@
 """`seed_demo` (E3.x6, ampliado em 27/10/2026 com o cenário de fornecedores FIXO e
 MÓVEL) — dados de demonstração para olhar as telas no navegador. O comando é
-ferramenta de desenvolvimento: o que se prova aqui é que ele não roda fora do
-DEBUG, que rodar de novo não duplica nada (com ou sem flag), que a senha única
+ferramenta de desenvolvimento: o que se prova aqui é que ele só roda fora de
+produção e contra o banco que `SEED_DEMO_BANCO` nomeia (T-005), que rodar de novo não duplica nada (com ou sem flag), que a senha única
 impressa entra de fato, que a autoverificação pega o que o cenário não pode
 violar, e que o cenário exercita o que só aparece na tela (§17.1): próxima vaga
 pulando a parada lotada, "Incluso", móvel sem vaga aberta, fixo sem horário
@@ -15,6 +15,7 @@ from io import StringIO
 import pytest
 from django.contrib.auth import authenticate, get_user_model
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.urls import reverse
 
 from agendamentos.models import Agendamento, ParadaMovel, RegraDisponibilidade, Reserva
@@ -100,9 +101,19 @@ LOGINS = {
 TODAS_AS_OPCOES = [{}, {"fixo": True}, {"movel": True}]
 
 
+def _banco_conectado():
+    """O `<host>/<banco>` do banco a que o processo está ligado — nos testes, o
+    banco de teste do pytest-django (`test_<nome>`)."""
+    dados = connection.settings_dict
+    return f"{dados['HOST']}/{dados['NAME']}"
+
+
 @pytest.fixture
-def em_debug(settings):
-    settings.DEBUG = True
+def liberado(settings):
+    """T-005 (A11): o seed só roda fora de produção E com `SEED_DEMO_BANCO`
+    nomeando o banco conectado. O `DEBUG` não entra."""
+    settings.AMBIENTE = "desenvolvimento"
+    settings.SEED_DEMO_BANCO = _banco_conectado()
 
 
 def _rodar(**opcoes):
@@ -115,6 +126,15 @@ def _senha(saida):
     """A senha única: a linha `Senha ...: <senha>` da saída."""
     [linha] = [linha for linha in saida.splitlines() if linha.strip().startswith("Senha")]
     return linha.split()[-1]
+
+
+def _senha_do_admin(saida):
+    """A senha própria do superusuário (T-005): a linha `Admin ...: <senha>`."""
+    [linha] = [linha for linha in saida.splitlines() if linha.strip().startswith("Admin")]
+    return linha.split()[-1]
+
+
+ADMIN = "admin@pethub.test"
 
 
 def _tabela(saida):
@@ -165,20 +185,71 @@ def _cnpj_valido(cnpj):
 # ─── O portão ───
 
 
-@pytest.mark.parametrize("opcoes", TODAS_AS_OPCOES)
-def test_recusa_rodar_com_debug_desligado(db, settings, opcoes):
-    settings.DEBUG = False
+# T-005 (A11): a trava olha o banco conectado e o ambiente, não o DEBUG. Cada
+# recusa abaixo parte do `liberado` e desfaz UMA condição — o controle positivo
+# é `test_liberado_cria_o_cenario`, com as mesmas condições intactas.
+OPCOES_DO_PORTAO = [*TODAS_AS_OPCOES, {"teste": True}]
+NENHUMA_LINHA = {modelo.__name__: 0 for modelo in MODELOS_SEMEADOS}
 
-    with pytest.raises(CommandError, match="DEBUG"):
+
+@pytest.mark.parametrize("opcoes", OPCOES_DO_PORTAO)
+def test_debug_ligado_sozinho_nao_libera(db, settings, liberado, opcoes):
+    settings.DEBUG = True
+    settings.SEED_DEMO_BANCO = ""
+
+    with pytest.raises(CommandError, match="SEED_DEMO_BANCO"):
         _rodar(**opcoes)
 
-    assert _contagens() == {modelo.__name__: 0 for modelo in MODELOS_SEMEADOS}
+    assert _contagens() == NENHUMA_LINHA
 
 
-def test_com_debug_ligado_cria_o_cenario(db, relogio, em_debug):
-    """O controle positivo da recusa acima: o mesmo comando, só com o DEBUG
-    ligado, cria — senão o teste anterior passaria com um comando que nunca
-    cria nada."""
+@pytest.mark.parametrize("opcoes", OPCOES_DO_PORTAO)
+def test_recusa_quando_a_variavel_nomeia_outro_banco(db, settings, liberado, opcoes):
+    """O caso do A11: o `.env` local liberado para o banco de dev, e o
+    `DATABASE_URL` trocado para outro (o Neon de produção). A liberação não
+    acompanha a troca."""
+    settings.SEED_DEMO_BANCO = "localhost/pethub_de_outro_lugar"
+
+    with pytest.raises(CommandError, match="outro banco"):
+        _rodar(**opcoes)
+
+    assert _contagens() == NENHUMA_LINHA
+
+
+@pytest.mark.parametrize("opcoes", OPCOES_DO_PORTAO)
+def test_nunca_roda_em_producao_nem_com_a_variavel_certa(db, settings, liberado, opcoes):
+    settings.AMBIENTE = "producao"
+
+    with pytest.raises(CommandError, match="produção"):
+        _rodar(**opcoes)
+
+    assert _contagens() == NENHUMA_LINHA
+
+
+@pytest.mark.parametrize("opcoes", OPCOES_DO_PORTAO)
+def test_recusa_banco_com_usuario_de_verdade(db, settings, liberado, opcoes):
+    """O que a variável não pega (revisão de segurança da T-005): quem monta o
+    `.env.demo` copia do Neon a string do branch errado e tira a liberação dessa
+    mesma string — as duas conferem. O sinal que sobra é o próprio banco: o
+    cenário só tem contas `@pethub.test`, e um banco com qualquer outra conta é
+    um banco de gente de verdade."""
+    get_user_model().objects.create_user("pessoa@exemplo.com.br", "pessoa@exemplo.com.br", None)
+    antes = _contagens()
+
+    with pytest.raises(CommandError, match="fora de @pethub.test"):
+        _rodar(**opcoes)
+
+    assert _contagens() == antes
+    assert get_user_model().objects.count() == 1
+
+
+def test_liberado_cria_o_cenario(db, relogio, settings, liberado):
+    """O controle positivo das recusas acima: o mesmo comando, com ambiente fora
+    de produção e a variável nomeando o banco conectado, cria — senão as recusas
+    passariam com um comando que nunca cria nada. E com o DEBUG desligado, que
+    é como a demonstração roda."""
+    settings.DEBUG = False
+
     _rodar()
 
     contagens = _contagens()
@@ -199,7 +270,7 @@ def test_com_debug_ligado_cria_o_cenario(db, relogio, em_debug):
 
 
 @pytest.mark.parametrize("opcoes", TODAS_AS_OPCOES)
-def test_rodar_duas_vezes_nao_duplica(db, relogio, em_debug, opcoes):
+def test_rodar_duas_vezes_nao_duplica(db, relogio, liberado, opcoes):
     _rodar(**opcoes)
     primeira = _contagens()
 
@@ -208,7 +279,7 @@ def test_rodar_duas_vezes_nao_duplica(db, relogio, em_debug, opcoes):
     assert _contagens() == primeira
 
 
-def test_rodar_no_dia_seguinte_so_completa_a_janela(db, relogio, em_debug):
+def test_rodar_no_dia_seguinte_so_completa_a_janela(db, relogio, liberado):
     """As paradas de ontem ficam (são histórico); entra só o dia novo no fim da
     janela de 7 dias, e a "amanhã" nova ganha as reservas do ocupante."""
     _rodar()
@@ -232,19 +303,19 @@ def _fornecedores_criados():
     return set(Fornecedor.objects.values_list("nome", flat=True))
 
 
-def test_so_fixo_cria_os_fixos_e_a_familia_inteira(db, relogio, em_debug):
+def test_so_fixo_cria_os_fixos_e_a_familia_inteira(db, relogio, liberado):
     _rodar(fixo=True)
 
     assert _fornecedores_criados() == SO_FIXOS | FAMILIA
 
 
-def test_so_movel_cria_os_moveis_e_a_familia_inteira(db, relogio, em_debug):
+def test_so_movel_cria_os_moveis_e_a_familia_inteira(db, relogio, liberado):
     _rodar(movel=True)
 
     assert _fornecedores_criados() == SO_MOVEIS | FAMILIA
 
 
-def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, em_debug):
+def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, liberado):
     """As duas juntas já fazem o cenário inteiro: rodar SEM flag em seguida não
     acrescenta nada, e o que existe é tudo (`test_sem_flag_cria_tudo`)."""
     _rodar(fixo=True, movel=True)
@@ -257,14 +328,14 @@ def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, em_debug):
     assert _contagens() == das_duas
 
 
-def test_sem_flag_cria_tudo(db, relogio, em_debug):
+def test_sem_flag_cria_tudo(db, relogio, liberado):
     _rodar()
 
     assert _fornecedores_criados() == SO_MOVEIS | SO_FIXOS | FAMILIA
 
 
 @pytest.mark.parametrize("opcoes", [{"fixo": True}, {"movel": True}])
-def test_flag_nunca_apaga_nada(db, relogio, em_debug, opcoes):
+def test_flag_nunca_apaga_nada(db, relogio, liberado, opcoes):
     """Carga completa e, por cima, uma carga parcial: o que a flag não pede
     continua lá, e nada novo aparece."""
     _rodar()
@@ -276,7 +347,7 @@ def test_flag_nunca_apaga_nada(db, relogio, em_debug, opcoes):
 
 
 @pytest.mark.parametrize("opcoes", [{"fixo": True}, {"movel": True}])
-def test_a_base_entra_com_qualquer_flag(db, relogio, em_debug, opcoes):
+def test_a_base_entra_com_qualquer_flag(db, relogio, liberado, opcoes):
     _rodar(**opcoes)
 
     assert PerfilCliente.objects.filter(user__username__in=["tutor@pethub.test", "ocupante@pethub.test"]).count() == 2
@@ -288,24 +359,39 @@ def test_a_base_entra_com_qualquer_flag(db, relogio, em_debug, opcoes):
 # ─── Senha única, logins e a tabela ───
 
 
-def test_a_senha_impressa_entra_em_todos_os_logins_e_muda_a_cada_execucao(db, relogio, em_debug):
+def test_a_senha_impressa_entra_em_todos_os_logins_e_muda_a_cada_execucao(db, relogio, liberado):
     primeira = _rodar()
     senha_1 = _senha(primeira)
 
     assert {login.split("@")[0] for login in _tabela(primeira)} == LOGINS
     for login in _tabela(primeira):
-        assert authenticate(username=login, password=senha_1) is not None, login
+        if login != ADMIN:
+            assert authenticate(username=login, password=senha_1) is not None, login
 
     segunda = _rodar()
     senha_2 = _senha(segunda)
 
     assert senha_2 != senha_1
     for login in _tabela(segunda):
-        assert authenticate(username=login, password=senha_2) is not None, login
-        assert authenticate(username=login, password=senha_1) is None, login
+        if login != ADMIN:
+            assert authenticate(username=login, password=senha_2) is not None, login
+            assert authenticate(username=login, password=senha_1) is None, login
 
 
-def test_a_senha_vale_tambem_para_os_logins_que_a_flag_nao_recriou(db, relogio, em_debug):
+@pytest.mark.parametrize("opcoes", OPCOES_DO_PORTAO)
+def test_o_admin_tem_senha_propria_fora_da_entregue_aos_testadores(db, relogio, liberado, opcoes):
+    """T-005: na demonstração, a senha da tabela vai para os testadores (o dono
+    do Studio, colegas). Com ela ninguém entra como superusuário — o Admin
+    mostra todas as empresas, tutores e endereços."""
+    saida = _rodar(**opcoes)
+    senha, senha_do_admin = _senha(saida), _senha_do_admin(saida)
+
+    assert senha_do_admin != senha
+    assert authenticate(username=ADMIN, password=senha) is None
+    assert authenticate(username=ADMIN, password=senha_do_admin) is not None
+
+
+def test_a_senha_vale_tambem_para_os_logins_que_a_flag_nao_recriou(db, relogio, liberado):
     """`--fixo` depois de uma carga completa: o login do móvel já existe e não é
     tocado pelo cenário — mas a senha impressa precisa valer para ele também."""
     _rodar()
@@ -316,7 +402,7 @@ def test_a_senha_vale_tambem_para_os_logins_que_a_flag_nao_recriou(db, relogio, 
     assert authenticate(username="dono.frota@pethub.test", password=senha) is not None
 
 
-def test_a_tabela_diz_onde_cada_login_cai(db, relogio, em_debug):
+def test_a_tabela_diz_onde_cada_login_cai(db, relogio, liberado):
     tabela = _tabela(_rodar())
 
     assert tabela["tutor@pethub.test"][2] == reverse("busca")
@@ -327,7 +413,7 @@ def test_a_tabela_diz_onde_cada_login_cai(db, relogio, em_debug):
     assert tabela["dono.frota@pethub.test"][1].startswith("Frota Pet Móvel (demo)")
 
 
-def test_o_ocupante_da_vaga_lotada_nao_tem_senha_utilizavel(db, relogio, em_debug):
+def test_o_ocupante_da_vaga_lotada_nao_tem_senha_utilizavel(db, relogio, liberado):
     saida = _rodar()
 
     ocupante = get_user_model().objects.get(username="ocupante@pethub.test")
@@ -339,7 +425,7 @@ def _membro(login):
     return Membro.objects.get(user__username=f"{login}@pethub.test")
 
 
-def test_cada_empresa_tem_um_dono_e_os_vinculos_por_unidade(db, relogio, em_debug):
+def test_cada_empresa_tem_um_dono_e_os_vinculos_por_unidade(db, relogio, liberado):
     _rodar()
 
     assert _membro("dono").empresa.razao_social.startswith("Banho na Porta")
@@ -362,7 +448,7 @@ def test_cada_empresa_tem_um_dono_e_os_vinculos_por_unidade(db, relogio, em_debu
     assert not Profissional.objects.filter(user__isnull=False).exists()
 
 
-def test_os_cnpjs_novos_tem_digito_verificador_valido_e_os_antigos_ficam_como_estao(db, relogio, em_debug):
+def test_os_cnpjs_novos_tem_digito_verificador_valido_e_os_antigos_ficam_como_estao(db, relogio, liberado):
     _rodar()
 
     antigos = {"99999999000101", "99999999000102"}
@@ -441,7 +527,7 @@ def _paradas_acima_do_teto():
         pytest.param(_paradas_acima_do_teto, "teto", id="paradas-acima-do-teto"),
     ],
 )
-def test_a_autoverificacao_pega_o_que_o_cenario_nao_pode_violar(db, relogio, em_debug, violacao, trecho):
+def test_a_autoverificacao_pega_o_que_o_cenario_nao_pode_violar(db, relogio, liberado, violacao, trecho):
     _rodar()
     violacao()
 
@@ -449,7 +535,7 @@ def test_a_autoverificacao_pega_o_que_o_cenario_nao_pode_violar(db, relogio, em_
         _rodar()
 
 
-def test_a_autoverificacao_desfaz_a_carga_inteira(db, relogio, em_debug):
+def test_a_autoverificacao_desfaz_a_carga_inteira(db, relogio, liberado):
     """Falha barulhenta não deixa meia demonstração: num dia seguinte o comando
     teria criado paradas e reservas, e o `CommandError` leva tudo junto."""
     _rodar()
@@ -466,7 +552,7 @@ def test_a_autoverificacao_desfaz_a_carga_inteira(db, relogio, em_debug):
 # ─── Os fornecedores que já existiam ficam como estão ───
 
 
-def test_os_dois_moveis_antigos_nao_mudam(db, relogio, em_debug):
+def test_os_dois_moveis_antigos_nao_mudam(db, relogio, liberado):
     _rodar()
 
     porta, tosa = _fornecedor(BANHO_NA_PORTA), _fornecedor(TOSA_ITINERANTE)
@@ -483,7 +569,7 @@ def test_os_dois_moveis_antigos_nao_mudam(db, relogio, em_debug):
 # ─── Os móveis novos ───
 
 
-def test_a_frota_sbc_tem_3_vans_vagas_em_sbc_e_nenhuma_parada_em_sa(db, relogio, em_debug):
+def test_a_frota_sbc_tem_3_vans_vagas_em_sbc_e_nenhuma_parada_em_sa(db, relogio, liberado):
     _rodar()
 
     frota = _fornecedor(FROTA_SBC)
@@ -500,7 +586,7 @@ def test_a_frota_sbc_tem_3_vans_vagas_em_sbc_e_nenhuma_parada_em_sa(db, relogio,
     }
 
 
-def test_a_frota_scs_tem_uma_das_duas_vagas_de_amanha_ocupada_e_nenhum_gigante(db, relogio, em_debug):
+def test_a_frota_scs_tem_uma_das_duas_vagas_de_amanha_ocupada_e_nenhum_gigante(db, relogio, liberado):
     _rodar()
 
     scs = _fornecedor(FROTA_SCS)
@@ -514,7 +600,7 @@ def test_a_frota_scs_tem_uma_das_duas_vagas_de_amanha_ocupada_e_nenhum_gigante(d
     assert PrecoServico.objects.filter(item_catalogo__fornecedor=scs, especie="GATO").exists()
 
 
-def test_o_banho_solo_tem_o_banho_do_pequeno_longo_dentro_da_vaga_e_o_do_medio_duplo_fora(db, relogio, em_debug):
+def test_o_banho_solo_tem_o_banho_do_pequeno_longo_dentro_da_vaga_e_o_do_medio_duplo_fora(db, relogio, liberado):
     _rodar()
 
     solo = _fornecedor(BANHO_SOLO)
@@ -533,7 +619,7 @@ def test_o_banho_solo_tem_o_banho_do_pequeno_longo_dentro_da_vaga_e_o_do_medio_d
     assert horarios == {("Santo André", datetime.time(9), 1), ("Santo André", datetime.time(14), 1)}
 
 
-def test_a_familia_van_tem_2_vans_e_vagas_as_9h_em_sbc(db, relogio, em_debug):
+def test_a_familia_van_tem_2_vans_e_vagas_as_9h_em_sbc(db, relogio, liberado):
     _rodar()
 
     van = _fornecedor(FAMILIA_VAN)
@@ -547,7 +633,7 @@ def test_a_familia_van_tem_2_vans_e_vagas_as_9h_em_sbc(db, relogio, em_debug):
 # ─── Os fixos ───
 
 
-def test_nenhum_fornecedor_mistura_van_e_veiculo(db, relogio, em_debug):
+def test_nenhum_fornecedor_mistura_van_e_veiculo(db, relogio, liberado):
     _rodar()
 
     for fornecedor in Fornecedor.objects.all():
@@ -561,7 +647,7 @@ def test_nenhum_fornecedor_mistura_van_e_veiculo(db, relogio, em_debug):
     }
 
 
-def test_motorista_nunca_atende(db, relogio, em_debug):
+def test_motorista_nunca_atende(db, relogio, liberado):
     _rodar()
 
     assert not Agendamento.objects.filter(profissional__funcao=Profissional.Funcao.DIRIGE).exists()
@@ -569,7 +655,7 @@ def test_motorista_nunca_atende(db, relogio, em_debug):
     assert Profissional.objects.filter(fornecedor=_fornecedor(AMIGO_FIEL), funcao=Profissional.Funcao.ATENDE).count() == 3
 
 
-def test_as_patinhas_sa_nao_atendem_mais_gato_mas_guardam_o_preco_e_a_scs_nasce_vazia(db, relogio, em_debug):
+def test_as_patinhas_sa_nao_atendem_mais_gato_mas_guardam_o_preco_e_a_scs_nasce_vazia(db, relogio, liberado):
     _rodar()
 
     gatos = PrecoServico.objects.filter(item_catalogo__fornecedor=_fornecedor(PATINHAS_SA), especie="GATO")
@@ -582,7 +668,7 @@ def test_as_patinhas_sa_nao_atendem_mais_gato_mas_guardam_o_preco_e_a_scs_nasce_
     assert Profissional.objects.filter(fornecedor=_fornecedor(PATINHAS_SA)).count() == 2
 
 
-def test_o_cenario_tem_celula_incluso_so_no_corte_de_unhas(db, relogio, em_debug):
+def test_o_cenario_tem_celula_incluso_so_no_corte_de_unhas(db, relogio, liberado):
     """É o "Incluso" que a tela mostra em vez de R$ 0,00 (`catalogo-servicos.md`
     §5.3). Preço ≤ 0 nunca chega a existir — é do CHECK do banco, não do seed (§4.19)."""
     _rodar()
@@ -591,7 +677,7 @@ def test_o_cenario_tem_celula_incluso_so_no_corte_de_unhas(db, relogio, em_debug
     assert set(incluso.values_list("item_catalogo__servico__slug", flat=True)) == {"corte-unhas"}
 
 
-def test_a_familia_loja_nao_tem_gigante_nem_gato(db, relogio, em_debug):
+def test_a_familia_loja_nao_tem_gigante_nem_gato(db, relogio, liberado):
     _rodar()
 
     celulas = PrecoServico.objects.filter(item_catalogo__fornecedor=_fornecedor(FAMILIA_LOJA))
@@ -600,7 +686,7 @@ def test_a_familia_loja_nao_tem_gigante_nem_gato(db, relogio, em_debug):
     assert not celulas.filter(especie="GATO").exists()
 
 
-def test_o_banho_e_cia_tem_taxi_dog_em_sa_e_amanha_sem_nenhum_horario_livre(db, relogio, em_debug):
+def test_o_banho_e_cia_tem_taxi_dog_em_sa_e_amanha_sem_nenhum_horario_livre(db, relogio, liberado):
     _rodar()
 
     loja = _fornecedor(BANHO_E_CIA)
@@ -614,7 +700,7 @@ def test_o_banho_e_cia_tem_taxi_dog_em_sa_e_amanha_sem_nenhum_horario_livre(db, 
     assert horarios_livres_fixo(loja, depois_de_amanha, 30) != []
 
 
-def test_o_meio_periodo_do_amigo_fiel_so_vale_a_tarde_com_dois_profissionais(db, relogio, em_debug):
+def test_o_meio_periodo_do_amigo_fiel_so_vale_a_tarde_com_dois_profissionais(db, relogio, liberado):
     """A Maria trabalha das 9h às 13h; um atendimento de 60 min só cabe nela se
     começar até as 12h. O de 12h30 já passa do fim da regra dela (§10.8 D2)."""
     _rodar()
@@ -632,7 +718,7 @@ def test_o_meio_periodo_do_amigo_fiel_so_vale_a_tarde_com_dois_profissionais(db,
     assert max(h.inicio.astimezone(fuso).time() for h in livres) == datetime.time(17)
 
 
-def test_as_politicas_de_condicao_so_mudam_onde_o_cenario_pede(db, relogio, em_debug):
+def test_as_politicas_de_condicao_so_mudam_onde_o_cenario_pede(db, relogio, liberado):
     """As três linhas nascem com o Fornecedor (§4.9, `atende=False`); o cenário
     só liga as que o pedido nomeia."""
     _rodar()
@@ -661,7 +747,7 @@ def _politica_idoso(nome):
     return PoliticaCondicao.objects.filter(fornecedor=_fornecedor(nome), condicao__slug="IDOSO")
 
 
-def test_fornecedor_que_ja_existia_nao_tem_a_politica_reconfigurada(db, relogio, em_debug):
+def test_fornecedor_que_ja_existia_nao_tem_a_politica_reconfigurada(db, relogio, liberado):
     """O seed só configura a `PoliticaCondicao` de um fornecedor que ELE cria
     nesta execução. Um dono que revogou ou reajustou não é revertido na próxima:
     "atende=False, 0 min" é estado padrão e também recusa declarada, e o seed
@@ -676,7 +762,7 @@ def test_fornecedor_que_ja_existia_nao_tem_a_politica_reconfigurada(db, relogio,
     assert _politica_idoso(FROTA_SBC).values_list("atende", "acrescimo_minutos").get() == (True, 45)
 
 
-def test_so_o_fornecedor_criado_agora_recebe_a_politica(db, relogio, em_debug):
+def test_so_o_fornecedor_criado_agora_recebe_a_politica(db, relogio, liberado):
     """`--fixo` cria o Amigo Fiel; o dono revoga; `--movel` cria a Frota (que
     ganha a política) e não toca no Amigo Fiel."""
     _rodar(fixo=True)
@@ -691,7 +777,7 @@ def test_so_o_fornecedor_criado_agora_recebe_a_politica(db, relogio, em_debug):
 # ─── O ocupante ───
 
 
-def test_nenhuma_reserva_do_seed_e_do_tutor_e_o_ocupante_ocupa_tres_fornecedores(db, relogio, em_debug):
+def test_nenhuma_reserva_do_seed_e_do_tutor_e_o_ocupante_ocupa_tres_fornecedores(db, relogio, liberado):
     """O tutor da demonstração não nasce com reserva que não fez, em nenhum
     fornecedor. O controle positivo: o ocupante tem reserva nos três que ocupa."""
     _rodar()
@@ -700,7 +786,7 @@ def test_nenhuma_reserva_do_seed_e_do_tutor_e_o_ocupante_ocupa_tres_fornecedores
     assert set(Reserva.objects.values_list("fornecedor__nome", flat=True)) == {BANHO_NA_PORTA, FROTA_SCS, BANHO_E_CIA}
 
 
-def test_o_ocupante_usa_um_pet_por_fornecedor_que_ocupa(db, relogio, em_debug):
+def test_o_ocupante_usa_um_pet_por_fornecedor_que_ocupa(db, relogio, liberado):
     _rodar()
 
     onde = {}
@@ -720,7 +806,7 @@ def _sobreposicoes():
     return achadas
 
 
-def test_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, em_debug):
+def test_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, liberado):
     """Um pet não está em dois lugares ao mesmo tempo: o painel do ocupante, ou
     o de quem olhar o dado, não pode mostrar um cenário impossível."""
     _rodar()
@@ -734,7 +820,7 @@ def test_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, em_debug):
 # ─── Os pets e os endereços do tutor ───
 
 
-def test_os_pets_do_tutor_caem_nas_celulas_do_cenario(db, relogio, em_debug):
+def test_os_pets_do_tutor_caem_nas_celulas_do_cenario(db, relogio, liberado):
     _rodar()
 
     esperado = {
@@ -760,7 +846,7 @@ def test_os_pets_do_tutor_caem_nas_celulas_do_cenario(db, relogio, em_debug):
     assert all(p.sexo in (Sexo.MACHO, Sexo.FEMEA) for p in pets)
 
 
-def test_os_enderecos_do_tutor_cobrem_as_tres_cidades_e_um_cep_de_fora(db, relogio, em_debug):
+def test_os_enderecos_do_tutor_cobrem_as_tres_cidades_e_um_cep_de_fora(db, relogio, liberado):
     _rodar()
 
     tutor = PerfilCliente.objects.get(user__username="tutor@pethub.test")
@@ -776,14 +862,14 @@ def _sexos():
     return dict(Pet.objects.filter(nome__in=("Thor", "Mel")).values_list("nome", "sexo"))
 
 
-def test_thor_e_macho_e_mel_e_femea(db, relogio, em_debug):
+def test_thor_e_macho_e_mel_e_femea(db, relogio, liberado):
     """E3.x7 — para a tela falar "o Thor" / "a Mel"."""
     _rodar()
 
     assert _sexos() == {"Thor": Sexo.MACHO, "Mel": Sexo.FEMEA}
 
 
-def test_rodar_de_novo_completa_o_sexo_que_faltava_mas_nao_sobrescreve_o_declarado(db, relogio, em_debug):
+def test_rodar_de_novo_completa_o_sexo_que_faltava_mas_nao_sobrescreve_o_declarado(db, relogio, liberado):
     """Um banco de demonstração antigo tem Thor e Mel sem sexo: rodar completa. Mas
     sexo que alguém declarou não é tocado — o mesmo "o que o dono mexeu fica"."""
     _rodar()
@@ -795,7 +881,7 @@ def test_rodar_de_novo_completa_o_sexo_que_faltava_mas_nao_sobrescreve_o_declara
     assert _sexos() == {"Thor": Sexo.MACHO, "Mel": Sexo.MACHO}
 
 
-def test_o_cenario_serve_a_tela_do_movel_lotado(db, relogio, em_debug):
+def test_o_cenario_serve_a_tela_do_movel_lotado(db, relogio, liberado):
     _rodar()
     sao_bernardo = _cidade("São Bernardo do Campo")
     tutor = PerfilCliente.objects.get(user__username="tutor@pethub.test")
@@ -845,7 +931,7 @@ def test_o_cenario_serve_a_tela_do_movel_lotado(db, relogio, em_debug):
     assert so_banho[TOSA_ITINERANTE].preco_centavos != so_banho[BANHO_NA_PORTA].preco_centavos
 
 
-def test_a_frota_cobre_sa_sem_nenhuma_vaga_la(db, relogio, em_debug):
+def test_a_frota_cobre_sa_sem_nenhuma_vaga_la(db, relogio, liberado):
     _rodar()
 
     resultados = {r.fornecedor.nome: r for r in buscar_fornecedores(_cidade("Santo André"), _pet("Thor"), [_banho()])}
@@ -855,7 +941,7 @@ def test_a_frota_cobre_sa_sem_nenhuma_vaga_la(db, relogio, em_debug):
     assert resultados[PATINHAS_SA].proxima_vaga is None  # o fixo não traz horário na busca (G45)
 
 
-def test_gato_em_sa_nao_acha_as_patinhas_nem_o_banho_e_cia(db, relogio, em_debug):
+def test_gato_em_sa_nao_acha_as_patinhas_nem_o_banho_e_cia(db, relogio, liberado):
     _rodar()
 
     nomes = _nomes(buscar_fornecedores(_cidade("Santo André"), _pet("Mingau"), [_banho()]))
@@ -863,7 +949,7 @@ def test_gato_em_sa_nao_acha_as_patinhas_nem_o_banho_e_cia(db, relogio, em_debug
     assert nomes == {FROTA_SBC, BANHO_SOLO}
 
 
-def test_gigante_em_scs_nao_acha_ninguem_e_em_sbc_so_o_amigo_fiel(db, relogio, em_debug):
+def test_gigante_em_scs_nao_acha_ninguem_e_em_sbc_so_o_amigo_fiel(db, relogio, liberado):
     _rodar()
     beethoven = _pet("Beethoven")
 
@@ -872,7 +958,7 @@ def test_gigante_em_scs_nao_acha_ninguem_e_em_sbc_so_o_amigo_fiel(db, relogio, e
     assert _nomes(buscar_fornecedores(_cidade("São Bernardo do Campo"), beethoven, [_banho()])) == {AMIGO_FIEL}
 
 
-def test_scs_sem_pet_lista_as_patinhas_mesmo_com_a_matriz_vazia(db, relogio, em_debug):
+def test_scs_sem_pet_lista_as_patinhas_mesmo_com_a_matriz_vazia(db, relogio, liberado):
     """Sem pet a lista funciona sem preço e filtra só por cobertura: a unidade
     sem catálogo aparece. Com pet, some (`gigante-em-scs`)."""
     _rodar()
@@ -884,7 +970,7 @@ def test_scs_sem_pet_lista_as_patinhas_mesmo_com_a_matriz_vazia(db, relogio, em_
     assert com_pet == {FROTA_SCS, FAMILIA_LOJA}
 
 
-def test_o_banho_solo_atende_o_thor_e_recusa_a_mel_pela_regra_b(db, relogio, em_debug):
+def test_o_banho_solo_atende_o_thor_e_recusa_a_mel_pela_regra_b(db, relogio, liberado):
     _rodar()
     santo_andre = _cidade("Santo André")
 
@@ -892,7 +978,7 @@ def test_o_banho_solo_atende_o_thor_e_recusa_a_mel_pela_regra_b(db, relogio, em_
     assert BANHO_SOLO not in _nomes(buscar_fornecedores(santo_andre, _pet("Mel"), [_banho()]))
 
 
-def test_pet_idoso_e_agressivo_dependem_da_politica_de_cada_fornecedor(db, relogio, em_debug):
+def test_pet_idoso_e_agressivo_dependem_da_politica_de_cada_fornecedor(db, relogio, liberado):
     _rodar()
     sbc, santo_andre = _cidade("São Bernardo do Campo"), _cidade("Santo André")
 
@@ -937,24 +1023,18 @@ def _tutores_do_teste():
     return PerfilCliente.objects.filter(user__username__startswith="tutor.")
 
 
-def test_teste_recusa_rodar_com_debug_desligado(db, settings):
-    settings.DEBUG = False
-
-    with pytest.raises(CommandError, match="DEBUG"):
-        _rodar(teste=True)
-
-    assert _contagens() == {modelo.__name__: 0 for modelo in MODELOS_SEMEADOS}
+# O portão do `--teste` está nos testes de "O portão", parametrizados (T-005).
 
 
 @pytest.mark.parametrize("outra", ["fixo", "movel"])
-def test_teste_nao_se_mistura_com_as_flags_do_cenario_de_dev(db, relogio, em_debug, outra):
+def test_teste_nao_se_mistura_com_as_flags_do_cenario_de_dev(db, relogio, liberado, outra):
     with pytest.raises(CommandError, match="--teste"):
         _rodar(teste=True, **{outra: True})
 
     assert Fornecedor.objects.count() == 0
 
 
-def test_teste_cria_so_o_cenario_do_teste(db, relogio, em_debug):
+def test_teste_cria_so_o_cenario_do_teste(db, relogio, liberado):
     _rodar(teste=True)
 
     assert _fornecedores_criados() == {STUDIO, BOM_PELO}
@@ -964,7 +1044,7 @@ def test_teste_cria_so_o_cenario_do_teste(db, relogio, em_debug):
     assert "admin@pethub.test" in usuarios
 
 
-def test_sem_flag_o_cenario_de_dev_nao_ganha_o_do_teste(db, relogio, em_debug):
+def test_sem_flag_o_cenario_de_dev_nao_ganha_o_do_teste(db, relogio, liberado):
     """O controle do teste acima: sem `--teste`, nada do Studio."""
     _rodar()
 
@@ -972,7 +1052,7 @@ def test_sem_flag_o_cenario_de_dev_nao_ganha_o_do_teste(db, relogio, em_debug):
     assert not _tutores_do_teste().exists()
 
 
-def test_teste_rodar_duas_vezes_nao_duplica(db, relogio, em_debug):
+def test_teste_rodar_duas_vezes_nao_duplica(db, relogio, liberado):
     _rodar(teste=True)
     primeira = _contagens()
 
@@ -981,7 +1061,7 @@ def test_teste_rodar_duas_vezes_nao_duplica(db, relogio, em_debug):
     assert _contagens() == primeira
 
 
-def test_teste_no_dia_seguinte_so_completa_a_janela(db, relogio, em_debug):
+def test_teste_no_dia_seguinte_so_completa_a_janela(db, relogio, liberado):
     """Quarta 16/09 → quinta 17/09: a janela ganha a quinta 24/09 (9 paradas do
     Studio) e as reservas dela; nenhuma reserva de um dia que já estava na
     janela é refeita."""
@@ -1003,7 +1083,7 @@ def test_teste_no_dia_seguinte_so_completa_a_janela(db, relogio, em_debug):
     assert {k: v for k, v in depois.items() if k not in tempo} == {k: v for k, v in antes.items() if k not in tempo}
 
 
-def test_teste_e_sem_flag_no_mesmo_banco_convivem(db, relogio, em_debug):
+def test_teste_e_sem_flag_no_mesmo_banco_convivem(db, relogio, liberado):
     """Um banco de dev com os dois cenários: rodar um depois do outro não quebra
     a autoverificação, e a senha da execução vale para os logins dos dois."""
     _rodar()
@@ -1017,7 +1097,7 @@ def test_teste_e_sem_flag_no_mesmo_banco_convivem(db, relogio, em_debug):
 # ─── O Studio ───
 
 
-def test_o_studio_tem_3_vans_vaga_de_60_e_cobre_as_tres_cidades(db, relogio, em_debug):
+def test_o_studio_tem_3_vans_vaga_de_60_e_cobre_as_tres_cidades(db, relogio, liberado):
     _rodar(teste=True)
     studio = _fornecedor(STUDIO)
 
@@ -1032,7 +1112,7 @@ def test_o_studio_tem_3_vans_vaga_de_60_e_cobre_as_tres_cidades(db, relogio, em_
     assert cidades == {"São Bernardo do Campo", "Santo André", "São Caetano do Sul"}
 
 
-def test_o_studio_so_abre_vaga_em_santo_andre_seg_a_sex_8_17_e_sab_8_15(db, relogio, em_debug):
+def test_o_studio_so_abre_vaga_em_santo_andre_seg_a_sex_8_17_e_sab_8_15(db, relogio, liberado):
     _rodar(teste=True)
     paradas = ParadaMovel.objects.filter(fornecedor=_fornecedor(STUDIO))
 
@@ -1050,7 +1130,7 @@ def test_o_studio_so_abre_vaga_em_santo_andre_seg_a_sex_8_17_e_sab_8_15(db, relo
     assert sorted(len(h) for h in por_dia.values()) == [7, 9, 9, 9, 9, 9]
 
 
-def test_o_studio_oferece_exatamente_os_8_servicos(db, relogio, em_debug):
+def test_o_studio_oferece_exatamente_os_8_servicos(db, relogio, liberado):
     _rodar(teste=True)
 
     slugs = set(ItemCatalogo.objects.filter(fornecedor=_fornecedor(STUDIO)).values_list("servico__slug", flat=True))
@@ -1059,7 +1139,7 @@ def test_o_studio_oferece_exatamente_os_8_servicos(db, relogio, em_debug):
 
 
 @pytest.mark.parametrize("opcoes", [{}, {"teste": True}])
-def test_todo_movel_tem_deslocamento_medio(db, relogio, em_debug, opcoes):
+def test_todo_movel_tem_deslocamento_medio(db, relogio, liberado, opcoes):
     _rodar(**opcoes)
 
     moveis = Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL)
@@ -1067,7 +1147,7 @@ def test_todo_movel_tem_deslocamento_medio(db, relogio, em_debug, opcoes):
     assert list(moveis.filter(deslocamento_medio_minutos__isnull=True).values_list("nome", flat=True)) == []
 
 
-def test_movel_que_ja_existia_sem_deslocamento_e_completado_e_o_declarado_nao_muda(db, relogio, em_debug):
+def test_movel_que_ja_existia_sem_deslocamento_e_completado_e_o_declarado_nao_muda(db, relogio, liberado):
     """Banco de dev de antes da T-004: o móvel sem o campo ganha o valor; o que
     o dono declarou fica como está — o mesmo princípio do `sexo` do pet."""
     _rodar()
@@ -1080,7 +1160,7 @@ def test_movel_que_ja_existia_sem_deslocamento_e_completado_e_o_declarado_nao_mu
     assert _fornecedor(FROTA_SBC).deslocamento_medio_minutos == 35
 
 
-def test_teste_num_banco_de_dev_antigo_completa_o_deslocamento_dos_outros_moveis(db, relogio, em_debug):
+def test_teste_num_banco_de_dev_antigo_completa_o_deslocamento_dos_outros_moveis(db, relogio, liberado):
     """O caso que apareceu ao rodar no banco de dev: o cenário de dev já estava
     lá, de antes da T-004, com os móveis sem o campo. `--teste` não recria
     aqueles fornecedores, mas o banco inteiro tem de sair com o deslocamento."""
@@ -1099,7 +1179,7 @@ def test_teste_num_banco_de_dev_antigo_completa_o_deslocamento_dos_outros_moveis
 # ─── O Pet Shop fixo ───
 
 
-def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, em_debug):
+def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, liberado):
     _rodar(teste=True)
     loja = _fornecedor(BOM_PELO)
 
@@ -1122,7 +1202,7 @@ def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, em_de
 # ─── Tutores, pets e reservas ───
 
 
-def test_ha_tutores_e_pets_em_volume_todos_com_endereco_em_santo_andre(db, relogio, em_debug):
+def test_ha_tutores_e_pets_em_volume_todos_com_endereco_em_santo_andre(db, relogio, liberado):
     _rodar(teste=True)
     santo_andre = _cidade("Santo André")
     tutores = _tutores_do_teste()
@@ -1137,7 +1217,7 @@ def test_ha_tutores_e_pets_em_volume_todos_com_endereco_em_santo_andre(db, relog
     assert any(pet_e_idoso(p, HOJE) for p in Pet.objects.filter(cliente__in=tutores))
 
 
-def test_as_reservas_espalham_pelos_proximos_dias_nos_dois_fornecedores(db, relogio, em_debug):
+def test_as_reservas_espalham_pelos_proximos_dias_nos_dois_fornecedores(db, relogio, liberado):
     _rodar(teste=True)
 
     for nome in (STUDIO, BOM_PELO):
@@ -1154,7 +1234,7 @@ def test_as_reservas_espalham_pelos_proximos_dias_nos_dois_fornecedores(db, relo
     assert set(Agendamento.objects.values_list("status", flat=True)) == {"AGUARDANDO_PAGAMENTO"}
 
 
-def test_toda_reserva_do_studio_e_em_santo_andre(db, relogio, em_debug):
+def test_toda_reserva_do_studio_e_em_santo_andre(db, relogio, liberado):
     _rodar(teste=True)
     santo_andre = _cidade("Santo André")
 
@@ -1166,7 +1246,7 @@ def test_toda_reserva_do_studio_e_em_santo_andre(db, relogio, em_debug):
         assert agendamento.parada_movel.regiao == santo_andre
 
 
-def test_ha_reserva_com_dois_pets_nos_dois_fornecedores_e_uma_parada_lotada(db, relogio, em_debug):
+def test_ha_reserva_com_dois_pets_nos_dois_fornecedores_e_uma_parada_lotada(db, relogio, liberado):
     _rodar(teste=True)
 
     for nome in (STUDIO, BOM_PELO):
@@ -1180,7 +1260,7 @@ def test_ha_reserva_com_dois_pets_nos_dois_fornecedores_e_uma_parada_lotada(db, 
     assert lotadas
 
 
-def test_teste_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, em_debug):
+def test_teste_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, liberado):
     _rodar(teste=True)
     assert _sobreposicoes() == []
 
@@ -1193,7 +1273,7 @@ def _pet_do_teste(nome):
     return Pet.objects.get(cliente__in=_tutores_do_teste(), nome=nome)
 
 
-def test_o_banho_cabe_na_vaga_de_60_e_banho_com_tosa_do_porte_medio_para_cima_nao(db, relogio, em_debug):
+def test_o_banho_cabe_na_vaga_de_60_e_banho_com_tosa_do_porte_medio_para_cima_nao(db, relogio, liberado):
     """A vaga de 60 min do Studio (decisão de 16/11): o banho cabe em qualquer
     porte, inclusive o gigante; banho + tosa na tesoura cabe no pequeno de pelo
     longo e passa da vaga no médio de pelo longo — a regra B tira o Studio da
@@ -1218,7 +1298,7 @@ def test_o_banho_cabe_na_vaga_de_60_e_banho_com_tosa_do_porte_medio_para_cima_na
 # ─── Logins ───
 
 
-def test_cada_login_do_teste_abre_a_tela_do_perfil_dele(db, relogio, em_debug, client):
+def test_cada_login_do_teste_abre_a_tela_do_perfil_dele(db, relogio, liberado, client):
     senha = _senha(_rodar(teste=True))
 
     logins = [*LOGINS_DO_TESTE_POR_PERFIL, *(t.user.username.split("@")[0] for t in _tutores_do_teste())]
@@ -1231,7 +1311,7 @@ def test_cada_login_do_teste_abre_a_tela_do_perfil_dele(db, relogio, em_debug, c
         client.logout()
 
 
-def test_os_logins_da_equipe_sao_membros_e_profissional_nao_tem_login(db, relogio, em_debug):
+def test_os_logins_da_equipe_sao_membros_e_profissional_nao_tem_login(db, relogio, liberado):
     _rodar(teste=True)
 
     for login, papel in LOGINS_DO_TESTE_POR_PERFIL.items():
