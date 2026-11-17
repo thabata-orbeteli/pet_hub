@@ -10,22 +10,22 @@
     <input type="hidden" name="next" value="{{ next }}">
 
     {% if form.errors %}
-    <p class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
+    <p class="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger">
         Usuário ou senha incorretos. Confira e tente de novo.
     </p>
     {% endif %}
 
     <div>
-        <label for="id_username" class="block text-sm font-medium text-slate-700">Usuário</label>
+        <label for="id_username" class="block text-sm font-medium text-text-main">Usuário</label>
         <input type="text" name="username" id="id_username" autocomplete="username" autofocus required
-               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
+               class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
     </div>
     <div>
-        <label for="id_password" class="block text-sm font-medium text-slate-700">Senha</label>
+        <label for="id_password" class="block text-sm font-medium text-text-main">Senha</label>
         <input type="password" name="password" id="id_password" autocomplete="current-password" required
-               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
+               class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
     </div>
 
-    <button type="submit" class="w-full rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Entrar</button>
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Entrar</button>
 </form>
 {% endblock %}

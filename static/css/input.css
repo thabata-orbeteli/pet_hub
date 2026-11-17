@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* `source(none)`: só as pastas do @source abaixo. Sem isso o Tailwind v4 varre o
+   repositório inteiro — `docs/mocks/` inclusive — e o `output.css` leva classe
+   que nenhuma tela usa (T-003, 17/11/2026). */
+@import "tailwindcss" source(none);
 @source "../../templates";
 @source "../../nucleo";
 
@@ -36,10 +39,21 @@
   --text-titulo--line-height: 1.75rem;
   --text-titulo-pagina: 1.75rem;        /* 28px — h1 da tela */
   --text-titulo-pagina--line-height: 2.25rem;
+
+  /* Alvo de toque mínimo (§3.4) — classe `min-h-toque` / `min-w-toque`. O valor
+     é o do tutor; o balcão troca a variável pelo `data-registro` (abaixo). */
+  --spacing-toque: 3rem;              /* 48px — app do tutor */
+  --spacing-toque-balcao: 3.5rem;     /* 56px — balcão (mão molhada, luva) */
 }
 
 @layer base {
   h1, h2, h3 {
     font-family: var(--font-display);
+  }
+
+  /* `<body data-registro="balcao">` — o painel do pet shop. O mesmo template
+     serve aos dois registros; quem decide o tamanho é a tela (`base.html`). */
+  [data-registro="balcao"] {
+    --spacing-toque: var(--spacing-toque-balcao);
   }
 }
