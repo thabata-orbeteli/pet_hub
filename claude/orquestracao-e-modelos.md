@@ -282,10 +282,44 @@ Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
 
 #### O que fica liberado
 
-Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, migrate,
-makemigrations, check, seed_demo, collectstatic) · `npm run build` e `watch:css` ·
-`docker compose up -d db` · o ciclo de git (`status`, `diff`, `log`, `add`, `commit`,
-`push`).
+Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, check,
+collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
+(`status`, `diff`, `log`, `add`, `commit`, `push`, `switch`).
+
+> *(17/11/2026, T-054 — antes, `migrate`, `makemigrations`, `seed_demo` e `git checkout`
+> também estavam aqui.)*
+
+#### O que pergunta (`ask`) *(17/11/2026, T-054)*
+
+| Item | Motivo |
+|---|---|
+| merge de PR do MCP do GitHub | §10.5 — a Thábata aprova com um toque |
+| `manage.py migrate`, `makemigrations`, `seed_demo` — com `python`, `python3`, `.venv/bin/python`, `.venv/bin/python3` e `./manage.py` | **[D4]** rodam contra o banco que estiver no `.env`; com o `DATABASE_URL` do Neon, o seed cria superusuário em produção (`docs/status.md` §12 A10/A11) |
+| **`git checkout` inteiro** | `git checkout <ref> <arquivo>` (e `git checkout <arquivo>`) sobrescreve o arquivo sem `--` |
+| **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
+
+**Troca de branch é sempre com `git switch`** — `git switch main`, `git switch -c
+tarefa/T-0xx-…`. O `switch` não aceita caminho, e as formas que descartam trabalho (`-f`,
+`--force`, `-C`, `--discard-changes`) estão em `deny` **nas duas posições** — o git aceita a
+opção depois do argumento (`git switch main -f`), e só a regra `git switch -f*` deixaria essa
+forma cair no `allow`. **A opção longa abreviada também** *(17/11/2026)*: o git aceita prefixo
+sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `--di*`, que pega
+`--di`. `--detach` começa com `--de` e continua liberado. O `flush`/`sqlflush` do grupo
+**Banco** cobre as mesmas cinco formas do `manage.py`.
+
+> **Ficam fora, de propósito** *(revisão de segurança da T-054)*: `git switch -m`, opções
+> curtas agrupadas (`-df`); `git -C <dir> …`; caminho absoluto do interpretador,
+> `python -m django`, `django-admin` e prefixo de variável (`DATABASE_URL=… python3 …`). Nenhum
+> está em `allow` — caem no classificador do modo `auto`, como antes. E o `allow` do
+> `.claude/settings.local.json` para `makemigrations --check --dry-run` perdeu efeito: o `ask`
+> do projeto vence.
+
+> ⚠️ **Por que o `checkout` inteiro, e não só a forma perigosa.** O Claude Code avalia
+> **deny → ask → allow**, e a primeira regra que casa vence; o coringa é só `*`. Nenhuma regra
+> separa `checkout <ref> <arquivo>` de `checkout <branch>` ou `checkout -b x`. E só tirar do
+> `allow` não faz perguntar: **no modo `auto`, comando sem regra vai para o classificador.** O
+> que precisa perguntar tem de estar em `ask`. Teste: `tests/test_permissoes_claude.py`
+> (emula o matcher; a conferência no Claude Code é o `/permissions`).
 
 #### O que vai para `deny`, e por quê
 
@@ -552,9 +586,13 @@ Cada tarefa tem:
 **O ciclo de cada tarefa:**
 
 ```
-plan mode da tarefa (guarda-de-escopo antes) → executa → pytest → revisores aplicáveis
-→ commit → marca "feito" na fila → próxima
+git switch main → git pull --ff-only → git switch -c tarefa/T-0xx-… → plan mode da tarefa
+(guarda-de-escopo antes) → executa → pytest → revisores aplicáveis → commit → marca "feito"
+na fila → push e PR para a main → próxima
 ```
+
+*(17/11/2026, T-054: o ciclo ganhou a branch e o PR, como já está na `docs/fila.md`; troca de
+branch é sempre com `git switch` — §4.3.)*
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
 as tarefas vêm da seção *"Lacunas para a fila"* do `docs/status.md`, depois que a Thábata

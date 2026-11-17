@@ -19,10 +19,14 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-branch tarefa/T-0xx-… a partir da main atualizada → plan mode da tarefa (guarda-de-escopo
-antes) → executa → pytest → revisores aplicáveis → commit → marca "feito" aqui → push e PR
-para a main → próxima
+git switch main → git pull --ff-only → git switch -c tarefa/T-0xx-… → plan mode da tarefa
+(guarda-de-escopo antes) → executa → pytest → revisores aplicáveis → commit → marca "feito"
+aqui → push e PR para a main → próxima
 ```
+
+**Troca de branch é sempre com `git switch`** *(17/11/2026, T-054)*: `git checkout` pede
+confirmação, porque `git checkout <ref> <arquivo>` sobrescreve o arquivo
+(`claude/orquestracao-e-modelos.md` §4.3).
 
 `/clear` entre tarefas — uma tarefa, uma sessão, uma branch, um PR.
 
@@ -30,7 +34,8 @@ para a main → próxima
 /proxima-tarefa (o texto vive em .claude/commands/proxima-tarefa.md).
 
 **De onde a tarefa sai e para onde volta** *(16/11/2026; antes, tudo saía da `e3.5`)*: Cada
-tarefa sai da main atualizada, numa branch tarefa/T-0xx-titulo-curto, e volta por PR para a main
+tarefa sai da main atualizada (`git switch main` + `git pull --ff-only`), numa branch criada
+com `git switch -c tarefa/T-0xx-titulo-curto`, e volta por PR para a main
 (merge commit; o campo Merge diz se o agente pode pedir o merge ou se é manual). Merge na main é
 deploy.
 
@@ -202,7 +207,7 @@ o `python3` do JSON já era usado pelo hook. Testes em `tests/test_lembrete_etap
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | `revisor-de-seguranca` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Em `.claude/settings.json`, `migrate*`, `makemigrations*` e `seed_demo*` saem do
@@ -217,6 +222,16 @@ o `python3` do JSON já era usado pelo hook. Testes em `tests/test_lembrete_etap
 - tela: não tem — infra.
 
 **Para se.** Mexe em `.claude/settings.json` (item 4) — mostra o diff antes.
+
+**Feito** *(17/11/2026)*. Nenhuma regra com `*` separa `git checkout <ref> <arquivo>` de
+`git checkout <branch>`, e `ask` vence `allow`; por isso, decidido pela Thábata na sessão:
+`git checkout *` **inteiro** vai para `ask`, e trocar/criar branch passa a ser `git switch main`
+/ `git switch -c …` (já liberado). O `ask` cobre também `python`, `.venv/bin/python3` e
+`./manage.py`, que não estavam em lista nenhuma e no modo `auto` cairiam no classificador. Da
+revisão de segurança: o `deny` do `switch` passou a pegar a opção também depois do argumento
+(`git switch main -f` caía no `allow`), `git restore *` foi para `ask` e o `flush` ganhou as
+mesmas cinco formas do `manage.py`. Teste em
+`tests/test_permissoes_claude.py`; regra em `claude/orquestracao-e-modelos.md` §4.3.
 
 ### T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub"
 
