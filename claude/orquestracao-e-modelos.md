@@ -302,11 +302,13 @@ collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · 
 tarefa/T-0xx-…`. O `switch` não aceita caminho, e as formas que descartam trabalho (`-f`,
 `--force`, `-C`, `--discard-changes`) estão em `deny` **nas duas posições** — o git aceita a
 opção depois do argumento (`git switch main -f`), e só a regra `git switch -f*` deixaria essa
-forma cair no `allow`. O `flush`/`sqlflush` do grupo **Banco** cobre as mesmas cinco formas do
-`manage.py`.
+forma cair no `allow`. **A opção longa abreviada também** *(17/11/2026)*: o git aceita prefixo
+sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `--di*`, que pega
+`--di`. `--detach` começa com `--de` e continua liberado. O `flush`/`sqlflush` do grupo
+**Banco** cobre as mesmas cinco formas do `manage.py`.
 
 > **Ficam fora, de propósito** *(revisão de segurança da T-054)*: `git switch -m`, opções
-> curtas agrupadas (`-df`) e opção longa abreviada (`--di` = `--discard-changes`); `git -C <dir> …`; caminho absoluto do interpretador,
+> curtas agrupadas (`-df`); `git -C <dir> …`; caminho absoluto do interpretador,
 > `python -m django`, `django-admin` e prefixo de variável (`DATABASE_URL=… python3 …`). Nenhum
 > está em `allow` — caem no classificador do modo `auto`, como antes. E o `allow` do
 > `.claude/settings.local.json` para `makemigrations --check --dry-run` perdeu efeito: o `ask`

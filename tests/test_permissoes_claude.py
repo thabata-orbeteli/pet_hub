@@ -144,3 +144,39 @@ def test_destrutivo_continua_negado(comando):
     `deny` do `switch` cobre as duas posições — o `switch` é o caminho oficial
     de troca de branch e está em `allow`."""
     assert decisao(comando) == "deny"
+
+
+@pytest.mark.parametrize(
+    "comando",
+    [
+        "git switch --di main",
+        "git switch --disc main",
+        "git switch main --di",
+        "git switch main --discard",
+        "git switch --fo main",
+        "git switch --forc main",
+        "git switch main --fo",
+        "git switch main --force-c y",
+        "git switch -c x --force-create y",
+    ],
+)
+def test_opcao_destrutiva_abreviada_continua_negada(comando):
+    """O git aceita a opção longa abreviada, desde que sem ambiguidade:
+    `--di` é `--discard-changes`, e `--fo`/`--force-c` são `--force`/
+    `--force-create`. O `deny` precisa pegar o prefixo, nas duas posições."""
+    assert decisao(comando) == "deny"
+
+
+@pytest.mark.parametrize(
+    "comando",
+    [
+        "git switch --detach main",
+        "git switch dicas",
+        "git switch -c fix-x",
+        "git switch -c x --track origin/fix",
+    ],
+)
+def test_prefixo_do_deny_nao_pega_opcao_inofensiva(comando):
+    """O controle do teste acima: `--detach` (`--de`) não é `--di`, e branch
+    que começa com "di" ou "f" continua liberada."""
+    assert decisao(comando) == "allow"
