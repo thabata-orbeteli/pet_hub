@@ -2,13 +2,14 @@
 description: Pega a próxima tarefa `a fazer` em docs/fila.md e executa o ciclo completo
 ---
 
-Antes de tudo, a branch: `git fetch`, entre na `main` e atualize com
-`git pull --ff-only`. Se a árvore não estiver limpa ou o pull não for
-fast-forward, pare e me avise.
+Antes de tudo, a branch: `git fetch`, entre na `main` com `git switch main` e
+atualize com `git pull --ff-only`. Se a árvore não estiver limpa ou o pull não
+for fast-forward, pare e me avise.
 
 Pegue a próxima tarefa `a fazer` em docs/fila.md, na ordem de execução de
-"Como usar". Crie a branch `tarefa/T-0xx-titulo-curto` a partir da `main`
-atualizada; a tarefa vive nela do começo ao fim.
+"Como usar". Crie a branch a partir da `main` atualizada com
+`git switch -c tarefa/T-0xx-titulo-curto`; a tarefa vive nela do começo ao fim.
+Troca de branch é sempre com `git switch` — `git checkout` pede confirmação.
 
 Plan mode, guarda-de-escopo antes. Não abra subagentes além dos revisores da
 tarefa. Migration para no sqlmigrate e me mostra. Ao terminar: pytest,
