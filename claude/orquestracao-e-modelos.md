@@ -282,10 +282,32 @@ Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
 
 #### O que fica liberado
 
-Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, migrate,
-makemigrations, check, seed_demo, collectstatic) · `npm run build` e `watch:css` ·
-`docker compose up -d db` · o ciclo de git (`status`, `diff`, `log`, `add`, `commit`,
-`push`).
+Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, check,
+collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
+(`status`, `diff`, `log`, `add`, `commit`, `push`, `fetch`, `pull`) · **`git switch`** para
+trocar de branch e **`git switch -c`** para criar.
+
+#### O que pergunta (`ask`) *(17/11/2026, T-054)*
+
+| Itens | Motivo |
+|---|---|
+| `manage.py migrate`, `makemigrations`, `seed_demo` — nas grafias `python3`, `python`, `.venv/bin/python`, `.venv/bin/python3` e `./manage.py` | rodam contra o banco que estiver no `.env` — inclusive o Neon de produção (`docs/status.md` §12 A10/A11, decisão D4) — e "migration para antes" |
+| `git checkout` **inteiro** e `git restore` | `git checkout <ref> <arquivo>`, sem `--`, sobrescreve o arquivo (A10); `git restore` faz o mesmo |
+| merge de PR pelo MCP do GitHub | §10.5 |
+
+> ⚠️ **`ask` ganha de `allow`.** O Claude Code confere deny → ask → allow, e o primeiro que casa
+> decide. Com padrões de `*` não dá para separar `git checkout main` de `git checkout main
+> arquivo`, por isso o `checkout` pergunta sempre e a branch se troca com `git switch`, que não
+> aceita caminho de arquivo. Os flags do `switch` que descartam mudança (`-f`, `--force`, `-C`,
+> `--discard-changes`) estão no `deny` **logo depois de `switch` e depois do nome da branch** — e
+o `--discard-changes` como `--di*`, porque o git aceita opção longa abreviada (`--discard`). Um
+> efeito aceito: o `makemigrations --check --dry-run` também pergunta. A configuração é conferida
+> por `tests/test_permissoes_claude.py`.
+>
+> ⚠️ **A lista não fecha todas as grafias** — flags juntos (`git switch -qf`), `python -m django`,
+> `django-admin`, variável de ambiente antes do comando. Esses caem no classificador do modo
+> `auto`, sem confirmação garantida. **A trava de verdade contra produção é o `.env` não apontar
+> para o Neon** (A11 → T-005); o `ask` é lombada, como o `deny` do `.env`.
 
 #### O que vai para `deny`, e por quê
 

@@ -19,7 +19,7 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-branch tarefa/T-0xx-… a partir da main atualizada → plan mode da tarefa (guarda-de-escopo
+git switch -c tarefa/T-0xx-… a partir da main atualizada → plan mode da tarefa (guarda-de-escopo
 antes) → executa → pytest → revisores aplicáveis → commit → marca "feito" aqui → push e PR
 para a main → próxima
 ```
@@ -202,18 +202,25 @@ o `python3` do JSON já era usado pelo hook. Testes em `tests/test_lembrete_etap
 | **Etapa** | infra |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | `revisor-de-seguranca` |
-| **Status** | `a fazer` |
+| **Status** | `feito` — 17/11/2026 |
 | **Merge** | `manual` |
 
 **Objetivo.** Em `.claude/settings.json`, `migrate*`, `makemigrations*` e `seed_demo*` saem do
-`allow` e vão para `ask` [D4]; `git checkout *` vira só as formas que não sobrescrevem arquivo
-(troca de branch e `-b`), e o resto pede confirmação.
+`allow` e vão para `ask` [D4]; `git checkout *` sai do `allow` e vai **inteiro** para `ask`, e
+branch se troca e se cria com `git switch` / `git switch -c`, já liberados.
+
+> *Revisto em 17/11/2026, na sessão da tarefa:* a letra original deixava `checkout` liberado para
+> troca de branch e `-b`. Não cabe na allowlist — `ask` ganha de `allow`, e `*` não separa
+> `checkout main` de `checkout main arquivo`. Decisão da Thábata: checkout inteiro em `ask`, branch
+> com `git switch` (`claude/orquestracao-e-modelos.md` §4.3). Do `revisor-de-seguranca`, no mesmo
+> dia: `git restore` em `ask`; os três em `ask` também com `python`, `.venv/bin/python3` e
+> `./manage.py`; e os flags de descarte do `git switch` no `deny` depois do nome da branch.
 
 **Referência.** `docs/status.md` §12 A10.
 
 **Pronto quando.**
-- testes: os três comandos pedem confirmação; `git checkout <ref> <arquivo>` pede confirmação;
-  trocar de branch continua sem pedir (controle).
+- testes: os três comandos pedem confirmação; `git checkout` pede confirmação, inclusive
+  `<ref> <arquivo>`; `git switch` e `git switch -c` continuam sem pedir (controle).
 - tela: não tem — infra.
 
 **Para se.** Mexe em `.claude/settings.json` (item 4) — mostra o diff antes.
