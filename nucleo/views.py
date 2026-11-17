@@ -1,10 +1,17 @@
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError, connection
-from django.http import JsonResponse
-from django.shortcuts import redirect
+from django.http import Http404, JsonResponse
+from django.shortcuts import redirect, render
 
 from contas.models import Membro, PerfilCliente
+from regioes.services import cep_valido, normalizar_cep
+from regioes.viacep import consultar_cep
+
+
+class ErroControlado(Exception):
+    """O 500 de propósito da conferência do G51 (T-005)."""
 
 
 def health(request):
@@ -29,3 +36,24 @@ def inicio(request):
     if request.user.is_staff:
         return redirect("admin:index")
     raise PermissionDenied
+
+
+def erro_controlado(request):
+    """T-005 — conferência do G51 num evento REAL do Sentry: o CEP digitado não
+    pode chegar lá pelo corpo do POST, pelo breadcrumb do ViaCEP nem pela
+    variável local. O POST passa pelos três caminhos — lê o `cep`, chama o
+    ViaCEP de verdade e levanta — e a mensagem da exceção não leva o CEP.
+
+    Só existe no ambiente de demonstração e só para superusuário. Fora disso é
+    404 para todo mundo, inclusive anônimo, sem redirecionar ao login: o
+    redirecionamento revelaria que a rota existe."""
+    if settings.AMBIENTE != "demonstracao" or not request.user.is_superuser:
+        raise Http404
+    if request.method != "POST":
+        return render(request, "nucleo/erro_controlado.html")
+
+    cep = normalizar_cep(request.POST.get("cep", ""))
+    if not cep_valido(cep):
+        return render(request, "nucleo/erro_controlado.html", {"cep_invalido": True})
+    consultar_cep(cep)
+    raise ErroControlado("Erro controlado do G51.")

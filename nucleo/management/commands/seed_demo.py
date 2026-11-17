@@ -1,8 +1,10 @@
 """Dados de demonstração para olhar as telas da E3.5 no navegador (E3.x6, §17.8),
 com o cenário completo de fornecedores FIXO e MÓVEL (27/10/2026).
 
-Ferramenta de desenvolvimento: RECUSA rodar fora do `DEBUG` (o portão é a
-primeira linha, antes de qualquer acesso ao banco) e é IDEMPOTENTE — cada peça é
+Ferramenta de desenvolvimento e do ambiente de demonstração: RECUSA rodar em
+produção e contra qualquer banco que `SEED_DEMO_BANCO` não nomeie (T-005, A11 —
+o portão é `_portao`, a primeira linha, antes de qualquer acesso ao banco) e é
+IDEMPOTENTE — cada peça é
 "procura pela chave natural, cria pelo serviço se não existe". Nada é criado com
 `.objects.create` onde há serviço com validação ou lock: parada por
 `declarar_parada` (teto de vans), reserva por `criar_reserva`, matriz por
@@ -15,7 +17,9 @@ Rodar de novo no mesmo dia não cria nada; num dia seguinte só completa a janel
 de 7 dias. Uma única senha é gerada por execução, vale para todos os logins do
 cenário (inclusive os que já existiam) e é impressa ao fim com a tabela de quem
 entra onde — senha de usuário que já existe não é recuperável do hash, e trocar
-garante que o que sai no terminal sempre entra. Nenhuma senha no código.
+garante que o que sai no terminal sempre entra. Nenhuma senha no código. O
+`admin` é a exceção (T-005): tem senha própria, impressa à parte, porque a da
+tabela vai para quem testa a demonstração.
 
 Flags: sem flag (ou `--fixo --movel`) = tudo; `--fixo` e `--movel` pedem só um
 dos lados. A base (admin, tutor, ocupante, pets, endereços) e a Empresa mista
@@ -37,7 +41,7 @@ from types import SimpleNamespace
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from django.urls import reverse
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel, RegraDisponibilidade
@@ -368,8 +372,48 @@ def _anos_atras(anos):
         return hoje.replace(year=hoje.year - anos, day=28)
 
 
+def _portao():
+    """T-005 (A11): o seed cria usuários com senha conhecida e um superusuário,
+    então só roda (1) fora de produção e (2) contra o banco que `SEED_DEMO_BANCO`
+    nomeia — `<host>/<banco>`, conferido contra a conexão. Trocar o
+    `DATABASE_URL` para outro banco não leva a liberação junto. O DEBUG não
+    entra: a demonstração roda com ele desligado.
+
+    (3) O banco não pode ter conta fora de `@pethub.test` — a única leitura do
+    portão, antes de qualquer escrita. A variável sozinha não pega quem copia a
+    string do branch errado e tira a liberação dessa mesma string (revisão de
+    segurança da T-005); um banco com conta de gente de verdade é o sinal que
+    sobra. Por isso o branch da demonstração nasce vazio (`claude/testar-telas.md`)."""
+    if settings.AMBIENTE == "producao":
+        raise CommandError(
+            "seed_demo nunca roda em produção (PETHUB_AMBIENTE=producao, ou ausente): "
+            "cria usuários com senha conhecida e dados de mentira."
+        )
+    dados = connection.settings_dict
+    conectado = f"{dados['HOST']}/{dados['NAME']}"
+    if not settings.SEED_DEMO_BANCO:
+        raise CommandError(
+            "seed_demo exige SEED_DEMO_BANCO=<host>/<banco>, nomeando o banco em que vai escrever "
+            f"(o conectado agora é {conectado})."
+        )
+    if settings.SEED_DEMO_BANCO != conectado:
+        raise CommandError(
+            f"SEED_DEMO_BANCO libera {settings.SEED_DEMO_BANCO}, mas o DATABASE_URL aponta para outro banco: "
+            f"{conectado}. Nada foi criado."
+        )
+    de_verdade = get_user_model().objects.exclude(username__endswith=f"@{DOMINIO}").count()
+    if de_verdade:
+        raise CommandError(
+            f"O banco {conectado} tem {de_verdade} conta(s) fora de @{DOMINIO} — não é banco de "
+            "demonstração. Nada foi criado."
+        )
+
+
 class Command(BaseCommand):
-    help = "Cria dados de demonstração para testar as telas da E3.5 (só com DEBUG=True)."
+    help = (
+        "Cria dados de demonstração para testar as telas (fora de produção, e só com "
+        "SEED_DEMO_BANCO nomeando o banco conectado)."
+    )
 
     def add_arguments(self, parser):
         parser.add_argument("--fixo", action="store_true", help="Base + empresas com fornecedor FIXO.")
@@ -381,15 +425,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **opcoes):
-        if not settings.DEBUG:
-            raise CommandError(
-                "seed_demo só roda com DEBUG=True: cria usuários com senha conhecida e dados de mentira."
-            )
+        _portao()
         if opcoes["teste"] and (opcoes["fixo"] or opcoes["movel"]):
             raise CommandError("--teste é um cenário próprio: não se combina com --fixo nem --movel.")
         # Nenhuma flag e as duas juntas pedem a mesma coisa: tudo.
         tudo = opcoes["fixo"] == opcoes["movel"]
         senha = secrets.token_urlsafe(12)
+        senha_do_admin = secrets.token_urlsafe(16)
         with transaction.atomic():
             if opcoes["teste"]:
                 self._teste_mvp()
@@ -397,9 +439,9 @@ class Command(BaseCommand):
                 self._semear(fixo=opcoes["fixo"] or tudo, movel=opcoes["movel"] or tudo)
             self._completar_deslocamento_dos_moveis()
             self._autoverificar()
-            self._aplicar_senha(senha)
+            self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
-        self._imprimir(senha, linhas)
+        self._imprimir(senha, senha_do_admin, linhas)
 
     # ─── O cenário ───
 
@@ -1178,14 +1220,16 @@ class Command(BaseCommand):
 
     # ─── Senha e saída ───
 
-    def _aplicar_senha(self, senha):
+    def _aplicar_senha(self, senha, senha_do_admin):
         """A mesma senha em todo login do cenário que exista no banco — inclusive
         os de uma carga anterior que a flag desta execução não recriou, e os do
-        outro cenário, se o banco tiver os dois."""
+        outro cenário, se o banco tiver os dois. O `admin` é a exceção (T-005):
+        senha própria, porque a da tabela vai para os testadores da demonstração,
+        e o superusuário vê todas as empresas, tutores e endereços."""
         for apelido in TODOS_OS_LOGINS:
             usuario = get_user_model().objects.filter(username=f"{apelido}@{DOMINIO}").first()
             if usuario is not None:
-                usuario.set_password(senha)
+                usuario.set_password(senha_do_admin if apelido == "admin" else senha)
                 usuario.save(update_fields=["password"])
 
     def _linhas_da_tabela(self):
@@ -1207,12 +1251,16 @@ class Command(BaseCommand):
                 linhas.append((email, "Superusuário", "—", reverse("admin:index")))
         return linhas
 
-    def _imprimir(self, senha, linhas):
+    def _imprimir(self, senha, senha_do_admin, linhas):
         self.stdout.write(self.style.SUCCESS("\nDados de demonstração prontos. Entre em /entrar/ com:\n"))
-        self.stdout.write(f"  Senha (a mesma para todos os logins): {senha}\n")
+        self.stdout.write(f"  Senha (a mesma para todos os logins, menos o admin): {senha}\n")
         self.stdout.write(f"  {'LOGIN':<34}  {'PAPEL':<12}  {'EMPRESA · UNIDADE':<62}  CAI EM")
         for login, papel, unidade, cai_em in linhas:
             self.stdout.write(f"  {login:<34}  {papel:<12}  {unidade:<62}  {cai_em}")
+        self.stdout.write(f"\n  Admin — senha própria, só da equipe; não entregue a quem testa: {senha_do_admin}")
         self.stdout.write(
-            self.style.WARNING("\nA senha muda a cada execução — a mais recente é a que vale. Não use fora do desenvolvimento.")
+            self.style.WARNING(
+                "\nAs senhas mudam a cada execução — as mais recentes são as que valem. "
+                "Só para desenvolvimento e para o ambiente de demonstração."
+            )
         )

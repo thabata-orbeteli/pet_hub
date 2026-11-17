@@ -40,5 +40,6 @@ urlpatterns = [
     path('fornecedores/<int:pk>/horario/', agendamentos_views.escolher_horario, name='escolher_horario'),
     path('fornecedores/<int:pk>/confirmar/', agendamentos_views.confirmar, name='confirmar'),
     path('health/', nucleo_views.health, name='health'),
+    path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     path('admin/', admin.site.urls),
 ]

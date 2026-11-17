@@ -42,6 +42,20 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY precisa estar definida no .env")
 
+# T-005 — em que ambiente o processo roda (`architecture.md` §13.4). Falta no
+# ambiente = produção (fail-closed, o mesmo critério do DEBUG). Valor fora da
+# lista quebra o boot: erro de digitação em "demonstracao" não pode virar
+# produção silenciosa, nem o contrário.
+AMBIENTES = ("desenvolvimento", "demonstracao", "producao")
+AMBIENTE = os.environ.get("PETHUB_AMBIENTE", "producao")
+if AMBIENTE not in AMBIENTES:
+    raise ImproperlyConfigured(f"PETHUB_AMBIENTE inválido: {AMBIENTE!r} — use um de {AMBIENTES}.")
+
+# T-005 (A11) — o `seed_demo` só roda contra o banco que esta variável nomeia,
+# no formato "<host>/<banco>". A trava olha o BANCO conectado, não o DEBUG:
+# trocar o DATABASE_URL não leva a liberação junto.
+SEED_DEMO_BANCO = os.environ.get("SEED_DEMO_BANCO", "")
+
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
@@ -76,10 +90,13 @@ def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
 #     `perfil`, a observação do tutor) — o traceback continua, sem os valores;
 #   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP.
 # Testes: `tests/test_settings.py`, seção "O CEP não chega ao Sentry".
+# `environment` (T-005): demonstração e produção mandam ao mesmo projeto, e é
+# ele que separa os eventos.
 SENTRY_DSN = os.environ.get("SENTRY_DSN")
 if SENTRY_DSN:
     sentry_sdk.init(
         dsn=SENTRY_DSN,
+        environment=AMBIENTE,
         integrations=[DjangoIntegration()],
         send_default_pii=False,
         max_request_body_size="never",

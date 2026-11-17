@@ -104,6 +104,7 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
  
 | Item | Grátis até | Por que aí não dá mais |
 |---|---|---|
+| **Ambiente de demonstração** *(17/11/2026, T-005)* | **o início do teste do MVP** | `pethub-demo` no Render **Free** + branch `demonstracao` do Neon (dentro do Free) = **R$ 0**. Quando o teste começar, sobe para **Starter (US$ 7)**, porque colega esperando ~50 s na primeira visita não é teste de produto (G30) |
 | **Render Web Service** | E3.5 | o plano Free **hiberna** — a primeira visita depois da inatividade demora. Aceitável enquanto só você usa; inaceitável com cliente do seu pai agendando |
 | **Worker** | **E4** | ⚠️ **não tem plano gratuito no Render.** Até a E4 ele roda **na sua máquina**; sobe na **E5**, com a primeira tarefa agendada de verdade — expirar pagamento |
 | **Neon** | E4 | **G1** — o Free guarda 6 h de histórico. Enquanto não há dinheiro real, perder o banco é irritante; com dinheiro real, é inaceitável |

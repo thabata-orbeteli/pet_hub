@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Erro controlado · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{# T-005 — só existe no ambiente de demonstração, para o superusuário. Conferência do G51. #}
+<h1 class="text-xl font-semibold">Erro controlado (G51)</h1>
+<p class="mt-2 text-text-muted">
+    Envia o CEP, consulta o ViaCEP e provoca um erro 500 de propósito. Depois, confira no
+    Sentry, com <code>environment:demonstracao</code>, que o evento não traz o CEP.
+</p>
+
+<form method="post" class="mt-4 space-y-4">
+    {% csrf_token %}
+
+    {% if cep_invalido %}
+    <p class="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger">O CEP precisa ter 8 dígitos.</p>
+    {% endif %}
+
+    <div>
+        <label for="id_cep" class="block text-sm font-medium text-text-main">CEP</label>
+        <input type="text" name="cep" id="id_cep" inputmode="numeric" autocomplete="off" required
+               class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
+    </div>
+
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Provocar o erro</button>
+</form>
+{% endblock %}

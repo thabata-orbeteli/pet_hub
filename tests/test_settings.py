@@ -9,7 +9,7 @@ import sentry_sdk
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
-from django.test import Client
+from django.test import Client, override_settings
 from sentry_sdk.transport import Transport
 
 from agendamentos import views as views_da_busca
@@ -17,7 +17,14 @@ from regioes import viacep
 
 # SENTRY_DSN entra para o reload nunca herdar o DSN de verdade de um `.env` de
 # dev: só os testes do Sentry ligam, e com DSN falso e transporte que não envia.
-ENV_KEYS = ("DJANGO_SECRET_KEY", "DJANGO_DEBUG", "DJANGO_ALLOWED_HOSTS", "SENTRY_DSN")
+ENV_KEYS = (
+    "DJANGO_SECRET_KEY",
+    "DJANGO_DEBUG",
+    "DJANGO_ALLOWED_HOSTS",
+    "SENTRY_DSN",
+    "PETHUB_AMBIENTE",
+    "SEED_DEMO_BANCO",
+)
 
 # §16.6 — settei condicionais: `if not DEBUG:` do settings.py só os atribui
 # quando entra no bloco. `importlib.reload` reexecuta o módulo do topo, mas
@@ -109,6 +116,46 @@ def test_secure_ssl_redirect_desliga_com_debug_true(reload_settings):
     fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "DJANGO_DEBUG": "True"})
     assert fresh.DEBUG is True
     assert getattr(fresh, "SECURE_SSL_REDIRECT", False) is False
+
+
+# ─── O ambiente (T-005) ───
+
+
+def test_ambiente_sem_variavel_e_producao(reload_settings):
+    """Fail-closed, como o DEBUG: quem esquece a variável cai no ambiente mais
+    restrito — o seed recusa e a rota do erro controlado some."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    assert fresh.AMBIENTE == "producao"
+    assert fresh.SEED_DEMO_BANCO == ""
+
+
+@pytest.mark.parametrize("valor", ["desenvolvimento", "demonstracao", "producao"])
+def test_ambiente_aceita_os_tres_valores(reload_settings, valor):
+    """O controle positivo do teste abaixo: os três valores válidos sobem."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "PETHUB_AMBIENTE": valor})
+    assert fresh.AMBIENTE == valor
+
+
+@pytest.mark.parametrize("valor", ["demonstração", "Producao", "prod", ""])
+def test_ambiente_invalido_quebra_o_boot(reload_settings, valor):
+    """Um erro de digitação não pode virar produção silenciosa, nem o contrário."""
+    with pytest.raises(ImproperlyConfigured, match="PETHUB_AMBIENTE"):
+        reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "PETHUB_AMBIENTE": valor})
+
+
+def test_sentry_marca_o_evento_com_o_ambiente(reload_settings):
+    """Demonstração e produção mandam ao mesmo projeto do Sentry; o
+    `environment` é o que separa os dois — e o que a conferência do G51 filtra."""
+    reload_settings(
+        {"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "SENTRY_DSN": DSN_FALSO, "PETHUB_AMBIENTE": "demonstracao"}
+    )
+    cliente = sentry_sdk.get_client()
+    try:
+        assert cliente.is_active()
+        assert cliente.options["environment"] == "demonstracao"
+    finally:
+        cliente.close()
+        sentry_sdk.get_global_scope().set_client(None)
 
 
 def test_dominio_apps_estao_instalados():
@@ -240,6 +287,43 @@ def test_viacep_fora_do_ar_vira_evento_no_sentry_sem_o_cep(eventos_do_sentry, mo
     assert _onde_aparece(eventos_do_sentry, CEP, CEP_DIGITADO) == []
 
 
+class _SocketDoViaCepQueResponde(_SocketDoViaCepCaido):
+    """O ViaCEP responde 200 com o endereço — a chamada dá certo e deixa o
+    breadcrumb com a URL, como no ambiente de demonstração."""
+
+    def makefile(self, *_args, **_kwargs):
+        corpo = json.dumps({"cep": CEP_DIGITADO, "localidade": "Santo André", "uf": "SP"}).encode()
+        cabecalho = f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(corpo)}\r\n\r\n"
+        return io.BytesIO(cabecalho.encode() + corpo)
+
+
+def _erro_controlado_na_demonstracao(eventos, monkeypatch):
+    """T-005: o mesmo erro que a conferência do G51 provoca na demonstração —
+    os três caminhos no mesmo evento: corpo do POST, breadcrumb do ViaCEP e a
+    variável local `cep`."""
+
+    def conectar(self):
+        self.sock = _SocketDoViaCepQueResponde()
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", conectar)
+    admin = get_user_model().objects.create_superuser("admin@pethub.test", "admin@pethub.test", None)
+    cliente = Client(raise_request_exception=False)
+    cliente.force_login(admin)
+
+    with override_settings(AMBIENTE="demonstracao"):
+        resposta = cliente.post("/demonstracao/erro/", {"cep": CEP_DIGITADO})
+
+    assert resposta.status_code == 500
+    assert any("Erro controlado do G51" in json.dumps(evento) for evento in eventos)  # o 500 chegou
+
+
+@pytest.mark.django_db
+def test_erro_controlado_da_demonstracao_vai_ao_sentry_sem_o_cep(eventos_do_sentry, monkeypatch):
+    _erro_controlado_na_demonstracao(eventos_do_sentry, monkeypatch)
+
+    assert _onde_aparece(eventos_do_sentry, CEP, CEP_DIGITADO) == []
+
+
 @pytest.mark.django_db
 def test_erro_500_na_busca_por_cep_vai_ao_sentry_sem_o_cep(eventos_do_sentry, monkeypatch):
     _banco_cai_no_meio_da_busca(eventos_do_sentry, monkeypatch)
@@ -253,6 +337,7 @@ def test_erro_500_na_busca_por_cep_vai_ao_sentry_sem_o_cep(eventos_do_sentry, mo
     [
         (_viacep_cai_no_meio_da_busca, {"request.data.cep", "breadcrumbs", "data.url"}),
         (_banco_cai_no_meio_da_busca, {"request.data.cep", "vars.cep"}),
+        (_erro_controlado_na_demonstracao, {"request.data.cep", "breadcrumbs", "vars.cep"}),
     ],
 )
 def test_sem_as_tres_opcoes_o_cep_vaza_pelos_tres_caminhos(eventos_do_sentry, monkeypatch, cenario, onde_o_cep_vaza):
