@@ -221,7 +221,10 @@ docs/fila.md                        a fonte: próxima tarefa, etapa, modelo e es
 `.claude/etapa`, um arquivo de uma linha trocado à mão, que foi apagado)*:
 
 1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, com id, título, etapa e
-   "Modelo / esforço";
+   "Modelo / esforço" — **pulando a que já tem branch `origin/tarefa/T-0xx-*`**, e com a linha
+   *"Em PR / em andamento"* listando as puladas *(18/11/2026, T-059 — §10.3)*. O hook faz
+   `git fetch --prune` com prazo de 10 s; fetch que falha vira aviso e a checagem usa as refs
+   que já tem. A branch em que a sessão está não conta — é a da própria tarefa;
 2. se o modelo da tarefa for **`opus`**: *"Rode /model opus e /effort {esforço} antes do
    /proxima-tarefa"* — o esforço por etapa do §6.2 já vem escrito na tarefa (§10.1);
 3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: revisão com os revisores do
@@ -586,13 +589,25 @@ Cada tarefa tem:
 **O ciclo de cada tarefa:**
 
 ```
-git switch main → git pull --ff-only → git switch -c tarefa/T-0xx-… → plan mode da tarefa
-(guarda-de-escopo antes) → executa → pytest → revisores aplicáveis → commit → marca "feito"
-na fila → push e PR para a main → próxima
+git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
+tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
+executa → pytest → revisores aplicáveis → commit → marca "feito" na fila → push e PR para a
+main → próxima
 ```
 
 *(17/11/2026, T-054: o ciclo ganhou a branch e o PR, como já está na `docs/fila.md`; troca de
 branch é sempre com `git switch` — §4.3.)*
+
+**Push imediato: a branch remota é o "em andamento"** *(18/11/2026, T-059)*. A branch da tarefa
+é publicada **vazia, logo depois de criada**. O status da fila não serve para isso: o `feito`
+escrito na branch só chega à `main` com o merge, e escrever `em andamento` na `main` quebraria
+o fluxo de uma branch por tarefa (merge na `main` é deploy). Foi o que fez a T-054 virar dois
+PRs (#16 e #18) — o #16 ficou ~7 h aberto, a `main` dizia `a fazer`, e outra sessão refez a
+tarefa. Por isso `origin/tarefa/T-0xx-*` = tarefa com dona: o `/proxima-tarefa` e o hook do
+§4.2 pulam essas tarefas e dizem quais pularam, e a sessão para se a escolhida depender de uma
+pulada. Só `git fetch` e as branches remotas, sem `gh`. Só contam tarefas `a fazer` /
+`em andamento` na fila, porque o GitHub não apaga a branch depois do merge. Tarefa abandonada
+volta para a fila apagando a branch dela no origin.
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
 as tarefas vêm da seção *"Lacunas para a fila"* do `docs/status.md`, depois que a Thábata

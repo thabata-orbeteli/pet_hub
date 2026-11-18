@@ -6,7 +6,8 @@
 > mesmo dia, logo após a T-017 — **descartada em 16/11**. Em 16/11 entraram **T-044 e T-046**
 > (infra, logo depois da T-001), **T-047 a T-051** (fechamento de etapa) e **T-052 e T-053**
 > (revisão da e3.5, `docs/status.md` §12). Em 16/11, da triagem da revisão da e3.5
-> (`docs/status.md` §12), entraram **T-054 a T-057**, e **T-058** do G67.
+> (`docs/status.md` §12), entraram **T-054 a T-057**, e **T-058** do G67. Em 18/11 entrou a
+> **T-059** (infra, no fim da Base), da T-054 que virou dois PRs.
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -19,10 +20,19 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-git switch main → git pull --ff-only → git switch -c tarefa/T-0xx-… → plan mode da tarefa
-(guarda-de-escopo antes) → executa → pytest → revisores aplicáveis → commit → marca "feito"
-aqui → push e PR para a main → próxima
+git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
+tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
+executa → pytest → revisores aplicáveis → commit → marca "feito" aqui → push e PR para a
+main → próxima
 ```
+
+**Em andamento é a branch remota, não o status** *(18/11/2026, T-059)*: a branch
+`tarefa/T-0xx-…` é publicada **vazia, logo depois de criada** (`git push -u origin …`). Uma
+branch `origin/tarefa/T-0xx-*` diz a toda sessão que a tarefa já tem dona — ninguém escreve
+`em andamento` na `main`, porque o `feito` da branch só chega lá com o merge. O
+`/proxima-tarefa` e o hook de abertura pulam as tarefas `a fazer` com branch remota e dizem
+quais pularam; se a escolhida depender de uma pulada, a sessão para e avisa. Tarefa
+abandonada volta para a fila apagando a branch dela no origin.
 
 **Troca de branch é sempre com `git switch`** *(17/11/2026, T-054)*: `git checkout` pede
 confirmação, porque `git checkout <ref> <arquivo>` sobrescreve o arquivo
@@ -40,7 +50,8 @@ com `git switch -c tarefa/T-0xx-titulo-curto`, e volta por PR para a main
 deploy.
 
 **Ordem de execução** *(16/11/2026)*: a ordem física da fila, com uma exceção na Base —
-**T-001 → T-046 → T-044 → T-054 → T-002…** (as feitas são puladas). As tarefas *"fechar …"*
+**T-001 → T-046 → T-044 → T-054 → T-002…** (as feitas são puladas); a **T-059** *(18/11)* fica
+no fim da Base, antes da T-055. As tarefas *"fechar …"*
 (T-047 a T-051) ficam no ponto em que a etapa delas termina. Da triagem de 16/11: **T-055 e
 T-058** ficam logo depois da T-006 e antes da T-007, nessa ordem; **T-056** fica logo depois da
 T-053; **T-057** fica logo depois da T-012; **T-037** [D5] sai de *"Telas finais"* e vai para
@@ -357,6 +368,44 @@ liberado por variável explícita, **nunca em produção**.
 - tela: a URL de demonstração no ar, com o seed e `/health/` 200.
 
 **Para se.** `config/settings.py` e `render.yaml` (item 4).
+
+### T-059 · branch remota marca a tarefa em andamento
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opusplan` · `low` |
+| **Revisores** | `revisor-de-testes` |
+| **Status** | `feito` |
+| **Merge** | `manual` |
+
+> *18/11/2026:* entrou no topo da ordem de execução, antes da T-055. A T-054 virou dois PRs
+> (#16 e #18): o `feito` só chega à `main` com o merge, e o #16 ficou ~7 h aberto com
+> `Merge: manual` — nesse tempo, a `main` dizia `a fazer` e outra sessão refez a tarefa.
+
+**Objetivo.** Tarefa com branch remota `origin/tarefa/T-0xx-*` conta como em andamento, sem
+ninguém escrever na `main`.
+
+**Referência.** `claude/orquestracao-e-modelos.md` §4.2 e §10.3 · PRs #16 e #18.
+
+**Pronto quando.**
+- testes: com uma branch remota da próxima tarefa, o hook aponta a seguinte e lista a pulada;
+  sem branch, segue igual (controle).
+- regra do push imediato registrada em *"Como usar"* e na §10.3 da orquestração.
+- tela: não tem — infra.
+
+**Para se.** Mexe em `.claude/` (item 4) — mostra o diff antes.
+
+**Feito** *(18/11/2026)*. O `/proxima-tarefa` publica a branch vazia logo depois de criá-la,
+pula toda tarefa `a fazer` que já tenha branch remota (dizendo qual e por quê) e para se a
+escolhida depender de uma pulada. O hook faz `git fetch --prune` (prazo de 10 s,
+`GIT_TERMINAL_PROMPT=0`), pula as mesmas tarefas e imprime a linha *"Em PR / em andamento"*;
+fetch que falha ou passa do prazo vira aviso e a checagem usa as refs que já tem. A branch em
+que a sessão está não conta (retomar ou `/clear` na própria tarefa), e repositório sem `origin`
+fica quieto. Só entram na lista tarefas
+`a fazer`/`em andamento`: o GitHub não apaga a branch depois do merge, e a de uma tarefa
+`feito` fica no origin. Testes em `tests/test_lembrete_etapa.py`, com origin bare e dois
+clones — sem rede, sem `gh`.
 
 **— Fixo —**
 

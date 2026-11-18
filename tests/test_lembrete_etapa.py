@@ -4,8 +4,12 @@ dela. Os testes rodam o script com `sh` num diretório temporário com uma fila
 fabricada — o hook lê caminhos relativos, como roda na raiz do repositório."""
 
 import json
+import os
+import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / ".claude" / "hooks" / "lembrete-etapa.sh"
@@ -162,12 +166,256 @@ def test_lembretes_fixos_sempre_presentes(tmp_path):
 
 
 def test_fila_real_do_repositorio(tmp_path):
-    resultado = subprocess.run(["sh", str(SCRIPT)], cwd=RAIZ, capture_output=True, text=True)
+    # O hook faz git fetch no origin de verdade: prazo curto para o pre-commit não esperar
+    # a rede, e sem os GIT_* que o pre-commit exporta. Fetch que falha só vira aviso.
+    env = {
+        k: v for k, v in os.environ.items() if not k.startswith("GIT_")
+    } | {"LEMBRETE_PRAZO_FETCH": "3"}
+    resultado = subprocess.run(
+        ["sh", str(SCRIPT)], cwd=RAIZ, capture_output=True, text=True, env=env
+    )
 
     msg = mensagem(resultado)
 
     assert "Próxima tarefa: T-" in msg or "Nenhuma tarefa `a fazer`" in msg
     assert "não reconhecida" not in msg
+
+
+# --- T-059 · branch remota `origin/tarefa/T-0xx-*` = tarefa em andamento ----------------
+#
+# Cenário de duas sessões: a "outra" é um segundo clone que publica a branch no origin; o
+# clone onde o hook roda não tem a ref até o `git fetch` do próprio hook. O origin é um
+# repositório bare no tmp_path — nada de rede. GIT_* do ambiente sai: dentro do pre-commit o
+# git exporta GIT_INDEX_FILE, que apontaria os repositórios de teste para o índice do projeto.
+
+ENV_SEM_GIT = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+FILA_DUAS = CABECALHO + "\n".join([
+    tarefa("T-054", "allowlist", "`feito`"),
+    tarefa("T-055", "testes de borda", "`a fazer`"),
+    tarefa("T-058", "pets em sequência", "`a fazer`"),
+])
+
+
+def git(cwd, *args):
+    subprocess.run(
+        ["git", "-c", "user.name=teste", "-c", "user.email=teste@exemplo.invalid",
+         "-c", "commit.gpgsign=false", *args],
+        cwd=cwd, env=ENV_SEM_GIT, check=True, capture_output=True,
+    )
+
+
+def duas_sessoes(tmp_path, fila):
+    """Origin bare + o clone desta sessão (com a fila) + o clone da outra sessão."""
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    git(tmp_path, "clone", "-q", str(origin), "outra")
+    outra = tmp_path / "outra"
+    git(outra, "commit", "-q", "--allow-empty", "-m", "inicial")
+    git(outra, "push", "-q", "origin", "HEAD:main")
+    git(tmp_path, "clone", "-q", str(origin), "esta")
+    esta = tmp_path / "esta"
+    (esta / "docs").mkdir()
+    (esta / "docs" / "fila.md").write_text(fila, encoding="utf-8")
+    return esta, outra
+
+
+def publicar_branch(outra, nome):
+    git(outra, "push", "-q", "origin", f"HEAD:refs/heads/{nome}")
+
+
+def rodar_no_repo(cwd, env=None):
+    return subprocess.run(
+        ["sh", str(SCRIPT)], cwd=cwd, capture_output=True, text=True,
+        env=env or ENV_SEM_GIT,
+    )
+
+
+def test_branch_remota_da_proxima_pula_para_a_seguinte_e_lista(tmp_path):
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-055-testes-borda")
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Próxima tarefa: T-058 · pets em sequência" in msg
+    assert "Próxima tarefa: T-055" not in msg
+    assert "Em PR / em andamento" in msg
+    assert "T-055 (origin/tarefa/T-055-testes-borda)" in msg
+
+
+def test_sem_branch_remota_segue_igual(tmp_path):
+    """Controle do teste acima: mesmo repositório, sem a branch da outra sessão."""
+    esta, _ = duas_sessoes(tmp_path, FILA_DUAS)
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Próxima tarefa: T-055 · testes de borda" in msg
+    assert "Em PR / em andamento" not in msg
+    assert "⚠️ git fetch" not in msg
+
+
+def test_branch_de_tarefa_feita_nao_entra_na_lista(tmp_path):
+    """O GitHub não apaga a branch depois do merge: a de uma tarefa `feito` fica no origin."""
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-054-allowlist-claude-code")
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Próxima tarefa: T-055" in msg
+    assert "Em PR / em andamento" not in msg
+
+
+def test_duas_branches_da_mesma_tarefa_aparecem_as_duas(tmp_path):
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-055-testes-borda")
+    publicar_branch(outra, "tarefa/T-055-outra-sessao")
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "origin/tarefa/T-055-testes-borda" in msg
+    assert "origin/tarefa/T-055-outra-sessao" in msg
+
+
+def test_branch_apagada_no_origin_libera_a_tarefa(tmp_path):
+    """O fetch do hook tem --prune: a ref que esta sessão já tinha visto some junto."""
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-055-testes-borda")
+    assert "Próxima tarefa: T-058" in mensagem(rodar_no_repo(esta))
+
+    git(outra, "push", "-q", "origin", "--delete", "tarefa/T-055-testes-borda")
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Próxima tarefa: T-055" in msg
+    assert "Em PR / em andamento" not in msg
+
+
+def test_fetch_que_falha_avisa_e_usa_as_refs_que_ja_tem(tmp_path):
+    """Falha barulhenta: sem rede a lista pode estar velha, e a mensagem diz isso."""
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-055-testes-borda")
+    rodar_no_repo(esta)  # o fetch desta rodada traz a ref
+    git(esta, "remote", "set-url", "origin", str(tmp_path / "nao-existe.git"))
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "⚠️ git fetch falhou" in msg
+    assert "Próxima tarefa: T-058" in msg
+    assert "T-055 (origin/tarefa/T-055-testes-borda)" in msg
+
+
+def test_todas_a_fazer_com_branch_avisa_e_lista(tmp_path):
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-055-testes-borda")
+    publicar_branch(outra, "tarefa/T-058-pets-em-sequencia")
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Nenhuma tarefa `a fazer` sem branch remota" in msg
+    assert "Próxima tarefa:" not in msg
+    assert "T-055 (origin/tarefa/T-055-testes-borda)" in msg
+    assert "T-058 (origin/tarefa/T-058-pets-em-sequencia)" in msg
+
+
+def test_fora_de_repositorio_git_nao_avisa_fetch(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "fila.md").write_text(FILA_DUAS, encoding="utf-8")
+
+    msg = mensagem(rodar_no_repo(tmp_path))
+
+    assert "Próxima tarefa: T-055" in msg
+    assert "git fetch" not in msg
+
+
+def test_repositorio_sem_origin_nao_avisa_fetch(tmp_path):
+    """Sem remoto não há outra sessão para enxergar — aviso aqui seria ruído."""
+    git(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "fila.md").write_text(FILA_DUAS, encoding="utf-8")
+
+    msg = mensagem(rodar_no_repo(tmp_path))
+
+    assert "Próxima tarefa: T-055" in msg
+    assert "git fetch" not in msg
+
+
+@pytest.mark.parametrize(
+    ("branch", "pula_t055"),
+    [
+        ("tarefa/T-055", True),  # sem sufixo
+        ("tarefa/T-055-testes-borda", True),
+        ("tarefa/T-0555-outra", False),  # id mais longo com o mesmo começo
+        ("tarefa/T-05-outra", False),  # id mais curto
+        ("tarefa/T-055x-outra", False),  # sem o hífen depois do id
+        ("feature/T-055-outra", False),  # fora de tarefa/
+    ],
+)
+def test_so_a_branch_com_o_id_exato_marca_a_tarefa(tmp_path, branch, pula_t055):
+    """Falso positivo esconde uma tarefa livre sem ninguém notar."""
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, branch)
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    if pula_t055:
+        assert "Próxima tarefa: T-058" in msg
+        assert f"T-055 (origin/{branch})" in msg
+    else:
+        assert "Próxima tarefa: T-055" in msg
+        assert "Em PR / em andamento" not in msg
+
+
+def test_em_andamento_com_branch_lista_parado_e_descartado_nao(tmp_path):
+    fila = CABECALHO + "\n".join([
+        tarefa("T-055", "testes de borda", "`em andamento`"),
+        tarefa("T-013", "checkout", "`parado` — dinheiro"),
+        tarefa("T-045", "fechar a E3.5", "`descartado` — fluxo mudou"),
+        tarefa("T-058", "pets em sequência", "`a fazer`"),
+    ])
+    esta, outra = duas_sessoes(tmp_path, fila)
+    for nome in ("tarefa/T-055-borda", "tarefa/T-013-checkout", "tarefa/T-045-fechar"):
+        publicar_branch(outra, nome)
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Próxima tarefa: T-058" in msg
+    assert "T-055 (origin/tarefa/T-055-borda)" in msg
+    assert "origin/tarefa/T-013-checkout" not in msg
+    assert "origin/tarefa/T-045-fechar" not in msg
+
+
+def test_branch_da_propria_sessao_nao_pula_a_tarefa(tmp_path):
+    """Retomar (ou /clear) na branch da tarefa: a branch remota é desta sessão, não de outra."""
+    esta, _ = duas_sessoes(tmp_path, FILA_DUAS)
+    git(esta, "switch", "-q", "-c", "tarefa/T-055-testes-borda")
+    git(esta, "push", "-q", "-u", "origin", "tarefa/T-055-testes-borda")
+
+    msg = mensagem(rodar_no_repo(esta))
+
+    assert "Próxima tarefa: T-055" in msg
+    assert "Em PR / em andamento" not in msg
+
+
+def test_fetch_que_passa_do_prazo_avisa_e_usa_as_refs_que_ja_tem(tmp_path):
+    esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
+    publicar_branch(outra, "tarefa/T-055-testes-borda")
+    rodar_no_repo(esta)  # o fetch desta rodada traz a ref
+    # git falso: o fetch dorme além do prazo; o resto vai para o git de verdade.
+    bin_falso = tmp_path / "bin"
+    bin_falso.mkdir()
+    git_real = shutil.which("git")
+    (bin_falso / "git").write_text(
+        f'#!/bin/sh\n[ "$1" = fetch ] && exec sleep 5\nexec "{git_real}" "$@"\n',
+        encoding="utf-8",
+    )
+    (bin_falso / "git").chmod(0o755)
+    env = {**ENV_SEM_GIT, "PATH": f"{bin_falso}:{ENV_SEM_GIT['PATH']}",
+           "LEMBRETE_PRAZO_FETCH": "1"}
+
+    msg = mensagem(rodar_no_repo(esta, env=env))
+
+    assert "⚠️ git fetch falhou (passou de 1 s)" in msg
+    assert "Próxima tarefa: T-058" in msg
+    assert "T-055 (origin/tarefa/T-055-testes-borda)" in msg
 
 
 def test_hook_registrado_no_session_start():
