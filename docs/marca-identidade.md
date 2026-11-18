@@ -6,7 +6,7 @@
 > mensagem precisam dizer a mesma coisa).
 >
 > **Última atualização:** 18/11/2026 — pagamento no MVP, Pix direto ao pet shop (§6.1, §6.2,
-> §7.2). Antes: 16/11/2026 — T-002: `BRAND` com `genero` e `logo`, concordância por
+> §7.2) · agenda do dia "Sem conexão" sem esmaecer (§7.2). Antes: 16/11/2026 — T-002: `BRAND` com `genero` e `logo`, concordância por
 > `{{ BRAND.de }}` (§2), tokens de 22 e 28 px (§3.1), nota do Google Fonts (§3.2). Antes:
 > 15/11/2026 — escala de status escurecida para AAA (§3.1) · textos
 > completos de busca, carrinho, horário e agenda do dia (§6.6–§6.8, §7.2) recuperados da cópia
@@ -505,7 +505,7 @@ cada 60 s.
 | Cabeçalho | "{pet shop}" · **"Hoje"** · "{dia}, {data}" · setas de dia · "{n} agendamentos · {n} confirmados · {n} sem resposta" · "Atualizado às {hora}" |
 | Faixa de cidade (Pet Móvel) | "{cidade} · {hora} às {hora}" |
 | Dia sem agendamento | Título: "Nenhum agendamento hoje". Corpo: "Você tem {n} vagas abertas hoje em {cidades}." · sem vaga: "Você não abriu vagas para hoje." Botão: "Ver amanhã" |
-| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" |
+| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" · *18/11:* **"Atualizado às {hora}" em destaque dentro da faixa**, e o do cabeçalho sai enquanto a faixa está na tela. **A agenda não fica esmaecida** — esmaecer derrubava o contraste abaixo do AAA; só a faixa vermelha avisa (`docs/mocks/telas.md`, pergunta 8; mock `agenda-do-dia.html` E2) |
 
 > ⚠️ **"Não confirmado", nunca "Aguardando"** — "Aguardando" é status do **atendimento** (o pet
 > ainda não chegou); a confirmação é do cliente. Rótulos fechados em 14/11 (tabela acima e
