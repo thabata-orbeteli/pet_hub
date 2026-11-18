@@ -642,13 +642,14 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > qualquer modo**. Quando as condições abaixo valem, o agente **pede** o merge e a Thábata
 > **aprova com um toque**; ele nunca faz sozinho.
 >
-> ✅ **18/11/2026 — o agente faz os merges.** Decisão da Thábata: o padrão do campo
-> `merge` passa de `manual` para **`auto`**, e as tarefas `a fazer` da fila foram trocadas
-> junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar humano antes do
-> deploy (G50). As condições abaixo também continuam: faltando uma, o agente para no PR e passa
-> o link com o motivo. **É `manual` toda tarefa com `revisor-de-agenda`, `revisor-financeiro`
-> ou `revisor-de-notificacoes`** — inclusive fechamento de etapa cuja revisão rode um deles;
-> fora isso, `manual` é exceção marcada pela Thábata tarefa a tarefa. Depois do
+> ✅ **18/11/2026 — o agente faz os merges.** Decisão da Thábata: **`auto` por padrão;
+> `manual` quando a tarefa tem revisor de agenda, financeiro ou notificações, porque ali o CI
+> verde não prova o comportamento.** Conta o campo **Revisores** da tarefa na fila
+> (`revisor-de-agenda`, `revisor-financeiro`, `revisor-de-notificacoes`); as tarefas `a fazer`
+> foram marcadas junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar
+> humano antes do deploy (G50). As condições abaixo também continuam: faltando uma, o agente
+> para no PR e passa o link com o motivo. Fora a regra dos revisores, `manual` é exceção
+> marcada pela Thábata tarefa a tarefa. Depois do
 > merge o agente atualiza a `main` local (`git switch main` + `git pull --ff-only`) e apaga a
 > branch local da tarefa com `git branch -d`.
 
@@ -658,7 +659,7 @@ O agente só faz o merge de um PR na `main` quando **todas** as condições vale
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
 - a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026, menos nas tarefas
-  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes`.
+  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` nos Revisores.
 
 **Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
 passariam por fora do `ask`.

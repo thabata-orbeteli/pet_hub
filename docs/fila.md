@@ -110,13 +110,12 @@ motivo.
   Faltando qualquer uma, o agente para no PR e passa o link **com o motivo**. Merge commit,
   nunca squash nem force. Depois do merge: `git switch main`, `git pull --ff-only` e
   `git branch -d` da branch da tarefa.
-- **O padrão é `auto`** *(18/11/2026; antes, `manual`)*. Motivo da troca: PR esperando merge
-  à mão deixa a `main` dizendo `a fazer` (o caso do #16, na T-059).
-- **É `manual` toda tarefa com `revisor-de-agenda`, `revisor-financeiro` ou
-  `revisor-de-notificacoes`** *(18/11/2026)* — concorrência, dinheiro e mensagem ao cliente são
-  o que um CI verde não basta para soltar em deploy. Vale também para os fechamentos de etapa:
-  se a revisão do fechamento roda um desses três, o merge é `manual`, mesmo que o campo diga
-  `auto`. Fora isso, `manual` é exceção marcada pela Thábata — nunca pelo agente.
+- **`auto` por padrão; `manual` quando a tarefa tem revisor de agenda, financeiro ou
+  notificações, porque ali o CI verde não prova o comportamento** *(18/11/2026; antes, o padrão
+  era `manual`)*. Conta o que está no campo **Revisores**: `revisor-de-agenda`,
+  `revisor-financeiro` ou `revisor-de-notificacoes`. Fora isso, `manual` é exceção marcada pela
+  Thábata — nunca pelo agente. Motivo de o padrão virar `auto`: PR esperando merge à mão deixa
+  a `main` dizendo `a fazer` (o caso do #16, na T-059).
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
 ---
@@ -926,7 +925,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.**
 1. Conferir que a etapa tem tela (§17.4).

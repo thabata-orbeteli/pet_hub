@@ -1952,7 +1952,7 @@ background.
 | **Worker entra com o motor de notificações**, construído no MVP com **envio só em log**; o envio real liga quando a Meta aprovar os templates (G2, G35, §15) | Fica no MVP — **revê 10/09** | **15/11** |
 | **E5 deixa de ser etapa do MVP** (topo) | **Step 2** | **15/11** |
 | **Backup** — o MVP não tem dado real; o plano pago (G1) fica **antes do oficial** | Recorte | **15/11** |
-| **O agente faz os merges** — campo `merge` da fila com padrão **`auto`** (era `manual`); **`manual` em toda tarefa com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes`**; continuam o `ask` da tool de merge, CI verde, revisores sem bloqueante e lista de parada; G50 segue de pé (`claude/orquestracao-e-modelos.md` §10.5) | Processo | **18/11** |
+| **O agente faz os merges** — campo `merge` da fila com padrão **`auto`** (era `manual`); **`manual` quando a tarefa tem revisor de agenda, financeiro ou notificações** (campo Revisores), porque ali o CI verde não prova o comportamento; continuam o `ask` da tool de merge, CI verde, revisores sem bloqueante e lista de parada; G50 segue de pé (`claude/orquestracao-e-modelos.md` §10.5) | Processo | **18/11** |
  
 ---
  
