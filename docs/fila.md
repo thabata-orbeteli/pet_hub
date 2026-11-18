@@ -110,10 +110,13 @@ motivo.
   Faltando qualquer uma, o agente para no PR e passa o link **com o motivo**. Merge commit,
   nunca squash nem force. Depois do merge: `git switch main`, `git pull --ff-only` e
   `git branch -d` da branch da tarefa.
-- **O padrão é `auto`** *(18/11/2026; antes, `manual`)*. `manual` é exceção tarefa a tarefa,
-  marcada pela Thábata — nunca pelo agente. Motivo da troca: PR esperando merge à mão deixa a
-  `main` dizendo `a fazer` (o caso do #16, na T-059), e a Thábata pediu que o agente fizesse
-  todos os merges.
+- **O padrão é `auto`** *(18/11/2026; antes, `manual`)*. Motivo da troca: PR esperando merge
+  à mão deixa a `main` dizendo `a fazer` (o caso do #16, na T-059).
+- **É `manual` toda tarefa com `revisor-de-agenda`, `revisor-financeiro` ou
+  `revisor-de-notificacoes`** *(18/11/2026)* — concorrência, dinheiro e mensagem ao cliente são
+  o que um CI verde não basta para soltar em deploy. Vale também para os fechamentos de etapa:
+  se a revisão do fechamento roda um desses três, o merge é `manual`, mesmo que o campo diga
+  `auto`. Fora isso, `manual` é exceção marcada pela Thábata — nunca pelo agente.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
 ---
@@ -479,7 +482,7 @@ escolha nele vai ao `/confirmar/`; 9h30 já não entra. O móvel sem `duracao_va
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** `horarios_reservaveis_fixo` passa a oferecer também o arranjo em sequência — dois
 ou mais pets com o mesmo profissional, um logo depois do outro, dentro da contiguidade de
@@ -668,7 +671,7 @@ da regra única (A9, *16/11*).
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Campo + valor do taxi dog na `Reserva` (0 = "Incluso"), três estados no
 `Fornecedor`, linha própria no total, endereço obrigatório, antecedência + deslocamento e
@@ -742,7 +745,7 @@ sessão"* (A8).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** `POST` que chama `criar_reserva`; seletor de pagamento (Pix ativo; cartão, Apple
 Pay e Google Pay desabilitados, *"Em breve"*); chave Pix do fornecedor nos dados de recebimento
@@ -846,7 +849,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** A primeira tela do painel: atualiza a cada 60 s com *"Sem conexão desde {hora}…"*,
 selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"*, *"Recebi o
@@ -923,7 +926,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.**
 1. Conferir que a etapa tem tela (§17.4).
@@ -949,7 +952,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)
 (`validar_declaracao_movel` vai para o serviço).
@@ -1042,7 +1045,7 @@ gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-notificacoes` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** O motor varre o estado atual e registra cada mensagem em `MensagemEnviada` (`UNIQUE`,
 `SUPRIMIDA` com motivo, `status_entrega`), com a janela de silêncio — **sem chamar a Meta**. O
@@ -1066,7 +1069,7 @@ envio real liga quando os templates forem aprovados (G2).
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
@@ -1089,7 +1092,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
 
@@ -1110,7 +1113,7 @@ processo.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
 origem própria.
@@ -1135,7 +1138,7 @@ origem própria.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
 compareceu no prazo e remanejo na tela.
@@ -1158,7 +1161,7 @@ compareceu no prazo e remanejo na tela.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Produtor de `inicio_previsto` com os avisos do N5; `ATRASO_INFORMADO` e *"Trânsito
 pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, `clean`).
@@ -1181,7 +1184,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
 reserva.
@@ -1204,7 +1207,7 @@ reserva.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** *"Qual van vai? · opcional"* na vaga, com a trava de sobreposição e o *"Previsto ·
 Foi"* no painel.
@@ -1231,7 +1234,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** As duas tabelas com exclusion constraints (dependem de
 `agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
@@ -1254,7 +1257,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e
 de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
@@ -1299,7 +1302,7 @@ horários reais.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Busca não realizada só com as 4 provas, `Reserva.originada_de` e o prazo de 15 min
 no motor; taxi dog segue o último pet ativo. O dinheiro é aplicado pelo fornecedor, fora da
@@ -1326,7 +1329,7 @@ plataforma — status, origem e antecedência são gravados.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` *(calcula e exibe retenção e estorno — o valor na tela precisa estar certo mesmo sem dinheiro passando pela plataforma)* |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Cancelar, remarcar (usa a T-027) e responder à consulta por atraso; retenção e
 estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
@@ -1371,7 +1374,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** As três telas finais do painel.
 
@@ -1414,7 +1417,7 @@ custos lançados pelo Admin.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag

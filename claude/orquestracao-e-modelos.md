@@ -642,11 +642,13 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > qualquer modo**. Quando as condições abaixo valem, o agente **pede** o merge e a Thábata
 > **aprova com um toque**; ele nunca faz sozinho.
 >
-> ✅ **18/11/2026 — o agente faz todos os merges.** Decisão da Thábata: o padrão do campo
+> ✅ **18/11/2026 — o agente faz os merges.** Decisão da Thábata: o padrão do campo
 > `merge` passa de `manual` para **`auto`**, e as tarefas `a fazer` da fila foram trocadas
 > junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar humano antes do
 > deploy (G50). As condições abaixo também continuam: faltando uma, o agente para no PR e passa
-> o link com o motivo. `manual` vira exceção, marcada pela Thábata tarefa a tarefa. Depois do
+> o link com o motivo. **É `manual` toda tarefa com `revisor-de-agenda`, `revisor-financeiro`
+> ou `revisor-de-notificacoes`** — inclusive fechamento de etapa cuja revisão rode um deles;
+> fora isso, `manual` é exceção marcada pela Thábata tarefa a tarefa. Depois do
 > merge o agente atualiza a `main` local (`git switch main` + `git pull --ff-only`) e apaga a
 > branch local da tarefa com `git branch -d`.
 
@@ -655,7 +657,8 @@ O agente só faz o merge de um PR na `main` quando **todas** as condições vale
 - **CI verde**;
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
-- a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026.
+- a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026, menos nas tarefas
+  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes`.
 
 **Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
 passariam por fora do `ask`.
