@@ -1157,6 +1157,22 @@ agendamento expirou — **a solução é a reconciliação de §14.5.**
 > O **status e a origem** da segunda transição ficam para o **plan mode da T-017**. Webhook,
 > **expiração automática de 20 min** e a borda do estorno automático vão para o **step 2**, com
 > o gateway. Enquanto o fornecedor não confirma, a agenda mostra **"Pagamento pendente"**.
+>
+> ✅ ***18/11/2026, Thábata — a regra de produto das duas transições*** (o status e a origem
+> técnicos continuam no plan mode da T-017):
+>
+> - **"Recebi o Pix"** pede confirmação **com o valor** (*"Recebeu este Pix?"*) e **não tem
+>   desfazer**.
+> - **"Cancelar por falta de pagamento"** existe **desde a criação da reserva, sem prazo**; pede
+>   para conferir o extrato e oferece *"Ligar"*.
+> - **Só o dono vê o valor e os dois botões.** O `OPERADOR` vê *"Pagamento pendente"* e
+>   *"Ligar"* (§16.2).
+> - **No cancelamento por falta de pagamento, o tutor vê** *"Reserva cancelada: o pet shop não
+>   recebeu o Pix. Se você já pagou, fale com o {pet shop}"*, com o contato. **Não conta na
+>   confiabilidade de nenhum dos lados, não tem retenção, e o horário volta a ficar livre.** Se o
+>   tutor tinha pago, quem devolve é o pet shop (G65).
+> - ⚠️ **Risco registrado, sem decisão:** a confirmação é manual — se o dono esquecer, o tutor que
+>   pagou fica em *"Pagamento pendente"*. **Observar no teste com o Studio.**
  
 #### 3.7.4 `origem` — o campo que decide dinheiro
  
@@ -1947,6 +1963,8 @@ background.
 | **Gateway e a escolha dele** (§9.3 vira lista de candidatos) · **split, subconta, escrow** · **cartão e carteiras** · **cartão salvo** (§14.7) · **confirmação automática do Pix por webhook** · **expiração automática de 20 min** · **`MovimentoFinanceiro` e reconciliação** (§14) | **Step 2** — **revê 26/08 e 07/09** | **15/11** |
 | **Sem comissão no MVP** — decidir antes do oficial (**G64**) | Fica no MVP | **15/11** |
 | **Retenção e estorno continuam sendo a regra** (`cancelamentos.md`) e aparecem nas telas — no MVP **quem aplica é o fornecedor, fora da plataforma**; o texto diz quem devolve (*"O {pet shop} devolve R$ X pelo Pix"*); **status, origem e antecedência continuam gravados** (3.7.4, §10.10 item 3) | Fica no MVP | **15/11** |
+| **Modelo final de pagamento = gateway com subconta do fornecedor; o Pix direto ao fornecedor é temporário, só do MVP** (não tem custo nem depende de gateway). No modelo final o tutor paga pelo app, o valor fica **retido na subconta do pet shop dentro do gateway** e **nunca transita pela conta da empresa** (§9.3, `custos.md` §5.3); a plataforma comanda a liberação via API (repasse semanal, `cancelamentos.md` §6) e o split separa a comissão (§14) | Destino: **step 2** · MVP: temporário | **18/11** |
+| **Confirmação do Pix no MVP:** *"Recebi o Pix"* confirma com o valor, sem desfazer; *"Cancelar por falta de pagamento"* desde a criação, sem prazo — o tutor é avisado, sem retenção e fora da confiabilidade dos dois lados, e o horário volta a ficar livre; **só o dono vê valor e botões**, o `OPERADOR` vê *"Pagamento pendente"* e *"Ligar"* (3.7.3) | Fica no MVP | **18/11** |
 | **Celular do tutor visível ao dono e ao `OPERADOR`** na agenda do dia, com *"Ligar"* (**revê §16.2**) | Fica no MVP | **15/11** |
 | **Motorista e banhista entram como `OPERADOR` da empresa** — login individual segue no step 2 (8.3); as telas não personalizam pela pessoa logada | Fica no MVP | **15/11** |
 | **Worker entra com o motor de notificações**, construído no MVP com **envio só em log**; o envio real liga quando a Meta aprovar os templates (G2, G35, §15) | Fica no MVP — **revê 10/09** | **15/11** |
@@ -1961,7 +1979,7 @@ background.
 | # | Pendência | Gatilho |
 |---|---|---|
 | G1 | **Migrar o banco para plano pago com PITR** | **Antes do oficial** *(15/11/2026 — o MVP não tem dado real; antes: "antes do primeiro pagamento real")* |
-| G2 | **Submeter templates de WhatsApp à Meta** — *15/11:* o motor é construído no MVP com **envio só em log**; **o envio real liga quando a Meta aprovar**. **Antes de submeter:** revisar *"Quero o estorno"*, *"Total pago"* e similares (`notificacoes.md`) para dizer **quem devolve** — o pet shop, no MVP | Assim que a conta existir · **antes do oficial** |
+| G2 | **Submeter templates de WhatsApp à Meta** — *15/11:* o motor é construído no MVP com **envio só em log**; **o envio real liga quando a Meta aprovar**. **Antes de submeter:** revisar *"Quero o estorno"*, *"Total pago"* e similares (`notificacoes.md`) para dizer **quem devolve** — o pet shop, no MVP. *18/11:* a lista inteira está em `notificacoes.md` §10 (*"Antes de submeter"*), com os dois templates novos — **"Pix confirmado"** e **"Reserva cancelada por falta de pagamento"** | Assim que a conta existir · **antes do oficial** |
 | G3 | Revisar necessidade de PITR de 30 dias | Quando o volume justificar |
 | G4 | **Reconferir preços de provedores** | Antes de contratar |
 | G5 | **Validar em campo a tabela de preço de 3–4 pet shops** | Antes do cadastro de catálogo |
@@ -2023,7 +2041,7 @@ background.
 | G62 | **O taxi dog no estorno do último pet ativo (P6)** *(14/11)* (`multiplos-pets.md` §3.5.1). O taxi dog segue o último pet ativo: cancelamento parcial não mexe nele; o do último o leva junto, com a mesma retenção (0% · 25% · 50% no não comparecimento; integral se o fornecedor cancelou); "Incluso" (valor 0) não move nada. Falta: **(a)** o estorno do último cancelamento incluir a linha do taxi dog no **recálculo do split** (§3.6.7); **(b)** essa linha entrar na **invariante "soma zero"** (§14.2). **Teste previsto:** reserva de 2 pets + taxi dog → cancela 1 (o taxi dog fica, sem desconto) → cancela o outro (o taxi dog sai com a mesma retenção desse cancelamento) → soma zero | **Sessão do taxi dog** (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog") — dinheiro → `revisor-financeiro` |
 | G63 | ✅ **Decidida em 14/11 — busca do taxi dog não realizada: o tutor não desceu** (`cancelamentos.md` §4.4, `notificacoes.md` §10). Só se marca com prova (`CHEGOU`, *"desça"* enviada, tentativa de contato registrada, tolerância de 15 min vencida) e com motivo; **a reserva não cai na hora** — 15 min para o tutor responder: remarca **sem** taxi dog (taxi dog retido, consome 1 das 2) · remarca **com** taxi dog (**encerra + reserva nova**, sem cobrança avulsa, não consome) · não comparece (50%, prazo do §4.1). Culpa do pet shop = `origem FORNECEDOR`, estorno integral (3.7.4). "Incluso": nada a reter. **Cabe no dinheiro que já existe:** **(a)** *encerrar* é um estorno parcial da reserva original — os serviços voltam ao cliente, o taxi dog é `RETENCAO` ao fornecedor —, o split recalculado do 3.6.7 e a soma zero do §14.2 fecham **dentro dela**, sem lançamento cruzado; **(b)** a **reserva nova** é uma compra comum, com captura, split e soma zero próprios; **(c)** sobre o taxi dog retido **não há comissão** (§14, `cancelamentos.md` §3.1) e a **taxa do gateway sai do fornecedor**, que retém (§14.1); **(d)** a reserva nova passa por tudo de sempre — antecedência com taxi dog (3.5.7), vaga, área. **Falta construir:** o registro da **tentativa de contato** na `ParadaTaxiDog` (3.5.4); o **motivo** e a prova no `AgendamentoEvento` (3.7.5), que são a evidência da contestação (24h úteis); o prazo de 15 min da resposta no motor (§15); o carrinho pré-preenchido da reserva nova. **Decidido também em 14/11:** a reserva nova guarda **referência opcional à original** — `Reserva.originada_de`, FK anulável para `Reserva` (3.6.2). **O campo é genérico**, não do taxi dog: serve a qualquer reserva que nasce de outra. É o rastro da contestação e o que deixa contar quantas buscas falhadas viraram reserva nova. **Teste previsto:** reserva com taxi dog → busca não realizada → remarca com taxi dog → a original soma zero com o taxi dog retido e os serviços estornados, e a nova soma zero sozinha | **Sessão do taxi dog** — dinheiro → `revisor-financeiro` |
 | G64 | **Comissão: quanto e quando a plataforma começa a cobrar** *(15/11/2026)*. O MVP **não cobra comissão** (§6) — o dinheiro vai por Pix direto ao fornecedor. A referência de 10% e as regras do §14 (base sobre o total, nada sobre valor retido) seguem como ponto de partida para o step 2. Decidir junto com o G13 (base do imposto) e com o efeito no Fator R (`custos.md` §5.2.1) | **Antes do oficial** |
-| G65 | **Termo de adesão do fornecedor** *(15/11/2026)* — o contrato que o pet shop aceita para entrar na plataforma. Vai ao jurídico junto com a política de privacidade e os termos de uso do tutor (G60) | **Antes do oficial** |
+| G65 | **Termo de adesão do fornecedor** *(15/11/2026)* — o contrato que o pet shop aceita para entrar na plataforma. Vai ao jurídico junto com a política de privacidade e os termos de uso do tutor (G60). *18/11/2026:* incluir a **obrigação de o pet shop devolver o valor** pela regra de retenção e estorno (`cancelamentos.md`) enquanto o dinheiro estiver fora da plataforma (MVP) — **inclusive quando o tutor pagou e o pet shop cancelou por falta de pagamento** (3.7.3) | **Antes do oficial** |
 | G66 | **"Cabem os dois?" no fixo segue a ordem de `criar_reserva`, não o melhor emparelhamento** *(16/11/2026, T-006)*. `criar_reserva` atribui os pets por `pk`, cada um ao primeiro profissional livre por ordem de cadastro (§10.8 D1); `horarios_reservaveis_fixo` simula a **mesma** ordem, para nunca oferecer o que o checkout recusa (§4.18). O custo: com profissionais de janelas diferentes (regra própria, bloqueio) **e** pets de durações diferentes, a resposta pode ser *"não cabem todos"* onde outro emparelhamento caberia — Thor (60 min) pega a Amanda e a Mel (90) ficaria sem, embora Thor com o Rafael resolvesse. A tela oferece `[Só o Thor]` `[Só a Mel]` e outros horários, nunca metade em silêncio. **Trocar os dois** (serviço e `criar_reserva`) por emparelhamento é mexer na atribuição sob lock — decisão, não ajuste. Teste que documenta: `test_para_todos_segue_a_ordem_de_criar_reserva_e_nao_um_arranjo_melhor` | **Dado do piloto** — só vale a pena se o caso aparecer |
 | G67 | ⚠️ **Sequencial no fixo: a grade oferece, ou não?** *(16/11/2026, achado do `revisor-de-agenda` na T-006)*. `multiplos-pets.md` §3.1 decidiu que **os dois arranjos valem no MVP**, e `criar_reserva` aceita o sequencial (Thor às 14h e Mel às 15h com o mesmo banhista, contíguos pelo §3.3). Mas `horarios_reservaveis_fixo` responde *"cabem os dois?"* **só em paralelo** — o mesmo recorte do móvel, onde o sequencial entre paradas foi para o §8.9 (§17.10, com a Thábata). **No fixo esse recorte não foi decidido.** Consequência concreta: num Pet Shop de **um banhista só** (o caso comum do fixo informal), `para_todos` nunca é verdadeiro — o tutor de dois pets só vê `[Só o Thor]` `[Só a Mel]` e não consegue os dois numa reserva pela tela. Opções: **(a)** manter só paralelo e registrar em §3.1 que o sequencial do fixo também é §8.9; **(b)** oferecer o sequencial na ordem do carrinho a partir do início escolhido (*"14h Thor, 15h Mel"*) — leitura nova no serviço, sem procurar a melhor ordem. ✅ **Decidido em 16/11/2026: a grade do fixo oferece o sequencial** (`multiplos-pets.md` §3.1) → **T-058** | **Antes da T-007** — decisão da Thábata (lista de parada, item 5) |
  
@@ -2055,6 +2073,22 @@ segue no step 2. As telas da fila do dia e do motorista **não personalizam pela
 **Taxa por atraso do cliente** · **ajuste de valor durante o atendimento** · **multa de
 remarcação tardia**. ⚠️ **Entram juntos**, porque compartilham o mesmo mecanismo, que o MVP
 não tem (§4.16). Desenho em `cancelamentos.md` §2.5.
+
+> ✅ ***18/11/2026, Thábata — direção para as cobranças depois do serviço*** (detalhe no step 2):
+>
+> - **Ajuste visível na chegada** (peso, pelagem): o pet shop registra **antes de começar**, e o
+>   tutor **aprova o novo valor pelo app** antes do serviço.
+> - **O que só surge depois** (atraso do tutor, remarcação tardia, dano): o pet shop registra
+>   **com prova, num prazo curto**; o tutor pode **contestar em 24h úteis**; a cobrança vai para
+>   o **cartão salvo** (§14.7).
+> - **Cobrança recusada, ou tutor sem cartão salvo:** **"saldo pendente"** no app, pago por Pix
+>   ou cartão. **Enquanto houver pendência, o tutor não faz agendamento novo em nenhum pet
+>   shop**; as reservas que já existem continuam.
+> - **A política aparece no checkout**, antes de o tutor agendar.
+> - Referência: o **Uber** (saldo pendente bloqueia nova viagem) e a **Fresha** (cartão salvo +
+>   política aceita no agendamento).
+> - ⬜ **Em aberto para o step 2:** exigir cartão salvo de todo tutor, ou aceitar só Pix com o
+>   bloqueio. Vai ao jurídico junto com os termos de uso (**G60**).
  
 ### 8.5 Agendamento recorrente
  
