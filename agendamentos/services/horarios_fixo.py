@@ -14,19 +14,32 @@ que o checkout recusava:
 - (a) filtra pela `janela_de_antecedencia()` — a mesma que `criar_reserva`
   confere, com as duas bordas inclusivas.
 
-(c) *"Cabem os dois?"* é respondido **só no arranjo paralelo**: todos os pets
-no mesmo início, cada um com um profissional. É a mesma leitura do móvel
-(`agendamentos/horario.py`, `disponiveis >= N`). O "2 de 3" e o melhor
-arranjo NÃO são procurados aqui — são a busca do §8.9, step 2. O arranjo
-SEQUENCIAL no fixo (o mesmo banhista, um pet depois do outro) vale no MVP
-(`multiplos-pets.md` §3.1) e `criar_reserva` o aceita, mas oferecê-lo na grade
-é decisão em aberto — G67. Não ampliar sem ela.
+(c) *"Cabem os dois?"* é respondido nos dois arranjos do `multiplos-pets.md`
+§3.1, cada um num campo:
 
-A atribuição que decide `para_todos` é a MESMA de `_agendar_fixo`: pets por
-`pk`, cada um com o primeiro profissional livre por ordem de cadastro (§10.8
-D1) que ainda não foi usado. Um emparelhamento melhor poderia achar lugar onde
-essa ordem não acha — e ofereceria o que o checkout recusa. O limite está
-registrado no G66.
+- **paralelo** (`para_todos`): todos os pets no mesmo início, cada um com um
+  profissional. A atribuição que o decide é a MESMA de `_agendar_fixo`: pets
+  por `pk`, cada um com o primeiro profissional livre por ordem de cadastro
+  (§10.8 D1) que ainda não foi usado. Um emparelhamento melhor poderia achar
+  lugar onde essa ordem não acha — e ofereceria o que o checkout recusa. O
+  limite está registrado no G66.
+- **em sequência** (`em_sequencia`, G67 · T-058): um pet logo depois do
+  outro, **na ordem dos `pedidos`** — a do carrinho —, a partir do início. Os
+  intervalos ficam encostados e disjuntos, então o agendamento que
+  `criar_reserva` já inseriu nunca ocupa o pet seguinte: ela aceita a
+  sequência se e só se cada pet tem um profissional livre durante o
+  atendimento dele, a partir do início dele (a mesma `horarios_livres_fixo`,
+  com a duração composta — buffer incluído), e todos os inícios estão na
+  janela de antecedência (a borda de baixo morde o primeiro; a de cima, o
+  último). As outras recusas de `_validar` (dono do pet, observação) não são
+  de horário e valem igual para qualquer arranjo. A contiguidade do §3.3 vale por construção.
+  Num Pet Shop de um banhista é ele nos dois; com mais de um, quem atende
+  cada pet é o primeiro livre de `criar_reserva` — pode não ser o mesmo, e o
+  tutor não vê o profissional (§3.5.6). Exigir o mesmo seria mexer na
+  atribuição sob lock (G66).
+
+O "2 de 3", o misto (dois juntos e o terceiro depois) e a melhor ordem NÃO são
+procurados aqui — são a busca do §8.9, step 2.
 
 O profissional não sai daqui: o cliente escolhe o horário, não quem atende
 (§3.5.6), como o `Horario` do móvel não expõe a van. Leitura sem lock — quem
@@ -48,14 +61,26 @@ from nucleo.tempo import instante_local
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class PetNaSequencia:
+    """Um passo de `em_sequencia`: o pet e o início dele — é o `ItemFixo`
+    que a tela manda ao checkout."""
+
+    pet: object
+    inicio: datetime.datetime  # UTC (§4.3)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class HorarioReservavel:
     """Um início reservável do dia. `cabem`: cada pet que cabe SOZINHO aqui,
     por `pk` — é o que vira `[Só o Thor]` (§10.5). `para_todos`: cabem todos
-    juntos, em paralelo, pela atribuição de `criar_reserva`."""
+    juntos, em paralelo, pela atribuição de `criar_reserva`. `em_sequencia`:
+    os `PetNaSequencia`, na ordem do carrinho, quando cabem um depois do outro
+    a partir daqui; `()` quando não cabem — ou com um pet só."""
 
     inicio: datetime.datetime  # UTC (§4.3)
     cabem: tuple
     para_todos: bool
+    em_sequencia: tuple
 
 
 def horarios_reservaveis_fixo(fornecedor, data_local, pedidos):
@@ -97,11 +122,19 @@ def horarios_reservaveis_fixo(fornecedor, data_local, pedidos):
     inicios = sorted(
         {inicio for livres in livres_por_duracao.values() for inicio in livres if primeiro <= inicio <= ultimo}
     )
+    na_ordem_do_carrinho = [pet for pet, _ in pedidos]
     horarios = []
     for inicio in inicios:
         cabem = tuple(pet for pet in pets if livres_do[pet.pk].get(inicio))
         if cabem:
-            horarios.append(HorarioReservavel(inicio, cabem, _cabem_todos(pets, livres_do, inicio)))
+            horarios.append(
+                HorarioReservavel(
+                    inicio,
+                    cabem,
+                    _cabem_todos(pets, livres_do, inicio),
+                    _em_sequencia(na_ordem_do_carrinho, livres_do, duracao_do, inicio, ultimo),
+                )
+            )
     return tuple(horarios)
 
 
@@ -125,3 +158,22 @@ def _cabem_todos(pets, livres_do, inicio):
             return False
         usados.add(candidato.pk)
     return True
+
+
+def _em_sequencia(ordem, livres_do, duracao_do, inicio, ultimo):
+    """G67 — os pets de `ordem` um logo depois do outro a partir de `inicio`,
+    ou `()`. Cada passo precisa de alguém livre pela duração dele (é o que
+    `livres_do` guarda, por início), e nenhum
+    início pode passar de `ultimo` (`_conferir_antecedencia` olha o maior). Não
+    simula quem atende: os intervalos são disjuntos, então o que `criar_reserva`
+    já inseriu para os anteriores não ocupa o seguinte. `livres_do` só tem
+    inícios deste dia — passo que cairia no seguinte não acha ninguém."""
+    if len(ordem) < 2:
+        return ()
+    passos = []
+    for pet in ordem:
+        if inicio > ultimo or not livres_do[pet.pk].get(inicio):
+            return ()
+        passos.append(PetNaSequencia(pet, inicio))
+        inicio += datetime.timedelta(minutes=duracao_do[pet.pk])
+    return tuple(passos)
