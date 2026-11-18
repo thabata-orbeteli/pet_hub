@@ -4,7 +4,7 @@
 > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/architecture.md`.
 >
 > **Data:** 24/08/2026 · atualizado em 25/08 (§3.1, §4), **07/09/2026** (P1, P3, P4) e
-> **14/11/2026** (P5, P6)
+> **14/11/2026** (P5, P6) e **18/11/2026** (§3.1: sequencial na grade do fixo, T-058)
 > **Origem:** requisito de produto (Thábata)
  
 ---
@@ -66,6 +66,11 @@ Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranj
 | **Paralelo** | Dois recursos ao mesmo tempo. Depende de o fornecedor ter dois disponíveis |
  
 **Decisão: os dois arranjos valem no MVP.**
+
+> ✅ **No Pet Shop (fixo), a grade oferece os dois** *(G67, decidido em 16/11/2026; feito em
+> 18/11/2026, T-058)*: o paralelo, e o sequencial **na ordem do carrinho, a partir do início
+> escolhido** — *"14h Thor, 15h Mel"*. Sem procurar a melhor ordem (§8.9). No Pet Móvel o
+> sequencial entre paradas segue no §8.9 (`architecture.md` §17.10).
  
 **⚠️ E ficou mais simples do que se imaginava, porque no MVP o cliente escolhe o horário,
 não o recurso** (`architecture.md` §3.5.6). Com o horário dado pelo cliente, o sistema só
