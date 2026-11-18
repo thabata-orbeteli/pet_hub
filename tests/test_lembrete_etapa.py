@@ -255,7 +255,8 @@ def test_sem_branch_remota_segue_igual(tmp_path):
 
 
 def test_branch_de_tarefa_feita_nao_entra_na_lista(tmp_path):
-    """O GitHub não apaga a branch depois do merge: a de uma tarefa `feito` fica no origin."""
+    """Branch de tarefa `feito` pode sobrar no origin: PR fechado sem merge, ou mergeado
+    antes de o GitHub apagar a branch no merge (18/11)."""
     esta, outra = duas_sessoes(tmp_path, FILA_DUAS)
     publicar_branch(outra, "tarefa/T-054-allowlist-claude-code")
 
