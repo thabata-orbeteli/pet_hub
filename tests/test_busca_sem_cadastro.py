@@ -590,8 +590,17 @@ def test_viacep_interpreta_a_resposta(monkeypatch):
     assert timeout and timeout <= 5  # terceiro lento não pode prender o worker
 
 
-def test_viacep_devolve_none_quando_o_cep_nao_existe(monkeypatch):
-    _abridor(monkeypatch, b'{"erro": true}')
+@pytest.mark.parametrize("corpo", [b'{"erro": true}', b'{"erro": "true"}'])  # a variante antiga, em string
+def test_viacep_devolve_none_quando_o_cep_nao_existe(monkeypatch, corpo):
+    _abridor(monkeypatch, corpo)
+
+    assert viacep.consultar_cep("01001000") is None
+
+
+def test_viacep_400_e_cep_que_nao_existe_e_nao_indisponibilidade(monkeypatch):
+    """O ViaCEP chama de 400 o CEP sem formato de CEP: é `None`, não alarme — o 500
+    (em `test_viacep_indisponivel_e_um_erro_proprio`) é que vira `ViaCepIndisponivel`."""
+    _abridor(monkeypatch, erro=urllib.error.HTTPError("u", 400, "Bad Request", {}, None))
 
     assert viacep.consultar_cep("01001000") is None
 

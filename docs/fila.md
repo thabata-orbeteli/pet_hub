@@ -443,7 +443,7 @@ clones — sem rede, sem `gh`.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-testes` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Só testes, sobre o comportamento atual.
@@ -458,6 +458,14 @@ clones — sem rede, sem `gh`.
 - tela: nenhuma.
 
 **Para se.** Um teste de borda revelar bug — registra e para, sem corrigir.
+
+**Feito** *(18/11/2026)*. Nenhum bug: os seis testes passam sobre o código atual, sem mudar
+produção. A parada de outra cidade (o móvel cobre as duas) e a desativada não aparecem na grade
+e o POST nelas é recusado — as duas portas, com controle positivo. O teto às 16/10 9h00 entra e a
+escolha nele vai ao `/confirmar/`; 9h30 já não entra. O móvel sem `duracao_vaga_minutos` mostra
+*"ainda não abriu horários"* e solta um `logger.error` só. ViaCEP: 400 e `{"erro": "true"}` viram
+`None`. Cada teste foi conferido por mutação manual do ramo (revertida). A15 e A16 fechados em
+`docs/status.md` §12.
 
 ### T-058 · fixo: a grade oferece os pets em sequência (G67) [D6]
 
@@ -505,7 +513,8 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 **Pronto quando.**
 - testes: `test_fornecedor_fixo_ainda_nao_tem_grade` **invertido — inversão autorizada pela
   decisão de 14/11**; o fixo do seed chega ao carrinho com horário escolhido; o móvel continua
-  igual (controle).
+  igual (controle); escolher horário num móvel sem `duracao_vaga_minutos` é recusado com a
+  mensagem, não 500 (observação do revisor na T-055).
 - tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) · roda depois da T-058 (G67 decidido em 16/11).
@@ -1530,7 +1539,8 @@ na consulta ao ViaCEP.
 
 **Pronto quando.**
 - testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
-  com mensagem, não 500.
+  com mensagem, não 500; na tela, um 400 do ViaCEP não dispara o alarme; um 404 conta como fora
+  do ar (observações do revisor na T-055).
 - tela: a mensagem de limite na conta e na busca.
 
 **Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
