@@ -104,12 +104,16 @@ motivo.
 
 **Regras do campo `Merge`:**
 
-- `auto` significa **"o agente pode pedir o merge"** — quem aprova, com um toque, é a Thábata
-  (a tool de merge está numa regra `ask`). Só vale se **CI verde** + **revisores de domínio
+- `auto` significa **"o agente faz o merge"** — pela tool do MCP do GitHub, que está numa
+  regra `ask`: a Thábata aprova com um toque. Só vale se **CI verde** + **revisores de domínio
   sem achado bloqueante** + **nenhum item da lista de parada tocado** (orquestração §10.5).
-  Merge commit, nunca squash nem force.
-- **O padrão é `manual`.** `auto` é escolha tarefa a tarefa, feita pela Thábata ao ordenar a
-  fila — nunca pelo agente.
+  Faltando qualquer uma, o agente para no PR e passa o link **com o motivo**. Merge commit,
+  nunca squash nem force. Depois do merge: `git switch main`, `git pull --ff-only` e
+  `git branch -d` da branch da tarefa.
+- **O padrão é `auto`** *(18/11/2026; antes, `manual`)*. `manual` é exceção tarefa a tarefa,
+  marcada pela Thábata — nunca pelo agente. Motivo da troca: PR esperando merge à mão deixa a
+  `main` dizendo `a fazer` (o caso do #16, na T-059), e a Thábata pediu que o agente fizesse
+  todos os merges.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
 ---
@@ -475,7 +479,7 @@ escolha nele vai ao `/confirmar/`; 9h30 já não entra. O móvel sem `duracao_va
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** `horarios_reservaveis_fixo` passa a oferecer também o arranjo em sequência — dois
 ou mais pets com o mesmo profissional, um logo depois do outro, dentro da contiguidade de
@@ -502,7 +506,7 @@ oferece o checkout aceite.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O fixo agenda pela tela de horário — grade da T-006, `Escolha` e `confirmar` sem
 parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
@@ -527,7 +531,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O cartão do Pet Shop mostra bairro e endereço, sem km; o filtro *Todos · Pet Shop
 · Pet Móvel* só aparece com 2+ tipos na região *(o bairro depende da T-009)*.
@@ -549,7 +553,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O cartão da busca e as rotas `fornecedores/<pk>/…` passam a usar o `uuid` público
 do `Fornecedor` (`ModeloBase.uuid`, já existe), como a `Regiao` já faz; a chave de sessão do
@@ -573,7 +577,7 @@ carrinho acompanha.
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Parâmetro numérico inválido na busca é ignorado, não 500: `servico=²` passa no
 `isdigit` e quebra o `int()` (`agendamentos/views.py:106`); um id com mais de 4.300 dígitos
@@ -597,7 +601,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** `/` do anônimo vai para `/busca/` [D1]; link "Buscar" no `base.html` e no login.
 
@@ -620,7 +624,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados, com faixas de CEP.
 
@@ -641,7 +645,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Um lugar só em `regioes`, com a forma Python e a forma `Q`, usado por
 `busca._cobre_a_cidade` e `reserva._endereco_cai_na`. `views._sem_grade` é o terceiro chamador
@@ -664,7 +668,7 @@ da regra única (A9, *16/11*).
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Campo + valor do taxi dog na `Reserva` (0 = "Incluso"), três estados no
 `Fornecedor`, linha própria no total, endereço obrigatório, antecedência + deslocamento e
@@ -689,7 +693,7 @@ da regra única (A9, *16/11*).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O `ResultadoBusca` diz se o fornecedor oferece taxi dog e se cobre o bairro do
 endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
@@ -712,7 +716,7 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** `BuscaSemResultado` registra uma linha por visitante + região + dia [D2], sem
 contar recarga nem troca de filtro por HTMX; a docstring da `busca` passa a dizer a regra *"GET
@@ -738,7 +742,7 @@ sessão"* (A8).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** `POST` que chama `criar_reserva`; seletor de pagamento (Pix ativo; cartão, Apple
 Pay e Google Pay desabilitados, *"Em breve"*); chave Pix do fornecedor nos dados de recebimento
@@ -768,7 +772,7 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;
 a sessão preserva busca e carrinho. O rate limit fica na T-041.
@@ -795,7 +799,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Cadastro do pet em uma página, três blocos — sem campo novo.
 
@@ -819,7 +823,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O tutor vê os próximos e os anteriores, e o detalhe de cada um, só leitura.
 
@@ -842,7 +846,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** A primeira tela do painel: atualiza a cada 60 s com *"Sem conexão desde {hora}…"*,
 selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"*, *"Recebi o
@@ -895,7 +899,7 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O carrinho mostra o bloqueado ou indisponível em cinza, com o motivo; o artigo dos
 textos sai do sexo do pet.
@@ -919,7 +923,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.**
 1. Conferir que a etapa tem tela (§17.4).
@@ -945,7 +949,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)
 (`validar_declaracao_movel` vai para o serviço).
@@ -968,7 +972,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Preço e tempo **por porte** + acréscimo por pelagem (tempo sempre, valor só com
 *"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*.
@@ -993,7 +997,7 @@ campo novo, passa · houver pendência aberta para esta tela em *"Pendências pa
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** `validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `clean()`
 do form, e a recusa sai no campo.
@@ -1016,7 +1020,7 @@ do form, e a recusa sai no campo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O Background Worker sobe, grava o sinal de vida, o `/health/` passa a checá-lo, e o
 gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente (A14, *16/11*).
@@ -1038,7 +1042,7 @@ gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-notificacoes` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O motor varre o estado atual e registra cada mensagem em `MensagemEnviada` (`UNIQUE`,
 `SUPRIMIDA` com motivo, `status_entrega`), com a janela de silêncio — **sem chamar a Meta**. O
@@ -1062,7 +1066,7 @@ envio real liga quando os templates forem aprovados (G2).
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
@@ -1085,7 +1089,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
 
@@ -1106,7 +1110,7 @@ processo.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
 origem própria.
@@ -1131,7 +1135,7 @@ origem própria.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
 compareceu no prazo e remanejo na tela.
@@ -1154,7 +1158,7 @@ compareceu no prazo e remanejo na tela.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Produtor de `inicio_previsto` com os avisos do N5; `ATRASO_INFORMADO` e *"Trânsito
 pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, `clean`).
@@ -1177,7 +1181,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
 reserva.
@@ -1200,7 +1204,7 @@ reserva.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** *"Qual van vai? · opcional"* na vaga, com a trava de sobreposição e o *"Previsto ·
 Foi"* no painel.
@@ -1227,7 +1231,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** As duas tabelas com exclusion constraints (dependem de
 `agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
@@ -1250,7 +1254,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e
 de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
@@ -1272,7 +1276,7 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
 horários reais.
@@ -1295,7 +1299,7 @@ horários reais.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Busca não realizada só com as 4 provas, `Reserva.originada_de` e o prazo de 15 min
 no motor; taxi dog segue o último pet ativo. O dinheiro é aplicado pelo fornecedor, fora da
@@ -1322,7 +1326,7 @@ plataforma — status, origem e antecedência são gravados.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` *(calcula e exibe retenção e estorno — o valor na tela precisa estar certo mesmo sem dinheiro passando pela plataforma)* |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Cancelar, remarcar (usa a T-027) e responder à consulta por atraso; retenção e
 estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
@@ -1345,7 +1349,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Avaliação coletada desde já (uma por pet; nota só com 10+, sempre com a
 quantidade) e contestação em 24 horas úteis.
@@ -1367,7 +1371,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** As três telas finais do painel.
 
@@ -1388,7 +1392,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
 custos lançados pelo Admin.
@@ -1410,7 +1414,7 @@ custos lançados pelo Admin.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-agenda` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
@@ -1433,7 +1437,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** O endereço do fornecedor ganha coordenada (Mapbox Permanent).
 
@@ -1454,7 +1458,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** A antiga onda 2 da busca, agora no MVP.
 
@@ -1477,7 +1481,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, §16.3) |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
@@ -1505,7 +1509,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
 
@@ -1530,7 +1534,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
 na consulta ao ViaCEP.
@@ -1553,7 +1557,7 @@ na consulta ao ViaCEP.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Excluir conta anonimiza; todo modelo com dono tem teste entre empresas; G39(b)
 (`validar_numero` vai para o `Model.clean()`).
@@ -1577,7 +1581,7 @@ na consulta ao ViaCEP.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
@@ -1600,7 +1604,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` |
 
 **Objetivo.** Seed definitivo no ambiente de demonstração, logins por aparelho e roteiro de teste
 por perfil.

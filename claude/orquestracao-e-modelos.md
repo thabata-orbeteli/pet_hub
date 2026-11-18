@@ -641,13 +641,24 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > GitHub está numa regra **`ask`** em `.claude/settings.json` — **pergunta sempre, em
 > qualquer modo**. Quando as condições abaixo valem, o agente **pede** o merge e a Thábata
 > **aprova com um toque**; ele nunca faz sozinho.
+>
+> ✅ **18/11/2026 — o agente faz todos os merges.** Decisão da Thábata: o padrão do campo
+> `merge` passa de `manual` para **`auto`**, e as tarefas `a fazer` da fila foram trocadas
+> junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar humano antes do
+> deploy (G50). As condições abaixo também continuam: faltando uma, o agente para no PR e passa
+> o link com o motivo. `manual` vira exceção, marcada pela Thábata tarefa a tarefa. Depois do
+> merge o agente atualiza a `main` local (`git switch main` + `git pull --ff-only`) e apaga a
+> branch local da tarefa com `git branch -d`.
 
-O agente só **pede** o merge de um PR na `main` quando **todas** as condições valem:
+O agente só faz o merge de um PR na `main` quando **todas** as condições valem:
 
 - **CI verde**;
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
-- a tarefa marcada **`merge: auto`** na fila — o campo agora significa *"pode pedir"*.
+- a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026.
+
+**Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
+passariam por fora do `ask`.
 
 **Merge commit** — nunca squash, nunca force.
 
@@ -656,7 +667,8 @@ O agente só **pede** o merge de um PR na `main` quando **todas** as condições
 > repositório é privado no plano gratuito, que não oferece. Portanto **a regra do agente não
 > é trava da plataforma; quem segura é o CI — e agora também o `ask`**, que devolve a decisão
 > à Thábata a cada merge. Um CI com teste fraco ainda vira deploy, mas não mais *sem ninguém
-> olhando*. O merge é `manual` por padrão e `auto` (= "pode pedir") por escolha, tarefa a tarefa.
+> olhando*. ~~O merge é `manual` por padrão e `auto` (= "pode pedir") por escolha, tarefa a
+> tarefa.~~ *(18/11/2026: o padrão é `auto`; `manual` é a exceção — nota no topo da seção.)*
 >
 > **Este próprio PR (`chore/regime-max`) não tem merge automático** — ele mexe na rede de
 > segurança. **G50** (`architecture.md` §7) segue de pé: rever o merge — agora, o `ask` e o
