@@ -2081,6 +2081,10 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
 **⚠️ O sistema mostra o trade-off, não escolhe por ele.** *Preparação:*
 `RegraDisponibilidade.profissional_id` já existe e o cálculo já o respeita (§10.8 D2) —
 **falta a tela**.
+
+*18/11/2026, Thábata:* quando o profissional escolhido não pode no horário, a tela não recusa:
+sugere o mesmo horário com outro profissional e o próximo horário do escolhido, e o tutor
+decide. A busca da T-060 (plano com restrição de profissional) já sustenta isso.
  
 ### 8.13 Inversão da ordem do fluxo
  
