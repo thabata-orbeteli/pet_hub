@@ -9,7 +9,8 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | `escolher-horario.html` · `escolher-horario-tablet-desktop.html` | Escolher horário | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
 | `cadastro-pet.html` · `cadastro-pet-tablet-desktop.html` | Cadastro do pet | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
 | `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados em 14/11 |
-| `agenda-do-dia.html` | Agenda do dia (balcão), só leitura | E3.5 | ✅ 3 tamanhos · todas as vans / uma van · Pet Shop com e sem taxi dog |
+| `agenda-do-dia.html` | Agenda do dia (balcão), só leitura | E3.5 | ✅ 3 tamanhos · todas as vans / uma van · Pet Shop com e sem taxi dog · *18/11:* Pix no MVP — *"Recebi o Pix"* (confirmação *"Recebeu este Pix?"*), *"Cancelar por falta de pagamento"*, dono × operador |
+| `checkout-pix.html` | Checkout (seletor de pagamento) · Reserva criada: aguardando o Pix, confirmado, cancelada por falta de pagamento | E3.5 (T-013) | ✅ entregue em 18/11 · 3 tamanhos · R6/R7 mostram o espaço do QR code do step 2 |
 | `vagas-e-horarios.html` | Vagas (Pet Móvel) · Horários (Pet Shop) · pedido de remarcação · página do tutor | E4 | ✅ 3 tamanhos · van opcional fechada com o arquiteto |
 | `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | ✅ validada em 14/11 |
 | `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada em 14/11 |
@@ -52,16 +53,16 @@ pagamento é Pix direto ao pet shop, a plataforma não toca no dinheiro e não h
 > tarefa que constrói tela). Quando o designer resolve uma pendência, a linha dela é marcada aqui
 > como resolvida: **✅ resolvida em {data}** e o mock que a resolve.
 
-1. **Checkout:** seletor de pagamento com **Pix ativo**; **cartão, Apple Pay e Google Pay
+1. ✅ **Resolvida em 18/11/2026** — `checkout-pix.html` (quadros K) e `carrinho.html`. **Checkout:** seletor de pagamento com **Pix ativo**; **cartão, Apple Pay e Google Pay
    desabilitados, com "Em breve"**.
-2. **Pix no MVP:** a **chave do pet shop** + *"O pet shop confirma o recebimento"*. O layout já
+2. ✅ **Resolvida em 18/11/2026** — `checkout-pix.html` (quadros R). **Pix no MVP:** a **chave do pet shop** + *"O pet shop confirma o recebimento"*. O layout já
    comporta a versão com QR code (step 2).
-3. **Tela "Reserva criada"** (sem mock): estados **"Aguardando confirmação do Pix"** e
+3. ✅ **Resolvida em 18/11/2026** — `checkout-pix.html`, com o estado *"Reserva cancelada por falta de pagamento"* e *"Cancelada"* em Próximos (`tutor-agendamentos.html` A e K). **Tela "Reserva criada"**: estados **"Aguardando confirmação do Pix"** e
    **"Confirmado"**.
-4. **Agenda do dia:** **celular do tutor com "Ligar"** (dono e operador); **"Pagamento
+4. ✅ **Resolvida em 18/11/2026** — `agenda-do-dia.html` (quadros M e D). **Agenda do dia:** **celular do tutor com "Ligar"** (dono e operador); **"Pagamento
    pendente" = Pix não confirmado**; botões **"Recebi o Pix"** e **"Cancelar por falta de
    pagamento"** (com confirmação).
-5. **Cancelar, remarcar e contestar:** retenção e estorno são devolvidos **pelo pet shop, fora da
+5. ⬜ **Aberta** — o próprio `tutor-agendamentos.html` avisa que *"quem devolve"* ainda não está nos textos de C, E e G *(18/11)*. **Cancelar, remarcar e contestar:** retenção e estorno são devolvidos **pelo pet shop, fora da
    plataforma**. O texto diz quem devolve: *"O {pet shop} devolve R$ X pelo Pix"*.
 6. **Tela do motorista e fila do dia:** o login é o do **OPERADOR da empresa** (sem login
    individual). **Não personalizar pela pessoa logada.**
