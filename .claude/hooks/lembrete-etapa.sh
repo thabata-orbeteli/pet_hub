@@ -5,6 +5,12 @@
 # e a lista de parada (§10.4). A fila é a fonte: nada de etapa em arquivo
 # separado. Sem docs/fila.md (sessão fora do repositório), sai quieto.
 #
+# T-059 · tarefa com branch remota `origin/tarefa/T-0xx-*` está em andamento
+# noutra sessão: o hook faz `git fetch --prune`, pula essas tarefas e lista
+# quais pulou. Ninguém escreve na main — a branch é publicada vazia logo que é
+# criada (.claude/commands/proxima-tarefa.md). Fetch que falha vira aviso, e a
+# checagem usa as refs que já tem.
+#
 # python3 só pelo JSON: o texto tem acento, ⚠️ e quebra de linha, frágil de
 # escapar à mão em sh. Não é dependência nova — o projeto já depende dele.
 set -e
@@ -14,12 +20,66 @@ ARQ_FILA="docs/fila.md"
 
 python3 - "$ARQ_FILA" <<'PY'
 import json
+import os
 import re
+import subprocess
 import sys
 
 TAREFA = re.compile(r"^### (T-\d+) · (.+?)\s*$")
 CAMPO = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|(.*)\|\s*$")
 CRASE = re.compile(r"`([^`]+)`")
+BRANCH_TAREFA = re.compile(r"^origin/tarefa/(T-\d+)(?:-|$)")
+# Só o que ainda não terminou: o GitHub não apaga a branch depois do merge.
+ABERTAS = ("a fazer", "em andamento")
+# Segundos — sem rede, a abertura da sessão não pode travar. A variável existe para os
+# testes (o do prazo e o da fila real, que roda dentro do pre-commit).
+PRAZO_FETCH = int(os.environ.get("LEMBRETE_PRAZO_FETCH", "10"))
+BRANCH_ATUAL = re.compile(r"^tarefa/(T-\d+)(?:-|$)")
+
+
+def git(*args):
+    # GIT_TERMINAL_PROMPT=0: credencial faltando falha em vez de esperar senha.
+    return subprocess.run(
+        ["git", *args], capture_output=True, text=True, timeout=PRAZO_FETCH,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+    )
+
+
+def branches_remotas():
+    """{id: [branches]} das `origin/tarefa/T-0xx-*` de OUTRAS sessões, e o aviso se o
+    fetch falhou. Fora de repositório git, ou sem remoto `origin`, nada — e sem aviso."""
+    try:
+        if git("rev-parse", "--is-inside-work-tree").returncode != 0:
+            return {}, None
+        if git("remote", "get-url", "origin").returncode != 0:
+            return {}, None
+    except (OSError, subprocess.TimeoutExpired):
+        return {}, None
+
+    aviso = None
+    try:
+        fetch = git("fetch", "--quiet", "--prune", "origin")
+        if fetch.returncode != 0:
+            erro = (fetch.stderr.strip().splitlines() or ["sem mensagem"])[-1]
+            aviso = f"⚠️ git fetch falhou ({erro}): a lista de em andamento pode estar velha."
+    except subprocess.TimeoutExpired:
+        aviso = (
+            f"⚠️ git fetch falhou (passou de {PRAZO_FETCH} s): "
+            "a lista de em andamento pode estar velha."
+        )
+
+    # Na branch da própria tarefa (retomar, /clear), a branch remota é desta sessão.
+    m = BRANCH_ATUAL.match(git("branch", "--show-current").stdout.strip())
+    propria = m.group(1) if m else None
+
+    listagem = git("branch", "-r", "--list", "origin/tarefa/T-*")
+    por_tarefa = {}
+    for linha in listagem.stdout.splitlines():
+        nome = linha.strip()
+        m = BRANCH_TAREFA.match(nome)
+        if m and m.group(1) != propria:
+            por_tarefa.setdefault(m.group(1), []).append(nome)
+    return por_tarefa, aviso
 
 
 def ler_tarefas(caminho):
@@ -66,18 +126,38 @@ def modelo_esforco(tarefa):
     return valores[0].strip(), valores[1].strip()
 
 
-def cabecalho(caminho):
+def em_andamento(tarefas, remotas):
+    """Linha com as tarefas abertas na fila que já têm branch remota, ou None."""
+    itens = [
+        f"{t['id']} ({', '.join(remotas[t['id']])})"
+        for t in tarefas
+        if status(t) in ABERTAS and t["id"] in remotas
+    ]
+    if not itens:
+        return None
+    return "Em PR / em andamento (branch remota, pulada): " + " · ".join(itens)
+
+
+def cabecalho(caminho, remotas):
     tarefas = ler_tarefas(caminho)
-    proxima = next((t for t in tarefas if status(t) == "a fazer"), None)
+    proxima = next(
+        (t for t in tarefas if status(t) == "a fazer" and t["id"] not in remotas), None
+    )
+    andamento = em_andamento(tarefas, remotas)
 
     if proxima is None:
         parados = [t["id"] for t in tarefas if status(t) == "parado"]
-        linhas = [f"⚠️ Nenhuma tarefa `a fazer` em {caminho}."]
+        if andamento:
+            linhas = [f"⚠️ Nenhuma tarefa `a fazer` sem branch remota em {caminho}.", andamento]
+        else:
+            linhas = [f"⚠️ Nenhuma tarefa `a fazer` em {caminho}."]
         if parados:
             linhas.append(f"Paradas, esperando decisão: {', '.join(parados)}.")
         return linhas
 
     linhas = [f"Próxima tarefa: {proxima['id']} · {proxima['titulo']}"]
+    if andamento:
+        linhas.append(andamento)
     etapa = proxima["campos"].get("Etapa", "?")
     me = modelo_esforco(proxima)
     if me is None:
@@ -99,10 +179,18 @@ def cabecalho(caminho):
 
 
 caminho = sys.argv[1]
+aviso_git = None
 try:
-    linhas = cabecalho(caminho)
+    remotas, aviso_git = branches_remotas()
+except Exception as erro:  # mesma regra: avisa e segue sem a checagem
+    remotas = {}
+    aviso_git = f"⚠️ Não consegui ler as branches remotas: {type(erro).__name__}: {erro}"
+try:
+    linhas = cabecalho(caminho, remotas)
 except Exception as erro:  # o hook avisa, nunca derruba a abertura da sessão
     linhas = [f"⚠️ Não consegui ler {caminho}: {type(erro).__name__}: {erro}"]
+if aviso_git:
+    linhas.insert(1, aviso_git)
 
 linhas += [
     "Plan mode por tarefa (Shift+Tab) · guarda-de-escopo antes · /clear entre tarefas.",

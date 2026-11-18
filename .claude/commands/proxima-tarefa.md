@@ -7,8 +7,18 @@ atualize com `git pull --ff-only`. Se a árvore não estiver limpa ou o pull nã
 for fast-forward, pare e me avise.
 
 Pegue a próxima tarefa `a fazer` em docs/fila.md, na ordem de execução de
-"Como usar". Crie a branch a partir da `main` atualizada com
-`git switch -c tarefa/T-0xx-titulo-curto`; a tarefa vive nela do começo ao fim.
+"Como usar". Antes, liste as branches remotas com
+`git branch -r --list 'origin/tarefa/T-*'`: tarefa que já tem branch
+`origin/tarefa/T-0xx-*` está em andamento noutra sessão. Pule toda tarefa assim
+e me diga qual pulou e por quê (a branch que encontrou). Se a tarefa escolhida
+depender de uma pulada ("depois da T-0xx" no Objetivo ou no Para se), não
+comece: pare e me avise.
+
+Crie a branch a partir da `main` atualizada com
+`git switch -c tarefa/T-0xx-titulo-curto` e, logo em seguida, publique-a ainda
+vazia com `git push -u origin tarefa/T-0xx-titulo-curto` — é a branch remota
+que marca a tarefa como em andamento para as outras sessões; ninguém escreve
+`em andamento` na `main`. A tarefa vive nessa branch do começo ao fim.
 Troca de branch é sempre com `git switch` — `git checkout` pede confirmação.
 
 Plan mode, guarda-de-escopo antes. Não abra subagentes além dos revisores da
