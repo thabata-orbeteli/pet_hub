@@ -116,6 +116,9 @@ motivo.
   `revisor-financeiro` ou `revisor-de-notificacoes`. Fora isso, `manual` é exceção marcada pela
   Thábata — nunca pelo agente. Motivo de o padrão virar `auto`: PR esperando merge à mão deixa
   a `main` dizendo `a fazer` (o caso do #16, na T-059).
+- **Tarefas *"fechar …"* (T-047 a T-051) são sempre `manual`: o PR do fechamento leva os achados
+  da revisão, e eles precisam ser lidos antes de a etapa ser dada como fechada** *(18/11/2026)*.
+  Vale independentemente dos Revisores da tarefa.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
 ---
@@ -925,7 +928,7 @@ textos sai do sexo do pet.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.**
 1. Conferir que a etapa tem tela (§17.4).
@@ -1483,7 +1486,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, §16.3) |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
@@ -1583,7 +1586,7 @@ na consulta ao ViaCEP.
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag

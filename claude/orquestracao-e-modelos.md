@@ -649,7 +649,9 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > foram marcadas junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar
 > humano antes do deploy (G50). As condições abaixo também continuam: faltando uma, o agente
 > para no PR e passa o link com o motivo. Fora a regra dos revisores, `manual` é exceção
-> marcada pela Thábata tarefa a tarefa. Depois do
+> marcada pela Thábata tarefa a tarefa. **Tarefas *"fechar …"* (T-047 a T-051) são sempre
+> `manual`: o PR do fechamento leva os achados da revisão, e eles precisam ser lidos antes de a
+> etapa ser dada como fechada** — independentemente dos Revisores da tarefa. Depois do
 > merge o agente atualiza a `main` local (`git switch main` + `git pull --ff-only`) e apaga a
 > branch local da tarefa com `git branch -d`.
 
@@ -659,7 +661,8 @@ O agente só faz o merge de um PR na `main` quando **todas** as condições vale
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
 - a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026, menos nas tarefas
-  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` nos Revisores.
+  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` nos Revisores e
+  nas tarefas *"fechar …"* (T-047 a T-051), que são sempre `manual`.
 
 **Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
 passariam por fora do `ask`.
