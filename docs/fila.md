@@ -443,7 +443,7 @@ clones — sem rede, sem `gh`.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-testes` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Só testes, sobre o comportamento atual.
@@ -458,6 +458,14 @@ clones — sem rede, sem `gh`.
 - tela: nenhuma.
 
 **Para se.** Um teste de borda revelar bug — registra e para, sem corrigir.
+
+**Feito** *(18/11/2026)*. Nenhum bug: os seis testes passam sobre o código atual, sem mudar
+produção. A parada de outra cidade (o móvel cobre as duas) e a desativada não aparecem na grade
+e o POST nelas é recusado — as duas portas, com controle positivo. O teto às 16/10 9h00 entra e a
+escolha nele vai ao `/confirmar/`; 9h30 já não entra. O móvel sem `duracao_vaga_minutos` mostra
+*"ainda não abriu horários"* e solta um `logger.error` só. ViaCEP: 400 e `{"erro": "true"}` viram
+`None`. Cada teste foi conferido por mutação manual do ramo (revertida). A15 e A16 fechados em
+`docs/status.md` §12.
 
 ### T-058 · fixo: a grade oferece os pets em sequência (G67) [D6]
 

@@ -4,6 +4,7 @@ silêncio (§10.5), a parada lotada que não vira botão, o endereço que decide
 horário, e o isolamento do tutor (§16.1). A escolha vive na sessão."""
 
 import datetime
+import logging
 import re
 from types import SimpleNamespace
 
@@ -15,7 +16,7 @@ from agendamentos.views import MENSAGEM_SEM_REGIAO
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
 from contas.models import Endereco, PerfilCliente
-from fornecedores.models import Fornecedor, Van
+from fornecedores.models import AtendimentoRegiao, Fornecedor, Van
 from nucleo.parametros import parametro
 from nucleo.templatetags.apresentacao import faixa_horario
 from nucleo.tempo import hoje_parede
@@ -326,6 +327,73 @@ def test_horario_fora_da_janela_nao_aparece(horario):
         assert f'data-parada="{fora.pk}"' not in html
 
 
+@pytest.mark.django_db
+def test_teto_da_antecedencia_e_inclusivo_na_grade_e_na_escolha(horario):
+    """A janela fecha em 16/10 às 9h00 em ponto (16/09 9h + 30 dias) e o `<=` é
+    inclusivo: a parada das 9h00 é a última reservável; a das 9h30, o próximo bloco
+    da grade, já não é."""
+    assert parametro("ANTECEDENCIA_MAXIMA_DIAS") == 30  # controle: o teto é 16/10 às 9h00
+    no_teto = _parada(horario, datetime.date(2026, 10, 16), 9)
+    depois_do_teto = _parada(horario, datetime.date(2026, 10, 16), 9, 30)
+    _pronto(horario, horario.pet)
+
+    html = _pagina(horario)
+
+    assert f'data-parada="{no_teto.pk}"' in html
+    assert f'data-parada="{depois_do_teto.pk}"' not in html
+    _escolher(horario, no_teto, horario.pet)  # a outra porta: a escolha relê a mesma janela
+    assert 'aria-current="true"' in _li(_pagina(horario), no_teto)
+    assert horario.client.get(f"{_base(horario.fornecedor)}/confirmar/").status_code == 200
+
+
+# ─── Parada que não é desta grade ───
+
+
+def _recusada(h, parada):
+    """A porta do POST: escolher a parada recarrega a grade com o aviso, sem guardar nada."""
+    resposta = _escolher(h, parada, h.pet)
+
+    assert resposta.status_code == 302
+    assert resposta["Location"] == _url(h)
+    html = _pagina(h)
+    assert "Esse horário não está mais disponível" in html
+    assert 'aria-current="true"' not in html
+    assert h.client.get(f"{_base(h.fornecedor)}/confirmar/").status_code == 302
+
+
+@pytest.mark.django_db
+def test_parada_de_outra_cidade_do_mesmo_fornecedor_nao_aparece_nem_e_escolhida(horario, abertas):
+    """O móvel também atende a outra cidade — o que separa as paradas é a cidade do
+    endereço do tutor, não a cobertura."""
+    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    AtendimentoRegiao.objects.create(
+        fornecedor=horario.fornecedor, regiao=outra, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+    la = _parada(horario, datetime.date(2026, 9, 22), 10, regiao=outra)  # mesmo dia e hora da `terca`
+    _pronto(horario, horario.pet)
+
+    html = _pagina(horario)
+
+    assert f'data-parada="{abertas.terca.pk}"' in html  # controle: a da cidade do endereço está lá
+    assert f'data-parada="{la.pk}"' not in html
+    _recusada(horario, la)
+
+
+@pytest.mark.django_db
+def test_parada_desativada_nao_aparece_nem_e_escolhida(horario, abertas):
+    fechada = _parada(horario, datetime.date(2026, 9, 23), 10)
+    _pronto(horario, horario.pet)
+    assert f'data-parada="{fechada.pk}"' in _pagina(horario)  # controle: ativa, aparecia
+    ParadaMovel.objects.filter(pk=fechada.pk).update(ativa=False)  # "fechar horário livre" (§3.5.3)
+
+    html = _pagina(horario)
+
+    assert f'data-parada="{abertas.terca.pk}"' in html  # controle: as ativas continuam
+    assert f'data-parada="{fechada.pk}"' not in html
+    assert "quarta, 23/09" not in html  # o dia que só tinha ela some
+    _recusada(horario, fechada)
+
+
 # ─── O endereço decide se há horário ───
 
 
@@ -412,6 +480,24 @@ def test_regra_b_atendimento_maior_que_a_vaga_nao_mostra_horario(horario):
 
     assert f"leva {duracao} min" in html and "60 min" in html
     assert "data-parada" not in html
+
+
+@pytest.mark.django_db
+def test_movel_sem_duracao_da_vaga_nao_mostra_horario_e_dispara_o_alarme(horario, abertas, caplog):
+    """O `clean()` barra o móvel sem `duracao_vaga_minutos`, o banco não (Admin antigo,
+    `update()`): a tela não promete horário e o erro não é silencioso (§4.23)."""
+    _pronto(horario, horario.pet)
+    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle: com a duração há grade
+    Fornecedor.objects.filter(pk=horario.fornecedor.pk).update(duracao_vaga_minutos=None)
+
+    with caplog.at_level(logging.ERROR, logger="agendamentos.views"):
+        html = _pagina(horario)
+
+    assert "A Móvel ainda não abriu horários." in _texto(html)
+    assert "data-parada" not in html
+    erros = [r for r in caplog.records if r.name == "agendamentos.views" and r.levelno == logging.ERROR]
+    assert len(erros) == 1
+    assert f"fornecedor id={horario.fornecedor.pk}" in erros[0].getMessage()
 
 
 @pytest.mark.django_db
