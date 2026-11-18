@@ -234,6 +234,11 @@ comparecimento.
 > valor da reserva — `architecture.md` §14.1. Numa reserva de dois pets em que um é
 > cancelado com antecedência, a taxa continua saindo do desfecho do outro.
 
+> *18/11/2026 — vale para esta seção e para o P6 (§3.5.1):* no MVP não há gateway nem taxa; o
+> estorno e a retenção, por pet e do taxi dog, são **aplicados pelo pet shop, pelo Pix**
+> (`architecture.md` §6, `cancelamentos.md`, topo). As regras não mudam — muda quem move o
+> dinheiro. O recálculo do split e a soma zero (G62) são do step 2.
+
 #### 3.5.1 ✅ P6 — o taxi dog segue o último pet ativo da reserva — *fechado em 14/11/2026*
 
 O taxi dog é **cobrado por reserva, não por pet** (§3.2) — é uma ida só. Então ele não se divide

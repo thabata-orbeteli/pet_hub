@@ -6,7 +6,8 @@
 > (agrupamento por reserva). Alimenta os pontos 2 e 4 da agenda de decisões em
 > `docs/architecture.md`.
 >
-> **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas)
+> **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas) · **18/11/2026**
+> (notas de MVP em §1, §4.3, §4.4 e §9: quem move o dinheiro é o pet shop)
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
 >
 > ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
@@ -30,6 +31,11 @@ Cliente e fornecedor não podem ser tratados com o mesmo instrumento:
 | A plataforma tem dinheiro dele em mãos? | **Sim** — pagamento antecipado | **Não** — recebe por repasse |
 | Relação | pontual, substituível | recorrente, **escassa no início** |
 | Alavanca real | retenção do valor pago | **distribuição** (posição na busca, acesso a demanda) |
+
+> *18/11/2026 — a primeira linha vale para o step 2.* No MVP a plataforma **não tem o dinheiro de
+> nenhum dos dois**: o Pix cai direto no pet shop, que aplica a retenção e devolve o resto pelo
+> Pix (topo). A assimetria continua — multa só do lado do cliente —, mas quem a executa é o
+> fornecedor. Com o gateway, o valor volta a ficar retido na subconta dele (§6.1).
  
 **Multa em dinheiro é o instrumento do lado do cliente; distribuição é o instrumento
 do lado do fornecedor.** Descontar multa do repasse de um pet shop pequeno e informal
@@ -150,6 +156,11 @@ falta                           R$  72,50
 Três propriedades que a tornam barata quando chegar a hora: **não entra em custódia**;
 **vai 100% ao fornecedor**; **a reserva original fica intacta**.
  
+> *18/11/2026 — direção para as cobranças depois do serviço* (`architecture.md` §8.4): o que só
+> surge depois — a remarcação tardia entre eles — é registrado com prova, contestável em 24h
+> úteis e cobrado no **cartão salvo**; recusada, ou sem cartão, vira **"saldo pendente"**, que
+> bloqueia agendamento novo. O desenho acima é revisto com ela quando o step 2 começar.
+
 > **Nota de sequenciamento:** é a **cobrança avulsa mais simples do produto**. Quando
 > entrar, é o alicerce do *ajuste de valor durante o atendimento* (`architecture.md` §8.6)
 > e da *taxa por atraso do cliente* (§8.4). **Os três entram no mesmo step.**
@@ -300,6 +311,9 @@ Vetor de fraude clássico, agravado por §3.1. Exige:
  
 O repasse do valor retido só ocorre **depois de fechada a janela de contestação** — §6.3.
 
+> *18/11/2026 — step 2.* No MVP não há repasse: o valor já está com o fornecedor, e a retenção e a
+> devolução são aplicadas por ele, pelo Pix. A janela de contestação continua valendo (§6).
+
 ### 4.4 ✅ G63 — busca do taxi dog não realizada: o tutor não desceu — *fechado em 14/11/2026*
 
 A ida do taxi dog acontece **antes** do bloco. Se o tutor não desce, o motorista segue a rota
@@ -333,6 +347,10 @@ opção **não existe** na tela. O botão **exige motivo**.
 
 **4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
 remarcação tardia.
+
+> *18/11/2026 — no MVP, "retido" e "estornado" acima são aplicados pelo pet shop, pelo Pix* (topo):
+> o taxi dog retido já está com ele, e os serviços estornados ele devolve. Com o gateway (step 2),
+> vira ordem de estorno sobre a subconta.
 
 **5. Contestação:** a janela de **24 horas úteis** que já existe (§6.3). A evidência é o que a
 regra 1 exige: `CHEGOU`, a mensagem *"desça"* **com o status de entrega**, a tentativa de
@@ -572,7 +590,8 @@ Cinco distinções que precisam existir no schema:
 4. **Recusa por atraso é cancelamento com `origem = FORNECEDOR`** (§7.3). As métricas de
    §8 são calculadas sobre **`origem`**, nunca sobre `ator`.
 5. **Retenção e repasse são níveis diferentes** — retenção incide sobre o *agendamento*
-   (§3.5), repasse fecha sobre a *reserva* e o ciclo (§6).
+   (§3.5), repasse fecha sobre a *reserva* e o ciclo (§6). *(Repasse: step 2 — no MVP não há,
+   §6.)*
 ---
  
 ## 10. Pendências

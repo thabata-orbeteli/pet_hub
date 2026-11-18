@@ -41,7 +41,7 @@ menos — ver §0.4.
 | Imagens — Cloudflare R2 | 0,00 | 15,42 |
 | E-mail — Resend | 0,00 | 102,80 |
 | Erros — Sentry | 0,00 | 133,64 |
-| **Gateway — mensalidade do escrow** | **149,40** | **594,90** |
+| **Gateway — mensalidade do escrow** ⚠️ *step 2 desde 15/11 — no MVP, 0* | **149,40** | **594,90** |
 | Contabilidade online | 180,00 | 225,00 |
 | Domínio `.com.br` | 3,33 | 3,33 |
 | Claude (Pro no step 1, Max 5x no step 2) | 102,80 | 514,00 |
@@ -71,7 +71,7 @@ menos — ver §0.4.
 |---|---|
 | **WhatsApp** | R$ 0,14 (sem taxi dog) a R$ 0,25 (com) |
 | **Simples Nacional** | 15,5% ⚠️ — mas sobre **qual base**? É a pendência **G13** (§5.1) |
-| Taxa do gateway (MDR) | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `architecture.md` §14.1 |
+| Taxa do gateway (MDR) ⚠️ *step 2 desde 15/11 — no MVP o Pix vai direto ao pet shop, sem taxa* | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `architecture.md` §14.1 |
  
 > ✅ **Fechado em 07/09/2026.** A taxa **só vira despesa da Pet Hub** nos desfechos em que
 > ninguém retém dinheiro: cancelamento ou remarcação com **mais de 4h**, cancelamento

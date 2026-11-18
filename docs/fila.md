@@ -776,6 +776,9 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
   não muda o tempo entre a grade e o checkout (A7).
 - testes *(16/11)*: corrida em HTTP — duas sessões na mesma parada de 1 vaga, a segunda recebe
   *"Esse horário acabou de ser ocupado"* (A17).
+- *(18/11)* campo de telefone de contato no `Fornecedor`, preenchido pelo seed para todo
+  fornecedor, mostrado no botão de contato do estado cancelado (`architecture.md` §3.9.1, nota
+  de 18/11). Coluna nova: não para a fila.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
 **Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -848,6 +851,9 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 **Pronto quando.**
 - testes: o tutor só vê as próprias reservas (a de outro → 404); próximos × anteriores pela
   data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
+- testes *(18/11)*: reserva cancelada fica em "Próximos" com o selo **"Cancelada"** até a data
+  passar, e depois vai para "Anteriores" — para todo cancelamento, de quem quer que seja
+  (`architecture.md` §17.11.16, nota de 18/11).
 - tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).

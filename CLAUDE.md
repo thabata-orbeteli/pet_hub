@@ -182,22 +182,57 @@ Empresa (CNPJ)
  
 ## Modelo de receita
  
-**MVP: apenas comissão sobre agendamento pago.** Referência **10%**, configurável.
+> ✅ **O destino é o gateway com subconta do fornecedor. O Pix direto ao pet shop é
+> temporário, só do MVP** — não tem custo nem depende de gateway *(18/11/2026; desde 15/11 o MVP
+> não tem gateway — `architecture.md` §6)*.
 
-> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há comissão** (decidir
-> antes do oficial, G64) e **não há gateway**: o tutor paga por **Pix direto ao fornecedor**,
-> antecipado, e o fornecedor confirma o recebimento na agenda do dia. Gateway, split, custódia,
-> cartão, cartão salvo, `MovimentoFinanceiro` e reconciliação vão para o **step 2** — e as regras
-> desta seção continuam valendo **para lá**. Retenção e estorno seguem sendo a regra; no MVP
-> quem aplica é o fornecedor, fora da plataforma.
- 
+### MVP — temporário
+
+- O tutor paga por **Pix, antecipado, direto para a chave do pet shop**. **Sem gateway; a
+  plataforma não toca no dinheiro.**
+- **Checkout:** Pix é a única opção ativa; **cartão, Apple Pay e Google Pay aparecem
+  desabilitados, com "Em breve"**. Sem QR code nem copia e cola gerados.
+- **Quem confirma é o fornecedor**, na agenda do dia: *"Recebi o Pix"* (pede confirmação com o
+  valor, sem desfazer) ou *"Cancelar por falta de pagamento"* (desde a criação, sem prazo; pede
+  conferir o extrato e oferece *"Ligar"*). **Só o dono vê valor e botões**; o `OPERADOR` vê
+  *"Pagamento pendente"* e *"Ligar"* *(18/11)*.
+- **Sem expiração automática de 20 min.**
+- **Sem comissão** — decidir antes do oficial (G64).
+- **Retenção e estorno continuam sendo a regra** (`cancelamentos.md`) e aparecem nas telas, mas
+  **quem aplica é o fornecedor**, fora da plataforma (*"O {pet shop} devolve R$ X pelo Pix"*). O
+  sistema grava status, origem e antecedência. Vale também para G63 e P6.
+- **Cancelamento por falta de pagamento** *(18/11)*: o tutor vê *"Reserva cancelada: o pet shop
+  não recebeu o Pix. Se você já pagou, fale com o {pet shop}"*, com o contato; **não conta na
+  confiabilidade de nenhum dos lados**, sem retenção, e o horário volta a ficar livre. Status e
+  origem técnicos: plan mode da T-017. `architecture.md` §3.7.3.
+- ⚠️ **Risco, sem decisão:** a confirmação é manual — se o dono esquecer, o tutor que pagou fica
+  pendente. Observar no teste com o Studio (G68).
+
+### Modelo final (step 2) — gateway com subconta do fornecedor
+
+- O tutor paga **pelo app** — Pix, cartão, Apple Pay, Google Pay, cartão salvo tokenizado; **o
+  gateway recebe**.
+- **Pagamento antecipado é obrigatório:** nenhuma reserva é confirmada, e nenhum atendimento
+  acontece, sem o pagamento aprovado pelo gateway. A reserva nasce em `AGUARDANDO_PAGAMENTO`, só
+  vira `AGENDADO` com a **confirmação automática** (webhook; Pix com QR code e copia e cola) e
+  **expira em 20 min** sem pagamento — não existe "pagar depois" nem "pagar na loja".
+- O valor fica **retido na subconta do pet shop dentro do gateway** e a plataforma comanda a
+  liberação via API (repasse abaixo). Para tutor e pet shop funciona como *"o dinheiro vem para
+  a plataforma e ela repassa"*; **juridicamente, nunca passa pela conta da empresa** — é o split
+  de marketplaces como iFood e Uber.
+- **Comissão separada automaticamente pelo split.** Referência **10%**, configurável, sobre o
+  total da reserva **incluindo taxi dog**, nunca sobre valor retido.
+- **Escolha do gateway:** as 12 perguntas eliminatórias de `architecture.md` §9.3 continuam
+  valendo; subconta com retenção e liberação sob comando é eliminatório. Candidatos: Asaas,
+  Pagar.me, Iugu, Zoop, Stripe Connect.
+
 > ⚠️ **10% de comissão não são 10% de receita.** O líquido pós-imposto de uma reserva de
 > R$ 290 no cartão é **~5,2%**; no Pix, **~7,7%**. `docs/custos.md`, Apêndice A.
 >
-> **Alavanca nº 1 do MVP: empurrar o Pix.** ~R$ 7 por agendamento de R$ 290, sem custo de
+> **Alavanca nº 1 do step 2: empurrar o Pix.** ~R$ 7 por agendamento de R$ 290, sem custo de
 > desenvolvimento — é ordem de tela.
  
-### ✅ Quem paga a taxa do gateway — *fechado em 07/09/2026*
+#### ✅ Quem paga a taxa do gateway — *fechado em 07/09/2026*
  
 > **A taxa sai de quem fica com dinheiro da reserva. Se ninguém retém, a plataforma
 > absorve.**
@@ -215,7 +250,7 @@ zero. `cancelamentos.md` §3.0 · tabela completa de split em `architecture.md` 
 > **Efeito colateral bom:** com Pix a R$ 1,99 contra R$ 9,16 no cartão, **o fornecedor
 > passa a querer o Pix tanto quanto a plataforma.**
  
-### ⚠️ Dinheiro é livro-caixa, não campo de saldo
+#### ⚠️ Dinheiro é livro-caixa, não campo de saldo
  
 Todo movimento vira uma linha em **`MovimentoFinanceiro`** — *append-only*: **nunca
 `UPDATE`, nunca `DELETE`**. Estorno é lançamento novo, não correção do antigo.
@@ -374,12 +409,12 @@ depois, a viagem de três meses atrás continua verdadeira.
 4. Escolhe o **horário**.
 5. Preço = soma proporcional dos itens.
 6. Pode agendar de hoje até um mês à frente.
-7. **Pagamento sempre antecipado** — Pix ou cartão, **cobrado no ato**. **O slot fica
-   travado por 20 minutos** esperando o pagamento; passou disso, é liberado.
-   *(Revisto em 15/11/2026 — ver `architecture.md` §6: no MVP é Pix direto ao fornecedor,
-   que confirma com "Recebi o Pix"; cartão aparece "Em breve"; webhook, expiração automática
-   e reconciliação são step 2.)*
-> ⚠️ **Slot liberado por tempo é o caso clássico de falha silenciosa.** Se o webhook do
+7. **Pagamento sempre antecipado** (ver *"Modelo de receita"*).
+   - **MVP:** Pix direto ao pet shop, que confirma com *"Recebi o Pix"* ou cancela por falta de
+     pagamento; cartão aparece *"Em breve"*; **sem expiração automática**.
+   - **Step 2:** Pix ou cartão pelo gateway, **cobrado no ato**. **O slot fica travado por 20
+     minutos** esperando o pagamento; passou disso, é liberado.
+> ⚠️ **(Step 2) Slot liberado por tempo é o caso clássico de falha silenciosa.** Se o webhook do
 > gateway não chegar, o cliente pagou e o horário expirou. Por isso existe **reconciliação
 > ativa**: todo pagamento `PENDENTE` há mais de 20 min é consultado no gateway.
 > `architecture.md` §14.5.
@@ -416,18 +451,18 @@ acabou de ser ocupado"* e a grade recarregada — nunca um erro técnico.
 `[14h só o Thor]` `[15h os dois]` `[ver outros horários]` — nunca agenda metade em
 silêncio.
  
-### Cartão salvo — opt-in, e é token, nunca o número
+### Cartão salvo (step 2) — opt-in, e é token, nunca o número
+
+> ✅ **Step 2 desde 15/11/2026**, com o gateway: o MVP não tem cartão. `architecture.md` §6.
  
 **O cliente pode salvar o cartão para a próxima compra**, com pergunta explícita no
 checkout. O que fica guardado é o **token do gateway**, que não vale nada fora da nossa
 conta — **o número do cartão e o CVV nunca entram no banco** (é PCI: ter no banco é
 incidente, não bug).
  
-Entra no MVP porque banho e tosa é naturalmente recorrente, e porque é o **precursor do
-agendamento recorrente** (step 2). `architecture.md` §14.7 e §16.3.
-
-> ✅ **Revisto em 15/11/2026 — step 2**, com o gateway: o MVP não tem cartão. Ver
-> `architecture.md` §6.
+Vale a pena porque banho e tosa é naturalmente recorrente, e porque é o **precursor do
+agendamento recorrente** e das **cobranças depois do serviço** (ambos step 2).
+`architecture.md` §14.7, §8.4 e §16.3.
  
 ### Disponibilidade e antecedência
  
@@ -442,7 +477,7 @@ qualquer momento. Ele abre e fecha agenda livremente, **desde que não haja nada
 | Mínima, com taxi dog | **30 min + deslocamento médio do fornecedor** |
 | Máxima | **1 mês** — sem limite com agendamento recorrente (step 2) |
  
-> ⚠️ **A antecedência máxima está amarrada ao gateway.** 1 mês + até 10 dias de repasse =
+> ⚠️ **(Step 2) A antecedência máxima está amarrada ao gateway.** 1 mês + até 10 dias de repasse =
 > até ~40 dias de retenção. Se o gateway liberar antes, a custódia deixa de existir (G17).
  
 ## Múltiplos pets
@@ -660,10 +695,9 @@ timestamp e ator, **notificação ao cliente**, e **caminho de contestação**.
  
 **Ele não quer cancelar um horário — quer fechar o dia.** O painel precisa de **fechar
 agenda** em lote. Notificação imediata, oferta de remarcação (**que não consome o limite do
-cliente**), **estorno integral automático**, **taxa do gateway absorvida pela plataforma**.
-**Sem multa em dinheiro** para ele. *(Revisto em 15/11/2026 — ver `architecture.md` §6: no
-MVP o estorno integral é **devolvido pelo pet shop, pelo Pix**, fora da plataforma; o
-automático e a taxa do gateway são step 2.)*
+cliente**) e **estorno integral** — no **MVP, devolvido pelo pet shop, pelo Pix**, fora da
+plataforma; no **step 2, automático**, com a **taxa do gateway absorvida pela plataforma**.
+**Sem multa em dinheiro** para ele. *(Revisto em 15/11/2026 — `architecture.md` §6.)*
  
 ✅ **Motivo obrigatório, de lista fechada** (C7):
  
@@ -1017,7 +1051,8 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
 - **Relatório básico** — vendas e agendamentos, do estabelecimento e por profissional.
   *(14/11)* Vendas **antes da comissão e da taxa**; por profissional (Pet Shop) ou **por van**
   (Pet Móvel); clientes novos; mais vendidos. `architecture.md` §17.11.17.
-- **Extrato financeiro** — comissão e taxa de pagamento **em linhas separadas**.
+- **Extrato financeiro** — comissão e taxa de pagamento **em linhas separadas**. *(Step 2: no
+  MVP não há comissão nem taxa — o Pix vai direto ao pet shop.)*
 - **Área de custos e resultado** — ver abaixo.
 - **Declarar não comparecimento** — botão só disponível **após o prazo do cliente**.
 - **Alerta de atraso próprio** — a 1h, antes de a plataforma consultar o cliente (C8).
@@ -1121,7 +1156,14 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 ## Fora do escopo do MVP (step 2)
  
 - Venda de produtos · Publicidade · Níveis de gestão pagos.
-- **Qualquer cobrança avulsa** — dinheiro novo pedido ao cliente depois da compra.
+- **O modelo final de pagamento** *(15/11; destino reafirmado em 18/11)* — **gateway** com
+  **subconta do fornecedor** e split da comissão; **cartão e carteiras** (Apple Pay, Google
+  Pay); **cartão salvo**; **confirmação automática do Pix** por webhook; **expiração de 20 min**;
+  estorno automático; repasse semanal; **`MovimentoFinanceiro`** e **reconciliação**. Ver
+  *"Modelo de receita"*.
+- **Qualquer cobrança avulsa** — dinheiro novo pedido ao cliente depois da compra. *Direção de
+  18/11 (ajuste aprovado pelo tutor antes do serviço, cartão salvo, "saldo pendente" que
+  bloqueia agendamento novo): `architecture.md` §8.4.*
 - **Multa de remarcação tardia**, **taxa por atraso do cliente** e **ajuste de valor
   durante o atendimento** — os três dependem do mesmo mecanismo, e entram juntos.
 - **Telas de gestão multi-unidade** — seletor de unidade, consolidado entre unidades,
@@ -1153,7 +1195,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 - **Pré-autorização de cartão.**
 - **Acréscimo em dinheiro por condição do pet.**
 - **Agendamento recorrente** — o bloqueio é a cobrança automática, não a agenda. *(O cartão
-  tokenizado do MVP é o precursor.)*
+  tokenizado, também step 2, é o precursor.)*
 - **Reconfirmação de peso de filhote** — e é **tela, não mensagem**.
 - **Catálogo de estilos de tosa com foto** — *ursinho, boo, leão*. No MVP o estilo vai na
   observação do atendimento (`catalogo-servicos.md` §8.1).

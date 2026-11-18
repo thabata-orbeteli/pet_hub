@@ -5,7 +5,8 @@
 > **microcopy de tela** (os textos de WhatsApp continuam em `docs/notificacoes.md` — tela e
 > mensagem precisam dizer a mesma coisa).
 >
-> **Última atualização:** 16/11/2026 — T-002: `BRAND` com `genero` e `logo`, concordância por
+> **Última atualização:** 18/11/2026 — pagamento no MVP, Pix direto ao pet shop (§6.1, §6.2,
+> §7.2) · agenda do dia "Sem conexão" sem esmaecer (§7.2). Antes: 16/11/2026 — T-002: `BRAND` com `genero` e `logo`, concordância por
 > `{{ BRAND.de }}` (§2), tokens de 22 e 28 px (§3.1), nota do Google Fonts (§3.2). Antes:
 > 15/11/2026 — escala de status escurecida para AAA (§3.1) · textos
 > completos de busca, carrinho, horário e agenda do dia (§6.6–§6.8, §7.2) recuperados da cópia
@@ -245,21 +246,24 @@ Valores entre chaves vêm dos parâmetros do sistema, nunca fixos no texto.
 
 | Estado | Texto |
 |---|---|
-| Antes de escolher o horário | "Escolher horário" |
+| Antes de escolher o horário | "Escolher horário" · embaixo: *"Pagamento por Pix, direto ao pet shop."* *(18/11)* |
 | Tudo escolhido | **"Confirmar agendamento"** |
 | Carregando | "Reservando…" |
 
-⚠️ **O total aparece logo acima do botão, e embaixo dele a linha:** *"Pagamento por Pix ou
-cartão na próxima etapa."* O botão é leve, mas o tutor precisa saber que o próximo passo é
-pagar — senão desconfia.
+⚠️ **O total aparece logo acima do botão, e embaixo dele a linha:** *"Depois de confirmar, você
+vê a chave Pix do pet shop."* *(18/11/2026 — substitui "Pagamento por Pix ou cartão na próxima
+etapa": no MVP o Pix vai direto ao pet shop, `architecture.md` §6.)* O botão é leve, mas o tutor
+precisa saber que o próximo passo é pagar — senão desconfia.
 
 ### 6.2 Pagamento e confirmação
 
 | Momento | Texto |
 |---|---|
-| Pix pendente | "Pague o Pix em até {minutos} min para garantir o horário. Depois disso, ele volta a ficar livre." |
+| Pix pendente *(18/11)* | "Faça o Pix agora para garantir o horário. O pet shop confirma o recebimento, e a reserva passa para Confirmado. Se o Pix não chegar, o pet shop pode cancelar a reserva." — substitui o texto com {minutos}: no MVP não há expiração automática |
 | Confirmado | Título: **"Tudo certo, o banho do {pet} está confirmado"**. Corpo: "{dia}, entre {hora_inicio} e {hora_fim} · {pet_shop}. Você recebe um lembrete na véspera." |
-| Erro de pagamento | "O pagamento não passou e nada foi cobrado. Confira os dados do cartão ou pague com Pix. Seu horário fica reservado por mais {minutos} min." |
+| Confirmado, dois pets *(18/11)* | Título: **"Tudo certo, os banhos do Thor e da Lulu estão confirmados"**. Linha de apoio embaixo: **"Pode relaxar. Seus pets estão em boas mãos."** — o plural da frase de apoio (§5.1). O artigo de cada pet vem do sexo (§5.2.1) |
+| Cancelada por falta de pagamento *(18/11)* | **"Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {pet shop}."** — com o contato do pet shop (`architecture.md` §3.7.3) |
+| Erro de pagamento — **step 2** *(18/11: cartão e prazo só existem com o gateway)* | "O pagamento não passou e nada foi cobrado. Confira os dados do cartão ou pague com Pix. Seu horário fica reservado por mais {minutos} min." |
 | Horário ocupado (§10.6) | "Esse horário acabou de ser ocupado. Escolha outro." |
 
 ### 6.3 Cancelamento
@@ -476,6 +480,9 @@ cada 60 s.
 | Confirmação | **Não confirmado** | o lembrete foi enviado e o prazo para responder ainda não acabou |
 | Confirmação | **Sem resposta** | o prazo acabou e o cliente não respondeu |
 | Pagamento | **Pagamento pendente** | reserva ainda sem pagamento |
+| Pagamento — só o dono *(18/11)* | **"Recebi o Pix"** → confirmação **"Recebeu este Pix?"**, com o valor | sem desfazer; o `OPERADOR` vê só **Pagamento pendente** e **Ligar** (`architecture.md` §3.7.3) |
+| Pagamento — só o dono *(18/11)* | **"Cancelar por falta de pagamento"** | desde a criação, sem prazo; pede para conferir o extrato e oferece **Ligar** |
+| Contato *(18/11)* | **"Ligar para {tutor}"** — ex.: *"Ligar para Tata"* | o nome do tutor vai **sem artigo**: o cadastro do tutor não tem sexo (§5.2.1) |
 | Bloco | **Livre** | horário sem agendamento |
 | Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
 | Selo | **1ª vez** | só cliente novo **neste pet shop** — quem já foi atendido por ele não recebe selo |
@@ -498,7 +505,7 @@ cada 60 s.
 | Cabeçalho | "{pet shop}" · **"Hoje"** · "{dia}, {data}" · setas de dia · "{n} agendamentos · {n} confirmados · {n} sem resposta" · "Atualizado às {hora}" |
 | Faixa de cidade (Pet Móvel) | "{cidade} · {hora} às {hora}" |
 | Dia sem agendamento | Título: "Nenhum agendamento hoje". Corpo: "Você tem {n} vagas abertas hoje em {cidades}." · sem vaga: "Você não abriu vagas para hoje." Botão: "Ver amanhã" |
-| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" |
+| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" · *18/11:* **"Atualizado às {hora}" em destaque dentro da faixa**, e o do cabeçalho sai enquanto a faixa está na tela. **A agenda não fica esmaecida** — esmaecer derrubava o contraste abaixo do AAA; só a faixa vermelha avisa (`docs/mocks/telas.md`, pergunta 8; mock `agenda-do-dia.html` E2) |
 
 > ⚠️ **"Não confirmado", nunca "Aguardando"** — "Aguardando" é status do **atendimento** (o pet
 > ainda não chegou); a confirmação é do cliente. Rótulos fechados em 14/11 (tabela acima e

@@ -6,7 +6,7 @@
 > **O desenho do motor** (varredura, idempotência, status de entrega) está em
 > `architecture.md` **§15**. Aqui ficam as regras e os textos.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço · **14/11/2026** — N9, o motivo do atraso (§6.4)
+> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço · **14/11/2026** — N9, o motivo do atraso (§6.4) · **18/11/2026** — pagamento no MVP: quem devolve, "Pix confirmado" e "Reserva cancelada por falta de pagamento" (§10)
 > **Origem:** conhecimento de campo (Thábata) + desenho de régua
  
 > ⚠️ **Todos os parâmetros deste documento são configuráveis.**
@@ -485,8 +485,28 @@ cedo é também a mais barata.**
 > "de Mel", nunca "do {{1}}". O texto fixo do template aprovado pela Meta não muda de pet para
 > pet, e o artigo depende do sexo — que é opcional (`marca-identidade.md` §5.2.1,
 > `architecture.md` §3.3, G54).
+>
+> ⚠️ **Antes de submeter — dinheiro no MVP** *(18/11/2026; `architecture.md` §6, G2)*. No MVP o
+> tutor paga por Pix direto ao pet shop, e **retenção e devolução são aplicadas pelo pet shop**,
+> fora da plataforma. Todo texto que fala em dinheiro precisa dizer **quem devolve**:
+>
+> | Template | Trecho a revisar |
+> |---|---|
+> | M1 — comprovante | ✅ *Decidido em 18/11:* **no MVP o M1 vira "Reserva criada"** — sai na criação e **pede o Pix**; *"Agendamento confirmado!"* e *"Total pago"* não valem no MVP. Quem diz "confirmado" passa a ser o *"Pix confirmado"*. Falta o texto final |
+> | Atraso acima de 1h30 | *"Cancelar sem custo"* — estorno integral, devolvido pelo pet shop |
+> | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
+> | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
+> | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
+> | Não comparecimento declarado | *"Os outros R$ 145,00 voltam para você"* |
+>
+> O modelo é o da tela: *"O {pet shop} devolve R$ X pelo Pix"*. No step 2, com o gateway, a
+> devolução volta a ser automática e o texto volta a ser o de hoje.
  
 ### M1 — comprovante · `utility` · janela: não se aplica
+
+> ⚠️ ***18/11/2026 — no MVP o M1 vira "Reserva criada"***: sai na criação e **pede o Pix**. O
+> texto abaixo (*"Agendamento confirmado!"*, *"Total pago"*) é o do **step 2**, com o gateway; no
+> MVP quem diz "confirmado" é o *"Pix confirmado"* (abaixo). Texto final do MVP na revisão do **G2**.
  
 > ✅ Agendamento confirmado!
 > **Thor** — banho e tosa na tesoura
@@ -636,6 +656,30 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
  
 > É a transparência que serve de dissuasão (`catalogo-servicos.md` §4.5), e por isso a
 > mensagem é informativa, nunca acusatória.
+
+### 🆕 Pix confirmado · `utility` · respeita janela — *18/11/2026*
+
+Sai quando o pet shop toca **"Recebi o Pix"** na agenda do dia (`AGUARDANDO_PAGAMENTO` →
+`AGENDADO`, `architecture.md` §3.7.3). É **informação nova**: a reserva está garantida. Não é
+operacional de atendimento em curso, então respeita a janela de silêncio (§3). Por **reserva**
+(§1.1), não por pet. O texto final fica para a submissão (**G2**), alinhado com a tela de
+confirmação (`marca-identidade.md` §6.2) e com o M1 (ver *"Antes de submeter"*, no topo do §10).
+
+### 🆕 Reserva cancelada por falta de pagamento · `utility` · **não** respeita janela — *18/11/2026*
+
+Sai quando o pet shop toca **"Cancelar por falta de pagamento"** (`architecture.md` §3.7.3). Fura
+a janela pelo mesmo motivo do *"Fornecedor cancelou"*: o tutor pode estar a caminho. O que a
+mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
+
+- *"Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {pet shop}"*
+  (`marca-identidade.md` §6.2);
+- o **contato do pet shop**.
+
+> ⚠️ **Nada de retenção, nem de "erro seu"**: não conta na confiabilidade de nenhum dos lados, e
+> o horário volta a ficar livre. Se o tutor tinha pago, quem devolve é o pet shop (G65).
+
+> **As duas saem pelo motor de notificações (T-022)**, só em log no MVP, como as outras; os
+> templates entram na fila da Meta junto com os demais (**G2**).
  
 ---
  
@@ -658,7 +702,8 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
 | ~~N13~~ | Mensagem quando o dono muda horário ou roteiro que atinge cliente | ✅ **Pedido de remarcação** — pontual ou de vez, 2 sugestões em botões, sem resposta o horário fica (§10) *(14/11)* |
 
 **Uma pendência aberta neste documento: N11.** Os templates novos do N12 e do N13 vão com o
-**G2**.
+**G2**, e também os dois de pagamento do MVP — *"Pix confirmado"* e *"Reserva cancelada por
+falta de pagamento"* (§10) *(18/11)*.
  
 ---
  
