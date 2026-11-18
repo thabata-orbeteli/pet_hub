@@ -32,7 +32,9 @@ branch `origin/tarefa/T-0xx-*` diz a toda sessão que a tarefa já tem dona — 
 `em andamento` na `main`, porque o `feito` da branch só chega lá com o merge. O
 `/proxima-tarefa` e o hook de abertura pulam as tarefas `a fazer` com branch remota e dizem
 quais pularam; se a escolhida depender de uma pulada, a sessão para e avisa. Tarefa
-abandonada volta para a fila apagando a branch dela no origin.
+abandonada volta para a fila apagando a branch dela no origin. **O merge do PR apaga a branch**
+*(18/11/2026 — "Automatically delete head branches" ligado no GitHub)*: o `feito` chega à `main`
+no mesmo merge que tira a branch do origin, sem janela em que a tarefa pareça livre.
 
 **Troca de branch é sempre com `git switch`** *(17/11/2026, T-054)*: `git checkout` pede
 confirmação, porque `git checkout <ref> <arquivo>` sobrescreve o arquivo
@@ -403,8 +405,9 @@ escolhida depender de uma pulada. O hook faz `git fetch --prune` (prazo de 10 s,
 fetch que falha ou passa do prazo vira aviso e a checagem usa as refs que já tem. A branch em
 que a sessão está não conta (retomar ou `/clear` na própria tarefa), e repositório sem `origin`
 fica quieto. Só entram na lista tarefas
-`a fazer`/`em andamento`: o GitHub não apaga a branch depois do merge, e a de uma tarefa
-`feito` fica no origin. Testes em `tests/test_lembrete_etapa.py`, com origin bare e dois
+`a fazer`/`em andamento`: branch de tarefa terminada pode sobrar no origin — PR fechado sem
+merge (a `T-054-allowlist-ask`) ou branch de antes de o merge passar a apagá-la *(18/11)*.
+Testes em `tests/test_lembrete_etapa.py`, com origin bare e dois
 clones — sem rede, sem `gh`.
 
 **— Fixo —**

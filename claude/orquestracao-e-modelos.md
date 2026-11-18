@@ -606,8 +606,14 @@ PRs (#16 e #18) — o #16 ficou ~7 h aberto, a `main` dizia `a fazer`, e outra s
 tarefa. Por isso `origin/tarefa/T-0xx-*` = tarefa com dona: o `/proxima-tarefa` e o hook do
 §4.2 pulam essas tarefas e dizem quais pularam, e a sessão para se a escolhida depender de uma
 pulada. Só `git fetch` e as branches remotas, sem `gh`. Só contam tarefas `a fazer` /
-`em andamento` na fila, porque o GitHub não apaga a branch depois do merge. Tarefa abandonada
-volta para a fila apagando a branch dela no origin.
+`em andamento` na fila, porque branch de tarefa terminada pode sobrar no origin — PR fechado
+sem merge (a `T-054-allowlist-ask`) ou branch de antes de 18/11. Tarefa abandonada volta para a
+fila apagando a branch dela no origin.
+
+**O merge do PR apaga a branch** *(18/11/2026)*: "Automatically delete head branches" ligado no
+GitHub. O `feito` chega à `main` no mesmo merge que tira a branch do origin — sem janela em que
+a tarefa pareça livre sem estar. As branches mergeadas antes disso foram apagadas à mão no mesmo
+dia.
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
 as tarefas vêm da seção *"Lacunas para a fila"* do `docs/status.md`, depois que a Thábata

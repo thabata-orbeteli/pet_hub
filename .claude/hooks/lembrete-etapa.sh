@@ -29,7 +29,8 @@ TAREFA = re.compile(r"^### (T-\d+) · (.+?)\s*$")
 CAMPO = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|(.*)\|\s*$")
 CRASE = re.compile(r"`([^`]+)`")
 BRANCH_TAREFA = re.compile(r"^origin/tarefa/(T-\d+)(?:-|$)")
-# Só o que ainda não terminou: o GitHub não apaga a branch depois do merge.
+# Só o que ainda não terminou: branch de tarefa terminada pode sobrar no origin
+# (PR fechado sem merge, ou mergeado antes de o GitHub apagar no merge).
 ABERTAS = ("a fazer", "em andamento")
 # Segundos — sem rede, a abertura da sessão não pode travar. A variável existe para os
 # testes (o do prazo e o da fila real, que roda dentro do pre-commit).
