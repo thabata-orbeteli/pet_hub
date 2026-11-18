@@ -641,13 +641,31 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > GitHub está numa regra **`ask`** em `.claude/settings.json` — **pergunta sempre, em
 > qualquer modo**. Quando as condições abaixo valem, o agente **pede** o merge e a Thábata
 > **aprova com um toque**; ele nunca faz sozinho.
+>
+> ✅ **18/11/2026 — o agente faz os merges.** Decisão da Thábata: **`auto` por padrão;
+> `manual` quando a tarefa tem revisor de agenda, financeiro ou notificações, porque ali o CI
+> verde não prova o comportamento.** Conta o campo **Revisores** da tarefa na fila
+> (`revisor-de-agenda`, `revisor-financeiro`, `revisor-de-notificacoes`); as tarefas `a fazer`
+> foram marcadas junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar
+> humano antes do deploy (G50). As condições abaixo também continuam: faltando uma, o agente
+> para no PR e passa o link com o motivo. Fora a regra dos revisores, `manual` é exceção
+> marcada pela Thábata tarefa a tarefa. **Tarefas *"fechar …"* (T-047 a T-051) são sempre
+> `manual`: o PR do fechamento leva os achados da revisão, e eles precisam ser lidos antes de a
+> etapa ser dada como fechada** — independentemente dos Revisores da tarefa. Depois do
+> merge o agente atualiza a `main` local (`git switch main` + `git pull --ff-only`) e apaga a
+> branch local da tarefa com `git branch -d`.
 
-O agente só **pede** o merge de um PR na `main` quando **todas** as condições valem:
+O agente só faz o merge de um PR na `main` quando **todas** as condições valem:
 
 - **CI verde**;
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
-- a tarefa marcada **`merge: auto`** na fila — o campo agora significa *"pode pedir"*.
+- a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026, menos nas tarefas
+  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` nos Revisores e
+  nas tarefas *"fechar …"* (T-047 a T-051), que são sempre `manual`.
+
+**Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
+passariam por fora do `ask`.
 
 **Merge commit** — nunca squash, nunca force.
 
@@ -656,7 +674,8 @@ O agente só **pede** o merge de um PR na `main` quando **todas** as condições
 > repositório é privado no plano gratuito, que não oferece. Portanto **a regra do agente não
 > é trava da plataforma; quem segura é o CI — e agora também o `ask`**, que devolve a decisão
 > à Thábata a cada merge. Um CI com teste fraco ainda vira deploy, mas não mais *sem ninguém
-> olhando*. O merge é `manual` por padrão e `auto` (= "pode pedir") por escolha, tarefa a tarefa.
+> olhando*. ~~O merge é `manual` por padrão e `auto` (= "pode pedir") por escolha, tarefa a
+> tarefa.~~ *(18/11/2026: o padrão é `auto`; `manual` é a exceção — nota no topo da seção.)*
 >
 > **Este próprio PR (`chore/regime-max`) não tem merge automático** — ele mexe na rede de
 > segurança. **G50** (`architecture.md` §7) segue de pé: rever o merge — agora, o `ask` e o
