@@ -26,7 +26,7 @@ from agendamentos.services.disponibilidade import criar_bloqueio, criar_regra_di
 from agendamentos.services.horarios_fixo import horarios_reservaveis_fixo
 from agendamentos.services.reserva import HorarioIndisponivel, ItemFixo, ReservaInvalida, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from fornecedores.models import PoliticaCondicao
+from fornecedores.models import PoliticaCondicao, Profissional
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.services import ErroDeReserva
 from nucleo.tempo import fuso_parede, hoje_parede
@@ -117,9 +117,21 @@ class _Desfaz(Exception):
 def _aceita(fixo, banho, pets, inicio):
     """`criar_reserva` aceita `pets` em paralelo em `inicio` — e nada fica no
     banco. Recusa estoura como está e derruba o teste."""
+    return _aceita_itens(fixo, [_item(pet, inicio, banho) for pet in pets])
+
+
+def _aceita_itens(fixo, itens):
+    """`criar_reserva` aceita `itens` como vieram — cada pet no início dele —
+    e nada fica no banco. Devolve o que ela gravou, `(pet, profissional,
+    inicio, fim)` por agendamento em ordem de início, lido antes do rollback."""
     with pytest.raises(_Desfaz), transaction.atomic():
-        criar_reserva(fixo.cliente, fixo.fornecedor, [_item(pet, inicio, banho) for pet in pets])
+        reserva = criar_reserva(fixo.cliente, fixo.fornecedor, itens)
+        gravados = [
+            (agendamento.pet, agendamento.profissional, agendamento.inicio, agendamento.fim)
+            for agendamento in reserva.agendamentos.select_related("pet", "profissional").order_by("inicio", "pet_id")
+        ]
         raise _Desfaz
+    return gravados
 
 
 # ─── (a) antecedência — a janela que `horarios_livres_fixo` não aplica ───
@@ -308,13 +320,265 @@ def test_para_todos_segue_a_ordem_de_criar_reserva_e_nao_um_arranjo_melhor(fixo)
 
 
 @pytest.mark.django_db
-def test_a_ordem_dos_pedidos_nao_muda_a_resposta(fixo):
-    """`criar_reserva` ordena por pet; o serviço também — quem chama não
-    precisa saber disso."""
+def test_a_ordem_dos_pedidos_nao_muda_o_paralelo(fixo):
+    """No paralelo `criar_reserva` ordena por pet; o serviço também — quem
+    chama não precisa saber disso. A sequência, essa sim, segue a ordem do
+    carrinho (G67): `test_a_sequencia_segue_a_ordem_do_carrinho`."""
     banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
     _regra(fixo.fornecedor, DiaSemana.SEGUNDA, 9, 17, profissional=fixo.a2)
 
-    assert _reservaveis(fixo, banho, [fixo.mel, fixo.thor]) == _reservaveis(fixo, banho, [fixo.thor, fixo.mel])
+    def paralelo(pets):
+        return [(h.inicio, h.cabem, h.para_todos) for h in _reservaveis(fixo, banho, pets)]
+
+    assert paralelo([fixo.mel, fixo.thor]) == paralelo([fixo.thor, fixo.mel])
+
+
+# ─── G67 · T-058 — em sequência: um pet logo depois do outro ───
+
+
+@pytest.fixture
+def um_banhista(fixo):
+    """O caso comum do fixo informal: só a Amanda atende. O Rafael sai de
+    cena desativado — `horarios_livres_fixo` só lê quem está ativo."""
+    Profissional.objects.filter(pk=fixo.a2.pk).update(ativo=False)
+    return fixo
+
+
+def _passos(horario):
+    """A sequência oferecida, como `(pet, inicio)` — `()` se não há."""
+    return tuple((passo.pet, passo.inicio) for passo in horario.em_sequencia)
+
+
+def _itens_da(horario, banho):
+    """O que a T-007 mandará ao checkout quando o tutor escolher "Em sequência"."""
+    return [_item(passo.pet, passo.inicio, banho) for passo in horario.em_sequencia]
+
+
+def _em_fila(banho, inicio, pets_e_duracoes):
+    """A sequência montada à mão, para o checkout ser perguntado também onde o
+    serviço NÃO a oferece: cada pet começa quando o anterior termina."""
+    itens = []
+    for pet, minutos in pets_e_duracoes:
+        itens.append(_item(pet, inicio, banho))
+        inicio += datetime.timedelta(minutes=minutos)
+    return itens
+
+
+@pytest.mark.django_db
+def test_um_banhista_oferece_os_dois_em_sequencia_e_o_checkout_aceita(um_banhista):
+    """O critério da T-058: um profissional só, Thor 60 e Mel 90. Às 14h não
+    cabem os dois juntos, mas cabem em sequência — Thor às 14h, Mel às 15h —,
+    e `criar_reserva` aceita o mesmo arranjo, com a Amanda nos dois, encostados."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
+
+    horario = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(14))
+
+    assert horario.cabem == (fixo.thor, fixo.mel)
+    assert horario.para_todos is False
+    assert _passos(horario) == ((fixo.thor, local_(14)), (fixo.mel, local_(15)))
+    assert _aceita_itens(fixo, _itens_da(horario, banho)) == [
+        (fixo.thor, fixo.a, local_(14), local_(15)),
+        (fixo.mel, fixo.a, local_(15), local_(16, 30)),
+    ]
+
+
+@pytest.mark.django_db
+def test_com_dois_profissionais_o_paralelo_continua_e_a_sequencia_tambem_aparece(fixo):
+    """Controle: o paralelo não muda — às 10h cabem os dois juntos e o
+    checkout aceita. A sequência vem junto: a tela mostra as duas (§17.11.3)."""
+    banho = _cadastrar_banho(fixo.fornecedor)
+
+    horario = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(10))
+
+    assert horario.para_todos is True
+    _aceita(fixo, banho, [fixo.thor, fixo.mel], local_(10))
+    assert _passos(horario) == ((fixo.thor, local_(10)), (fixo.mel, local_(11)))
+    _aceita_itens(fixo, _itens_da(horario, banho))
+
+
+@pytest.mark.django_db
+def test_com_dois_profissionais_ocupados_em_turnos_a_sequencia_troca_de_profissional(fixo):
+    """A sequência pede alguém livre a cada passo, não o mesmo profissional:
+    a Amanda ocupada às 14h e o Rafael às 15h — nenhum faz os dois, juntos
+    não cabem, mas Thor com o Rafael e Mel com a Amanda cabem, e é isso que
+    `criar_reserva` atribui. Exigir o mesmo esconderia o que o checkout aceita."""
+    banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
+    criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.a, status=StatusAgendamento.AGENDADO)
+    criar_agendamento(fixo, local_(15), local_(16, 30), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
+
+    horario = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(14))
+
+    assert horario.para_todos is False
+    assert _passos(horario) == ((fixo.thor, local_(14)), (fixo.mel, local_(15)))
+    assert _aceita_itens(fixo, _itens_da(horario, banho)) == [
+        (fixo.thor, fixo.a2, local_(14), local_(15)),
+        (fixo.mel, fixo.a, local_(15), local_(16, 30)),
+    ]
+
+
+@pytest.mark.django_db
+def test_o_buffer_entra_no_passo_e_a_sequencia_continua_encostada(um_banhista):
+    """Célula de 45 + buffer de 15 = 60 por pet: o próximo começa no `fim`
+    gravado do anterior, buffer incluído. Se o buffer virasse folga DEPOIS do
+    `fim`, a grade ofereceria a Mel às 15h e o checkout a recusaria."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor, grande=45, pequeno=45)
+    fixo.fornecedor.buffer_minutos = 15
+    fixo.fornecedor.save(update_fields=["buffer_minutos"])
+
+    horario = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(14))
+
+    assert _passos(horario) == ((fixo.thor, local_(14)), (fixo.mel, local_(15)))
+    assert _aceita_itens(fixo, _itens_da(horario, banho)) == [
+        (fixo.thor, fixo.a, local_(14), local_(15)),
+        (fixo.mel, fixo.a, local_(15), local_(16)),
+    ]
+
+
+@pytest.mark.django_db
+def test_a_antecedencia_vale_para_o_inicio_do_primeiro_pet(um_banhista):
+    """Relógio às 9h: a sequência das 9h não é oferecida, mesmo com a Mel às
+    10h dentro da janela — o checkout recusa pelo primeiro. Às 9h30 entra."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor)
+    _regra(fixo.fornecedor, DiaSemana.QUARTA, 8, 18)
+
+    reservaveis = _reservaveis(fixo, banho, [fixo.thor, fixo.mel], dia=HOJE)
+
+    assert _no(reservaveis, local_(9, dia=HOJE)) is None
+    with pytest.raises(ReservaInvalida, match="30 minutos"):
+        criar_reserva(
+            fixo.cliente, fixo.fornecedor, _em_fila(banho, local_(9, dia=HOJE), [(fixo.thor, 60), (fixo.mel, 60)])
+        )
+    as_9_30 = _no(reservaveis, local_(9, 30, HOJE))
+    assert _passos(as_9_30) == ((fixo.thor, local_(9, 30, HOJE)), (fixo.mel, local_(10, 30, HOJE)))
+    _aceita_itens(fixo, _itens_da(as_9_30, banho))
+
+
+@pytest.mark.django_db
+def test_no_ultimo_dia_a_sequencia_nao_passa_do_ultimo_inicio(um_banhista):
+    """16/10 9h é o último início reservável. Às 8h a Mel cai às 9h e entra;
+    às 9h o Thor cabe sozinho, mas a Mel cairia às 10h — o checkout recusa
+    pelos 30 dias, então a sequência não é oferecida."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor)
+    _regra(fixo.fornecedor, DiaSemana.SEXTA, 8, 18)
+
+    reservaveis = _reservaveis(fixo, banho, [fixo.thor, fixo.mel], dia=ULTIMO_DIA)
+
+    as_8 = _no(reservaveis, local_(8, dia=ULTIMO_DIA))
+    assert _passos(as_8) == ((fixo.thor, local_(8, dia=ULTIMO_DIA)), (fixo.mel, local_(9, dia=ULTIMO_DIA)))
+    _aceita_itens(fixo, _itens_da(as_8, banho))
+    as_9 = _no(reservaveis, local_(9, dia=ULTIMO_DIA))
+    assert as_9.cabem == (fixo.thor, fixo.mel)
+    assert _passos(as_9) == ()
+    with pytest.raises(ReservaInvalida, match="30 dias"):
+        criar_reserva(
+            fixo.cliente,
+            fixo.fornecedor,
+            _em_fila(banho, local_(9, dia=ULTIMO_DIA), [(fixo.thor, 60), (fixo.mel, 60)]),
+        )
+
+
+@pytest.mark.django_db
+def test_sequencia_que_passa_do_fim_do_expediente_nao_aparece(um_banhista):
+    """Loja até 18h, Thor 60 e Mel 90: às 16h30 a Mel iria até 19h — não
+    aparece, e o checkout recusa; às 15h30 ela termina às 18h e entra."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
+
+    reservaveis = _reservaveis(fixo, banho, [fixo.thor, fixo.mel])
+
+    as_16_30 = _no(reservaveis, local_(16, 30))
+    assert as_16_30.cabem == (fixo.thor, fixo.mel)  # cada um sozinho cabe
+    assert _passos(as_16_30) == ()
+    with pytest.raises(HorarioIndisponivel) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, _em_fila(banho, local_(16, 30), [(fixo.thor, 60), (fixo.mel, 90)]))
+    assert excinfo.value.pet == fixo.mel
+    as_15_30 = _no(reservaveis, local_(15, 30))
+    assert _passos(as_15_30) == ((fixo.thor, local_(15, 30)), (fixo.mel, local_(16, 30)))
+    _aceita_itens(fixo, _itens_da(as_15_30, banho))
+
+
+@pytest.mark.django_db
+def test_a_sequencia_segue_a_ordem_do_carrinho(um_banhista):
+    """G67 (b): na ordem do carrinho, sem procurar a melhor — quem vem
+    primeiro nos pedidos começa no horário escolhido."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
+
+    thor_primeiro = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(14))
+    mel_primeiro = _no(_reservaveis(fixo, banho, [fixo.mel, fixo.thor]), local_(14))
+
+    assert _passos(thor_primeiro) == ((fixo.thor, local_(14)), (fixo.mel, local_(15)))
+    assert _passos(mel_primeiro) == ((fixo.mel, local_(14)), (fixo.thor, local_(15, 30)))
+    _aceita_itens(fixo, _itens_da(thor_primeiro, banho))
+    _aceita_itens(fixo, _itens_da(mel_primeiro, banho))
+
+
+@pytest.mark.django_db
+def test_a_sequencia_e_o_checkout_respondem_igual_em_todo_inicio_do_dia(um_banhista):
+    """O §4.18 varrido nas DUAS direções, como no paralelo: em cada início da
+    grade, Thor ali e Mel logo depois são aceitos se e só se o serviço oferece
+    a sequência. Promessa a mais engana; promessa a menos esconde horário.
+
+    Relógio às 9h, loja 8–14, Thor 60, Mel 90, a Amanda ocupada das 12h às
+    12h30: às 9h30 cabe (a Mel termina às 12h, encostada); às 10h a Mel
+    bateria no 12h; às 12h30 ela passaria das 14h; antes das 9h30, a janela."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
+    _regra(fixo.fornecedor, DiaSemana.QUARTA, 8, 14)
+    criar_agendamento(
+        fixo, local_(12, dia=HOJE), local_(12, 30, HOJE), profissional=fixo.a, status=StatusAgendamento.AGENDADO
+    )
+    reservaveis = {horario.inicio: horario for horario in _reservaveis(fixo, banho, [fixo.thor, fixo.mel], dia=HOJE)}
+
+    vistos = set()
+    for meia_hora in range(15, 28):  # 7h30 … 13h30
+        inicio = local_(meia_hora // 2, 30 * (meia_hora % 2), HOJE)
+        horario = reservaveis.get(inicio)
+        oferecida = bool(horario and horario.em_sequencia)
+        itens = _em_fila(banho, inicio, [(fixo.thor, 60), (fixo.mel, 90)])
+        try:
+            _aceita_itens(fixo, itens)
+            aceita = True
+        except ErroDeReserva:
+            aceita = False
+        assert aceita == oferecida, inicio
+        if oferecida:
+            assert _passos(horario) == tuple((item.pet, item.inicio) for item in itens)
+        vistos.add(oferecida)
+    assert vistos == {True, False}
+
+
+@pytest.mark.django_db
+def test_tres_pets_em_sequencia_com_um_banhista(um_banhista):
+    """"Dois ou mais": às 9h, Thor, Mel e Rex um atrás do outro até 12h; às 16h
+    o Rex cairia às 18h, fora da loja — não há sequência."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor)
+    rex = _mel(fixo.cliente)
+    pets = [fixo.thor, fixo.mel, rex]
+
+    reservaveis = _reservaveis(fixo, banho, pets)
+
+    as_9 = _no(reservaveis, local_(9))
+    assert _passos(as_9) == ((fixo.thor, local_(9)), (fixo.mel, local_(10)), (rex, local_(11)))
+    assert [profissional for _, profissional, _, _ in _aceita_itens(fixo, _itens_da(as_9, banho))] == [fixo.a] * 3
+    assert _passos(_no(reservaveis, local_(16))) == ()
+
+
+@pytest.mark.django_db
+def test_um_pet_so_nao_tem_sequencia(um_banhista):
+    """Sequência de um é o próprio `cabem` — a tela não a mostra à parte."""
+    fixo = um_banhista
+    banho = _cadastrar_banho(fixo.fornecedor)
+
+    horario = _no(_reservaveis(fixo, banho, [fixo.thor]), local_(10))
+
+    assert horario.cabem == (fixo.thor,)
+    assert horario.em_sequencia == ()
 
 
 # ─── O que não é horário ───

@@ -483,7 +483,7 @@ escolha nele vai ao `/confirmar/`; 9h30 já não entra. O móvel sem `duracao_va
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** `horarios_reservaveis_fixo` passa a oferecer também o arranjo em sequência — dois
@@ -502,6 +502,17 @@ oferece o checkout aceite.
 - tela: nenhuma própria — a tela é a T-007.
 
 **Para se.** Precisar mudar a atribuição de `criar_reserva` sob lock (é o G66) — registra e para.
+
+**Feito** *(18/11/2026)*. `HorarioReservavel.em_sequencia`: a partir de cada início, os pets na
+ordem dos `pedidos` (a do carrinho), um logo depois do outro, como `PetNaSequencia(pet, inicio)`
+— `()` se não cabe ou com um pet só. `criar_reserva` não mudou: os intervalos são encostados e
+disjuntos, então ela aceita a sequência se e só se cada pet tem alguém livre pela duração dele e
+todos os inícios estão na janela. Com mais de um profissional, cada pet fica com o primeiro livre
+— pode não ser o mesmo (registrado no G67). O paralelo segue por `pk`; o teste
+`test_a_ordem_dos_pedidos_nao_muda_a_resposta` virou `…_nao_muda_o_paralelo` e compara só
+`(inicio, cabem, para_todos)`, porque a sequência segue o carrinho (G67 b). Testes em
+`tests/test_horarios_fixo.py`, inclusive a varredura *"oferece ⇔ o checkout aceita"*, o buffer
+e os dois profissionais em turnos.
 
 ### T-007 · fixo na tela de horário
 
