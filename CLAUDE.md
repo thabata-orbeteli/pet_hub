@@ -206,7 +206,7 @@ Empresa (CNPJ)
   confiabilidade de nenhum dos lados**, sem retenção, e o horário volta a ficar livre. Status e
   origem técnicos: plan mode da T-017. `architecture.md` §3.7.3.
 - ⚠️ **Risco, sem decisão:** a confirmação é manual — se o dono esquecer, o tutor que pagou fica
-  pendente. Observar no teste com o Studio.
+  pendente. Observar no teste com o Studio (G68).
 
 ### Modelo final (step 2) — gateway com subconta do fornecedor
 
