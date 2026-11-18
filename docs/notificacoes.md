@@ -492,7 +492,7 @@ cedo é também a mais barata.**
 >
 > | Template | Trecho a revisar |
 > |---|---|
-> | M1 — comprovante | *"Total pago"* · e *"Agendamento confirmado!"*: no MVP a reserva nasce aguardando o Pix, e quem confirma é o pet shop (ver *"Pix confirmado"*) |
+> | M1 — comprovante | ✅ *Decidido em 18/11:* **no MVP o M1 vira "Reserva criada"** — sai na criação e **pede o Pix**; *"Agendamento confirmado!"* e *"Total pago"* não valem no MVP. Quem diz "confirmado" passa a ser o *"Pix confirmado"*. Falta o texto final |
 > | Atraso acima de 1h30 | *"Cancelar sem custo"* — estorno integral, devolvido pelo pet shop |
 > | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
@@ -503,6 +503,10 @@ cedo é também a mais barata.**
 > devolução volta a ser automática e o texto volta a ser o de hoje.
  
 ### M1 — comprovante · `utility` · janela: não se aplica
+
+> ⚠️ ***18/11/2026 — no MVP o M1 vira "Reserva criada"***: sai na criação e **pede o Pix**. O
+> texto abaixo (*"Agendamento confirmado!"*, *"Total pago"*) é o do **step 2**, com o gateway; no
+> MVP quem diz "confirmado" é o *"Pix confirmado"* (abaixo). Texto final do MVP na revisão do **G2**.
  
 > ✅ Agendamento confirmado!
 > **Thor** — banho e tosa na tesoura

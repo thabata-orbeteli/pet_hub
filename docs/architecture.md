@@ -1513,6 +1513,13 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > ✅ **Revisto em 15/11/2026 — a chave Pix mora aqui.** No MVP o tutor paga por Pix **direto
 > ao fornecedor** (3.6.5), e a chave precisa de lugar no modelo: os **dados de recebimento da
 > `Empresa`**, ao lado de onde a subconta vai morar no step 2. Construção: **T-013**.
+
+> ✅ ***18/11/2026 — o telefone de contato mora no `Fornecedor`*** (a unidade), não na `Empresa`.
+> A `Empresa` é a parte jurídica e financeira (CNPJ, chave Pix); **quem atende é a unidade**, e a
+> loja e a van de uma mesma empresa podem ter números diferentes. O campo é **visível ao tutor** —
+> a primeira tela que o mostra é a *"Reserva criada"*, no botão de contato do estado cancelado
+> por falta de pagamento (3.7.3). Hoje o modelo não tem esse campo. **Coluna nova: não para a
+> fila** (lista de parada, item 1). Construção: **T-013**, com o seed preenchendo todo fornecedor.
  
 **O consolidado é por empresa, não por pessoa.** **Recorte:** o modelo aceita N unidades; a
 tela é step 2.
@@ -1979,7 +1986,7 @@ background.
 | # | Pendência | Gatilho |
 |---|---|---|
 | G1 | **Migrar o banco para plano pago com PITR** | **Antes do oficial** *(15/11/2026 — o MVP não tem dado real; antes: "antes do primeiro pagamento real")* |
-| G2 | **Submeter templates de WhatsApp à Meta** — *15/11:* o motor é construído no MVP com **envio só em log**; **o envio real liga quando a Meta aprovar**. **Antes de submeter:** revisar *"Quero o estorno"*, *"Total pago"* e similares (`notificacoes.md`) para dizer **quem devolve** — o pet shop, no MVP. *18/11:* a lista inteira está em `notificacoes.md` §10 (*"Antes de submeter"*), com os dois templates novos — **"Pix confirmado"** e **"Reserva cancelada por falta de pagamento"** | Assim que a conta existir · **antes do oficial** |
+| G2 | **Submeter templates de WhatsApp à Meta** — *15/11:* o motor é construído no MVP com **envio só em log**; **o envio real liga quando a Meta aprovar**. **Antes de submeter:** revisar *"Quero o estorno"*, *"Total pago"* e similares (`notificacoes.md`) para dizer **quem devolve** — o pet shop, no MVP. *18/11:* a lista inteira está em `notificacoes.md` §10 (*"Antes de submeter"*), com os dois templates novos — **"Pix confirmado"** e **"Reserva cancelada por falta de pagamento"**. *18/11:* **no MVP o M1 vira "Reserva criada"** (sai na criação, pede o Pix); o "confirmado" passa para o *"Pix confirmado"* | Assim que a conta existir · **antes do oficial** |
 | G3 | Revisar necessidade de PITR de 30 dias | Quando o volume justificar |
 | G4 | **Reconferir preços de provedores** | Antes de contratar |
 | G5 | **Validar em campo a tabela de preço de 3–4 pet shops** | Antes do cadastro de catálogo |
@@ -3844,6 +3851,11 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 
 - **Meus agendamentos** (próximos / anteriores, *"Avaliar"*) e **detalhe** (*"Você pode cancelar
   sem custo até {data}"*, **Remarcar antes de Cancelar**).
+  - ✅ ***18/11/2026 — reserva cancelada fica em "Próximos"*** **com o selo "Cancelada" até a
+    data passar**, e só então vai para "Anteriores". **Vale para todo cancelamento, de quem quer
+    que seja** — tutor, fornecedor, falta de pagamento, pedido de remarcação —, para não criar
+    dois comportamentos. Motivo: o tutor que lembra *"tenho banho no sábado"* procura em
+    "Próximos"; se a reserva sumisse, ele acharia que ela se perdeu. Construção: **T-016**.
 - **Cancelar:** a ordem do `cancelamentos.md` §2 (horários do mesmo pet shop → outros pet shops →
   cancelar); retenção **por pet**, com os valores que ficam e que voltam; botão principal
   **"Manter agendamento"**.
