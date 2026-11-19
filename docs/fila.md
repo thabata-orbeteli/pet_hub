@@ -803,15 +803,22 @@ lista de endereços (editar, apagar). O endereço só é pedido quando o atendim
 Móvel ou taxi dog). O modelo já aceita vários endereços por tutor; a reserva continua guardando
 o snapshot. **A coordenada do tutor nunca é guardada** (§16.3).
 
+*19/11/2026:* Minha conta tem *"Adicionar endereço"* (o mesmo formulário do carrinho) e *"Usar
+como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apagar o padrão: se
+sobra um, ele vira o padrão; se sobram dois ou mais, fica sem padrão, e o carrinho pede para
+escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
+
 **Referência.** `architecture.md` §3.6.10, §16.3, §17.11.2, §17.11.8 (19/11) · CLAUDE.md,
 *"Endereço"*.
 
 **Pronto quando.**
 - testes: tutor com 2 endereços escolhe qualquer um; novo endereço por CEP salva com apelido;
   apagar endereço não mexe em reserva passada (snapshot); Pet Shop sem taxi dog não pede
-  endereço (controle).
-- tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, três
-  tamanhos.
+  endereço (controle); o primeiro endereço salvo vira o padrão; os três casos de apagar o padrão
+  — era o único (fica sem endereço), sobra um (ele vira o padrão), sobram dois ou mais (fica sem
+  padrão e o carrinho pede para escolher); escolher outro endereço no carrinho não muda o padrão.
+- tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
+  *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos.
 
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
 (`docs/mocks/telas.md`).

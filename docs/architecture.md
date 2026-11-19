@@ -3725,6 +3725,12 @@ Onde dizem "onda 2", hoje leia "MVP".
   Trabalho · Outro*), para editar e apagar — apagar não mexe em reserva passada (snapshot,
   §3.6.10). **Vários salvos já no MVP**; *"usar minha localização"* é step 2 (§17.11.2). →
   **T-062**.
+  - **Adicionar e padrão** *(19/11/2026)*: Minha conta tem *"Adicionar endereço"* — o **mesmo
+    formulário do carrinho** — e *"Usar como padrão"* em cada endereço. **O primeiro endereço
+    salvo vira o padrão.**
+  - **Apagar o padrão:** se sobra **um** endereço, ele vira o padrão; se sobram **dois ou
+    mais**, fica **sem padrão**, e o carrinho pede para escolher.
+  - **Escolher outro endereço no carrinho não muda o padrão** — vale só para aquela reserva.
 - **Política de privacidade e termos de uso: antes do piloto (G60)**; até lá, os links ficam
   fora da tela.
 - Textos em `marca-identidade.md` §6.9. **Impacto no código** — auth por celular ou e-mail,
