@@ -71,6 +71,11 @@ Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranj
 > 18/11/2026, T-058)*: o paralelo, e o sequencial **na ordem do carrinho, a partir do início
 > escolhido** — *"14h Thor, 15h Mel"*. Sem procurar a melhor ordem (§8.9). No Pet Móvel o
 > sequencial entre paradas segue no §8.9 (`architecture.md` §17.10).
+>
+> ✅ ***Revisto em 18/11/2026 pela Thábata* (G66, G67 b):** no Pet Shop a ordem do carrinho
+> deixa de ser a regra — a grade procura a melhor distribuição de pets e profissionais, no
+> paralelo e na sequência, e o checkout confere o plano escolhido (**T-060**). Misto e "2 de 3"
+> seguem no §8.9.
  
 **⚠️ E ficou mais simples do que se imaginava, porque no MVP o cliente escolhe o horário,
 não o recurso** (`architecture.md` §3.5.6). Com o horário dado pelo cliente, o sistema só

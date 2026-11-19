@@ -487,6 +487,11 @@ status e avaliação próprios, e pode ser cancelado sem o outro.
  
 **Sequencial e paralelo, os dois.** Como o cliente dá o horário, o sistema só precisa
 responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca combinatória.
+
+> ✅ **No Pet Shop, a melhor distribuição é MVP** *(18/11/2026, G66 e G67 b — T-060)*: a grade
+> testa as ordens dos pets e as atribuições de profissional, no paralelo e na sequência, e o
+> checkout confere o plano escolhido. **O arranjo misto e o "2 de 3" continuam no step 2.**
+> `architecture.md` §8.9.
  
 **Capacidade física não é modelada** — o fornecedor abre a agenda e já sabe a própria.
  
@@ -522,7 +527,8 @@ continua guardado** enquanto o tutor entra ou cria a conta.
 - **Entrar:** *"Celular ou e-mail"* + senha. **Recuperação por e-mail.** Código pelo WhatsApp é
   **step 2**.
 - **Minha conta:** dados editáveis, pets, *"Cadastrar pet"*, *"Sair"*. **Exclusão** (anonimiza)
-  **na E7**.
+  ~~**na E7**~~ **antes do oficial** *(19/11/2026 — T-042; só exclui conta sem reserva futura
+  ativa)*.
 - ⚠️ **Política de privacidade e termos de uso: antes do piloto (G60).** Até lá, os links ficam
   fora da tela.
 
@@ -805,7 +811,11 @@ notificação sem resolver nada que o painel não resolva.
 > ⚠️ **É por isso que essa tela entra na E3.5** (§17) — ela não é enfeite, é a
 > contrapartida de uma decisão já fechada.
  
-**Cloud API da Meta direto, sem BSP no MVP.** Custo ~R$ 0,15–0,25 por reserva.
+**Cloud API da Meta direto, sem BSP.** Custo ~R$ 0,15–0,25 por reserva.
+
+> ✅ **Envio real de WhatsApp é step 2** *(19/11/2026)* — é pago por mensagem. **No MVP o motor
+> roda de verdade e simula o envio:** cada mensagem fica em `MensagemEnviada` com status de
+> simulada, e o Painel da equipe mostra por reserva (T-022, T-065). `architecture.md` §6.
  
 > ⚠️ **O WhatsApp é canal de notificação, não de atendimento.** A Meta passa a cobrar
 > mensagem de serviço a partir de **01/10/2026**, sem franquia. `custos.md` §3.2.
@@ -1139,8 +1149,10 @@ unidades são **onda 2**; comparativo entre meses, tendência e ponto de equilí
 >
 > ✅ **Ele sobe na E5**, com a primeira tarefa agendada de verdade — até lá roda na máquina
 > local *(decisão de 10/09; `custos.md` §0.4 corrigido em 25/09)*. **Revisto em 15/11/2026:**
-> a E5 foi para o step 2; o worker sobe **com o motor de notificações** (envio só em log até a
-> Meta aprovar os templates) — G35, T-021. `architecture.md` §6.
+> a E5 foi para o step 2; o worker sobe **com o motor de notificações** — G35, T-021.
+> **Revisto em 19/11/2026:** o motor **simula o envio** no MVP; o envio real de WhatsApp é
+> **step 2** (pago por mensagem), não mais "quando a Meta aprovar os templates".
+> `architecture.md` §6.
  
 > ⚠️ **Render não tem região no Brasil.** App e banco ficam **juntos em Ohio** —
 > ~120 ms de latência para o Brasil, aceito conscientemente. Separar (app fora, banco em
@@ -1200,7 +1212,11 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 - **Catálogo de estilos de tosa com foto** — *ursinho, boo, leão*. No MVP o estilo vai na
   observação do atendimento (`catalogo-servicos.md` §8.1).
 - **Otimizador de rota e composição automática de viagem de taxi dog.**
-- **Busca automática do melhor arranjo** para múltiplos pets.
+- **Busca automática do melhor arranjo** para múltiplos pets — o **arranjo misto** e o **"2 de
+  3"**. *No Pet Shop, a melhor distribuição de ordem e profissional entrou no MVP em 18/11/2026
+  (T-060).*
+- **Envio real de WhatsApp** *(19/11/2026)* — pago por mensagem; no MVP o motor simula
+  (`MensagemEnviada` com status de simulada).
 - **Transferência de reserva para outro fornecedor.**
 - **Punição automática do fornecedor.**
 - **Gatilho de chamada por aproximação (GPS).**
