@@ -32,12 +32,31 @@ contradiz documento — continua regra do agente (§10.4, §10.5).
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 
-# Segundos por chamada. São até 9 chamadas (~135 s), abaixo do `timeout` de 180 s
-# do settings.json: não contar com o que o Claude Code faz com hook que estoura o prazo.
-PRAZO = 15
+# ⚠️ Hook que estoura o `timeout` do settings.json NÃO bloqueia: o Claude Code segue o
+# fluxo normal — uma regra `allow` libera, e no modo `auto` o classificador decide
+# (testado em `claude -p` em 19/11/2026, com hook dormindo além do timeout). Por isso o
+# portão tem um prazo TOTAL próprio, bem abaixo dos 180 s do settings.json, e ao estourá-lo
+# sai com exit 2. O prazo só pode ser encurtado por variável (os testes usam isso).
+PRAZO_TOTAL_MAX = 30
+PRAZO = 15  # por chamada; o total corta antes se as chamadas se somarem
+
+
+def prazo_total():
+    try:
+        pedido = int(os.environ.get("PORTAO_PRAZO_TOTAL", PRAZO_TOTAL_MAX))
+    except ValueError:
+        pedido = PRAZO_TOTAL_MAX
+    return max(1, min(pedido, PRAZO_TOTAL_MAX))
+
+
+def _estourou(_sinal, _quadro):
+    raise Falha(f"passou do prazo total de {prazo_total()} s")
+
+
 BRANCH_TAREFA = re.compile(r"^tarefa/(T-\d+)(?:-|$)")
 BRANCH_APLICAR = re.compile(r"^aplicar/issue-(\d+)(?:-|$)")
 # §10.4 item 1 (migration), 3 (dependência) e 4 (settings.py, .claude/,
@@ -244,10 +263,18 @@ def decidir(entrada, cwd):
 
 def main():
     try:
+        # O alarme interrompe a espera de qualquer chamada; `subprocess.run` mata o filho
+        # quando a exceção passa por ele. Dentro do `try`: sem SIGALRM (Windows nativo),
+        # o portão bloqueia em vez de rodar sem prazo.
+        signal.signal(signal.SIGALRM, _estourou)
+        signal.alarm(prazo_total())
         entrada = json.loads(sys.stdin.read())
         cwd = os.environ.get("CLAUDE_PROJECT_DIR") or entrada.get("cwd") or os.getcwd()
         decisao, motivo = decidir(entrada, cwd)
+        signal.alarm(0)
     except Exception as erro:  # qualquer falha bloqueia — nunca cai no fluxo normal
+        if hasattr(signal, "alarm"):
+            signal.alarm(0)  # o alarme não interrompe o próprio bloqueio
         print(f"Portão do merge bloqueou: {erro}", file=sys.stderr)
         sys.exit(2)
     print(json.dumps({

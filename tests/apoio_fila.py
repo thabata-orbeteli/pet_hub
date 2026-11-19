@@ -98,6 +98,11 @@ def salvar():
 def opcao(nome, padrao=None):
     return args[args.index(nome) + 1] if nome in args else padrao
 
+for prefixo, segundos in e.get("dormir", {}).items():
+    if " ".join(args).startswith(prefixo):
+        import time
+        time.sleep(segundos)
+
 for prefixo in e.get("falhar", []):
     if " ".join(args).startswith(prefixo):
         print("falha simulada", file=sys.stderr); sys.exit(1)

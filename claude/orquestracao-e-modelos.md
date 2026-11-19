@@ -368,6 +368,21 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > Tarefa: **T-066**, antes do piloto. A versão "mais forte" (portão em `~/.claude/`) **não**
 > foi feita: o terminal do agente alcança o arquivo do mesmo jeito.
 
+> ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(19/11/2026, testado em `claude -p`)*.
+> Com um hook dormindo além do `timeout`, o Claude Code seguiu o fluxo normal: **uma regra
+> `allow` liberou** a ferramenta, e **no modo `auto`, sem regra, o classificador liberou**.
+> Por isso o portão tem **prazo total próprio de 30 s** (`signal.alarm`), bem abaixo dos
+> 180 s do `timeout` registrado, e ao estourar sai com `exit 2`. A variável
+> `PORTAO_PRAZO_TOTAL` só encurta esse prazo (os testes usam), nunca o estica.
+
+> ⚠️ **A conferência real da tool de merge do MCP em modo `auto`** *(19/11/2026)*. O que foi
+> testado em `claude -p` usou a ferramenta `Bash` no modo padrão: hook `allow` sem regra
+> libera; hook `ask` vence uma regra `allow`; regra `ask` vence hook `allow`. **O primeiro
+> merge `auto` real depois do PR #29 — já sem a linha `mcp__github__merge_pull_request` no
+> `.claude/settings.local.json` — é a conferência** de que o portão libera a tool do MCP no
+> modo `auto`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a
+> Thábata. Não espera a T-066.
+
 > ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
 > faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
 > ninguém está olhando.
@@ -738,7 +753,8 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 >
 > No resto **pergunta** — no terminal, o toque de sempre; no `claude -p`, recusa, e a sessão
 > para no PR. **Falha fechada:** erro de rede, de `gh` ou de JSON sai com `exit 2`, que
-> bloqueia, e o comando no `settings.json` termina em `|| exit 2`. Os atalhos por fora do
+> bloqueia, e o comando no `settings.json` termina em `|| exit 2`. **E o portão corta sozinho
+> em 30 s** — hook que estoura o `timeout` do Claude Code não bloqueia (§4.3). Os atalhos por fora do
 > portão (`gh pr merge`, push na `main`) estão em `deny` (§4.3). **O que o portão não enxerga
 > continua regra do agente:** revisores sem achado bloqueante e a parte da lista de parada que
 > não é caminho (dinheiro, contradição com documento).

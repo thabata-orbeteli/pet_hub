@@ -401,3 +401,78 @@ def test_leitura_do_merge_no_hook_bate_com_a_de_scripts_fila():
     esperado = {t["id"]: modulo_fila.merge(t) for t in modulo_fila.ler_tarefas(texto)}
     assert hook.merges(texto) == esperado
     assert "T-000" not in esperado  # o modelo do bloco de código não é tarefa
+
+
+# --- prazo total: hook que estoura o timeout do settings.json NÃO bloqueia ------------
+#
+# Testado em `claude -p` em 19/11/2026: com o hook dormindo além do `timeout`, o Claude
+# Code seguiu o fluxo normal — uma regra `allow` liberou, e no modo `auto` o classificador
+# liberou. Por isso o portão corta sozinho, bem antes, e sai com exit 2.
+
+
+def test_gh_que_trava_estoura_o_prazo_total_e_bloqueia(tmp_path):
+    import time
+
+    gh = estado() | {"dormir": {f"api {BASE}/pulls/7": 20}}
+    clone = repositorio(tmp_path, FILA)
+    (clone / ".claude" / "hooks").mkdir(parents=True)
+    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
+    env = instalar_falsos(tmp_path, gh) | {"CLAUDE_PROJECT_DIR": str(clone),
+                                           "PORTAO_PRAZO_TOTAL": "2"}
+    inicio = time.monotonic()
+    r = chamar(clone, env)
+    duracao = time.monotonic() - inicio
+
+    assert r.returncode == 2
+    assert "prazo total de 2 s" in r.stderr
+    assert r.stdout == ""  # nenhuma decisão `allow` escapou antes do bloqueio
+    assert duracao < 10  # cortou no prazo, sem esperar o gh de 20 s
+
+
+def test_prazo_total_fica_bem_abaixo_do_timeout_do_hook_e_so_encurta(monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("portao_merge", HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    blocos = _settings()["hooks"]["PreToolUse"]
+    timeout = next(b for b in blocos if b["matcher"] == TOOL)["hooks"][0]["timeout"]
+
+    assert hook.PRAZO_TOTAL_MAX == 30
+    assert hook.PRAZO_TOTAL_MAX * 3 <= timeout
+    monkeypatch.setenv("PORTAO_PRAZO_TOTAL", "999")
+    assert hook.prazo_total() == 30  # a variável não estica o prazo
+    monkeypatch.setenv("PORTAO_PRAZO_TOTAL", "5")
+    assert hook.prazo_total() == 5
+
+
+@pytest.mark.parametrize("rota", [
+    "api user",                                  # no meio de uma chamada logo no começo
+    f"api {BASE}/commits/{SHA}/check-runs",     # e na última, já com tudo o mais conferido
+])
+def test_alarme_no_meio_de_qualquer_chamada_ao_gh_bloqueia(tmp_path, rota):
+    """Nenhum `except` dentro de decidir() engole a Falha do alarme: em qualquer ponto
+    em que ela dispare, o resultado é exit 2, sem decisão no stdout."""
+    gh = estado() | {"dormir": {rota: 20}}
+    clone = repositorio(tmp_path, FILA)
+    (clone / ".claude" / "hooks").mkdir(parents=True)
+    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
+    env = instalar_falsos(tmp_path, gh) | {"CLAUDE_PROJECT_DIR": str(clone),
+                                           "PORTAO_PRAZO_TOTAL": "2"}
+    r = chamar(clone, env)
+    assert r.returncode == 2
+    assert "prazo total" in r.stderr
+    assert r.stdout == ""
+
+
+def test_sem_sigalrm_o_portao_bloqueia(tmp_path):
+    """Windows nativo não tem SIGALRM: o portão bloqueia em vez de rodar sem prazo."""
+    r, clone = portao(tmp_path, estado())
+    hook = clone / ".claude" / "hooks" / HOOK.name
+    texto = hook.read_text(encoding="utf-8")
+    hook.write_text(texto.replace("signal.signal(signal.SIGALRM, _estourou)",
+                                  "signal.signal(signal.SIGALRM_INEXISTENTE, _estourou)"),
+                    encoding="utf-8")
+    r2 = chamar(clone, r.env)
+    assert r2.returncode == 2
+    assert r2.stdout == ""
