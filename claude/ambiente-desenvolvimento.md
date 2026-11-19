@@ -267,6 +267,57 @@ unset TOKEN
 - Comandos que começam com `claude`, `git`, `read`, `npm` rodam no **terminal**.
   Comandos que começam com `/` rodam **dentro da sessão** do Claude Code.
 
+## Fila sem supervisão — `scripts/rodar-fila.sh` *(19/11/2026, T-061)*
+
+Roda a `docs/fila.md` com você fora do terminal: **uma sessão `claude -p` por vez**, cada uma
+num processo novo, e nunca espera resposta. Regras em `orquestracao-e-modelos.md` §10.4.1,
+§10.4.2 e §10.5.
+
+```bash
+scripts/rodar-fila.sh --seco   # só diz o que faria: próxima tarefa, puladas e por quê
+scripts/rodar-fila.sh          # até 5 sessões
+scripts/rodar-fila.sh -n 10    # até 10
+```
+
+**Antes da primeira vez:**
+
+- **`gh` autenticado** (`gh auth status`) na conta `thabata-orbeteli` — é ela que abre e
+  fecha as issues. Os rótulos `decisão` e `aplicar` o script cria sozinho.
+- **Login do Claude Code que não expira no meio da noite.** O `claude -p` avisa quando o
+  login acaba (*"use claude setup-token for unattended jobs"*) — rode `claude setup-token` e
+  ponha o token como variável de ambiente, nunca em arquivo do repositório.
+- **Apague a linha `mcp__github__merge_pull_request` do `.claude/settings.local.json`.** Não
+  fura o portão (testado), mas é uma porta aberta à toa.
+- Árvore limpa na `main`. O script para se a árvore estiver suja antes de uma sessão.
+
+**Em cada volta, nesta ordem:** (1) issue `decisão` que você respondeu → sessão que aplica a
+resposta e segue a tarefa; (2) issue `aplicar` que você abriu → sessão que aplica o pedido
+numa branch `aplicar/issue-N-…` e abre o PR; (3) a próxima tarefa `a fazer` da fila da
+`origin/main`, pulando a que tem branch remota (em andamento, PR aberto ou parada) e a que
+depende (*"depois da T-0xx"*) de uma que não terminou. Modelo e esforço vêm do campo da tarefa.
+
+**Responder uma issue `decisão`:** um comentário seu com o número da opção ou o texto da
+decisão. Comentário de outra pessoa não conta. Se a resposta for ambígua, o script pergunta
+de novo na issue; responda de novo.
+
+**Pedir algo por issue:** abra uma issue com o rótulo `aplicar` e o pedido no corpo. Só issue
+**aberta por você** é aplicada.
+
+**Só texto da conta `thabata-orbeteli` vira prompt, e só se ninguém mais o editou.** Se
+Carlos ou Rafael (ou qualquer outra conta) editar a sua resposta ou o corpo da issue
+`aplicar`, o script recusa e comenta na issue: escreva a resposta de novo num comentário
+novo, ou abra uma issue `aplicar` nova. O `gh` precisa estar autenticado nessa conta — em
+outra, o script não roda.
+
+**Para de vez:** sem trabalho independente, no limite `-n`, no **segundo CI vermelho
+seguido**, ou se uma sessão terminar sem o arquivo de resultado (estado desconhecido — confira
+à mão). No fim imprime o log com **feitas**, **paradas com a pergunta** e **PRs esperando
+merge**, e guarda em `.git/rodar-fila/` (fora do Git), junto com a saída de cada sessão.
+
+> ⚠️ **Nunca duas instâncias** — uma trava em `.git/rodar-fila.lock` recusa a segunda. E
+> **nunca `claude --bare`** para rodar a fila: ele pula os hooks, e o portão do merge é um
+> hook.
+
 ---
 
 ## Regra de segurança do projeto
@@ -428,6 +479,12 @@ repo** — cada pessoa roda uma vez:
 ```bash
 git config core.hooksPath .githooks
 ```
+
+**`pre-push`: nenhum push direto para a `main`** *(19/11/2026, T-061)*. Recusa todo push
+cuja ref remota é `refs/heads/main`, em qualquer grafia (`git push` sem argumento na
+`main`, `HEAD:main`, `-f`, `--delete main`). A `main` só recebe código por merge de PR.
+Emergência consciente: `git push --no-verify`, no seu terminal — para o agente está em
+`deny`. Testes em `tests/test_pre_push.py`; regra em `orquestracao-e-modelos.md` §4.3.
 
 **A ordem é do mais barato ao mais caro** *(24/09/2026, E3.x2)*: grep de
 segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo

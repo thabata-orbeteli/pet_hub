@@ -67,6 +67,8 @@ abertura lê.
 física); depois **T-060 → T-007 → …** na ordem física, com **T-062** logo antes da T-011,
 **T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
+**T-066** *(19/11, da revisão de segurança da T-061)* fica no fim do *"— Endurecimento —"*,
+logo antes da T-051 — antes do piloto (T-043).
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -434,7 +436,7 @@ clones — sem rede, sem `gh`.
 | **Etapa** | infra |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 > *19/11/2026:* entrou no topo da ordem de execução, antes da T-060.
@@ -491,6 +493,48 @@ no GitHub em vez de sessão esperando resposta.
 
 **Para se.** Mexe em `.claude/` (item 4) — mostra o diff antes · o `settings.json` não permitir
 separar `auto` de `manual` no merge — propõe a alternativa e para · dependência nova (item 3).
+
+**Feito** *(19/11/2026)*. **O `settings.json` não separa `auto` de `manual`.** Regra de MCP
+casa só o nome da tool, e um hook que responde `allow` não vence uma regra `ask` (testado em
+`claude -p`). A alternativa aprovada no plano foi tirar o merge do `ask` e criar o **portão do
+merge** (`.claude/hooks/portao-merge.py`, hook `PreToolUse`). Ele libera sem toque só quando
+tudo vale:
+- tarefa `auto` na fila da `main` lida no GitHub;
+- CI `test` verde;
+- `expectedHeadSha` conferido;
+- PR da conta do `gh`, sem fork;
+- nada da lista de parada por caminho;
+- o PR não muda nenhum Merge da fila.
+
+No resto o portão pergunta, e falha bloqueia.
+
+**Lombadas e travas em volta do portão:**
+- `.claude/**` sob `ask` de Edit e Write;
+- `deny` de `gh pr merge`, `gh api`, `gh issue`, `gh label`, push para a `main`,
+  `git push --no-verify` e das tools do MCP que commitam direto ou escrevem em issue;
+- **`.githooks/pre-push`**, que recusa todo push para a `main`;
+- portão com `python3 -I`. Riscos aceitos até o piloto (o `deny` é contornável pelo terminal;
+  a `main` não tem proteção no servidor) → **T-066**.
+
+**`scripts/rodar-fila.sh`** (Python stdlib + `gh`) roda uma sessão `claude -p` por vez, com
+trava. Ordem e regras:
+- decisões respondidas primeiro, depois issues `aplicar`, depois a próxima tarefa;
+- pula a tarefa com branch remota e a que depende dela, dizendo por quê;
+- parada vira issue `decisão`;
+- só aplica texto de `thabata-orbeteli` não editado por outra conta;
+- para no `-n`, sem trabalho ou no 2º CI vermelho seguido;
+- o log traz as três listas.
+
+**Também ficou registrado:**
+- "Decida e registre" no `/proxima-tarefa` e na §10.4.1;
+- modo sem supervisão na §10.4.2;
+- G50 e §10.5 com o toque **antes do oficial**.
+
+Testes em `tests/test_portao_merge.py`, `tests/test_rodar_fila.py` e
+`tests/test_pre_push.py`. Revisão de segurança: os bloqueantes que dependiam de código foram
+corrigidos (fila lida no GitHub, portão autocontido, lista de parada ampliada, branch presa à
+sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
+`.claude/settings.local.json`.
 
 **— Fixo —**
 
@@ -803,15 +847,22 @@ lista de endereços (editar, apagar). O endereço só é pedido quando o atendim
 Móvel ou taxi dog). O modelo já aceita vários endereços por tutor; a reserva continua guardando
 o snapshot. **A coordenada do tutor nunca é guardada** (§16.3).
 
+*19/11/2026:* Minha conta tem *"Adicionar endereço"* (o mesmo formulário do carrinho) e *"Usar
+como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apagar o padrão: se
+sobra um, ele vira o padrão; se sobram dois ou mais, fica sem padrão, e o carrinho pede para
+escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
+
 **Referência.** `architecture.md` §3.6.10, §16.3, §17.11.2, §17.11.8 (19/11) · CLAUDE.md,
 *"Endereço"*.
 
 **Pronto quando.**
 - testes: tutor com 2 endereços escolhe qualquer um; novo endereço por CEP salva com apelido;
   apagar endereço não mexe em reserva passada (snapshot); Pet Shop sem taxi dog não pede
-  endereço (controle).
-- tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, três
-  tamanhos.
+  endereço (controle); o primeiro endereço salvo vira o padrão; os três casos de apagar o padrão
+  — era o único (fica sem endereço), sobra um (ele vira o padrão), sobram dois ou mais (fica sem
+  padrão e o carrinho pede para escolher); escolher outro endereço no carrinho não muda o padrão.
+- tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
+  *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos.
 
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
 (`docs/mocks/telas.md`).
@@ -945,6 +996,10 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 - testes *(16/11)*: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
   celular ou e-mail para o Sentry nem para a tela.
 - testes *(16/11)*: `SESSION_COOKIE_AGE` explícito em 14 dias [D3] (A14).
+- testes *(19/11)*: o link de recuperação vale 1 hora e funciona uma vez só:
+  `PASSWORD_RESET_TIMEOUT = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão.
+  Link usado depois de 1 hora mostra *"link expirado"*; link já usado não troca a senha de
+  novo; dentro da hora funciona (controle). Regra em `architecture.md` §17.11.8 e §16.6.
 - tela: `conta-tutor.html` e `-tablet-desktop`.
 
 **Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) ·
@@ -1802,6 +1857,43 @@ na consulta ao ViaCEP.
 - tela: a mensagem de limite na conta e na busca.
 
 **Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+### T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado
+
+> *19/11/2026:* nasceu da revisão de segurança da T-061 — os riscos aceitos até o piloto.
+> Fica antes do fechamento da E7 e do teste (T-043).
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Tirar das sessões do `rodar-fila.sh` o poder de escrever nas issues e de mexer
+na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornável pelo terminal
+(`bash -c`, `curl` com o token do `gh`):
+
+1. **Fine-grained PAT só para as sessões**, sem permissão de issues. O script continua lendo e
+   escrevendo issues com a conta da Thábata, por fora das sessões. O token entra como variável
+   de ambiente da sessão, nunca em arquivo.
+2. **A `main` só tem commit de PR mergeado.** Proteção de branch no servidor exige GitHub Pro.
+   A alternativa gratuita: antes de rodar, o `rodar-fila.sh` confere que todo commit da `main`
+   desde a última conferência veio de PR mergeado. Se não veio, para e avisa.
+
+**Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
+§10.5 · G50 · T-061.
+
+**Pronto quando.**
+- testes: a sessão com o PAT dela não consegue abrir nem comentar issue, e o script consegue
+  (controle); commit na `main` sem PR mergeado faz o `rodar-fila.sh` parar com o commit no
+  aviso, e a `main` só com merges de PR roda (controle).
+- `ambiente-desenvolvimento.md` com o passo a passo do PAT (escopo, prazo, `echo ${#VAR}`).
+- tela: não tem — infra.
+
+**Para se.** Mexe em `.claude/` (§10.4 item 4) — mostra o diff antes · exigir plano pago do
+GitHub · dependência nova.
 
 ### T-051 · fechar a E7
 
