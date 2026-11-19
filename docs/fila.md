@@ -996,6 +996,10 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 - testes *(16/11)*: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
   celular ou e-mail para o Sentry nem para a tela.
 - testes *(16/11)*: `SESSION_COOKIE_AGE` explícito em 14 dias [D3] (A14).
+- testes *(19/11)*: o link de recuperação vale 1 hora e funciona uma vez só:
+  `PASSWORD_RESET_TIMEOUT = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão.
+  Link usado depois de 1 hora mostra *"link expirado"*; link já usado não troca a senha de
+  novo; dentro da hora funciona (controle). Regra em `architecture.md` §17.11.8 e §16.6.
 - tela: `conta-tutor.html` e `-tablet-desktop`.
 
 **Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) ·

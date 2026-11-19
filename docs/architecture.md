@@ -3214,6 +3214,10 @@ só para marketing** — e marketing não existe no MVP.
   — e a recusa nunca diz qual dos dois errou (*"Celular, e-mail ou senha incorretos."*). Conta
   do tutor em §17.11.8; implementação em L24. **Código de acesso pelo WhatsApp é step 2.**
 - **Expiração de sessão.**
+- **Link de recuperação de senha: 1 hora, uso único** *(19/11/2026)*. `PASSWORD_RESET_TIMEOUT
+  = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão do Django. Link usado depois
+  de 1 hora mostra *"link expirado"*; link já usado não troca a senha de novo. Conta do tutor
+  em §17.11.8; implementação na **T-014**.
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em §13.10.
 - **Segredo só em variável de ambiente** (§13.7).
 
@@ -3717,6 +3721,9 @@ Onde dizem "onda 2", hoje leia "MVP".
   motor de notificação (`PerfilCliente.telefone`, §3.1).
 - **Entrar:** *"Celular ou e-mail"* + senha. **Recuperação por e-mail.** Código pelo WhatsApp é
   **step 2**. Rate limit no §16.6.
+- **O link de recuperação vale 1 hora e funciona uma vez só** *(19/11/2026)* —
+  `PASSWORD_RESET_TIMEOUT = 3600`, no lugar dos 3 dias do padrão. Depois de 1 hora, a tela diz
+  *"link expirado"*; link já usado não troca a senha de novo (§16.6). → **T-014**.
 - **Fluxo:** a busca não pede conta (§3.8.7); ao cadastrar o pet ou agendar, o tutor entra ou cria
   a conta e segue para o cadastro do pet, com *"Seu carrinho no {pet shop} continua guardado."*
   — **a sessão preserva busca e carrinho**.
