@@ -258,7 +258,8 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | 11 | **Merge automático revisto** — o `ask` e o que deveria virar branch protection | G50 | `orquestracao` §10.5 |
 
 > Os G com código (G36, G52) estão na fila: **T-040** e **T-041**. O G51 (Sentry sem CEP) foi
-> feito na e3.5 em 16/11 (§12).
+> feito na e3.5 em 16/11 (§12). A **exclusão de conta** também é antes do oficial *(19/11/2026,
+> `architecture.md` §6)* e tem código: **T-042**, na seção *"— Antes do oficial —"* da fila.
 
 ## 12. Achados da revisão da e3.5 (16/11)
 
