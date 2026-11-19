@@ -42,6 +42,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -432,10 +433,40 @@ def abrir_decisao(cwd, tid, pergunta):
                  cwd).strip()
 
 
+def colacao(nome):
+    """Como o GitHub compara nome de label para dizer que ela já existe: sem acento e
+    sem maiúscula — `decisao` e `Decisão` colidem com `decisão`."""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", nome)
+                         if not unicodedata.combining(c))
+    return sem_acento.casefold()
+
+
 def garantir_rotulos(cwd):
+    """Lista as labels do repositório e cria só as que faltam — sem `--force`, que
+    sobrescreveria cor e descrição de uma label que a Thábata já criou.
+
+    O nome tem de ser EXATO: o script filtra e cria issue por ele. Uma label que só
+    difere no acento ou na maiúscula faz o GitHub recusar a criação (já existe) e
+    não serve para o filtro — para com a mensagem do que renomear. Foi a primeira
+    rodada real, 19/11: existia `decisao`, e `gh label create decisão --force`
+    terminou em 404 no PATCH pelo nome exato."""
+    existentes = [r.get("name") or "" for r in
+                  gh_json(cwd, "label", "list", "--limit", "500", "--json", "name")]
     for nome, (cor, descricao) in ROTULOS.items():
-        rodar(["gh", "label", "create", nome, "--color", cor,
-               "--description", descricao, "--force"], cwd)
+        if nome in existentes:
+            continue
+        parecida = next((x for x in existentes if colacao(x) == colacao(nome)), None)
+        if parecida is not None:
+            raise Parar(
+                f"a label {nome!r} não existe, mas existe {parecida!r}, que o GitHub trata "
+                f"como a mesma (ignora acento e maiúscula) — renomeie {parecida!r} para "
+                f"{nome!r} no GitHub (Issues → Labels) e rode de novo"
+            )
+        try:
+            rodar(["gh", "label", "create", nome, "--color", cor,
+                   "--description", descricao], cwd)
+        except Parar as erro:
+            raise Parar(f"não consegui criar a label {nome!r}: {erro}") from erro
 
 
 # ── o laço ────────────────────────────────────────────────────────────────────

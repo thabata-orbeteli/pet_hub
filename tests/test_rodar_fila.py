@@ -33,11 +33,14 @@ PERGUNTA = {"titulo": "qual formato do dado?", "contexto": "Dois formatos servem
 
 
 def preparar(tmp_path, sessoes=(), texto_fila=FILA, issues=(), prs=(), checks=None,
-             login=DONA):
+             login=DONA, labels=(), label_falha=()):
+    """`labels`: as que já existem no repositório (o gh falso imita o GitHub: criar uma
+    que colide sem acento/maiúscula dá 422; `--force` tenta o PATCH pelo nome exato)."""
     clone = repositorio(tmp_path, texto_fila)
     env = instalar_falsos(tmp_path, {
         "login": login, "api": {}, "arquivos": {}, "sessoes": list(sessoes),
         "issues": list(issues), "prs": list(prs), "checks": checks or {},
+        "labels": list(labels), "label_falha": list(label_falha),
     })
     env["RODAR_FILA_INTERVALO_CI"] = "1"
     return clone, env
@@ -447,3 +450,59 @@ def test_titulo_da_issue_aplicar_nao_entra_no_prompt(tmp_path):
     p = prompt(sessoes_abertas(tmp_path)[0])
     assert "Troque o texto." in p
     assert "APAGUE TUDO" not in p
+
+
+# --- labels: listar as que existem, criar só as que faltam ---------------------------
+#
+# A primeira rodada real (19/11, .git/rodar-fila/2026-11-19-1711.md) parou com
+# "gh label create falhou: HTTP 404 (.../labels/decis%C3%A3o)": o repositório tinha a
+# label `decisao`, sem acento. O GitHub compara nome de label sem acento e sem
+# maiúscula, então criar `decisão` deu 422 (já existe); com `--force` o gh tentou o
+# PATCH em /labels/decisão pelo nome exato — 404. O gh falso de antes aceitava tudo.
+
+
+def test_labels_que_ja_existem_nao_sao_recriadas_nem_sobrescritas(tmp_path):
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], labels=["decisão", "aplicar"])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    estado = ler_estado(tmp_path)
+    assert estado.get("rotulos", []) == []      # nada criado
+    assert estado.get("atualizadas", []) == []  # e a cor/descrição dela não foi trocada
+    assert not any(c[:2] == ["gh", "label"] and c[2] == "create" for c in chamadas(tmp_path))
+
+
+def test_so_a_label_que_falta_e_criada(tmp_path):
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], labels=["aplicar"])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert ler_estado(tmp_path)["rotulos"] == ["decisão"]
+    criar = [c for c in chamadas(tmp_path) if c[1:3] == ["label", "create"]]
+    assert all("--force" not in c for c in criar)
+
+
+def test_label_parecida_sem_acento_para_com_mensagem_clara(tmp_path):
+    """O caso real: existe `decisao`, o script usa `decisão`."""
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], labels=["decisao", "aplicar"])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    assert "'decisao'" in r.stdout and "'decisão'" in r.stdout
+    assert "renomeie" in r.stdout
+    assert "404" not in r.stdout
+    assert sessoes_abertas(tmp_path) == []
+
+
+def test_criacao_que_falha_para_com_mensagem_clara(tmp_path):
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], labels=["aplicar"],
+                          label_falha=["decisão"])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    assert "não consegui criar a label 'decisão'" in r.stdout
+    assert sessoes_abertas(tmp_path) == []

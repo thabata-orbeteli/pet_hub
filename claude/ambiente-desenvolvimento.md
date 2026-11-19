@@ -282,7 +282,11 @@ scripts/rodar-fila.sh -n 10    # até 10
 **Antes da primeira vez:**
 
 - **`gh` autenticado** (`gh auth status`) na conta `thabata-orbeteli` — é ela que abre e
-  fecha as issues. Os rótulos `decisão` e `aplicar` o script cria sozinho.
+  fecha as issues. Dos rótulos `decisão` e `aplicar`, o script lista os que existem e
+  **cria só os que faltam**, sem mexer na cor e na descrição dos que você já criou. O nome
+  tem de ser **exato**: o GitHub trata `decisao` e `decisão` como o mesmo rótulo na criação,
+  mas o filtro do script não acha um pelo outro — com um parecido, o script para e pede
+  para renomear *(19/11/2026: a primeira rodada real parou assim, com um 404 do `gh`)*.
 - **Login do Claude Code que não expira no meio da noite.** O `claude -p` avisa quando o
   login acaba (*"use claude setup-token for unattended jobs"*) — rode `claude setup-token` e
   ponha o token como variável de ambiente, nunca em arquivo do repositório.

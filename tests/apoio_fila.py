@@ -135,8 +135,32 @@ if args[0] == "api":
     resposta = e["api"][rota]
     print(resposta if isinstance(resposta, str) else json.dumps(resposta)); sys.exit(0)
 
+def colacao(nome):
+    # Como o GitHub compara nome de label: sem acento e sem maiúscula ("decisao" e
+    # "decisão" colidem na criação), mas a busca por nome no PATCH é exata.
+    import unicodedata
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", nome)
+                         if not unicodedata.combining(c))
+    return sem_acento.casefold()
+
+if args[:2] == ["label", "list"]:
+    print(json.dumps([{"name": n} for n in e.get("labels", [])])); sys.exit(0)
+
 if args[:2] == ["label", "create"]:
-    e.setdefault("rotulos", []).append(args[2]); salvar(); sys.exit(0)
+    nome, existentes = args[2], e.setdefault("labels", [])
+    if any(colacao(x) == colacao(nome) for x in existentes):
+        if "--force" not in args:
+            print("HTTP 422: Validation Failed (already_exists)", file=sys.stderr); sys.exit(1)
+        if nome not in existentes:  # o gh tenta o PATCH pelo nome exato
+            from urllib.parse import quote
+            print(f"HTTP 404: Not Found (https://api.github.com/repos/dono/pet_hub/labels/"
+                  f"{quote(nome)})", file=sys.stderr)
+            sys.exit(1)
+        e.setdefault("atualizadas", []).append(nome); salvar(); sys.exit(0)
+    if nome in e.get("label_falha", []):
+        print("HTTP 403: Resource not accessible by integration", file=sys.stderr); sys.exit(1)
+    existentes.append(nome)
+    e.setdefault("rotulos", []).append(nome); salvar(); sys.exit(0)
 
 if args[:2] == ["issue", "list"]:
     rotulo = opcao("--label")
