@@ -67,6 +67,8 @@ abertura lê.
 física); depois **T-060 → T-007 → …** na ordem física, com **T-062** logo antes da T-011,
 **T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
+**T-066** *(19/11, da revisão de segurança da T-061)* fica no fim do *"— Endurecimento —"*,
+logo antes da T-051 — antes do piloto (T-043).
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -508,9 +510,11 @@ No resto o portão pergunta, e falha bloqueia.
 
 **Lombadas e travas em volta do portão:**
 - `.claude/**` sob `ask` de Edit e Write;
-- `deny` de `gh pr merge`, `gh api *merge*`, push para a `main`, `git push --no-verify` e das
-  tools do MCP que commitam direto;
-- **`.githooks/pre-push`**, que recusa todo push para a `main`.
+- `deny` de `gh pr merge`, `gh api`, `gh issue`, `gh label`, push para a `main`,
+  `git push --no-verify` e das tools do MCP que commitam direto ou escrevem em issue;
+- **`.githooks/pre-push`**, que recusa todo push para a `main`;
+- portão com `python3 -I`. Riscos aceitos até o piloto (o `deny` é contornável pelo terminal;
+  a `main` não tem proteção no servidor) → **T-066**.
 
 **`scripts/rodar-fila.sh`** (Python stdlib + `gh`) roda uma sessão `claude -p` por vez, com
 trava. Ordem e regras:
@@ -1849,6 +1853,43 @@ na consulta ao ViaCEP.
 - tela: a mensagem de limite na conta e na busca.
 
 **Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+### T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado
+
+> *19/11/2026:* nasceu da revisão de segurança da T-061 — os riscos aceitos até o piloto.
+> Fica antes do fechamento da E7 e do teste (T-043).
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Tirar das sessões do `rodar-fila.sh` o poder de escrever nas issues e de mexer
+na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornável pelo terminal
+(`bash -c`, `curl` com o token do `gh`):
+
+1. **Fine-grained PAT só para as sessões**, sem permissão de issues. O script continua lendo e
+   escrevendo issues com a conta da Thábata, por fora das sessões. O token entra como variável
+   de ambiente da sessão, nunca em arquivo.
+2. **A `main` só tem commit de PR mergeado.** Proteção de branch no servidor exige GitHub Pro.
+   A alternativa gratuita: antes de rodar, o `rodar-fila.sh` confere que todo commit da `main`
+   desde a última conferência veio de PR mergeado. Se não veio, para e avisa.
+
+**Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
+§10.5 · G50 · T-061.
+
+**Pronto quando.**
+- testes: a sessão com o PAT dela não consegue abrir nem comentar issue, e o script consegue
+  (controle); commit na `main` sem PR mergeado faz o `rodar-fila.sh` parar com o commit no
+  aviso, e a `main` só com merges de PR roda (controle).
+- `ambiente-desenvolvimento.md` com o passo a passo do PAT (escopo, prazo, `echo ${#VAR}`).
+- tela: não tem — infra.
+
+**Para se.** Mexe em `.claude/` (§10.4 item 4) — mostra o diff antes · exigir plano pago do
+GitHub · dependência nova.
 
 ### T-051 · fechar a E7
 

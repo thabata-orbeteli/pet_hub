@@ -7,6 +7,7 @@ clone com origin bare, com `gh` falso no PATH (sem rede)."""
 
 import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -55,18 +56,27 @@ def estado(branch="tarefa/T-002-auto", checks=CHECK_VERDE, arquivos=("app/x.py",
 
 
 def chamar(clone, env, **entrada):
+    """Roda o comando EXATO registrado no settings.json (`python3 -I … || exit 2`), via
+    `sh -c`, como o Claude Code roda — com o hook copiado para o clone."""
     tool_input = {"owner": "dono", "repo": "pet_hub", "pullNumber": 7,
                   "merge_method": "merge", "expectedHeadSha": SHA} | entrada
     r = subprocess.run(
-        ["python3", str(HOOK)], cwd=clone, env=env, capture_output=True, text=True,
-        input=json.dumps({"tool_name": TOOL, "tool_input": tool_input}),
+        ["sh", "-c", comando_registrado()], cwd=clone, env=env, capture_output=True,
+        text=True, input=json.dumps({"tool_name": TOOL, "tool_input": tool_input}),
     )
     r.env = env
     return r
 
 
+def comando_registrado():
+    blocos = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]["PreToolUse"]
+    return next(b for b in blocos if b["matcher"] == TOOL)["hooks"][0]["command"]
+
+
 def portao(tmp_path, gh_estado, texto_fila=FILA, **entrada):
     clone = repositorio(tmp_path, texto_fila)
+    (clone / ".claude" / "hooks").mkdir(parents=True)
+    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
     env = instalar_falsos(tmp_path, gh_estado) | {"CLAUDE_PROJECT_DIR": str(clone)}
     return chamar(clone, env, **entrada), clone
 
@@ -284,7 +294,26 @@ def test_hook_registrado_para_a_tool_de_merge_e_falha_fechada():
     bloco = next(b for b in blocos if b["matcher"] == TOOL)
     comando = bloco["hooks"][0]["command"]
     assert "portao-merge.py" in comando
+    assert comando.startswith("python3 -I ")  # nada da pasta do repositório no sys.path
     assert comando.rstrip().endswith("|| exit 2")
+
+
+def test_hook_ausente_bloqueia(tmp_path):
+    """O `|| exit 2` do comando registrado: sem o arquivo do portão, bloqueia."""
+    r, clone = portao(tmp_path, estado())
+    (clone / ".claude" / "hooks" / HOOK.name).unlink()
+    assert chamar(clone, r.env).returncode == 2
+
+
+def test_isolado_nao_carrega_modulo_plantado_na_pasta_do_hook(tmp_path):
+    """Com `-I`, um `json.py` posto ao lado do portão não é importado no lugar do da
+    stdlib — o portão segue decidindo (controle: o caminho feliz libera)."""
+    r, clone = portao(tmp_path, estado())
+    assert decisao(r)[0] == "allow"
+    (clone / ".claude" / "hooks" / "json.py").write_text(
+        "raise SystemExit('PLANTADO')\n", encoding="utf-8")
+    d, _ = decisao(chamar(clone, r.env))
+    assert d == "allow"
 
 
 def test_merge_fora_do_ask_e_do_allow_do_projeto():
@@ -308,6 +337,13 @@ def _casa(regra, comando):
     "git push --force origin main", "git push origin main --force", "git push origin x:main",
     "git push origin HEAD:refs/heads/main", "git push origin +main",
     "git push --no-verify origin tarefa/T-002-x", "git push origin tarefa/T-002-x --no-verify",
+    # gh api inteiro (T-061, revisão de segurança): escrita genérica e leitura também.
+    "gh api -X PATCH repos/dono/pet_hub/git/refs/heads/main -f sha=abc",
+    "gh api --method PUT repos/dono/pet_hub/contents/x", "gh api user",
+    # gh issue/label: a sessão não escreve como a Thábata nas issues que o script lê.
+    "gh issue create --title x --label aplicar --body y", "gh issue comment 101 --body 2",
+    "gh issue edit 120 --body z", "gh issue view 101", "gh issue list",
+    "gh label create aplicar", "gh label list",
 ])
 def test_atalhos_por_fora_do_portao_negados(comando):
     assert any(_casa(r, comando) for r in _settings()["permissions"]["deny"])
@@ -326,9 +362,18 @@ def test_push_da_branch_da_tarefa_nao_e_negado(comando):
 @pytest.mark.parametrize("tool", [
     "mcp__github__push_files", "mcp__github__create_or_update_file",
     "mcp__github__delete_file",
+    # escrita em issue: o rodar-fila trata como da Thábata o que a conta dela escreve
+    "mcp__github__issue_write", "mcp__github__add_issue_comment",
+    "mcp__github__update_issue_comment", "mcp__github__sub_issue_write",
 ])
-def test_tools_do_mcp_que_commitam_direto_negadas(tool):
+def test_tools_do_mcp_que_escrevem_por_fora_negadas(tool):
     assert tool in _settings()["permissions"]["deny"]
+
+
+def test_leitura_de_issue_pelo_mcp_continua_liberada():
+    """Controle: a sessão ainda pode LER uma issue (`issue_read`) se precisar."""
+    p = _settings()["permissions"]
+    assert "mcp__github__issue_read" not in p["deny"] + p.get("ask", [])
 
 
 def test_editar_o_claude_pergunta():

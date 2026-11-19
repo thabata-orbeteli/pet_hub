@@ -340,7 +340,8 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 | **Irreversível** | `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fd`, `git rebase`, `sudo` | perda sem recuperação |
 | **Banco** | `manage.py flush`, `sqlflush`, `docker compose down -v`, `docker volume rm`, `psql` | apaga dado de desenvolvimento, e `psql` escapa do ORM |
 | **Burla a rede** | `git commit --no-verify` | ver abaixo |
-| **Merge por fora do portão** *(19/11/2026, T-061)* | `gh pr merge`, `gh api *merge*`, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5); escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
+| **Merge por fora do portão** *(19/11/2026, T-061)* | `gh pr merge`, **`gh api` inteiro**, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5) — `gh api -X PATCH …/git/refs/heads/main` move a `main` sem push. Escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
+| **Escrever nas issues como a Thábata** *(19/11/2026, T-061)* | `gh issue*`, `gh label*` e as tools do MCP `issue_write`, `add_issue_comment`, `update_issue_comment`, `sub_issue_write` | as sessões rodam na conta dela, e o `rodar-fila.sh` trata como dela o texto dessa conta: uma sessão que abrisse uma issue `aplicar` ou respondesse uma `decisão` estaria dando ordem a si mesma. **Ler continua liberado** (`issue_read` do MCP); nenhuma sessão lê issue pelo `gh` — o script entrega a resposta e o pedido no prompt. Quem abre, comenta e fecha issue é o script, que roda fora do Claude Code |
 
 > ✅ **Push direto na `main`: fechado pelo `.githooks/pre-push`** *(19/11/2026, T-061)*. O
 > hook recusa todo push cuja ref remota é `refs/heads/main` — qualquer grafia do comando,
@@ -350,6 +351,22 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > Vale em todo clone com `core.hooksPath` = `.githooks` (`ambiente-desenvolvimento.md`,
 > *"Git hooks"*). Testes em `tests/test_pre_push.py` (push para a `main` recusado; push de
 > branch de tarefa passa, como controle).
+
+> ⚠️ **Riscos aceitos até o piloto** *(19/11/2026, T-061 — revisão de segurança; G50)*. O
+> portão roda com `python3 -I` (nada da pasta do repositório entra no `sys.path`), mas tudo
+> isto é trava **do lado do cliente**, na mesma máquina e na mesma conta do GitHub da sessão
+> vigiada:
+>
+> - **o `deny` é contornável pelo terminal** — `bash -c`, `curl` com o token do `gh`, um
+>   `sed -i` no próprio portão. Ele é lombada contra engano, não muro contra má-fé;
+> - **correção planejada:** um **fine-grained PAT só para as sessões, sem permissão de
+>   issues** (nem de merge), separado da conta que o script usa para ler e escrever issues;
+> - **proteção da `main` no servidor exige GitHub Pro** (repositório privado). **Alternativa
+>   gratuita:** o `rodar-fila.sh` confere, antes de rodar, se todo commit da `main` veio de PR
+>   mergeado — e para se não veio.
+>
+> Tarefa: **T-066**, antes do piloto. A versão "mais forte" (portão em `~/.claude/`) **não**
+> foi feita: o terminal do agente alcança o arquivo do mesmo jeito.
 
 > ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
 > faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
