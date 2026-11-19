@@ -434,7 +434,7 @@ clones — sem rede, sem `gh`.
 | **Etapa** | infra |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 > *19/11/2026:* entrou no topo da ordem de execução, antes da T-060.
@@ -491,6 +491,46 @@ no GitHub em vez de sessão esperando resposta.
 
 **Para se.** Mexe em `.claude/` (item 4) — mostra o diff antes · o `settings.json` não permitir
 separar `auto` de `manual` no merge — propõe a alternativa e para · dependência nova (item 3).
+
+**Feito** *(19/11/2026)*. **O `settings.json` não separa `auto` de `manual`.** Regra de MCP
+casa só o nome da tool, e um hook que responde `allow` não vence uma regra `ask` (testado em
+`claude -p`). A alternativa aprovada no plano foi tirar o merge do `ask` e criar o **portão do
+merge** (`.claude/hooks/portao-merge.py`, hook `PreToolUse`). Ele libera sem toque só quando
+tudo vale:
+- tarefa `auto` na fila da `main` lida no GitHub;
+- CI `test` verde;
+- `expectedHeadSha` conferido;
+- PR da conta do `gh`, sem fork;
+- nada da lista de parada por caminho;
+- o PR não muda nenhum Merge da fila.
+
+No resto o portão pergunta, e falha bloqueia.
+
+**Lombadas e travas em volta do portão:**
+- `.claude/**` sob `ask` de Edit e Write;
+- `deny` de `gh pr merge`, `gh api *merge*`, push para a `main`, `git push --no-verify` e das
+  tools do MCP que commitam direto;
+- **`.githooks/pre-push`**, que recusa todo push para a `main`.
+
+**`scripts/rodar-fila.sh`** (Python stdlib + `gh`) roda uma sessão `claude -p` por vez, com
+trava. Ordem e regras:
+- decisões respondidas primeiro, depois issues `aplicar`, depois a próxima tarefa;
+- pula a tarefa com branch remota e a que depende dela, dizendo por quê;
+- parada vira issue `decisão`;
+- só aplica texto de `thabata-orbeteli` não editado por outra conta;
+- para no `-n`, sem trabalho ou no 2º CI vermelho seguido;
+- o log traz as três listas.
+
+**Também ficou registrado:**
+- "Decida e registre" no `/proxima-tarefa` e na §10.4.1;
+- modo sem supervisão na §10.4.2;
+- G50 e §10.5 com o toque **antes do oficial**.
+
+Testes em `tests/test_portao_merge.py`, `tests/test_rodar_fila.py` e
+`tests/test_pre_push.py`. Revisão de segurança: os bloqueantes que dependiam de código foram
+corrigidos (fila lida no GitHub, portão autocontido, lista de parada ampliada, branch presa à
+sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
+`.claude/settings.local.json`.
 
 **— Fixo —**
 

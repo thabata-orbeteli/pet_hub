@@ -1,0 +1,31 @@
+#!/bin/sh
+# T-061 · nenhum push direto para a main — orquestracao-e-modelos.md §4.3 e §10.5.
+#
+# Merge na main é deploy (render.yaml, autoDeployTrigger: checksPass), e a main
+# só recebe código pelo merge de PR — que passa pelo portão do merge
+# (.claude/hooks/portao-merge.py). Push direto passaria por fora dele, e o
+# repositório privado no plano gratuito não tem branch protection (G50).
+#
+# O git entrega no stdin uma linha por ref empurrada:
+#   <ref local> <sha local> <ref remota> <sha remoto>
+# Qualquer ref remota refs/heads/main recusa o push inteiro — inclusive apagar a
+# main. Vale para toda forma de escrever o comando (`git push` sem argumento na
+# main, `HEAD:main`, `+main`, `-f`), que o deny do .claude/settings.json não pega.
+#
+# Saída de emergência é sua, não do agente: `git push --no-verify` no terminal
+# (para o agente está em deny).
+
+recusou=0
+while read -r ref_local sha_local ref_remota sha_remoto; do
+    if [ "$ref_remota" = "refs/heads/main" ]; then
+        recusou=1
+    fi
+done
+
+if [ "$recusou" -eq 1 ]; then
+    echo "pre-push: push direto para a main recusado (T-061)." >&2
+    echo "  A main só recebe código por merge de PR — merge na main é deploy." >&2
+    echo "  Publique a branch da tarefa e abra o PR." >&2
+    exit 1
+fi
+exit 0

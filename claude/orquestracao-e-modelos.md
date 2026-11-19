@@ -252,6 +252,13 @@ na abertura da sessão. Sem `docs/fila.md` (sessão fora do repositório), sai q
 > `auto`** — conferido com `/permissions`, e se não valer a decisão cai; (2) **o merge de PR
 > do MCP do GitHub fica numa regra `ask`** em `.claude/settings.json` (§10.5): pergunta
 > **em qualquer modo**.
+>
+> ✅ **19/11/2026 (T-061): o item (2) mudou.** O merge saiu do `ask` e passou para o **portão
+> do merge** — um hook `PreToolUse` (`.claude/hooks/portao-merge.py`) que libera sem toque só
+> tarefa `auto` e pergunta no resto (§10.5). Regra de permissão não separa `auto` de `manual`
+> (casa o nome da tool, não o PR), e **um hook que responde `allow` não vence uma regra
+> `ask`** — testado em `claude -p` no mesmo dia. Também testado: o `ask` do hook vence um
+> `allow` de regra (o `allow` do `settings.local.json` não fura o portão).
 
 > **Decisão original (27/10/2026): a sessão abre em `acceptEdits`. O que é irreversível vai
 > para `deny`. O que é repetitivo vai para `allow`.** *(O texto abaixo, até "Sequenciamento",
@@ -296,10 +303,11 @@ collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · 
 
 | Item | Motivo |
 |---|---|
-| merge de PR do MCP do GitHub | §10.5 — a Thábata aprova com um toque |
+| ~~merge de PR do MCP do GitHub~~ | ~~§10.5 — a Thábata aprova com um toque~~ *(19/11/2026, T-061: saiu do `ask`; quem decide é o portão do merge, §10.5)* |
 | `manage.py migrate`, `makemigrations`, `seed_demo` — com `python`, `python3`, `.venv/bin/python`, `.venv/bin/python3` e `./manage.py` | **[D4]** rodam contra o banco que estiver no `.env`; com o `DATABASE_URL` do Neon, o seed cria superusuário em produção (`docs/status.md` §12 A10/A11) |
 | **`git checkout` inteiro** | `git checkout <ref> <arquivo>` (e `git checkout <arquivo>`) sobrescreve o arquivo sem `--` |
 | **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
+| **Edit e Write em `.claude/**`** *(19/11/2026, T-061)* | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
 
 **Troca de branch é sempre com `git switch`** — `git switch main`, `git switch -c
 tarefa/T-0xx-…`. O `switch` não aceita caminho, e as formas que descartam trabalho (`-f`,
@@ -332,6 +340,16 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 | **Irreversível** | `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fd`, `git rebase`, `sudo` | perda sem recuperação |
 | **Banco** | `manage.py flush`, `sqlflush`, `docker compose down -v`, `docker volume rm`, `psql` | apaga dado de desenvolvimento, e `psql` escapa do ORM |
 | **Burla a rede** | `git commit --no-verify` | ver abaixo |
+| **Merge por fora do portão** *(19/11/2026, T-061)* | `gh pr merge`, `gh api *merge*`, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5); escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
+
+> ✅ **Push direto na `main`: fechado pelo `.githooks/pre-push`** *(19/11/2026, T-061)*. O
+> hook recusa todo push cuja ref remota é `refs/heads/main` — qualquer grafia do comando,
+> inclusive `git push` sem argumento estando na `main` e apagar a `main`. A `main` só
+> recebe código pelo merge de PR, que passa pelo portão do merge (§10.5). Saída de
+> emergência é `git push --no-verify` **no seu terminal**; para o agente está em `deny`.
+> Vale em todo clone com `core.hooksPath` = `.githooks` (`ambiente-desenvolvimento.md`,
+> *"Git hooks"*). Testes em `tests/test_pre_push.py` (push para a `main` recusado; push de
+> branch de tarefa passa, como controle).
 
 > ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
 > faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
@@ -635,7 +653,81 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > sessão passa à próxima tarefa que não dependa dela. Perguntar e ficar esperando bloqueia a
 > fila inteira.
 
+#### 10.4.1 Decida e registre, com limite *(19/11/2026, T-061)*
+
+O outro lado da lista de parada: o que **não** está nela o agente decide sozinho, e deixa
+escrito.
+
+> Quando houver mais de uma opção boa, pergunte se a escolha (a) vai ser a base de outra
+> tarefa (formato de dado, contrato de serviço, modelo), (b) muda o que o usuário vê ou a
+> regra de produto, (c) toca agenda ou dinheiro, ou (d) está na lista de parada. Nesses
+> casos, pare e pergunte. Nos demais, escolha a recomendada, siga e registre em "Decisões
+> tomadas" no PR, com a alternativa descartada em uma linha.
+
+O texto vive também no `.claude/commands/proxima-tarefa.md`.
+
+#### 10.4.2 Sem supervisão — `scripts/rodar-fila.sh` *(19/11/2026, T-061)*
+
+O script roda a fila com a Thábata fora do terminal, **uma sessão `claude -p` por vez, nunca
+duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse modo:
+
+- **parar não é esperar:** a tarefa vira `parado` **na branch dela** (commit e push), e a
+  pergunta vira uma **issue `decisão`** no GitHub — título *"T-0xx · {pergunta curta}"*,
+  contexto em 2–3 linhas, opções numeradas, recomendação. A branch fica no origin, e as
+  tarefas que dependem dela são puladas, com o motivo;
+- **resposta na issue** (comentário da Thábata depois da última mensagem do script) → a
+  próxima rodada abre uma sessão que aplica a resposta na branch da tarefa, volta o status
+  para `a fazer` e **segue a tarefa até o PR**; o script comenta *"aplicado em {commit}"* e
+  fecha. Resposta ambígua: o script pergunta na issue e a deixa aberta;
+- **issue `aplicar`** — o corpo é um pedido da Thábata; o script aplica numa branch
+  `aplicar/issue-N-…`, abre o PR (`manual` se tocar a lista de parada, `auto` se não), comenta
+  o link e fecha;
+- **sem plan mode interativo:** o guarda-de-escopo continua antes, e o plano vai no corpo do
+  PR, na seção "Plano". **Migration sempre para** — `makemigrations` é `ask` (§4.3), e em
+  `claude -p` `ask` é recusa;
+- **só vira prompt texto escrito pela conta `thabata-orbeteli`** — a resposta da issue
+  `decisão` e o corpo da issue `aplicar` — **e não editado por nenhuma outra conta**
+  (conferido pelo GraphQL do GitHub, `editor` e `userContentEdits`, na mesma leitura de que
+  sai o texto aplicado). Editado por outra conta (ou por conta apagada): o script recusa,
+  comenta na issue e segue. O `gh` tem de estar autenticado nessa conta, senão o script não
+  roda. Os comentários do próprio script levam a marca `<!-- rodar-fila -->`.
+
 ### 10.5 Merge com um toque — restrito *(ajustado em 14/11/2026)*
+
+> ✅ **19/11/2026 (T-061) — merge sem toque nas tarefas `auto`, até o oficial (G50).** Revê
+> a nota de 18/11 abaixo (*"o `ask` continua"*): a tool de merge saiu do `ask`, e quem decide
+> é o **portão do merge**, um hook `PreToolUse` registrado no `.claude/settings.json`
+> (`.claude/hooks/portao-merge.py`). Ele **libera sem perguntar** só quando tudo vale:
+>
+> - a branch é `tarefa/T-0xx-*` com **Merge `auto` na fila da `main` lida no GitHub** —
+>   nunca a do clone (nem a da branch, nem a `origin/main` local, que a sessão poderia
+>   mexer) — ou `aplicar/issue-N-*` **com a issue N aberta, rotulada `aplicar` e aberta pela
+>   mesma conta** (§10.4.2) — o nome da branch sozinho não autoriza. Sob o `rodar-fila.sh`, a
+>   branch ainda tem de ser **a da tarefa da sessão** (`RODAR_FILA_ALVO`);
+> - PR aberto, base `main`, **não vem de fork**, **aberto pela conta autenticada no `gh`**,
+>   origin no GitHub, `merge_method` `merge`, e **`expectedHeadSha` igual ao head
+>   conferido** — o que entra é o commit que o CI checou;
+> - **o check `test` do CI verde** e nenhum outro vermelho ou rodando (CI só pulado não vale);
+> - **nenhum arquivo da lista de parada por caminho**: `settings.py`, `.claude/`,
+>   `.githooks/`, `.github/`, `render.yaml`, `migrations/`, `requirements*.txt`,
+>   `package*.json` — e o que muda as regras do agente ou o que o CI roda: `scripts/`,
+>   `claude/`, `CLAUDE.md`, `pyproject.toml`, `conftest.py`, `.python-version`;
+> - **o PR não muda o campo Merge de nenhuma tarefa nem cria tarefa na fila** — marcar
+>   `feito` passa; afrouxar o portão dos merges seguintes não.
+>
+> O portão é **autocontido** (não importa nada do repositório) e o `.claude/` inteiro está
+> sob `ask` de Edit e Write — a sessão que ele vigia não o edita sem toque (testado em
+> `claude -p`: recusa).
+>
+> No resto **pergunta** — no terminal, o toque de sempre; no `claude -p`, recusa, e a sessão
+> para no PR. **Falha fechada:** erro de rede, de `gh` ou de JSON sai com `exit 2`, que
+> bloqueia, e o comando no `settings.json` termina em `|| exit 2`. Os atalhos por fora do
+> portão (`gh pr merge`, push na `main`) estão em `deny` (§4.3). **O que o portão não enxerga
+> continua regra do agente:** revisores sem achado bloqueante e a parte da lista de parada que
+> não é caminho (dinheiro, contradição com documento).
+>
+> ⚠️ **O toque volta antes do oficial** (G50) — o lançamento com tutor real. Testes:
+> `tests/test_portao_merge.py`.
 
 > ✅ **Não é mais "merge automático": é merge com um toque.** A tool de merge do MCP do
 > GitHub está numa regra **`ask`** em `.claude/settings.json` — **pergunta sempre, em
@@ -678,8 +770,9 @@ passariam por fora do `ask`.
 > tarefa.~~ *(18/11/2026: o padrão é `auto`; `manual` é a exceção — nota no topo da seção.)*
 >
 > **Este próprio PR (`chore/regime-max`) não tem merge automático** — ele mexe na rede de
-> segurança. **G50** (`architecture.md` §7) segue de pé: rever o merge — agora, o `ask` e o
-> que deveria virar branch protection — **antes do piloto com tutor real**.
+> segurança. **G50** (`architecture.md` §7) segue de pé: rever o merge — agora, o portão do
+> merge e o que deveria virar branch protection — ~~**antes do piloto com tutor real**~~
+> **antes do oficial** *(gatilho do G50 desde 15/11; texto corrigido em 19/11, T-061)*.
 
 ### 10.6 `/ultrareview`
 
