@@ -382,6 +382,13 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > `.claude/settings.local.json` — é a conferência** de que o portão libera a tool do MCP no
 > modo `auto`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a
 > Thábata. Não espera a T-066.
+>
+> ⚠️ **20/11/2026: conferência do merge `auto` pelo portão ainda pendente — refazer após o PR
+> de progresso do rodar-fila.** A primeira tentativa (issue #30) não chegou ao portão. A sessão
+> abriu o PR #33 com o CI verde, e a rodada foi interrompida antes do pedido de merge, sem
+> deixar log. O merge do #33 foi manual, e a #30 foi fechada à mão. O PR de progresso (linhas
+> por etapa, log gravado na hora, `Closes #N`) vem antes, para a próxima tentativa mostrar
+> **o que o portão decidiu**.
 
 > ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
 > faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
@@ -712,8 +719,17 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
   para `a fazer` e **segue a tarefa até o PR**; o script comenta *"aplicado em {commit}"* e
   fecha. Resposta ambígua: o script pergunta na issue e a deixa aberta;
 - **issue `aplicar`** — o corpo é um pedido da Thábata; o script aplica numa branch
-  `aplicar/issue-N-…`, abre o PR (`manual` se tocar a lista de parada, `auto` se não), comenta
-  o link e fecha;
+  `aplicar/issue-N-…` e abre o PR (`manual` se tocar a lista de parada, `auto` se não).
+  *(20/11/2026)* **O PR leva `Closes #N`, e quem fecha a issue é o merge**, automático pelo
+  portão ou manual. A sessão é avisada no prompt. Se o corpo vier sem a linha, o script a
+  acrescenta. Se o merge sair e a issue não fechar, o script fecha e diz por quê. O script
+  comenta na issue no **início** (*"rodando"*) e no **fim** (merge, PR esperando, parada ou
+  interrupção, com o motivo). Esses comentários levam a marca `<!-- rodar-fila andamento -->`
+  e não contam como pergunta nem como resposta. **A parada de uma `aplicar` é a pergunta
+  comentada na própria issue** (`ambigua`), e a issue fica aberta: não existe issue
+  `decisão` para `aplicar`. Uma `aplicar` que devolve `parado` para a rodada com erro, e a
+  issue também fica aberta. PR de tarefa da fila não leva `Closes`, porque não tem issue de
+  origem;
 - **sem plan mode interativo:** o guarda-de-escopo continua antes, e o plano vai no corpo do
   PR, na seção "Plano". **Migration sempre para** — `makemigrations` é `ask` (§4.3), e em
   `claude -p` `ask` é recusa;

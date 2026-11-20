@@ -474,6 +474,9 @@ no GitHub em vez de sessão esperando resposta.
 5. **Issues `aplicar`.** O corpo é um prompt da Thábata; o script aplica numa branch própria,
    abre o PR (`manual` se tocar a lista de parada, `auto` se não), comenta o link e fecha a
    issue. Prompt ambíguo ou que contradiz um documento: pergunta na issue e a deixa aberta.
+   *(20/11/2026: a issue não fecha mais quando o PR abre. O PR leva `Closes #N`, e ela fecha
+   no merge, automático ou manual. O script comenta na issue no início e no fim da sessão.
+   `orquestracao-e-modelos.md` §10.4.2.)*
 
 **Referência.** `claude/orquestracao-e-modelos.md` §10, §10.3, §10.4, §10.5 · G50 ·
 `.claude/settings.json` · `.claude/commands/proxima-tarefa.md` ·
@@ -1881,6 +1884,25 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 2. **A `main` só tem commit de PR mergeado.** Proteção de branch no servidor exige GitHub Pro.
    A alternativa gratuita: antes de rodar, o `rodar-fila.sh` confere que todo commit da `main`
    desde a última conferência veio de PR mergeado. Se não veio, para e avisa.
+
+> *20/11/2026: registrado, só documentado (da rodada da issue #30). Entra no plano da T-066:*
+>
+> 3. **O `rodar-fila` trabalha numa pasta separada** (`git worktree`), para não disputar a
+>    cópia de trabalho com a sessão interativa. Hoje as duas usam o mesmo clone. A trava
+>    (`.git/rodar-fila.lock`) impede duas rodadas, mas não impede uma sessão interativa.
+> 4. **Trava nos testes que fazem push:** garantir que o `origin` dos testes é sempre local
+>    (um repositório bare no `tmp_path`), nunca o GitHub. Um teste que errasse a pasta faria
+>    push na conta real.
+> 5. **Melhoria futura:** tarefa só de documento roda só os testes ligados ao que mudou, e a
+>    suíte completa fica para o CI. Hoje a sessão roda a suíte inteira até para uma linha de
+>    `.md`.
+> 6. **O stream completo da sessão (`.git/rodar-fila/{início}-sessao-N.jsonl`) pode guardar
+>    segredo.** Ele tem a saída de todo comando que a sessão rodou. Um token ou uma linha do
+>    `.env` impressa por engano fica gravada ali, porque o `deny` do `.env` é lombada, não
+>    muro (`orquestracao-e-modelos.md` §4.3). Antes do stream-json, o `sessao-N.json` só
+>    tinha a resposta final. O arquivo é `0600`, fica fora do Git e **nunca é apagado**.
+>    Decidir prazo de retenção (apagar depois de N dias ou N rodadas) e se vale mascarar
+>    padrões de segredo antes de gravar.
 
 **Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
 §10.5 · G50 · T-061.

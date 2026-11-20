@@ -305,7 +305,11 @@ decisão. Comentário de outra pessoa não conta. Se a resposta for ambígua, o 
 de novo na issue; responda de novo.
 
 **Pedir algo por issue:** abra uma issue com o rótulo `aplicar` e o pedido no corpo. Só issue
-**aberta por você** é aplicada.
+**aberta por você** é aplicada. O script comenta nela quando a sessão começa e quando termina.
+O PR leva `Closes #N`, e a issue **fecha no merge**: no automático, pelo portão, e no seu
+merge manual. Enquanto o PR espera, a issue fica aberta, e a rodada seguinte a pula dizendo
+qual PR está esperando. Se a sessão não conseguir aplicar, a pergunta vem comentada na própria
+issue; responda lá.
 
 **Só texto da conta `thabata-orbeteli` vira prompt, e só se ninguém mais o editou.** Se
 Carlos ou Rafael (ou qualquer outra conta) editar a sua resposta ou o corpo da issue
@@ -317,6 +321,28 @@ outra, o script não roda.
 seguido**, ou se uma sessão terminar sem o arquivo de resultado (estado desconhecido — confira
 à mão). No fim imprime o log com **feitas**, **paradas com a pergunta** e **PRs esperando
 merge**, e guarda em `.git/rodar-fila/` (fora do Git), junto com a saída de cada sessão.
+
+**Durante a rodada** *(20/11/2026)*, uma linha curta por etapa, com a hora. Exemplo:
+
+```
+14:02:11 sessão 1/5: aplicar issue #31
+14:02:15 sessão iniciada (claude-opus-5-5)
+14:03:40 arquivo editado: docs/status.md
+14:04:02 testes rodando
+14:06:55 testes ok — 812 passed in 160.2s
+14:07:10 commit 1a2b3c4
+14:07:31 PR aberto: #34
+14:12:02 CI verde
+14:12:05 merge pedido ao portão (PR #34)
+14:12:09 portão liberou — merge feito
+```
+
+A sessão roda com `--output-format stream-json`. O script lê o stream e imprime só as etapas.
+O stream inteiro vai para `.git/rodar-fila/{início}-sessao-N.jsonl`. **Cada linha entra no log na hora**,
+não só no fim. Se a rodada for interrompida (Ctrl+C, `kill`, terminal fechado), o log mostra a
+última etapa e uma linha *"interrompida"*. O script derruba a sessão junto, sem deixar
+processo órfão, e comenta a interrupção na issue `aplicar` em curso. `kill -9` não deixa a
+linha *"interrompida"*, mas as etapas anteriores ficam no log.
 
 > ⚠️ **Nunca duas instâncias** — uma trava em `.git/rodar-fila.lock` recusa a segunda. E
 > **nunca `claude --bare`** para rodar a fila: ele pula os hooks, e o portão do merge é um
