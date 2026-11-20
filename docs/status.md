@@ -309,4 +309,6 @@ ficam registrados:
 | A21 | **O texto da exceção (`exception.value`) não passa por filtro.** Um `IntegrityError` de unicidade que escape como 500 pode levar o `DETAIL: Key (...)=(...)` do Postgres, com celular ou e-mail. Hoje a proteção depende da disciplina do código (`from None`, mensagem fixa), não da configuração. O texto do psycopg 3 não foi conferido | [config/settings.py:81-88] | **→ T-014** |
 | A22 | **O IP do visitante vai ao Sentry** pelos cabeçalhos `Cf-Connecting-Ip` e `True-Client-Ip`, porque o Cloudflare fica na frente do Render. O Sentry limpa o `X-Forwarded-For`, mas não esses dois. IP é dado pessoal (LGPD), e no teste com o Studio os IPs serão de pessoas reais. *Achado em 17/11/2026 no JSON do evento real da conferência do G51 (T-005).* | [config/settings.py] (`sentry_sdk.init`) | **→ T-040** |
 
-19/11/2026 — primeiro teste ponta a ponta do fluxo `aplicar` (issue #30) com merge automático pela tool MCP, já sem a permissão local.
+19/11/2026 — primeiro teste ponta a ponta do fluxo `aplicar` (issue #30). *Corrigido em 20/11/2026: o merge **não** foi automático.* A sessão abriu o PR #33 com o CI verde, mas a rodada foi interrompida antes do portão. A Thábata fez o merge do #33 à mão e fechou a #30.
+
+⚠️ **20/11/2026 — conferência do merge `auto` pelo portão ainda pendente — refazer após o PR de progresso do rodar-fila** (`orquestracao-e-modelos.md` §4.3). Ela é refeita com uma issue `aplicar` nova, com a rodada no terminal da Thábata.

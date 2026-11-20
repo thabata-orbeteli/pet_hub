@@ -11,7 +11,11 @@ segunda instância no mesmo clone. A ordem de cada volta:
    branch da tarefa e segue a tarefa; o script comenta "aplicado em {commit}" e
    fecha a issue. Resposta ambígua → o script comenta a pergunta e deixa aberta;
 2. issue `aplicar` aberta pela Thábata → sessão que aplica o prompt numa branch
-   `aplicar/issue-N-…` e abre o PR; o script comenta o link e fecha;
+   `aplicar/issue-N-…` e abre o PR com `Closes #N` no corpo. O script comenta na
+   issue no começo ("rodando") e no fim (PR, merge ou parada, com o motivo); quem
+   fecha a issue é o merge, pela palavra-chave — o script confere e, se o merge
+   não fechou, fecha ele. Parada de issue `aplicar` é a pergunta comentada nela
+   mesma (`ambigua`), e a issue fica aberta;
 3. a próxima tarefa `a fazer` da fila da `origin/main`, pulando a que tem branch
    remota (em andamento, PR aberto ou parada) e a que depende (*"depois da
    T-0xx"*) de uma tarefa que não terminou — sempre dizendo por quê.
@@ -22,15 +26,19 @@ abre a issue `decisão`. Sessão que termina sem esse arquivo para tudo — esta
 desconhecido não segue (`architecture.md` §4.23, falha barulhenta).
 
 Para de vez sem trabalho independente, ao atingir N sessões ou no segundo CI
-vermelho seguido. No fim, o log com as três listas — feitas, paradas com a
-pergunta, PRs esperando merge — vai para a tela e para `.git/rodar-fila/`.
+vermelho seguido. Durante a rodada, uma linha curta por etapa, com a hora — da
+sessão (lida do `stream-json`: arquivo editado, testes, commit, PR, CI, portão)
+e do script —, vai para a tela e para o log em `.git/rodar-fila/` na mesma hora;
+interrompida (Ctrl+C, SIGTERM, SIGHUP), a última linha diz isso. No fim, o mesmo
+log ganha as três listas — feitas, paradas com a pergunta, PRs esperando merge.
 
 Só vira prompt texto escrito pela conta `thabata-orbeteli` (DONA) — a resposta
 da issue `decisão` e o corpo da issue `aplicar` — e só se nenhuma outra conta o
 editou; editado por outra, o script recusa e comenta na issue. O `gh` tem de
 estar autenticado nessa conta. Os comentários do próprio script levam a marca
 `<!-- rodar-fila -->`, e é ela que separa "o script perguntou" de "a Thábata
-respondeu".
+respondeu". Os de andamento ("rodando", "PR aberto", "parada") levam outra marca,
+`<!-- rodar-fila andamento -->`, e não contam nem como pergunta nem como resposta.
 """
 
 import argparse
@@ -39,9 +47,12 @@ import fcntl
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unicodedata
 from pathlib import Path
 
@@ -49,6 +60,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fila  # noqa: E402
 
 MARCA = "<!-- rodar-fila -->"
+# Comentário de andamento: informa, não pergunta — fica fora da leitura das respostas.
+MARCA_ANDAMENTO = "<!-- rodar-fila andamento -->"
 # A única conta cujo texto vira prompt — e a que o `gh` tem de estar usando.
 DONA = "thabata-orbeteli"
 ROTULOS = {
@@ -65,12 +78,19 @@ PRAZO_SESSAO = int(os.environ.get("RODAR_FILA_PRAZO_SESSAO", str(4 * 3600)))
 PRAZO_CI = int(os.environ.get("RODAR_FILA_PRAZO_CI", str(45 * 60)))
 INTERVALO_CI = os.environ.get("RODAR_FILA_INTERVALO_CI", "30")
 PRAZO_REDE = 60
+# Depois do merge, o GitHub fecha a issue do `Closes #N` em alguns segundos.
+ESPERA_FECHAR = float(os.environ.get("RODAR_FILA_ESPERA_FECHAR", "5"))
+TENTATIVAS_FECHAR = 3
 CI_VERMELHO_PARA = 2
 MAX_RECUSAS = 20  # trava contra laço: cada recusa comenta e tira a issue da fila
 
 
 class Parar(Exception):
     """Para o laço inteiro, com o motivo no log."""
+
+
+class Interrompida(BaseException):
+    """Sinal de fora (Ctrl+C, SIGTERM, SIGHUP). BaseException: nada a engole no caminho."""
 
 
 def rodar(args, cwd, timeout=PRAZO_REDE, **kw):
@@ -132,7 +152,7 @@ def depois_da_marca(issue, login):
     """Textos do login depois do último comentário do script — a resposta nova."""
     textos = []
     for c in issue.get("comments") or []:
-        if autor(c) != login:
+        if autor(c) != login or e_andamento(c):
             continue
         if MARCA in (c.get("body") or ""):
             textos = []
@@ -142,8 +162,12 @@ def depois_da_marca(issue, login):
 
 
 def script_ja_comentou(issue, login):
-    return any(autor(c) == login and MARCA in (c.get("body") or "")
+    return any(autor(c) == login and not e_andamento(c) and MARCA in (c.get("body") or "")
                for c in issue.get("comments") or [])
+
+
+def e_andamento(comentario):
+    return MARCA_ANDAMENTO in (comentario.get("body") or "")
 
 
 # ── quem escreveu e quem editou ───────────────────────────────────────────────
@@ -199,7 +223,7 @@ def texto_conferido(cwd, trabalho):
     ]
     usados = []
     for c in comentarios:
-        if autor(c) != DONA:
+        if autor(c) != DONA or e_andamento(c):
             continue
         if MARCA in (c.get("body") or ""):
             usados = []
@@ -276,11 +300,22 @@ def escolher(estado, login):
             return {"tipo": "decisao", "tarefa": m.group(1), "issue": issue,
                     "texto": "\n\n".join(resposta)}, pulos
 
-    em_curso = {int(m.group(1)) for b in estado["branches"] if (m := BRANCH_APLICAR.match(b))}
+    em_curso = {}
+    for b in estado["branches"]:
+        if m := BRANCH_APLICAR.match(b):
+            em_curso.setdefault(int(m.group(1)), []).append(b.removeprefix("origin/"))
+    prs = {p["headRefName"]: p for p in estado["prs"]}
     for issue in estado["aplicar"]:
         if issue["number"] in em_curso:
-            pulos.append(f"issue aplicar #{issue['number']}: já tem branch aplicar/issue-"
-                         f"{issue['number']}-… (PR esperando)")
+            nomes = em_curso[issue["number"]]
+            abertos = [prs[n] for n in nomes if n in prs]
+            if abertos:
+                pulos.append(f"issue aplicar #{issue['number']}: "
+                             + ", ".join(f"PR #{p['number']}" for p in abertos)
+                             + " esperando merge (fecha pelo `Closes`)")
+            else:
+                pulos.append(f"issue aplicar #{issue['number']}: branch {', '.join(nomes)} "
+                             "sem PR aberto — confira à mão")
             continue
         novas = depois_da_marca(issue, login)
         if script_ja_comentou(issue, login) and not novas:
@@ -327,6 +362,7 @@ def prompt_da_sessao(trabalho):
     # Sem o título: a conferência de edição cobre corpo e comentários, não o título,
     # que outra conta com escrita poderia renomear.
     return (f"/proxima-tarefa aplicar=#{n} sem-supervisao\n\n"
+            f"O corpo do PR leva a linha `Closes #{n}`: a issue fecha quando o merge sai.\n\n"
             f"Prompt da Thábata na issue #{n}:\n\n{trabalho['texto']}")
 
 
@@ -344,31 +380,238 @@ def escrever_privado(arq, texto):
         f.write(texto)
 
 
-def rodar_sessao(cwd, trabalho, pasta, resultados, numero):
+def anexar_privado(arq, texto):
+    """Acrescenta e fecha na hora: o que já foi escrito sobrevive a um kill."""
+    fd = os.open(arq, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    with os.fdopen(fd, "a", encoding="utf-8") as f:
+        f.write(texto)
+
+
+class Andamento:
+    """Uma linha curta por etapa, com a hora: na tela e no log, no momento em que
+    acontece — interrompida a rodada, a última linha do log é a última etapa."""
+
+    def __init__(self, arq=None):
+        self.arq = arq
+        self.ultima = None
+
+    def __call__(self, texto):
+        linha = f"{datetime.datetime.now():%H:%M:%S} {texto}"
+        self.ultima = texto
+        # O log primeiro: com o terminal fechado (SIGHUP), a tela some e o print falha —
+        # a linha tem de já estar no arquivo, e a falha da tela não para a rodada.
+        if self.arq is not None:
+            anexar_privado(self.arq, f"- {linha}\n")
+        try:
+            print(linha, flush=True)
+        except (OSError, ValueError):
+            pass
+
+
+# ── o stream da sessão ────────────────────────────────────────────────────────
+#
+# `claude -p --output-format stream-json` escreve um evento JSON por linha: `system`
+# (init), `assistant` (com os `tool_use`), `user` (com os `tool_result`) e `result`.
+# Daqui sai só o que muda a etapa; o stream inteiro vai para `{início}-sessao-N.jsonl`.
+
+EDITA = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+PR_MCP = "mcp__github__create_pull_request"
+MERGE_MCP = "mcp__github__merge_pull_request"
+COMANDOS = (  # (tipo, padrão no comando do Bash) — o primeiro que casa
+    ("testes", re.compile(r"\bpytest\b")),
+    ("commit", re.compile(r"\bgit\b[^|;&\n]*\bcommit\b")),
+    ("pr", re.compile(r"\bgh\s+pr\s+create\b")),
+    ("ci", re.compile(r"\bgh\s+(?:pr\s+checks|run\s+watch)\b")),
+)
+RESUMO_PYTEST = re.compile(r"\d+ (?:passed|failed|errors?)\b.*")
+
+
+def curto(texto, limite=100):
+    linha = next((x.strip() for x in (texto or "").splitlines() if x.strip()), "")
+    return linha if len(linha) <= limite else linha[: limite - 1] + "…"
+
+
+def texto_do_resultado(bloco):
+    conteudo = bloco.get("content")
+    if isinstance(conteudo, list):
+        return "\n".join(c.get("text") or "" for c in conteudo if isinstance(c, dict))
+    return conteudo if isinstance(conteudo, str) else ""
+
+
+class LeitorDaSessao:
+    def __init__(self, etapa, cwd):
+        self.etapa = etapa
+        self.cwd = Path(cwd)
+        self.pendentes = {}  # id do tool_use → tipo da etapa
+        self.editados = set()
+
+    def linha(self, texto):
+        try:
+            evento = json.loads(texto)
+        except json.JSONDecodeError:
+            return  # stderr do claude ou linha partida: fica só no .jsonl
+        if not isinstance(evento, dict):
+            return
+        tipo = evento.get("type")
+        if tipo == "system" and evento.get("subtype") == "init":
+            self.etapa(f"sessão iniciada ({evento.get('model') or '?'})")
+        elif tipo in ("assistant", "user"):
+            for bloco in (evento.get("message") or {}).get("content") or []:
+                if not isinstance(bloco, dict):
+                    continue
+                if bloco.get("type") == "tool_use":
+                    self.uso(bloco)
+                elif bloco.get("type") == "tool_result":
+                    self.resultado(bloco)
+        elif tipo == "result":
+            duracao = evento.get("duration_ms")
+            minutos = duracao / 60000 if isinstance(duracao, (int, float)) else 0
+            self.etapa(f"sessão terminou ({evento.get('subtype') or '?'}, "
+                       f"{evento.get('num_turns') or 0} turnos, {minutos:.1f} min)")
+
+    def uso(self, bloco):
+        nome, entrada = bloco.get("name"), bloco.get("input")
+        if not isinstance(entrada, dict):
+            entrada = {}
+        if nome in EDITA:
+            caminho = str(entrada.get("file_path") or entrada.get("notebook_path") or "?")
+            try:
+                caminho = str(Path(caminho).relative_to(self.cwd))
+            except ValueError:
+                pass
+            if caminho not in self.editados:
+                self.editados.add(caminho)
+                self.etapa(f"arquivo editado: {caminho}")
+            return
+        if nome == "Bash":
+            comando = str(entrada.get("command") or "")
+            tipo = next((t for t, padrao in COMANDOS if padrao.search(comando)), None)
+        elif nome == PR_MCP:
+            tipo = "pr"
+        elif nome == MERGE_MCP:
+            tipo = "merge"
+            self.etapa(f"merge pedido ao portão (PR #{entrada.get('pullNumber', '?')})")
+        else:
+            tipo = None
+        if tipo == "testes":
+            self.etapa("testes rodando")
+        if tipo:
+            self.pendentes[bloco.get("id")] = tipo
+
+    def resultado(self, bloco):
+        tipo = self.pendentes.pop(bloco.get("tool_use_id"), None)
+        if tipo is None:
+            return
+        ok = not bloco.get("is_error")
+        texto = texto_do_resultado(bloco)
+        if tipo == "testes":
+            resumo = [m.group(0).strip(" =") for x in texto.splitlines()
+                      if (m := RESUMO_PYTEST.search(x))]
+            detalhe = f" — {curto(resumo[-1])}" if resumo else ""
+            # `pytest | tail` sai com 0 mesmo vermelho: o resumo do pytest também decide.
+            vermelho = not ok or (resumo and re.search(r"\b\d+ (?:failed|errors?)\b", resumo[-1]))
+            self.etapa(f"testes falharam{detalhe}" if vermelho else f"testes ok{detalhe}")
+        elif tipo == "commit":
+            m = re.search(r"\[[^\]\s]+ ([0-9a-f]{7,40})\]", texto)
+            if ok:
+                self.etapa(f"commit {m.group(1)}" if m else "commit")
+            else:
+                self.etapa(f"commit falhou: {curto(texto)}")
+        elif tipo == "pr":
+            m = re.search(r"/pull/(\d+)", texto)
+            if ok:
+                self.etapa(f"PR aberto: #{m.group(1)}" if m else "PR aberto")
+            else:
+                self.etapa(f"abrir o PR falhou: {curto(texto)}")
+        elif tipo == "ci":
+            self.etapa("CI verde" if ok else f"CI não verde: {curto(texto)}")
+        elif tipo == "merge":
+            self.etapa("portão liberou — merge feito" if ok
+                       else f"portão não liberou: {curto(texto)}")
+
+
+FOLGA_FIM = 5  # s entre o fim do claude e a derrubada do que ele deixou rodando
+
+
+def encerrar(proc):
+    """Derruba o grupo de processos da sessão: o claude e o que ele abriu. Sempre o
+    grupo, mesmo com o claude já morto — um filho que ignora SIGTERM leva o SIGKILL."""
+    for sinal in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sinal)
+        except (ProcessLookupError, PermissionError):
+            return  # grupo vazio
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa):
     # O arquivo de resultado fica fora do `.git/` (a sessão pode não ter permissão
     # de escrever lá) — numa pasta temporária só deste rodar-fila.
     arq = resultados / f"resultado-{numero}.json"
     arq.unlink(missing_ok=True)
-    args = ["claude", "-p", prompt_da_sessao(trabalho),
-            "--permission-mode", "auto", "--output-format", "json"]
+    args = ["claude", "-p", prompt_da_sessao(trabalho), "--permission-mode", "auto",
+            "--output-format", "stream-json", "--verbose"]
     if trabalho.get("modelo"):
         modelo, esforco = trabalho["modelo"]
         args += ["--model", modelo, "--effort", esforco]
     env = {**os.environ, "RODAR_FILA_RESULTADO": str(arq),
            "RODAR_FILA_ALVO": alvo_da_sessao(trabalho)}
+    escrever_privado(bruto, "")
+    leitor = LeitorDaSessao(etapa, cwd)
     try:
-        r = subprocess.run(
-            args, cwd=cwd, capture_output=True, text=True, timeout=PRAZO_SESSAO,
-            stdin=subprocess.DEVNULL, env=env,
+        # Grupo de processos próprio: o script derruba a sessão inteira (e os comandos
+        # que ela abriu) no prazo ou quando é interrompido — nada fica órfão.
+        proc = subprocess.Popen(
+            args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, env=env, text=True, encoding="utf-8",
+            errors="replace", start_new_session=True,
         )
-        escrever_privado(pasta / f"sessao-{numero}.json", r.stdout + r.stderr)
-    except subprocess.TimeoutExpired as erro:
-        raise Parar(f"sessão {numero} passou de {PRAZO_SESSAO} s") from erro
     except OSError as erro:
         raise Parar(f"não consegui abrir o claude: {erro}") from erro
+    relogio = None
+    try:
+        estourou = threading.Event()
+
+        def estourar():
+            if proc.poll() is None:  # já terminou sozinho: não é estouro
+                estourou.set()
+                encerrar(proc)
+
+        def vigiar():
+            # Um filho deixado em background (`runserver &`) herda o stdout e seguraria
+            # a leitura até o prazo: terminado o claude, o grupo cai depois da folga.
+            proc.wait()
+            time.sleep(FOLGA_FIM)
+            encerrar(proc)
+
+        relogio = threading.Timer(PRAZO_SESSAO, estourar)
+        relogio.daemon = True
+        relogio.start()
+        threading.Thread(target=vigiar, daemon=True).start()
+        estranhas = 0
+        for linha in proc.stdout:
+            anexar_privado(bruto, linha)
+            try:
+                leitor.linha(linha)
+            except Exception as erro:  # só exibição: não derruba a sessão no meio
+                estranhas += 1
+                if estranhas == 1:
+                    etapa(f"aviso: evento do stream não lido ({type(erro).__name__}) — "
+                          f"fica no {bruto.name}")
+        proc.wait()
+    finally:
+        if relogio is not None:
+            relogio.cancel()
+        encerrar(proc)
+        proc.stdout.close()
+    if estourou.is_set():
+        raise Parar(f"sessão {numero} passou de {PRAZO_SESSAO} s")
     if not arq.exists():
         raise Parar(f"sessão {numero} terminou sem arquivo de resultado "
-                    f"(saída em {pasta}/sessao-{numero}.json)")
+                    f"(saída em {bruto})")
     try:
         resultado = json.loads(arq.read_text(encoding="utf-8"))
     except json.JSONDecodeError as erro:
@@ -400,12 +643,68 @@ def estado_do_ci(cwd, pr):
 # ── issues ────────────────────────────────────────────────────────────────────
 
 
-def comentar(cwd, numero, texto):
-    rodar(["gh", "issue", "comment", str(numero), "--body", f"{MARCA}\n{texto}"], cwd)
+def comentar(cwd, numero, texto, marca=MARCA):
+    rodar(["gh", "issue", "comment", str(numero), "--body", f"{marca}\n{texto}"], cwd)
+
+
+def informar(cwd, numero, texto):
+    """Comentário de andamento: não pergunta nada e não zera a leitura das respostas."""
+    comentar(cwd, numero, texto, marca=MARCA_ANDAMENTO)
 
 
 def fechar(cwd, numero):
     rodar(["gh", "issue", "close", str(numero)], cwd)
+
+
+# ── `Closes #N` — a issue `aplicar` fecha no merge, automático ou manual ─────────
+
+def fecha_a_issue(corpo, numero):
+    """Palavra-chave do GitHub que fecha a issue no merge (`Refs` não fecha)."""
+    return re.search(rf"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#{numero}\b",
+                     corpo or "") is not None
+
+
+def garantir_closes(cwd, pr, numero, etapa):
+    """PR que ainda espera merge: põe `Closes #N` no fim do corpo, se a sessão não pôs.
+    Devolve True se precisou acrescentar."""
+    try:
+        corpo = gh_json(cwd, "pr", "view", pr, "--json", "body").get("body") or ""
+        if fecha_a_issue(corpo, numero):
+            return False
+        rodar(["gh", "pr", "edit", pr, "--body", f"{corpo.rstrip()}\n\nCloses #{numero}\n"],
+              cwd)
+    except Parar as erro:
+        # Não para a rodada: o PR existe e o CI ainda vale conferir. O comentário de fim
+        # na issue diz que ela não vai fechar sozinha.
+        etapa(f"não consegui pôr Closes #{numero} no PR: {erro}")
+        return None
+    etapa(f"Closes #{numero} acrescentado ao corpo do PR")
+    return True
+
+
+def conferir_mergeado(cwd, pr):
+    """`merge_feito` é o que a sessão diz; antes de fechar a issue, o GitHub confirma."""
+    estado = (gh_json(cwd, "pr", "view", pr, "--json", "state").get("state") or "").upper()
+    if estado != "MERGED":
+        raise Parar(f"a sessão disse merge feito, mas o PR {pr} não está mergeado "
+                    f"({estado or 'sem estado'})")
+
+
+def garantir_fechada(cwd, numero, pr, etapa):
+    """Depois do merge, a issue tem de estar fechada. O GitHub fecha pelo `Closes #N`
+    em segundos; se não fechou (corpo sem a palavra-chave), o script fecha e diz por
+    quê — merge feito com a issue aberta seria falha silenciosa (§4.23)."""
+    for tentativa in range(TENTATIVAS_FECHAR):
+        estado = gh_json(cwd, "issue", "view", str(numero), "--json", "state")
+        if (estado.get("state") or "").upper() == "CLOSED":
+            etapa(f"issue #{numero} fechada pelo merge")
+            return
+        if tentativa + 1 < TENTATIVAS_FECHAR:
+            time.sleep(ESPERA_FECHAR)
+    informar(cwd, numero, f"O merge de {pr} não fechou esta issue (o corpo do PR não tinha "
+                          f"`Closes #{numero}`). Fechada pelo rodar-fila.")
+    fechar(cwd, numero)
+    etapa(f"issue #{numero} não fechou pelo merge — fechada pelo script")
 
 
 def corpo_da_pergunta(tid, pergunta):
@@ -472,11 +771,11 @@ def garantir_rotulos(cwd):
 # ── o laço ────────────────────────────────────────────────────────────────────
 
 
-def tratar(cwd, trabalho, resultado, log):
+def tratar(cwd, trabalho, resultado, log, etapa):
     """Aplica o resultado de uma sessão.
 
-    Devolve `{"pr": url | None, "merge": bool}` — o PR que ainda espera merge
-    (o laço confere o CI dele) e se houve merge nesta sessão."""
+    Devolve `{"pr": url | None, "merge": url | None}` — o PR que ainda espera merge
+    (o laço confere o CI dele) e o PR mergeado nesta sessão."""
     issue = trabalho["issue"]
     tipo = resultado["resultado"]
 
@@ -488,7 +787,8 @@ def tratar(cwd, trabalho, resultado, log):
             raise Parar("resultado `ambigua` sem pergunta.titulo")
         comentar(cwd, issue["number"], pergunta)
         log["paradas"].append(f"issue #{issue['number']} ({issue['url']}): {pergunta}")
-        return {"pr": None, "merge": False}
+        etapa(f"parada: issue #{issue['number']} — pergunta comentada nela: {curto(pergunta)}")
+        return {"pr": None, "merge": None}
 
     if trabalho["tipo"] == "decisao":
         commit = resultado.get("commit_decisao")
@@ -496,32 +796,38 @@ def tratar(cwd, trabalho, resultado, log):
             raise Parar(f"sessão da decisão #{issue['number']} sem commit_decisao")
         comentar(cwd, issue["number"], f"aplicado em {commit}")
         fechar(cwd, issue["number"])
+        etapa(f"decisão #{issue['number']} aplicada em {commit} — issue fechada")
 
     if trabalho["tipo"] == "aplicar":
+        # A parada de uma `aplicar` é a pergunta na própria issue (`ambigua`); a issue
+        # nunca é fechada aqui — quem fecha é o merge, pelo `Closes #N`.
+        if tipo == "parado":
+            raise Parar("resultado `parado` numa issue aplicar — devia ser `ambigua` "
+                        "(a pergunta vai na própria issue)")
         if not resultado.get("pr"):
             raise Parar(f"sessão da issue aplicar #{issue['number']} sem PR")
-        comentar(cwd, issue["number"], f"PR: {resultado['pr']}")
-        fechar(cwd, issue["number"])
 
     rotulo = trabalho["tarefa"] or f"issue aplicar #{issue['number']}"
     if tipo == "parado":
         pergunta = validar_pergunta(resultado)
-        if trabalho["tarefa"] is None:
-            raise Parar("resultado `parado` numa issue aplicar — devia ser `ambigua`")
         url = abrir_decisao(cwd, trabalho["tarefa"], pergunta)
         log["paradas"].append(f"{rotulo}: {pergunta['titulo']} — {url}")
-        return {"pr": None, "merge": False}
+        etapa(f"parada: {trabalho['tarefa']} · {curto(pergunta['titulo'])} — {url}")
+        return {"pr": None, "merge": None}
     if not resultado.get("pr"):
         raise Parar(f"{rotulo}: resultado `{tipo}` sem PR")
     if resultado.get("merge_feito"):
         log["feitas"].append(f"{rotulo}: {resultado['pr']}")
-        return {"pr": None, "merge": True}
-    return {"pr": resultado["pr"], "merge": False}
+        etapa(f"merge feito: {resultado['pr']}")
+        return {"pr": None, "merge": resultado["pr"]}
+    etapa(f"PR esperando merge: {resultado['pr']}")
+    return {"pr": resultado["pr"], "merge": None}
 
 
-def escrever_log(log, pasta, prs_abertos):
-    linhas = [f"# rodar-fila — {log['inicio']}", ""]
-    linhas += ["## Feitas (merge na main)", *(f"- {x}" for x in log["feitas"] or ["nenhuma"]), ""]
+def escrever_log(log, arq, prs_abertos):
+    """Acrescenta o resumo ao log da rodada, depois das linhas de andamento."""
+    linhas = ["", "## Feitas (merge na main)",
+              *(f"- {x}" for x in log["feitas"] or ["nenhuma"]), ""]
     linhas += ["## Paradas com a pergunta",
                *(f"- {x}" for x in log["paradas"] or ["nenhuma"]), ""]
     esperando = [f"#{p['number']} {p['headRefName']} — {p['url']}"
@@ -531,12 +837,11 @@ def escrever_log(log, pasta, prs_abertos):
     linhas += ["## Puladas na última escolha", *(f"- {x}" for x in log["pulos"] or ["nenhuma"]),
                "", f"**Parou:** {log['motivo']}", ""]
     texto = "\n".join(linhas)
-    arq = pasta / f"{log['inicio'].replace(':', '')}.md"
-    escrever_privado(arq, texto)
-    return texto, arq
+    anexar_privado(arq, texto)
+    return texto
 
 
-def laco(cwd, limite, pasta, resultados, log):
+def laco(cwd, limite, pasta, resultados, log, etapa):
     login = conferir_login(cwd)
     garantir_rotulos(cwd)
     vermelhos = 0
@@ -545,7 +850,7 @@ def laco(cwd, limite, pasta, resultados, log):
         estado = ler_estado(cwd, login)
         trabalho, log["pulos"] = escolher(estado, login)
         for pulo in log["pulos"]:
-            print(f"pulada — {pulo}", flush=True)
+            etapa(f"pulada — {pulo}")
         if trabalho is None:
             log["motivo"] = "sem tarefa independente nem issue para aplicar"
             return
@@ -557,28 +862,64 @@ def laco(cwd, limite, pasta, resultados, log):
                 if recusas > MAX_RECUSAS:
                     raise Parar(f"mais de {MAX_RECUSAS} issues recusadas numa rodada")
                 recusar_editada(cwd, trabalho, conta, log)
-                print(f"recusada — issue #{trabalho['issue']['number']}: editada por {conta}",
-                      flush=True)
+                etapa(f"recusada — issue #{trabalho['issue']['number']}: editada por {conta}")
                 continue
             trabalho["texto"] = texto
         arvore_limpa(cwd)
         numero += 1
-        alvo = trabalho["tarefa"] or f"issue aplicar #{trabalho['issue']['number']}"
-        print(f"sessão {numero}/{limite}: {trabalho['tipo']} {alvo}", flush=True)
-        resultado = rodar_sessao(cwd, trabalho, pasta, resultados, numero)
-        saida = tratar(cwd, trabalho, resultado, log)
+        alvo = trabalho["tarefa"] or f"issue #{trabalho['issue']['number']}"
+        etapa(f"sessão {numero}/{limite}: {trabalho['tipo']} {alvo}")
+        origem = trabalho["issue"]["number"] if trabalho["tipo"] == "aplicar" else None
+        if origem is not None:
+            log["origem"] = origem  # antes do comentário: interrompida aqui, ainda avisa
+            informar(cwd, origem, f"rodando — sessão {numero} do rodar-fila começou às "
+                                  f"{datetime.datetime.now():%H:%M}.")
+        bruto = pasta / f"{log['inicio'].replace(':', '')}-sessao-{numero}.jsonl"
+        resultado = rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa)
+        saida = tratar(cwd, trabalho, resultado, log, etapa)
         if saida["merge"]:
             vermelhos = 0  # o portão só libera merge com CI verde
+            if origem is not None:
+                conferir_mergeado(cwd, saida["merge"])
+                informar(cwd, origem, f"merge feito: {saida['merge']}. A issue fecha pelo "
+                                      f"`Closes #{origem}` do PR.")
+                garantir_fechada(cwd, origem, saida["merge"], etapa)
         pr = saida["pr"]
         if pr is None:
+            log["origem"] = None  # merge, ou a pergunta já comentada na issue
             continue
+        acrescentado = garantir_closes(cwd, pr, origem, etapa) if origem is not None else False
         ci = estado_do_ci(cwd, pr)
+        etapa(f"CI do PR: {ci}")
         log["ci"][pr] = ci
+        if origem is not None:
+            if acrescentado is None:
+                fecha = (f"O rodar-fila não conseguiu pôr `Closes #{origem}` no PR: feche "
+                         "esta issue à mão depois do merge.")
+            else:
+                nota = " (acrescentado pelo rodar-fila)" if acrescentado else ""
+                fecha = (f"A issue fecha quando o merge sair, pelo `Closes #{origem}` do "
+                         f"PR{nota}.")
+            informar(cwd, origem, f"PR aberto, esperando merge: {pr} · CI {ci}. Merge "
+                                  f"manual, ou o portão não liberou. {fecha}")
+            log["origem"] = None
         vermelhos = vermelhos + 1 if ci == "vermelho" else 0
         if vermelhos >= CI_VERMELHO_PARA:
             log["motivo"] = f"CI vermelho {CI_VERMELHO_PARA} vezes seguidas (último: {pr})"
             return
     log["motivo"] = f"limite de {limite} sessões"
+
+
+def avisar_origem(cwd, log, texto, etapa):
+    """A rodada parou com uma issue `aplicar` em curso: o fim vai na issue, que fica
+    aberta. Sem rede, só o log registra — o erro original não é trocado por este."""
+    origem = log.get("origem")
+    if origem is None:
+        return
+    try:
+        informar(cwd, origem, f"{texto} A issue continua aberta.")
+    except Parar as erro:
+        etapa(f"não consegui comentar na issue #{origem}: {erro}")
 
 
 def seco(cwd):
@@ -626,29 +967,58 @@ def main(argv=None):
         if args.seco:
             seco(cwd)
             return 0
-        pasta = pasta_git / "rodar-fila"
-        pasta.mkdir(mode=0o700, exist_ok=True)
-        log = {"inicio": datetime.datetime.now().strftime("%Y-%m-%d-%H:%M"),
-               "feitas": [], "paradas": [], "pulos": [], "ci": {}, "motivo": ""}
-        codigo = 0
-        try:
-            with tempfile.TemporaryDirectory(prefix="rodar-fila-") as resultados:
-                laco(cwd, args.n, pasta, Path(resultados), log)
-        except Parar as erro:
-            log["motivo"] = f"erro — {erro}"
-            codigo = 1
+        return rodada(cwd, args.n, pasta_git)
+    finally:
+        os.close(trava)
+
+
+def interromper(sinal, _quadro):
+    raise Interrompida(signal.Signals(sinal).name)
+
+
+def rodada(cwd, limite, pasta_git):
+    pasta = pasta_git / "rodar-fila"
+    pasta.mkdir(mode=0o700, exist_ok=True)
+    inicio = datetime.datetime.now().strftime("%Y-%m-%d-%H:%M:%S")
+    arq = pasta / f"{inicio.replace(':', '')}.md"
+    escrever_privado(arq, f"# rodar-fila — {inicio}\n\n## Andamento\n\n")
+    etapa = Andamento(arq)
+    log = {"inicio": inicio, "feitas": [], "paradas": [], "pulos": [], "ci": {},
+           "motivo": "", "origem": None}
+    # Ctrl+C, kill e o terminal fechado viram uma linha no log, não silêncio.
+    for sinal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sinal, interromper)
+    codigo = 0
+    try:
+        with tempfile.TemporaryDirectory(prefix="rodar-fila-") as resultados:
+            laco(cwd, limite, pasta, Path(resultados), log, etapa)
+    except Parar as erro:
+        log["motivo"] = f"erro — {erro}"
+        codigo = 1
+        etapa(f"parada: {erro}")
+        avisar_origem(cwd, log, f"parada — {erro}.", etapa)
+    except Exception as erro:  # bug do script: falha barulhenta, com o fim na issue
+        log["motivo"] = f"erro inesperado — {type(erro).__name__}: {erro}"
+        codigo = 1
+        etapa(f"parada: {log['motivo']}")
+        avisar_origem(cwd, log, f"parada — {log['motivo']}.", etapa)
+    except Interrompida as sinal:
+        ultima = etapa.ultima or "nenhuma"
+        log["motivo"] = f"interrompida ({sinal}) — última etapa: {ultima}"
+        codigo = 130
+        etapa(f"interrompida ({sinal}) — a etapa acima é onde parou")
+        # Um segundo Ctrl+C durante o aviso encerra na hora; o log já tem a linha.
+        avisar_origem(cwd, log, f"interrompida ({sinal}) — última etapa: {ultima}.", etapa)
+    prs = []
+    if codigo != 130:
         try:
             prs = gh_json(cwd, "pr", "list", "--state", "open", "--limit", "100",
                           "--json", "number,headRefName,url")
         except Parar as erro:
-            prs = []
             log["motivo"] += f" · não consegui listar os PRs: {erro}"
-        texto, arq = escrever_log(log, pasta, prs)
-        print(texto)
-        print(f"log: {arq}")
-        return codigo
-    finally:
-        os.close(trava)
+    print(escrever_log(log, arq, prs))
+    print(f"log: {arq}")
+    return codigo
 
 
 if __name__ == "__main__":

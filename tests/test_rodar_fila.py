@@ -6,19 +6,29 @@ arquivo de resultado. O `claude` falso falha alto se duas sessões se sobrepõem
 
 import fcntl
 import json
+import os
+import queue
+import re
+import signal
 import stat
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
+import pytest
+
 from tests.apoio_fila import (
-    chamadas, fila, git, instalar_falsos, ler_estado, repositorio, tarefa,
+    chamadas, ev_bash, fila, git, instalar_falsos, ler_estado, mesclar_a_mao, repositorio,
+    roteiro, tarefa,
 )
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / "scripts" / "rodar_fila.py"
 CASCA = RAIZ / "scripts" / "rodar-fila.sh"
 MARCA = "<!-- rodar-fila -->"
+ANDAMENTO = "<!-- rodar-fila andamento -->"
 DONA = "thabata-orbeteli"
 URL = "https://github.com/dono/pet_hub/pull/{}"
 
@@ -59,11 +69,12 @@ def prompt(chamada):
     return chamada[chamada.index("-p") + 1]
 
 
-def sessao_pr(tid, n, branch=None, merge=False, checks=0):
+def sessao_pr(tid, n, branch=None, merge=False, checks=0, corpo="Plano."):
     url = URL.format(n)
     return {
         "branch": branch or f"tarefa/{tid}-x",
-        "pr": {"number": n, "headRefName": branch or f"tarefa/{tid}-x", "url": url},
+        "pr": {"number": n, "headRefName": branch or f"tarefa/{tid}-x", "url": url,
+               "body": corpo},
         "checks": {url: checks},
         "feito_na_main": tid if merge else None,
         "resultado": {"resultado": "feito" if merge else "pr", "tarefa": tid, "pr": url,
@@ -292,11 +303,31 @@ def test_comentario_de_outro_login_nao_conta_como_decisao(tmp_path):
 # --- issues `aplicar` ---------------------------------------------------------------
 
 
-def test_issue_aplicar_vira_pr_e_fecha_com_o_link(tmp_path):
-    pedido = issue(120, "trocar o texto do botão", "aplicar", corpo="Troque Salvar por Gravar.")
-    sessao = sessao_pr(None, 12, branch="aplicar/issue-120-texto")
+def issue_do_estado(tmp_path, numero):
+    return next(i for i in ler_estado(tmp_path)["issues"] if i["number"] == numero)
+
+
+def corpo_do_pr(tmp_path, numero):
+    return next(p for p in ler_estado(tmp_path)["prs"] if p["number"] == numero)["body"]
+
+
+def sessao_aplicar(n_pr, merge, corpo):
+    """Sessão de issue `aplicar` #120 que abre o PR `n_pr`; `merge`: o portão liberou."""
+    branch = "aplicar/issue-120-texto"
+    sessao = sessao_pr(None, n_pr, branch=branch, merge=merge, corpo=corpo)
     sessao["resultado"]["tarefa"] = None
-    clone, env = preparar(tmp_path, [sessao], issues=[pedido])
+    sessao["eventos"] = roteiro(n_pr, branch, merge=merge)
+    return sessao
+
+
+PEDIDO = issue(120, "trocar o texto do botão", "aplicar", corpo="Troque Salvar por Gravar.")
+
+
+def test_aplicar_com_merge_pelo_portao_fecha_a_issue_pelo_closes(tmp_path):
+    """Rodada normal: o PR leva `Closes #120`, o merge sai pelo portão e o GitHub fecha a
+    issue — o script só confere. Comentário de início e de fim na issue."""
+    sessao = sessao_aplicar(12, merge=True, corpo="Plano.\n\nCloses #120")
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
 
     r = rodar(clone, env, "-n", "1")
 
@@ -304,9 +335,162 @@ def test_issue_aplicar_vira_pr_e_fecha_com_o_link(tmp_path):
     p = prompt(sessoes_abertas(tmp_path)[0])
     assert p.startswith("/proxima-tarefa aplicar=#120 sem-supervisao")
     assert "Troque Salvar por Gravar." in p
-    fechada = next(i for i in ler_estado(tmp_path)["issues"] if i["number"] == 120)
+    assert "`Closes #120`" in p  # a sessão é avisada antes de abrir o PR
+    fechada = issue_do_estado(tmp_path, 120)
     assert fechada["state"] == "closed"
-    assert fechada["comments"][-1]["body"] == f"{MARCA}\nPR: {URL.format(12)}"
+    # Fechou pela palavra-chave no merge, não por um `gh issue close` do script.
+    assert ["gh", "issue", "close", "120"] not in chamadas(tmp_path)
+    inicio, fim = fechada["comments"][0]["body"], fechada["comments"][-1]["body"]
+    assert inicio.startswith(ANDAMENTO) and "rodando" in inicio
+    assert fim.startswith(ANDAMENTO) and "merge feito" in fim and URL.format(12) in fim
+    assert len(fechada["comments"]) == 2  # um no início, um no fim
+
+
+def test_github_que_fecha_com_atraso_nao_faz_o_script_fechar(tmp_path):
+    """O `Closes` fecha a issue alguns segundos depois do merge: a segunda leitura já
+    vê fechada, e o script não fecha nem comenta "não fechou" em falso."""
+    sessao = sessao_aplicar(12, merge=True, corpo="Plano.")  # o falso não fecha sozinho
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+    estado = ler_estado(tmp_path)
+    estado["fechar_na_leitura"] = {"120": 2}
+    (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+    env["RODAR_FILA_ESPERA_FECHAR"] = "0"
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert ["gh", "issue", "close", "120"] not in chamadas(tmp_path)
+    assert "issue #120 fechada pelo merge" in r.stdout
+    assert not any("não fechou" in c["body"] for c in issue_do_estado(tmp_path, 120)["comments"])
+
+
+def test_merge_feito_declarado_com_pr_aberto_nao_fecha_a_issue(tmp_path):
+    """§4.23: `merge_feito` é o que a sessão diz; o script confere no GitHub. PR ainda
+    aberto = para tudo, e a issue fica aberta (o pedido não some da fila)."""
+    sessao = sessao_aplicar(12, merge=False, corpo="Closes #120")
+    sessao["resultado"]["merge_feito"] = True
+    sessao["resultado"]["resultado"] = "feito"
+    sessao["mesclar"] = False  # o portão recusou; a sessão declarou errado
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+    env["RODAR_FILA_ESPERA_FECHAR"] = "0"
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    assert "não está mergeado" in r.stdout
+    aberta = issue_do_estado(tmp_path, 120)
+    assert aberta["state"] == "open"
+    assert ["gh", "issue", "close", "120"] not in chamadas(tmp_path)
+    assert "não está mergeado" in aberta["comments"][-1]["body"]
+
+
+def test_merge_sem_closes_no_corpo_o_script_fecha_a_issue(tmp_path):
+    """Reconciliação (§4.23): o merge saiu, mas o corpo não tinha a palavra-chave — a
+    issue não fechou sozinha, e o script fecha e diz por quê."""
+    sessao = sessao_aplicar(12, merge=True, corpo="Plano.\n\nRefs #120")
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+    env["RODAR_FILA_ESPERA_FECHAR"] = "0"
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    fechada = issue_do_estado(tmp_path, 120)
+    assert fechada["state"] == "closed"
+    assert ["gh", "issue", "close", "120"] in chamadas(tmp_path)
+    assert "não fechou pelo merge" in r.stdout
+
+
+def test_aplicar_sem_merge_ganha_closes_e_fecha_no_merge_manual(tmp_path):
+    """Merge manual (ou portão que recusou): o script põe `Closes #120` no corpo, a issue
+    fica aberta esperando, e o merge manual a fecha."""
+    sessao = sessao_aplicar(12, merge=False, corpo="Plano.\n\nRefs #120")
+    sessao["resultado"]["resultado"] = "pr"
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    corpo = corpo_do_pr(tmp_path, 12)
+    assert corpo.startswith("Plano.\n\nRefs #120")  # o texto da sessão fica
+    assert corpo.rstrip().endswith("Closes #120")
+    aberta = issue_do_estado(tmp_path, 120)
+    assert aberta["state"] == "open"
+    fim = aberta["comments"][-1]["body"]
+    assert fim.startswith(ANDAMENTO) and "esperando merge" in fim and URL.format(12) in fim
+    assert "(acrescentado pelo rodar-fila)" in fim
+    assert "portão não liberou" in r.stdout
+    assert "Closes #120 acrescentado ao corpo do PR" in r.stdout
+
+    # A próxima rodada não reaplica: diz qual PR está esperando.
+    seco = rodar(clone, env, "--seco")
+    assert "issue aplicar #120: PR #12 esperando merge" in seco.stdout
+
+    mesclar_a_mao(tmp_path, URL.format(12))
+    assert issue_do_estado(tmp_path, 120)["state"] == "closed"
+
+
+def test_closes_que_ja_esta_no_corpo_nao_e_repetido(tmp_path):
+    """Controle do anterior: a sessão já escreveu — o corpo não é editado."""
+    sessao = sessao_aplicar(12, merge=False, corpo="Plano.\n\ncloses #120")
+    sessao["resultado"]["resultado"] = "pr"
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    rodar(clone, env, "-n", "1")
+
+    assert corpo_do_pr(tmp_path, 12) == "Plano.\n\ncloses #120"
+    assert not any(c[1:3] == ["pr", "edit"] for c in chamadas(tmp_path))
+
+
+def test_closes_com_dois_pontos_tambem_conta(tmp_path):
+    """O GitHub aceita `Closes: #120` — não duplica a linha."""
+    sessao = sessao_aplicar(12, merge=False, corpo="Closes: #120")
+    sessao["resultado"]["resultado"] = "pr"
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    rodar(clone, env, "-n", "1")
+
+    assert corpo_do_pr(tmp_path, 12) == "Closes: #120"
+
+
+def test_closes_de_outra_issue_nao_conta(tmp_path):
+    """`Closes #1200` não fecha a #120."""
+    sessao = sessao_aplicar(12, merge=False, corpo="Closes #1200")
+    sessao["resultado"]["resultado"] = "pr"
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    rodar(clone, env, "-n", "1")
+
+    assert corpo_do_pr(tmp_path, 12).rstrip().endswith("Closes #120")
+
+
+def test_tarefa_da_fila_nao_ganha_closes(tmp_path):
+    """Só PR de issue `aplicar`: a tarefa da fila não tem issue de origem."""
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)])
+
+    rodar(clone, env, "-n", "1")
+
+    assert corpo_do_pr(tmp_path, 9) == "Plano."
+    assert not any(c[1:3] in (["pr", "edit"], ["pr", "view"]) for c in chamadas(tmp_path))
+    assert not any(c[1:3] == ["issue", "comment"] for c in chamadas(tmp_path))
+
+
+def test_aplicar_que_para_com_erro_fica_aberta_com_o_motivo(tmp_path):
+    """`parado` numa `aplicar` é erro (a parada dela é `ambigua`): a rodada para, a issue
+    de origem fica aberta, com o motivo no comentário de fim — e a próxima rodada tenta
+    de novo, porque os comentários de andamento não contam como pergunta."""
+    sessao = {"resultado": {"resultado": "parado", "tarefa": None, "pergunta": PERGUNTA}}
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    aberta = issue_do_estado(tmp_path, 120)
+    assert aberta["state"] == "open"
+    fim = aberta["comments"][-1]["body"]
+    assert fim.startswith(ANDAMENTO) and "parada" in fim and "devia ser `ambigua`" in fim
+    assert not any(i["labels"] == ["decisão"] for i in ler_estado(tmp_path)["issues"])
+    seco = rodar(clone, env, "--seco")
+    assert "faria: /proxima-tarefa aplicar=#120 sem-supervisao" in seco.stdout
 
 
 def test_issue_aplicar_de_outro_autor_e_ignorada(tmp_path):
@@ -326,9 +510,33 @@ def test_issue_aplicar_ambigua_comenta_e_fica_aberta(tmp_path):
 
     aberta = next(i for i in ler_estado(tmp_path)["issues"] if i["number"] == 120)
     assert aberta["state"] == "open"
+    assert aberta["comments"][0]["body"].startswith(ANDAMENTO)  # "rodando"
+    # A pergunta é o comentário de fim: a issue de origem é onde a parada fica.
     assert aberta["comments"][-1]["body"] == f"{MARCA}\nAquilo o quê?"
+    assert not any(i["labels"] == ["decisão"] for i in ler_estado(tmp_path)["issues"])
     r = rodar(clone, env, "--seco")
     assert "issue aplicar #120: esperando sua resposta" in r.stdout
+
+
+def test_resposta_a_aplicar_ambigua_vira_prompt_sem_os_comentarios_de_andamento(tmp_path):
+    """Os comentários de andamento do script ("rodando", "parada") não viram prompt nem
+    zeram a leitura: o prompt é o corpo + a resposta da Thábata à pergunta."""
+    pedido = issue(120, "x", "aplicar", corpo="Muda aquilo.", comentarios=[
+        (DONA, f"{ANDAMENTO}\nrodando — sessão 1 do rodar-fila começou às 10:00."),
+        (DONA, f"{MARCA}\nAquilo o quê?"),
+        (DONA, "O botão azul."),
+        (DONA, f"{ANDAMENTO}\nparada — erro de rede. A issue continua aberta."),
+    ])
+    sessao = sessao_aplicar(12, merge=False, corpo="Closes #120")
+    sessao["resultado"]["resultado"] = "pr"
+    clone, env = preparar(tmp_path, [sessao], issues=[pedido])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    p = prompt(sessoes_abertas(tmp_path)[0])
+    assert "Muda aquilo." in p and "O botão azul." in p
+    assert "rodando —" not in p and "parada —" not in p and "Aquilo o quê?" not in p
 
 
 def test_sessao_recebe_o_alvo_e_o_resultado_fora_do_git(tmp_path):
@@ -354,7 +562,7 @@ def test_log_e_saida_da_sessao_so_para_o_dono(tmp_path):
     pasta = clone / ".git" / "rodar-fila"
     assert stat.S_IMODE(pasta.stat().st_mode) == 0o700
     arquivos = list(pasta.iterdir())
-    assert {a.suffix for a in arquivos} == {".md", ".json"}
+    assert {a.suffix for a in arquivos} == {".md", ".jsonl"}
     for arq in arquivos:
         assert stat.S_IMODE(arq.stat().st_mode) == 0o600
 
@@ -506,3 +714,226 @@ def test_criacao_que_falha_para_com_mensagem_clara(tmp_path):
     assert r.returncode == 1
     assert "não consegui criar a label 'decisão'" in r.stdout
     assert sessoes_abertas(tmp_path) == []
+
+
+# --- progresso visível: uma linha por etapa, gravada na hora -------------------------
+#
+# 20/11/2026, issue #30: a rodada ficou muda no terminal (`--output-format json` só
+# devolve no fim), foi interrompida antes do portão e não sobrou log nenhum.
+
+HORA = r"\d\d:\d\d:\d\d "
+
+
+def log_da_rodada(clone):
+    logs = list((clone / ".git" / "rodar-fila").glob("*.md"))
+    assert len(logs) == 1, logs
+    return logs[0].read_text(encoding="utf-8")
+
+
+def linhas_de_etapa(texto):
+    return [re.sub(r"^- ", "", x) for x in texto.splitlines()
+            if re.match(r"^(- )?" + HORA, x)]
+
+
+def test_sessao_usa_stream_json(tmp_path):
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)])
+    rodar(clone, env, "-n", "1")
+    chamada = sessoes_abertas(tmp_path)[0]
+    assert chamada[chamada.index("--output-format") + 1] == "stream-json"
+    assert "--verbose" in chamada  # o claude -p exige com stream-json
+
+
+def test_uma_linha_curta_por_etapa_com_hora(tmp_path):
+    sessao = sessao_aplicar(12, merge=True, corpo="Closes #120")
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    esperadas = [
+        "sessão 1/1: aplicar issue #120",
+        "sessão iniciada (claude-opus-5-5)",
+        "arquivo editado: docs/status.md",
+        "testes rodando",
+        "testes ok — 3 passed in 0.12s",
+        "commit abc1234",
+        "PR aberto: #12",
+        "CI verde",
+        "merge pedido ao portão (PR #12)",
+        "portão liberou — merge feito",
+        "sessão terminou (success, 7 turnos, 1.5 min)",
+        f"merge feito: {URL.format(12)}",
+        "issue #120 fechada pelo merge",
+    ]
+    for onde in (r.stdout, log_da_rodada(clone)):
+        etapas = [x[9:] for x in linhas_de_etapa(onde)]
+        assert [x for x in etapas if x in esperadas] == esperadas, etapas
+        # o mesmo arquivo editado duas vezes é uma linha só
+        assert etapas.count("arquivo editado: docs/status.md") == 1
+    assert '"tool_use"' not in r.stdout  # o stream não vai para a tela
+    brutos = list((clone / ".git" / "rodar-fila").glob("*sessao-1.jsonl"))
+    assert len(brutos) == 1
+    assert '"tool_use"' in brutos[0].read_text(encoding="utf-8")  # vai inteiro para lá
+    # Na tela, até o resumo, só linhas de etapa — nada do stream, da saída do pytest
+    # ("...") nem do texto do assistente.
+    tela = r.stdout.split("## Feitas")[0].strip().splitlines()
+    assert tela and all(re.match(HORA, x) for x in tela), tela
+    assert all(len(x) <= 9 + 120 for x in tela)
+
+
+def test_testes_vermelhos_e_parada_aparecem_com_o_motivo(tmp_path):
+    sessao = sessao_parada("T-002")
+    sessao["eventos"] = ev_bash("b1", "pytest", "1 failed, 2 passed in 0.3s", erro=True)
+    clone, env = preparar(tmp_path, [sessao])
+
+    r = rodar(clone, env, "-n", "1")
+
+    etapas = [x[9:] for x in linhas_de_etapa(r.stdout)]
+    assert "testes falharam — 1 failed, 2 passed in 0.3s" in etapas
+    assert any(x.startswith("parada: T-002 · qual formato do dado? — https://") for x in etapas)
+
+
+def test_pytest_com_tail_sai_zero_mas_o_resumo_vermelho_decide(tmp_path):
+    """`pytest | tail` devolve 0 mesmo com teste falhando — o resumo do pytest decide."""
+    sessao = sessao_pr("T-002", 9)
+    sessao["eventos"] = [*ev_bash("b1", "pytest -q | tail -3", "== 1 failed, 2 passed in 0.3s =="),
+                         *ev_bash("b2", "pytest -q | tail -3", "== 3 passed in 0.3s ==")]
+    clone, env = preparar(tmp_path, [sessao])
+
+    r = rodar(clone, env, "-n", "1")
+
+    etapas = [x[9:] for x in linhas_de_etapa(r.stdout)]
+    assert "testes falharam — 1 failed, 2 passed in 0.3s" in etapas
+    assert "testes ok — 3 passed in 0.3s" in etapas  # controle
+
+
+def test_parada_por_erro_fica_no_log(tmp_path):
+    clone, env = preparar(tmp_path, [{"resultado": None}])
+    r = rodar(clone, env, "-n", "1")
+    assert r.returncode == 1
+    etapas = [x[9:] for x in linhas_de_etapa(log_da_rodada(clone))]
+    assert etapas[-1].startswith("parada: sessão 1 terminou sem arquivo de resultado")
+
+
+def morreu(pid):
+    for _ in range(100):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def ler_ate(proc, trecho, segundos=30):
+    """Lê a tela (stdout) da rodada ENQUANTO ela roda, até aparecer `trecho`."""
+    fila_linhas = queue.Queue()
+    threading.Thread(target=lambda: [fila_linhas.put(x) for x in proc.stdout],
+                     daemon=True).start()
+    lidas, prazo = [], time.monotonic() + segundos
+    while time.monotonic() < prazo:
+        try:
+            lidas.append(fila_linhas.get(timeout=0.1))
+        except queue.Empty:
+            assert proc.poll() is None, "".join(lidas)
+            continue
+        if trecho in lidas[-1]:
+            return lidas, fila_linhas
+    raise AssertionError(f"{trecho!r} não apareceu na tela durante a rodada: {lidas}")
+
+
+@pytest.mark.parametrize("sinal", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_interrompida_no_meio_o_log_mostra_a_ultima_etapa(tmp_path, sinal):
+    sessao = sessao_aplicar(12, merge=True, corpo="Closes #120")
+    # Editou e começou o pytest, que não termina antes do sinal.
+    sessao["eventos"] = [*sessao["eventos"][:4], ev_bash("b1", "pytest -q", "")[0]]
+    sessao["dormir"] = 60
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+
+    proc = subprocess.Popen([sys.executable, str(SCRIPT), "-n", "1"], cwd=clone, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        # A tela fala durante a rodada (o sintoma da issue #30 era o silêncio)...
+        lidas, resto = ler_ate(proc, "testes rodando")
+        # ...e o log já tem a etapa, gravada na hora.
+        assert "testes rodando" in log_da_rodada(clone)
+        proc.send_signal(sinal)
+        proc.wait(timeout=30)
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+    time.sleep(0.2)
+    while not resto.empty():
+        lidas.append(resto.get())
+
+    assert proc.returncode == 130, "".join(lidas) + proc.stderr.read()
+    nome = signal.Signals(sinal).name
+    etapas = [x[9:] for x in linhas_de_etapa(log_da_rodada(clone))]
+    assert etapas[-2] == "testes rodando"
+    assert etapas[-1].startswith(f"interrompida ({nome})")
+    assert f"interrompida ({nome})" in "".join(lidas)
+    assert "**Parou:** interrompida" in log_da_rodada(clone)
+    assert morreu(int((tmp_path / "claude.pid").read_text())), "a sessão ficou órfã"
+    fim = issue_do_estado(tmp_path, 120)["comments"][-1]["body"]
+    assert fim.startswith(ANDAMENTO) and "interrompida" in fim
+    assert issue_do_estado(tmp_path, 120)["state"] == "open"
+
+
+def test_rodada_normal_nao_tem_interrompida_no_log(tmp_path):
+    """Controle do anterior."""
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)])
+    rodar(clone, env, "-n", "1")
+    assert "interrompida" not in log_da_rodada(clone)
+
+
+def test_sessao_que_passa_do_prazo_e_derrubada(tmp_path):
+    sessao = sessao_aplicar(12, merge=True, corpo="Closes #120")
+    sessao["eventos"] = sessao["eventos"][:2]
+    sessao["dormir"] = 60
+    clone, env = preparar(tmp_path, [sessao], issues=[PEDIDO])
+    env["RODAR_FILA_PRAZO_SESSAO"] = "1"
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    assert "passou de 1 s" in r.stdout
+    assert morreu(int((tmp_path / "claude.pid").read_text())), "a sessão ficou órfã"
+    fim = issue_do_estado(tmp_path, 120)["comments"][-1]["body"]
+    assert fim.startswith(ANDAMENTO) and "passou de 1 s" in fim
+
+
+def test_stream_estranho_nao_derruba_a_rodada(tmp_path):
+    """Linha que não é JSON (stderr do claude) e evento fora do formato: só exibição —
+    vão para o .jsonl, e a rodada segue."""
+    sessao = sessao_pr("T-002", 9)
+    sessao["eventos"] = [
+        {"_cru": "aviso: algo no stderr"},
+        {"_cru": '{"type": "assistant", "message": {"content": [{"type": "tool_'},
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": "x", "name": "Edit", "input": ["não", "é", "dict"]},
+            {"type": "tool_use", "id": "y", "name": "Write", "input": {"file_path": 7}}]}},
+        {"type": "result", "subtype": "error_max_turns", "duration_ms": "?"},
+        *ev_bash("b1", "pytest", "2 passed in 0.1s"),
+    ]
+    clone, env = preparar(tmp_path, [sessao])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "testes ok — 2 passed in 0.1s" in r.stdout
+    assert "Traceback" not in r.stderr
+
+
+def test_falha_ao_comentar_o_fim_nao_troca_o_erro_original(tmp_path):
+    """Sem rede para o comentário de fim: o log diz que não conseguiu, e o motivo da
+    parada continua sendo o original."""
+    clone, env = preparar(tmp_path, [{"resultado": None}], issues=[PEDIDO])
+    estado = ler_estado(tmp_path)
+    estado["falhar"] = ["issue comment 120 --body <!-- rodar-fila andamento -->\nparada"]
+    (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    assert "não consegui comentar na issue #120" in r.stdout
+    assert "**Parou:** erro — sessão 1 terminou sem arquivo de resultado" in r.stdout

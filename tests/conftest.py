@@ -1,4 +1,5 @@
 import datetime
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -26,6 +27,15 @@ def pytest_collection_modifyitems(items):
         marcador = item.get_closest_marker("django_db")
         if marcador is not None and marcador.kwargs.get("transaction", False):
             item.add_marker(pytest.mark.lento)
+
+
+@pytest.fixture(autouse=True)
+def sem_variaveis_do_rodar_fila(monkeypatch):
+    """Dentro de uma sessão do `rodar-fila`, o ambiente traz `RODAR_FILA_ALVO` e
+    `RODAR_FILA_RESULTADO` — e o portão do merge lê o alvo. Nenhum teste herda: quem
+    precisa da variável põe a sua. `tests/test_isolamento_rodar_fila.py`."""
+    for nome in [k for k in os.environ if k.startswith("RODAR_FILA_")]:
+        monkeypatch.delenv(nome)
 
 
 class Relogio:
