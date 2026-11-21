@@ -462,7 +462,7 @@ Regra em `architecture.md` §17.11.8.
 | E-mail enviado | Título: **"Confira seu e-mail"**. "Se houver uma conta com {e-mail}, mandamos um link para criar uma senha nova. Pode levar alguns minutos. Se não chegar, olhe a caixa de spam." · "Voltar para entrar" · "Mandar de novo" — **a mesma tela exista ou não a conta** |
 | Senha nova | um campo, com "mostrar" · depois de salvar, o tutor **entra de novo** com a senha nova |
 | Link vencido, usado ou adulterado | Título: **"Este link não vale mais"**. "O link vale por 1 hora e só funciona uma vez. Peça um novo para criar sua senha." · "Pedir um link novo" · "Voltar para entrar" |
-| E-mail | Remetente: "{BRAND.name}" (endereço de não responder). Assunto: **"Crie uma senha nova na {BRAND.name}"**. "Oi, {primeiro nome}. Recebemos um pedido para criar uma senha nova na sua conta." · botão **"Criar senha nova"** · "O link vale por 1 hora e só funciona uma vez. Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma." — só o primeiro nome, link só no botão. *"na", porque a marca é feminina (§1); o mock (quadro 15, K11) diz "no Auzza" e precisa da mesma correção* |
+| E-mail | Remetente: "{BRAND.name}" (endereço de não responder). Assunto: **"Crie uma senha nova na {BRAND.name}"**. "Oi, {primeiro nome}. Recebemos um pedido para criar uma senha nova na sua conta." · botão **"Criar senha nova"** · "O link vale por 1 hora e só funciona uma vez. Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma." — só o primeiro nome, link só no botão. *"na", porque a marca é feminina (§1)* |
 
 **Pet que faleceu** *(19/11/2026 — pergunta 13 e pendência 11 · `conta-tutor.html` 16–21,
 K16–K19 · regra em `architecture.md` §3.3)*:
