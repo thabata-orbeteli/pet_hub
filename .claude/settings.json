@@ -5,6 +5,8 @@
       "Bash(pytest *)",
       "Bash(.venv/bin/pytest)",
       "Bash(.venv/bin/pytest *)",
+      "Bash(scripts/testes-da-mudanca.sh)",
+      "Bash(scripts/testes-da-mudanca.sh *)",
       "Bash(ruff check)",
       "Bash(ruff check *)",
       "Bash(.venv/bin/ruff check)",

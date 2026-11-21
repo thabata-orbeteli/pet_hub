@@ -147,7 +147,8 @@ def test_sem_bloqueio_a_primeira_a_fazer_e_a_escolhida(tmp_path):
 
 
 def test_modelo_e_esforco_da_tarefa_vao_para_a_sessao(tmp_path):
-    texto = fila(tarefa("T-002", "x", modelo="`opus` · `xhigh`"))
+    """Tarefa que pede Opus (aqui, Merge `manual`) leva o esforço do campo."""
+    texto = fila(tarefa("T-002", "x", modelo="`opus` · `xhigh`", merge="`manual`"))
     clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
     rodar(clone, env, "-n", "1")
     chamada = sessoes_abertas(tmp_path)[0]
@@ -1097,3 +1098,191 @@ def test_frase_de_segundo_plano_dentro_de_um_diff_nao_engana(tmp_path):
                                                 saida))
     assert "testes falharam — 1 failed, 2 passed in 0.3s" in etapas
     assert not any("segundo plano —" in x for x in etapas)
+
+
+# --- modelo por tarefa: o mais econômico que for seguro, decidido pelo script ------------
+#
+# 20/11/2026: uma linha em docs/status.md rodou em claude-opus-5-5. Opus só com Merge
+# `manual` ou revisor de agenda, financeiro, notificações ou segurança; o resto em Sonnet
+# (nunca `opusplan`, que no `claude -p` é Sonnet sem ninguém saber). O Tipo não escolhe o
+# modelo, escolhe a trava: tarefa declarada documento leva RODAR_FILA_SO_DOCUMENTO=1, e o
+# portão não faz merge sem toque de PR com código. `claude/orquestracao-e-modelos.md` §10.1.
+
+def modelo_da_sessao(tmp_path, n=0):
+    chamada = sessoes_abertas(tmp_path)[n]
+    return chamada[chamada.index("--model") + 1], chamada[chamada.index("--effort") + 1]
+
+
+def env_da_sessao(tmp_path, n=0):
+    linhas = (tmp_path / "chamadas.jsonl.env").read_text(encoding="utf-8").splitlines()
+    return json.loads(linhas[n])
+
+
+def trava(tmp_path, n=0):
+    return env_da_sessao(tmp_path, n)["RODAR_FILA_SO_DOCUMENTO"] == "1"
+
+
+@pytest.mark.parametrize("campos, esperado, com_trava", [
+    # documento → sonnet · medium, com a trava
+    ({"tipo": "`documento`"}, ("sonnet", "medium"), True),
+    ({"tipo": "`documento`", "modelo": "`opusplan` · `high`"}, ("sonnet", "medium"), True),
+    # código `auto` → sonnet, com o esforço do campo, sem trava
+    ({"tipo": "`código`", "modelo": "`opusplan` · `high`"}, ("sonnet", "high"), False),
+    ({"revisores": "`revisor-de-codigo` · `revisor-de-testes`",
+      "modelo": "`opusplan` · `medium`"}, ("sonnet", "medium"), False),  # sem Tipo = código
+    ({}, ("sonnet", "high"), False),
+    # manual e revisores sensíveis → opus, com o esforço do campo — nunca `opusplan`
+    ({"merge": "`manual`", "modelo": "`opusplan` · `high`"}, ("opus", "high"), False),
+    ({"merge": "`manual`", "tipo": "`documento`"}, ("opus", "high"), True),
+    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "xhigh"),
+     False),
+    ({"revisores": "`revisor-financeiro`", "tipo": "`documento`"}, ("opus", "high"), True),
+    ({"revisores": "`revisor-de-notificacoes`"}, ("opus", "high"), False),
+    ({"revisores": "`revisor-de-seguranca`", "modelo": "`opusplan` · `medium`"},
+     ("opus", "medium"), False),
+    ({"merge": "—"}, ("opus", "high"), False),  # Merge ilegível: o seguro
+    # Tipo que não existe ou sem crase vale como documento: a trava só custa merge manual
+    ({"tipo": "`teste`"}, ("sonnet", "medium"), True),
+    ({"tipo": "código"}, ("sonnet", "medium"), True),
+])
+def test_modelo_e_trava_da_tarefa_da_fila(tmp_path, campos, esperado, com_trava):
+    texto = fila(tarefa("T-002", "x", **campos))
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path) == esperado
+    assert trava(tmp_path) is com_trava
+    assert f"modelo: {esperado[0]} · {esperado[1]} — " in log_da_rodada(clone), r.stdout
+
+
+def test_o_script_nunca_passa_opusplan(tmp_path):
+    texto = fila(*(tarefa(f"T-00{i}", "x", modelo="`opusplan` · `high`", **campos)
+                   for i, campos in enumerate([{}, {"merge": "`manual`"},
+                                               {"tipo": "`documento`"}], start=2)))
+    sessoes = [sessao_pr("T-002", 9), sessao_pr("T-003", 10), sessao_pr("T-004", 11)]
+    clone, env = preparar(tmp_path, sessoes, texto_fila=texto)
+
+    rodar(clone, env, "-n", "3")
+
+    assert len(sessoes_abertas(tmp_path)) == 3
+    assert all(modelo_da_sessao(tmp_path, n)[0] in ("opus", "sonnet") for n in range(3))
+
+
+@pytest.mark.parametrize("corpo, esforco, com_trava", [
+    ("Acrescente a linha no status.", "medium", True),  # sem Tipo: documento
+    ("Tipo: documento\n\nAcrescente a linha.", "medium", True),
+    ("Tipo: código\n\nTroque o botão.", "high", False),
+    ("**Tipo:** `codigo`\n\nTroque o botão.", "high", False),
+    ("tipo: Código\n\nTroque o botão.", "high", False),
+    ("Tipo: agenda\n\nMexa na grade.", "medium", True),  # não existe: vale documento
+    # a resposta corrige o corpo: qualquer `código` no texto conferido vence
+    ("Tipo: documento\n\nTroque o botão.\n\nTipo: código", "high", False),
+])
+def test_modelo_e_trava_da_issue_aplicar(tmp_path, corpo, esforco, com_trava):
+    """A `aplicar` não tem Merge nem Revisores na fila: roda sempre em Sonnet."""
+    pedido = issue(120, "x", "aplicar", corpo=corpo)
+    sessao = sessao_pr(None, 12, branch="aplicar/issue-120-x")
+    clone, env = preparar(tmp_path, [sessao], issues=[pedido])
+
+    rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path) == ("sonnet", esforco)
+    assert trava(tmp_path) is com_trava
+    inicio = next(c["body"] for c in issue_do_estado(tmp_path, 120)["comments"]
+                  if "rodando" in c["body"])
+    assert f"sonnet · {esforco}" in inicio
+
+
+def test_tipo_no_titulo_da_aplicar_nao_conta(tmp_path):
+    """Só o texto conferido (corpo e respostas da DONA) decide — o título não passa pela
+    conferência de edição."""
+    pedido = issue(120, "Tipo: código", "aplicar", corpo="Acrescente a linha.")
+    clone, env = preparar(tmp_path, [sessao_pr(None, 12, branch="aplicar/issue-120-x")],
+                          issues=[pedido])
+    rodar(clone, env, "-n", "1")
+    assert trava(tmp_path)
+
+
+@pytest.mark.parametrize("campos, esperado, com_trava", [
+    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "xhigh"),
+     False),
+    ({"tipo": "`documento`"}, ("sonnet", "medium"), True),
+])
+def test_decisao_herda_o_modelo_da_tarefa(tmp_path, campos, esperado, com_trava):
+    """Antes de 20/11 a sessão da decisão não recebia modelo nenhum (padrão do claude)."""
+    texto = fila(tarefa("T-002", "x", **campos))
+    aberta = issue(101, "T-002 · qual formato do dado?", "decisão",
+                   comentarios=[(DONA, "2 — tabela")])
+    sessao = sessao_pr("T-002", 9)
+    sessao["branch"] = None
+    sessao["resultado"]["commit_decisao"] = "abc1234"
+    clone, env = preparar(tmp_path, [sessao], texto_fila=texto, issues=[aberta])
+    git(clone, "push", "-q", "origin", "HEAD:refs/heads/tarefa/T-002-x")
+
+    rodar(clone, env, "-n", "1")
+
+    assert "decisao=#101" in prompt(sessoes_abertas(tmp_path)[0])
+    assert modelo_da_sessao(tmp_path) == esperado
+    assert trava(tmp_path) is com_trava
+
+
+def test_sonnet_que_falha_nao_repete_em_opus(tmp_path):
+    """Para e registra: uma sessão só, e o motivo diz quando o Opus vale."""
+    pedido = issue(120, "x", "aplicar", corpo="Acrescente a linha.")
+    clone, env = preparar(tmp_path, [{"resultado": None}, sessao_pr(None, 12)],
+                          issues=[pedido])
+
+    r = rodar(clone, env, "-n", "5")
+
+    assert r.returncode == 1
+    assert len(sessoes_abertas(tmp_path)) == 1
+    assert modelo_da_sessao(tmp_path) == ("sonnet", "medium")
+    assert "rodou em sonnet · medium — não repete em Opus" in r.stdout
+    assert "Opus só com Merge `manual`" in r.stdout
+    fim = issue_do_estado(tmp_path, 120)["comments"][-1]["body"]
+    assert "não repete em Opus" in fim
+
+
+def test_sonnet_que_para_registra_que_nao_repete_em_opus(tmp_path):
+    texto = fila(tarefa("T-002", "x", tipo="`documento`"))
+    clone, env = preparar(tmp_path, [sessao_parada("T-002")], texto_fila=texto)
+
+    rodar(clone, env, "-n", "1")
+
+    assert len(sessoes_abertas(tmp_path)) == 1
+    assert "rodou em sonnet · medium — não repete em Opus" in log_da_rodada(clone)
+
+
+def test_opus_que_falha_nao_ganha_o_aviso_do_sonnet(tmp_path):
+    """Controle dos anteriores."""
+    texto = fila(tarefa("T-002", "x", merge="`manual`"))
+    clone, env = preparar(tmp_path, [{"resultado": None}], texto_fila=texto)
+    r = rodar(clone, env, "-n", "1")
+    assert r.returncode == 1
+    assert modelo_da_sessao(tmp_path)[0] == "opus"
+    assert "não repete em Opus" not in r.stdout
+
+
+def test_variavel_da_trava_herdada_nao_vaza_para_tarefa_de_codigo(tmp_path):
+    texto = fila(tarefa("T-002", "x", tipo="`código`"))
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
+    env["RODAR_FILA_SO_DOCUMENTO"] = "1"
+
+    rodar(clone, env, "-n", "1")
+
+    assert env_da_sessao(tmp_path)["RODAR_FILA_SO_DOCUMENTO"] is None
+
+
+def test_seco_diz_o_modelo_e_a_trava(tmp_path):
+    clone, env = preparar(tmp_path, texto_fila=fila(tarefa("T-002", "x", tipo="`documento`")))
+    r = rodar(clone, env, "--seco")
+    assert "modelo: sonnet · medium — `auto` · Tipo `documento` · trava de documento no " \
+        "portão" in r.stdout
+
+
+def test_aviso_manda_rodar_os_testes_pelo_script_da_mudanca(tmp_path):
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)])
+    rodar(clone, env, "-n", "1")
+    chamada = sessoes_abertas(tmp_path)[0]
+    assert "scripts/testes-da-mudanca.sh" in chamada[chamada.index("--append-system-prompt") + 1]

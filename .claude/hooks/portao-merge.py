@@ -15,7 +15,9 @@ Por isso a tool saiu do `ask` e este hook decide:
   `auto` na fila da `main` **lida no GitHub** — nunca a do clone, que a sessão
   poderia mexer — ou `aplicar/issue-N-*` com a issue N aberta, rotulada
   `aplicar` e aberta pela mesma conta (T-061 item 5). Sob o `rodar-fila.sh`, a
-  branch ainda tem de ser a da tarefa da sessão (`RODAR_FILA_ALVO`);
+  branch ainda tem de ser a da tarefa da sessão (`RODAR_FILA_ALVO`), e tarefa
+  declarada documento (`RODAR_FILA_SO_DOCUMENTO=1`) só libera PR em que todo
+  arquivo é `.md` em `docs/` ou `claude/` (20/11/2026);
 - `ask` em qualquer outro caso, com o motivo. No terminal pergunta; no
   `claude -p` vira recusa e a sessão para no PR;
 - falha (rede, `gh`, JSON) → exit 2, que bloqueia. O `settings.json` registra o
@@ -78,6 +80,11 @@ PARADA_POR_CAMINHO = (
     re.compile(r"(^|/)conftest\.py$"),
     re.compile(r"^\.python-version$"),
 )
+# Tarefa declarada documento pelo rodar-fila (Tipo `documento`; na `aplicar`, sem
+# `Tipo: código`) — RODAR_FILA_SO_DOCUMENTO=1: com código no PR é incoerência, e o merge
+# sem toque não sai. Cópia da regra do scripts/so_documento.py
+# (tests/test_testes_da_mudanca.py confere as duas).
+DOCUMENTO = re.compile(r"^(?:docs|claude)/.+\.md$")
 CHECK_OBRIGATORIO = "test"  # o job do .github/workflows/ci.yml
 CHECK_OK = {"success", "skipped", "neutral"}
 FILA = "docs/fila.md"
@@ -242,6 +249,11 @@ def decidir(entrada, cwd):
         return "ask", f"branch {branch} não é de tarefa nem de issue `aplicar`"
 
     arquivos = arquivos_do_pr(f"{base_repo}/pulls/{numero}", cwd)
+    if os.environ.get("RODAR_FILA_SO_DOCUMENTO") == "1":
+        fora = sorted({x for x in arquivos if not DOCUMENTO.match(x)})
+        if fora or not arquivos:
+            return "ask", (f"a tarefa é Tipo documento e o PR traz "
+                           f"{', '.join(fora) or 'nenhum arquivo'} — fica para o merge manual")
     parada = [x for x in arquivos if any(p.search(x) for p in PARADA_POR_CAMINHO)]
     if parada:
         return "ask", f"{dono} toca a lista de parada: {', '.join(sorted(set(parada)))}"
