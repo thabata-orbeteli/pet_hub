@@ -78,6 +78,20 @@ PRAZO_SESSAO = int(os.environ.get("RODAR_FILA_PRAZO_SESSAO", str(4 * 3600)))
 PRAZO_CI = int(os.environ.get("RODAR_FILA_PRAZO_CI", str(45 * 60)))
 INTERVALO_CI = os.environ.get("RODAR_FILA_INTERVALO_CI", "30")
 PRAZO_REDE = 60
+# Prazo de um comando Bash da sessão, em primeiro plano: a suíte levou 11 min em 20/11, e
+# o pre-commit a roda de novo dentro do `git commit`.
+PRAZO_COMANDO = int(os.environ.get("RODAR_FILA_PRAZO_COMANDO", str(40 * 60)))
+# Ferramentas que fazem a sessão encerrar a vez esperando algo voltar — no `claude -p`
+# ninguém volta (issue #36: a sessão parou num Monitor que nunca disparou).
+SEM_SEGUNDO_PLANO = ("Monitor", "ScheduleWakeup", "CronCreate")
+# Vai no system prompt (não no prompt da tarefa): o prazo do Bash é teto e padrão, mas um
+# `timeout` explícito menor ainda vale — em 20/11 a sessão passou 600000 ao pytest de 11 min.
+AVISO_PRIMEIRO_PLANO = (
+    "Rodar-fila: esta sessão não tem segundo plano. Rode cada comando em primeiro plano e "
+    "espere ele terminar antes de encerrar a vez. No Bash, não passe `timeout`: o padrão "
+    "já é de {minutos} min, o bastante para a suíte e o pre-commit. Para esperar o CI, "
+    "`gh pr checks <número> --watch --interval 30`."
+)
 # Depois do merge, o GitHub fecha a issue do `Closes #N` em alguns segundos.
 ESPERA_FECHAR = float(os.environ.get("RODAR_FILA_ESPERA_FECHAR", "5"))
 TENTATIVAS_FECHAR = 3
@@ -424,6 +438,21 @@ COMANDOS = (  # (tipo, padrão no comando do Bash) — o primeiro que casa
     ("ci", re.compile(r"\bgh\s+(?:pr\s+checks|run\s+watch)\b")),
 )
 RESUMO_PYTEST = re.compile(r"\d+ (?:passed|failed|errors?)\b.*")
+# O claude devolve isto quando o comando vai para o segundo plano (passou do prazo do
+# Bash, ou `run_in_background`): o comando não terminou, não é "ok".
+# Âncora no começo da linha: um `git diff` deste script, na mesma saída, traz a frase
+# depois de um `+` e não pode virar "foi para o segundo plano".
+FOI_PARA_SEGUNDO_PLANO = re.compile(
+    r"^(?:Command did not complete within its \d+s timeout and was moved to the background"
+    r"|Command running in background with ID)", re.MULTILINE)
+# Comando morto no prazo do Bash (sem segundo plano, o que passa do prazo morre).
+PASSOU_DO_PRAZO = re.compile(r"^Command timed out after (\S+)", re.MULTILINE)
+# Linha (fora do JSON) do `claude -p` quando desiste de esperar o segundo plano.
+DERRUBOU_SEGUNDO_PLANO = "Background tasks still running"
+FOI_PARA = {"testes": "testes foram", "commit": "commit foi", "pr": "abrir o PR foi",
+            "ci": "a espera do CI foi", "merge": "o merge foi"}
+NOME_DA_ETAPA = {"testes": "testes", "commit": "commit", "pr": "abrir o PR",
+                 "ci": "espera do CI", "merge": "merge"}
 
 
 def curto(texto, limite=100):
@@ -444,17 +473,53 @@ class LeitorDaSessao:
         self.cwd = Path(cwd)
         self.pendentes = {}  # id do tool_use → tipo da etapa
         self.editados = set()
+        self.iniciada = False
+        self.segundo_plano = []  # descrições do que roda em segundo plano agora
+        self.esperava = []  # o que rodava em segundo plano quando a última vez encerrou
+        self.derrubou = False  # o claude desistiu de esperar e derrubou o segundo plano
+
+    def diagnostico(self):
+        """Por que a sessão pode ter saído sem resultado — vazio se o stream não diz."""
+        if not self.esperava:
+            return "o claude derrubou tarefas em segundo plano ao sair" if self.derrubou else ""
+        texto = f"encerrou a vez esperando em segundo plano ({', '.join(self.esperava)})"
+        if self.derrubou:
+            texto += " e o claude derrubou o que esperava sem voltar à sessão"
+        return texto
 
     def linha(self, texto):
         try:
             evento = json.loads(texto)
         except json.JSONDecodeError:
-            return  # stderr do claude ou linha partida: fica só no .jsonl
+            # stderr do claude ou linha partida: fica só no .jsonl — menos a desistência
+            # do segundo plano, que explica uma sessão sem resultado.
+            if DERRUBOU_SEGUNDO_PLANO in texto:
+                self.derrubou = True
+                self.etapa(f"o claude derrubou o segundo plano: {curto(texto)}")
+            return
         if not isinstance(evento, dict):
             return
         tipo = evento.get("type")
         if tipo == "system" and evento.get("subtype") == "init":
-            self.etapa(f"sessão iniciada ({evento.get('model') or '?'})")
+            # O `claude -p` emite outro init no mesmo processo quando abre outra vez da
+            # sessão (em 20/11, ao terminar uma tarefa em segundo plano): não é sessão nova.
+            if self.iniciada:
+                self.etapa("sessão retomada — outra vez no mesmo processo")
+            else:
+                self.iniciada = True
+                self.etapa(f"sessão iniciada ({evento.get('model') or '?'})")
+            ferramentas = evento.get("tools")
+            ativas = [f for f in SEM_SEGUNDO_PLANO
+                      if isinstance(ferramentas, list) and f in ferramentas]
+            if ativas:
+                self.etapa(f"aviso: {', '.join(ativas)} ativo na sessão — devia estar negado")
+        elif tipo == "system" and evento.get("subtype") == "background_tasks_changed":
+            tarefas = evento.get("tasks")
+            self.segundo_plano = [
+                str(t.get("description") or t.get("task_id") or "?")
+                for t in (tarefas if isinstance(tarefas, list) else [])
+                if isinstance(t, dict)
+            ]
         elif tipo in ("assistant", "user"):
             for bloco in (evento.get("message") or {}).get("content") or []:
                 if not isinstance(bloco, dict):
@@ -464,10 +529,18 @@ class LeitorDaSessao:
                 elif bloco.get("type") == "tool_result":
                     self.resultado(bloco)
         elif tipo == "result":
+            # `result` fecha uma VEZ da sessão, não a tarefa: "success" quer dizer que a
+            # vez acabou sem erro de API. Com algo em segundo plano, o claude -p segue vivo.
             duracao = evento.get("duration_ms")
             minutos = duracao / 60000 if isinstance(duracao, (int, float)) else 0
-            self.etapa(f"sessão terminou ({evento.get('subtype') or '?'}, "
-                       f"{evento.get('num_turns') or 0} turnos, {minutos:.1f} min)")
+            resumo = (f"({evento.get('subtype') or '?'}, {evento.get('num_turns') or 0} "
+                      f"turnos, {minutos:.1f} min)")
+            self.esperava = list(self.segundo_plano)
+            if self.esperava:
+                self.etapa(f"sessão encerrou a vez {resumo} — esperando em segundo plano: "
+                           f"{curto(', '.join(self.esperava))}")
+            else:
+                self.etapa(f"sessão terminou {resumo}")
 
     def uso(self, bloco):
         nome, entrada = bloco.get("name"), bloco.get("input")
@@ -504,6 +577,13 @@ class LeitorDaSessao:
             return
         ok = not bloco.get("is_error")
         texto = texto_do_resultado(bloco)
+        if ok and FOI_PARA_SEGUNDO_PLANO.search(texto):
+            self.etapa(f"{FOI_PARA[tipo]} para o segundo plano — sem resultado ainda")
+            return
+        if not ok and (prazo := PASSOU_DO_PRAZO.search(texto)):
+            self.etapa(f"{NOME_DA_ETAPA[tipo]}: passou do prazo do Bash ({prazo.group(1)}) "
+                       "e foi interrompido — sem resultado")
+            return
         if tipo == "testes":
             resumo = [m.group(0).strip(" =") for x in texto.splitlines()
                       if (m := RESUMO_PYTEST.search(x))]
@@ -552,13 +632,22 @@ def rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa):
     # de escrever lá) — numa pasta temporária só deste rodar-fila.
     arq = resultados / f"resultado-{numero}.json"
     arq.unlink(missing_ok=True)
+    # Sem segundo plano: no `claude -p`, a sessão que encerra a vez esperando um comando
+    # em segundo plano depende de ele voltar — e, se não volta, o claude espera 10 min e
+    # sai sem o arquivo de resultado (issue #36). Tudo em primeiro plano, com um prazo de
+    # comando que cabe a suíte.
     args = ["claude", "-p", prompt_da_sessao(trabalho), "--permission-mode", "auto",
-            "--output-format", "stream-json", "--verbose"]
+            "--output-format", "stream-json", "--verbose",
+            "--disallowedTools", ",".join(SEM_SEGUNDO_PLANO),
+            "--append-system-prompt", AVISO_PRIMEIRO_PLANO.format(minutos=PRAZO_COMANDO // 60)]
     if trabalho.get("modelo"):
         modelo, esforco = trabalho["modelo"]
         args += ["--model", modelo, "--effort", esforco]
+    prazo_ms = str(PRAZO_COMANDO * 1000)
     env = {**os.environ, "RODAR_FILA_RESULTADO": str(arq),
-           "RODAR_FILA_ALVO": alvo_da_sessao(trabalho)}
+           "RODAR_FILA_ALVO": alvo_da_sessao(trabalho),
+           "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+           "BASH_DEFAULT_TIMEOUT_MS": prazo_ms, "BASH_MAX_TIMEOUT_MS": prazo_ms}
     escrever_privado(bruto, "")
     leitor = LeitorDaSessao(etapa, cwd)
     try:
@@ -610,8 +699,9 @@ def rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa):
     if estourou.is_set():
         raise Parar(f"sessão {numero} passou de {PRAZO_SESSAO} s")
     if not arq.exists():
-        raise Parar(f"sessão {numero} terminou sem arquivo de resultado "
-                    f"(saída em {bruto})")
+        porque = leitor.diagnostico()
+        raise Parar(f"sessão {numero} terminou sem arquivo de resultado"
+                    + (f" — {porque}" if porque else "") + f" (saída em {bruto})")
     try:
         resultado = json.loads(arq.read_text(encoding="utf-8"))
     except json.JSONDecodeError as erro:

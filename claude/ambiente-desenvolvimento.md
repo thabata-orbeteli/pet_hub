@@ -344,6 +344,18 @@ não só no fim. Se a rodada for interrompida (Ctrl+C, `kill`, terminal fechado)
 processo órfão, e comenta a interrupção na issue `aplicar` em curso. `kill -9` não deixa a
 linha *"interrompida"*, mas as etapas anteriores ficam no log.
 
+**A sessão roda sem segundo plano** *(20/11/2026, issue #36)*. No `claude -p`, um `result`
+fecha **uma vez** da sessão, não a tarefa: se a sessão encerra a vez esperando algo em segundo
+plano, o claude fica vivo, abre outra vez quando aquilo termina — e, se nunca termina, desiste
+em 10 min e sai sem o arquivo de resultado. Foi o teste 2: o pytest passou dos 600 s do Bash e
+foi para o segundo plano, e a sessão parou num Monitor do CI que não disparava nunca. Por isso o
+script abre a sessão com `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, sem `Monitor`,
+`ScheduleWakeup` e `CronCreate` (`--disallowedTools`), e com o prazo do Bash em **40 min**
+(`BASH_DEFAULT_TIMEOUT_MS` e `BASH_MAX_TIMEOUT_MS`; muda com `RODAR_FILA_PRAZO_COMANDO`, em
+segundos): a suíte e o pre-commit rodam em primeiro plano. Se ainda assim uma vez encerrar
+esperando o segundo plano, o log diz *"sessão encerrou a vez … — esperando em segundo plano: X"*,
+a volta da mesma sessão aparece como *"sessão retomada"*, e a parada diz o que ela esperava.
+
 > ⚠️ **Nunca duas instâncias** — uma trava em `.git/rodar-fila.lock` recusa a segunda. E
 > **nunca `claude --bare`** para rodar a fila: ele pula os hooks, e o portão do merge é um
 > hook.
