@@ -632,28 +632,44 @@ O `scripts/rodar_fila.py` (`escolher_modelo`) decide, e o log e o comentário *"
 issue dizem o modelo, o motivo e se a trava está ligada. **O script nunca passa `opusplan`**:
 no `claude -p` não há plan mode (§1.1), e `opusplan` seria Sonnet sem ninguém saber.
 
+> ✅ **Revisto em 21/11/2026 — na dúvida, o mais restritivo.** Tarefa sem `Tipo` (ou com um
+> que não existe) deixou de valer código em Sonnet e passou a rodar em **Opus, sem merge sem
+> toque**; a `aplicar` ganhou os `Tipo:` de **área**; o Sonnet de código caiu para `medium`, e
+> o Opus ficou sempre em `high`. A tabela de antes está no histórico do Git.
+
 | Trabalho | Modelo | Esforço |
 |---|---|---|
-| Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | o do campo *Modelo / esforço* |
-| Código `auto` (`Tipo` `código`, ou sem `Tipo`) | **`sonnet`** | o do campo |
+| Tarefa **sem `Tipo`**, ou com `Tipo` que não existe (ou sem crase) — **merge manual** | **`opus`** | `high` |
+| Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | `high` |
+| Código `auto` (`Tipo` `código`) | **`sonnet`** | `medium`; `high` se o campo *Modelo / esforço* pedir `high` ou mais |
 | Documento (`Tipo` `documento`) | **`sonnet`** | `medium` |
-| Issue `aplicar` | **`sonnet`** — não tem Merge nem Revisores na fila | `medium`; `high` com `Tipo: código` |
+| Issue `aplicar` sem linha `Tipo:`, ou `Tipo: documento` | **`sonnet`** | `medium` |
+| Issue `aplicar` · `Tipo: código` | **`sonnet`** | `medium` |
+| Issue `aplicar` · `Tipo:` `agenda`, `financeiro`, `notificações` ou `segurança` — **merge manual** | **`opus`** | `high` |
+| Issue `aplicar` · `Tipo:` que não existe | **não roda** — o script comenta pedindo a correção | |
 | Issue `decisão` | herda a regra da tarefa | |
 
-**O `Tipo` não escolhe o modelo — escolhe a trava.** O campo (`documento` · `código`) é
-preenchido por quem escreve a tarefa (`docs/fila.md`, *Formato*); na `aplicar` é uma linha
-`Tipo:` no corpo, **sem label** (o corpo passa pela conferência de edição, a label não), e **sem
-a linha vale `documento`**.
+**Quem garante o merge manual é o portão, não o modelo.** O `.claude/hooks/portao-merge.py` lê
+o `Tipo` e os `Revisores` na fila da `main` no GitHub e o `Tipo` no corpo **e em todos os
+comentários** da issue `aplicar` — não depende do que o script passou para a sessão. E, por
+cima, toda sessão em Opus abre com `RODAR_FILA_MERGE_MANUAL=1`, que o portão respeita mesmo se
+o texto da issue mudar durante a sessão. Na `aplicar`, a linha mais restritiva vence: área >
+`código` > `documento`; a linha vale com marcação de markdown na frente (`- Tipo: agenda`,
+`## Tipo — agenda`, `| Tipo | agenda |`), e uma área citada em qualquer ponto dela conta
+(`Tipo: documento e financeiro` é financeiro).
 
-- **A trava pega a incoerência:** tarefa declarada documento (`Tipo` `documento`, um `Tipo` que
-  não existe, ou a `aplicar` sem `Tipo: código`) roda com `RODAR_FILA_SO_DOCUMENTO=1`, e o
-  portão do merge (`.claude/hooks/portao-merge.py`) **não libera sem toque** PR que traga
-  qualquer arquivo que não seja `.md` em `docs/` ou `claude/` — fica para o merge manual.
-  Tarefa de código (`Tipo` `código` ou sem `Tipo`) segue o portão de sempre.
+**O `Tipo` liga a trava.** O campo (`documento` · `código`) é preenchido por quem escreve a
+tarefa (`docs/fila.md`, *Formato*); na `aplicar` é uma linha `Tipo:` no corpo, **sem label** (o
+corpo passa pela conferência de edição, a label não), e **sem a linha vale `documento`**.
+
+- **A trava pega a incoerência:** tarefa declarada documento (`Tipo` `documento`, ou a
+  `aplicar` sem `Tipo:` / com `Tipo: documento`) roda com `RODAR_FILA_SO_DOCUMENTO=1`, e o
+  portão do merge **não libera sem toque** PR que traga qualquer arquivo que não seja `.md` em
+  `docs/` ou `claude/` — fica para o merge manual. Tarefa de código segue o portão de sempre.
 - **Sonnet que para ou falha não é repetida em Opus.** A rodada para e registra no log e na
   issue *"rodou em sonnet · … — não repete em Opus"*.
 - **Riscos que a trava não cobre** (o portão segura erro, não uma sessão que tente
-  contorná-lo): T-066, itens 7 a 10.
+  contorná-lo): T-066, itens 7 e 9 (o 8 e o 10 foram feitos em 21/11/2026).
 
 #### 10.1.1 Testes só do que mudou *(20/11/2026)*
 
@@ -797,25 +813,45 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 > é o **portão do merge**, um hook `PreToolUse` registrado no `.claude/settings.json`
 > (`.claude/hooks/portao-merge.py`). Ele **libera sem perguntar** só quando tudo vale:
 >
-> - a branch é `tarefa/T-0xx-*` com **Merge `auto` na fila da `main` lida no GitHub** —
->   nunca a do clone (nem a da branch, nem a `origin/main` local, que a sessão poderia
->   mexer) — ou `aplicar/issue-N-*` **com a issue N aberta, rotulada `aplicar` e aberta pela
->   mesma conta** (§10.4.2) — o nome da branch sozinho não autoriza. Sob o `rodar-fila.sh`, a
+> - a branch é `tarefa/T-0xx-*` com **Merge `auto`, `Tipo` `documento` ou `código` e sem
+>   revisor de agenda, financeiro, notificações ou segurança na fila da `main` lida no
+>   GitHub** (sem `Tipo` válido ou com revisor sensível, pergunta — 21/11/2026) — nunca a do clone
+>   (nem a da branch, nem a `origin/main` local, que a sessão poderia mexer) — ou
+>   `aplicar/issue-N-*` **com a issue N aberta, rotulada `aplicar` e aberta pela mesma conta**
+>   (§10.4.2), **sem `Tipo:` de área nem de valor que não existe** no corpo ou em qualquer
+>   comentário (21/11/2026) — o nome da branch sozinho não autoriza. Sob o `rodar-fila.sh`, a
 >   branch ainda tem de ser **a da tarefa da sessão** (`RODAR_FILA_ALVO`);
 > - PR aberto, base `main`, **não vem de fork**, **aberto pela conta autenticada no `gh`**,
 >   origin no GitHub, `merge_method` `merge`, e **`expectedHeadSha` igual ao head
 >   conferido** — o que entra é o commit que o CI checou;
 > - **o check `test` do CI verde** e nenhum outro vermelho ou rodando (CI só pulado não vale);
-> - **nenhum arquivo da lista de parada por caminho**: `settings.py`, `.claude/`,
->   `.githooks/`, `.github/`, `render.yaml`, `migrations/`, `requirements*.txt`,
->   `package*.json` — e o que muda as regras do agente ou o que o CI roda: `scripts/`,
->   `claude/`, `CLAUDE.md`, `pyproject.toml`, `conftest.py`, `.python-version`;
-> - **o PR não muda o campo Merge de nenhuma tarefa nem cria tarefa na fila** — marcar
->   `feito` passa; afrouxar o portão dos merges seguintes não.
+> - **nenhum arquivo da lista de parada por caminho** (nem o nome antigo de um arquivo
+>   movido): `settings.py`, `.claude/`, `.githooks/`, `.github/`, `render.yaml`,
+>   `migrations/`, `requirements*.txt`, `package*.json` — o que muda as regras do agente ou o
+>   que o CI roda: `scripts/`, `claude/`, `CLAUDE.md` **em qualquer pasta** (e
+>   `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` — 21/11/2026), `pyproject.toml`, `conftest.py`,
+>   `.python-version` — e, **desde 21/11/2026, os módulos de agenda, dinheiro, notificações e
+>   contas**, qualquer que seja o `Tipo`: `agendamentos/`, `fornecedores/views.py`,
+>   `templates/painel/`, `templates/carrinho/`, `financeiro/`, `notificacoes/`, `contas/`,
+>   `nucleo/managers.py`, `templates/registration/`, `config/urls.py`, `catalogo/services.py`,
+>   `regioes/`, `fornecedores/models.py`, `fornecedores/services.py`, `nucleo/tempo.py`,
+>   `nucleo/parametros.py` e todo `admin.py`. **A lista vive num lugar só, o
+>   `PARADA_POR_CAMINHO` do portão**, com a origem de cada item; aqui é reflexo;
+> - **tarefa documento só com documento** — pelo `Tipo` que o portão lê (fila da `main`, ou a
+>   `aplicar` sem linha `Tipo` / só `Tipo: documento`) ou pela `RODAR_FILA_SO_DOCUMENTO=1`:
+>   arquivo fora de `.md` em `docs/` ou `claude/` pergunta (21/11/2026);
+> - **o PR não muda `Tipo`, `Revisores` nem `Merge` de nenhuma tarefa, nem cria ou tira tarefa
+>   na fila** (até 21/11/2026, só o `Merge`) — marcar `feito` passa; afrouxar o modelo, a trava
+>   ou o portão dos merges seguintes não.
 >
 > O portão é **autocontido** (não importa nada do repositório) e o `.claude/` inteiro está
 > sob `ask` de Edit e Write — a sessão que ele vigia não o edita sem toque (testado em
-> `claude -p`: recusa).
+> `claude -p`: recusa). **E roda a versão da `origin/main`, nunca a da pasta** (21/11/2026,
+> T-066 item 8): o comando do `settings.json` faz `git show
+> origin/main:.claude/hooks/portao-merge.py`, executa com `python3 -I` sob `timeout 30`, e
+> `git show` que falha bloqueia — uma branch que afrouxe o portão não muda o que roda. E
+> saída `0` **sem a decisão em JSON** também bloqueia: o merge está fora do `ask`, e um portão
+> mudo deixaria passar.
 >
 > No resto **pergunta** — no terminal, o toque de sempre; no `claude -p`, recusa, e a sessão
 > para no PR. **Falha fechada:** erro de rede, de `gh` ou de JSON sai com `exit 2`, que

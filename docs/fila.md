@@ -103,7 +103,7 @@ motivo.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `high` *(ou a exceção, escrita)* |
 | **Revisores** | os do §3.1 que se aplicam — ou *nenhum (§3.1.1)* |
-| **Tipo** | `documento` · `código` *(opcional — decide o modelo no rodar-fila)* |
+| **Tipo** | `documento` · `código` *(sem ele, Opus e merge manual)* |
 | **Status** | `a fazer` · `em andamento` · `feito` · `parado` · `descartado` |
 | **Merge** | `auto` · `manual` |
 
@@ -140,12 +140,19 @@ motivo.
 **Regras do campo `Tipo`** *(20/11/2026 — orquestração §10.1, "Modelo no `rodar-fila`")*:
 
 - Quem escreve a tarefa preenche: **`documento`** (só `.md` em `docs/` ou `claude/`) ou
-  **`código`**. Sem o campo, a tarefa conta como código.
-- **O modelo não vem do `Tipo`**: no `rodar-fila.sh`, Opus só com Merge `manual` ou revisor de
-  agenda, financeiro, notificações ou segurança; o resto roda em Sonnet. O script nunca passa
-  `opusplan`.
+  **`código`**. ~~Sem o campo, a tarefa conta como código.~~ **Sem o campo, ou com um valor
+  fora da lista (ou sem crase), a tarefa roda em Opus e nunca tem merge sem toque** — o
+  `rodar-fila.sh` escolhe o Opus, e o portão do merge lê o `Tipo` na fila da `main` e pergunta
+  *(21/11/2026: antes, sem `Tipo` valia código e Sonnet; `Tipo` inválido valia documento)*.
+- **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*): Opus `high` com Merge
+  `manual`, revisor de agenda, financeiro, notificações ou segurança, ou sem `Tipo` válido; o
+  resto em Sonnet — `documento` em `medium`, `código` em `medium`, ou `high` se o campo
+  **Modelo / esforço** pedir `high` ou mais *(21/11/2026: antes, o esforço do campo valia
+  inteiro)*. O script nunca passa `opusplan`.
 - **O `Tipo` liga a trava:** tarefa `documento` cujo PR traga código não tem merge sem toque —
   o portão deixa para o merge manual.
+- **PR que muda `Tipo`, `Revisores` ou `Merge` de qualquer tarefa da fila nunca tem merge sem
+  toque** — o portão compara os três com a fila da `main` *(21/11/2026, T-066 regra 10)*.
 - A fila é conferida a cada commit só de documento (`python3 scripts/fila.py --conferir -`,
   com a fila do stage): Status, Merge, Modelo / esforço e `Tipo` fora do formato barram o
   commit.
@@ -2052,7 +2059,8 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >    portão. O mesmo vale para `python3 manage.py check*`, `npm run build` e
 >    `scripts/testes-da-mudanca.sh`. Fechar exige sandbox de Bash ou tirar essas regras do
 >    `allow` — e, se um dia fechar, o `scripts/testes-da-mudanca.sh` vai junto.
-> 8. **`git switch` para uma branch antiga troca a versão do portão que roda.** O hook é o
+> 8. ✅ *Feito em 21/11/2026 (nota abaixo).* **`git switch` para uma branch antiga troca a
+>    versão do portão que roda.** O hook é o
 >    `.claude/hooks/portao-merge.py` da árvore de trabalho no momento do merge; `git switch
 >    <branch antiga>` (liberado) põe ali uma versão sem as travas novas, e a tool do MCP faz o
 >    merge sem depender da branch local. **Ideia:** o portão roda sempre a versão da `main` de
@@ -2061,10 +2069,20 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >    `scripts/fila.py`, `.githooks/pre-commit`), editável sem pergunta; e `git commit
 >    --no-verify` não está no `deny`. Segura hoje porque `scripts/` e `.githooks/` estão na
 >    lista de parada e o CI roda a suíte inteira sem usar o critério.
-> 10. **PR que altera `Tipo`, `Revisores` ou `Merge` de tarefas no `docs/fila.md` nunca recebe
+> 10. ~~**PR que altera `Tipo`, `Revisores` ou `Merge` de tarefas no `docs/fila.md` nunca recebe
 >     merge automático.** Hoje o portão só compara o `Merge`: um PR só de documento pode trocar
 >     o `Tipo` ou tirar um revisor de outra tarefa e mudar o modelo e a trava da rodada
->     seguinte.
+>     seguinte.~~ ✅ *Feito em 21/11/2026 fora da T-066:* o portão compara `Tipo`, `Revisores`
+>     e `Merge` de toda tarefa com a fila da `main` (`tests/test_portao_merge.py`).
+>
+> *21/11/2026:* ✅ **item 8 feito fora da T-066** — o comando do portão no `settings.json`
+> executa `git show origin/main:.claude/hooks/portao-merge.py` (com `python3 -I`, sob
+> `timeout 30`; `git show` que falha, ou saída sem a decisão em JSON, bloqueia). Resta,
+> registrado: a `origin/main` é ref **local** (`git update-ref` ou um `fetch` de outro remote
+> a mudariam — nenhum dos dois está no `deny`), **fica velha até o próximo `fetch`** (na
+> sessão interativa, o merge seguinte a um que endureceu o portão ainda roda o antigo; o
+> `rodar-fila` faz `fetch` a cada volta), e o próprio comando mora no
+> `.claude/settings.json` da árvore de trabalho.
 
 **Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
 §10.5 · G50 · T-061.

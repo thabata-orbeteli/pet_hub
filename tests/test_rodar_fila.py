@@ -147,13 +147,15 @@ def test_sem_bloqueio_a_primeira_a_fazer_e_a_escolhida(tmp_path):
 
 
 def test_modelo_e_esforco_da_tarefa_vao_para_a_sessao(tmp_path):
-    """Tarefa que pede Opus (aqui, Merge `manual`) leva o esforço do campo."""
-    texto = fila(tarefa("T-002", "x", modelo="`opus` · `xhigh`", merge="`manual`"))
+    """Tarefa que pede Opus (aqui, Merge `manual`) roda em `high`, qualquer que seja o
+    campo (21/11/2026)."""
+    texto = fila(tarefa("T-002", "x", modelo="`opus` · `xhigh`", merge="`manual`",
+                        tipo="`código`"))
     clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
     rodar(clone, env, "-n", "1")
     chamada = sessoes_abertas(tmp_path)[0]
     assert chamada[chamada.index("--model") + 1] == "opus"
-    assert chamada[chamada.index("--effort") + 1] == "xhigh"
+    assert chamada[chamada.index("--effort") + 1] == "high"
     assert "--bare" not in chamada  # --bare pula os hooks — e o portão do merge
 
 
@@ -638,6 +640,106 @@ def test_edicao_por_conta_apagada_e_recusada(tmp_path):
     clone, env = preparar(tmp_path, issues=[pedido])
     r = rodar(clone, env, "--seco")
     assert "recusaria — issue #120: editada por (conta apagada)" in r.stdout
+
+
+# --- a consulta de edições incompleta bloqueia (21/11/2026) ----------------------------
+#
+# "Ninguém editou" só vale quando o GitHub DISSE isso: campo ausente, lista truncada ou
+# erro na resposta param a rodada, em vez de passar como texto não editado.
+
+def resposta_de_edicoes():
+    """Resposta completa e sem edição — a base que cada caso abaixo estraga."""
+    sem_edicao = {"editor": None, "lastEditedAt": None,
+                  "userContentEdits": {"totalCount": 0, "nodes": []}}
+    return {"data": {"repository": {"issue": {
+        "author": {"login": DONA}, "body": "Troque o texto.", **sem_edicao,
+        "comments": {"totalCount": 1, "nodes": [
+            {"author": {"login": DONA}, "body": "Pode seguir.", **sem_edicao}]},
+    }}}}
+
+
+def _editado_com_edicoes_nulas(r):
+    """O GitHub diz que o corpo foi editado, e a lista de edições não veio."""
+    no = r["data"]["repository"]["issue"]
+    no["lastEditedAt"] = "2026-11-20T12:00:00Z"
+    no["userContentEdits"] = None
+    return r
+
+
+def _sem(caminho):
+    def estragar(r):
+        no = r["data"]["repository"]["issue"]
+        *meio, ultimo = caminho
+        for chave in meio:
+            no = no[chave]
+        del no[ultimo]
+        return r
+    return estragar
+
+
+def _troca(caminho, valor):
+    def estragar(r):
+        no = r["data"]["repository"]["issue"]
+        *meio, ultimo = caminho
+        for chave in meio:
+            no = no[chave]
+        no[ultimo] = valor
+        return r
+    return estragar
+
+
+@pytest.mark.parametrize("estragar", [
+    pytest.param(lambda r: {}, id="resposta-vazia"),
+    pytest.param(lambda r: r | {"errors": [{"message": "Something went wrong"}]},
+                 id="erro-com-dado"),
+    pytest.param(_sem(["userContentEdits"]), id="sem-userContentEdits"),
+    pytest.param(_sem(["editor"]), id="sem-editor"),
+    pytest.param(_sem(["lastEditedAt"]), id="sem-lastEditedAt"),
+    pytest.param(_sem(["comments"]), id="sem-comments"),
+    pytest.param(_editado_com_edicoes_nulas, id="editado-com-userContentEdits-nulo"),
+    pytest.param(_troca(["comments", "nodes"], [None]), id="comentario-nulo"),
+    pytest.param(_troca(["userContentEdits", "nodes"], None), id="nodes-nulo"),
+    pytest.param(_sem(["userContentEdits", "totalCount"]), id="sem-totalCount"),
+    pytest.param(_troca(["userContentEdits", "totalCount"], 101), id="edicoes-truncadas"),
+    pytest.param(_troca(["comments", "totalCount"], 150), id="comentarios-truncados"),
+    pytest.param(_sem(["comments", "nodes", 0, "userContentEdits"]),
+                 id="comentario-sem-userContentEdits"),
+    pytest.param(_troca(["comments", "nodes", 0, "userContentEdits", "nodes"], [None]),
+                 id="edicao-nula"),
+])
+def test_consulta_de_edicoes_incompleta_bloqueia(tmp_path, estragar):
+    pedido = issue(120, "x", "aplicar", corpo="Troque o texto.")
+    clone, env = preparar(tmp_path, [sessao_pr(None, 12, branch="aplicar/issue-120-x")],
+                          issues=[pedido])
+    estado = ler_estado(tmp_path)
+    estado["graphql"] = estragar(resposta_de_edicoes())
+    (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1
+    assert "consulta de edições" in r.stdout
+    assert sessoes_abertas(tmp_path) == []
+
+
+@pytest.mark.parametrize("ajustar", [
+    pytest.param(lambda r: r, id="inteira"),
+    # nunca editado (lastEditedAt e editor nulos): a conexão nula é o GitHub dizendo
+    pytest.param(_troca(["userContentEdits"], None), id="nunca-editado-conexao-nula"),
+])
+def test_consulta_de_edicoes_completa_roda(tmp_path, ajustar):
+    """Controle do anterior."""
+    pedido = issue(120, "x", "aplicar", corpo="Troque o texto.")
+    clone, env = preparar(tmp_path, [sessao_pr(None, 12, branch="aplicar/issue-120-x")],
+                          issues=[pedido])
+    estado = ler_estado(tmp_path)
+    estado["graphql"] = ajustar(resposta_de_edicoes())
+    (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert len(sessoes_abertas(tmp_path)) == 1
 
 
 def test_gh_em_outra_conta_nao_roda(tmp_path):
@@ -1126,24 +1228,31 @@ def trava(tmp_path, n=0):
     # documento → sonnet · medium, com a trava
     ({"tipo": "`documento`"}, ("sonnet", "medium"), True),
     ({"tipo": "`documento`", "modelo": "`opusplan` · `high`"}, ("sonnet", "medium"), True),
-    # código `auto` → sonnet, com o esforço do campo, sem trava
+    # código `auto` → sonnet · medium; o campo só sobe para `high` (21/11), sem trava
     ({"tipo": "`código`", "modelo": "`opusplan` · `high`"}, ("sonnet", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, ("sonnet", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opus` · `max`"}, ("sonnet", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opusplan` · `medium`"}, ("sonnet", "medium"), False),
+    ({"tipo": "`código`", "modelo": "`opusplan` · `low`"}, ("sonnet", "medium"), False),
+    ({"tipo": "`código`", "modelo": "—"}, ("sonnet", "medium"), False),
+    # sem Tipo, ou Tipo que não existe → opus · high, sem trava (o portão pergunta)
     ({"revisores": "`revisor-de-codigo` · `revisor-de-testes`",
-      "modelo": "`opusplan` · `medium`"}, ("sonnet", "medium"), False),  # sem Tipo = código
-    ({}, ("sonnet", "high"), False),
-    # manual e revisores sensíveis → opus, com o esforço do campo — nunca `opusplan`
-    ({"merge": "`manual`", "modelo": "`opusplan` · `high`"}, ("opus", "high"), False),
+      "modelo": "`opusplan` · `medium`"}, ("opus", "high"), False),
+    ({}, ("opus", "high"), False),
+    ({"tipo": "`teste`"}, ("opus", "high"), False),
+    ({"tipo": "código"}, ("opus", "high"), False),
+    ({"tipo": "`agenda`"}, ("opus", "high"), False),  # área só vale na issue `aplicar`
+    # manual e revisores sensíveis → opus · high, qualquer que seja o campo — nunca `opusplan`
+    ({"merge": "`manual`", "tipo": "`código`", "modelo": "`opusplan` · `low`"},
+     ("opus", "high"), False),
     ({"merge": "`manual`", "tipo": "`documento`"}, ("opus", "high"), True),
-    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "xhigh"),
-     False),
+    ({"revisores": "`revisor-de-agenda`", "tipo": "`código`", "modelo": "`opus` · `xhigh`"},
+     ("opus", "high"), False),
     ({"revisores": "`revisor-financeiro`", "tipo": "`documento`"}, ("opus", "high"), True),
-    ({"revisores": "`revisor-de-notificacoes`"}, ("opus", "high"), False),
-    ({"revisores": "`revisor-de-seguranca`", "modelo": "`opusplan` · `medium`"},
-     ("opus", "medium"), False),
-    ({"merge": "—"}, ("opus", "high"), False),  # Merge ilegível: o seguro
-    # Tipo que não existe ou sem crase vale como documento: a trava só custa merge manual
-    ({"tipo": "`teste`"}, ("sonnet", "medium"), True),
-    ({"tipo": "código"}, ("sonnet", "medium"), True),
+    ({"revisores": "`revisor-de-notificacoes`", "tipo": "`código`"}, ("opus", "high"), False),
+    ({"revisores": "`revisor-de-seguranca`", "tipo": "`código`",
+      "modelo": "`opusplan` · `medium`"}, ("opus", "high"), False),
+    ({"merge": "—", "tipo": "`código`"}, ("opus", "high"), False),  # Merge ilegível: o seguro
 ])
 def test_modelo_e_trava_da_tarefa_da_fila(tmp_path, campos, esperado, com_trava):
     texto = fila(tarefa("T-002", "x", **campos))
@@ -1169,29 +1278,157 @@ def test_o_script_nunca_passa_opusplan(tmp_path):
     assert all(modelo_da_sessao(tmp_path, n)[0] in ("opus", "sonnet") for n in range(3))
 
 
-@pytest.mark.parametrize("corpo, esforco, com_trava", [
-    ("Acrescente a linha no status.", "medium", True),  # sem Tipo: documento
-    ("Tipo: documento\n\nAcrescente a linha.", "medium", True),
-    ("Tipo: código\n\nTroque o botão.", "high", False),
-    ("**Tipo:** `codigo`\n\nTroque o botão.", "high", False),
-    ("tipo: Código\n\nTroque o botão.", "high", False),
-    ("Tipo: agenda\n\nMexa na grade.", "medium", True),  # não existe: vale documento
-    # a resposta corrige o corpo: qualquer `código` no texto conferido vence
-    ("Tipo: documento\n\nTroque o botão.\n\nTipo: código", "high", False),
+@pytest.mark.parametrize("corpo, esperado, com_trava", [
+    ("Acrescente a linha no status.", ("sonnet", "medium"), True),  # sem Tipo: documento
+    ("Tipo: documento\n\nAcrescente a linha.", ("sonnet", "medium"), True),
+    ("Tipo: código\n\nTroque o botão.", ("sonnet", "medium"), False),
+    ("**Tipo:** `codigo`\n\nTroque o botão.", ("sonnet", "medium"), False),
+    ("tipo: Código\n\nTroque o botão.", ("sonnet", "medium"), False),
+    # a resposta corrige o corpo: `código` vence `documento`
+    ("Tipo: documento\n\nTroque o botão.\n\nTipo: código", ("sonnet", "medium"), False),
+    # área declarada → opus · high (e merge manual, no portão) — 21/11/2026
+    ("Tipo: agenda\n\nMexa na grade.", ("opus", "high"), False),
+    ("Tipo: financeiro", ("opus", "high"), False),
+    ("**Tipo:** `notificações`", ("opus", "high"), False),
+    ("Tipo: notificacoes", ("opus", "high"), False),
+    ("tipo: Segurança", ("opus", "high"), False),
+    # a mais restritiva vence: a área não perde para `código`
+    ("Tipo: código\n\nTroque o botão.\n\nTipo: agenda", ("opus", "high"), False),
 ])
-def test_modelo_e_trava_da_issue_aplicar(tmp_path, corpo, esforco, com_trava):
-    """A `aplicar` não tem Merge nem Revisores na fila: roda sempre em Sonnet."""
+def test_modelo_e_trava_da_issue_aplicar(tmp_path, corpo, esperado, com_trava):
+    """A `aplicar` não tem Merge nem Revisores na fila: o Tipo do corpo decide."""
     pedido = issue(120, "x", "aplicar", corpo=corpo)
     sessao = sessao_pr(None, 12, branch="aplicar/issue-120-x")
     clone, env = preparar(tmp_path, [sessao], issues=[pedido])
 
     rodar(clone, env, "-n", "1")
 
-    assert modelo_da_sessao(tmp_path) == ("sonnet", esforco)
+    assert modelo_da_sessao(tmp_path) == esperado
     assert trava(tmp_path) is com_trava
     inicio = next(c["body"] for c in issue_do_estado(tmp_path, 120)["comments"]
                   if "rodando" in c["body"])
-    assert f"sonnet · {esforco}" in inicio
+    assert f"{esperado[0]} · {esperado[1]}" in inicio
+
+
+@pytest.mark.parametrize("corpo, valor", [
+    ("Tipo: xyz\n\nTroque o botão.", "xyz"),
+    ("Tipo: código\n\nTipo: agendas", "agendas"),
+])
+def test_issue_aplicar_com_tipo_invalido_para_e_pede_correcao(tmp_path, corpo, valor):
+    """Não roda sessão: comenta pedindo a correção e segue para o próximo trabalho."""
+    pedido = issue(120, "x", "aplicar", corpo=corpo)
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], issues=[pedido])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    aberta = issue_do_estado(tmp_path, 120)
+    assert aberta["state"] == "open"
+    pedido_de_correcao = aberta["comments"][-1]["body"]
+    assert MARCA in pedido_de_correcao
+    assert f"`{valor}`" in pedido_de_correcao and "segurança" in pedido_de_correcao
+    # o comentário do script não pode ter linha `Tipo` — o portão lê os comentários, com a
+    # mesma leitura do script (`| Tipo |`, `Tipo —`, `1. Tipo:` também contam)
+    assert rodar_fila_mod().valores_de_tipo(pedido_de_correcao) == []
+    assert f"recusada — issue #120: Tipo `{valor}`" in r.stdout
+    assert [prompt(c) for c in sessoes_abertas(tmp_path)] == [
+        "/proxima-tarefa T-002 sem-supervisao"]
+
+
+def test_seco_diz_que_recusaria_issue_com_tipo_invalido(tmp_path):
+    pedido = issue(120, "x", "aplicar", corpo="- Tipo: xyz\n\nTroque o botão.")
+    clone, env = preparar(tmp_path, issues=[pedido])
+    r = rodar(clone, env, "--seco")
+    assert "recusaria — issue #120: Tipo `xyz` não existe" in r.stdout
+    assert sessoes_abertas(tmp_path) == []
+
+
+def rodar_fila_mod():
+    sys.path.insert(0, str(RAIZ / "scripts"))
+    import rodar_fila
+    return rodar_fila
+
+
+@pytest.mark.parametrize("resposta, esperado", [
+    ("Tipo: agenda", ("opus", "high")),
+    ("Pode seguir.", ("sonnet", "medium")),  # controle: sem área na resposta, vale o corpo
+])
+def test_area_na_resposta_da_dona_vai_para_opus(tmp_path, resposta, esperado):
+    """A área declarada num comentário da dona (não no corpo) também põe a issue em Opus —
+    o portão já lê os comentários; o script não pode ficar atrás dele."""
+    pedido = issue(120, "x", "aplicar", corpo="Tipo: código\n\nTroque o botão.",
+                   comentarios=[(DONA, resposta)])
+    sessao = sessao_pr(None, 12, branch="aplicar/issue-120-x")
+    clone, env = preparar(tmp_path, [sessao], issues=[pedido])
+
+    rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path) == esperado
+
+
+@pytest.mark.parametrize("corpo, manual", [
+    ("Tipo: agenda\n\nMexa na grade.", True),
+    ("Tipo: financeiro", True),
+    ("Tipo: código\n\nTroque o botão.", False),  # controle
+    ("Acrescente a linha no status.", False),     # controle: documento
+])
+def test_issue_aplicar_com_area_leva_merge_manual_ao_portao(tmp_path, corpo, manual):
+    pedido = issue(120, "x", "aplicar", corpo=corpo)
+    sessao = sessao_pr(None, 12, branch="aplicar/issue-120-x")
+    clone, env = preparar(tmp_path, [sessao], issues=[pedido])
+    env["RODAR_FILA_MERGE_MANUAL"] = "1"  # herdada: não pode vazar para a sessão Sonnet
+
+    rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path)[0] == ("opus" if manual else "sonnet")
+    assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] == ("1" if manual else None)
+
+
+@pytest.mark.parametrize("corpo", ["- Tipo: agenda", "## Tipos — financeiro",
+                                   "Tipo: documento e segurança"])
+def test_area_em_outro_formato_vai_para_opus(tmp_path, corpo):
+    pedido = issue(120, "x", "aplicar", corpo=f"Pedido.\n\n{corpo}")
+    clone, env = preparar(tmp_path, issues=[pedido])
+    r = rodar(clone, env, "--seco")
+    assert "modelo: opus · high" in r.stdout
+
+
+@pytest.mark.parametrize("campos, manual", [
+    ({"tipo": "`código`"}, False),
+    ({"tipo": "`documento`"}, False),
+    ({}, True),
+    ({"tipo": "`código`", "merge": "`manual`"}, True),
+    ({"tipo": "`código`", "revisores": "`revisor-financeiro`"}, True),
+])
+def test_sessao_em_opus_leva_a_trava_de_merge_manual_ao_portao(tmp_path, campos, manual):
+    texto = fila(tarefa("T-002", "x", **campos))
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
+    env["RODAR_FILA_MERGE_MANUAL"] = "1"  # herdada: não pode vazar para a sessão Sonnet
+
+    rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path)[0] == ("opus" if manual else "sonnet")
+    esperado = "1" if manual else None
+    assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] == esperado
+
+
+def test_issue_aplicar_corrigida_depois_da_recusa_roda(tmp_path):
+    """Corrigido o corpo, a resposta nova depois da recusa põe a issue de volta na fila."""
+    pedido = issue(120, "x", "aplicar", corpo="Tipo: xyz\n\nTroque o botão.")
+    so_feita = fila(tarefa("T-001", "já feita", status="`feito`"))
+    clone, env = preparar(tmp_path, issues=[pedido], texto_fila=so_feita)
+    rodar(clone, env, "-n", "1")
+    assert "esperando sua resposta" in rodar(clone, env, "--seco").stdout
+
+    estado = ler_estado(tmp_path)
+    corrigida = next(i for i in estado["issues"] if i["number"] == 120)
+    corrigida["body"] = "Tipo: código\n\nTroque o botão."
+    corrigida["comments"].append({"author": {"login": DONA}, "body": "Corrigi o Tipo."})
+    (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
+
+    r = rodar(clone, env, "--seco")
+    assert "faria: /proxima-tarefa aplicar=#120 sem-supervisao" in r.stdout
+    assert "modelo: sonnet · medium" in r.stdout
 
 
 def test_tipo_no_titulo_da_aplicar_nao_conta(tmp_path):
@@ -1205,7 +1442,7 @@ def test_tipo_no_titulo_da_aplicar_nao_conta(tmp_path):
 
 
 @pytest.mark.parametrize("campos, esperado, com_trava", [
-    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "xhigh"),
+    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "high"),
      False),
     ({"tipo": "`documento`"}, ("sonnet", "medium"), True),
 ])
@@ -1279,6 +1516,17 @@ def test_seco_diz_o_modelo_e_a_trava(tmp_path):
     r = rodar(clone, env, "--seco")
     assert "modelo: sonnet · medium — `auto` · Tipo `documento` · trava de documento no " \
         "portão" in r.stdout
+
+
+@pytest.mark.parametrize("campos, trecho", [
+    ({}, "sem Tipo"),
+    ({"tipo": "`teste`"}, "Tipo `teste` não existe"),
+])
+def test_seco_diz_que_tarefa_sem_tipo_valido_vai_para_o_merge_manual(tmp_path, campos,
+                                                                     trecho):
+    clone, env = preparar(tmp_path, texto_fila=fila(tarefa("T-002", "x", **campos)))
+    r = rodar(clone, env, "--seco")
+    assert f"modelo: opus · high — {trecho} — merge manual" in r.stdout
 
 
 def test_aviso_manda_rodar_os_testes_pelo_script_da_mudanca(tmp_path):

@@ -299,11 +299,13 @@ resposta e segue a tarefa; (2) issue `aplicar` que você abriu → sessão que a
 numa branch `aplicar/issue-N-…` e abre o PR; (3) a próxima tarefa `a fazer` da fila da
 `origin/main`, pulando a que tem branch remota (em andamento, PR aberto ou parada) e a que
 depende (*"depois da T-0xx"*) de uma que não terminou. **O modelo é o script que escolhe**
-*(20/11/2026)*: Opus só com Merge `manual` ou revisor de agenda, financeiro, notificações ou
-segurança; o resto em Sonnet, e nunca `opusplan` (`orquestracao-e-modelos.md` §10.1,
-*"Modelo no `rodar-fila`"*). Na issue `aplicar`, a linha `Tipo: código` no corpo diz que é
-código; sem ela, vale documento — e PR de tarefa documento que traga código não tem merge sem
-toque.
+*(20/11/2026, revisto em 21/11)*: Opus com Merge `manual`, revisor de agenda, financeiro,
+notificações ou segurança, ou tarefa sem `Tipo` válido — e essas duas últimas nunca têm merge
+sem toque; o resto em Sonnet, e nunca `opusplan` (`orquestracao-e-modelos.md` §10.1,
+*"Modelo no `rodar-fila`"*). Na issue `aplicar`, a linha `Tipo:` no corpo diz o que é:
+`código`; `agenda`, `financeiro`, `notificações` ou `segurança` (Opus e merge manual); sem
+ela, vale documento — e PR de tarefa documento que traga código não tem merge sem toque.
+`Tipo:` com valor que não existe não roda: o script comenta pedindo a correção no corpo.
 
 **Responder uma issue `decisão`:** um comentário seu com o número da opção ou o texto da
 decisão. Comentário de outra pessoa não conta. Se a resposta for ambígua, o script pergunta

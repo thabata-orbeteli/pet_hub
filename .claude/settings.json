@@ -119,7 +119,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/portao-merge.py\" || exit 2",
+            "command": "f=$(mktemp) || exit 2; o=$(timeout 30 sh -c 'git -C \"$CLAUDE_PROJECT_DIR\" show origin/main:.claude/hooks/portao-merge.py > \"$1\" && exec python3 -I \"$1\"' portao \"$f\"); s=$?; rm -f \"$f\"; [ \"$s\" -eq 0 ] && case \"$o\" in '{'*) printf '%s\\n' \"$o\" ;; *) echo 'Portão do merge bloqueou: a versão da main saiu sem decisão' >&2; false ;; esac || exit 2",
             "timeout": 180
           }
         ]
