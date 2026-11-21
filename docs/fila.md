@@ -10,7 +10,10 @@
 > **T-059** (infra, no fim da Base), da T-054 que virou dois PRs. Em 19/11, da sessão de fila
 > sem código, entraram **T-060 a T-065** (fila sem supervisão, melhor distribuição no Pet Shop,
 > endereços do tutor, pet que faleceu, Admin legível e Painel da equipe); T-022, T-038, T-039 e
-> T-042 mudaram, e a T-042 foi para a seção nova *"— Antes do oficial —"*.
+> T-042 mudaram, e a T-042 foi para a seção nova *"— Antes do oficial —"*. Em 20/11, das
+> decisões de design de 19/11 (`docs/mocks/telas.md`, perguntas 10–13 e pendências 5–12), entrou
+> a **T-067** (expirar o Pix em 20 min), e T-013, T-016, T-017, T-021, T-025, T-030, T-031, T-033,
+> T-039, T-041, T-062, T-063 e T-065 ganharam critérios.
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -68,7 +71,9 @@ física); depois **T-060 → T-007 → …** na ordem física, com **T-062** log
 **T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
 **T-066** *(19/11, da revisão de segurança da T-061)* fica no fim do *"— Endurecimento —"*,
-logo antes da T-051 — antes do piloto (T-043).
+logo antes da T-051 — antes do piloto (T-043). **T-067** *(20/11, das decisões de design de
+19/11)* fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
+lê o `EXPIRADO` que ela grava.
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -864,8 +869,17 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
   endereço (controle); o primeiro endereço salvo vira o padrão; os três casos de apagar o padrão
   — era o único (fica sem endereço), sobra um (ele vira o padrão), sobram dois ou mais (fica sem
   padrão e o carrinho pede para escolher); escolher outro endereço no carrinho não muda o padrão.
+- *(19/11 — `docs/mocks/telas.md`, pendência 7 e pergunta 11, resolvidas)* número com *"Sem
+  número? Use S/N."*; *"Outro"* pede *"Nome do endereço"*; endereço fora da cidade do Pet Móvel ou
+  dos bairros do taxi dog aparece **desativado, com o motivo**; primeira reserva sem endereço: o
+  botão desativado com *"Falta o endereço do atendimento."*; sem padrão, o carrinho não
+  pré-seleciona nenhum. **"No máximo um padrão por tutor" já é a constraint
+  `endereco_padrao_unico_por_cliente`** (`contas/models.py`, `architecture.md` §3.8.4): o resto
+  é regra de serviço, sem constraint nova — se o plan mode concluir que precisa de outra, é
+  lista de parada.
 - tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
-  *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos.
+  *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos (`carrinho.html` 12–17,
+  `carrinho-tablet-desktop.html` C5–C8, `conta-tutor.html` 5–9, K3–K6).
 
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
 (`docs/mocks/telas.md`).
@@ -973,6 +987,12 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 - *(18/11)* campo de telefone de contato no `Fornecedor`, preenchido pelo seed para todo
   fornecedor, mostrado no botão de contato do estado cancelado (`architecture.md` §3.9.1, nota
   de 18/11). Coluna nova: não para a fila.
+- *(19/11 — `docs/mocks/telas.md`, pergunta 12)* a *"Reserva criada"* mostra **"Pague até as
+  {hora}"** (criação + 20 min, parâmetro; sem contagem regressiva) e o texto do
+  `marca-identidade.md` §6.2 de 19/11; o estado **"Reserva expirada"** (`checkout-pix.html`
+  E1–E3), com *"Agendar de novo"* e *"Se você já fez o Pix, fale com o {pet shop}."*. Quem expira
+  é a T-067; esta tarefa só lê o `EXPIRADO`. Testes: a hora-limite sai do `criado_em` da reserva
+  com o relógio congelado; reserva `EXPIRADO` mostra o estado expirado.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
 **Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -1003,7 +1023,11 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   `PASSWORD_RESET_TIMEOUT = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão.
   Link usado depois de 1 hora mostra *"link expirado"*; link já usado não troca a senha de
   novo; dentro da hora funciona (controle). Regra em `architecture.md` §17.11.8 e §16.6.
-- tela: `conta-tutor.html` e `-tablet-desktop`.
+- testes *(19/11 — `docs/mocks/telas.md`, pendência 8, resolvida)*: a tela de *"e-mail
+  enviado"* é **a mesma** para e-mail com e sem conta (nenhuma tela revela quem é cliente);
+  depois de salvar a senha nova o tutor **entra de novo**; o e-mail tem o assunto *"Crie uma
+  senha nova na {BRAND.name}"* e o botão *"Criar senha nova"* (`marca-identidade.md` §6.9).
+- tela: `conta-tutor.html` e `-tablet-desktop` (recuperação: 10–15, K7–K11).
 
 **Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) ·
 `config/settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -1052,6 +1076,9 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 - testes *(18/11)*: reserva cancelada fica em "Próximos" com o selo **"Cancelada"** até a data
   passar, e depois vai para "Anteriores" — para todo cancelamento, de quem quer que seja
   (`architecture.md` §17.11.16, nota de 18/11).
+- *(19/11 — pergunta 12 e pendência 5)* reserva `EXPIRADO` aparece como **"Reserva expirada"**,
+  com o selo **"Cancelada"**, pela mesma regra; o detalhe diz **"Total da reserva"**, nunca
+  *"Total pago"* (`tutor-agendamentos.html` B, B2).
 - tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -1079,6 +1106,12 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 - testes: o `OPERADOR` vê o celular e não vê valor; a empresa A não vê a agenda da B; *"Recebi o
   Pix"* leva `AGUARDANDO_PAGAMENTO` → `AGENDADO` com evento (ator e origem); "1ª vez" só para
   cliente novo neste pet shop; rótulos de confirmação pela tabela do §17.11.5.
+- testes *(19/11 — `docs/mocks/telas.md`, pergunta 12; `architecture.md` §3.7.3)*: o cartão
+  pendente do **dono** mostra *"Pix de R$ X ainda não confirmado · expira às {hora}"*, e o
+  `OPERADOR` não vê nem o valor (controle); *"Recebi o Pix"* e *"Cancelar por falta de
+  pagamento"* **depois dos 20 min são recusados**, conferindo o prazo no ato, com o relógio
+  congelado em `nucleo.tempo.timezone.now` (19 min passa, 21 min recusa); reserva `EXPIRADO`
+  **não aparece na agenda** e o bloco volta a *"Livre"*. Quem expira é a T-067.
 - tela: `agenda-do-dia.html` nos três tamanhos, Pet Móvel e Pet Shop com e sem taxi dog, com o
   estado sem conexão.
 
@@ -1266,19 +1299,30 @@ eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, *
 | **Merge** | `auto` |
 
 **Objetivo.** Uma tela só para a equipe (superusuário), somente leitura, com: **Hoje**
-(reservas, Pix pendentes há mais de {parâmetro} horas, cancelamentos, não comparecimentos);
+(reservas, ~~Pix pendentes há mais de {parâmetro} horas~~ *Pix aguardando confirmação pela hora
+em que expiram e "Expiradas sem Pix" — 19/11*, cancelamentos por quem cancelou, não
+comparecimentos);
 **Fornecedores** (vagas abertas até quando, alerta de horizonte curto, confiabilidade);
 **Clientes** (novos e recorrentes); **Demanda** (buscas sem resultado por região); **Mensagens
 simuladas** (o que o motor teria enviado, por reserva); **Saúde** (sinal de vida do worker,
 erros recentes). Cada bloco leva ao Admin filtrado.
 
+*19/11/2026* (`docs/mocks/telas.md`, pergunta 10 e pendência 9, resolvidas): regra completa em
+`architecture.md` **§17.11.18**. Desktop e tablet, sem celular; a equipe só olha e liga.
+
 **Referência.** T-064 · T-018 (horizonte) · T-021 (sinal de vida) · T-022 (mensagens simuladas)
-· T-035 (confiabilidade) · T-057 (demanda) · `architecture.md` §16.
+· T-035 (confiabilidade) · T-057 (demanda) · T-067 (expiração) · `architecture.md` §16,
+§17.11.18.
 
 **Pronto quando.**
 - testes: tutor e fornecedor recebem 403; cada número bate com a consulta no banco; blocos que
   dependem de tarefa ainda não feita aparecem como *"ainda não disponível"*, sem erro.
-- tela: o Painel da equipe.
+- testes *(19/11)*: Pix aguardando ordenados pela hora em que expiram, com o selo a 5 min ou
+  menos (relógio congelado); *"Expiradas sem Pix"* conta só `EXPIRADO`; **recorrente** = 2+
+  atendimentos concluídos no mesmo pet shop **por reserva** (dois pets na mesma reserva = 1;
+  cancelado e não comparecimento não contam — controle); selo *"Cliente do app"* só com
+  concluído em **outro** pet shop; Clientes e Demanda com 7 e 30 dias.
+- tela: o Painel da equipe — `painel-equipe.html` (desktop P1–P6, tablet T1–T5).
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/mocks/telas.md`).
@@ -1306,6 +1350,41 @@ gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente
 - tela: nenhuma — o `/health/` em produção.
 
 **Para se.** `render.yaml` (item 4) · dependência nova `django-q2` (item 3).
+
+> *20/11/2026:* a **T-067** (expirar o Pix em 20 min) vem logo depois desta e usa o worker que
+> ela sobe.
+
+### T-067 · expirar o Pix em 20 min
+
+| | |
+|---|---|
+| **Etapa** | E6 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+> *20/11/2026:* nasceu das decisões de design de 19/11 (`docs/mocks/telas.md`, pergunta 12):
+> o Pix do MVP tem 20 min, o mesmo prazo do gateway no step 2.
+
+**Objetivo.** Uma tarefa do motor de tempo, a cada minuto, leva toda reserva em
+`AGUARDANDO_PAGAMENTO` há mais de **20 min** (parâmetro configurável) para **`EXPIRADO`**, com
+`ator` e `origem` **`SISTEMA`**, e o horário volta a ficar livre. A transição já existe em
+`TRANSICOES` (`agendamentos/services/eventos.py`) — não há enum novo.
+
+**Referência.** `architecture.md` §3.7.3 (nota de 19/11), §3.7.4, §10.4, §4.23.1 caso 2 ·
+`notificacoes.md` §10 (*"Reserva cancelada por falta de pagamento"* também na expiração) ·
+G71.
+
+**Pronto quando.**
+- testes: com o relógio congelado em `nucleo.tempo.timezone.now`, 19 min não expira (controle)
+  e 21 min expira; duas varreduras seguidas gravam **um** evento só (idempotente); a corrida
+  *"Recebi o Pix"* × expiração, sob lock, termina com um dos dois e o outro recusado — nunca os
+  dois; o horário expirado volta a aparecer na grade (Pet Shop e Pet Móvel); reserva já
+  `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
+- tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
+
+**Para se.** Worker ainda não no ar (T-021) · a corrida exigir mudar a ordem de lock (§10.7).
 
 ### T-022 · motor de notificações por varredura, envio só em log
 
@@ -1422,6 +1501,11 @@ compareceu no prazo e remanejo na tela.
 - testes: *"Não compareceu"* só depois do fim do bloco + 15 min e até o fim do dia; remanejo só
   para recurso livre e registra *"Previsto · Foi"*; a conclusão grava os horários reais e o peso
   como medição.
+- *(19/11 — `docs/mocks/telas.md`, pendência 6, resolvida)* **sem personalizar pela pessoa
+  logada** (`architecture.md` §17.11.12): van e profissional são filtros guardados no aparelho;
+  resumo *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van; *"o valor
+  que fica com o pet shop"*; *"Ligar"* em todo cartão; nada esmaecido. Teste: a tela é a mesma
+  para dois `OPERADOR` da mesma empresa (nada depende de quem entrou).
 - tela: `fila-do-dia.html`, três tamanhos.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -1540,6 +1624,9 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 
 **Pronto quando.**
 - testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
+- *(19/11 — pendência 6, resolvida)* no painel do dono, o nome do tutor sem artigo e sem gênero
+  (*"Ligar para Carla"*, *"Tata escolheu"*); botão desabilitado com cadeado e borda tracejada
+  (`architecture.md` §17.11.13; `marca-identidade.md` §7.5).
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(coluna nova passa)*
@@ -1563,6 +1650,11 @@ horários reais.
 **Pronto quando.**
 - testes: *"A caminho"* dispara o *"desça"* só para os pets daquela viagem; cada passo grava o
   horário real; a empresa A não vê viagem da B.
+- *(19/11 — pendência 6, resolvida; `architecture.md` §17.11.13)* a tela abre na **lista das
+  viagens do dia** (carro, placa, motorista escalado); quem está com o aparelho escolhe, o
+  aparelho guarda a escolha, e há *"Trocar viagem"*; sem viagem: *"Nenhuma viagem montada para
+  hoje"* com *"Atualizar"*; *"este carro recebe um chamado"*, nunca *"você"*
+  (`taxi-dog.html` X4, X5, X10, X13–X15).
 - tela: `taxi-dog.html` (motorista), celular e tablet, **sem personalizar pela pessoa logada**.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
@@ -1613,9 +1705,18 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 **Pronto quando.**
 - testes: a escada (0% · 25%) contra o horário combinado; o texto começa pelo total; recusa por
   atraso tem origem `FORNECEDOR` e nenhuma retenção; remarcar vem antes de cancelar.
-- tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta), três tamanhos.
+- *(19/11 — `docs/mocks/telas.md`, pendência 5, resolvida, e pergunta 12)* o texto diz quem
+  devolve e o prazo: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da
+  {BRAND.name}…"* (`marca-identidade.md` §6.3); **cancelar antes do Pix** (C4): sem custo e sem
+  valores, mesmo com menos de 4h, origem `CLIENTE` (`architecture.md` §3.7.4); teste: reserva
+  `AGUARDANDO_PAGAMENTO` com −4h cancela sem retenção, e a mesma reserva `AGENDADO` com −4h
+  retém 25% (controle).
+- tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
 
-**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2) · transição
+nova `AGUARDANDO_PAGAMENTO → CANCELADO` para o cancelamento antes do Pix — hoje só existe
+`→ EXPIRADO` e `→ AGENDADO` em `TRANSICOES`; é a mesma que a T-017 decide para *"Cancelar por
+falta de pagamento"* (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-063 · pet que faleceu
 
@@ -1640,10 +1741,21 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
 - testes: marcar cancela as reservas futuras desse pet sem retenção, e as de outro pet da mesma
   reserva seguem (controle); o pet não aparece para agendar; o histórico continua; o motor não
   gera mensagem para ele.
-- tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos.
+- *(19/11 — `docs/mocks/telas.md`, pergunta 13 e pendência 11, resolvidas; `architecture.md`
+  §3.3)*: a opção fica no fim de *"Editar pet"*; o pet vai para **"Histórico"**, com
+  **"Desfazer"** — desfazer devolve o pet com o mesmo cadastro e **não** restaura as reservas
+  canceladas; numa reserva com outros pets, **o tutor escolhe quais cancelar** (o que faleceu
+  sempre; os outros desmarcados); **sem retenção mesmo com menos de 4h**, origem `CLIENTE`; o
+  pet shop vê *"Cancelada pelo tutor"*, sem o motivo; cancelar o último pet ativo com taxi dog
+  leva o taxi dog junto (P6). Testes: −4h cancela sem retenção; desfazer não recria reserva;
+  pet desmarcado da mesma reserva continua de pé (controle).
+- tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos
+  (`conta-tutor.html` 16–21, `conta-tutor-tablet-desktop.html` K16–K19).
 
-**Para se.** Status ou origem novos no enum (item 1) — decidir no plan mode · houver pendência
-aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Status ou origem novos no enum (item 1) — decidir no plan mode · **coluna nova no
+`Pet`** para o estado e a data (migration), e como marcar *"sem retenção mesmo com −4h"* —
+decidir no plan mode · houver pendência aberta para esta tela em *"Pendências para o designer"*
+(`docs/mocks/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
 
@@ -1780,8 +1892,16 @@ partir da coordenada do fornecedor digitada no Admin (T-038), ordenação e nota
 **Pronto quando.**
 - testes: a distância sai do centroide da região do cliente até a coordenada do fornecedor
   (T-038); o móvel não tem km (*"vai até você"*); avaliação só ordena quem tem 10+.
-- tela: `busca.html` e `-tablet-desktop` com km e ordenação — **o mock atual é sem km**: se não
-  houver mock novo, a tarefa para e pede ao designer.
+- testes *(19/11 — `docs/mocks/telas.md`, pergunta 10 e pendência 10; `architecture.md`
+  §3.8.6)*: **`Distância · Preço · Nota`**; por distância, **Pet Móveis no topo** pela próxima
+  vaga, depois os Pet Shops pelo km; por preço, o **total da reserva** (pets, serviços e taxi
+  dog), e sem pet e serviço a opção vem desativada com o motivo; por nota, 10+ primeiro e o
+  resto no fim; *"~N km do seu bairro"* com km inteiro e *"menos de 1 km"* abaixo de 1 (teste
+  de borda em 0,99 e 1,0); visitante só com a cidade: sem km, Distância e Preço desativadas,
+  Nota marcada. **Ordenar por disponibilidade não entra** (step 2, 8.16).
+- tela: `busca.html` (1–3, 10, 11, 14–16) e `busca-tablet-desktop.html` (B1–B4) com km e
+  ordenação — ~~o mock atual é sem km~~ *mock novo de 19/11*; no tablet e no desktop, cabeçalho
+  só com a cidade e *"Distância a partir de"*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
@@ -1857,7 +1977,10 @@ na consulta ao ViaCEP.
 - testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
   com mensagem, não 500; na tela, um 400 do ViaCEP não dispara o alarme; um 404 conta como fora
   do ar (observações do revisor na T-055).
-- tela: a mensagem de limite na conta e na busca.
+- tela: a mensagem de limite na conta e na busca. *(19/11 — pendência 12, resolvida)* na busca
+  por CEP, uma linha: *"Muitas tentativas. Tente de novo em {minutos} min."* (`busca.html` 17,
+  `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é
+  só da busca por CEP (teste: depois do 429 no CEP, a busca por cidade responde 200).
 
 **Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 

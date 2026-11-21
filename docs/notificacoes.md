@@ -492,7 +492,8 @@ cedo é também a mais barata.**
 >
 > | Template | Trecho a revisar |
 > |---|---|
-> | M1 — comprovante | ✅ *Decidido em 18/11:* **no MVP o M1 vira "Reserva criada"** — sai na criação e **pede o Pix**; *"Agendamento confirmado!"* e *"Total pago"* não valem no MVP. Quem diz "confirmado" passa a ser o *"Pix confirmado"*. Falta o texto final |
+> | M1 — comprovante | ✅ *Decidido em 18/11:* **no MVP o M1 vira "Reserva criada"** — sai na criação e **pede o Pix**; *"Agendamento confirmado!"* e *"Total pago"* não valem no MVP. Quem diz "confirmado" passa a ser o *"Pix confirmado"*. *19/11:* leva o prazo, **"Pague até as {hora}"** — o Pix tem 20 min (`architecture.md` §3.7.3; `docs/mocks/telas.md`, pergunta 12). Falta o texto final |
+> | Reserva expirada *(19/11)* | **usa o template "Reserva cancelada por falta de pagamento"** (abaixo) — a reserva que expira sem *"Recebi o Pix"* em 20 min tem o mesmo desfecho para o tutor |
 > | Atraso acima de 1h30 | *"Cancelar sem custo"* — estorno integral, devolvido pelo pet shop |
 > | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
@@ -501,6 +502,13 @@ cedo é também a mais barata.**
 >
 > O modelo é o da tela: *"O {pet shop} devolve R$ X pelo Pix"*. No step 2, com o gateway, a
 > devolução volta a ser automática e o texto volta a ser o de hoje.
+>
+> *19/11/2026 — a devolução tem prazo* (`docs/mocks/telas.md`, pendência 5; `cancelamentos.md`,
+> topo): **pelo Pix, em até 24 horas**. O modelo passa a ser *"O {pet shop} devolve pelo Pix ·
+> R$ X"* + *"Em até 24 horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop."* — vale
+> para todas as linhas acima, inclusive o *"Não comparecimento declarado"* (*"o {pet shop}
+> devolve os outros R$ 145,00 pelo Pix, em até 24 horas"*). *"Total pago"* vira *"Total da
+> reserva"* (`marca-identidade.md` §6.3).
  
 ### M1 — comprovante · `utility` · janela: não se aplica
 
@@ -677,6 +685,12 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 
 > ⚠️ **Nada de retenção, nem de "erro seu"**: não conta na confiabilidade de nenhum dos lados, e
 > o horário volta a ficar livre. Se o tutor tinha pago, quem devolve é o pet shop (G65).
+
+> ✅ ***19/11/2026 — sai também quando a reserva expira*** (`architecture.md` §3.7.3;
+> `docs/mocks/telas.md`, pergunta 12): sem *"Recebi o Pix"* em 20 min, a reserva vai a
+> `EXPIRADO` com origem `SISTEMA` (T-067), e o tutor recebe **esta mesma mensagem**. Na tela ele vê
+> *"Reserva expirada"*, com *"Se você já fez o Pix, fale com o {pet shop}."* (`marca-identidade.md`
+> §6.2). O Pix pago depois do prazo é a borda **G71**.
 
 > **As duas saem pelo motor de notificações (T-022)**, só em log no MVP, como as outras; os
 > templates entram na fila da Meta junto com os demais (**G2**).

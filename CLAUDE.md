@@ -193,20 +193,28 @@ Empresa (CNPJ)
 - **Checkout:** Pix é a única opção ativa; **cartão, Apple Pay e Google Pay aparecem
   desabilitados, com "Em breve"**. Sem QR code nem copia e cola gerados.
 - **Quem confirma é o fornecedor**, na agenda do dia: *"Recebi o Pix"* (pede confirmação com o
-  valor, sem desfazer) ou *"Cancelar por falta de pagamento"* (desde a criação, sem prazo; pede
-  conferir o extrato e oferece *"Ligar"*). **Só o dono vê valor e botões**; o `OPERADOR` vê
-  *"Pagamento pendente"* e *"Ligar"* *(18/11)*.
-- **Sem expiração automática de 20 min.**
+  valor, sem desfazer) ou *"Cancelar por falta de pagamento"* (desde a criação, ~~sem prazo~~
+  **até a reserva expirar** — *revisto em 19/11*; pede conferir o extrato e oferece *"Ligar"*).
+  **Só o dono vê valor e botões**; o `OPERADOR` vê *"Pagamento pendente"* e *"Ligar"* *(18/11)*.
+- ~~**Sem expiração automática de 20 min.**~~ ✅ **Revisto em 19/11/2026 — o Pix tem 20 min**, o
+  mesmo prazo do gateway no step 2. A Reserva criada mostra *"Pague até as {hora}"*; sem *"Recebi
+  o Pix"* no prazo, a reserva **expira sozinha** (`EXPIRADO`, origem `SISTEMA`, T-067) e o horário
+  fica livre; **não há confirmação depois do prazo**. O tutor vê *"Reserva expirada"*; o dono vê
+  *"expira às {hora}"* na agenda. **Cancelar antes de fazer o Pix não custa nada**, mesmo com
+  menos de 4h. `architecture.md` §3.7.3 · `docs/mocks/telas.md`, pergunta 12.
 - **Sem comissão** — decidir antes do oficial (G64).
 - **Retenção e estorno continuam sendo a regra** (`cancelamentos.md`) e aparecem nas telas, mas
   **quem aplica é o fornecedor**, fora da plataforma (*"O {pet shop} devolve R$ X pelo Pix"*). O
-  sistema grava status, origem e antecedência. Vale também para G63 e P6.
+  sistema grava status, origem e antecedência. Vale também para G63 e P6. **A devolução é pelo
+  Pix, em até 24 horas** *(19/11)*; **crédito no app em vez de devolução é step 2** (G69).
 - **Cancelamento por falta de pagamento** *(18/11)*: o tutor vê *"Reserva cancelada: o pet shop
   não recebeu o Pix. Se você já pagou, fale com o {pet shop}"*, com o contato; **não conta na
   confiabilidade de nenhum dos lados**, sem retenção, e o horário volta a ficar livre. Status e
   origem técnicos: plan mode da T-017. `architecture.md` §3.7.3.
 - ⚠️ **Risco, sem decisão:** a confirmação é manual — se o dono esquecer, o tutor que pagou fica
-  pendente. Observar no teste com o Studio (G68).
+  pendente. Observar no teste com o Studio (G68). *19/11:* com o prazo de 20 min, o esquecimento
+  expira a reserva; e o tutor que paga **depois** do prazo depende do pet shop para devolver
+  (**G71**, observar junto).
 
 ### Modelo final (step 2) — gateway com subconta do fornecedor
 
@@ -303,16 +311,19 @@ escolhe uma das cidades curadas ou digita o CEP, e a plataforma mostra quem aten
 conta só são exigidos no agendamento. O CEP vai no corpo de um POST, **nunca na URL**, e não é
 persistido nem logado (`architecture.md` §3.8.7).
  
-**Ordenação (o cliente escolhe, estilo iFood) — onda 2:**
+**Ordenação (o cliente escolhe, estilo iFood) — ~~onda 2~~ MVP** *(revisto em 19/11/2026 —
+`docs/mocks/telas.md`, pergunta 10; `architecture.md` §3.8.6)*: **Distância · Preço · Nota.**
  
 | Critério | Observação |
 |---|---|
-| **Distância** | padrão, para fornecedores fixos |
-| **Avaliação** | ⚠️ só ordena quem tem **10 avaliações ou mais**; o resto vai para o fim com *"sem avaliações ainda"* |
-| **Disponibilidade** | quem tem o horário livre mais cedo |
+| **Distância** | padrão. **Os Pet Móveis ficam no topo** (vão até o tutor, sem km), ordenados pela próxima vaga; depois os Pet Shops, pela distância |
+| **Preço** *(19/11)* | o **preço total da reserva** — pets, serviços e taxi dog. Sem pet e serviço escolhidos, fica desativada e diz por quê |
+| **Nota** | ⚠️ só ordena quem tem **10 avaliações ou mais**; o resto vai para o fim com *"sem avaliações ainda"* |
+| ~~**Disponibilidade**~~ | ~~quem tem o horário livre mais cedo~~ → **step 2** *(Thábata, 20/11)*; *"Próxima vaga"* continua no cartão |
  
-Na onda 1 a lista sai numa ordem provisória e determinística (`nome, id`); o cliente escolher
-o critério é onda 2.
+~~Na onda 1 a lista sai numa ordem provisória e determinística (`nome, id`); o cliente escolher
+o critério é onda 2.~~ Visitante só com a cidade: sem km, e "Distância" e "Preço" desativadas
+com o motivo — vale "Nota" *(19/11)*.
 
 **O que a tela da busca mostra** *(14/11/2026 · `architecture.md` §3.8.6)*:
 
@@ -323,7 +334,9 @@ o critério é onda 2.
 - **"Oferece taxi dog" traz quem oferece**, mesmo sem cobrir o endereço — o cartão diz
   *"busca no seu bairro"* ou avisa *"Taxi dog fora do seu bairro"*. Visitante que deu só a
   cidade não vê essa linha.
-- **Sem km no piloto** — o cartão do Pet Shop mostra o **bairro**.
+- ~~**Sem km no piloto**~~ — o cartão do Pet Shop mostra o **bairro** *e, desde 19/11, a
+  distância: "~2 km do seu bairro"* (km inteiro; abaixo de 1 km, *"menos de 1 km"*; do centroide
+  do bairro do tutor). Sem *"usar minha localização"* (step 2).
 - **O seletor de serviços aparece depois do pet, sem nenhum marcado.** Preço só com pet **e**
   serviços.
 - **"Próxima vaga: terça, 14h" fica sem faixa** — é disponibilidade, não o horário prometido.
@@ -411,7 +424,8 @@ depois, a viagem de três meses atrás continua verdadeira.
 6. Pode agendar de hoje até um mês à frente.
 7. **Pagamento sempre antecipado** (ver *"Modelo de receita"*).
    - **MVP:** Pix direto ao pet shop, que confirma com *"Recebi o Pix"* ou cancela por falta de
-     pagamento; cartão aparece *"Em breve"*; **sem expiração automática**.
+     pagamento; cartão aparece *"Em breve"*; ~~**sem expiração automática**~~ **o Pix tem 20 min
+     e a reserva expira sozinha** *(revisto em 19/11)*.
    - **Step 2:** Pix ou cartão pelo gateway, **cobrado no ato**. **O slot fica travado por 20
      minutos** esperando o pagamento; passou disso, é liberado.
 > ⚠️ **(Step 2) Slot liberado por tempo é o caso clássico de falha silenciosa.** Se o webhook do
@@ -1192,8 +1206,11 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
   *(14/11)*.
 - **Ida e volta do taxi dog como serviços separados** — só a ida, só a volta, ou endereços
   diferentes para buscar e entregar.
-- **Ordenar a busca por preço** — o preço já aparece na lista; falta definir *qual* preço
-  compara com dois pets ou vários serviços.
+- ~~**Ordenar a busca por preço**~~ — *entrou no MVP em 19/11/2026: o preço é o total da
+  reserva (T-039).*
+- **Ordenar a busca por disponibilidade** *(20/11/2026)* — *"Próxima vaga"* continua no cartão.
+- **Crédito no app em vez de devolução** *(19/11/2026)* — no MVP a devolução é pelo Pix, feita
+  pelo pet shop; formato e exigências legais no G69.
 - **Busca por raio real** — no MVP a distância sai do centroide da região.
 - **Escolha do profissional pelo cliente** e **agenda por profissional**.
 - **Login individual do profissional.**

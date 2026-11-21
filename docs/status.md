@@ -256,6 +256,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | 9 | **Monitor de uptime** batendo no `/health/` | — | `architecture.md` §13.5 |
 | 10 | **`WEB_CONCURRENCY` no painel do Render** | G52 | `architecture.md` §7 |
 | 11 | **Merge automático revisto** — o `ask` e o que deveria virar branch protection | G50 | `orquestracao` §10.5 |
+| 12 | **Frases de marca do "Criar conta"** — provisórias, melhorar com o branding *(19/11/2026)* | G70 | `marca-identidade.md` §6.9 · `architecture.md` §7 |
 
 > Os G com código (G36, G52) estão na fila: **T-040** e **T-041**. O G51 (Sentry sem CEP) foi
 > feito na e3.5 em 16/11 (§12). A **exclusão de conta** também é antes do oficial *(19/11/2026,
