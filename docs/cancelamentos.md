@@ -7,7 +7,8 @@
 > `docs/architecture.md`.
 >
 > **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas) · **18/11/2026**
-> (notas de MVP em §1, §4.3, §4.4 e §9: quem move o dinheiro é o pet shop)
+> (notas de MVP em §1, §4.3, §4.4 e §9: quem move o dinheiro é o pet shop) · **19/11/2026**
+> (prazo de 24 h da devolução no topo; duas exceções sem retenção no §3)
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
 >
 > ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
@@ -16,6 +17,13 @@
 > dinheiro é o fornecedor, fora da plataforma**, e o texto diz quem devolve (*"O {pet shop}
 > devolve R$ X pelo Pix"*). O sistema continua gravando status, origem e antecedência. Taxa do
 > gateway (§3.0), comissão (§3.1) e repasse (§6) valem para o step 2.
+>
+> ✅ ***19/11/2026 — a devolução tem prazo: em até 24 horas*** (`docs/mocks/telas.md`, pendência 5
+> e pergunta 12). Quem devolve é o pet shop, **pelo Pix, em até 24 horas, fora da plataforma** —
+> na tela: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da {BRAND.name}. Se
+> não chegar, fale com o pet shop."* O prazo entra no termo de adesão do fornecedor
+> (`architecture.md` G65). **Crédito no app em vez de devolução** (crédito com o pet shop ou saldo
+> na plataforma) **é step 2**, depois de ver as exigências legais (`architecture.md` G69).
  
 > ⚠️ **Vocabulário:** o mercado chama de *no-show*; neste projeto o termo é
 > **não comparecimento**, e o estado no sistema é **`NAO_COMPARECEU`**.
@@ -186,6 +194,19 @@ Valores **configuráveis**, nunca hardcoded.
  
 **A escada continua monótona** — remarcar (0% + consome limite) < cancelar (25%) <
 sumir (50%). É o que ensina o caminho certo.
+
+> ✅ ***19/11/2026 — duas exceções: sem retenção, mesmo com menos de 4h*** (`docs/mocks/telas.md`,
+> perguntas 12 e 13; `architecture.md` 3.7.4, origem `CLIENTE` nas duas):
+>
+> 1. **O tutor cancela antes de fazer o Pix.** Nada foi pago, então não há o que reter: *"Você
+>    ainda não fez o Pix desta reserva. Cancelar não custa nada, mesmo com menos de 4 horas."*
+>    Se o Pix tiver sido feito e ainda não confirmado, o pet shop devolve o valor
+>    (`tutor-agendamentos.html` C4). Vale até a reserva expirar (20 min, `architecture.md` 3.7.3).
+> 2. **O pet faleceu** (`architecture.md` 3.3). As reservas futuras dele são canceladas **sem
+>    custo, independentemente da antecedência**; numa reserva com outros pets, **o tutor escolhe
+>    quais cancelar** (o que faleceu sempre; os outros vêm desmarcados), e o taxi dog segue o
+>    último pet ativo (P6, `multiplos-pets.md` §3.5.1). Pix já pago: o pet shop devolve em até
+>    24 horas, sem retenção. O pet shop vê *"Cancelada pelo tutor"*, sem o motivo.
  
 ### 3.0 ⚠️ A taxa do gateway sai de quem retém — *fechado em 07/09/2026*
 
