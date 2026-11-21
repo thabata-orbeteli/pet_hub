@@ -312,4 +312,6 @@ ficam registrados:
 
 19/11/2026 — primeiro teste ponta a ponta do fluxo `aplicar` (issue #30). *Corrigido em 20/11/2026: o merge **não** foi automático.* A sessão abriu o PR #33 com o CI verde, mas a rodada foi interrompida antes do portão. A Thábata fez o merge do #33 à mão e fechou a #30.
 
+20/11/2026 — teste 2 do fluxo `aplicar`: conferência do merge automático pelo portão, com progresso visível.
+
 ⚠️ **20/11/2026 — conferência do merge `auto` pelo portão ainda pendente — refazer após o PR de progresso do rodar-fila** (`orquestracao-e-modelos.md` §4.3). Ela é refeita com uma issue `aplicar` nova, com a rodada no terminal da Thábata.
