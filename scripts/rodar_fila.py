@@ -90,7 +90,9 @@ AVISO_PRIMEIRO_PLANO = (
     "Rodar-fila: esta sessão não tem segundo plano. Rode cada comando em primeiro plano e "
     "espere ele terminar antes de encerrar a vez. No Bash, não passe `timeout`: o padrão "
     "já é de {minutos} min, o bastante para a suíte e o pre-commit. Para esperar o CI, "
-    "`gh pr checks <número> --watch --interval 30`."
+    "`gh pr checks <número> --watch --interval 30`. Para os testes, rode "
+    "`scripts/testes-da-mudanca.sh`, não o pytest direto: ele decide, pelo diff, entre a "
+    "suíte completa e as verificações de documento."
 )
 # Depois do merge, o GitHub fecha a issue do `Closes #N` em alguns segundos.
 ESPERA_FECHAR = float(os.environ.get("RODAR_FILA_ESPERA_FECHAR", "5"))
@@ -358,9 +360,93 @@ def escolher(estado, login):
             pulos.append(f"{t['id']}: depende de {', '.join(pendentes)}")
             bloqueadas[t["id"]] = "depende de tarefa que não terminou"
             continue
-        return {"tipo": "tarefa", "tarefa": t["id"], "issue": None, "texto": "",
-                "modelo": fila.modelo_esforco(t)}, pulos
+        return {"tipo": "tarefa", "tarefa": t["id"], "issue": None, "texto": ""}, pulos
     return None, pulos
+
+
+# ── o modelo da sessão ──────────────────────────────────────────────────────────
+#
+# 20/11/2026 (`orquestracao-e-modelos.md` §10.1): o padrão é o mais econômico que for
+# seguro, decidido aqui — nunca pela sessão, e sem depender de marcar cada tarefa. O script
+# nunca passa `opusplan` (no `claude -p` não há plan mode: seria Sonnet sem ninguém saber):
+#
+# - Opus: Merge `manual`, ou revisor de agenda, financeiro, notificações ou segurança;
+# - Sonnet: o resto — código `auto` (com o esforço do campo) e documento (`medium`).
+#
+# O Tipo não escolhe o modelo: escolhe a TRAVA. Tarefa declarada documento (Tipo
+# `documento` na fila; na `aplicar`, sem `Tipo: código`) roda com RODAR_FILA_SO_DOCUMENTO=1,
+# e o portão não libera sem toque PR que traga código — pega a incoerência, não o modelo.
+# Sessão em Sonnet que para ou falha não é repetida em Opus: a rodada para e registra.
+
+DOCUMENTO_ESFORCO = "medium"
+ESFORCO_PADRAO = "high"  # a sessão comum do §10.1
+REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
+                       "revisor-de-seguranca")
+# `Tipo: código` no começo de uma linha do corpo da issue `aplicar` (com ou sem `**`/crase).
+TIPO_NO_TEXTO = re.compile(r"(?im)^[\s>*_]*tipo[\s*_]*:[\s*_`]*([^\s*_`]+)")
+
+
+def _esforco_do_campo(t):
+    campo = fila.modelo_esforco(t)
+    return campo[1] if campo else ESFORCO_PADRAO
+
+
+def documento_na_fila(t):
+    """(é documento?, motivo). Sem o campo Tipo: código, sem trava (a fila de 20/11 é
+    toda de código). Tipo `código`: código. Qualquer outro valor — `documento`, um que
+    não existe ou sem crase — vale como documento: a trava só custa um merge manual."""
+    if "Tipo" not in t["campos"]:
+        return False, "sem Tipo"
+    bruto = fila.tipo(t)
+    if bruto and colacao(bruto) == "codigo":
+        return False, "Tipo `código`"
+    if bruto and colacao(bruto) == "documento":
+        return True, "Tipo `documento`"
+    return True, f"Tipo `{bruto or 'sem crase'}` não existe — vale como documento"
+
+
+def documento_na_issue(texto):
+    """(é documento?, motivo) de uma issue `aplicar`, pelas linhas `Tipo:` do texto
+    conferido (corpo e respostas da DONA). Sem a linha, documento. Qualquer `código` vence —
+    uma resposta que corrige o corpo para `código` não perde para ele."""
+    valores = TIPO_NO_TEXTO.findall(texto or "")
+    if not valores:
+        return True, "issue sem `Tipo:` — documento"
+    if any(colacao(v) == "codigo" for v in valores):
+        return False, "`Tipo: código`"
+    estranho = next((v for v in valores if colacao(v) != "documento"), None)
+    if estranho:
+        return True, f"`Tipo: {estranho}` não existe — vale como documento"
+    return True, "`Tipo: documento`"
+
+
+def escolher_modelo(trabalho, tarefas):
+    """(modelo, esforço, documento, motivo)."""
+    if trabalho["tipo"] == "aplicar":
+        documento, motivo = documento_na_issue(trabalho["texto"])
+        esforco = DOCUMENTO_ESFORCO if documento else ESFORCO_PADRAO
+        return "sonnet", esforco, documento, motivo
+    t = fila.por_id(tarefas, trabalho["tarefa"])
+    if t is None:  # decisão de tarefa que saiu da fila: o seguro
+        return "opus", ESFORCO_PADRAO, False, f"{trabalho['tarefa']} não está na fila da main"
+    documento, tipo = documento_na_fila(t)
+    if fila.merge(t) != "auto":
+        return "opus", _esforco_do_campo(t), documento, f"Merge `manual` · {tipo}"
+    sensiveis = [r for r in REVISORES_SENSIVEIS if r in t["campos"].get("Revisores", "")]
+    if sensiveis:
+        return "opus", _esforco_do_campo(t), documento, f"{', '.join(sensiveis)} · {tipo}"
+    if documento:
+        return "sonnet", DOCUMENTO_ESFORCO, True, f"`auto` · {tipo}"
+    return "sonnet", _esforco_do_campo(t), False, f"`auto` · {tipo}"
+
+
+def nota_do_modelo(log):
+    """Sessão em Sonnet que parou: diz que não repete em Opus, e quando o Opus vale."""
+    modelo = log.get("modelo")
+    if not modelo or modelo[0] != "sonnet":
+        return ""
+    return (f" · rodou em {modelo[0]} · {modelo[1]} — não repete em Opus (Opus só com Merge "
+            "`manual` ou revisor de agenda, financeiro, notificações ou segurança)")
 
 
 # ── a sessão ──────────────────────────────────────────────────────────────────
@@ -640,14 +726,17 @@ def rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa):
             "--output-format", "stream-json", "--verbose",
             "--disallowedTools", ",".join(SEM_SEGUNDO_PLANO),
             "--append-system-prompt", AVISO_PRIMEIRO_PLANO.format(minutos=PRAZO_COMANDO // 60)]
-    if trabalho.get("modelo"):
-        modelo, esforco = trabalho["modelo"]
-        args += ["--model", modelo, "--effort", esforco]
+    modelo, esforco = trabalho["modelo"]
+    args += ["--model", modelo, "--effort", esforco]
     prazo_ms = str(PRAZO_COMANDO * 1000)
     env = {**os.environ, "RODAR_FILA_RESULTADO": str(arq),
            "RODAR_FILA_ALVO": alvo_da_sessao(trabalho),
            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
            "BASH_DEFAULT_TIMEOUT_MS": prazo_ms, "BASH_MAX_TIMEOUT_MS": prazo_ms}
+    # Tarefa declarada documento: o portão não libera sem toque PR que traga código.
+    env.pop("RODAR_FILA_SO_DOCUMENTO", None)
+    if trabalho.get("documento"):
+        env["RODAR_FILA_SO_DOCUMENTO"] = "1"
     escrever_privado(bruto, "")
     leitor = LeitorDaSessao(etapa, cwd)
     try:
@@ -959,14 +1048,23 @@ def laco(cwd, limite, pasta, resultados, log, etapa):
         numero += 1
         alvo = trabalho["tarefa"] or f"issue #{trabalho['issue']['number']}"
         etapa(f"sessão {numero}/{limite}: {trabalho['tipo']} {alvo}")
+        modelo, esforco, documento, motivo = escolher_modelo(trabalho, estado["tarefas"])
+        trabalho["modelo"], trabalho["documento"] = (modelo, esforco), documento
+        log["modelo"] = (modelo, esforco)  # a parada desta sessão diz em que modelo rodou
+        trava = " · trava de documento no portão" if documento else ""
+        etapa(f"modelo: {modelo} · {esforco} — {motivo}{trava}")
         origem = trabalho["issue"]["number"] if trabalho["tipo"] == "aplicar" else None
         if origem is not None:
             log["origem"] = origem  # antes do comentário: interrompida aqui, ainda avisa
             informar(cwd, origem, f"rodando — sessão {numero} do rodar-fila começou às "
-                                  f"{datetime.datetime.now():%H:%M}.")
+                                  f"{datetime.datetime.now():%H:%M}, em {modelo} · {esforco} "
+                                  f"({motivo}).")
         bruto = pasta / f"{log['inicio'].replace(':', '')}-sessao-{numero}.jsonl"
         resultado = rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa)
         saida = tratar(cwd, trabalho, resultado, log, etapa)
+        if resultado["resultado"] in ("parado", "ambigua") and (nota := nota_do_modelo(log)):
+            etapa(nota.removeprefix(" · "))  # parou em Sonnet: registra, não repete em Opus
+        log["modelo"] = None  # a sessão acabou com resultado: o que vier depois é do script
         if saida["merge"]:
             vermelhos = 0  # o portão só libera merge com CI verde
             if origem is not None:
@@ -1014,18 +1112,23 @@ def avisar_origem(cwd, log, texto, etapa):
 
 def seco(cwd):
     login = conferir_login(cwd)
-    trabalho, pulos = escolher(ler_estado(cwd, login), login)
+    estado = ler_estado(cwd, login)
+    trabalho, pulos = escolher(estado, login)
     for pulo in pulos:
         print(f"pulada — {pulo}")
     if trabalho is None:
         print("nada a fazer: sem tarefa independente nem issue para aplicar")
         return
     if trabalho["issue"] is not None:
-        _, conta = texto_conferido(cwd, trabalho)
+        texto, conta = texto_conferido(cwd, trabalho)
         if conta:
             print(f"recusaria — issue #{trabalho['issue']['number']}: editada por {conta}")
             return
+        trabalho["texto"] = texto
+    modelo, esforco, documento, motivo = escolher_modelo(trabalho, estado["tarefas"])
     print(f"faria: {prompt_da_sessao(trabalho).splitlines()[0]}")
+    trava = " · trava de documento no portão" if documento else ""
+    print(f"modelo: {modelo} · {esforco} — {motivo}{trava}")
 
 
 def travar(pasta_git):
@@ -1074,7 +1177,7 @@ def rodada(cwd, limite, pasta_git):
     escrever_privado(arq, f"# rodar-fila — {inicio}\n\n## Andamento\n\n")
     etapa = Andamento(arq)
     log = {"inicio": inicio, "feitas": [], "paradas": [], "pulos": [], "ci": {},
-           "motivo": "", "origem": None}
+           "motivo": "", "origem": None, "modelo": None}
     # Ctrl+C, kill e o terminal fechado viram uma linha no log, não silêncio.
     for sinal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sinal, interromper)
@@ -1083,12 +1186,14 @@ def rodada(cwd, limite, pasta_git):
         with tempfile.TemporaryDirectory(prefix="rodar-fila-") as resultados:
             laco(cwd, limite, pasta, Path(resultados), log, etapa)
     except Parar as erro:
-        log["motivo"] = f"erro — {erro}"
+        nota = nota_do_modelo(log)
+        log["motivo"] = f"erro — {erro}{nota}"
         codigo = 1
-        etapa(f"parada: {erro}")
-        avisar_origem(cwd, log, f"parada — {erro}.", etapa)
+        etapa(f"parada: {erro}{nota}")
+        avisar_origem(cwd, log, f"parada — {erro}{nota}.", etapa)
     except Exception as erro:  # bug do script: falha barulhenta, com o fim na issue
-        log["motivo"] = f"erro inesperado — {type(erro).__name__}: {erro}"
+        log["motivo"] = (f"erro inesperado — {type(erro).__name__}: {erro}"
+                         f"{nota_do_modelo(log)}")
         codigo = 1
         etapa(f"parada: {log['motivo']}")
         avisar_origem(cwd, log, f"parada — {log['motivo']}.", etapa)

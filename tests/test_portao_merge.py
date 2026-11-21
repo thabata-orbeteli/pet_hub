@@ -476,3 +476,37 @@ def test_sem_sigalrm_o_portao_bloqueia(tmp_path):
     r2 = chamar(clone, r.env)
     assert r2.returncode == 2
     assert r2.stdout == ""
+
+
+# --- tarefa Tipo documento com código no PR: incoerência, sem merge sem toque (20/11) ----
+#
+# O rodar-fila abre a sessão de tarefa declarada documento com RODAR_FILA_SO_DOCUMENTO=1.
+# Se o PR trouxer qualquer arquivo que não seja `.md` em `docs/` ou `claude/`, o portão não
+# libera: o PR fica para o merge manual da Thábata. `orquestracao-e-modelos.md` §10.1.
+
+@pytest.mark.parametrize("branch, arquivos", [
+    ("tarefa/T-002-auto", ("docs/status.md", "agendamentos/servicos.py")),
+    ("aplicar/issue-12-ajuste", ("docs/status.md", "templates/x.html")),
+    ("aplicar/issue-12-ajuste", ("docs/mocks/carrinho.html",)),
+    ("aplicar/issue-12-ajuste", ("docs/servicos.md", "app/servicos.py")),  # rename
+])
+def test_tarefa_documento_com_codigo_no_pr_nao_libera(tmp_path, branch, arquivos):
+    r, clone = portao(tmp_path, estado(branch=branch, arquivos=arquivos))
+    assert decisao(r)[0] == "allow"  # controle: sem a variável, libera
+    d, motivo = decisao(chamar(clone, r.env | {"RODAR_FILA_SO_DOCUMENTO": "1"}))
+    assert d == "ask"
+    assert "Tipo documento" in motivo and "merge manual" in motivo
+    assert arquivos[-1] in motivo
+
+
+def test_tarefa_documento_so_com_documento_libera(tmp_path):
+    r, clone = portao(tmp_path, estado(branch="aplicar/issue-12-ajuste",
+                                       arquivos=("docs/status.md", "docs/mocks/telas.md")))
+    d, _ = decisao(chamar(clone, r.env | {"RODAR_FILA_SO_DOCUMENTO": "1"}))
+    assert d == "allow"
+
+
+def test_tarefa_documento_com_pr_sem_arquivo_nao_libera(tmp_path):
+    r, clone = portao(tmp_path, estado(branch="aplicar/issue-12-ajuste", arquivos=()))
+    d, motivo = decisao(chamar(clone, r.env | {"RODAR_FILA_SO_DOCUMENTO": "1"}))
+    assert d == "ask" and "nenhum arquivo" in motivo

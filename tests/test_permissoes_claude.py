@@ -107,6 +107,7 @@ def test_git_restore_pede_confirmacao(comando):
         "python3 manage.py check",
         ".venv/bin/python manage.py runserver",
         "pytest",
+        "scripts/testes-da-mudanca.sh",  # 20/11/2026: os testes da mudança
     ],
 )
 def test_controle_continua_liberado(comando):

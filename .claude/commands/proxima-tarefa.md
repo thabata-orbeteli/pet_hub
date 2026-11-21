@@ -24,9 +24,14 @@ que marca a tarefa como em andamento para as outras sessões; ninguém escreve
 Troca de branch é sempre com `git switch` — `git checkout` pede confirmação.
 
 Plan mode, guarda-de-escopo antes. Não abra subagentes além dos revisores da
-tarefa. Migration para no sqlmigrate e me mostra. Ao terminar: pytest,
+tarefa. Migration para no sqlmigrate e me mostra. Ao terminar: testes,
 revisores, commit, marque `feito`. Depois, push da branch e PR para a `main`
 (merge commit).
+
+Os testes são sempre `scripts/testes-da-mudanca.sh`, não o pytest direto: ele
+decide pelo diff — só `.md` em `docs/` ou `claude/` pula a suíte e roda as
+verificações de documento; qualquer outro arquivo roda a suíte completa. O CI
+roda a suíte completa de qualquer jeito.
 
 Decida e registre, com limite: quando houver mais de uma opção boa, pergunte
 se a escolha (a) vai ser a base de outra tarefa (formato de dado, contrato de
@@ -37,7 +42,7 @@ tomadas" no PR, com a alternativa descartada em uma linha.
 
 Antes de pedir o merge, traga a `main` atual: `git fetch` e `git merge
 origin/main` na branch da tarefa. Conflito só em `.md` você resolve (as duas
-versões valem; a da `main` é a mais nova), roda o pytest de novo e faz push.
+versões valem; a da `main` é a mais nova), roda os testes de novo e faz push.
 Conflito em código: pare (`parado`).
 
 O merge: com Merge `auto`, CI verde e revisores sem bloqueante, peça o merge
@@ -72,7 +77,7 @@ fechamentos de etapa e para qualquer sessão que mexa em documentação.
   que contradiz um documento: não mexa em nada e devolva `ambigua`.
 - **`aplicar=#N`** — o fim do prompt é um pedido da Thábata na issue `aplicar`
   #N. Branch `aplicar/issue-N-titulo-curto` a partir da `main` atualizada,
-  publicada vazia logo que criada; aplique, pytest, revisores que o §3.1 pede,
+  publicada vazia logo que criada; aplique, testes, revisores que o §3.1 pede,
   commit, PR. Merge `manual` se tocar a lista de parada (§10.4), `auto` se não
   — escreva qual no corpo do PR. Pedido ambíguo ou que contradiz um documento:
   não crie nada e devolva `ambigua`.

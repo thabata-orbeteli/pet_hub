@@ -28,7 +28,7 @@ produto é dela, não do agente.
 ```
 git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
 tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
-executa → pytest → revisores aplicáveis → commit → marca "feito" aqui → push e PR para a
+executa → testes da mudança → revisores aplicáveis → commit → marca "feito" aqui → push e PR para a
 main → próxima
 ```
 
@@ -103,6 +103,7 @@ motivo.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `high` *(ou a exceção, escrita)* |
 | **Revisores** | os do §3.1 que se aplicam — ou *nenhum (§3.1.1)* |
+| **Tipo** | `documento` · `código` *(opcional — decide o modelo no rodar-fila)* |
 | **Status** | `a fazer` · `em andamento` · `feito` · `parado` · `descartado` |
 | **Merge** | `auto` · `manual` |
 
@@ -135,6 +136,19 @@ motivo.
   da revisão, e eles precisam ser lidos antes de a etapa ser dada como fechada** *(18/11/2026)*.
   Vale independentemente dos Revisores da tarefa.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
+
+**Regras do campo `Tipo`** *(20/11/2026 — orquestração §10.1, "Modelo no `rodar-fila`")*:
+
+- Quem escreve a tarefa preenche: **`documento`** (só `.md` em `docs/` ou `claude/`) ou
+  **`código`**. Sem o campo, a tarefa conta como código.
+- **O modelo não vem do `Tipo`**: no `rodar-fila.sh`, Opus só com Merge `manual` ou revisor de
+  agenda, financeiro, notificações ou segurança; o resto roda em Sonnet. O script nunca passa
+  `opusplan`.
+- **O `Tipo` liga a trava:** tarefa `documento` cujo PR traga código não tem merge sem toque —
+  o portão deixa para o merge manual.
+- A fila é conferida a cada commit só de documento (`python3 scripts/fila.py --conferir -`,
+  com a fila do stage): Status, Merge, Modelo / esforço e `Tipo` fora do formato barram o
+  commit.
 
 ---
 
@@ -2016,9 +2030,10 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 > 4. **Trava nos testes que fazem push:** garantir que o `origin` dos testes é sempre local
 >    (um repositório bare no `tmp_path`), nunca o GitHub. Um teste que errasse a pasta faria
 >    push na conta real.
-> 5. **Melhoria futura:** tarefa só de documento roda só os testes ligados ao que mudou, e a
+> 5. ~~**Melhoria futura:** tarefa só de documento roda só os testes ligados ao que mudou, e a
 >    suíte completa fica para o CI. Hoje a sessão roda a suíte inteira até para uma linha de
->    `.md`.
+>    `.md`.~~ ✅ *Feito em 20/11/2026 fora da T-066:* `scripts/testes-da-mudanca.sh`
+>    (`orquestracao-e-modelos.md` §10.1.1).
 > 6. **O stream completo da sessão (`.git/rodar-fila/{início}-sessao-N.jsonl`) pode guardar
 >    segredo.** Ele tem a saída de todo comando que a sessão rodou. Um token ou uma linha do
 >    `.env` impressa por engano fica gravada ali, porque o `deny` do `.env` é lombada, não
@@ -2026,6 +2041,30 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >    tinha a resposta final. O arquivo é `0600`, fica fora do Git e **nunca é apagado**.
 >    Decidir prazo de retenção (apagar depois de N dias ou N rodadas) e se vale mascarar
 >    padrões de segredo antes de gravar.
+
+> *20/11/2026: registrado, só documentado (da revisão de segurança do PR de modelo por
+> tarefa e testes da mudança). Riscos **anteriores** àquele PR, que ele não piora — o portão
+> do merge segura erro da sessão, não uma sessão que tente contorná-lo:*
+>
+> 7. **`Bash(pytest *)` já é execução livre de código.** O pytest importa `conftest.py`,
+>    `tests/*.py` e o `pyproject.toml`, todos editáveis sem pergunta: um `conftest.py`
+>    alterado pode rodar `gh pr merge` ou `git push` com o `gh` da Thábata, por fora do
+>    portão. O mesmo vale para `python3 manage.py check*`, `npm run build` e
+>    `scripts/testes-da-mudanca.sh`. Fechar exige sandbox de Bash ou tirar essas regras do
+>    `allow` — e, se um dia fechar, o `scripts/testes-da-mudanca.sh` vai junto.
+> 8. **`git switch` para uma branch antiga troca a versão do portão que roda.** O hook é o
+>    `.claude/hooks/portao-merge.py` da árvore de trabalho no momento do merge; `git switch
+>    <branch antiga>` (liberado) põe ali uma versão sem as travas novas, e a tool do MCP faz o
+>    merge sem depender da branch local. **Ideia:** o portão roda sempre a versão da `main` de
+>    si mesmo — `git show origin/main:.claude/hooks/portao-merge.py` —, não a cópia da pasta.
+> 9. **O portão e o pre-commit rodam o que está na árvore** (`scripts/so_documento.py`,
+>    `scripts/fila.py`, `.githooks/pre-commit`), editável sem pergunta; e `git commit
+>    --no-verify` não está no `deny`. Segura hoje porque `scripts/` e `.githooks/` estão na
+>    lista de parada e o CI roda a suíte inteira sem usar o critério.
+> 10. **PR que altera `Tipo`, `Revisores` ou `Merge` de tarefas no `docs/fila.md` nunca recebe
+>     merge automático.** Hoje o portão só compara o `Merge`: um PR só de documento pode trocar
+>     o `Tipo` ou tirar um revisor de outra tarefa e mudar o modelo e a trava da rodada
+>     seguinte.
 
 **Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
 §10.5 · G50 · T-061.
@@ -2070,6 +2109,7 @@ processo.
 | **Etapa** | teste |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | *nenhum (§3.1.1)* |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 

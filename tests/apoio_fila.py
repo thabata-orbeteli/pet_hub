@@ -45,12 +45,13 @@ CABECALHO = """# Fila
 
 
 def tarefa(tid, titulo, status="`a fazer`", merge="`auto`", objetivo="Uma frase.",
-           para_se=None, modelo="`opus` · `high`"):
+           para_se=None, modelo="`opus` · `high`", revisores="*nenhum (§3.1.1)*", tipo=None):
     linhas = [
         f"### {tid} · {titulo}", "", "| | |", "|---|---|",
         "| **Etapa** | infra |",
         f"| **Modelo / esforço** | {modelo} |",
-        "| **Revisores** | *nenhum (§3.1.1)* |",
+        f"| **Revisores** | {revisores} |",
+        *([f"| **Tipo** | {tipo} |"] if tipo else []),
         f"| **Status** | {status} |",
         f"| **Merge** | {merge} |",
         "", f"**Objetivo.** {objetivo}", "",
@@ -229,7 +230,7 @@ with open(os.environ["FALSO_CHAMADAS"], "a", encoding="utf-8") as f:
     f.write(json.dumps(["claude", *sys.argv[1:]], ensure_ascii=False) + "\n")
 with open(os.environ["FALSO_CHAMADAS"] + ".env", "a", encoding="utf-8") as f:
     f.write(json.dumps({k: os.environ.get(k) for k in
-                        ("RODAR_FILA_ALVO", "RODAR_FILA_RESULTADO",
+                        ("RODAR_FILA_ALVO", "RODAR_FILA_RESULTADO", "RODAR_FILA_SO_DOCUMENTO",
                          "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "BASH_DEFAULT_TIMEOUT_MS",
                          "BASH_MAX_TIMEOUT_MS")}) + "\n")
 

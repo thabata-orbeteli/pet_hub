@@ -1,8 +1,10 @@
-"""T-001 — o pre-commit pula o pytest quando o stage só tem `docs/`.
+"""T-001 — o pre-commit pula o pytest quando o stage só tem documento.
 
-Grep de segredo e ruff rodam sempre; o pytest só deixa de rodar quando
-TODO arquivo em stage está sob `docs/`. Na dúvida (stage vazio, rename vindo
-de fora de `docs/`), roda. `claude/ambiente-desenvolvimento.md`, "Git hooks".
+Grep de segredo e ruff rodam sempre; o pytest só deixa de rodar quando TODO
+arquivo em stage é `.md` em `docs/` ou `claude/` (`scripts/so_documento.py`,
+20/11/2026 — antes, qualquer arquivo em `docs/`), e aí roda a verificação da
+`docs/fila.md`. Na dúvida (stage vazio, rename vindo de fora), roda.
+`claude/ambiente-desenvolvimento.md`, "Git hooks".
 
 Cada teste monta um repo git de verdade em `tmp_path`, com uma cópia do hook
 e do grep de segredo, e `ruff`/`pytest` falsos em `.venv/bin/` que só deixam
@@ -20,6 +22,11 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="o hook é sh")
 
 GITHOOKS = Path(__file__).resolve().parent.parent / ".githooks"
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+
+FILA_CERTA = ("# Fila\n\n## Tarefas\n\n### T-001 · x\n\n| **Status** | `a fazer` |\n"
+              "| **Merge** | `auto` |\n| **Modelo / esforço** | `opus` · `high` |\n")
+FILA_QUEBRADA = FILA_CERTA.replace("`auto`", "`talvez`")
 
 # Partido em dois para o grep de segredo não barrar ESTE arquivo.
 CHAVE_AWS = "AKIA" + "ABCDEFGHIJKLMNOP"
@@ -82,6 +89,10 @@ def repo(tmp_path):
     (tmp_path / ".githooks").mkdir()
     shutil.copy2(GITHOOKS / "pre-commit", tmp_path / ".githooks" / "pre-commit")
     shutil.copy2(GITHOOKS / "grep-segredo.py", tmp_path / ".githooks" / "grep-segredo.py")
+    # O critério de documento e a verificação da fila (20/11/2026).
+    (tmp_path / "scripts").mkdir()
+    for nome in ("so_documento.py", "fila.py"):
+        shutil.copy2(SCRIPTS / nome, tmp_path / "scripts" / nome)
     (tmp_path / ".venv" / "bin").mkdir(parents=True)
     _ferramenta_falsa(tmp_path / ".venv" / "bin" / "ruff", "ruff")
     _ferramenta_falsa(tmp_path / ".venv" / "bin" / "pytest", "pytest")
@@ -89,6 +100,7 @@ def repo(tmp_path):
 
     # Commit inicial ANTES de ligar o hook — sem precisar de --no-verify.
     r.escrever("docs/leia-me.md", "início\n")
+    r.escrever("docs/fila.md", FILA_CERTA)
     r.escrever("agendamentos/servicos.py", "x = 1\n")
     r.git("add", ".")
     r.git("commit", "-q", "-m", "inicial")
@@ -186,3 +198,85 @@ def test_grep_de_segredo_roda_com_ou_sem_pytest(repo, caminho):
     assert resultado.returncode != 0, "o grep de segredo tinha que barrar o commit"
     assert not repo.chamou("pytest")
     assert repo.git("rev-list", "--count", "HEAD").stdout.strip() == "1"
+
+
+# --- 20/11/2026: o critério é o do `scripts/so_documento.py` ----------------------------
+
+
+def test_md_em_claude_tambem_nao_chama_o_pytest(repo):
+    repo.escrever("claude/orquestracao.md", "regra\n")
+    repo.git("add", "claude/orquestracao.md")
+
+    resultado = repo.commit()
+
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert not repo.chamou("pytest")
+
+
+@pytest.mark.parametrize("caminho", [
+    "docs/mocks/carrinho.html", ".claude/commands/x.md", "CLAUDE.md",
+])
+def test_fora_de_md_em_docs_ou_claude_chama_o_pytest(repo, caminho):
+    repo.escrever(caminho, "x\n")
+    repo.git("add", caminho)
+
+    resultado = repo.commit()
+
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert repo.chamou("pytest")
+
+
+def test_fila_quebrada_barra_o_commit_so_de_docs(repo):
+    repo.escrever("docs/fila.md", FILA_QUEBRADA)
+    repo.git("add", "docs/fila.md")
+
+    resultado = repo.commit()
+
+    assert resultado.returncode != 0
+    assert "T-001: Merge `talvez`" in resultado.stdout + resultado.stderr
+    assert not repo.chamou("pytest")
+
+
+def test_fila_certa_passa_no_commit_so_de_docs(repo):
+    """Controle do anterior."""
+    repo.escrever("docs/fila.md", FILA_CERTA + "\n")
+    repo.git("add", "docs/fila.md")
+
+    resultado = repo.commit()
+
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert not repo.chamou("pytest")
+
+
+def test_vale_a_fila_do_stage_nao_a_da_arvore(repo):
+    """Quebrada no stage e consertada só na árvore: o commit levaria a quebrada."""
+    repo.escrever("docs/fila.md", FILA_QUEBRADA)
+    repo.git("add", "docs/fila.md")
+    repo.escrever("docs/fila.md", FILA_CERTA)
+
+    resultado = repo.commit()
+
+    assert resultado.returncode != 0
+    assert "T-001: Merge `talvez`" in resultado.stdout + resultado.stderr
+
+
+def test_apagar_a_fila_num_commit_so_de_docs_barra(repo):
+    repo.git("rm", "-q", "docs/fila.md")
+
+    resultado = repo.commit()
+
+    assert resultado.returncode != 0
+    assert "nenhuma tarefa lida" in resultado.stdout + resultado.stderr
+
+
+def test_sem_o_criterio_roda_o_pytest_e_diz_por_que(repo):
+    """O script do critério sumiu ou falhou: na dúvida, roda — e diz."""
+    (repo.raiz / "scripts" / "so_documento.py").unlink()
+    repo.escrever("docs/leia-me.md", "início\nmudou\n")
+    repo.git("add", "docs/leia-me.md")
+
+    resultado = repo.commit()
+
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert repo.chamou("pytest")
+    assert "não deu para ler o stage" in resultado.stdout + resultado.stderr

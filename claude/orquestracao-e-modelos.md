@@ -619,6 +619,56 @@ trabalho passa a vir de uma fila (§10.3), e há uma lista do que **para e pergu
 > ⚠️ **Fallback:** se o Max não renovar, volta o `opusplan` do §6.1 e **nada mais muda** —
 > fila, lista de parada e revisores valem igual. É por isso que o §6.1 não foi apagado.
 
+#### Modelo no `rodar-fila` — o mais econômico que for seguro *(20/11/2026)*
+
+> ✅ **Princípio:** o padrão é sempre o **mais econômico que for seguro**, decidido pelo
+> **script**, sem depender de a Thábata marcar cada tarefa. **Opus só quando a classificação
+> da tarefa exigir.** Quem garante o "seguro" é o portão, não a escolha do modelo.
+
+*Por quê:* em 20/11 uma linha em `docs/status.md` (issue #36) rodou em `claude-opus-5-5` — a
+`aplicar` não passava modelo, e valia o padrão do `claude`.
+
+O `scripts/rodar_fila.py` (`escolher_modelo`) decide, e o log e o comentário *"rodando"* da
+issue dizem o modelo, o motivo e se a trava está ligada. **O script nunca passa `opusplan`**:
+no `claude -p` não há plan mode (§1.1), e `opusplan` seria Sonnet sem ninguém saber.
+
+| Trabalho | Modelo | Esforço |
+|---|---|---|
+| Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | o do campo *Modelo / esforço* |
+| Código `auto` (`Tipo` `código`, ou sem `Tipo`) | **`sonnet`** | o do campo |
+| Documento (`Tipo` `documento`) | **`sonnet`** | `medium` |
+| Issue `aplicar` | **`sonnet`** — não tem Merge nem Revisores na fila | `medium`; `high` com `Tipo: código` |
+| Issue `decisão` | herda a regra da tarefa | |
+
+**O `Tipo` não escolhe o modelo — escolhe a trava.** O campo (`documento` · `código`) é
+preenchido por quem escreve a tarefa (`docs/fila.md`, *Formato*); na `aplicar` é uma linha
+`Tipo:` no corpo, **sem label** (o corpo passa pela conferência de edição, a label não), e **sem
+a linha vale `documento`**.
+
+- **A trava pega a incoerência:** tarefa declarada documento (`Tipo` `documento`, um `Tipo` que
+  não existe, ou a `aplicar` sem `Tipo: código`) roda com `RODAR_FILA_SO_DOCUMENTO=1`, e o
+  portão do merge (`.claude/hooks/portao-merge.py`) **não libera sem toque** PR que traga
+  qualquer arquivo que não seja `.md` em `docs/` ou `claude/` — fica para o merge manual.
+  Tarefa de código (`Tipo` `código` ou sem `Tipo`) segue o portão de sempre.
+- **Sonnet que para ou falha não é repetida em Opus.** A rodada para e registra no log e na
+  issue *"rodou em sonnet · … — não repete em Opus"*.
+- **Riscos que a trava não cobre** (o portão segura erro, não uma sessão que tente
+  contorná-lo): T-066, itens 7 a 10.
+
+#### 10.1.1 Testes só do que mudou *(20/11/2026)*
+
+A sessão roda **`scripts/testes-da-mudanca.sh`**, nunca o pytest direto. Quem decide é o diff
+(`scripts/so_documento.py`), não a sessão: se **todo** arquivo alterado na branch (mais o que
+não foi commitado) é **`.md` em `docs/` ou `claude/`**, a suíte é pulada e rodam as
+verificações de documento — hoje, a conferência da `docs/fila.md` (`python3 scripts/fila.py
+--conferir docs/fila.md`), que é lida por código. **Qualquer outro arquivo** — `scripts/`,
+`tests/`, `.claude/`, `.githooks/`, config, código, um `.html` em `docs/mocks/`, o `CLAUDE.md`
+— roda a **suíte completa**. O pre-commit usa o mesmo critério sobre o stage.
+
+> ✅ **O CI não muda:** roda a suíte completa em todo PR e todo push na `main`, sem filtro de
+> caminho, e o portão continua exigindo o check `test` verde. *Por quê:* em 20/11 a mesma
+> linha de `docs/status.md` rodou a suíte inteira na sessão — 10 min — para nada.
+
 ### 10.2 Revisores
 
 Valem o **§3.1** e o **§3.1.1**, sem mudança: dois é o normal, quatro é o pico, e se o teste
@@ -648,7 +698,7 @@ Cada tarefa tem:
 ```
 git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
 tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
-executa → pytest → revisores aplicáveis → commit → marca "feito" na fila → push e PR para a
+executa → testes da mudança → revisores aplicáveis → commit → marca "feito" na fila → push e PR para a
 main → próxima
 ```
 

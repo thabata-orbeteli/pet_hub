@@ -17,14 +17,23 @@ else
 fi
 "$RUFF" check --quiet .
 
-# Commit só de docs/ não roda o pytest (T-001) — nenhum teste lê docs/.
-# -z: nome com acento não vem entre aspas (core.quotePath) e é reconhecido.
-# --no-renames: mover agendamentos/x.py para docs/ aparece como remoção fora
-# de docs/ e chama o pytest. Stage vazio (--allow-empty) também chama.
-ARQUIVOS=$(git diff --cached --name-only --no-renames -z | tr '\0' '\n')
-if [ -n "$ARQUIVOS" ] && ! printf '%s\n' "$ARQUIVOS" | grep -qv '^docs/'; then
-    echo "pre-commit: só docs/ em stage — pytest não roda."
-    exit 0
+# Commit só de documento não roda o pytest (T-001; critério de 20/11/2026): todo
+# arquivo em stage é `.md` em docs/ ou claude/ — nenhum teste lê esses arquivos. Aí
+# roda a verificação da docs/fila.md, que é lida por código (rodar-fila, portão).
+# O critério é o de scripts/so_documento.py (-z e --no-renames: nome com acento é
+# reconhecido, e mover código para docs/ chama o pytest). Stage vazio, ou o script
+# faltando ou falhando, também chama o pytest — na dúvida, roda, e diz por quê.
+# A fila conferida é a do stage (`git show :docs/fila.md`), a que vai no commit.
+if [ -x .venv/bin/python ]; then PY=.venv/bin/python; else PY=python3; fi
+CRITERIO=0
+"$PY" scripts/so_documento.py --stage || CRITERIO=$?
+if [ "$CRITERIO" -eq 0 ]; then
+    echo "pre-commit: só documento em stage (.md em docs/ ou claude/) — pytest não roda."
+    git show :docs/fila.md 2>/dev/null | "$PY" scripts/fila.py --conferir -
+    exit $?
+elif [ "$CRITERIO" -ne 1 ]; then
+    echo "pre-commit: não deu para ler o stage (scripts/so_documento.py saiu $CRITERIO)" \
+         "— roda o pytest, na dúvida."
 fi
 
 if [ -x .venv/bin/pytest ]; then

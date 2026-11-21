@@ -21,7 +21,7 @@
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
-| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de `docs/` pula o pytest *(16/11/2026)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos *(16/11/2026, T-046)* |
+| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de documento pula o pytest e confere a `docs/fila.md` *(16/11/2026; desde 20/11, documento = só `.md` em `docs/` ou `claude/`, `scripts/so_documento.py`)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos *(16/11/2026, T-046)* |
 | Subagentes | 8 em `.claude/agents/`, versionados |
 | `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução *(27/10/2026)* — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
@@ -298,7 +298,12 @@ scripts/rodar-fila.sh -n 10    # até 10
 resposta e segue a tarefa; (2) issue `aplicar` que você abriu → sessão que aplica o pedido
 numa branch `aplicar/issue-N-…` e abre o PR; (3) a próxima tarefa `a fazer` da fila da
 `origin/main`, pulando a que tem branch remota (em andamento, PR aberto ou parada) e a que
-depende (*"depois da T-0xx"*) de uma que não terminou. Modelo e esforço vêm do campo da tarefa.
+depende (*"depois da T-0xx"*) de uma que não terminou. **O modelo é o script que escolhe**
+*(20/11/2026)*: Opus só com Merge `manual` ou revisor de agenda, financeiro, notificações ou
+segurança; o resto em Sonnet, e nunca `opusplan` (`orquestracao-e-modelos.md` §10.1,
+*"Modelo no `rodar-fila`"*). Na issue `aplicar`, a linha `Tipo: código` no corpo diz que é
+código; sem ela, vale documento — e PR de tarefa documento que traga código não tem merge sem
+toque.
 
 **Responder uma issue `decisão`:** um comentário seu com o número da opção ou o texto da
 decisão. Comentário de outra pessoa não conta. Se a resposta for ambígua, o script pergunta
