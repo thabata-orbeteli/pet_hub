@@ -229,7 +229,9 @@ with open(os.environ["FALSO_CHAMADAS"], "a", encoding="utf-8") as f:
     f.write(json.dumps(["claude", *sys.argv[1:]], ensure_ascii=False) + "\n")
 with open(os.environ["FALSO_CHAMADAS"] + ".env", "a", encoding="utf-8") as f:
     f.write(json.dumps({k: os.environ.get(k) for k in
-                        ("RODAR_FILA_ALVO", "RODAR_FILA_RESULTADO")}) + "\n")
+                        ("RODAR_FILA_ALVO", "RODAR_FILA_RESULTADO",
+                         "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "BASH_DEFAULT_TIMEOUT_MS",
+                         "BASH_MAX_TIMEOUT_MS")}) + "\n")
 
 pasta = os.path.dirname(estado_arq)
 rodando = os.path.join(pasta, "claude-rodando")
@@ -245,7 +247,14 @@ def emitir(evento):
     print(json.dumps(evento, ensure_ascii=False), flush=True)
 
 sessao = e["sessoes"].pop(0)
-emitir({"type": "system", "subtype": "init", "model": "claude-opus-5-5"})
+# `stream`: um .jsonl de uma sessão real, emitido linha a linha como veio — com o
+# init, os `result` e o stderr do claude no meio. Sem ele, init e result falsos.
+if sessao.get("stream"):
+    with open(sessao["stream"], encoding="utf-8") as f:
+        for linha in f:
+            print(linha.rstrip("\n"), flush=True)
+else:
+    emitir({"type": "system", "subtype": "init", "model": "claude-opus-5-5"})
 for evento in sessao.get("eventos", []):
     if isinstance(evento, dict) and "_cru" in evento:  # stderr, linha partida
         print(evento["_cru"], flush=True)
@@ -288,7 +297,8 @@ if sessao.get("resultado") is not None:
     with open(os.environ["RODAR_FILA_RESULTADO"], "w", encoding="utf-8") as f:
         json.dump(sessao["resultado"], f, ensure_ascii=False)
 os.remove(rodando)
-emitir({"type": "result", "subtype": "success", "num_turns": 7, "duration_ms": 90000})
+if not sessao.get("stream"):
+    emitir({"type": "result", "subtype": "success", "num_turns": 7, "duration_ms": 90000})
 '''
 
 # Como o GitHub fecha issue no merge de um PR para a branch padrão: palavra-chave no

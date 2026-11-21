@@ -937,3 +937,163 @@ def test_falha_ao_comentar_o_fim_nao_troca_o_erro_original(tmp_path):
     assert r.returncode == 1
     assert "não consegui comentar na issue #120" in r.stdout
     assert "**Parou:** erro — sessão 1 terminou sem arquivo de resultado" in r.stdout
+
+
+# --- 20/11/2026, issue #36 → PR #37: a sessão encerrou a vez esperando o segundo plano ---
+#
+# O pytest passou dos 600 s do Bash e o claude o mandou para o segundo plano; a sessão
+# armou um Monitor e encerrou a vez (`result` "success"). O fim do pytest abriu outra
+# vez NA MESMA sessão (commit, PR), que armou um Monitor do CI que nunca disparava
+# (`gh pr checks --json` não existe no gh 2.45, e não há jq) e encerrou a vez de novo.
+# O claude esperou 10 min, derrubou o Monitor e saiu sem o arquivo de resultado — sem
+# chegar ao pedido de merge. O stream abaixo é o real, só aparado.
+
+STREAM_36 = RAIZ / "tests" / "dados" / "rodar-fila-2026-11-20-221533-sessao-1.jsonl"
+
+
+def test_sessao_que_encerra_a_vez_esperando_o_segundo_plano_para_dizendo_o_que_esperava(
+        tmp_path):
+    pedido = issue(36, "teste 2 do fluxo aplicar", "aplicar", corpo="Acrescente a linha.")
+    clone, env = preparar(tmp_path, [{"stream": str(STREAM_36), "resultado": None}],
+                          issues=[pedido])
+
+    r = rodar(clone, env, "-n", "1")
+
+    assert r.returncode == 1, r.stdout + r.stderr
+    etapas = [x[9:] for x in linhas_de_etapa(log_da_rodada(clone))]
+    # O pytest que foi para o segundo plano não terminou: não é "testes ok".
+    assert not any(x.startswith("testes ok") for x in etapas), etapas
+    assert "testes foram para o segundo plano — sem resultado ainda" in etapas
+    # O commit rodado em segundo plano também não é "commit" feito.
+    assert "commit" not in etapas
+    assert "commit foi para o segundo plano — sem resultado ainda" in etapas
+    # A segunda vez é a mesma sessão (mesmo session_id, mesmo .jsonl), não uma nova.
+    assert sum(x.startswith("sessão iniciada") for x in etapas) == 1, etapas
+    assert "sessão retomada — outra vez no mesmo processo" in etapas
+    # Nenhum `result` dessa sessão é "terminou": as duas vezes acabaram esperando.
+    assert not any(x.startswith("sessão terminou") for x in etapas), etapas
+    assert ("sessão encerrou a vez (success, 15 turnos, 10.8 min) — esperando em segundo "
+            "plano: Show diff and run pytest, pytest result for issue #36 (wait)") in etapas
+    assert ("sessão encerrou a vez (success, 9 turnos, 0.5 min) — esperando em segundo "
+            "plano: CI checks on PR #37") in etapas
+    # O init real listava o Monitor: sem o --disallowedTools, o log avisa.
+    assert "aviso: Monitor, ScheduleWakeup, CronCreate ativo na sessão — devia estar negado" \
+        in etapas
+    assert any(x.startswith("o claude derrubou o segundo plano: Background tasks still "
+                            "running 10m") for x in etapas), etapas
+    # A parada diz o que a sessão esperava, não só que o arquivo faltou.
+    parada = etapas[-1]
+    assert parada.startswith("parada: sessão 1 terminou sem arquivo de resultado"), parada
+    assert "encerrou a vez esperando em segundo plano (CI checks on PR #37)" in parada
+    assert "o claude derrubou" in parada
+    fim = issue_do_estado(tmp_path, 36)["comments"][-1]["body"]
+    assert fim.startswith(ANDAMENTO) and "esperando em segundo plano" in fim
+
+
+def test_sessao_sem_segundo_plano_nao_ganha_o_diagnostico(tmp_path):
+    """Controle do anterior: sem resultado e sem nada em segundo plano, a parada é a de
+    sempre."""
+    clone, env = preparar(tmp_path, [{"resultado": None}])
+    r = rodar(clone, env, "-n", "1")
+    assert r.returncode == 1
+    etapas = [x[9:] for x in linhas_de_etapa(log_da_rodada(clone))]
+    assert etapas[-1].startswith("parada: sessão 1 terminou sem arquivo de resultado")
+    assert "segundo plano" not in etapas[-1]
+    assert "sessão terminou (success, 7 turnos, 1.5 min)" in etapas
+
+
+def test_sessao_roda_sem_segundo_plano_e_com_prazo_que_cabe_a_suite(tmp_path):
+    """A prevenção: sem segundo plano, a sessão só encerra a vez quando terminou — e o
+    Bash espera a suíte (11 min em 20/11) e o pre-commit em primeiro plano."""
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)])
+    env |= {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "0", "BASH_MAX_TIMEOUT_MS": "600000"}
+
+    rodar(clone, env, "-n", "1")
+
+    chamada = sessoes_abertas(tmp_path)[0]
+    negadas = set(chamada[chamada.index("--disallowedTools") + 1].split(","))
+    assert {"Monitor", "ScheduleWakeup", "CronCreate"} <= negadas
+    sessao_env = json.loads(
+        (tmp_path / "chamadas.jsonl.env").read_text(encoding="utf-8").splitlines()[0])
+    assert sessao_env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] == "1"
+    assert int(sessao_env["BASH_MAX_TIMEOUT_MS"]) >= 30 * 60 * 1000
+    assert sessao_env["BASH_DEFAULT_TIMEOUT_MS"] == sessao_env["BASH_MAX_TIMEOUT_MS"]
+    # O aviso vai no system prompt; o prompt da tarefa continua o mesmo.
+    aviso = chamada[chamada.index("--append-system-prompt") + 1]
+    assert "não passe `timeout`" in aviso and "40 min" in aviso
+    assert "--watch" in aviso
+    assert prompt(chamada) == "/proxima-tarefa T-002 sem-supervisao"
+
+
+def test_prazo_do_comando_muda_pela_variavel(tmp_path):
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)])
+    env["RODAR_FILA_PRAZO_COMANDO"] = "1800"
+
+    rodar(clone, env, "-n", "1")
+
+    sessao_env = json.loads(
+        (tmp_path / "chamadas.jsonl.env").read_text(encoding="utf-8").splitlines()[0])
+    assert sessao_env["BASH_MAX_TIMEOUT_MS"] == sessao_env["BASH_DEFAULT_TIMEOUT_MS"] \
+        == "1800000"
+    chamada = sessoes_abertas(tmp_path)[0]
+    assert "30 min" in chamada[chamada.index("--append-system-prompt") + 1]
+
+
+def ev_segundo_plano(*descricoes):
+    return {"type": "system", "subtype": "background_tasks_changed",
+            "tasks": [{"task_id": f"t{i}", "description": d}
+                      for i, d in enumerate(descricoes)]}
+
+
+def ev_fim_da_vez(turnos=3):
+    return {"type": "result", "subtype": "success", "num_turns": turnos, "duration_ms": 6000}
+
+
+def etapas_da_sessao(tmp_path, eventos):
+    clone, env = preparar(tmp_path, [{"eventos": eventos, "resultado": None}])
+    rodar(clone, env, "-n", "1")
+    return [x[9:] for x in linhas_de_etapa(log_da_rodada(clone))]
+
+
+def test_vez_que_espera_e_depois_outra_limpa_nao_culpa_o_segundo_plano(tmp_path):
+    """O diagnóstico é o da ÚLTIMA vez: a primeira esperou, mas a segunda acabou sem nada
+    em segundo plano — a parada não pode culpar o que já tinha voltado."""
+    etapas = etapas_da_sessao(tmp_path, [
+        ev_segundo_plano("pytest"), ev_fim_da_vez(),
+        ev_segundo_plano(), {"type": "system", "subtype": "init", "model": "x"},
+    ])
+    assert "sessão encerrou a vez (success, 3 turnos, 0.1 min) — esperando em segundo " \
+        "plano: pytest" in etapas
+    assert "sessão retomada — outra vez no mesmo processo" in etapas
+    assert etapas[-1].startswith("parada: sessão 1 terminou sem arquivo de resultado")
+    assert "segundo plano" not in etapas[-1]
+
+
+def test_claude_que_derruba_o_segundo_plano_aparece_na_parada(tmp_path):
+    """Sem `background_tasks_changed` antes (stream incompleto), a desistência do claude
+    ainda vai para a parada."""
+    etapas = etapas_da_sessao(tmp_path, [
+        {"_cru": "Background tasks still running 10m after the last turn (x); stopping them."},
+    ])
+    assert any(x.startswith("o claude derrubou o segundo plano") for x in etapas)
+    assert etapas[-1].startswith("parada: sessão 1 terminou sem arquivo de resultado — "
+                                 "o claude derrubou tarefas em segundo plano ao sair")
+
+
+def test_comando_morto_no_prazo_do_bash_diz_isso_e_nao_teste_vermelho(tmp_path):
+    etapas = etapas_da_sessao(tmp_path, ev_bash(
+        "b1", ".venv/bin/pytest -q", "Exit code 143\nCommand timed out after 40m", erro=True))
+    assert "testes: passou do prazo do Bash (40m) e foi interrompido — sem resultado" in etapas
+    assert not any(x.startswith("testes falharam") for x in etapas)
+
+
+def test_frase_de_segundo_plano_dentro_de_um_diff_nao_engana(tmp_path):
+    """O `git diff` deste script, na mesma saída do pytest, traz a frase depois de `+`:
+    vale o resumo do pytest."""
+    saida = ('+    r"^(?:Command did not complete within its \\d+s timeout and was moved to '
+             'the background"\n+Command running in background with ID\n'
+             "== 1 failed, 2 passed in 0.3s ==")
+    etapas = etapas_da_sessao(tmp_path, ev_bash("b1", "git diff && pytest -q | tail -3",
+                                                saida))
+    assert "testes falharam — 1 failed, 2 passed in 0.3s" in etapas
+    assert not any("segundo plano —" in x for x in etapas)
