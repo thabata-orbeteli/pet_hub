@@ -45,7 +45,10 @@ CABECALHO = """# Fila
 
 
 def tarefa(tid, titulo, status="`a fazer`", merge="`auto`", objetivo="Uma frase.",
-           para_se=None, modelo="`opus` · `high`", revisores="*nenhum (§3.1.1)*", tipo=None):
+           para_se=None, modelo="`opusplan` · `high`", revisores="*nenhum (§3.1.1)*",
+           tipo=None):
+    # 22/11/2026: padrão `opusplan`, o valor comum da fila — `opus` declarado leva a tarefa
+    # para Opus (rodar_fila.escolher_modelo), e quem testa isso passa `modelo` explícito.
     linhas = [
         f"### {tid} · {titulo}", "", "| | |", "|---|---|",
         "| **Etapa** | infra |",
