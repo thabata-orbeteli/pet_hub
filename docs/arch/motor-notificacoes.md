@@ -1,0 +1,67 @@
+> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> original e **não muda**.
+> Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
+
+## 15. Ponto 6 — Motor de notificações ✅ *fechado em 07/09/2026*
+ 
+> As **regras e os textos** estão em `docs/notificacoes.md`. Aqui está o **motor**.
+ 
+### 15.1 O motor **varre**, não agenda
+ 
+| | Como funciona | Problema |
+|---|---|---|
+| Fila de disparos | ao criar a reserva, agenda M1–M4 na fila | toda mudança precisa **desagendar**. Esqueceu um → mensagem de reserva cancelada |
+| ✅ **Varredura** | a cada minuto: *"quais reservas precisam de qual mensagem agora?"* | uma query por minuto |
+ 
+**A varredura ganha pelo mesmo motivo de §4.17:** o estado atual é a verdade. Reserva
+cancelada simplesmente não é selecionada — **não há nada para lembrar de desfazer**.
+ 
+O volume é minúsculo; a query roda no worker (§10.4).
+ 
+### 15.2 `MensagemEnviada` — a trava é a mesma do webhook
+ 
+```
+MensagemEnviada
+  reserva_id · agendamento_id      ← nulo quando é por reserva (notificacoes.md §1.1)
+  tipo            M1 | M2 | M3 | M4 | CHAMADA_FILA | CHAMADA_TAXI
+                  | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
+  template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
+                  motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
+  enviada_em · id_externo
+  status_entrega  ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
+  motivo_supressao
+  UNIQUE (reserva_id, agendamento_id, tipo)     ← a trava
+```
+ 
+O `UNIQUE` é o que torna a varredura **idempotente**: rodar de minuto em minuto não manda
+duas vezes. Mesma família de §14.3.
+ 
+> ⚠️ **`SUPRIMIDA` não é enfeite.** Quando a janela de silêncio empurra a M4 para depois do
+> atendimento e ela não é enviada, isso precisa ser **um fato registrado com motivo** —
+> senão a ausência de mensagem parece bug. §4.23.
+ 
+> ⚠️ **`status_entrega` fecha o caso 5 da varredura.** Um 200 da Meta diz *"aceitei"*, não
+> *"chegou"*. Template reprovado ou WABA bloqueada fazem a régua parar em silêncio — **o
+> alerta dispara quando a taxa de falha sobe**, não quando uma mensagem falha.
+ 
+⚠️ **O `DESLIZE_FILA` é a exceção ao `UNIQUE` simples:** ele pode repetir a cada faixa de
++30 min (`notificacoes.md` §6.3). A chave inclui a faixa.
+ 
+### 15.3 A janela de silêncio vive no motor, não no template
+ 
+A varredura calcula o momento devido; se cair fora de 07:00–21:00, **desliza para frente**;
+se o deslize passar do início do atendimento, **não envia e registra `SUPRIMIDA`**.
+ 
+**Templates `OPERACIONAL` ignoram a janela** — chamada da fila, motorista a caminho, atraso,
+cancelamento pelo fornecedor.
+ 
+### 15.4 O que este ponto fechou
+ 
+| | Decisão |
+|---|---|
+| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida. *Revisto em 14/11/2026:* o destaque é o selo **"1ª vez"** (cliente novo neste pet shop), não mais "agendamento novo" — risco no **G56** |
+| **N5** | deslize da fila avisa a partir de **20 min**, e a cada **+30** |
+| **N7** | reconfirmação de peso é **tela, não mensagem** — e por isso não precisa de template |
+| **N8** | teto de tempo fora de casa em **minutos absolutos** |
+| **Textos** | os quatro que faltavam, escritos — `notificacoes.md` §10 |
+| **N10** *(14/11/2026)* | o artigo do pet vai **dentro** da variável do template: `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" — `notificacoes.md` §10 |

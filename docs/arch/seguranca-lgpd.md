@@ -1,0 +1,106 @@
+> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> original e **não muda**.
+> Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
+
+## 16. Ponto 8 — Segurança, isolamento e LGPD ✅ *fechado em 07/09/2026*
+ 
+### 16.1 Isolamento em dois níveis, numa camada só
+ 
+```
+toda consulta a dado de fornecedor passa por um manager com escopo:
+   empresa_id       sempre
+   fornecedor_id    quando Membro.fornecedor_id não é nulo
+```
+ 
+**Nunca `objects.all()` numa tela de fornecedor.** O escopo é da camada de acesso a dados,
+não da view — se ficar na view, a próxima view esquece.
+ 
+> ⚠️ **Com n=1 no piloto isso não é testável na prática — por isso o teste é escrito antes
+> de existir o segundo fornecedor.** Para cada modelo com dono, um caso automatizado
+> provando que a empresa A não lê a empresa B. Construir depois é reescrever consulta por
+> consulta.
+ 
+### 16.2 O que o `OPERADOR` não vê
+ 
+**Extrato, comissão, custos e o valor da reserva.** Ele vê o serviço, o pet e o horário.
+ 
+Como o pagamento é **sempre antecipado** (3.6.5), ele não precisa do valor para operar — e
+essa é a razão de o recorte ser limpo em vez de negociado.
+
+> ✅ **Revisto em 15/11/2026 — o celular do tutor é visível ao dono e ao `OPERADOR`**, na agenda
+> do dia, com o botão *"Ligar"*. Sem chat in-app (8.3) e com motorista e banhista entrando como
+> `OPERADOR`, é por ele que o balcão fala com o tutor (`notificacoes.md` §9.1). **O resto do
+> recorte não muda:** o `OPERADOR` segue sem ver extrato, comissão, custos e valor. T-017.
+ 
+### 16.3 O que nunca se guarda
+ 
+| | Guardar? |
+|---|---|
+| **Número do cartão** (PAN, CVV) | ❌ **Nunca.** É PCI — ter no banco é **incidente**, não bug |
+| **Token do gateway** | ✅ **Sim**, com opt-in (§14.7). Não vale nada fora da nossa conta |
+| **Coordenada real do cliente** | ❌ **Não.** O sistema usa o **centroide da região** (3.8.5) |
+ 
+**O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (3.6.10)
+— e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.
+ 
+> ⚠️ **O Sentry não pode virar depósito desse dado.** `send_default_pii=False` é o que
+> impede stack trace de carregar e-mail, IP e corpo de request para fora — §13.10.
+ 
+### 16.4 Exclusão de conta: **anonimiza, não apaga**
+ 
+A LGPD dá direito à eliminação; a obrigação fiscal manda guardar registro de transação. Os
+dois se resolvem assim:
+ 
+- `Agendamento` e `MovimentoFinanceiro` **permanecem** — são registro financeiro;
+- `PerfilCliente` é **anonimizado**;
+- a `Reserva` **permanece**, mas o snapshot do endereço vai a NULL — `endereco_cep`,
+  `endereco_logradouro`, `endereco_numero`, `endereco_complemento`, `endereco_bairro_texto`
+  e `endereco_regiao`, **os seis juntos**, porque o CHECK `reserva_endereco_inteiro_ou_nenhum`
+  não aceita meio endereço. A cidade do atendimento continua em
+  `Agendamento.parada_movel.regiao` (3.6.2, E3.x3);
+- **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
+### 16.5 O trio obrigatório — e ele é da E7
+ 
+Mesmo dispensada de DPO por porte (Res. CD/ANPD 2/2022, art. 11 — `custos.md` §5.5), a
+plataforma **precisa** de:
+ 
+1. **Política de privacidade**
+2. **Canal do titular** — `privacidade@`
+3. **Registro de operações** em formato simplificado
+**Base legal:** execução de contrato (art. 7º, V) para tudo que é operação. **Consentimento
+só para marketing** — e marketing não existe no MVP.
+ 
+> ⚠️ **Não se corta por ser piloto fechado.** Os tutores são pessoas reais, com endereço
+> residencial guardado desde a primeira reserva.
+ 
+> ⚠️ **A política precisa dizer que o dado é processado FORA DO BRASIL.** App, banco e
+> Sentry estão nos EUA (§13.1). A LGPD permite a transferência internacional (arts. 33–36),
+> mas ela tem que estar declarada — em português claro, como manda §16.4.
+ 
+### 16.6 O básico que não se inventa
+ 
+- **Hashing padrão do Django** — nunca implementação própria.
+- **Rate limit no login.** *(14/11/2026)* O login aceita **celular ou e-mail** + senha, e o
+  limite vale para os dois; a tela diz *"Muitas tentativas. Tente de novo em {minutos} min."*
+  — e a recusa nunca diz qual dos dois errou (*"Celular, e-mail ou senha incorretos."*). Conta
+  do tutor em §17.11.8; implementação em L24. **Código de acesso pelo WhatsApp é step 2.**
+- **Expiração de sessão.**
+- **Link de recuperação de senha: 1 hora, uso único** *(19/11/2026)*. `PASSWORD_RESET_TIMEOUT
+  = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão do Django. Link usado depois
+  de 1 hora mostra *"link expirado"*; link já usado não troca a senha de novo. Conta do tutor
+  em §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
+  (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/mocks/telas.md`,
+  pendência 8).
+- **HTTPS obrigatório**, `SECURE_*` ligados — implementado em §13.10.
+- **Segredo só em variável de ambiente** (§13.7).
+
+### 16.7 Dado pessoal inserido por terceiro — *15/11/2026*
+
+**No MVP todo dado do tutor é digitado pelo próprio tutor**, e a base é execução de contrato
+(§16.5). A **migração da carteira** (§8.22, step 3) quebra isso: o pet shop digita nome,
+celular e pets de alguém que **ainda não contratou nada com a plataforma** — e execução de
+contrato não cobre quem não é parte do contrato.
+
+Por isso o pré-requisito do 8.22: **cadastro pendente, usado só para o convite, apagado sem
+ativação no prazo, e aceite dos termos na ativação.** Base legal e controlador do dado
+pendente vão para o jurídico **junto com a política de privacidade (G60)**, antes de construir.
