@@ -407,14 +407,14 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   *"Incluso"* (`docs/arch/modelagem-dados.md` §3.5.4). **Endereço fora do bairro atendido:** o carrinho mostra o estado
   correspondente (`docs/arch/modelagem-dados.md` §3.5.4.4).
 - **Endereço do atendimento** *(19/11/2026)* — só quando o atendimento precisa (Pet Móvel ou
-  taxi dog): escolhe um endereço salvo ou *"Novo endereço"* por CEP (ViaCEP), com *"Salvar como:
+  taxi dog): escolhe um endereço salvo ou *"Adicionar endereço"* por CEP (ViaCEP), com *"Salvar como:
   Casa · Trabalho · Outro"*. **Vários endereços salvos já no MVP** — o modelo já aceita vários
   por tutor, e a reserva continua guardando o snapshot (`docs/arch/modelagem-dados.md` §3.6.10). *"Usar minha localização"*
   para sugerir o endereço é **step 2** (serviço pago de geocodificação reversa), e mesmo lá **a
   coordenada só preenche o formulário e é descartada** (`docs/arch/seguranca-lgpd.md` §16.3). → **T-062**.
   - *Telas de 19/11/2026* (`docs/mocks/telas.md`, pendência 7 e pergunta 11 · `carrinho.html`
-    12–17, `carrinho-tablet-desktop.html` C5–C8): o bloco escolhe um endereço salvo ou faz um
-    *"Novo endereço"* pelo CEP — número com *"Sem número? Use S/N."* (3.8.4), complemento
+    12–17, `carrinho-tablet-desktop.html` C5–C8): o bloco escolhe um endereço salvo ou usa
+    *"Adicionar endereço"* pelo CEP *(nome único desde 21/11, `marca-identidade.md` §7.5)* — número com *"Sem número? Use S/N."* (3.8.4), complemento
     opcional, *"Salvar como: Casa · Trabalho · Outro"*, e *"Outro"* pede *"Nome do endereço"*.
   - **Endereço fora da cidade do Pet Móvel ou dos bairros do taxi dog aparece ~~desativado~~ como
     linha de texto, com o motivo** — nunca some *(revisto em 22/11/2026, regra acima)*: *"Fora da

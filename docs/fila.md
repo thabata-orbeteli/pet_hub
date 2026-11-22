@@ -1467,8 +1467,9 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
   - o seed atual (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) tem **seis**
     linhas: as quatro de cão e mais **gato·`CURTO`** em máquina e em tesoura. **As duas de gato
     usam os mesmos textos de cão curto** — máquina e tesoura *(decidido no PR, 22/11/2026)*.
-- tela: `carrinho.html` (ícone e texto com o motivo, sem esmaecer) e os textos da busca —
-  pendências **13, 20 e 23**.
+- tela: `carrinho.html` (quadros 1, 2, 18; pet e endereço em 19 e 20) e
+  `carrinho-tablet-desktop.html` (C1–C9; C10 e C11) — ícone e texto com o motivo, sem esmaecer —
+  e os textos da busca — pendências **13, 20 e 23** *(resolvidas em 21/11)*.
 
 **Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) — **13, 20 e 23**.
 
@@ -2195,7 +2196,8 @@ sem divisão"**.
   - começo retroativo limitado ao mês de entrada do pet shop;
   - mudança no passado pede confirmação listando os meses afetados;
   - o operador não vê (403).
-- tela: `resultado-do-mes.html` e a tela de lançamento — pendência **27**.
+- tela: `custos-pet-shop.html` (lançamento, nos três tamanhos) e `resultado-do-mes.html` —
+  pendência **27** *(resolvida em 21/11)*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) — **27**.
 
@@ -2627,7 +2629,7 @@ com *"Voltar ao início"* e o contato da equipe. Hoje só existe `templates/403.
   - 404 por papel;
   - a 500 renderiza sem banco;
   - nenhum detalhe técnico com `DEBUG` desligado.
-- tela: 404 e 500 — pendência **26**.
+- tela: `erros.html` (404 e 500, E1–E7) — pendência **26** *(resolvida em 21/11)*.
 
 **Para se.** depois da T-072 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/mocks/telas.md`) — **26**.
@@ -2928,6 +2930,7 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   reserva futura ativa**, e a recusa lista as saídas; **o tutor bloqueado pode excluir**.
   - testes: excluir exige a senha; aguardando Pix impede a exclusão; o e-mail sai antes da
     anonimização.
-- tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`) — pendência **17**.
+- tela: `conta-tutor.html` (22–28) e `conta-tutor-tablet-desktop.html` (K20, K21) — pendência
+  **17** *(resolvida em 21/11)*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) — **17** · e-mail em produção ainda não feito: depois da T-080.
