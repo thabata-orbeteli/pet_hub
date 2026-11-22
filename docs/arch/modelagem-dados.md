@@ -33,6 +33,12 @@ atendimento e **não vê dados financeiros** — o recorte exato está em `docs/
 > `fornecedor_id` nulo significa **"vale para todas as unidades"**. Ver 3.9.
 >
 > Uma pessoa com **dois CNPJs** tem **duas linhas de `Membro`**, uma por empresa.
+
+> ✅ ***22/11/2026*** (`docs/arch/telas.md` §17.11.19 itens 11 e 27; **T-075, T-076**). **Uma
+> conta por celular, e a mesma conta pode ser tutor e dono** — `PerfilCliente` e `Membro` já são
+> independentes; a tela troca entre *"Meus pets / Meu pet shop"*. **O login do `OPERADOR`** é um
+> `User` com `Membro(papel=OPERADOR)` e nome de usuário **`{empresa}.{posto}`**, **sem e-mail nem
+> celular**; o dono define e troca a senha, e desativar ou trocar a senha encerra as sessões.
  
 ### 3.2 Fornecedor, profissional e vínculo — *fechado em 24/08 · revisto em 27 e 29/08*
  
@@ -1476,6 +1482,15 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > por falta de pagamento (3.7.3). Hoje o modelo não tem esse campo. **Coluna nova: não para a
 > fila** (lista de parada, item 1). Construção: **T-013**, com o seed preenchendo todo fornecedor.
  
+> ✅ ***22/11/2026 — autocadastro do fornecedor*** (`docs/arch/telas.md` §17.11.19; **T-069,
+> T-071**). O fornecedor se cadastra sozinho: **CNPJ obrigatório** (dígitos verificadores, sem
+> API) e **razão social obrigatória**, separada do nome exibido; **status** `RASCUNHO →
+> EM_ANALISE → APROVADO | RECUSADO`, com `APROVADO ↔ PAUSADO`; **CNPJ repetido não bloqueia** —
+> aviso na aprovação; **chave Pix** de tipo CNPJ, e-mail, celular ou aleatória (**formato de CPF
+> recusado**); **CNPJ, chave Pix e endereço da loja mudam por mudança pendente** — até a dona
+> aprovar, vale o aprovado; e um **histórico de ações administrativas só de inserção**. A regra
+> vive no §17.11.19; o desenho das tabelas é do plan mode da T-069.
+
 **O consolidado é por empresa, não por pessoa.** **Recorte:** o modelo aceita N unidades; a
 tela é step 2.
  
@@ -1515,6 +1530,43 @@ receita por van   =   GROUP BY agendamento.van_id
 > visível**. **G28.**
  
 #### 3.9.4 Custos do fornecedor
+
+> ✅ ***Revisto em 22/11/2026*** (pendência 27; `docs/arch/telas.md` §17.11.15; **T-036**). O
+> desenho abaixo de *"Desenho de 29/08"* fica como registro; **vale este bloco**. A tabela ainda
+> não existe no código — a T-036 cria.
+>
+> 1. **O dono lança os próprios custos, numa tela própria, no MVP**, nos três tamanhos. Sai
+>    *"lançamento pelo Django Admin no MVP"* e *"tela própria na onda 2"* (3.9.6). **Só o dono vê**
+>    (`docs/arch/seguranca-lgpd.md` §16.2).
+> 2. **Categoria é um campo opcional.** Semente do **G25**: Pessoal · Combustível · Veículo ·
+>    Aluguel · Produtos · Taxas e impostos · Outro. **Sem escolha, grava `OUTRO`.** A lista ainda
+>    vai ser validada com o Studio Pet Móvel (`docs/status.md` §11.1).
+> 3. **Pet Móvel:** *"De qual van?"* Van 1 · Van 2 · … · Da empresa.
+>    - Com **"Da empresa"**: **Não dividir** (entra só no resultado da empresa, fora da margem das
+>      vans) ou **Dividir entre** as vans escolhidas (2 ou mais), **Igual** ou **Pelo
+>      faturamento**, calculado só entre elas.
+>    - **Com uma van só, o custo é lançado direto nela.**
+>    - **Nenhuma opção vem pré-marcada.**
+> 4. **Pet Shop:** uma loja só. Para quem oferece taxi dog: *"De onde? Da loja · Do taxi dog"*.
+> 5. **Modelo: o custo guarda quais unidades dividem** (relação custo ↔ vans), não só `van_id` e
+>    `rateio`. **A regra é genérica — "dividir entre as unidades escolhidas"** —, para a
+>    multi-unidade do step 2 (`docs/arch/roadmap.md` §8.19) só acrescentar as lojas à lista.
+> 6. **Custo mensal = trechos de valor, cada um com o mês de início, mais o mês de
+>    encerramento.**
+>    - Editar o valor num mês vale daquele mês **até a próxima mudança que já existir**.
+>    - **Editar um mês passado nunca apaga uma mudança posterior.**
+>    - **Parar de repetir encerra o custo e remove as mudanças marcadas depois do mês de
+>      encerramento**; as anteriores ficam no histórico.
+>    - Um custo novo pode começar num mês passado, **mas nunca antes do mês em que o pet shop
+>      entrou na plataforma**.
+> 7. **Regra do passado:** o passado só muda **por ação explícita naquele mês** (lançar ou editar
+>    um custo daquele mês, ou iniciar ou editar um recorrente a partir de um mês passado), **sempre
+>    com confirmação listando os meses afetados**. Avulso: edita e apaga livremente. **Não existe
+>    "mês fechado" no MVP.**
+> 8. **Sem divisão no tempo:** o custo vale no mês em que é lançado.
+> 9. **Resultado:** linha própria **"Custos sem divisão"** (3.9.5).
+
+*Desenho de 29/08 — registro:*
  
 ```
 CustoFornecedor
@@ -1568,19 +1620,60 @@ LUCRO DO MÊS                                        R$ 7.500
 ```
  
 **A margem decide; o resultado rateado fecha o total.** `architecture.md` §4.20.
+
+> ✅ ***Revisto em 22/11/2026 — o contador passa a "Não dividir"*** (3.9.4, item 3). No exemplo
+> acima os R$ 2.400 de gerais eram todos divididos; agora o **seguro da frota (R$ 1.500)** é
+> dividido **igual** entre as três vans e o **contador (R$ 900)** fica **sem divisão**, numa linha
+> própria do resultado da empresa:
+>
+> ```
+> POR VAN                      Van 1        Van 2        Van 3
+> receita                    R$ 8.400     R$ 6.100     R$ 9.200
+> − custos diretos           R$ 3.900     R$ 5.800     R$ 4.100
+> ──────────────────────────────────────────────────────────────
+>   margem da van            R$ 4.500     R$   300     R$ 5.100   ← decide
+> − divididos entre as vans  R$   500     R$   500     R$   500   (seguro da frota)
+> ──────────────────────────────────────────────────────────────
+>   resultado com rateio     R$ 4.000     −R$  200     R$ 4.600   soma: R$ 8.400
+>
+> − custos sem divisão                                R$   900   (contador)
+> LUCRO DO MÊS                                        R$ 7.500   ← não mudou
+> ```
+>
+> **A conta fecha:** 4.000 − 200 + 4.600 = 8.400; 8.400 − 900 = **7.500**, o mesmo lucro de
+> antes. A margem da van não muda (ela é antes de qualquer divisão); mudam a linha dividida, o
+> resultado com rateio de cada van e a linha nova. **O teste da T-036:** soma dos resultados com
+> rateio das vans − custos sem divisão = resultado da empresa.
  
 #### 3.9.6 Recorte
  
 | | Onda 1 | Onda 2 | Step 2 |
 |---|---|---|---|
 | `Empresa`, `Van`, `CustoFornecedor` no modelo | ✅ | | |
-| Lançamento pelo Django Admin | ✅ | | |
-| **Tela de resultado** — margem por van e lucro | ✅ | | |
-| Custo recorrente e rateio | ✅ | | |
-| Tela própria de lançamento, no celular | | ✅ | |
+| ~~Lançamento pelo Django Admin~~ *(sai em 22/11/2026)* | ~~✅~~ | | |
+| **Tela de resultado** — margem por van e lucro, com **"Custos sem divisão"** *(22/11)* | ✅ | | |
+| Custo recorrente (trechos de valor) e rateio entre as vans escolhidas *(22/11, 3.9.4)* | ✅ | | |
+| Tela própria de lançamento, nos três tamanhos — ~~onda 2~~ **MVP desde 22/11/2026** | ✅ | ~~✅~~ | |
 | Seletor de unidade e consolidado | | ✅ | |
 | Comparativo entre meses · ponto de equilíbrio | | | ✅ **candidato a pago** |
 | **Resultado por funcionário** (Pet Shop) *(14/11)* — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (`docs/arch/telas.md` §17.11.15) | | | ✅ |
  
 > ⚠️ **A tela de resultado tem que ser dele.** Lançar pelo Admin é concierge aceitável;
-> olhar o número no lugar dele não testa nada.
+> olhar o número no lugar dele não testa nada. *(22/11/2026: o lançamento também passou a ser
+> dele — 3.9.4.)*
+
+#### 3.9.7 Custos da plataforma — *22/11/2026* (pendência 28)
+
+O back-office (`docs/arch/telas.md` §17.11.19 E) tem a área de **custos da Pet Hub** — o que está
+em `custos.md`, agora lançado e somado. → **T-074**.
+
+1. **Numa tabela separada da dos pet shops** (`CustoFornecedor`, 3.9.4), **para o isolamento ser
+   garantido pelo modelo**: nenhum manager de fornecedor (`docs/arch/seguranca-lgpd.md` §16.1)
+   alcança essa tabela.
+2. **Em reais, com o valor da fatura** (custos em dólar inclusive). **Mensal ou avulso, com a
+   mesma regra de trechos de valor** do 3.9.4 (itens 6 e 7). Categorias: **infraestrutura,
+   serviços, jurídico, marca**.
+3. **Total do mês e acumulado desde o início.** Espaço reservado para a **receita (comissão)** no
+   step 2 (G64).
+4. **Exige a permissão "ver custos da plataforma"**, só da dona
+   (`docs/arch/telas.md` §17.11.19 item 25).

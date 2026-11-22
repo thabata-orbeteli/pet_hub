@@ -4,8 +4,9 @@
 
 ## 8. Roadmap (step 2 e step 3)
 
-**8.1 a 8.21 são step 2. A partir do 8.22, step 3** — o que depende de funcionalidade do step
-2 já em uso.
+**8.1 a 8.21 são step 2. O 8.22 é step 3** — o que depende de funcionalidade do step
+2 já em uso. **8.23 a 8.25 voltam a ser step 2** *(22/11/2026 — os ids não são reaproveitados
+nem renumerados; cada seção diz o step no título ou no texto)*.
  
 ### 8.1 Taxi dog com preço por distância · 8.2 Avaliação do profissional
  
@@ -189,6 +190,25 @@ nenhum dos dois:
   pagamento é outra regra — e quem perde se o cliente nunca ativar é o próximo tutor que
   queria aquele horário.
 - **Quem é o controlador do dado pendente** — o pet shop, que digitou, ou a plataforma? `docs/arch/seguranca-lgpd.md` §16.7.
+
+### 8.23 Verificação automática do CNPJ — **step 2** · *22/11/2026*
+
+No MVP o autocadastro confere **só os dígitos verificadores**, sem API, e a dona confere a razão
+social na aprovação (`docs/arch/telas.md` §17.11.19 A e B). No step 2: **o CNPJ existe e está
+ativo na Receita, e a razão social é preenchida sozinha.** A fonte de consulta é o **G72**; se a
+consulta falhar, volta para a conferência manual — **nunca trava o cadastro**.
+
+### 8.24 A chave Pix é substituída pela subconta do gateway — **step 2** · *22/11/2026*
+
+A chave Pix da `Empresa` (`docs/arch/modelagem-dados.md` §3.9.1) é do MVP. No step 2 o recebimento
+passa à **subconta do gateway, cadastrada no fluxo do próprio gateway** — **a plataforma não guarda
+conta bancária**. O CNPJ obrigatório do autocadastro já responde parte do KYC (G6).
+
+### 8.25 Pausa com cancelamento pela plataforma — **step 2** · *22/11/2026*
+
+No MVP, pausar o fornecedor só tira da busca e impede reservas novas; **as reservas existentes
+continuam valendo** (`docs/arch/telas.md` §17.11.19 item 18). Cancelar as reservas de um
+fornecedor pausado, pela plataforma, é step 2.
  
 ---
  

@@ -543,8 +543,11 @@ continua guardado** enquanto o tutor entra ou cria a conta.
 - **Minha conta:** dados editáveis, pets, *"Cadastrar pet"*, *"Sair"*. **Exclusão** (anonimiza)
   ~~**na E7**~~ **antes do oficial** *(19/11/2026 — T-042; só exclui conta sem reserva futura
   ativa)*.
-- ⚠️ **Política de privacidade e termos de uso: antes do piloto (G60).** Até lá, os links ficam
-  fora da tela.
+- ⚠️ **Política de privacidade e termos de uso:** ~~antes do piloto (G60); até lá, os links
+  ficam fora da tela~~ **páginas provisórias antes do piloto, validação jurídica antes do oficial
+  (G60)** *(revisto em 22/11/2026)* — três documentos (Termos de uso, Termos para pet shops,
+  Política de privacidade), aceite pelo botão, por documento e por versão.
+  `docs/arch/telas.md` §17.11.21.
 
 `docs/arch/telas.md` §17.11.8 · textos em `marca-identidade.md` §6.9.
 
@@ -1136,11 +1139,14 @@ LUCRO DO MÊS                                        R$ 7.500
 > se redistribui, e a van 3 passa a parecer ruim. **A margem decide; o resultado rateado
 > só fecha o total.** `docs/arch/modelagem-dados.md` §3.9.5 e `architecture.md` §4.20.
  
-**Recorte:** no MVP o lançamento pode ser feito **pelo Django Admin** (concierge), mas a
-**tela de resultado tem que ser do dono** — olhar o número no lugar dele não testa nada.
-Tela própria de lançamento no celular, categorias configuráveis e consolidado entre
-unidades são **onda 2**; comparativo entre meses, tendência e ponto de equilíbrio são
-**step 2 pago**.
+**Recorte:** ~~no MVP o lançamento pode ser feito **pelo Django Admin** (concierge)~~ **no MVP o
+dono lança os próprios custos numa tela própria, nos três tamanhos** *(revisto em 22/11/2026 —
+antes, Admin no MVP e tela própria na onda 2)*, e a **tela de resultado é dele** — olhar o
+número no lugar dele não testa nada. Categoria opcional, com semente a validar no Studio (G25);
+*"Da empresa"* pode **não ser dividido** (linha *"Custos sem divisão"*) ou **dividido entre as
+vans escolhidas**; custo mensal em **trechos de valor**. `docs/arch/modelagem-dados.md` §3.9.4.
+Categorias configuráveis e consolidado entre unidades ficam para depois; comparativo entre
+meses, tendência e ponto de equilíbrio são **step 2 pago**.
  
 ---
  
@@ -1236,6 +1242,12 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
   (`MensagemEnviada` com status de simulada).
 - **Transferência de reserva para outro fornecedor.**
 - **Punição automática do fornecedor.**
+- **Verificação automática do CNPJ** *(22/11/2026)* — existe e está ativo na Receita, razão
+  social preenchida sozinha; no MVP só os dígitos verificadores (G72). `docs/arch/roadmap.md` §8.23.
+- **Chave Pix substituída pela subconta do gateway** *(22/11/2026)* — cadastrada no fluxo do
+  próprio gateway; a plataforma não guarda conta bancária. `docs/arch/roadmap.md` §8.24.
+- **Pausa com cancelamento pela plataforma** *(22/11/2026)* — no MVP, pausar só tira da busca e
+  impede reservas novas. `docs/arch/roadmap.md` §8.25.
 - **Gatilho de chamada por aproximação (GPS).**
 - App nativo (iOS/Android) · Outras verticais de serviço pet.
 > ⚠️ **Roteirização automática da van móvel não está adiada — está descartada por
@@ -1295,13 +1307,13 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 
 | Pendência | Gatilho | Onde |
 |---|---|---|
-| **G53 — serviço bloqueado em cinza, com o motivo**: falta a leitura que devolve o bloqueado em vez de omitir | **E3.5**, antes da tela do carrinho | `architecture.md` §7 |
+| **G53 — serviço bloqueado ou indisponível com o motivo, sem esmaecer** *(22/11/2026; antes "em cinza")*: falta a leitura que devolve o bloqueado em vez de omitir | **E3.5**, antes da tela do carrinho | `architecture.md` §7 |
 | **G54 — `Pet.sexo` na tela e no texto** (cadastro, artigo nos templates, Meta) | antes da tela de cadastro do pet e antes de submeter os templates à Meta | `architecture.md` §7 |
 | **G55 — curar `Regiao` tipo `BAIRRO`** | **antes do piloto** | `architecture.md` §7 |
 | ⚠️ **G56 — agendamento novo passar despercebido** (o destaque virou o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
 | **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
 | **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mocks completos, inclusive o `carrinho.html` de celular) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
-| **G60 — política de privacidade e termos de uso** (até lá, links fora da tela de conta) | **antes do piloto** | `architecture.md` §7 |
+| **G60 — política de privacidade e termos de uso**: **páginas provisórias** antes do piloto (T-078, T-079); a **validação com advogado** (documentos, retenção, exclusão, aceite, *"Sem custo por enquanto"*, pausa e bloqueio) é **antes do oficial** *(nova redação em 22/11/2026)* | **antes do piloto** (provisórias) · **antes do oficial** (validação) | `architecture.md` §7 · `docs/arch/telas.md` §17.11.21 |
 | ✅ ~~**G61 — `ator` e `origem` do pedido de remarcação**~~ — **decidida 14/11**: origem própria `MUDANCA_AGENDA_FORNECEDOR`, não consome remarcação tardia; desbloqueia Vagas/Horários (E4); enum no código: L26 | — | `docs/arch/modelagem-dados.md` §3.7.4 · `cancelamentos.md` §5.5 |
 | **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
 | ✅ **G63 — busca do taxi dog não realizada** (decidida; falta construir: tentativa de contato na viagem, prova no log, prazo de 15 min no motor) | sessão do taxi dog | `architecture.md` §7 · `cancelamentos.md` §4.4 |

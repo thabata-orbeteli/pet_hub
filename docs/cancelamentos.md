@@ -8,7 +8,8 @@
 >
 > **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas) · **18/11/2026**
 > (notas de MVP em §1, §4.3, §4.4 e §9: quem move o dinheiro é o pet shop) · **19/11/2026**
-> (prazo de 24 h da devolução no topo; duas exceções sem retenção no §3)
+> (prazo de 24 h da devolução no topo; duas exceções sem retenção no §3) · **22/11/2026**
+> (§5.3: fechar o dia devolvido pelo pet shop; pausa e bloqueio não cancelam reservas)
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
 >
 > ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
@@ -422,8 +423,20 @@ revisá-la com dado do piloto.
 |---|---|
 | 1 | **Notificação imediata ao tutor** — WhatsApp, classificação `OPERACIONAL` |
 | 2 | **Oferta de remarcação** conforme §2. **Não consome o limite do §2.4**: a origem é o fornecedor |
-| 3 | **Estorno integral e automático** se nada servir — sem o cliente precisar pedir |
+| 3 | **Estorno integral** se nada servir — sem o cliente precisar pedir. ~~Automático~~ **No MVP, o pet shop devolve o valor inteiro pelo Pix, em até 24 horas**, fora da plataforma; automático só no step 2 *(22/11/2026)* |
 | 4 | **Registro** — autor, motivo, antecedência, timestamp |
+
+> ✅ ***22/11/2026 — fechar o dia no MVP*** (`docs/arch/telas.md` §17.11.17; T-035). **Quem já
+> pagou recebe o valor inteiro de volta: o pet shop devolve pelo Pix, em até 24 horas.** **Reservas
+> aguardando Pix no dia fechado são canceladas sem nada a devolver**, com mensagem própria
+> (`notificacoes.md` §10, *"Fechar o dia, reserva que ainda não foi paga"*). *"Fechar o dia"* é
+> **só do dono**.
+
+> ✅ ***22/11/2026 — pausa do fornecedor e bloqueio do tutor não cancelam reservas***
+> (`docs/arch/telas.md` §17.11.19 itens 18 e 19). **Pausar** só tira o fornecedor da busca e impede
+> reservas novas — o dono pausado continua atendendo o que já foi vendido; cancelamento pela
+> plataforma é step 2 (`docs/arch/roadmap.md` §8.25). **Bloquear o tutor** só impede reservas
+> novas — ele vê, cancela e paga o que já tem.
  
 ✅ **C5 fechada:** a taxa do gateway **é absorvida pela plataforma**, porque ninguém retém
 valor — regra geral em §3.0.

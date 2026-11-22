@@ -395,7 +395,7 @@ tiver menos de ~1 ano. **Step 2** — `docs/arch/roadmap.md` §8.8 e `notificaco
 |---|---|
 | `COBRADO` | Item próprio no carrinho, com preço. |
 | `INCLUSO` | Não cobra quando vem junto do serviço âncora (banho). |
-| `NAO_OFERECE` | Nem aparece para o cliente — **se não é oferecido em nenhum perfil**. Oferecido em outro perfil, aparece em cinza com *"não faz para esse perfil"* *(14/11/2026, §6.2)*. |
+| `NAO_OFERECE` | Nem aparece para o cliente — **se não é oferecido em nenhum perfil**. Oferecido em outro perfil, aparece ~~em cinza~~ com *"Esse lugar não faz para o perfil {do/da/de} {pet}"*, sem esmaecer *(14/11/2026, §6.2; texto e "sem esmaecer" em 22/11/2026)*. |
  
 São **três estados, não dois** — "não oferece" é diferente de "oferece de graça", e
 tratar os dois como o mesmo faz o catálogo mentir para o cliente.
@@ -522,13 +522,21 @@ em manual clínico é assumir um papel que a Pet Hub não tem — ela não prest
  
 **A tabela semente inteira, e é só isto:**
  
-| Serviço | Bloqueado em | Por quê |
+| Serviço | Bloqueado em | Motivo exibido ao tutor *(22/11/2026 — seed da T-037)* |
 |---|---|---|
-| **Tosa na máquina** | `CURTO` · **`DUPLO`** · `DURO` | nada a cortar · dano ao pelo e à termorregulação · descaracteriza |
-| **Tosa na tesoura** | `CURTO` | não há comprimento a modelar |
- 
-> ✅ **No carrinho, o bloqueado aparece em cinza, com o `motivo`** da `AplicabilidadeServico`
-> *(decidido em 27/10 · registrado em 14/11/2026)* — não some. §6.2; `architecture.md` G53.
+| **Tosa na máquina** | `CURTO` | *"Pelo curto não tem comprimento para cortar na máquina."* |
+| **Tosa na máquina** | **`DUPLO`** | *"A máquina corta o subpelo e prejudica o pelo e a regulação de temperatura."* |
+| **Tosa na máquina** | `DURO` | *"A máquina amolece e desbota o pelo duro de forma permanente."* |
+| **Tosa na tesoura** | `CURTO` | *"Pelo curto não tem comprimento para modelar na tesoura."* |
+
+*Todo motivo começa com maiúscula e termina com ponto. Antes de 22/11 a coluna era só o porquê
+(nada a cortar · dano ao pelo e à termorregulação · descaracteriza · não há comprimento a
+modelar), e o seed (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) guarda frases
+curtas em minúscula — a T-037 reescreve.*
+
+> ✅ **No carrinho, o bloqueado aparece ~~em cinza~~ com o `motivo`, sem esmaecer** da
+> `AplicabilidadeServico` *(decidido em 27/10 · registrado em 14/11/2026 · "sem esmaecer" em
+> 22/11/2026: ícone e texto, sem opacidade)* — não some. §6.2; `architecture.md` G53.
 
 **Nada mais é bloqueado pela plataforma.** Trimming, stripping, desembolo, hidratação e os
 adicionais o fornecedor oferece ou não oferece — e quando não oferece, o modo da célula é
@@ -616,14 +624,16 @@ Três detalhes fazem a caixa funcionar:
   recebe resposta útil; "Observações" recebe resposta vazia.
 - **A observação permanente aparece ali, só para leitura.**
 
-**Serviços indisponíveis para o pet aparecem em cinza, no fim da lista, com o motivo**
-*(decidido em 27/10/2026 · registrado em 14/11/2026)*. O tutor vê que o serviço existe e por
+**Serviços indisponíveis para o pet aparecem ~~em cinza~~, no fim da lista, com o motivo, sem
+esmaecer** *(decidido em 27/10/2026 · registrado em 14/11/2026 · "sem esmaecer" e a ordem
+abaixo em 22/11/2026, T-037)*. Ordem: **indisponível antes de bloqueado**, cada grupo na ordem
+do catálogo; `ativo=False` não aparece. O tutor vê que o serviço existe e por
 que não serve para este pet, em vez de achar que o pet shop não o tem:
 
 | Quem impede | Motivo exibido |
 |---|---|
 | **Plataforma** — bloqueio por dano (§5.7) | `AplicabilidadeServico.motivo` |
-| **Fornecedor** — oferece o serviço, mas não na célula do pet (`NAO_OFERECE` ou célula ausente, §5) | *"não faz para esse perfil"* |
+| **Fornecedor** — oferece o serviço, mas não na célula do pet (`NAO_OFERECE` ou célula ausente, §5) | ~~*"não faz para esse perfil"*~~ *"Esse lugar não faz para o perfil {do/da/de} {pet}"* *(22/11/2026)* |
 
 **"Nem aparece" vale só para o que o fornecedor não oferece em nenhum perfil** (§5).
 

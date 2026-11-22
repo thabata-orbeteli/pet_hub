@@ -31,6 +31,11 @@ essa é a razão de o recorte ser limpo em vez de negociado.
 > do dia, com o botão *"Ligar"*. Sem chat in-app (8.3) e com motorista e banhista entrando como
 > `OPERADOR`, é por ele que o balcão fala com o tutor (`notificacoes.md` §9.1). **O resto do
 > recorte não muda:** o `OPERADOR` segue sem ver extrato, comissão, custos e valor. T-017.
+
+> ✅ ***22/11/2026 — o `OPERADOR` vê só agenda, fila e taxi dog*** (`docs/arch/telas.md`
+> §17.11.19 G; **T-075**). O resto do painel é só do dono — inclusive *"Fechar o dia"*, cujo
+> atalho na agenda **não existe** para o operador. Na equipe da plataforma, **"ver custos da
+> plataforma" é permissão própria, só da dona** (`docs/arch/modelagem-dados.md` §3.9.7).
  
 ### 16.3 O que nunca se guarda
  
@@ -59,12 +64,36 @@ dois se resolvem assim:
   não aceita meio endereço. A cidade do atendimento continua em
   `Agendamento.parada_movel.regiao` (3.6.2, E3.x3);
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
+
+#### 16.4.1 O fluxo da exclusão — *22/11/2026* (pendência 17) → **T-042**
+
+1. **Botão no fim de Minha conta.** A confirmação diz:
+   - os dados pessoais serão apagados (nome, celular, e-mail, endereços, pets, observações);
+   - o histórico dos atendimentos fica com os pet shops, sem o nome;
+   - não dá para desfazer.
+
+   **Pede a senha para confirmar.** Depois, **a pessoa sai da conta na hora**.
+2. **E-mail "Sua conta foi excluída", enviado antes de apagar o e-mail** (se a conta tiver um),
+   com a linha *"Se não foi você que pediu, fale com a equipe: {contato}"* (`docs/arch/telas.md`
+   §17.11.19 H). **Sem prometer recuperação.** Texto em `notificacoes.md` §10.1.
+3. **Reserva aguardando Pix conta como reserva futura ativa e impede a exclusão.** A recusa
+   lista: confirmada → *"Cancelar ou remarcar"*; aguardando Pix → *"Cancelar (sem custo)"*.
+4. **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
+   item 19).
+5. **Retenção:** guarda o histórico anonimizado (permitido, LGPD art. 16, IV). **O que precisa
+   continuar identificável, e por quanto tempo, depende do advogado (G60).** Exemplos a validar:
+   os registros de acesso exigidos pelo Marco Civil, e o registro de um bloqueio por fraude.
+   **Backups:** os dados apagados permanecem até o backup expirar, ninguém consulta o backup, e
+   uma restauração reaplica as exclusões. **Isso vai para a política** (§16.5).
+
 ### 16.5 O trio obrigatório — e ele é da E7
  
 Mesmo dispensada de DPO por porte (Res. CD/ANPD 2/2022, art. 11 — `custos.md` §5.5), a
 plataforma **precisa** de:
  
-1. **Política de privacidade**
+1. **Política de privacidade** — *22/11/2026:* **provisória antes do piloto, gerada do inventário
+   deste §16; validada pelo advogado antes do oficial** (G60, `docs/arch/telas.md` §17.11.21,
+   T-078, T-079)
 2. **Canal do titular** — `privacidade@`
 3. **Registro de operações** em formato simplificado
 **Base legal:** execução de contrato (art. 7º, V) para tudo que é operação. **Consentimento
@@ -91,6 +120,11 @@ só para marketing** — e marketing não existe no MVP.
   em `docs/arch/telas.md` §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
   (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/mocks/telas.md`,
   pendência 8).
+- **Login da equipe do pet shop** *(22/11/2026, `docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
+  aceita **e-mail, celular ou usuário da equipe** (`{empresa}.{posto}`). O operador não recupera a
+  senha sozinho (*"Peça ao responsável pelo pet shop"*), e **a recuperação responde só pelo
+  formato do que foi digitado — nunca revela se o usuário existe**. Desativar ou trocar a senha
+  encerra as sessões abertas daquele login. → **T-076**.
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em `docs/arch/hospedagem.md` §13.10.
 - **Segredo só em variável de ambiente** (`docs/arch/hospedagem.md` §13.7).
 
