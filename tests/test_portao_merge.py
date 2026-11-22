@@ -57,13 +57,21 @@ def estado(branch="tarefa/T-002-auto", checks=CHECK_VERDE, arquivos=("app/x.py",
             "issues": [], "prs": []}
 
 
-def chamar(clone, env, **entrada):
-    """Roda o comando EXATO registrado no settings.json (`python3 -I … || exit 2`), via
-    `sh -c`, como o Claude Code roda — com o hook copiado para o clone."""
+URL_MAIN = "https://github.com/thabata-orbeteli/pet_hub.git"
+
+
+def chamar(clone, env, url_main=None, **entrada):
+    """Roda o comando registrado no settings.json, via `sh -c`, como o Claude Code roda.
+    Só a URL fixa da main troca: pelo origin bare local dos testes (`url_main`, se dada) —
+    nunca o GitHub."""
     tool_input = {"owner": "dono", "repo": "pet_hub", "pullNumber": 7,
                   "merge_method": "merge", "expectedHeadSha": SHA} | entrada
+    comando = comando_registrado()
+    assert URL_MAIN in comando  # a troca abaixo não pode ser silenciosa
+    local = url_main or str(clone.parent / "github.com" / "dono" / "pet_hub.git")
     r = subprocess.run(
-        ["sh", "-c", comando_registrado()], cwd=clone, env=env, capture_output=True,
+        ["sh", "-c", comando.replace(URL_MAIN, local)], cwd=clone, env=env,
+        capture_output=True,
         text=True, input=json.dumps({"tool_name": TOOL, "tool_input": tool_input}),
     )
     r.env = env
@@ -163,10 +171,7 @@ def test_sob_o_rodar_fila_so_a_branch_da_tarefa_da_sessao(tmp_path):
 
 def test_origin_fora_do_github_pergunta(tmp_path):
     r, clone = portao(tmp_path, estado())
-    # um origin que existe (o fetch do invólucro passa), mas fora do GitHub
-    fora = tmp_path / "dono" / "pet_hub.git"
-    shutil.copytree(tmp_path / "github.com" / "dono" / "pet_hub.git", fora)
-    git(clone, "remote", "set-url", "origin", str(fora))
+    git(clone, "remote", "set-url", "origin", str(tmp_path / "dono" / "pet_hub.git"))
     d, motivo = decisao(chamar(clone, r.env))
     assert d == "ask"
     assert "origin" in motivo
@@ -311,16 +316,15 @@ def test_hook_registrado_para_a_tool_de_merge_e_falha_fechada():
     blocos = _settings()["hooks"]["PreToolUse"]
     bloco = next(b for b in blocos if b["matcher"] == TOOL)
     comando = bloco["hooks"][0]["command"]
-    # A versão da origin/main, nunca a da pasta (T-066 item 8), com prazo próprio.
-    assert "git -C \"$CLAUDE_PROJECT_DIR\" show origin/main:.claude/hooks/portao-merge.py" \
-        in comando
+    # A versão da main no GitHub, baixada por URL fixa num repositório descartável — nunca a
+    # da pasta (T-066 item 8), nem a ref ou o remote do clone (21/11/2026) —, com prazo.
+    assert f"fetch -q --depth=1 {URL_MAIN} main &&" in comando
+    assert "show FETCH_HEAD:.claude/hooks/portao-merge.py" in comando
+    assert "CLAUDE_PROJECT_DIR" not in comando and "origin" not in comando
+    assert comando.index(" fetch ") < comando.index(" show FETCH_HEAD:")
     assert "timeout 30 " in comando
     assert "python3 -I " in comando  # nada da pasta do repositório no sys.path
-    assert "$CLAUDE_PROJECT_DIR/.claude/hooks/portao-merge.py" not in comando
     assert "'{'*)" in comando  # exit 0 sem a decisão em JSON também bloqueia
-    # antes de ler, traz a main do GitHub para a ref — forçado, para desfazer ref mexida
-    assert "fetch -q origin +refs/heads/main:refs/remotes/origin/main &&" in comando
-    assert comando.index(" fetch ") < comando.index(" show origin/main:")
     assert comando.rstrip().endswith("|| exit 2")
 
 
@@ -369,14 +373,13 @@ def test_branch_que_afrouxa_o_portao_continua_barrada_pelo_da_main(tmp_path):
     assert ".claude/hooks/portao-merge.py" in motivo
 
 
-def test_ref_da_origin_main_mexida_volta_a_main_real_antes_de_ler(tmp_path):
+def test_ref_da_origin_main_mexida_nao_muda_o_portao_que_roda(tmp_path):
     """A `origin/main` é ref local: `git update-ref` a apontaria para um commit com o portão
-    afrouxado. O `fetch` antes do `git show` a traz de volta à main do origin (o bare local
-    dos testes, nunca o GitHub)."""
+    afrouxado. O invólucro não a lê — baixa a main pela URL fixa (nos testes, o origin bare
+    local, nunca o GitHub)."""
     gh = estado(arquivos=(".claude/hooks/portao-merge.py",))
     r, clone = portao(tmp_path, gh)
     assert decisao(r)[0] == "ask"
-    real = git(clone, "rev-parse", "origin/main").strip()
     git(clone, "switch", "-q", "-c", "tarefa/T-002-frouxo")
     (clone / ".claude" / "hooks" / HOOK.name).write_text(PORTAO_FROUXO, encoding="utf-8")
     git(clone, "commit", "-q", "-am", "afrouxa")
@@ -388,14 +391,33 @@ def test_ref_da_origin_main_mexida_volta_a_main_real_antes_de_ler(tmp_path):
 
     assert d == "ask"
     assert ".claude/hooks/portao-merge.py" in motivo
-    assert git(clone, "rev-parse", "origin/main").strip() == real
+
+
+def test_remote_trocado_nao_muda_o_portao_que_roda(tmp_path):
+    """`git remote set-url origin <outro>`, com um portão afrouxado na main do outro, não
+    muda o que roda: o invólucro baixa a main pela URL fixa, sem olhar o remote."""
+    gh = estado(arquivos=(".claude/hooks/portao-merge.py",))
+    r, clone = portao(tmp_path, gh)
+    assert decisao(r)[0] == "ask"
+    # outro origin, com a mesma cara de GitHub (o portão confere a URL), e o portão frouxo
+    outro = tmp_path / "outro" / "github.com" / "dono" / "pet_hub.git"
+    shutil.copytree(tmp_path / "github.com" / "dono" / "pet_hub.git", outro)
+    git(clone, "remote", "set-url", "origin", str(outro))
+    publicar_portao(clone, PORTAO_FROUXO)
+    # controle: pelo remote configurado, a main agora tem o portão frouxo
+    git(clone, "fetch", "-q", "origin")
+    assert "frouxo" in git(clone, "show", "origin/main:.claude/hooks/portao-merge.py")
+
+    d, motivo = decisao(chamar(clone, r.env))
+
+    assert d == "ask"
+    assert ".claude/hooks/portao-merge.py" in motivo
 
 
 def test_fetch_que_falha_bloqueia(tmp_path):
     r, clone = portao(tmp_path, estado())
     assert decisao(r)[0] == "allow"  # controle
-    git(clone, "remote", "set-url", "origin", str(tmp_path / "nao-existe.git"))
-    r2 = chamar(clone, r.env)
+    r2 = chamar(clone, r.env, url_main=str(tmp_path / "nao-existe.git"))
     assert r2.returncode == 2
     assert r2.stdout == ""
 
