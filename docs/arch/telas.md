@@ -821,6 +821,13 @@ pessoa da plataforma com acesso ao back-office.
    - `RECUSADO` corrige e volta a `EM_ANALISE`.
    - `APROVADO ↔ PAUSADO`.
    - Em análise, o cadastro é **só leitura**. *"Cancelar envio e editar"* volta a `RASCUNHO`.
+
+   5a. *(22/11/2026, ajustes do arquiteto a partir das respostas do item 0 do PR #50)* **O status
+   mora no `Fornecedor` e substitui `Fornecedor.ativo`** — os dois não convivem. Migration:
+   `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`; todo código que lê `ativo` passa a ler o
+   status. **CNPJ, razão social e chave Pix moram na `Empresa`** (o titular da chave é o CNPJ);
+   **endereço e coordenada, no `Fornecedor`**. **Cada mudança pendente fica junto do campo que ela
+   muda** (item 16). Tabela em `docs/arch/modelagem-dados.md` §3.9.1. → **T-069**.
 6. **Aparece na busca só quem está `APROVADO`, tem catálogo e tem vaga aberta.** Enquanto faltar
    algo, o painel do dono mostra *"Para aparecer na busca falta: catálogo, vagas"*.
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**

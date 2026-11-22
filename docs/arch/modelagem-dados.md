@@ -1492,6 +1492,23 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > aprovar, vale o aprovado; e um **histórico de ações administrativas só de inserção**. A regra
 > vive no §17.11.19; o desenho das tabelas é do plan mode da T-069.
 
+> ✅ ***22/11/2026 — onde mora cada coisa, e o fim do `Fornecedor.ativo`*** (ajustes do arquiteto
+> a partir das respostas do item 0 do PR #50; `docs/arch/telas.md` §17.11.19 item 5a; **T-069**).
+>
+> | Campo | Mora em |
+> |---|---|
+> | **Status de aprovação** (`RASCUNHO`, `EM_ANALISE`, `APROVADO`, `RECUSADO`, `PAUSADO`) | **`Fornecedor`** |
+> | **CNPJ** e **razão social** | **`Empresa`** |
+> | **Chave Pix** | **`Empresa`** — o titular da chave é o CNPJ |
+> | **Endereço da loja** e **coordenada** | **`Fornecedor`** |
+> | **Mudança pendente** | **junto do campo que ela muda**: CNPJ novo e chave nova na `Empresa`; endereço novo no `Fornecedor` |
+>
+> **O status substitui `Fornecedor.ativo`; os dois não convivem.** Migration de dados:
+> `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`, e a coluna `ativo` sai. **Todo código que
+> lê `ativo` passa a ler o status** — busca, horários, reserva, views do carrinho, Admin e seed.
+> Dois campos para o mesmo fato divergiriam: um fornecedor `PAUSADO` com `ativo=True` apareceria
+> numa consulta e sumiria na outra. *(`Profissional.ativo` é outro campo e não muda.)*
+
 **O consolidado é por empresa, não por pessoa.** **Recorte:** o modelo aceita N unidades; a
 tela é step 2.
  

@@ -271,6 +271,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 |---|---|---|
 | 1 | **Validar as categorias de custo com o Studio Pet Móvel** — semente: Pessoal · Combustível · Veículo · Aluguel · Produtos · Taxas e impostos · Outro | G25 · `docs/arch/modelagem-dados.md` §3.9.4 |
 | 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão | `docs/arch/telas.md` §17.11.19 H |
+| 3 | **Domínio da marca com acesso ao DNS, verificado no Resend** *(22/11)* — pré-requisito da T-080 (e-mail em produção), que vem antes da T-014 | `docs/fila.md` T-080 · `docs/arch/hospedagem.md` §13.1 |
 
 ## 12. Achados da revisão da e3.5 (16/11)
 
