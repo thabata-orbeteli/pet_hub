@@ -309,6 +309,12 @@ collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · 
 | **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
 | **Edit e Write em `.claude/**`** *(19/11/2026, T-061)* | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
 
+> ⚠️ **Achado de 22/11/2026: o `ask` de `Edit(./.claude/**)` não protege contra script.** No
+> PR #47, as edições em `.claude/agents/`, `.claude/skills/` e no hook foram feitas por um
+> script Python rodado pelo Bash, e o `ask` **não disparou**. **A permissão é por ferramenta,
+> não por caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**.
+> `ambiente-desenvolvimento.md`, *"Regra de segurança do projeto"*.
+
 **Troca de branch é sempre com `git switch`** — `git switch main`, `git switch -c
 tarefa/T-0xx-…`. O `switch` não aceita caminho, e as formas que descartam trabalho (`-f`,
 `--force`, `-C`, `--discard-changes`) estão em `deny` **nas duas posições** — o git aceita a
