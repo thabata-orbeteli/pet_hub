@@ -850,12 +850,13 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 >
 > O portão é **autocontido** (não importa nada do repositório) e o `.claude/` inteiro está
 > sob `ask` de Edit e Write — a sessão que ele vigia não o edita sem toque (testado em
-> `claude -p`: recusa). **E roda a versão da `origin/main`, nunca a da pasta** (21/11/2026,
-> T-066 item 8): o comando do `settings.json` faz `git fetch origin
-> +refs/heads/main:refs/remotes/origin/main` (forçado: desfaz uma ref mexida, e traz o portão
-> recém-mergeado), depois `git show origin/main:.claude/hooks/portao-merge.py`, executa com
-> `python3 -I` sob `timeout 30`, e `fetch` ou `git show` que falha bloqueia — uma branch que
-> afrouxe o portão não muda o que roda, e `git update-ref` está no `deny`. E
+> `claude -p`: recusa). **E roda a versão da `main` no GitHub, nunca a da pasta** (21/11/2026,
+> T-066 item 8): o comando do `settings.json` cria um repositório descartável, faz `git fetch
+> --depth=1 https://github.com/thabata-orbeteli/pet_hub.git main` — **URL fixa**, sem ler o
+> remote, a `origin/main` nem a configuração do clone (21/11/2026) —, depois `git show
+> FETCH_HEAD:.claude/hooks/portao-merge.py`, executa com `python3 -I` sob `timeout 30`, e
+> `fetch` ou `git show` que falha bloqueia — uma branch que afrouxe o portão, um `git
+> update-ref` (que também está no `deny`) ou um `git remote set-url` não mudam o que roda. E
 > saída `0` **sem a decisão em JSON** também bloqueia: o merge está fora do `ask`, e um portão
 > mudo deixaria passar.
 >

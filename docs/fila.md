@@ -2084,8 +2084,12 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 > (forçado: desfaz uma ref apontada para um portão afrouxado, e traz o portão recém-mergeado
 > sem esperar o próximo `fetch`); `fetch` que falha bloqueia; e `git update-ref` entrou no
 > `deny`. Resta, registrado: o próprio comando mora no `.claude/settings.json` da árvore de
-> trabalho, e o `fetch` confia na URL do `origin` (o portão confere que ela é do GitHub e do
-> repositório certo, mas lê a versão de si mesmo antes dessa conferência).
+> trabalho. *(O `fetch origin` foi trocado pela URL fixa — nota abaixo.)*
+>
+> *21/11/2026:* URL do origin — o hook baixa a main por URL fixa (`git fetch
+> https://github.com/thabata-orbeteli/pet_hub.git main`; `git show FETCH_HEAD:…`), sem confiar
+> no remote configurado. Fecha o risco de `git remote set-url`. *(O `fetch` vai para um
+> repositório descartável, então também não lê a `origin/main` nem a configuração do clone.)*
 
 **Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
 §10.5 · G50 · T-061.
