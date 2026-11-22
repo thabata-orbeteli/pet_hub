@@ -6,7 +6,7 @@
 > **O desenho do motor** (varredura, idempotência, status de entrega) está em
 > `docs/arch/motor-notificacoes.md` **§15**. Aqui ficam as regras e os textos.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço · **14/11/2026** — N9, o motivo do atraso (§6.4) · **18/11/2026** — pagamento no MVP: quem devolve, "Pix confirmado" e "Reserva cancelada por falta de pagamento" (§10)
+> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço · **14/11/2026** — N9, o motivo do atraso (§6.4) · **18/11/2026** — pagamento no MVP: quem devolve, "Pix confirmado" e "Reserva cancelada por falta de pagamento" (§10) · **22/11/2026** — endereço novo da loja, fechar o dia sem e com Pix, e os e-mails (§10, §10.1)
 > **Origem:** conhecimento de campo (Thábata) + desenho de régua
  
 > ⚠️ **Todos os parâmetros deste documento são configuráveis.**
@@ -499,6 +499,8 @@ cedo é também a mais barata.**
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
 > | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
 > | Não comparecimento declarado | *"Os outros R$ 145,00 voltam para você"* |
+> | 🆕 Endereço novo da loja *(22/11)* | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
+> | 🆕 Fechar o dia, reserva que ainda não foi paga *(22/11)* | texto novo, abaixo — *"não há nada a pagar"* |
 >
 > O modelo é o da tela: *"O {pet shop} devolve R$ X pelo Pix"*. No step 2, com o gateway, a
 > devolução volta a ser automática e o texto volta a ser o de hoje.
@@ -605,6 +607,33 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > Escolha outro horário ou receba o estorno integral.
 > `[ Ver horários ]` `[ Quero o estorno ]`
 
+> ✅ ***22/11/2026 — fechar o dia, reserva paga, no MVP*** (`cancelamentos.md` §5.3,
+> `docs/arch/telas.md` §17.11.17). **A devolução é pelo pet shop, pelo Pix, em até 24 horas.** O
+> texto acima é o do step 2 (estorno automático); no MVP, *"receba o estorno integral"* e
+> *"Quero o estorno"* não valem sem dizer quem devolve — a linha passa a seguir o modelo do topo
+> do §10: *"O {pet shop} devolve o valor inteiro pelo Pix · R$ X"* + *"Em até 24 horas, fora da
+> {BRAND.name}. Se não chegar, fale com o pet shop."* O texto final fica para a submissão (**G2**).
+
+### 🆕 Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela — *22/11/2026*
+
+Sai quando o dono fecha o dia e a reserva ainda está `AGUARDANDO_PAGAMENTO`: ela é cancelada **sem
+nada a devolver** (`cancelamentos.md` §5.3). Fura a janela pelo mesmo motivo do *"Fornecedor
+cancelou"*. Simulada no MVP, aparece em *"Mensagens simuladas"* (`docs/arch/telas.md` §17.11.18).
+
+> O {pet shop} precisou cancelar o atendimento {do/da/de} {pet} em {dia}, {data}. Pedimos
+> desculpas. Como o Pix ainda não tinha sido feito, não há nada a pagar. Escolha outro
+> horário: {link}.
+
+### 🆕 Endereço novo da loja · `utility` · respeita janela — *22/11/2026*
+
+Sai quando a dona **aprova** a mudança de endereço da loja (`docs/arch/telas.md` §17.11.19 itens 16
+e 17), **uma por reserva futura** do pet shop. **Com vários pets, os nomes vão juntos, cada um com o
+seu artigo.** Simulada no MVP, aparece em *"Mensagens simuladas"*.
+
+> O {pet shop} mudou de endereço. O atendimento {do/da/de} {pet} em {dia}, {data}, entre
+> {hora} e {hora + 10 min}, será em {endereço novo}.
+> Qualquer dúvida, fale com o pet shop: {telefone}.
+
 ### 🆕 Busca não realizada — o tutor não desceu · `utility` · **não** respeita janela — *G63, 14/11/2026*
 
 Operacional de atendimento em curso — por isso fura a janela de silêncio (§3). Sai **quando o pet
@@ -694,6 +723,21 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 
 > **As duas saem pelo motor de notificações (T-022)**, só em log no MVP, como as outras; os
 > templates entram na fila da Meta junto com os demais (**G2**).
+
+### 10.1 E-mails — não são WhatsApp · *22/11/2026*
+
+Saem **por e-mail de verdade** no MVP (o WhatsApp real é step 2), pelo provedor de e-mail do
+`docs/arch/hospedagem.md` §13.1 (**T-080**). Não passam pela Meta nem pela janela de silêncio.
+O contato da equipe vem da configuração (`docs/arch/telas.md` §17.11.19 H).
+
+| E-mail | Quando sai | O que diz |
+|---|---|---|
+| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) | que o cadastro foi aprovado, e o que ainda falta para aparecer na busca (catálogo, vagas) |
+| **Cadastro recusado** | a dona recusa, **com o motivo** | o motivo e o caminho para corrigir e reenviar |
+| **Conta excluída** | **antes** de apagar o e-mail da conta (`docs/arch/seguranca-lgpd.md` §16.4.1) | *"Sua conta foi excluída"* + *"Se não foi você que pediu, fale com a equipe: {contato}"*; **sem prometer recuperação** |
+
+*O e-mail de recuperação de senha já está no `docs/arch/telas.md` §17.11.8 (T-014). Os textos
+finais dos três entram com as tarefas (T-070, T-042) e vão ao advogado junto com o G60 (item 3).*
  
 ---
  

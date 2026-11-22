@@ -226,7 +226,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | ~~L15~~ | ~~**Plugin `design`**: religar ou tirar de `orquestracao:117,452`~~ ✅ **resolvido em 15/11/2026** — tirado da orquestração; a UX vem dos mocks validados (`docs/mocks/`) + `marca-identidade.md` | orquestração §9 | — |
 | L16 → **T-026** | **N9 / E4 (motivo do atraso)**: `ATRASO_INFORMADO`, declaração "trânsito pesado" por van e data, produtor de `inicio_previsto`, `MensagemEnviada.template` | `notificacoes.md` §6.4 · `docs/arch/modelagem-dados.md` §3.7.5, `docs/arch/motor-notificacoes.md` §15.2 | migration de tabela nova passa; **depende da E4** |
 | L17 · *gatilho, sem tarefa* | **G50**: rever o merge automático ~~antes do piloto com tutor real~~ **antes do oficial** *(gatilho do G50 desde 15/11; aqui corrigido em 19/11, T-061 — até lá, merge sem toque nas tarefas `auto`)* | `architecture.md` §7, G50 | — |
-| L18 → **T-037** | **G53 — carrinho com bloqueado/indisponível em cinza, com o motivo** *(14/11, telas)*: leitura nova ao lado de `servicos_oferecidos`, sem mexer nela (a busca e a composição dependem de ela trazer só o oferecido) | G53 · `catalogo-servicos.md` §6.2 | **função nova na camada de serviço** (`docs/arch/telas.md` §17.3) |
+| L18 → **T-037** | **G53 — carrinho com bloqueado/indisponível ~~em cinza~~ com o motivo, sem esmaecer** *(14/11, telas · "sem esmaecer" em 22/11)*: leitura nova ao lado de `servicos_oferecidos`, sem mexer nela (a busca e a composição dependem de ela trazer só o oferecido) | G53 · `catalogo-servicos.md` §6.2 | **função nova na camada de serviço** (`docs/arch/telas.md` §17.3) |
 | L19 → **T-037** | **G54 — `Pet.sexo` no texto** *(14/11, telas)*: filtro do/da/de ao lado de `artigo`, trocar os *"o {{ pet.nome }}"* fixos, "Subtotal · Mel"; a tela de cadastro do pet vem depois | G54 · `marca-identidade.md` §5.2.1 | — |
 | L20 → **T-009** | **G55 — curar `Regiao` tipo `BAIRRO`** *(14/11, telas)*: faixas de CEP por bairro das três cidades, antes do piloto | G55 · `docs/arch/modelagem-dados.md` §3.8.2 | migration de dados |
 | L21 → **T-011** | **Taxi dog na onda 1** *(14/11, telas)*: campo `taxi_dog` + valor na `Reserva` (0 = incluso), declaração de três estados no `Fornecedor`, linha própria no carrinho e o estado "fora do seu bairro" | `docs/arch/modelagem-dados.md` §3.5.4, §3.6.2 | **migration de coluna** · dinheiro → `revisor-financeiro` |
@@ -245,7 +245,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 
 | # | Item | G | Onde |
 |---|---|---|---|
-| 1 | **Política de privacidade e termos de uso** — até lá, os links ficam fora da tela | G60 | `architecture.md` §7, `docs/arch/telas.md` §17.11.8 |
+| 1 | **Validar com advogado** *(nova redação do G60, 22/11/2026)*: os três documentos (Termos de uso, Termos para pet shops, Política de privacidade); a tabela de retenção (inclusive registros de acesso e bloqueio por fraude); os textos e o e-mail da exclusão; a forma do aceite (linha sem caixa); o dono aceitando pela empresa; a regra do novo aceite e o que ela bloqueia; *"Sem custo por enquanto"* (não pode gerar obrigação de gratuidade); os textos da pausa e do bloqueio. **As páginas provisórias entram antes do piloto** (T-078, T-079) | G60 | `architecture.md` §7, `docs/arch/telas.md` §17.11.21 |
 | 2 | **Termo de adesão do fornecedor** | G65 | `architecture.md` §7 |
 | 3 | **CNPJ próprio** | G22 | `custos.md` §5.2.1 |
 | 4 | **Contador** — base do Simples: comissão ou total | G13 | `custos.md` §5.1 |
@@ -261,6 +261,16 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 > Os G com código (G36, G52) estão na fila: **T-040** e **T-041**. O G51 (Sentry sem CEP) foi
 > feito na e3.5 em 16/11 (§12). A **exclusão de conta** também é antes do oficial *(19/11/2026,
 > `architecture.md` §6)* e tem código: **T-042**, na seção *"— Antes do oficial —"* da fila.
+
+### 11.1 Pendências da Thábata — antes do piloto *(22/11/2026)*
+
+> Como o §11, **não são tarefas da fila**: são decisão ou dado fora do repositório. Mas o gatilho é
+> **antes do piloto** (o teste com o Studio, T-043), não antes do oficial.
+
+| # | Item | Onde |
+|---|---|---|
+| 1 | **Validar as categorias de custo com o Studio Pet Móvel** — semente: Pessoal · Combustível · Veículo · Aluguel · Produtos · Taxas e impostos · Outro | G25 · `docs/arch/modelagem-dados.md` §3.9.4 |
+| 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão | `docs/arch/telas.md` §17.11.19 H |
 
 ## 12. Achados da revisão da e3.5 (16/11)
 

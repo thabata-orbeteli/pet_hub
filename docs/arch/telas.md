@@ -387,10 +387,15 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   (capacidade física não é modelada, `docs/arch/modelagem-dados.md` §3.5.2). No **Pet Móvel**, só com **duas vans do mesmo
   fornecedor** livres no horário (duas vagas, `docs/arch/concorrencia-agenda.md` §10.5) — a reserva é de um fornecedor só, então
   nunca mistura vans de duas unidades da mesma empresa.
-- **Serviço bloqueado aparece em cinza, com o `motivo`** *(decisão de 27/10/2026)*. Motivo da
-  plataforma: `AplicabilidadeServico.motivo`; do fornecedor: *"não faz para esse perfil"*. **"Nem
-  aparece" vale só para o que não é oferecido em nenhum perfil** (`catalogo-servicos.md` §5,
-  §5.7, §6.2). Não há leitura que devolva isso — **G53**.
+- **Serviço bloqueado ou indisponível aparece com o `motivo`, sem esmaecer** *(decisão de
+  27/10/2026; ~~"em cinza"~~ revisto em 22/11/2026 — pendências 13 e 20)*: ícone e texto, sem
+  opacidade. Motivo da plataforma: `AplicabilidadeServico.motivo`; do fornecedor: *"Esse lugar não
+  faz para o perfil {do/da/de} {pet}"*. **"Nem aparece" vale só para o que não é oferecido em
+  nenhum perfil** (`catalogo-servicos.md` §5, §5.7, §6.2). Não há leitura que devolva isso —
+  **G53**, **T-037**.
+- **O que não se pode colocar na reserva é texto, não controle desabilitado** *(22/11/2026)*. A
+  navegação continua tocável mesmo sem conteúdo (ex.: dia sem vaga abre o dia e oferece o próximo
+  com vaga). **O controle desativado fica só para ação que existe mas ainda não está liberada.**
 - **"Repetir o último atendimento" sempre mostra o texto da última observação** para o tutor
   conferir, com a linha *"↩ Repetido do último atendimento. Confira antes de seguir."* —
   `ultima_observacao(pet)` devolve só o texto, sem data. Fecha o adiado do §17.9.
@@ -411,8 +416,10 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
     12–17, `carrinho-tablet-desktop.html` C5–C8): o bloco escolhe um endereço salvo ou faz um
     *"Novo endereço"* pelo CEP — número com *"Sem número? Use S/N."* (3.8.4), complemento
     opcional, *"Salvar como: Casa · Trabalho · Outro"*, e *"Outro"* pede *"Nome do endereço"*.
-  - **Endereço fora da cidade do Pet Móvel ou dos bairros do taxi dog aparece desativado, com o
-    motivo** — nunca some.
+  - **Endereço fora da cidade do Pet Móvel ou dos bairros do taxi dog aparece ~~desativado~~ como
+    linha de texto, com o motivo** — nunca some *(revisto em 22/11/2026, regra acima)*: *"Fora da
+    área. Esse lugar não atende {região}."* ({região} no nível declarado, §17.11.19 item 10). Com
+    taxi dog, o texto é o da L21 e *"Eu levo até a loja"* continua disponível (T-011, T-037).
   - **Primeira reserva sem endereço:** o botão fica desativado, com *"Falta o endereço do
     atendimento."*.
   - O carrinho **pré-seleciona o endereço padrão**; sem padrão (3.8.4), não pré-seleciona
@@ -550,8 +557,9 @@ Onde dizem "onda 2", hoje leia "MVP".
   `conta-tutor-tablet-desktop.html` K16–K19)*: a opção fica no **fim de "Editar pet"**
   (*"Informar que o {pet} faleceu"*); confirmado, o pet vai para **"Histórico"**, no fim de Minha
   conta, com **"Desfazer"**. Regra em `docs/arch/modelagem-dados.md` §3.3; textos em `marca-identidade.md` §6.9. → **T-063**.
-- **Política de privacidade e termos de uso: antes do piloto (G60)**; até lá, os links ficam
-  fora da tela.
+- **Política de privacidade e termos de uso:** ~~antes do piloto (G60); até lá, os links ficam
+  fora da tela~~ **páginas provisórias antes do piloto; validação jurídica antes do oficial (G60)**
+  *(revisto em 22/11/2026 — §17.11.21)*.
 - Textos em `marca-identidade.md` §6.9. **Impacto no código** — auth por celular ou e-mail,
   unicidade, rate limit, reset por e-mail, sessão que preserva busca e carrinho: **L24**
   (`docs/status.md` §10).
@@ -703,7 +711,9 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **"Resultado com rateio"** (só fecha o total), + lucro do mês (3.9.5, `architecture.md` §4.20).
 - **Pet Shop:** resultado da **loja inteira**; taxi dog em linha própria se houver custo lançado,
   sem corte próprio. **Corte por funcionário: step 2** (3.9.6).
-- **Só o dono vê** (`docs/arch/seguranca-lgpd.md` §16.2). Custos lançados **pelo Admin** no piloto (3.9.6).
+- **Só o dono vê** (`docs/arch/seguranca-lgpd.md` §16.2). Custos lançados ~~**pelo Admin** no
+  piloto~~ **pelo dono, numa tela própria, nos três tamanhos** *(revisto em 22/11/2026 — 3.9.4,
+  3.9.6; pendência 27)*; linha própria **"Custos sem divisão"** (3.9.5). → **T-036**.
 
 #### 17.11.16 Telas finais do tutor
 
@@ -745,6 +755,11 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   consome o limite do cliente**, estorno integral, feito pelo pet shop fora da plataforma no MVP
   *(15/11/2026; antes: "automático")*, sem multa. Entra pela **agenda do
   dia** e por **Próximas semanas**.
+  - ✅ *22/11/2026 (pendência 31):* no MVP, **quem já pagou recebe o valor inteiro de volta: o pet
+    shop devolve pelo Pix, em até 24 horas**. **Reservas aguardando Pix no dia fechado são
+    canceladas sem nada a devolver**, com mensagem própria (`notificacoes.md` §10). **"Fechar o
+    dia" é só do dono:** mora em Vagas/Horários, com o atalho *"Fechar este dia"* na agenda do
+    dia só para o dono (§17.11.19 item 31). → **T-035**.
 - **Relatório básico:** atendimentos concluídos, **vendas (no MVP não há comissão nem taxa)** *(15/11/2026)* e clientes
   novos; **por profissional** (Pet Shop) ou **por van** (Pet Móvel); mais vendidos.
 - **Minha confiabilidade** (estágio 1, `cancelamentos.md` §8): **só o dono vê**; cancelados por
@@ -752,6 +767,11 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   sempre com a quantidade** (C10).
 
 #### 17.11.18 Painel da equipe — interno · *19/11/2026*
+
+> ✅ ***Ampliado em 22/11/2026 — vira o back-office da dona, com ações*** (§17.11.19 E). O que
+> está abaixo continua valendo como o bloco **"Hoje"** do back-office; o *"somente leitura"* e o
+> *"leva ao Admin filtrado"* valem só para esse bloco, e o **Django Admin fica só para
+> emergência**. Aprovar, recusar, pausar e bloquear são do back-office (T-072, T-073).
 
 Tela da equipe da plataforma (superusuário), **somente leitura**: a equipe **só olha e liga** —
 quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é interna). Mock:
@@ -776,3 +796,190 @@ quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é 
 - **Saúde:** sinal de vida do worker e erros recentes (T-021).
 - **Bloco sem dado:** **"Ainda não disponível"**, dizendo o que falta — nunca zero, porque zero
   quer dizer *"não aconteceu"*. Cada bloco leva ao Admin filtrado (T-064).
+
+#### 17.11.19 Autocadastro do fornecedor e back-office da dona · *21 e 22/11/2026*
+
+Conversa de arquitetura de 21 e 22/11/2026 (`architecture.md` §6, linhas de 21–22/11). Tudo
+aqui **fica no MVP**, salvo o bloco I (step 2). As telas são as pendências de design **14, 15,
+24, 25, 29 e 30** (`docs/mocks/telas.md`). **A dona** é a dona da plataforma; **a equipe** é toda
+pessoa da plataforma com acesso ao back-office.
+
+**A. Cadastro do fornecedor** (pendência 14) → **T-070**
+
+1. **O fornecedor se cadastra sozinho no MVP.** **CNPJ obrigatório**: o sistema confere só os
+   dígitos verificadores, sem API. **Razão social obrigatória**, num campo separado do nome
+   exibido ao tutor.
+2. **Entrada:** o endereço próprio **`/para-pet-shops`**, enviado pela equipe, e o link *"Tenho um
+   pet shop"* no rodapé do tutor (§17.11.21). **A busca não tem o link.** Texto: *"Sem custo por
+   enquanto"* (G60, item 7).
+3. **Etapas:** conta → empresa (nome, razão social, CNPJ, telefone, tipo Pet Shop ou Pet Móvel)
+   → onde atende → equipe e vans → catálogo → vagas → chave Pix → *"Enviar para análise"*. **Dá
+   para salvar como rascunho e continuar depois.**
+4. **Obrigatórios para enviar:** empresa, onde atende, equipe e vans, chave Pix. **Catálogo e
+   vagas podem ficar para depois da aprovação.**
+5. **Status:** `RASCUNHO → EM_ANALISE → APROVADO | RECUSADO`.
+   - `RECUSADO` corrige e volta a `EM_ANALISE`.
+   - `APROVADO ↔ PAUSADO`.
+   - Em análise, o cadastro é **só leitura**. *"Cancelar envio e editar"* volta a `RASCUNHO`.
+6. **Aparece na busca só quem está `APROVADO`, tem catálogo e tem vaga aberta.** Enquanto faltar
+   algo, o painel do dono mostra *"Para aparecer na busca falta: catálogo, vagas"*.
+7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
+   Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
+   `notificacoes.md` §10.1), e o estado aparece no painel.
+8. ~~**CNPJ repetido não bloqueia**~~ **CNPJ já cadastrado é recusado** *(revisto pelo arquiteto
+   em 22/11/2026, no PR)* — **no cadastro e na troca de CNPJ**, com a mensagem *"Este CNPJ já está
+   cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (`{BRAND.name}` =
+   *Auzza* hoje). **`Empresa.cnpj` continua único.** Sai o aviso *"CNPJ já cadastrado em
+   {fornecedor}"* da aprovação. **Por quê:** na multi-unidade (`docs/arch/roadmap.md` §8.19) as
+   lojas são `Fornecedor` da **mesma** `Empresa`, com o mesmo CNPJ — o CNPJ nunca precisa
+   repetir entre empresas (`docs/arch/modelagem-dados.md` §3.9.1).
+9. **A coordenada é digitada pela dona na aprovação, só para Pet Shop** (endereço da loja). Pet
+   Móvel não tem coordenada. **Mantém a decisão de 19/11** (sem geocodificador, `architecture.md`
+   §6); a fonte **não pode ser o Google** (cláusula 6.3, `docs/arch/roadmap.md` §8.17).
+10. **Pet Móvel declara só cidades.** Bairro, só depois do teste. Nos textos, **`{região}` é o
+    nível que o fornecedor declarou** (cidade no Pet Móvel).
+11. **Uma conta por celular. A mesma conta pode ser tutor e dono**, com a troca *"Meus pets /
+    Meu pet shop"* (T-075). O modelo já permite: `PerfilCliente` e `Membro` são tabelas
+    independentes (`docs/arch/modelagem-dados.md` §3.1).
+
+**B. Chave Pix** → **T-071**
+
+12. **Tipos aceitos: CNPJ, e-mail, celular e aleatória. Chave no formato de CPF é recusada** pelo
+    sistema.
+13. **Na aprovação, a dona digita a chave no app do banco, sem pagar, e confere se o recebedor é a
+    razão social.** O back-office mostra a razão social ao lado da chave.
+14. **O checkout mostra *"Confira se o recebedor é {razão social}"*** (T-013).
+15. **Troca de chave depois de aprovado** segue a regra de mudança pendente (item 16). Recusar a
+    chave nova mostra o motivo ao dono; **a chave atual continua recebendo**.
+
+**C. Regra geral: mudança que exige análise** → **T-071**
+
+16. **Toda mudança que exige análise fica pendente. Até a dona aprovar, vale o que já estava
+    aprovado.** O pet shop continua na busca e recebendo reservas, e as reservas marcadas não
+    mudam. Se a mudança for recusada, o dono vê o motivo e os dados antigos continuam. Valem por
+    essa regra: **CNPJ novo, chave Pix nova e endereço da loja.** *Substitui a ideia de que mudar
+    o CNPJ volta o cadastro todo para análise.*
+17. **Endereço da loja aprovado** → as reservas futuras mostram o endereço novo, e cada tutor com
+    reserva recebe o aviso de endereço novo (`notificacoes.md` §10, *"Endereço novo da loja"*).
+
+**D. Pausa, bloqueio e histórico** → **T-069, T-072**
+
+18. **Pausar fornecedor só tira da busca e impede reservas novas. Não mexe nas reservas
+    existentes**: o dono pausado continua atendendo. A confirmação mostra o impacto (*"{N}
+    reservas futuras e {M} aguardando Pix continuam valendo"*). **Cancelamento pela plataforma
+    fica para o step 2** (`docs/arch/roadmap.md` §8.25).
+19. **Bloquear cliente impede reservas novas, com recusa no serviço, não só na tela.**
+    - Não mexe nas reservas existentes. Uma reserva já criada e aguardando Pix continua valendo e
+      pode ser paga.
+    - O tutor bloqueado entra, vê, cancela e paga o que já tem.
+    - O carrinho montado continua guardado; o aviso fica no lugar do botão de continuar.
+    - **O motivo é obrigatório e só a equipe vê.**
+    - O tutor bloqueado pode excluir a conta, pela mesma regra de qualquer tutor
+      (`docs/arch/seguranca-lgpd.md` §16.4).
+20. **Histórico único de ações administrativas:** ator, ação, alvo, motivo, data. **Só aceita
+    inserção, nunca edição nem exclusão.** Cobre aprovar, recusar, pausar, reativar, aprovar e
+    recusar mudança pendente, bloquear e desbloquear. A ficha mostra o histórico.
+
+**E. Back-office da dona** (amplia o §17.11.18; pendências 15 e 25) → **T-072, T-073, T-074**
+
+21. **Back-office próprio, com ações. O Django Admin fica só para emergência**, fora do dia a dia.
+    Toda pessoa da equipe usa o back-office.
+22. **Blocos:**
+    - fornecedores em análise;
+    - mudanças pendentes (chave, CNPJ, endereço), com **o antigo e o novo lado a lado**;
+    - ficha do fornecedor;
+    - clientes: lista com busca por nome ou telefone, e ficha;
+    - o painel de hoje (o que já existia no §17.11.18, T-065).
+23. **"Movimentado pelo app"** por fornecedor: **Pix confirmado menos devoluções**, com reservas,
+    pets atendidos e ticket médio, em 7 dias, 30 dias e no mês. **Nunca "ganhos".**
+24. **Toda ação tem confirmação. A página se atualiza sozinha a cada 1 minuto.**
+25. **Permissão nova "ver custos da plataforma", só da dona** (`docs/arch/modelagem-dados.md`
+    §3.9.7).
+
+**F. Dados do pet shop e equipe** (pendência 29) → **T-076**
+
+26. **"Dados do pet shop"** (só o dono) edita o cadastro depois de aprovado, **reaproveitando os
+    formulários do cadastro**. **Taxi dog e cidades se configuram só em "O que atendo"**
+    (catálogo, §17.11.14); "Dados do pet shop" mostra só um resumo, com link.
+27. **Logins da equipe (`OPERADOR`):**
+    - nome de usuário **`{empresa}.{posto}`**, com o prefixo preenchido pelo sistema; **sem e-mail
+      nem celular**;
+    - sem limite de quantidade;
+    - **o dono define e troca a senha**;
+    - o operador não recupera a senha sozinho; a tela diz *"Peça ao responsável pelo pet shop"*;
+    - **desativar ou trocar a senha encerra as sessões abertas** daquele login;
+    - reativar exige senha nova;
+    - a tela *"Entrar"* aceita **e-mail, celular ou usuário da equipe**;
+    - a recuperação de senha **responde só pelo formato do que foi digitado** e **nunca revela se
+      o usuário existe** (`docs/arch/seguranca-lgpd.md` §16.6).
+28. **Mudanças que atingem reservas marcadas. Regra: a mudança vale para as reservas novas, e o
+    que já foi vendido é cumprido.**
+    - **Tirar uma cidade / deixar de oferecer taxi dog:** só para reservas novas, com aviso de
+      quantas continuam.
+    - **Remover uma van ou um profissional:** **bloqueado enquanto houver reserva futura alocada
+      a ele.** A tela lista essas reservas com *"Remanejar"*.
+    - **Endereço da loja:** regra do item 16.
+    - **A mudança de cadastro nunca cancela nada sozinha.** Para desfazer o que já foi vendido, o
+      dono usa os fluxos existentes: pedido de remarcação (G61, §17.11.11) ou fechar o dia
+      (§17.11.17).
+
+**G. Navegação do painel** (pendência 30) → **T-075**
+
+29. **Menu:** Agenda do dia · Fila · Vagas/Horários · Catálogo · Taxi dog · Resultado (com a aba
+    Relatório) · Custos · Confiabilidade · Dados do pet shop. **No fim do menu:** Termos para pet
+    shops · Política de privacidade · Fale com a equipe.
+30. **O operador vê só agenda, fila e taxi dog.** O resto é só do dono.
+31. **"Fechar o dia" fica em Vagas/Horários**, com o atalho *"Fechar este dia"* na Agenda do dia
+    **só para o dono** — para o operador, o atalho **não existe, nem desativado**.
+32. **A regra "não personalizar pela pessoa logada"** (§17.11.12, §17.11.13) **vale para as telas
+    do login compartilhado.** Tela só do dono pode usar *"você"*.
+
+**H. Contato da equipe**
+
+33. **WhatsApp (link `wa.me`) e e-mail da equipe ficam em configuração, nunca fixos no código.**
+    Usados em: pausado, bloqueado, página 500 (§17.11.20), e-mail de exclusão
+    (`docs/arch/seguranca-lgpd.md` §16.4). Os valores são pendência da Thábata
+    (`docs/status.md` §11.1).
+
+**I. Step 2** (`docs/arch/roadmap.md` §8.23–8.25)
+
+34. **Verificação automática do CNPJ** — existe e está ativo na Receita; razão social preenchida
+    sozinha (§8.23, **G72**).
+35. **A chave Pix é substituída pela subconta do gateway**, cadastrada no fluxo do próprio
+    gateway — a plataforma não guarda conta bancária (§8.24, G6).
+36. **Pausa com cancelamento pela plataforma** (§8.25).
+
+#### 17.11.20 Páginas de erro · *22/11/2026* (pendência 26) → **T-077**
+
+1. **404, conforme quem está logado:** dono ou operador → *"Ir para a agenda do dia"*; tutor ou
+   visitante → *"Ir para a busca"*; equipe → *"Ir para o back-office"*.
+2. **500: estática, sem banco e sem dados do usuário.** *"Voltar ao início"* + contato da equipe
+   (§17.11.19 H). **Nenhum detalhe técnico na tela**; o erro vai para o Sentry
+   (`docs/arch/hospedagem.md` §13.5).
+
+#### 17.11.21 Política de privacidade, termos de uso e rodapé · *22/11/2026* (G60; pendência 32) → **T-078, T-079**
+
+1. **Páginas provisórias antes do piloto. Validação jurídica antes do oficial** (G60). *Corrige o
+   §17.11.8, que dizia "antes do piloto" para o texto final.*
+2. **Três documentos:** **Termos de uso** (tutor) · **Termos para pet shops** (no oficial, viram o
+   termo de adesão, G65) · **uma Política de privacidade**.
+3. **Texto provisório genérico, mas verdadeiro**, gerado a partir do inventário de dados do
+   `docs/arch/seguranca-lgpd.md` §16. **Não promete o que não sabemos cumprir** (prazos de
+   retenção: *"será detalhado na versão oficial"*). No topo: *"Versão provisória do período de
+   teste. A versão oficial será publicada antes do lançamento."* Embaixo do título: *"Versão de
+   {data}"*.
+4. **Aceite:** a linha *"Ao continuar, você aceita os {termos} e a {política}."* fica
+   **imediatamente acima do botão, sem caixa de marcar. O botão é o aceite.**
+5. **Versão por documento e aceite por documento.** Quando a versão muda, o novo aceite pede só o
+   documento que mudou.
+6. **Quem aceita:** o tutor aceita os termos de uso; **o dono aceita os termos para pet shops pela
+   empresa**; quem tem os dois papéis aceita os dois. **O operador nunca vê o aceite.**
+7. **Sem o novo aceite, a pessoa só cumpre o que já foi combinado.**
+   - **Tutor:** Meus agendamentos (ver, cancelar, pagar o Pix pendente), ler os documentos, sair,
+     excluir a conta. Reserva nova, não.
+   - **Dono:** agenda, fila, taxi dog, *"Recebi o Pix"*, fechar o dia. Catálogo, vagas, dados do
+     pet shop e custos, não.
+   - **O operador trabalha normalmente.**
+8. **Rodapé do tutor** na busca, na conta, nos agendamentos e nas páginas públicas: Termos de uso
+   · Política de privacidade · Tenho um pet shop · Fale com a equipe. **Fora do carrinho, do
+   horário e do checkout.**
