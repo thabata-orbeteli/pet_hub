@@ -43,7 +43,7 @@ class Porte(models.TextChoices):
 
 # Régua própria do gato (`catalogo-servicos.md` §2.2, §3.6) — fonte única para
 # a constraint C1/C2 de PrecoServico e para a validação na porta de
-# gerar_matriz (architecture.md §3.4). Cão usa a régua cheia dos dois enums.
+# gerar_matriz (docs/arch/modelagem-dados.md §3.4). Cão usa a régua cheia dos dois enums.
 PORTES_POR_ESPECIE = {
     Especie.CAO: [Porte.MINI, Porte.PEQUENO, Porte.MEDIO, Porte.GRANDE, Porte.GIGANTE],
     Especie.GATO: [Porte.PEQUENO, Porte.MEDIO, Porte.GRANDE],

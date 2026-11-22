@@ -23,10 +23,10 @@ class Parametro:
 
 REGISTRO = {
     "ANTECEDENCIA_MINIMA_MINUTOS": Parametro(
-        30, "architecture.md §3.5.7", "Antecedência mínima sem taxi dog, contra agora()"
+        30, "docs/arch/modelagem-dados.md §3.5.7", "Antecedência mínima sem taxi dog, contra agora()"
     ),
     "ANTECEDENCIA_MAXIMA_DIAS": Parametro(
-        30, "architecture.md §3.5.7 · §10.9 D", "'1 mês' à frente — o horizonte de agendamento"
+        30, "docs/arch/modelagem-dados.md §3.5.7 · docs/arch/concorrencia-agenda.md §10.9 D", "'1 mês' à frente — o horizonte de agendamento"
     ),
     "INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS": Parametro(
         0,
