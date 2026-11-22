@@ -1,5 +1,5 @@
 """T-006 · G45 (a)(b)(c) — `horarios_reservaveis_fixo`, o serviço único dos
-horários reserváveis do fornecedor FIXO (`architecture.md` §3.5.7, §10.8 D1;
+horários reserváveis do fornecedor FIXO (`docs/arch/modelagem-dados.md` §3.5.7, `docs/arch/concorrencia-agenda.md` §10.8 D1;
 `multiplos-pets.md` §3.1, §3.3).
 
 A pergunta de todo teste aqui é a do §4.18: o que o serviço oferece,

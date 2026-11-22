@@ -42,7 +42,7 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY precisa estar definida no .env")
 
-# T-005 — em que ambiente o processo roda (`architecture.md` §13.4). Falta no
+# T-005 — em que ambiente o processo roda (`docs/arch/hospedagem.md` §13.4). Falta no
 # ambiente = produção (fail-closed, o mesmo critério do DEBUG). Valor fora da
 # lista quebra o boot: erro de digitação em "demonstracao" não pode virar
 # produção silenciosa, nem o contrário.

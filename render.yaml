@@ -24,7 +24,7 @@ services:
       - key: SENTRY_DSN
         sync: false
 
-  # T-005 — ambiente de demonstração do teste do MVP (architecture.md §13.4).
+  # T-005 — ambiente de demonstração do teste do MVP (docs/arch/hospedagem.md §13.4).
   # Mesmo código da main, branch próprio do Neon, dados fictícios. Free hiberna:
   # sobe para Starter quando o teste começar (G30). Sem SEED_DEMO_BANCO aqui —
   # o seed roda da máquina local, apontado para o branch (claude/testar-telas.md).
