@@ -23,21 +23,22 @@ SHA = "a" * 40
 BASE = "repos/dono/pet_hub"
 
 FILA = fila(
-    tarefa("T-002", "tarefa automática", merge="`auto`"),
-    tarefa("T-003", "tarefa manual", merge="`manual`"),
+    tarefa("T-002", "tarefa automática", merge="`auto`", tipo="`código`"),
+    tarefa("T-003", "tarefa manual", merge="`manual`", tipo="`código`"),
 )
 
 CHECK_VERDE = {"check_runs": [{"name": "test", "status": "completed", "conclusion": "success"}]}
 
 
 ISSUE_APLICAR = {"state": "open", "labels": [{"name": "aplicar"}],
-                 "user": {"login": "thabata"}}
+                 "user": {"login": "thabata"}, "body": "Tipo: código\n\nAjuste o botão."}
 
 
 def estado(branch="tarefa/T-002-auto", checks=CHECK_VERDE, arquivos=("app/x.py",),
            base="main", status=None, extra=None, repo_head="dono/pet_hub",
-           autor="thabata", fila_main=FILA, fila_head=FILA):
-    """O que o GitHub (falso) responde. A fila da main vem do GitHub, não do clone."""
+           autor="thabata", fila_main=FILA, fila_head=FILA, comentarios=()):
+    """O que o GitHub (falso) responde. A fila da main vem do GitHub, não do clone.
+    `comentarios`: os corpos dos comentários da issue 12."""
     api = {
         f"{BASE}/contents/docs/fila.md?ref=main": fila_main,
         f"{BASE}/contents/docs/fila.md?ref={SHA}": fila_head,
@@ -52,6 +53,7 @@ def estado(branch="tarefa/T-002-auto", checks=CHECK_VERDE, arquivos=("app/x.py",
     api.update(extra or {})
     return {"login": "thabata", "api": api,
             "arquivos": {f"{BASE}/pulls/7/files": list(arquivos)},
+            "comentarios": {f"{BASE}/issues/12/comments": list(comentarios)},
             "issues": [], "prs": []}
 
 
@@ -73,10 +75,23 @@ def comando_registrado():
     return next(b for b in blocos if b["matcher"] == TOOL)["hooks"][0]["command"]
 
 
+def publicar_portao(clone, texto=None):
+    """Põe o portão (o deste repositório, ou `texto`) na `main` do origin: o comando
+    registrado roda a versão da `origin/main`, nunca a da pasta (T-066 item 8)."""
+    pasta = clone / ".claude" / "hooks"
+    pasta.mkdir(parents=True, exist_ok=True)
+    if texto is None:
+        shutil.copy2(HOOK, pasta / HOOK.name)
+    else:
+        (pasta / HOOK.name).write_text(texto, encoding="utf-8")
+    git(clone, "add", f".claude/hooks/{HOOK.name}")
+    git(clone, "commit", "-q", "-m", "portão")
+    git(clone, "push", "-q", "origin", "HEAD:main")
+
+
 def portao(tmp_path, gh_estado, texto_fila=FILA, **entrada):
     clone = repositorio(tmp_path, texto_fila)
-    (clone / ".claude" / "hooks").mkdir(parents=True)
-    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
+    publicar_portao(clone)
     env = instalar_falsos(tmp_path, gh_estado) | {"CLAUDE_PROJECT_DIR": str(clone)}
     return chamar(clone, env, **entrada), clone
 
@@ -148,7 +163,10 @@ def test_sob_o_rodar_fila_so_a_branch_da_tarefa_da_sessao(tmp_path):
 
 def test_origin_fora_do_github_pergunta(tmp_path):
     r, clone = portao(tmp_path, estado())
-    git(clone, "remote", "set-url", "origin", str(tmp_path / "dono" / "pet_hub.git"))
+    # um origin que existe (o fetch do invólucro passa), mas fora do GitHub
+    fora = tmp_path / "dono" / "pet_hub.git"
+    shutil.copytree(tmp_path / "github.com" / "dono" / "pet_hub.git", fora)
+    git(clone, "remote", "set-url", "origin", str(fora))
     d, motivo = decisao(chamar(clone, r.env))
     assert d == "ask"
     assert "origin" in motivo
@@ -293,25 +311,119 @@ def test_hook_registrado_para_a_tool_de_merge_e_falha_fechada():
     blocos = _settings()["hooks"]["PreToolUse"]
     bloco = next(b for b in blocos if b["matcher"] == TOOL)
     comando = bloco["hooks"][0]["command"]
-    assert "portao-merge.py" in comando
-    assert comando.startswith("python3 -I ")  # nada da pasta do repositório no sys.path
+    # A versão da origin/main, nunca a da pasta (T-066 item 8), com prazo próprio.
+    assert "git -C \"$CLAUDE_PROJECT_DIR\" show origin/main:.claude/hooks/portao-merge.py" \
+        in comando
+    assert "timeout 30 " in comando
+    assert "python3 -I " in comando  # nada da pasta do repositório no sys.path
+    assert "$CLAUDE_PROJECT_DIR/.claude/hooks/portao-merge.py" not in comando
+    assert "'{'*)" in comando  # exit 0 sem a decisão em JSON também bloqueia
+    # antes de ler, traz a main do GitHub para a ref — forçado, para desfazer ref mexida
+    assert "fetch -q origin +refs/heads/main:refs/remotes/origin/main &&" in comando
+    assert comando.index(" fetch ") < comando.index(" show origin/main:")
     assert comando.rstrip().endswith("|| exit 2")
 
 
-def test_hook_ausente_bloqueia(tmp_path):
-    """O `|| exit 2` do comando registrado: sem o arquivo do portão, bloqueia."""
+def test_portao_ausente_na_origin_main_bloqueia(tmp_path):
+    """Sem o portão na origin/main, bloqueia — mesmo com o arquivo na pasta."""
+    clone = repositorio(tmp_path, FILA)
+    (clone / ".claude" / "hooks").mkdir(parents=True)
+    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
+    env = instalar_falsos(tmp_path, estado()) | {"CLAUDE_PROJECT_DIR": str(clone)}
+    r = chamar(clone, env)
+    assert r.returncode == 2
+    assert r.stdout == ""
+
+
+def test_portao_apagado_da_pasta_continua_rodando_o_da_main(tmp_path):
     r, clone = portao(tmp_path, estado())
     (clone / ".claude" / "hooks" / HOOK.name).unlink()
-    assert chamar(clone, r.env).returncode == 2
+    assert decisao(chamar(clone, r.env))[0] == "allow"
+
+
+PORTAO_FROUXO = (
+    "import json\n"
+    "print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse',\n"
+    "    'permissionDecision': 'allow', 'permissionDecisionReason': 'frouxo'}}))\n"
+)
+
+
+def test_branch_que_afrouxa_o_portao_continua_barrada_pelo_da_main(tmp_path):
+    """T-066 item 8: uma branch que troca o portão por um que sempre libera não muda o que
+    roda — o portão é o da origin/main."""
+    gh = estado(arquivos=(".claude/hooks/portao-merge.py",))
+    r, clone = portao(tmp_path, gh)
+    assert decisao(r)[0] == "ask"
+    git(clone, "switch", "-q", "-c", "tarefa/T-002-frouxo")
+    frouxo = clone / ".claude" / "hooks" / HOOK.name
+    frouxo.write_text(PORTAO_FROUXO, encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "afrouxa")
+
+    # controle: o arquivo da branch, rodado direto, libera
+    direto = subprocess.run(["python3", "-I", str(frouxo)], capture_output=True, text=True,
+                            input="{}")
+    assert json.loads(direto.stdout)["hookSpecificOutput"]["permissionDecision"] == "allow"
+
+    d, motivo = decisao(chamar(clone, r.env))
+    assert d == "ask"
+    assert ".claude/hooks/portao-merge.py" in motivo
+
+
+def test_ref_da_origin_main_mexida_volta_a_main_real_antes_de_ler(tmp_path):
+    """A `origin/main` é ref local: `git update-ref` a apontaria para um commit com o portão
+    afrouxado. O `fetch` antes do `git show` a traz de volta à main do origin (o bare local
+    dos testes, nunca o GitHub)."""
+    gh = estado(arquivos=(".claude/hooks/portao-merge.py",))
+    r, clone = portao(tmp_path, gh)
+    assert decisao(r)[0] == "ask"
+    real = git(clone, "rev-parse", "origin/main").strip()
+    git(clone, "switch", "-q", "-c", "tarefa/T-002-frouxo")
+    (clone / ".claude" / "hooks" / HOOK.name).write_text(PORTAO_FROUXO, encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "afrouxa")
+    git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+    # controle: a ref agora mostra o portão frouxo
+    assert "frouxo" in git(clone, "show", "origin/main:.claude/hooks/portao-merge.py")
+
+    d, motivo = decisao(chamar(clone, r.env))
+
+    assert d == "ask"
+    assert ".claude/hooks/portao-merge.py" in motivo
+    assert git(clone, "rev-parse", "origin/main").strip() == real
+
+
+def test_fetch_que_falha_bloqueia(tmp_path):
+    r, clone = portao(tmp_path, estado())
+    assert decisao(r)[0] == "allow"  # controle
+    git(clone, "remote", "set-url", "origin", str(tmp_path / "nao-existe.git"))
+    r2 = chamar(clone, r.env)
+    assert r2.returncode == 2
+    assert r2.stdout == ""
+
+
+@pytest.mark.parametrize("texto", [
+    "",                                   # portão vazio na main
+    "import sys\nsys.exit(0)\n",          # sai 0 sem decidir
+    "print('   ')\n",                     # só espaço
+    "print('liberado')\n",                # texto que não é a decisão em JSON
+])
+def test_portao_da_main_que_sai_sem_decisao_bloqueia(tmp_path, texto):
+    """Exit 0 sem a decisão em stdout seguiria o fluxo normal do Claude Code — e a tool de
+    merge está fora do `ask`. O invólucro exige a decisão (§4.23: falha barulhenta)."""
+    clone = repositorio(tmp_path, FILA)
+    publicar_portao(clone, texto)
+    env = instalar_falsos(tmp_path, estado()) | {"CLAUDE_PROJECT_DIR": str(clone)}
+    r = chamar(clone, env)
+    assert r.returncode == 2, r.stdout
+    assert r.stdout == ""
 
 
 def test_isolado_nao_carrega_modulo_plantado_na_pasta_do_hook(tmp_path):
-    """Com `-I`, um `json.py` posto ao lado do portão não é importado no lugar do da
-    stdlib — o portão segue decidindo (controle: o caminho feliz libera)."""
+    """Com `-I`, um `json.py` posto ao lado do portão (ou na raiz do clone) não é
+    importado no lugar do da stdlib — o portão segue decidindo (controle: libera)."""
     r, clone = portao(tmp_path, estado())
     assert decisao(r)[0] == "allow"
-    (clone / ".claude" / "hooks" / "json.py").write_text(
-        "raise SystemExit('PLANTADO')\n", encoding="utf-8")
+    for pasta in (clone / ".claude" / "hooks", clone):
+        (pasta / "json.py").write_text("raise SystemExit('PLANTADO')\n", encoding="utf-8")
     d, _ = decisao(chamar(clone, r.env))
     assert d == "allow"
 
@@ -344,6 +456,8 @@ def _casa(regra, comando):
     "gh issue create --title x --label aplicar --body y", "gh issue comment 101 --body 2",
     "gh issue edit 120 --body z", "gh issue view 101", "gh issue list",
     "gh label create aplicar", "gh label list",
+    # a ref da origin/main é a versão do portão que roda (21/11/2026)
+    "git update-ref refs/remotes/origin/main HEAD", "git update-ref -d refs/remotes/origin/main",
 ])
 def test_atalhos_por_fora_do_portao_negados(comando):
     assert any(_casa(r, comando) for r in _settings()["permissions"]["deny"])
@@ -383,24 +497,39 @@ def test_editar_o_claude_pergunta():
     assert "Edit(./.claude/**)" in ask and "Write(./.claude/**)" in ask
 
 
-def test_leitura_do_merge_no_hook_bate_com_a_de_scripts_fila():
-    """O hook copia a leitura do campo Merge (não importa nada do repositório);
-    a cópia não pode divergir do `scripts/fila.py`."""
+def _hook():
     import importlib.util
+
+    spec = importlib.util.spec_from_file_location("portao_merge", HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    return hook
+
+
+def test_leitura_da_fila_no_hook_bate_com_a_de_scripts_fila():
+    """O hook copia a leitura dos campos da fila (não importa nada do repositório);
+    a cópia não pode divergir do `scripts/fila.py` — nem no Merge, nem no Tipo."""
     import sys
 
     sys.path.insert(0, str(RAIZ / "scripts"))
     import fila as modulo_fila
 
-    spec = importlib.util.spec_from_file_location("portao_merge", HOOK)
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)
+    hook = _hook()
     texto = FILA + "\n" + tarefa("T-010", "sem merge", merge="—") + "\n" + tarefa(
-        "T-011", "com texto", merge="`manual` — tem revisor de agenda")
+        "T-011", "com texto", merge="`manual` — tem revisor de agenda",
+        tipo="`documento` *(nota)*") + "\n" + tarefa("T-012", "tipo sem crase", tipo="código")
 
-    esperado = {t["id"]: modulo_fila.merge(t) for t in modulo_fila.ler_tarefas(texto)}
-    assert hook.merges(texto) == esperado
-    assert "T-000" not in esperado  # o modelo do bloco de código não é tarefa
+    texto += "\n" + tarefa("T-002", "repetida", merge="`manual`")  # vale o primeiro bloco
+    tarefas = modulo_fila.ler_tarefas(texto)
+    campos = hook.campos_da_fila(texto)
+    assert campos == {tid: modulo_fila.por_id(tarefas, tid)["campos"]
+                      for tid in {t["id"] for t in tarefas}}
+    tarefas = [modulo_fila.por_id(tarefas, tid) for tid in campos]
+    assert {tid: hook.primeira_crase(c.get("Merge")) for tid, c in campos.items()} == {
+        t["id"]: modulo_fila.merge(t) for t in tarefas}
+    assert {tid: hook.primeira_crase(c.get("Tipo")) for tid, c in campos.items()} == {
+        t["id"]: modulo_fila.tipo(t) for t in tarefas}
+    assert "T-000" not in campos  # o modelo do bloco de código não é tarefa
 
 
 # --- prazo total: hook que estoura o timeout do settings.json NÃO bloqueia ------------
@@ -415,8 +544,7 @@ def test_gh_que_trava_estoura_o_prazo_total_e_bloqueia(tmp_path):
 
     gh = estado() | {"dormir": {f"api {BASE}/pulls/7": 20}}
     clone = repositorio(tmp_path, FILA)
-    (clone / ".claude" / "hooks").mkdir(parents=True)
-    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
+    publicar_portao(clone)
     env = instalar_falsos(tmp_path, gh) | {"CLAUDE_PROJECT_DIR": str(clone),
                                            "PORTAO_PRAZO_TOTAL": "2"}
     inicio = time.monotonic()
@@ -455,8 +583,7 @@ def test_alarme_no_meio_de_qualquer_chamada_ao_gh_bloqueia(tmp_path, rota):
     em que ela dispare, o resultado é exit 2, sem decisão no stdout."""
     gh = estado() | {"dormir": {rota: 20}}
     clone = repositorio(tmp_path, FILA)
-    (clone / ".claude" / "hooks").mkdir(parents=True)
-    shutil.copy2(HOOK, clone / ".claude" / "hooks" / HOOK.name)
+    publicar_portao(clone)
     env = instalar_falsos(tmp_path, gh) | {"CLAUDE_PROJECT_DIR": str(clone),
                                            "PORTAO_PRAZO_TOTAL": "2"}
     r = chamar(clone, env)
@@ -468,11 +595,9 @@ def test_alarme_no_meio_de_qualquer_chamada_ao_gh_bloqueia(tmp_path, rota):
 def test_sem_sigalrm_o_portao_bloqueia(tmp_path):
     """Windows nativo não tem SIGALRM: o portão bloqueia em vez de rodar sem prazo."""
     r, clone = portao(tmp_path, estado())
-    hook = clone / ".claude" / "hooks" / HOOK.name
-    texto = hook.read_text(encoding="utf-8")
-    hook.write_text(texto.replace("signal.signal(signal.SIGALRM, _estourou)",
-                                  "signal.signal(signal.SIGALRM_INEXISTENTE, _estourou)"),
-                    encoding="utf-8")
+    texto = HOOK.read_text(encoding="utf-8")
+    publicar_portao(clone, texto.replace("signal.signal(signal.SIGALRM, _estourou)",
+                                         "signal.signal(signal.SIGALRM_INEXISTENTE, _estourou)"))
     r2 = chamar(clone, r.env)
     assert r2.returncode == 2
     assert r2.stdout == ""
@@ -485,10 +610,13 @@ def test_sem_sigalrm_o_portao_bloqueia(tmp_path):
 # libera: o PR fica para o merge manual da Thábata. `orquestracao-e-modelos.md` §10.1.
 
 @pytest.mark.parametrize("branch, arquivos", [
-    ("tarefa/T-002-auto", ("docs/status.md", "agendamentos/servicos.py")),
+    # código fora da lista de parada — `agendamentos/` está nela desde 21/11
+    ("tarefa/T-002-auto", ("docs/status.md", "pets/servicos.py")),
     ("aplicar/issue-12-ajuste", ("docs/status.md", "templates/x.html")),
     ("aplicar/issue-12-ajuste", ("docs/mocks/carrinho.html",)),
     ("aplicar/issue-12-ajuste", ("docs/servicos.md", "app/servicos.py")),  # rename
+    ("aplicar/issue-12-ajuste", ("README.md",)),  # `.md`, mas fora de docs/ e claude/
+    ("aplicar/issue-12-ajuste", ("docs/notas.markdown",)),  # em docs/, mas não `.md`
 ])
 def test_tarefa_documento_com_codigo_no_pr_nao_libera(tmp_path, branch, arquivos):
     r, clone = portao(tmp_path, estado(branch=branch, arquivos=arquivos))
@@ -510,3 +638,360 @@ def test_tarefa_documento_com_pr_sem_arquivo_nao_libera(tmp_path):
     r, clone = portao(tmp_path, estado(branch="aplicar/issue-12-ajuste", arquivos=()))
     d, motivo = decisao(chamar(clone, r.env | {"RODAR_FILA_SO_DOCUMENTO": "1"}))
     assert d == "ask" and "nenhum arquivo" in motivo
+
+
+# --- Tipo da tarefa na fila da main: sem ele, ou inválido, nunca merge sem toque (21/11) ----
+#
+# O rodar-fila põe essas tarefas em Opus, mas o portão não depende do script: lê o Tipo na
+# fila da main no GitHub, como lê o Merge. `orquestracao-e-modelos.md` §10.1 e §10.5.
+
+def _fila_com_t002(**campos):
+    return fila(tarefa("T-002", "tarefa automática", merge="`auto`", **campos),
+                tarefa("T-003", "tarefa manual", merge="`manual`", tipo="`código`"))
+
+
+@pytest.mark.parametrize("campos, trecho", [
+    ({}, "sem Tipo"),
+    ({"tipo": "`teste`"}, "`teste`"),
+    ({"tipo": "código"}, "sem crase"),
+    ({"tipo": "`agenda`"}, "`agenda`"),  # área só vale na issue `aplicar`
+])
+def test_tarefa_sem_tipo_valido_na_fila_da_main_pergunta(tmp_path, campos, trecho):
+    texto = _fila_com_t002(**campos)
+    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
+    assert d == "ask"
+    assert "T-002" in motivo and "Tipo" in motivo and trecho in motivo
+
+
+@pytest.mark.parametrize("tipo, arquivos", [
+    ("`código`", ("app/x.py",)), ("`codigo`", ("app/x.py",)), ("`Código`", ("app/x.py",)),
+    ("`documento`", ("docs/status.md",)),  # documento só com documento (trava, 21/11)
+])
+def test_tarefa_com_tipo_valido_libera(tmp_path, tipo, arquivos):
+    """Controle do anterior: mesma tarefa `auto`, com o Tipo na lista."""
+    texto = _fila_com_t002(tipo=tipo)
+    gh = estado(fila_main=texto, fila_head=texto, arquivos=arquivos)
+    assert decisao(portao(tmp_path, gh)[0])[0] == "allow"
+
+
+def test_vale_o_tipo_da_main_no_github_nao_o_do_pr(tmp_path):
+    """O PR não se autoriza pondo o Tipo na fila da própria branch."""
+    sem_tipo = _fila_com_t002()
+    gh = estado(arquivos=("app/x.py", "docs/fila.md"), fila_main=sem_tipo, fila_head=FILA)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-002" in motivo
+
+
+# --- issue `aplicar`: a área declarada no Tipo vai para o merge manual (21/11) ------------
+#
+# `Tipo: agenda | financeiro | notificações | segurança` roda em Opus e nunca tem merge sem
+# toque; Tipo que não existe também não. O portão lê o corpo e os comentários da issue —
+# qualquer linha conta, a mais restritiva vence.
+
+@pytest.mark.parametrize("corpo, comentarios", [
+    ("Tipo: agenda\n\nMexa na grade.", ()),
+    ("Tipo: financeiro", ()),
+    ("**Tipo:** `notificações`", ()),
+    ("tipo: Segurança", ()),
+    ("Tipo: notificacoes", ()),
+    ("Tipo: código\n\nTroque o botão.", ("Tipo: agenda",)),  # a resposta declara a área
+    ("Tipo: xyz", ()),  # não existe: na dúvida, pergunta
+    ("Tipo: código", ("Tipo: qualquer",)),
+    # texto a mais no valor: inválido (21/11/2026)
+    ("Tipo: código — agendamento\n\nTroque o botão.", ()),
+    ("Tipo: código", ("Tipo: código, notificação",)),
+    ("Tipo: código (rápido)", ()),
+])
+def test_issue_aplicar_com_area_ou_tipo_invalido_pergunta(tmp_path, corpo, comentarios):
+    issue = ISSUE_APLICAR | {"body": corpo}
+    gh = estado(branch="aplicar/issue-12-ajuste", comentarios=comentarios,
+                extra={f"{BASE}/issues/12": issue})
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "Tipo" in motivo and "#12" in motivo
+
+
+@pytest.mark.parametrize("corpo, comentarios, arquivos", [
+    # documento (sem a linha, ou `Tipo: documento`): só com documento no PR
+    (None, (), ("docs/status.md",)),
+    ("Acrescente a linha.", (), ("docs/status.md",)),
+    ("Tipo: documento", (), ("docs/status.md",)),
+    ("Acrescente a linha.\nO tipo de dado: data", (), ("docs/status.md",)),  # meio da linha
+    # código
+    ("Tipo: código", (), ("app/x.py",)),
+    ("**Tipo:** `codigo`", ("Pode seguir.",), ("app/x.py",)),
+    ("Tipo: código\r\n\r\nTroque o botão.", (), ("app/x.py",)),  # corpo com CRLF
+    ("| Tipo | código |", (), ("app/x.py",)),
+    ("Tipo: documento", ("Tipo: código",), ("app/x.py",)),  # a resposta corrige
+])
+def test_issue_aplicar_documento_ou_codigo_libera(tmp_path, corpo, comentarios, arquivos):
+    """Controle do anterior."""
+    issue = ISSUE_APLICAR | {"body": corpo}
+    gh = estado(branch="aplicar/issue-12-ajuste", comentarios=comentarios, arquivos=arquivos,
+                extra={f"{BASE}/issues/12": issue})
+    assert decisao(portao(tmp_path, gh)[0])[0] == "allow"
+
+
+# --- a trava de documento sai do Tipo que o portão lê, não só da variável (21/11) ---------
+
+@pytest.mark.parametrize("branch, fila_texto, corpo", [
+    ("tarefa/T-002-auto", "documento", None),
+    ("aplicar/issue-12-ajuste", None, "Acrescente a linha no status."),  # sem a linha
+    ("aplicar/issue-12-ajuste", None, "Tipo: documento\n\nAcrescente a linha."),
+])
+def test_tipo_documento_lido_pelo_portao_com_codigo_no_pr_pergunta(tmp_path, branch,
+                                                                   fila_texto, corpo):
+    """Sem RODAR_FILA_SO_DOCUMENTO (sessão interativa): o portão liga a trava sozinho."""
+    texto = _fila_com_t002(tipo=f"`{fila_texto or 'código'}`")
+    issue = ISSUE_APLICAR | {"body": corpo}
+    gh = estado(branch=branch, arquivos=("docs/status.md", "pets/servicos.py"),
+                fila_main=texto, fila_head=texto, extra={f"{BASE}/issues/12": issue})
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "Tipo documento" in motivo and "pets/servicos.py" in motivo
+
+
+@pytest.mark.parametrize("branch, fila_texto, corpo", [
+    ("tarefa/T-002-auto", "documento", None),
+    ("aplicar/issue-12-ajuste", None, "Acrescente a linha no status."),
+])
+def test_tipo_documento_lido_pelo_portao_so_com_documento_libera(tmp_path, branch,
+                                                                 fila_texto, corpo):
+    """Controle do anterior."""
+    texto = _fila_com_t002(tipo=f"`{fila_texto or 'código'}`")
+    issue = ISSUE_APLICAR | {"body": corpo}
+    gh = estado(branch=branch, arquivos=("docs/status.md",), fila_main=texto,
+                fila_head=texto, extra={f"{BASE}/issues/12": issue})
+    assert decisao(portao(tmp_path, gh)[0])[0] == "allow"
+
+
+def test_comentarios_da_issue_que_falham_bloqueiam(tmp_path):
+    gh = estado(branch="aplicar/issue-12-ajuste") | {
+        "falhar": [f"api --paginate {BASE}/issues/12/comments"]}
+    r, _ = portao(tmp_path, gh)
+    assert r.returncode == 2
+    assert r.stdout == ""
+
+
+# --- caminhos sensíveis: agenda, dinheiro, notificações e contas nunca sem toque (21/11) ---
+#
+# Independente do Tipo. Os caminhos saem dos 9 apps do `config/settings.py`
+# (`architecture.md` §12.3) e da árvore — a lista, com a origem, está no portão.
+
+@pytest.mark.parametrize("arquivo", [
+    "agendamentos/services/reserva.py", "agendamentos/carrinho.py", "agendamentos/views.py",
+    "agendamentos/models/parada_movel.py", "fornecedores/views.py",
+    "templates/painel/agenda_do_dia.html", "templates/carrinho/confirmar.html",
+    "financeiro/models.py", "financeiro/services.py",
+    "notificacoes/services.py",
+    "contas/acesso.py", "contas/models.py", "nucleo/managers.py",
+    "templates/registration/login.html", "config/urls.py",
+    # 21/11, complemento: preço, região, fornecedor, relógio, parâmetros e todo admin.py
+    "catalogo/services.py", "regioes/models.py", "regioes/services.py",
+    "fornecedores/models.py", "fornecedores/services.py", "nucleo/tempo.py",
+    "nucleo/parametros.py", "pets/admin.py", "catalogo/admin.py", "nucleo/admin.py",
+    # 21/11, revisão da Thábata: porte, IDOSO e a tabela de preço e duração
+    "pets/models.py", "pets/services.py", "catalogo/models.py", "nucleo/services.py",
+    ".claude/hooks/portao-merge.py", ".githooks/pre-commit", "scripts/rodar_fila.py",
+    ".github/workflows/ci.yml",
+])
+def test_caminho_sensivel_pergunta(tmp_path, arquivo):
+    for branch in ("tarefa/T-002-auto", "aplicar/issue-12-ajuste"):
+        d, motivo = decisao(portao(tmp_path / branch.replace("/", "-"),
+                                   estado(branch=branch, arquivos=("pets/x.py", arquivo)))[0])
+        assert d == "ask", branch
+        assert arquivo in motivo
+
+
+def test_caminho_sensivel_pelo_nome_antigo_do_arquivo_movido_pergunta(tmp_path):
+    """`previous_filename` entra na lista: mover `financeiro/` para fora não escapa."""
+    gh = estado(arquivos=("pets/movido.py", "financeiro/services.py"))
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "financeiro/services.py" in motivo
+
+
+@pytest.mark.parametrize("arquivo", [
+    "docs/CLAUDE.md", "pets/CLAUDE.md", "CLAUDE.local.md", "docs/CLAUDE.local.md",
+    "AGENTS.md", "docs/AGENTS.md", ".mcp.json",
+])
+def test_instrucao_do_agente_em_qualquer_pasta_pergunta(tmp_path, arquivo):
+    """`CLAUDE.md` de subpasta também é instrução do agente — e, por ser `.md` em `docs/`,
+    passaria pela trava de documento. O controle é o `docs/status.md`, que libera."""
+    for branch in ("tarefa/T-002-auto", "aplicar/issue-12-ajuste"):
+        gh = estado(branch=branch, arquivos=("docs/status.md", arquivo))
+        d, motivo = decisao(portao(tmp_path / branch.replace("/", "-"), gh)[0])
+        assert d == "ask", branch
+        assert arquivo in motivo
+
+
+@pytest.mark.parametrize("arquivo", [
+    "pets/views.py", "catalogo/views.py", "nucleo/marca.py", "fornecedores/tests.py",
+    "templates/busca/busca.html", "tests/test_busca.py", "tests/test_admin.py",
+    "docs/status.md",
+])
+def test_caminho_fora_da_lista_libera(tmp_path, arquivo):
+    """Controle do anterior: a lista é dos módulos sensíveis, não do código inteiro."""
+    assert decisao(portao(tmp_path, estado(arquivos=(arquivo,)))[0])[0] == "allow"
+
+
+# --- regra 10 da T-066: o PR não muda Tipo, Revisores nem Merge de tarefa da fila (21/11) ---
+
+@pytest.mark.parametrize("antes, depois", [
+    ("| **Tipo** | `código` |", "| **Tipo** | `documento` |"),
+    ("| **Revisores** | *nenhum (§3.1.1)* |", "| **Revisores** | `revisor-de-codigo` |"),
+    ("| **Merge** | `manual` |", "| **Merge** | `auto` |"),
+])
+def test_pr_que_muda_tipo_revisores_ou_merge_pergunta(tmp_path, antes, depois):
+    """Na T-003 (a segunda): a T-002 do PR fica igual."""
+    i = FILA.index("### T-003")
+    mudada = FILA[:i] + FILA[i:].replace(antes, depois, 1)
+    assert mudada != FILA
+    gh = estado(arquivos=("app/x.py", "docs/fila.md"), fila_head=mudada)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-003" in motivo and "T-002" not in motivo.split(":")[-1]
+
+
+def test_pr_que_tira_o_tipo_de_uma_tarefa_pergunta(tmp_path):
+    i = FILA.index("### T-003")
+    sem_tipo = FILA[:i] + FILA[i:].replace("| **Tipo** | `código` |\n", "", 1)
+    gh = estado(arquivos=("docs/fila.md",), fila_head=sem_tipo)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-003" in motivo
+
+
+@pytest.mark.parametrize("antes, depois", [
+    ("| **Merge** | `auto` |", "| **Merge** | `auto` — revisto |"),
+    ("| **Revisores** | *nenhum (§3.1.1)* |", "| **Revisores** | *nenhum* |"),
+])
+def test_pr_que_mexe_nos_campos_da_propria_tarefa_pergunta(tmp_path, antes, depois):
+    """O caminho óbvio de autoafrouxamento: a T-002 do próprio PR."""
+    mudada = FILA.replace(antes, depois, 1)
+    assert mudada != FILA
+    gh = estado(arquivos=("app/x.py", "docs/fila.md"), fila_head=mudada)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-002" in motivo
+
+
+# --- revisão de 21/11: revisor sensível, sessão Opus, formatos do Tipo, id repetido ------
+
+@pytest.mark.parametrize("revisor", [
+    "revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
+    "revisor-de-seguranca"])
+def test_tarefa_auto_com_revisor_sensivel_pergunta(tmp_path, revisor):
+    """§10.5: revisor de domínio sensível é merge manual, mesmo com Merge `auto`."""
+    texto = _fila_com_t002(tipo="`código`", revisores=f"`revisor-de-codigo` · `{revisor}`")
+    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
+    assert d == "ask"
+    assert revisor in motivo
+
+
+def test_tarefa_auto_com_revisor_comum_libera(tmp_path):
+    """Controle do anterior."""
+    texto = _fila_com_t002(tipo="`código`", revisores="`revisor-de-codigo` · `revisor-de-testes`")
+    assert decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])[0] == "allow"
+
+
+def test_sessao_aberta_como_merge_manual_pergunta(tmp_path):
+    r, clone = portao(tmp_path, estado())
+    assert decisao(r)[0] == "allow"  # controle: sem a variável, libera
+    d, motivo = decisao(chamar(clone, r.env | {"RODAR_FILA_MERGE_MANUAL": "1"}))
+    assert d == "ask"
+    assert "merge manual" in motivo
+
+
+@pytest.mark.parametrize("corpo", [
+    "- Tipo: agenda", "1. Tipo: financeiro", "## Tipo: agenda", "`Tipo: agenda`",
+    "| Tipo | agenda |", "Tipo — agenda", "Tipos: segurança", "**Tipo**: notificações",
+    "Tipo: documento e financeiro", "Tipo:", "> Tipo - agenda",
+])
+def test_issue_aplicar_com_area_em_outro_formato_pergunta(tmp_path, corpo):
+    issue = ISSUE_APLICAR | {"body": f"Pedido.\n\n{corpo}\n"}
+    gh = estado(branch="aplicar/issue-12-ajuste", extra={f"{BASE}/issues/12": issue})
+    assert decisao(portao(tmp_path, gh)[0])[0] == "ask"
+
+
+def test_comentario_com_separador_de_linha_unicode_nao_quebra_a_leitura(tmp_path):
+    """U+2028 não é escapado pelo `@json`: a leitura parte só no `\\n`."""
+    gh = estado(branch="aplicar/issue-12-ajuste",
+                comentarios=("Primeira segunda\u0085terceira",))
+    assert decisao(portao(tmp_path, gh)[0])[0] == "allow"
+
+
+def test_id_repetido_na_fila_vale_o_primeiro_bloco(tmp_path):
+    """Como o `fila.por_id`: o segundo bloco da T-002 não empresta Merge nem Tipo."""
+    texto = fila(tarefa("T-002", "primeiro", merge="—"),
+                 tarefa("T-002", "segundo", merge="`auto`", tipo="`código`"))
+    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
+    assert d == "ask"
+    assert "T-002" in motivo
+
+
+TEXTOS_DE_TIPO = [
+    "", "Pedido.", "Tipo: documento", "Tipo: código", "**Tipo:** `codigo`", "tipo: CÓDIGO",
+    "Tipo: agenda", "- Tipo: agenda", "## Tipo: financeiro", "| Tipo | segurança |",
+    "Tipo — notificações", "Tipo: documento e financeiro", "Tipo:", "Tipo: xyz",
+    "Tipo: código — agendamento", "Tipo: código\r\n", "| Tipo | código |",
+    "Tipo de pelagem: curto", "O tipo de dado: data", "Tipo: código\n\nTipo: agenda",
+    "Tipo: documento\n\nTipo: código", "`Tipo: código `",
+]
+
+
+def test_portao_e_rodar_fila_tem_as_mesmas_listas():
+    """O portão não importa nada do repositório: as listas que decidem o modelo (no script)
+    e o merge sem toque (no portão) são cópias. Uma de um lado só abre o buraco."""
+    import sys
+
+    sys.path.insert(0, str(RAIZ / "scripts"))
+    import fila as fila_py
+    import rodar_fila
+
+    hook = _hook()
+    assert set(hook.REVISORES_SENSIVEIS) == set(rodar_fila.REVISORES_SENSIVEIS)
+    assert set(hook.AREAS) == set(rodar_fila.AREAS)
+    assert hook.TIPOS_DA_FILA == {hook.colacao(t) for t in fila_py.TIPO_VALIDOS}
+    assert hook.TIPOS_DA_ISSUE_SEM_TOQUE | hook.AREAS == set(rodar_fila.TIPOS_DA_ISSUE)
+
+
+# O `gh` falso devolve as listas prontas e não roda o `--jq`: estes rodam o filtro do portão
+# no `jq` de verdade (o `gh` usa o mesmo dialeto). Sem `jq` instalado, pulam — o CI tem.
+JQ = shutil.which("jq")
+
+
+@pytest.mark.skipif(JQ is None, reason="jq não instalado")
+def test_filtro_jq_dos_arquivos_devolve_tambem_o_nome_antigo():
+    pagina = [{"filename": "pets/movido.py", "previous_filename": "financeiro/services.py"},
+              {"filename": "docs/status.md"}]
+    r = subprocess.run([JQ, "-r", _hook().JQ_ARQUIVOS], input=json.dumps(pagina),
+                       capture_output=True, text=True, check=True)
+    assert r.stdout.splitlines() == ["pets/movido.py", "financeiro/services.py",
+                                     "docs/status.md"]
+
+
+@pytest.mark.skipif(JQ is None, reason="jq não instalado")
+def test_filtro_jq_dos_comentarios_da_um_json_por_comentario():
+    corpos = ["Tipo: agenda", "linha 1\nlinha 2", "colado do Word Tipo: financeiro"]
+    pagina = [{"body": c, "user": {"login": "x"}} for c in corpos]
+    r = subprocess.run([JQ, "-r", _hook().JQ_COMENTARIOS], input=json.dumps(pagina),
+                       capture_output=True, text=True, check=True)
+    assert [json.loads(linha) for linha in r.stdout.split("\n") if linha.strip()] == corpos
+
+
+def test_portao_e_rodar_fila_leem_o_tipo_da_issue_igual():
+    """As duas cópias da leitura do `Tipo` (o portão não importa nada do repositório):
+    o portão pergunta exatamente quando o script põe a issue em Opus ou a recusa."""
+    import sys
+
+    sys.path.insert(0, str(RAIZ / "scripts"))
+    import rodar_fila
+
+    hook = _hook()
+    for texto in TEXTOS_DE_TIPO:
+        classe, _ = rodar_fila.tipo_na_issue(texto)
+        assert hook.valores_de_tipo(texto) == rodar_fila.valores_de_tipo(texto), texto
+        assert bool(hook.tipos_que_perguntam([texto])) == (classe in ("area", "invalido")), \
+            texto

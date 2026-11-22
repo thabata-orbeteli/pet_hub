@@ -197,12 +197,13 @@ CONSULTA_EDICOES = """
 query($owner: String!, $name: String!, $numero: Int!) {
   repository(owner: $owner, name: $name) {
     issue(number: $numero) {
-      author { login } body editor { login }
-      userContentEdits(first: 100) { nodes { editor { login } } }
+      author { login } body editor { login } lastEditedAt
+      userContentEdits(first: 100) { totalCount nodes { editor { login } } }
       comments(first: 100) {
+        totalCount
         nodes {
-          author { login } body editor { login }
-          userContentEdits(first: 100) { nodes { editor { login } } }
+          author { login } body editor { login } lastEditedAt
+          userContentEdits(first: 100) { totalCount nodes { editor { login } } }
         }
       }
     }
@@ -211,13 +212,42 @@ query($owner: String!, $name: String!, $numero: Int!) {
 """
 
 
-def contas_que_editaram(item):
-    """Logins que editaram o item; conta apagada vira `(conta apagada)`."""
+def nos_da_conexao(item, campo, numero):
+    """Os `nodes` de uma conexão do GraphQL — só se vieram inteiros. Campo ausente ou
+    nulo, `nodes` que não é lista ou `totalCount` diferente do que veio (mais de 100:
+    a consulta não pagina) param: "ninguém editou" só vale quando o GitHub disse isso
+    (21/11/2026)."""
+    conexao = item.get(campo) if isinstance(item, dict) else None
+    nos = conexao.get("nodes") if isinstance(conexao, dict) else None
+    total = conexao.get("totalCount") if isinstance(conexao, dict) else None
+    if not isinstance(nos, list) or not isinstance(total, int) or total != len(nos):
+        raise Parar(f"issue #{numero}: consulta de edições sem `{campo}` completo "
+                    f"(veio {total!r} no total, {len(nos) if isinstance(nos, list) else 0}"
+                    " na lista)")
+    if not all(isinstance(no, dict) for no in nos):
+        raise Parar(f"issue #{numero}: consulta de edições com item nulo em `{campo}`")
+    return nos
+
+
+def contas_que_editaram(item, numero):
+    """Logins que editaram o item; conta apagada vira `(conta apagada)`. Resposta sem os
+    campos `editor` e `lastEditedAt`, ou sem a lista de edições inteira, para a rodada.
+
+    `userContentEdits` nulo só passa em item que o GitHub diz nunca editado
+    (`lastEditedAt` nulo e sem `editor`): a API pode devolver a conexão nula aí, e isso não
+    é "ninguém editou" por omissão — é o próprio GitHub dizendo."""
+    if not isinstance(item, dict) or "editor" not in item or "lastEditedAt" not in item:
+        raise Parar(f"issue #{numero}: consulta de edições sem `editor` ou `lastEditedAt`")
+    nunca_editado = item["lastEditedAt"] is None and item["editor"] is None
+    # O campo tem de ter vindo: ausente é resposta incompleta, não "nunca editado".
+    if nunca_editado and "userContentEdits" in item and item["userContentEdits"] is None:
+        return set()
     contas = set()
-    if item.get("editor") is not None:
+    if item["editor"] is not None or item["lastEditedAt"] is not None:
+        # Editado: o editor vem nulo quando a conta foi apagada.
         contas.add((item["editor"] or {}).get("login") or "(conta apagada)")
-    for edicao in (item.get("userContentEdits") or {}).get("nodes") or []:
-        contas.add(((edicao or {}).get("editor") or {}).get("login") or "(conta apagada)")
+    for edicao in nos_da_conexao(item, "userContentEdits", numero):
+        contas.add((edicao.get("editor") or {}).get("login") or "(conta apagada)")
     return contas
 
 
@@ -230,13 +260,16 @@ def texto_conferido(cwd, trabalho):
     numero = trabalho["issue"]["number"]
     dados = gh_json(cwd, "api", "graphql", "-F", "owner={owner}", "-F", "name={repo}",
                     "-F", f"numero={numero}", "-f", f"query={CONSULTA_EDICOES}")
+    if not isinstance(dados, dict) or dados.get("errors"):
+        raise Parar(f"issue #{numero}: a consulta de edições voltou com erro")
     issue = (((dados.get("data") or {}).get("repository") or {}).get("issue")) or {}
     if not issue:
         raise Parar(f"issue #{numero} não veio na consulta de edições")
-    comentarios = [
-        {**c, "author": c.get("author") or {}}
-        for c in (issue.get("comments") or {}).get("nodes") or []
-    ]
+    # Todos os itens — mesmo os que não viram texto — passam pela conferência da resposta.
+    nos = nos_da_conexao(issue, "comments", numero)
+    for item in (issue, *nos):
+        contas_que_editaram(item, numero)
+    comentarios = [{**c, "author": c.get("author") or {}} for c in nos]
     usados = []
     for c in comentarios:
         if autor(c) != DONA or e_andamento(c):
@@ -252,7 +285,7 @@ def texto_conferido(cwd, trabalho):
     if not usados:
         raise Parar(f"issue #{numero}: a resposta sumiu entre a listagem e a conferência")
     for item in usados:
-        estranhas = contas_que_editaram(item) - {DONA}
+        estranhas = contas_que_editaram(item, numero) - {DONA}
         if estranhas:
             return None, ", ".join(sorted(estranhas))
     return "\n\n".join((item.get("body") or "").strip() for item in usados).strip(), None
@@ -366,78 +399,120 @@ def escolher(estado, login):
 
 # ── o modelo da sessão ──────────────────────────────────────────────────────────
 #
-# 20/11/2026 (`orquestracao-e-modelos.md` §10.1): o padrão é o mais econômico que for
-# seguro, decidido aqui — nunca pela sessão, e sem depender de marcar cada tarefa. O script
-# nunca passa `opusplan` (no `claude -p` não há plan mode: seria Sonnet sem ninguém saber):
+# 20/11/2026, revisto em 21/11 (`orquestracao-e-modelos.md` §10.1): o padrão é o mais
+# econômico que for seguro, decidido aqui pelas regras — nunca pela sessão. Na dúvida, o
+# mais restritivo. O script nunca passa `opusplan` (no `claude -p` não há plan mode: seria
+# Sonnet sem ninguém saber).
 #
-# - Opus: Merge `manual`, ou revisor de agenda, financeiro, notificações ou segurança;
-# - Sonnet: o resto — código `auto` (com o esforço do campo) e documento (`medium`).
+# | Trabalho                                              | Modelo | Esforço         | Trava |
+# |-------------------------------------------------------|--------|-----------------|-------|
+# | tarefa sem Tipo, ou com Tipo que não existe           | opus   | high            | não   |
+# | tarefa com Merge `manual`, ou revisor de agenda,      | opus   | high            | se    |
+# |   financeiro, notificações ou segurança               |        |                 | doc.  |
+# | tarefa `auto` · Tipo `documento`                      | sonnet | medium          | sim   |
+# | tarefa `auto` · Tipo `código`                         | sonnet | medium; `high`  | não   |
+# |                                                       |        | se o campo pede |       |
+# | issue `aplicar` sem linha `Tipo:` ou `Tipo: documento`| sonnet | medium          | sim   |
+# | issue `aplicar` · `Tipo: código`                      | sonnet | medium          | não   |
+# | issue `aplicar` · `Tipo:` agenda, financeiro,         | opus   | high            | não   |
+# |   notificações ou segurança                           |        |                 |       |
+# | issue `aplicar` · `Tipo:` que não existe, ou com      | — não roda: comenta pedindo   |
+# |   texto a mais (`código — agendamento`)               |                               |
+# |                                                       |   a correção (recusa)         |
+# | issue `decisão`                                       | a regra da tarefa              |
 #
-# O Tipo não escolhe o modelo: escolhe a TRAVA. Tarefa declarada documento (Tipo
-# `documento` na fila; na `aplicar`, sem `Tipo: código`) roda com RODAR_FILA_SO_DOCUMENTO=1,
-# e o portão não libera sem toque PR que traga código — pega a incoerência, não o modelo.
+# Na `aplicar`, a linha mais restritiva vence: área > código > documento.
+# O merge manual dessas linhas Opus é o PORTÃO que garante (`.claude/hooks/portao-merge.py`
+# lê Tipo e Revisores na fila da main e o Tipo da issue), não o modelo; e toda sessão Opus
+# abre com RODAR_FILA_MERGE_MANUAL=1, que o portão respeita. A trava (RODAR_FILA_SO_DOCUMENTO=1) faz o
+# portão não liberar sem toque PR de tarefa documento que traga código.
 # Sessão em Sonnet que para ou falha não é repetida em Opus: a rodada para e registra.
 
-DOCUMENTO_ESFORCO = "medium"
-ESFORCO_PADRAO = "high"  # a sessão comum do §10.1
+ESFORCO_SONNET = "medium"
+ESFORCO_OPUS = "high"
+# O campo *Modelo / esforço* só sobe o Sonnet — até `high`, nunca acima nem abaixo.
+CAMPO_QUE_SOBE = {"high", "xhigh", "max"}
 REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
                        "revisor-de-seguranca")
-# `Tipo: código` no começo de uma linha do corpo da issue `aplicar` (com ou sem `**`/crase).
-TIPO_NO_TEXTO = re.compile(r"(?im)^[\s>*_]*tipo[\s*_]*:[\s*_`]*([^\s*_`]+)")
+# Linha `Tipo` da issue `aplicar`: no começo da linha, depois de marcação de markdown
+# (citação, negrito, item de lista, título, crase, célula de tabela), com `:`, `|` ou
+# travessão — `Tipo: x`, `- Tipo: x`, `## Tipos — x`, `| Tipo | x |`. O portão tem a cópia
+# (tests/test_portao_merge.py confere as duas).
+TIPO_NA_LINHA = re.compile(
+    r"(?im)^[\s>*_#`|+\-]*(?:\d+[.)][\s*_`]*)?tipos?[\s*_`]*[:|—–-][\s*_`|:—–-]*(.*)$")
+# A marcação de markdown em volta do valor (espaço, negrito, itálico, crase, célula).
+BORDA_DO_VALOR = re.compile(r"^[\s*_`|]+|[\s*_`|]+$")
+AREAS = ("agenda", "financeiro", "notificacoes", "seguranca")
 
 
-def _esforco_do_campo(t):
+def valores_de_tipo(texto):
+    """O valor de cada linha `Tipo` do texto, inteiro, sem a marcação de markdown em volta;
+    `""` se a linha não tiver valor. Texto a mais não é ignorado (21/11/2026): `código —
+    agendamento` volta assim — e não existe, então a issue para e pede a correção."""
+    return [BORDA_DO_VALOR.sub("", m.group(1)) for m in TIPO_NA_LINHA.finditer(texto or "")]
+TIPOS_DA_ISSUE = ("documento", "codigo", *AREAS)
+TIPOS_DA_ISSUE_TEXTO = "`documento` · `código` · `agenda` · `financeiro` · `notificações` · " \
+                       "`segurança`"
+
+
+def _esforco_sonnet(t):
     campo = fila.modelo_esforco(t)
-    return campo[1] if campo else ESFORCO_PADRAO
+    return "high" if campo and campo[1] in CAMPO_QUE_SOBE else ESFORCO_SONNET
 
 
-def documento_na_fila(t):
-    """(é documento?, motivo). Sem o campo Tipo: código, sem trava (a fila de 20/11 é
-    toda de código). Tipo `código`: código. Qualquer outro valor — `documento`, um que
-    não existe ou sem crase — vale como documento: a trava só custa um merge manual."""
+def tipo_na_fila(t):
+    """(`documento` | `codigo` | None, motivo). None: sem Tipo, ou um que não existe —
+    roda em Opus, e o portão não faz merge sem toque."""
     if "Tipo" not in t["campos"]:
-        return False, "sem Tipo"
+        return None, "sem Tipo — merge manual"
     bruto = fila.tipo(t)
-    if bruto and colacao(bruto) == "codigo":
-        return False, "Tipo `código`"
-    if bruto and colacao(bruto) == "documento":
-        return True, "Tipo `documento`"
-    return True, f"Tipo `{bruto or 'sem crase'}` não existe — vale como documento"
+    if bruto and colacao(bruto) in ("codigo", "documento"):
+        return colacao(bruto), f"Tipo `{bruto}`"
+    return None, f"Tipo `{bruto or 'sem crase'}` não existe — merge manual"
 
 
-def documento_na_issue(texto):
-    """(é documento?, motivo) de uma issue `aplicar`, pelas linhas `Tipo:` do texto
-    conferido (corpo e respostas da DONA). Sem a linha, documento. Qualquer `código` vence —
-    uma resposta que corrige o corpo para `código` não perde para ele."""
-    valores = TIPO_NO_TEXTO.findall(texto or "")
+def tipo_na_issue(texto):
+    """(classe, motivo) de uma issue `aplicar`, pelas linhas `Tipo:` do texto conferido
+    (corpo e respostas da DONA). Classe: `invalido`, `area`, `codigo` ou `documento` — a
+    mais restritiva vence, e sem a linha vale `documento`."""
+    valores = valores_de_tipo(texto)
     if not valores:
-        return True, "issue sem `Tipo:` — documento"
+        return "documento", "issue sem `Tipo:` — documento"
+    estranho = next((v for v in valores if colacao(v) not in TIPOS_DA_ISSUE), None)
+    if estranho is not None:
+        return "invalido", (f"Tipo `{estranho}` não existe" if estranho
+                            else "linha do Tipo sem valor")
+    if area := next((v for v in valores if colacao(v) in AREAS), None):
+        return "area", f"`Tipo: {area}` — merge manual"
     if any(colacao(v) == "codigo" for v in valores):
-        return False, "`Tipo: código`"
-    estranho = next((v for v in valores if colacao(v) != "documento"), None)
-    if estranho:
-        return True, f"`Tipo: {estranho}` não existe — vale como documento"
-    return True, "`Tipo: documento`"
+        return "codigo", "`Tipo: código`"
+    return "documento", "`Tipo: documento`"
 
 
 def escolher_modelo(trabalho, tarefas):
     """(modelo, esforço, documento, motivo)."""
     if trabalho["tipo"] == "aplicar":
-        documento, motivo = documento_na_issue(trabalho["texto"])
-        esforco = DOCUMENTO_ESFORCO if documento else ESFORCO_PADRAO
-        return "sonnet", esforco, documento, motivo
+        classe, motivo = tipo_na_issue(trabalho["texto"])
+        if classe == "invalido":  # o laço recusa antes; aqui é a rede de baixo
+            raise Parar(f"issue #{trabalho['issue']['number']}: {motivo}")
+        if classe == "area":
+            return "opus", ESFORCO_OPUS, False, motivo
+        return "sonnet", ESFORCO_SONNET, classe == "documento", motivo
     t = fila.por_id(tarefas, trabalho["tarefa"])
     if t is None:  # decisão de tarefa que saiu da fila: o seguro
-        return "opus", ESFORCO_PADRAO, False, f"{trabalho['tarefa']} não está na fila da main"
-    documento, tipo = documento_na_fila(t)
+        return "opus", ESFORCO_OPUS, False, f"{trabalho['tarefa']} não está na fila da main"
+    tipo, motivo_tipo = tipo_na_fila(t)
+    if tipo is None:
+        return "opus", ESFORCO_OPUS, False, motivo_tipo
+    documento = tipo == "documento"
     if fila.merge(t) != "auto":
-        return "opus", _esforco_do_campo(t), documento, f"Merge `manual` · {tipo}"
+        return "opus", ESFORCO_OPUS, documento, f"Merge `manual` · {motivo_tipo}"
     sensiveis = [r for r in REVISORES_SENSIVEIS if r in t["campos"].get("Revisores", "")]
     if sensiveis:
-        return "opus", _esforco_do_campo(t), documento, f"{', '.join(sensiveis)} · {tipo}"
+        return "opus", ESFORCO_OPUS, documento, f"{', '.join(sensiveis)} · {motivo_tipo}"
     if documento:
-        return "sonnet", DOCUMENTO_ESFORCO, True, f"`auto` · {tipo}"
-    return "sonnet", _esforco_do_campo(t), False, f"`auto` · {tipo}"
+        return "sonnet", ESFORCO_SONNET, True, f"`auto` · {motivo_tipo}"
+    return "sonnet", _esforco_sonnet(t), False, f"`auto` · {motivo_tipo}"
 
 
 def nota_do_modelo(log):
@@ -446,7 +521,22 @@ def nota_do_modelo(log):
     if not modelo or modelo[0] != "sonnet":
         return ""
     return (f" · rodou em {modelo[0]} · {modelo[1]} — não repete em Opus (Opus só com Merge "
-            "`manual` ou revisor de agenda, financeiro, notificações ou segurança)")
+            "`manual`, revisor de agenda, financeiro, notificações ou segurança, tarefa sem "
+            "Tipo válido ou issue com área no `Tipo:`)")
+
+
+def recusar_tipo(cwd, trabalho, motivo, log):
+    """Issue `aplicar` com `Tipo:` que não existe: não roda, pede a correção. O comentário
+    leva a marca — a issue sai da fila até haver resposta nova. Ele não pode ter linha
+    começando por `Tipo:`: o portão lê os comentários da issue."""
+    numero = trabalho["issue"]["number"]
+    comentar(cwd, numero,
+             f"Não apliquei: {motivo}. A linha do Tipo leva exatamente um destes valores, "
+             f"sem texto a mais: {TIPOS_DA_ISSUE_TEXTO}. Corrija a linha no corpo da issue e responda aqui "
+             "para eu tentar de novo — uma resposta com o valor certo não basta, porque o "
+             "valor que não existe continua no corpo.")
+    log["paradas"].append(f"issue #{numero} ({trabalho['issue']['url']}): recusada — "
+                          f"{motivo}")
 
 
 # ── a sessão ──────────────────────────────────────────────────────────────────
@@ -737,6 +827,11 @@ def rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa):
     env.pop("RODAR_FILA_SO_DOCUMENTO", None)
     if trabalho.get("documento"):
         env["RODAR_FILA_SO_DOCUMENTO"] = "1"
+    # Sessão em Opus é sempre de merge manual (tabela de `escolher_modelo`): o portão
+    # pergunta, mesmo que o texto da issue ou a fila mudem durante a sessão.
+    env.pop("RODAR_FILA_MERGE_MANUAL", None)
+    if modelo == "opus":
+        env["RODAR_FILA_MERGE_MANUAL"] = "1"
     escrever_privado(bruto, "")
     leitor = LeitorDaSessao(etapa, cwd)
     try:
@@ -1044,6 +1139,15 @@ def laco(cwd, limite, pasta, resultados, log, etapa):
                 etapa(f"recusada — issue #{trabalho['issue']['number']}: editada por {conta}")
                 continue
             trabalho["texto"] = texto
+            if trabalho["tipo"] == "aplicar":
+                classe, motivo = tipo_na_issue(texto)
+                if classe == "invalido":
+                    recusas += 1
+                    if recusas > MAX_RECUSAS:
+                        raise Parar(f"mais de {MAX_RECUSAS} issues recusadas numa rodada")
+                    recusar_tipo(cwd, trabalho, motivo, log)
+                    etapa(f"recusada — issue #{trabalho['issue']['number']}: {motivo}")
+                    continue
         arvore_limpa(cwd)
         numero += 1
         alvo = trabalho["tarefa"] or f"issue #{trabalho['issue']['number']}"
@@ -1125,6 +1229,11 @@ def seco(cwd):
             print(f"recusaria — issue #{trabalho['issue']['number']}: editada por {conta}")
             return
         trabalho["texto"] = texto
+        if trabalho["tipo"] == "aplicar":
+            classe, motivo = tipo_na_issue(texto)
+            if classe == "invalido":
+                print(f"recusaria — issue #{trabalho['issue']['number']}: {motivo}")
+                return
     modelo, esforco, documento, motivo = escolher_modelo(trabalho, estado["tarefas"])
     print(f"faria: {prompt_da_sessao(trabalho).splitlines()[0]}")
     trava = " · trava de documento no portão" if documento else ""

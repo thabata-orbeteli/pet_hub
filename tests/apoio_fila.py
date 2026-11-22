@@ -117,17 +117,21 @@ for prefixo in e.get("falhar", []):
 def edicoes(item):
     # `editor`/`edicoes` no item do estado simulam a edição por outra conta.
     editor = item.get("editor")
+    nos = [{"editor": {"login": x} if x else None} for x in item.get("edicoes", [])]
     return {"editor": {"login": editor} if editor else None,
-            "userContentEdits": {"nodes": [{"editor": {"login": x} if x else None}
-                                           for x in item.get("edicoes", [])]}}
+            "lastEditedAt": "2026-11-20T12:00:00Z" if editor or nos else None,
+            "userContentEdits": {"totalCount": len(nos), "nodes": nos}}
 
 if args[:2] == ["api", "graphql"]:
+    if "graphql" in e:  # resposta crua, para testar a leitura de resposta incompleta
+        print(json.dumps(e["graphql"])); sys.exit(0)
     campos = [args[i + 1] for i, a in enumerate(args) if a == "-F"]
     numero = int(next(c for c in campos if c.startswith("numero=")).split("=", 1)[1])
     issue = next(i for i in e["issues"] if i["number"] == numero)
+    comentarios = [{"author": c["author"], "body": c["body"], **edicoes(c)}
+                   for c in issue["comments"]]
     no = {"author": issue["author"], "body": issue["body"], **edicoes(issue),
-          "comments": {"nodes": [{"author": c["author"], "body": c["body"], **edicoes(c)}
-                                 for c in issue["comments"]]}}
+          "comments": {"totalCount": len(comentarios), "nodes": comentarios}}
     print(json.dumps({"data": {"repository": {"issue": no}}})); sys.exit(0)
 
 if args[0] == "api":
@@ -135,7 +139,13 @@ if args[0] == "api":
     rota = next(a for a in args[1:] if not a.startswith("-") and a not in valores)
     if rota == "user":
         print(json.dumps({"login": e["login"]})); sys.exit(0)
-    if "--jq" in args:  # só a lista de arquivos do PR usa --jq
+    if "--jq" in args and rota.endswith("/comments"):
+        # Comentários da issue: um corpo por linha, em JSON (`.[] | .body | @json`).
+        if rota not in e.get("comentarios", {}):
+            print(f"404 {rota}", file=sys.stderr); sys.exit(1)
+        print("\n".join(json.dumps(b, ensure_ascii=False) for b in e["comentarios"][rota]))
+        sys.exit(0)
+    if "--jq" in args:  # a lista de arquivos do PR
         print("\n".join(e["arquivos"].get(rota, []))); sys.exit(0)
     if rota not in e["api"]:
         print(f"404 {rota}", file=sys.stderr); sys.exit(1)
@@ -231,7 +241,7 @@ with open(os.environ["FALSO_CHAMADAS"], "a", encoding="utf-8") as f:
 with open(os.environ["FALSO_CHAMADAS"] + ".env", "a", encoding="utf-8") as f:
     f.write(json.dumps({k: os.environ.get(k) for k in
                         ("RODAR_FILA_ALVO", "RODAR_FILA_RESULTADO", "RODAR_FILA_SO_DOCUMENTO",
-                         "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "BASH_DEFAULT_TIMEOUT_MS",
+                         "RODAR_FILA_MERGE_MANUAL", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS", "BASH_DEFAULT_TIMEOUT_MS",
                          "BASH_MAX_TIMEOUT_MS")}) + "\n")
 
 pasta = os.path.dirname(estado_arq)

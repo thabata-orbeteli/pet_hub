@@ -10,14 +10,22 @@ Por isso a tool saiu do `ask` e este hook decide:
   autenticada no `gh`; `merge_method` é `merge` (ou ausente — o padrão do
   GitHub); `expectedHeadSha` é o head conferido (o que foi checado é o que
   entra); o check `test` do CI está verde e nenhum outro está vermelho ou
-  rodando; nenhum arquivo cai na lista de parada por caminho; o PR não muda o
-  campo Merge de nenhuma tarefa da fila; e a branch é `tarefa/T-0xx-*` com Merge
-  `auto` na fila da `main` **lida no GitHub** — nunca a do clone, que a sessão
+  rodando; nenhum arquivo (nem o nome antigo de um arquivo movido) cai na lista
+  de parada por caminho — que inclui os módulos de agenda, dinheiro, notificações
+  e contas (21/11/2026); o PR não muda Tipo, Revisores nem Merge de nenhuma tarefa
+  da fila; e a branch é `tarefa/T-0xx-*` com Merge `auto`, Tipo `documento` ou
+  `código` e sem revisor de agenda, financeiro, notificações ou segurança na fila da
+  `main` **lida no GitHub** — nunca a do clone, que a sessão
   poderia mexer — ou `aplicar/issue-N-*` com a issue N aberta, rotulada
-  `aplicar` e aberta pela mesma conta (T-061 item 5). Sob o `rodar-fila.sh`, a
-  branch ainda tem de ser a da tarefa da sessão (`RODAR_FILA_ALVO`), e tarefa
-  declarada documento (`RODAR_FILA_SO_DOCUMENTO=1`) só libera PR em que todo
-  arquivo é `.md` em `docs/` ou `claude/` (20/11/2026);
+  `aplicar`, aberta pela mesma conta (T-061 item 5) e sem linha `Tipo:` de área
+  (agenda, financeiro, notificações, segurança) nem de valor que não existe, no
+  corpo ou em qualquer comentário (21/11/2026). Sob o `rodar-fila.sh`, a
+  branch ainda tem de ser a da tarefa da sessão (`RODAR_FILA_ALVO`); tarefa
+  documento — pelo Tipo que o próprio portão lê (fila da main, ou a `aplicar` sem
+  linha `Tipo` / só `Tipo: documento`) ou pela `RODAR_FILA_SO_DOCUMENTO=1` — só
+  libera PR em que todo arquivo é `.md` em `docs/` ou `claude/` (20/11 e 21/11/2026);
+  e sessão aberta como merge
+  manual (`RODAR_FILA_MERGE_MANUAL=1`, toda sessão em Opus) nunca libera (21/11/2026);
 - `ask` em qualquer outro caso, com o motivo. No terminal pergunta; no
   `claude -p` vira recusa e a sessão para no PR;
 - falha (rede, `gh`, JSON) → exit 2, que bloqueia. O `settings.json` registra o
@@ -26,6 +34,12 @@ Por isso a tool saiu do `ask` e este hook decide:
 Autocontido de propósito: não importa nada do repositório (o `scripts/fila.py`
 é editável pela sessão que este hook vigia), e o próprio arquivo está sob `ask`
 de Edit/Write no `.claude/settings.json`.
+
+O que roda é a versão da `origin/main` deste arquivo, nunca a da pasta (T-066 item 8,
+21/11/2026): o comando registrado no `settings.json` faz `git show
+origin/main:.claude/hooks/portao-merge.py` para um arquivo temporário e o executa com
+`python3 -I`, tudo sob `timeout 30`; se o `git show` falhar, exit 2. Uma branch que
+mude este arquivo só muda o portão depois do merge.
 
 O que o hook não enxerga — revisores sem achado bloqueante, dinheiro, tarefa que
 contradiz documento — continua regra do agente (§10.4, §10.5).
@@ -37,6 +51,7 @@ import re
 import signal
 import subprocess
 import sys
+import unicodedata
 
 # ⚠️ Hook que estoura o `timeout` do settings.json NÃO bloqueia: o Claude Code segue o
 # fluxo normal — uma regra `allow` libera, e no modo `auto` o classificador decide
@@ -61,10 +76,12 @@ def _estourou(_sinal, _quadro):
 
 BRANCH_TAREFA = re.compile(r"^tarefa/(T-\d+)(?:-|$)")
 BRANCH_APLICAR = re.compile(r"^aplicar/issue-(\d+)(?:-|$)")
-# §10.4 item 1 (migration), 3 (dependência) e 4 (settings.py, .claude/,
-# .githooks/, .github/, render.yaml) — mais o que muda as regras do próprio
-# agente ou o que o CI roda (revisão de segurança da T-061).
+# A lista de parada por caminho — o ÚNICO lugar dela. Qualquer arquivo do PR (e o nome
+# antigo de um arquivo movido) que case aqui leva a `ask`, qualquer que seja o Tipo.
 PARADA_POR_CAMINHO = (
+    # §10.4 item 1 (migration), 3 (dependência) e 4 (settings.py, .claude/, .githooks/,
+    # .github/, render.yaml) — mais o que muda as regras do próprio agente ou o que o CI
+    # roda (revisão de segurança da T-061).
     re.compile(r"(^|/)settings\.py$"),
     re.compile(r"^\.claude/"),
     re.compile(r"^\.githooks/"),
@@ -75,10 +92,53 @@ PARADA_POR_CAMINHO = (
     re.compile(r"(^|/)package(-lock)?\.json$"),
     re.compile(r"^scripts/"),
     re.compile(r"^claude/"),
-    re.compile(r"^CLAUDE\.md$"),
+    # Instrução do agente em qualquer pasta — `CLAUDE.md` de subpasta também é carregado, e
+    # em `docs/` passaria pela trava de documento (revisão de 21/11/2026).
+    re.compile(r"(^|/)CLAUDE(\.local)?\.md$"),
+    re.compile(r"(^|/)AGENTS\.md$"),
+    re.compile(r"^\.mcp\.json$"),
     re.compile(r"(^|/)pyproject\.toml$"),
     re.compile(r"(^|/)conftest\.py$"),
     re.compile(r"^\.python-version$"),
+    # 21/11/2026 — módulos sensíveis: ali o CI verde não prova o comportamento. Os apps são
+    # os 9 do `config/settings.py` (INSTALLED_APPS; `architecture.md` §12.3 item 2).
+    # Agenda: reserva, disponibilidade, vagas, remanejo, carrinho e checkout
+    # (`agendamentos/carrinho.py`, view `confirmar`); a agenda do dia (`config/urls.py`
+    # → `fornecedores.views.agenda_do_dia`) e as telas dela e do checkout.
+    re.compile(r"^agendamentos/"),
+    re.compile(r"^fornecedores/views\.py$"),
+    re.compile(r"^templates/painel/"),
+    re.compile(r"^templates/carrinho/"),
+    # Financeiro / pagamento (§14). Planos não têm módulo no repositório.
+    re.compile(r"^financeiro/"),
+    # Notificações (§15).
+    re.compile(r"^notificacoes/"),
+    # Autenticação, permissões e contas: `contas` (Usuario, Membro, `acesso.py`), o
+    # isolamento entre empresas (`nucleo/managers.py`, §16.1), a tela de login e as rotas
+    # (entrar, sair, admin, painel).
+    re.compile(r"^contas/"),
+    re.compile(r"^nucleo/managers\.py$"),
+    re.compile(r"^templates/registration/"),
+    re.compile(r"^config/urls\.py$"),
+    # Complemento de 21/11/2026 (decisão da Thábata, da revisão de segurança): o preço
+    # (`catalogo/services.py`), CEP → região e centroide (`regioes/`, §16.3), o cadastro e
+    # as regras do fornecedor (`fornecedores/models.py`, `fornecedores/services.py`), o
+    # relógio e os parâmetros de negócio (`nucleo/tempo.py`, `nucleo/parametros.py`) e
+    # todo `admin.py` (o Admin é porta de escrita — §4, "as duas portas").
+    # Lista revisada pela Thábata em 21/11/2026: entram o porte, o IDOSO e a tabela de preço
+    # e duração (`pets/models.py`, `pets/services.py`, `catalogo/models.py`, §4.7) e
+    # `nucleo/services.py`.
+    re.compile(r"^catalogo/services\.py$"),
+    re.compile(r"^catalogo/models\.py$"),
+    re.compile(r"^pets/models\.py$"),
+    re.compile(r"^pets/services\.py$"),
+    re.compile(r"^nucleo/services\.py$"),
+    re.compile(r"^regioes/"),
+    re.compile(r"^fornecedores/models\.py$"),
+    re.compile(r"^fornecedores/services\.py$"),
+    re.compile(r"^nucleo/tempo\.py$"),
+    re.compile(r"^nucleo/parametros\.py$"),
+    re.compile(r"(^|/)admin\.py$"),
 )
 # Tarefa declarada documento pelo rodar-fila (Tipo `documento`; na `aplicar`, sem
 # `Tipo: código`) — RODAR_FILA_SO_DOCUMENTO=1: com código no PR é incoerência, e o merge
@@ -90,16 +150,33 @@ CHECK_OK = {"success", "skipped", "neutral"}
 FILA = "docs/fila.md"
 
 # Leitura mínima da fila — a mesma regra de scripts/fila.py, copiada (ver docstring).
-TAREFA = re.compile(r"^### (T-\d+) · ")
-MERGE = re.compile(r"^\|\s*\*\*Merge\*\*\s*\|[^`]*`([^`]+)`")
+TAREFA = re.compile(r"^### (T-\d+) · (.+?)\s*$")
+CAMPO = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|(.*)\|\s*$")
+CRASE = re.compile(r"`([^`]+)`")
+# Regra 10 da T-066: estes campos decidem o modelo, a trava e o merge da rodada seguinte.
+CAMPOS_TRAVADOS = ("Tipo", "Revisores", "Merge")
+# Tipo da tarefa na fila (scripts/fila.py TIPO_VALIDOS), sem acento e sem maiúscula.
+TIPOS_DA_FILA = {"documento", "codigo"}
+# Revisor de domínio sensível na tarefa = merge manual (§10.5; o rodar-fila põe em Opus).
+REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
+                       "revisor-de-seguranca")
+# Linha `Tipo` da issue `aplicar` — cópia do TIPO_NA_LINHA / valores_de_tipo de
+# scripts/rodar_fila.py (tests/test_portao_merge.py confere as duas).
+TIPO_NA_LINHA = re.compile(
+    r"(?im)^[\s>*_#`|+\-]*(?:\d+[.)][\s*_`]*)?tipos?[\s*_`]*[:|—–-][\s*_`|:—–-]*(.*)$")
+BORDA_DO_VALOR = re.compile(r"^[\s*_`|]+|[\s*_`|]+$")
+AREAS = {"agenda", "financeiro", "notificacoes", "seguranca"}
+# Na issue, só estes liberam sem toque; área e valor que não existe vão para o merge manual.
+TIPOS_DA_ISSUE_SEM_TOQUE = {"documento", "codigo"}
 
 
 class Falha(Exception):
     """Não deu para decidir — bloqueia."""
 
 
-def merges(texto):
-    """{id: valor do Merge} das tarefas depois de `## Tarefas`, fora de bloco de código."""
+def campos_da_fila(texto):
+    """{id: {campo: célula}} das tarefas depois de `## Tarefas`, fora de bloco de código;
+    vale a primeira linha de cada campo."""
     saida, atual, em_tarefas, em_codigo = {}, None, False, False
     for linha in texto.splitlines():
         if linha.startswith("```"):
@@ -114,13 +191,52 @@ def merges(texto):
             continue
         m = TAREFA.match(linha)
         if m:
-            atual = m.group(1)
-            saida.setdefault(atual, None)
+            # Id repetido: vale o primeiro bloco, como no `fila.por_id` — o segundo é lido
+            # e descartado (o `fila.py --conferir` acusa a repetição).
+            atual = saida.setdefault(m.group(1), {}) if m.group(1) not in saida else {}
             continue
-        m = MERGE.match(linha)
-        if m and atual and saida[atual] is None:
-            saida[atual] = m.group(1).strip()
+        m = CAMPO.match(linha)
+        if m and atual is not None:
+            atual.setdefault(m.group(1).strip(), m.group(2).strip())
     return saida
+
+
+def primeira_crase(celula):
+    m = CRASE.search(celula or "")
+    return m.group(1).strip() if m else None
+
+
+def colacao(nome):
+    """Sem acento e sem maiúscula — `Código` e `codigo` são o mesmo Tipo."""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", nome)
+                         if not unicodedata.combining(c))
+    return sem_acento.casefold()
+
+
+def tipo_da_tarefa(campos):
+    """None com Tipo `documento` ou `código`; senão, o motivo para perguntar."""
+    if "Tipo" not in campos:
+        return "sem Tipo"
+    valor = primeira_crase(campos["Tipo"])
+    if valor is None:
+        return "Tipo sem crase"
+    if colacao(valor) not in TIPOS_DA_FILA:
+        return f"Tipo `{valor}` não existe"
+    return None
+
+
+def valores_de_tipo(texto):
+    """O valor de cada linha `Tipo` do texto, inteiro, sem a marcação de markdown em volta;
+    `""` se a linha não tiver valor. Texto a mais (`código — agendamento`) é valor que não
+    existe: pergunta (21/11/2026)."""
+    return [BORDA_DO_VALOR.sub("", m.group(1)) for m in TIPO_NA_LINHA.finditer(texto or "")]
+
+
+def tipos_que_perguntam(textos):
+    """Valores de `Tipo` nos textos da issue que não liberam sem toque — área, valor que
+    não existe ou linha sem valor. Qualquer linha conta: a mais restritiva vence."""
+    return sorted({v for texto in textos for v in valores_de_tipo(texto)
+                   if colacao(v) not in TIPOS_DA_ISSUE_SEM_TOQUE})
 
 
 def rodar(args, cwd):
@@ -156,12 +272,27 @@ def fila_no_github(base_repo, ref, cwd):
     return _filas[ref]
 
 
+# Os filtros do `--jq` ficam em constante para o teste rodá-los no `jq` de verdade — o `gh`
+# falso dos testes devolve as listas prontas.
+JQ_ARQUIVOS = ".[] | .filename, (.previous_filename // empty)"
+JQ_COMENTARIOS = ".[] | .body | @json"
+
+
 def arquivos_do_pr(base, cwd):
-    saida = rodar(
-        ["gh", "api", "--paginate", f"{base}/files",
-         "--jq", ".[] | .filename, (.previous_filename // empty)"], cwd,
-    )
+    saida = rodar(["gh", "api", "--paginate", f"{base}/files", "--jq", JQ_ARQUIVOS], cwd)
     return [linha.strip() for linha in saida.splitlines() if linha.strip()]
+
+
+def comentarios_da_issue(base_repo, numero, cwd):
+    """Corpos de todos os comentários da issue — um JSON por linha, todas as páginas."""
+    saida = rodar(["gh", "api", "--paginate", f"{base_repo}/issues/{numero}/comments",
+                   "--jq", JQ_COMENTARIOS], cwd)
+    # `split("\n")`, não `splitlines()`: o `@json` não escapa U+2028/U+0085, e o
+    # `splitlines()` partiria o JSON de um comentário colado do Word ou do Notion.
+    try:
+        return [json.loads(linha) for linha in saida.split("\n") if linha.strip()]
+    except json.JSONDecodeError as erro:
+        raise Falha(f"comentários da issue #{numero}: resposta não é JSON") from erro
 
 
 def ci_verde(base_repo, sha, cwd):
@@ -227,14 +358,30 @@ def decidir(entrada, cwd):
     alvo = os.environ.get("RODAR_FILA_ALVO")
     if alvo and not (branch.startswith(f"{alvo}-") or branch == alvo):
         return "ask", f"a sessão é de {alvo}, e o PR é da branch {branch}"
+    # O rodar-fila classificou a sessão como merge manual (Opus) no começo dela: vale mesmo
+    # que o texto da issue mude durante a sessão (21/11/2026).
+    if os.environ.get("RODAR_FILA_MERGE_MANUAL") == "1":
+        return "ask", "o rodar-fila abriu esta sessão como merge manual"
 
     m = BRANCH_TAREFA.match(branch)
     a = BRANCH_APLICAR.match(branch)
     if m:
-        modo = merges(fila_no_github(base_repo, "main", cwd)).get(m.group(1))
+        campos = campos_da_fila(fila_no_github(base_repo, "main", cwd)).get(m.group(1))
+        modo = primeira_crase((campos or {}).get("Merge"))
         if modo != "auto":
             return "ask", f"{m.group(1)} é `{modo or 'sem Merge na fila da main'}` — pare no PR"
+        # Sem Tipo, ou com um que não existe: a tarefa roda em Opus e nunca tem merge sem
+        # toque — decidido aqui, não só pelo rodar-fila (21/11/2026).
+        sem_tipo = tipo_da_tarefa(campos)
+        if sem_tipo:
+            return "ask", f"{m.group(1)} está {sem_tipo} na fila da main — merge manual"
+        # Revisor sensível nos Revisores: merge manual mesmo com Merge `auto` (§10.5).
+        revisores = [r for r in REVISORES_SENSIVEIS if r in campos.get("Revisores", "")]
+        if revisores:
+            return "ask", (f"{m.group(1)} tem {', '.join(revisores)} na fila da main — "
+                           "merge manual")
         dono = m.group(1)
+        documento = colacao(primeira_crase(campos["Tipo"])) == "documento"
     elif a:
         # O nome da branch não basta: a issue tem de existir, aberta, com o rótulo
         # `aplicar` e aberta pela mesma conta (T-061 item 5).
@@ -244,12 +391,24 @@ def decidir(entrada, cwd):
                 or (issue.get("user") or {}).get("login") != login
                 or issue.get("pull_request")):
             return "ask", f"issue #{a.group(1)} não é uma issue `aplicar` aberta por {login}"
+        # Área declarada (ou Tipo que não existe), no corpo ou em qualquer comentário:
+        # merge manual (21/11/2026).
+        textos = [issue.get("body") or "", *comentarios_da_issue(base_repo, a.group(1), cwd)]
+        if estranhos := tipos_que_perguntam(textos):
+            return "ask", (f"issue #{a.group(1)} declara "
+                           + ", ".join(f"`Tipo: {v}`" for v in estranhos)
+                           + " — área ou valor que não existe: merge manual")
         dono = f"issue aplicar #{a.group(1)}"
+        # Sem linha `Tipo`, ou só `Tipo: documento`: documento (a regra do rodar-fila).
+        documento = all(colacao(v) == "documento"
+                        for texto in textos for v in valores_de_tipo(texto))
     else:
         return "ask", f"branch {branch} não é de tarefa nem de issue `aplicar`"
 
     arquivos = arquivos_do_pr(f"{base_repo}/pulls/{numero}", cwd)
-    if os.environ.get("RODAR_FILA_SO_DOCUMENTO") == "1":
+    # A trava de documento liga pelo Tipo que o próprio portão leu, ou pela variável que o
+    # rodar-fila passa à sessão — não só pela variável (21/11/2026).
+    if documento or os.environ.get("RODAR_FILA_SO_DOCUMENTO") == "1":
         fora = sorted({x for x in arquivos if not DOCUMENTO.match(x)})
         if fora or not arquivos:
             return "ask", (f"a tarefa é Tipo documento e o PR traz "
@@ -258,14 +417,23 @@ def decidir(entrada, cwd):
     if parada:
         return "ask", f"{dono} toca a lista de parada: {', '.join(sorted(set(parada)))}"
 
-    # Marcar `feito` mexe na fila em todo PR; mudar o Merge de uma tarefa (ou criar
-    # tarefa nova) é decisão da Thábata — afrouxaria o portão dos merges seguintes.
+    # Marcar `feito` mexe na fila em todo PR; mudar Tipo, Revisores ou Merge de uma tarefa
+    # (ou criar ou tirar tarefa) é decisão da Thábata — mudaria o modelo, a trava e o
+    # portão da rodada seguinte (T-066, regra 10).
     if FILA in arquivos:
-        antes = merges(fila_no_github(base_repo, "main", cwd))
-        depois = merges(fila_no_github(base_repo, sha, cwd))
-        mudou = sorted(t for t in set(antes) | set(depois) if antes.get(t) != depois.get(t))
+        antes = campos_da_fila(fila_no_github(base_repo, "main", cwd))
+        depois = campos_da_fila(fila_no_github(base_repo, sha, cwd))
+
+        def travados(campos, tid):
+            if tid not in campos:
+                return None
+            return {c: campos[tid].get(c) for c in CAMPOS_TRAVADOS}
+
+        mudou = sorted(t for t in set(antes) | set(depois)
+                       if travados(antes, t) != travados(depois, t))
         if mudou:
-            return "ask", f"o PR muda o Merge (ou cria tarefa) na fila: {', '.join(mudou)}"
+            return "ask", ("o PR muda Tipo, Revisores ou Merge (ou cria ou tira tarefa) na "
+                           f"fila: {', '.join(mudou)}")
 
     verde, motivo = ci_verde(base_repo, sha, cwd)
     if not verde:
