@@ -29,27 +29,6 @@
       "mcp__github__pull_request_read",
       "mcp__github__list_pull_requests"
     ],
-    "ask": [
-      "Bash(python manage.py migrate*)",
-      "Bash(python manage.py makemigrations*)",
-      "Bash(python manage.py seed_demo*)",
-      "Bash(python3 manage.py migrate*)",
-      "Bash(python3 manage.py makemigrations*)",
-      "Bash(python3 manage.py seed_demo*)",
-      "Bash(.venv/bin/python manage.py migrate*)",
-      "Bash(.venv/bin/python manage.py makemigrations*)",
-      "Bash(.venv/bin/python manage.py seed_demo*)",
-      "Bash(.venv/bin/python3 manage.py migrate*)",
-      "Bash(.venv/bin/python3 manage.py makemigrations*)",
-      "Bash(.venv/bin/python3 manage.py seed_demo*)",
-      "Bash(./manage.py migrate*)",
-      "Bash(./manage.py makemigrations*)",
-      "Bash(./manage.py seed_demo*)",
-      "Bash(git checkout *)",
-      "Bash(git restore *)",
-      "Edit(./.claude/**)",
-      "Write(./.claude/**)"
-    ],
     "deny": [
       "Bash(python3 manage.py flush*)",
       "Bash(python3 manage.py sqlflush*)",
@@ -104,13 +83,37 @@
       "mcp__github__add_issue_comment",
       "mcp__github__update_issue_comment",
       "mcp__github__sub_issue_write"
+    ],
+    "ask": [
+      "Bash(python manage.py migrate*)",
+      "Bash(python manage.py makemigrations*)",
+      "Bash(python manage.py seed_demo*)",
+      "Bash(python3 manage.py migrate*)",
+      "Bash(python3 manage.py makemigrations*)",
+      "Bash(python3 manage.py seed_demo*)",
+      "Bash(.venv/bin/python manage.py migrate*)",
+      "Bash(.venv/bin/python manage.py makemigrations*)",
+      "Bash(.venv/bin/python manage.py seed_demo*)",
+      "Bash(.venv/bin/python3 manage.py migrate*)",
+      "Bash(.venv/bin/python3 manage.py makemigrations*)",
+      "Bash(.venv/bin/python3 manage.py seed_demo*)",
+      "Bash(./manage.py migrate*)",
+      "Bash(./manage.py makemigrations*)",
+      "Bash(./manage.py seed_demo*)",
+      "Bash(git checkout *)",
+      "Bash(git restore *)",
+      "Edit(./.claude/**)",
+      "Write(./.claude/**)"
     ]
   },
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "sh .claude/hooks/lembrete-etapa.sh" }
+          {
+            "type": "command",
+            "command": "sh .claude/hooks/lembrete-etapa.sh"
+          }
         ]
       }
     ],
@@ -126,5 +129,10 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "pyright-lsp@claude-plugins-official": true,
+    "engineering@synced": false,
+    "product-management@synced": false
   }
 }
