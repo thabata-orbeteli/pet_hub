@@ -1274,11 +1274,12 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 > *22/11/2026 (ajustes do arquiteto a partir das respostas do item 0 do PR #50):* saiu da seção
 > *"— Cadastro do fornecedor, back-office e páginas legais —"* e veio para **logo antes da
 > T-014**, que depende dela: a recuperação de senha manda e-mail, e hoje não há envio. Ganhou no
-> *Para se* o domínio de envio. Tipo, Revisores e Merge não mudaram.
+> *Para se* o domínio de envio. Tipo, Revisores e Merge não mudaram. **Etapa: E3.5** *(era antes
+> do piloto até 22/11)* — assim a T-047 (fechar a E3.5) revisa o e-mail junto com a T-014.
 
 | | |
 |---|---|
-| **Etapa** | antes do piloto |
+| **Etapa** | E3.5 *(era antes do piloto até 22/11)* |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
