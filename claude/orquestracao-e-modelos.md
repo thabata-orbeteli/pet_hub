@@ -641,6 +641,7 @@ no `claude -p` não há plan mode (§1.1), e `opusplan` seria Sonnet sem ningué
 |---|---|---|
 | Tarefa **sem `Tipo`**, ou com `Tipo` que não existe (ou sem crase) — **merge manual** | **`opus`** | `high` |
 | Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | `high` |
+| `opus` no campo *Modelo / esforço* *(22/11/2026)* — o campo só sobe, nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus; `opusplan` não conta | **`opus`** | `high` |
 | Código `auto` (`Tipo` `código`) | **`sonnet`** | `medium`; `high` se o campo *Modelo / esforço* pedir `high` ou mais |
 | Documento (`Tipo` `documento`) | **`sonnet`** | `medium` |
 | Issue `aplicar` sem linha `Tipo:`, ou `Tipo: documento` | **`sonnet`** | `medium` |
@@ -833,19 +834,21 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 >   que o CI roda: `scripts/`, `claude/`, `CLAUDE.md` **em qualquer pasta** (e
 >   `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` — 21/11/2026), `pyproject.toml`, `conftest.py`,
 >   `.python-version` — e, **desde 21/11/2026, os módulos de agenda, dinheiro, notificações e
->   contas**, qualquer que seja o `Tipo`: `agendamentos/`, `fornecedores/views.py`,
+>   contas**, qualquer que seja o `Tipo`: `agendamentos/`, `fornecedores/views*`,
 >   `templates/painel/`, `templates/carrinho/`, `financeiro/`, `notificacoes/`, `contas/`,
->   `nucleo/managers.py`, `templates/registration/`, `config/urls.py`, `catalogo/services.py`,
->   `regioes/`, `fornecedores/models.py`, `fornecedores/services.py`, `nucleo/tempo.py`,
->   `nucleo/parametros.py`, todo `admin.py` e — revisada pela Thábata em 21/11 — porte,
->   IDOSO e preço: `pets/models.py`, `pets/services.py`, `catalogo/models.py`,
->   `nucleo/services.py`. **A lista vive num lugar só, o
+>   `nucleo/managers.py`, `templates/registration/`, `config/urls.py`, `catalogo/services*`,
+>   `regioes/`, `fornecedores/models*`, `fornecedores/services*`, `nucleo/tempo*`,
+>   `nucleo/parametros*`, todo `admin.py` e — revisada pela Thábata em 21/11 — porte,
+>   IDOSO e preço: `pets/models*`, `pets/services*`, `catalogo/models*`,
+>   `nucleo/services*`. O `*` é prefixo *(22/11/2026)*: cobre o `.py`, a pasta de mesmo nome
+>   e o irmão `*_x.py` — o módulo que vira pasta não escapa. **A lista vive num lugar só, o
 >   `PARADA_POR_CAMINHO` do portão**, com a origem de cada item; aqui é reflexo;
 > - **tarefa documento só com documento** — pelo `Tipo` que o portão lê (fila da `main`, ou a
 >   `aplicar` sem linha `Tipo` / só `Tipo: documento`) ou pela `RODAR_FILA_SO_DOCUMENTO=1`:
 >   arquivo fora de `.md` em `docs/` ou `claude/` pergunta (21/11/2026);
-> - **o PR não muda `Tipo`, `Revisores` nem `Merge` de nenhuma tarefa, nem cria ou tira tarefa
->   na fila** (até 21/11/2026, só o `Merge`) — marcar `feito` passa; afrouxar o modelo, a trava
+> - **o PR não muda `Tipo`, `Revisores`, `Merge` nem `Modelo / esforço` de nenhuma tarefa, nem
+>   cria ou tira tarefa na fila** (até 21/11/2026, só o `Merge`; o `Modelo / esforço` desde
+>   22/11/2026, quando `opus` no campo passou a levar a tarefa a Opus) — marcar `feito` passa; afrouxar o modelo, a trava
 >   ou o portão dos merges seguintes não.
 >
 > O portão é **autocontido** (não importa nada do repositório) e o `.claude/` inteiro está

@@ -1230,8 +1230,8 @@ def trava(tmp_path, n=0):
     ({"tipo": "`documento`", "modelo": "`opusplan` · `high`"}, ("sonnet", "medium"), True),
     # código `auto` → sonnet · medium; o campo só sobe para `high` (21/11), sem trava
     ({"tipo": "`código`", "modelo": "`opusplan` · `high`"}, ("sonnet", "high"), False),
-    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, ("sonnet", "high"), False),
-    ({"tipo": "`código`", "modelo": "`opus` · `max`"}, ("sonnet", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opusplan` · `xhigh`"}, ("sonnet", "high"), False),
+    ({"tipo": "`código`", "modelo": "`sonnet` · `high`"}, ("sonnet", "high"), False),
     ({"tipo": "`código`", "modelo": "`opusplan` · `medium`"}, ("sonnet", "medium"), False),
     ({"tipo": "`código`", "modelo": "`opusplan` · `low`"}, ("sonnet", "medium"), False),
     ({"tipo": "`código`", "modelo": "—"}, ("sonnet", "medium"), False),
@@ -1253,6 +1253,20 @@ def trava(tmp_path, n=0):
     ({"revisores": "`revisor-de-seguranca`", "tipo": "`código`",
       "modelo": "`opusplan` · `medium`"}, ("opus", "high"), False),
     ({"merge": "—", "tipo": "`código`"}, ("opus", "high"), False),  # Merge ilegível: o seguro
+    # 22/11: `opus` declarado no campo sobe para opus · high, mesmo sem revisor sensível —
+    # o esforço do Opus é sempre `high`; a trava de documento continua valendo
+    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, ("opus", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opus` · `max`"}, ("opus", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opus` · `medium`"}, ("opus", "high"), False),
+    ({"tipo": "`código`", "modelo": "`opus` · `low`"}, ("opus", "high"), False),
+    ({"tipo": "`código`", "modelo": "`Opus` · `high`"}, ("opus", "high"), False),  # maiúscula
+    ({"tipo": "`documento`", "modelo": "`opus` · `high`"}, ("opus", "high"), True),
+    # 22/11: o campo nunca desce — `sonnet` declarado onde a regra manda Opus é Opus
+    ({"merge": "`manual`", "tipo": "`código`", "modelo": "`sonnet` · `medium`"},
+     ("opus", "high"), False),
+    ({"revisores": "`revisor-de-agenda`", "tipo": "`código`", "modelo": "`sonnet` · `low`"},
+     ("opus", "high"), False),
+    ({"modelo": "`sonnet` · `medium`"}, ("opus", "high"), False),  # sem Tipo
 ])
 def test_modelo_e_trava_da_tarefa_da_fila(tmp_path, campos, esperado, com_trava):
     texto = fila(tarefa("T-002", "x", **campos))
@@ -1405,6 +1419,7 @@ def test_area_em_outro_formato_vai_para_opus(tmp_path, corpo):
     ({}, True),
     ({"tipo": "`código`", "merge": "`manual`"}, True),
     ({"tipo": "`código`", "revisores": "`revisor-financeiro`"}, True),
+    ({"tipo": "`código`", "modelo": "`opus` · `high`"}, True),  # 22/11: `opus` declarado
 ])
 def test_sessao_em_opus_leva_a_trava_de_merge_manual_ao_portao(tmp_path, campos, manual):
     texto = fila(tarefa("T-002", "x", **campos))
@@ -1451,6 +1466,8 @@ def test_tipo_no_titulo_da_aplicar_nao_conta(tmp_path):
     ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "high"),
      False),
     ({"tipo": "`documento`"}, ("sonnet", "medium"), True),
+    # 22/11: `opus` no campo, sem revisor sensível — a decisão também sobe
+    ({"tipo": "`código`", "modelo": "`opus` · `high`"}, ("opus", "high"), False),
 ])
 def test_decisao_herda_o_modelo_da_tarefa(tmp_path, campos, esperado, com_trava):
     """Antes de 20/11 a sessão da decisão não recebia modelo nenhum (padrão do claude)."""

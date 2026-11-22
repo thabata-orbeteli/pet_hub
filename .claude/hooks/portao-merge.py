@@ -12,8 +12,8 @@ Por isso a tool saiu do `ask` e este hook decide:
   entra); o check `test` do CI está verde e nenhum outro está vermelho ou
   rodando; nenhum arquivo (nem o nome antigo de um arquivo movido) cai na lista
   de parada por caminho — que inclui os módulos de agenda, dinheiro, notificações
-  e contas (21/11/2026); o PR não muda Tipo, Revisores nem Merge de nenhuma tarefa
-  da fila; e a branch é `tarefa/T-0xx-*` com Merge `auto`, Tipo `documento` ou
+  e contas (21/11/2026); o PR não muda Tipo, Revisores, Merge nem Modelo / esforço
+  (22/11/2026) de nenhuma tarefa da fila; e a branch é `tarefa/T-0xx-*` com Merge `auto`, Tipo `documento` ou
   `código` e sem revisor de agenda, financeiro, notificações ou segurança na fila da
   `main` **lida no GitHub** — nunca a do clone, que a sessão
   poderia mexer — ou `aplicar/issue-N-*` com a issue N aberta, rotulada
@@ -104,9 +104,11 @@ PARADA_POR_CAMINHO = (
     # os 9 do `config/settings.py` (INSTALLED_APPS; `architecture.md` §12.3 item 2).
     # Agenda: reserva, disponibilidade, vagas, remanejo, carrinho e checkout
     # (`agendamentos/carrinho.py`, view `confirmar`); a agenda do dia (`config/urls.py`
-    # → `fornecedores.views.agenda_do_dia`) e as telas dela e do checkout.
+    # → `fornecedores.views.agenda_do_dia`) e as telas dela e do checkout. As views do
+    # fornecedor por prefixo (22/11/2026): `views.py`, a pasta `views/` e `views_*.py` — a
+    # tela do motorista (T-031) pode nascer fora do `views.py`.
     re.compile(r"^agendamentos/"),
-    re.compile(r"^fornecedores/views\.py$"),
+    re.compile(r"^fornecedores/views"),
     re.compile(r"^templates/painel/"),
     re.compile(r"^templates/carrinho/"),
     # Financeiro / pagamento (§14). Planos não têm módulo no repositório.
@@ -128,16 +130,18 @@ PARADA_POR_CAMINHO = (
     # Lista revisada pela Thábata em 21/11/2026: entram o porte, o IDOSO e a tabela de preço
     # e duração (`pets/models.py`, `pets/services.py`, `catalogo/models.py`, §4.7) e
     # `nucleo/services.py`.
-    re.compile(r"^catalogo/services\.py$"),
-    re.compile(r"^catalogo/models\.py$"),
-    re.compile(r"^pets/models\.py$"),
-    re.compile(r"^pets/services\.py$"),
-    re.compile(r"^nucleo/services\.py$"),
+    # 22/11/2026: todos por prefixo, como as views do fornecedor — o módulo que vira pasta
+    # (`catalogo/services/preco.py`) ou ganha irmão (`*_x.py`) continua na lista.
+    re.compile(r"^catalogo/services"),
+    re.compile(r"^catalogo/models"),
+    re.compile(r"^pets/models"),
+    re.compile(r"^pets/services"),
+    re.compile(r"^nucleo/services"),
     re.compile(r"^regioes/"),
-    re.compile(r"^fornecedores/models\.py$"),
-    re.compile(r"^fornecedores/services\.py$"),
-    re.compile(r"^nucleo/tempo\.py$"),
-    re.compile(r"^nucleo/parametros\.py$"),
+    re.compile(r"^fornecedores/models"),
+    re.compile(r"^fornecedores/services"),
+    re.compile(r"^nucleo/tempo"),
+    re.compile(r"^nucleo/parametros"),
     re.compile(r"(^|/)admin\.py$"),
 )
 # Tarefa declarada documento pelo rodar-fila (Tipo `documento`; na `aplicar`, sem
@@ -154,7 +158,8 @@ TAREFA = re.compile(r"^### (T-\d+) · (.+?)\s*$")
 CAMPO = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|(.*)\|\s*$")
 CRASE = re.compile(r"`([^`]+)`")
 # Regra 10 da T-066: estes campos decidem o modelo, a trava e o merge da rodada seguinte.
-CAMPOS_TRAVADOS = ("Tipo", "Revisores", "Merge")
+# 22/11/2026: + Modelo / esforço — `opus` no campo leva a tarefa a Opus (e merge manual).
+CAMPOS_TRAVADOS = ("Tipo", "Revisores", "Merge", "Modelo / esforço")
 # Tipo da tarefa na fila (scripts/fila.py TIPO_VALIDOS), sem acento e sem maiúscula.
 TIPOS_DA_FILA = {"documento", "codigo"}
 # Revisor de domínio sensível na tarefa = merge manual (§10.5; o rodar-fila põe em Opus).
@@ -417,7 +422,8 @@ def decidir(entrada, cwd):
     if parada:
         return "ask", f"{dono} toca a lista de parada: {', '.join(sorted(set(parada)))}"
 
-    # Marcar `feito` mexe na fila em todo PR; mudar Tipo, Revisores ou Merge de uma tarefa
+    # Marcar `feito` mexe na fila em todo PR; mudar Tipo, Revisores, Merge ou Modelo / esforço
+    # de uma tarefa
     # (ou criar ou tirar tarefa) é decisão da Thábata — mudaria o modelo, a trava e o
     # portão da rodada seguinte (T-066, regra 10).
     if FILA in arquivos:
@@ -432,8 +438,8 @@ def decidir(entrada, cwd):
         mudou = sorted(t for t in set(antes) | set(depois)
                        if travados(antes, t) != travados(depois, t))
         if mudou:
-            return "ask", ("o PR muda Tipo, Revisores ou Merge (ou cria ou tira tarefa) na "
-                           f"fila: {', '.join(mudou)}")
+            return "ask", ("o PR muda Tipo, Revisores, Merge ou Modelo / esforço (ou cria ou "
+                           f"tira tarefa) na fila: {', '.join(mudou)}")
 
     verde, motivo = ci_verde(base_repo, sha, cwd)
     if not verde:

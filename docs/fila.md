@@ -145,14 +145,17 @@ motivo.
   `rodar-fila.sh` escolhe o Opus, e o portão do merge lê o `Tipo` na fila da `main` e pergunta
   *(21/11/2026: antes, sem `Tipo` valia código e Sonnet; `Tipo` inválido valia documento)*.
 - **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*): Opus `high` com Merge
-  `manual`, revisor de agenda, financeiro, notificações ou segurança, ou sem `Tipo` válido; o
-  resto em Sonnet — `documento` em `medium`, `código` em `medium`, ou `high` se o campo
-  **Modelo / esforço** pedir `high` ou mais *(21/11/2026: antes, o esforço do campo valia
-  inteiro)*. O script nunca passa `opusplan`.
+  `manual`, revisor de agenda, financeiro, notificações ou segurança, `opus` no campo
+  **Modelo / esforço** *(22/11/2026)*, ou sem `Tipo` válido; o resto em Sonnet — `documento`
+  em `medium`, `código` em `medium`, ou `high` se o campo **Modelo / esforço** pedir `high` ou
+  mais *(21/11/2026: antes, o esforço do campo valia inteiro)*. O campo só sobe o modelo,
+  nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus, e `opusplan` não
+  conta como `opus`. O script nunca passa `opusplan`.
 - **O `Tipo` liga a trava:** tarefa `documento` cujo PR traga código não tem merge sem toque —
   o portão deixa para o merge manual.
-- **PR que muda `Tipo`, `Revisores` ou `Merge` de qualquer tarefa da fila nunca tem merge sem
-  toque** — o portão compara os três com a fila da `main` *(21/11/2026, T-066 regra 10)*.
+- **PR que muda `Tipo`, `Revisores`, `Merge` ou `Modelo / esforço` de qualquer tarefa da fila
+  nunca tem merge sem toque** — o portão compara os quatro com a fila da `main` *(21/11/2026,
+  T-066 regra 10; `Modelo / esforço` desde 22/11/2026)*.
 - A fila é conferida a cada commit só de documento (`python3 scripts/fila.py --conferir -`,
   com a fila do stage): Status, Merge, Modelo / esforço e `Tipo` fora do formato barram o
   commit.
@@ -705,10 +708,14 @@ nesta tarefa.
 |---|---|
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
+
+> *22/11/2026:* + `revisor-de-agenda`: agenda (revisão da Tipo/caminhos).
+
+> *22/11/2026:* Merge manual: revisor sensível.
 
 **Objetivo.** O fixo agenda pela tela de horário — grade da T-006, `Escolha` e `confirmar` sem
 parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
@@ -997,10 +1004,14 @@ sessão"* (A8).
 |---|---|
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
+
+> *22/11/2026:* + `revisor-financeiro` · `revisor-de-seguranca`: financeiro (chave Pix e
+> seletor de pagamento) e segurança (a chave Pix é só da `Empresa` daquele fornecedor)
+> (revisão da Tipo/caminhos).
 
 **Objetivo.** `POST` que chama `criar_reserva`; seletor de pagamento (Pix ativo; cartão, Apple
 Pay e Google Pay desabilitados, *"Em breve"*); chave Pix do fornecedor nos dados de recebimento
@@ -1098,10 +1109,13 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 |---|---|
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
+
+> *22/11/2026:* + `revisor-de-seguranca`: segurança (reserva de outro tutor e o endereço
+> guardado nela) (revisão da Tipo/caminhos).
 
 **Objetivo.** O tutor vê os próximos e os anteriores, e o detalhe de cada um, só leitura.
 
@@ -1694,10 +1708,16 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 |---|---|
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-notificacoes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
+
+> *22/11/2026:* + `revisor-de-notificacoes` · `revisor-de-seguranca`: notificações (o
+> *"desça"* só para os pets da viagem) e segurança (login `OPERADOR`, empresa A não vê a B)
+> (revisão da Tipo/caminhos).
+
+> *22/11/2026:* Merge manual: revisor sensível.
 
 **Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
 horários reais.
@@ -1824,10 +1844,15 @@ decidir no plan mode · houver pendência aberta para esta tela em *"Pendências
 |---|---|
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
+
+> *22/11/2026:* + `revisor-de-agenda`: agenda (contestação do `NAO_COMPARECEU` e o prazo de
+> 24 horas úteis) (revisão da Tipo/caminhos).
+
+> *22/11/2026:* Merge manual: revisor sensível.
 
 **Objetivo.** Avaliação coletada desde já (uma por pet; nota só com 10+, sempre com a
 quantidade) e contestação em 24 horas úteis.
@@ -1869,10 +1894,15 @@ quantidade) e contestação em 24 horas úteis.
 |---|---|
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
+
+> *22/11/2026:* + `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
+> e segurança (`OPERADOR` não vê dinheiro, §16.2) (revisão da Tipo/caminhos).
+
+> *22/11/2026:* Merge manual: revisor sensível.
 
 **Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
 custos lançados pelo Admin.

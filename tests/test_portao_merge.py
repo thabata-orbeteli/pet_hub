@@ -804,6 +804,14 @@ def test_comentarios_da_issue_que_falham_bloqueiam(tmp_path):
 @pytest.mark.parametrize("arquivo", [
     "agendamentos/services/reserva.py", "agendamentos/carrinho.py", "agendamentos/views.py",
     "agendamentos/models/parada_movel.py", "fornecedores/views.py",
+    # 22/11: prefixo — a view do motorista (T-031) pode nascer em outro arquivo ou pasta
+    "fornecedores/views/motorista.py", "fornecedores/views/__init__.py",
+    "fornecedores/views_motorista.py",
+    # 22/11: os módulos de regra também por prefixo — virar pasta não escapa do portão
+    "fornecedores/models/van.py", "fornecedores/services/van.py",
+    "catalogo/models/tabela.py", "catalogo/services/preco.py",
+    "pets/models/pet.py", "pets/services/porte.py", "nucleo/services/idoso.py",
+    "nucleo/tempo/relogio.py", "nucleo/parametros/padrao.py",
     "templates/painel/agenda_do_dia.html", "templates/carrinho/confirmar.html",
     "financeiro/models.py", "financeiro/services.py",
     "notificacoes/services.py",
@@ -864,6 +872,9 @@ def test_caminho_fora_da_lista_libera(tmp_path, arquivo):
     ("| **Tipo** | `código` |", "| **Tipo** | `documento` |"),
     ("| **Revisores** | *nenhum (§3.1.1)* |", "| **Revisores** | `revisor-de-codigo` |"),
     ("| **Merge** | `manual` |", "| **Merge** | `auto` |"),
+    # 22/11: o campo também decide o modelo da rodada seguinte (rodar_fila.escolher_modelo)
+    ("| **Modelo / esforço** | `opusplan` · `high` |",
+     "| **Modelo / esforço** | `opusplan` · `medium` |"),
 ])
 def test_pr_que_muda_tipo_revisores_ou_merge_pergunta(tmp_path, antes, depois):
     """Na T-003 (a segunda): a T-002 do PR fica igual."""
@@ -874,6 +885,19 @@ def test_pr_que_muda_tipo_revisores_ou_merge_pergunta(tmp_path, antes, depois):
     d, motivo = decisao(portao(tmp_path, gh)[0])
     assert d == "ask"
     assert "T-003" in motivo and "T-002" not in motivo.split(":")[-1]
+
+
+def test_pr_que_desce_opus_para_opusplan_pergunta(tmp_path):
+    """22/11: `opus` no campo leva a tarefa a Opus; trocar por `opusplan` a devolveria ao
+    Sonnet na rodada seguinte, sem ninguém decidir."""
+    main = fila(tarefa("T-002", "tarefa automática", merge="`auto`", tipo="`código`",
+                       modelo="`opus` · `high`"))
+    head = main.replace("`opus` · `high`", "`opusplan` · `high`", 1)
+    assert head != main
+    gh = estado(arquivos=("app/x.py", "docs/fila.md"), fila_main=main, fila_head=head)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-002" in motivo and "Modelo / esforço" in motivo
 
 
 def test_pr_que_tira_o_tipo_de_uma_tarefa_pergunta(tmp_path):

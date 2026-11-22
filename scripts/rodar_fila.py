@@ -409,6 +409,8 @@ def escolher(estado, login):
 # | tarefa sem Tipo, ou com Tipo que não existe           | opus   | high            | não   |
 # | tarefa com Merge `manual`, ou revisor de agenda,      | opus   | high            | se    |
 # |   financeiro, notificações ou segurança               |        |                 | doc.  |
+# | tarefa com `opus` no campo *Modelo / esforço* (22/11) | opus   | high            | se    |
+# |                                                       |        |                 | doc.  |
 # | tarefa `auto` · Tipo `documento`                      | sonnet | medium          | sim   |
 # | tarefa `auto` · Tipo `código`                         | sonnet | medium; `high`  | não   |
 # |                                                       |        | se o campo pede |       |
@@ -427,11 +429,20 @@ def escolher(estado, login):
 # abre com RODAR_FILA_MERGE_MANUAL=1, que o portão respeita. A trava (RODAR_FILA_SO_DOCUMENTO=1) faz o
 # portão não liberar sem toque PR de tarefa documento que traga código.
 # Sessão em Sonnet que para ou falha não é repetida em Opus: a rodada para e registra.
+#
+# O campo *Modelo / esforço* só sobe, nunca desce (22/11/2026): `opus` leva a tarefa para
+# Opus · high; `sonnet` declarado onde a regra manda Opus continua Opus. `opusplan` não é
+# `opus` — no `claude -p` ele seria Sonnet, e é o valor comum da fila. Como toda sessão
+# Opus, abre com RODAR_FILA_MERGE_MANUAL=1: `opus` no campo implica merge manual, que aqui
+# só a env garante (o portão não lê o campo).
 
 ESFORCO_SONNET = "medium"
 ESFORCO_OPUS = "high"
 # O campo *Modelo / esforço* só sobe o Sonnet — até `high`, nunca acima nem abaixo.
 CAMPO_QUE_SOBE = {"high", "xhigh", "max"}
+# O modelo do campo que leva a tarefa para Opus (22/11/2026): o valor inteiro, sem
+# diferença de maiúscula — `opusplan` não casa.
+MODELO_QUE_SOBE = "opus"
 REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
                        "revisor-de-seguranca")
 # Linha `Tipo` da issue `aplicar`: no começo da linha, depois de marcação de markdown
@@ -510,6 +521,9 @@ def escolher_modelo(trabalho, tarefas):
     sensiveis = [r for r in REVISORES_SENSIVEIS if r in t["campos"].get("Revisores", "")]
     if sensiveis:
         return "opus", ESFORCO_OPUS, documento, f"{', '.join(sensiveis)} · {motivo_tipo}"
+    campo = fila.modelo_esforco(t)
+    if campo and campo[0].lower() == MODELO_QUE_SOBE:
+        return "opus", ESFORCO_OPUS, documento, f"`opus` no campo · {motivo_tipo}"
     if documento:
         return "sonnet", ESFORCO_SONNET, True, f"`auto` · {motivo_tipo}"
     return "sonnet", _esforco_sonnet(t), False, f"`auto` · {motivo_tipo}"
@@ -521,8 +535,8 @@ def nota_do_modelo(log):
     if not modelo or modelo[0] != "sonnet":
         return ""
     return (f" · rodou em {modelo[0]} · {modelo[1]} — não repete em Opus (Opus só com Merge "
-            "`manual`, revisor de agenda, financeiro, notificações ou segurança, tarefa sem "
-            "Tipo válido ou issue com área no `Tipo:`)")
+            "`manual`, revisor de agenda, financeiro, notificações ou segurança, `opus` no "
+            "campo Modelo / esforço, tarefa sem Tipo válido ou issue com área no `Tipo:`)")
 
 
 def recusar_tipo(cwd, trabalho, motivo, log):
