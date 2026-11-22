@@ -667,6 +667,7 @@ e os dois profissionais em turnos.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -705,6 +706,7 @@ nesta tarefa.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -730,6 +732,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -752,6 +755,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -776,6 +780,7 @@ carrinho acompanha.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -800,6 +805,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -823,6 +829,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Etapa** | dados |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -844,6 +851,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -867,6 +875,7 @@ da regra única (A9, *16/11*).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -912,6 +921,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -937,6 +947,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -960,6 +971,7 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -986,6 +998,7 @@ sessão"* (A8).
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1025,6 +1038,7 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1060,6 +1074,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1084,6 +1099,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1113,6 +1129,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1172,6 +1189,7 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1196,6 +1214,7 @@ textos sai do sexo do pet.
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1222,6 +1241,7 @@ textos sai do sexo do pet.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1245,6 +1265,7 @@ textos sai do sexo do pet.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1270,6 +1291,7 @@ campo novo, passa · houver pendência aberta para esta tela em *"Pendências pa
 | **Etapa** | E1 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1291,6 +1313,7 @@ do form, e a recusa sai no campo.
 | **Etapa** | E1 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1316,6 +1339,7 @@ eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, *
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1357,6 +1381,7 @@ erros recentes). Cada bloco leva ao Admin filtrado.
 | **Etapa** | E6 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1382,6 +1407,7 @@ gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente
 | **Etapa** | E6 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1414,6 +1440,7 @@ G71.
 | **Etapa** | E6 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-notificacoes` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1441,6 +1468,7 @@ pago por mensagem.
 | **Etapa** | E6 |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-notificacoes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1464,6 +1492,7 @@ processo.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1485,6 +1514,7 @@ processo.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1510,6 +1540,7 @@ origem própria.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1538,6 +1569,7 @@ compareceu no prazo e remanejo na tela.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1561,6 +1593,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1584,6 +1617,7 @@ reserva.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1611,6 +1645,7 @@ Foi"* no painel.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1634,6 +1669,7 @@ Foi"* no painel.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1659,6 +1695,7 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1687,6 +1724,7 @@ horários reais.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1714,6 +1752,7 @@ plataforma — status, origem e antecedência são gravados.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` *(calcula e exibe retenção e estorno — o valor na tela precisa estar certo mesmo sem dinheiro passando pela plataforma)* |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1746,6 +1785,7 @@ falta de pagamento"* (item 1) · houver pendência aberta para esta tela em *"Pe
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1785,6 +1825,7 @@ decidir no plan mode · houver pendência aberta para esta tela em *"Pendências
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1807,6 +1848,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1828,6 +1870,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1850,6 +1893,7 @@ custos lançados pelo Admin.
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-agenda` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1873,6 +1917,7 @@ processo.
 | **Etapa** | busca |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1898,6 +1943,7 @@ validação de faixa; sem serviço de geocodificação, sem dependência nova.
 | **Etapa** | busca |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1933,6 +1979,7 @@ partir da coordenada do fornecedor digitada no Admin (T-038), ordenação e nota
 | **Etapa** | busca completa |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, §16.3) |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -1961,6 +2008,7 @@ processo.
 | **Etapa** | E7 |
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -1986,6 +2034,7 @@ processo.
 | **Etapa** | E7 |
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
@@ -2015,6 +2064,7 @@ na consulta ao ViaCEP.
 | **Etapa** | infra |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -2107,6 +2157,7 @@ GitHub · dependência nova.
 | **Etapa** | E7 |
 | **Modelo / esforço** | `opusplan` · `low` |
 | **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
@@ -2158,6 +2209,7 @@ por perfil.
 | **Etapa** | antes do oficial *(era E7 até 19/11)* |
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
+| **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` |
 
