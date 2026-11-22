@@ -75,6 +75,10 @@ logo antes da T-051 — antes do piloto (T-043). **T-067** *(20/11, das decisõe
 19/11)* fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
 lê o `EXPIRADO` que ela grava.
 
+**Ordem de 22/11/2026:** **T-068** *(sobra do recorte do `architecture.md`, PR #47)* fica no
+fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os documentos que ela
+corrige.
+
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
 não dependa dela.
@@ -567,6 +571,217 @@ Testes em `tests/test_portao_merge.py`, `tests/test_rodar_fila.py` e
 corrigidos (fila lida no GitHub, portão autocontido, lista de parada ampliada, branch presa à
 sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
 `.claude/settings.local.json`.
+
+### T-068 · referências ao `architecture.md` que o recorte deixou apontando errado
+
+> *22/11/2026:* sobra do recorte do `architecture.md` em núcleo + `docs/arch/` (PR #47, merge
+> `cb58ba9`). As referências com `§` foram corrigidas lá; estas não usam `§` e ficaram de fora.
+> **Elas não quebram:** continuam abrindo o `architecture.md`, que foi de 4.124 para 688 linhas,
+> e passam a apontar para conteúdo diferente e errado. A lista completa está aqui embaixo, para
+> não depender da descrição do PR.
+
+| | |
+|---|---|
+| **Etapa** | infra |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | *nenhum (§3.1.1)* |
+| **Tipo** | `documento` |
+| **Status** | `a fazer` |
+| **Merge** | `auto` |
+
+**Objetivo.** Fazer as 150 referências abaixo apontarem para o arquivo onde a seção mora hoje:
+8 por número de linha, 13 por prosa com o nome do arquivo e 129 números de seção sem `§`
+dentro do `architecture.md` e de `docs/arch/`.
+
+**Referência.** Mapa *"Onde está cada decisão"* no topo do `docs/architecture.md` — a tabela de
+destino de cada seção. A regra é a mesma do PR #47:
+- **só prefixo ou nome de arquivo, nunca o número da seção**, e nenhuma outra palavra muda;
+- **nada de `sed`** — arquivo por arquivo, referência por referência;
+- **referência ambígua fica sem alteração e vai listada no PR**, com o motivo. Prefixo errado
+  é pior que prefixo ausente;
+- referência por número de linha vira referência por seção (`docs/arch/<arquivo>.md` §N), pela
+  coluna *"Seção da linha no original"* — mas **só se o assunto citado bate com aquela
+  seção**. Várias já estavam quebradas antes do recorte (a 2713 caía no §11; as linhas 1698 e
+  2928 estavam em branco): essas vão para a lista de ambíguas, com o conteúdo da linha.
+
+**1. Por número de linha — 8.**
+
+O `architecture.md` passou de 4.124 para 688 linhas. A coluna *original* é o que havia naquela linha em `efe2f5b` (antes do recorte). Várias já não batiam com o assunto citado mesmo antes do recorte.
+
+| Onde | Cita | Seção da linha no original | Conteúdo da linha no original |
+|---|---|---|---|
+| `docs/status.md:17` | `architecture.md:2713` | §11 | tem gateway (§6) |
+| `docs/status.md:28` | `architecture.md:2290` | §8.20 | ✅ *14/11/2026* — **sugestão automática de van** pelo que já está declarado (*"a Van 2 já está em |
+| `docs/status.md:101` | `architecture.md:1698` | §3.9.5 | `(linha em branco)` |
+| `docs/status.md:168` | `architecture.md:1019` | §3.6.2 | regra do que se pode vender a um pet num lugar só: célula do porte e da pelagem dele, de |
+| `docs/status.md:170` | `architecture.md:528` | §3.5.3 | > ⚠️ **No fornecedor móvel quem faz esse papel é a `ParadaMovel`** — 3.5.5.1. |
+| `docs/status.md:181` | `architecture.md:2713` | §11 | tem gateway (§6) |
+| `docs/status.md:187` | `architecture.md:2928` | §13.8 | `(linha em branco)` |
+| `docs/superpowers/plans/2026-09-09-e0-scaffold.md:12` | `architecture.md:942` | §3.6.2 | - **A migration entrou sem backfill** porque `agendamentos_agendamento` estava **vazia em |
+
+**2. Por prosa, com o nome do arquivo e o número sem `§` — 13.**
+
+| Onde | Número | Agora está em | Trecho |
+|---|---|---|---|
+| `docs/cancelamentos.md:199` | 3.7.4 | `docs/arch/modelagem-dados.md` | > perguntas 12 e 13; `architecture.md` 3.7.4, origem `CLIENTE` nas duas): |
+| `docs/cancelamentos.md:204` | 3.7.3 | `docs/arch/modelagem-dados.md` | >    (`tutor-agendamentos.html` C4). Vale até a reserva expirar (20 min, `architecture.md` 3.7.3). |
+| `docs/cancelamentos.md:205` | 3.3 | `docs/arch/modelagem-dados.md` | > 2. **O pet faleceu** (`architecture.md` 3.3). As reservas futuras dele são canceladas **sem |
+| `docs/cancelamentos.md:592` | 3.7 | `docs/arch/modelagem-dados.md` | > ✅ **Fechado na sub-decisão 3.7** de `architecture.md`. O dinheiro está no **`docs/arch/financeiro.md` §14**. |
+| `docs/cancelamentos.md:632` | 3.7 | `docs/arch/modelagem-dados.md` | \| ~~C11~~ \| Campos `motivo` / `origem` e custódia \| ✅ Fechado em `architecture.md` **3.7** *(26/08)* \| |
+| `docs/catalogo-servicos.md:5` | 3.4 | `docs/arch/modelagem-dados.md` | > Alimenta a sub-decisão **3.4** de `docs/architecture.md`, **fechada em 25/08/2026**. |
+| `docs/multiplos-pets.md:4` | 3.5 | `docs/arch/modelagem-dados.md` | > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/architecture.md`. |
+| `docs/multiplos-pets.md:4` | 3.6 | `docs/arch/modelagem-dados.md` | > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/architecture.md`. |
+| `docs/multiplos-pets.md:52` | 3.6.2 | `docs/arch/modelagem-dados.md` | > ✅ **P4 fechada** — `Reserva` está modelada em `architecture.md` **3.6.2**, e o dinheiro |
+| `docs/multiplos-pets.md:269` | 3.3 | `docs/arch/modelagem-dados.md` | > ✅ ***19/11/2026 — pet que faleceu*** (`architecture.md` 3.3, `cancelamentos.md` §3; |
+| `docs/multiplos-pets.md:288` | 3.6.2 | `docs/arch/modelagem-dados.md` | \| ~~P4~~ \| `Reserva` como entidade \| ✅ Fechada em `architecture.md` **3.6.2** e **`docs/arch/financeiro.md` §14** \| |
+| `docs/notificacoes.md:709` | 3.5.4 | `docs/arch/modelagem-dados.md` | \| ~~N6~~ \| Modelagem de `ViagemTaxiDog` e `ParadaMovel` \| ✅ `architecture.md` **3.5.4** e **3.5.5** \| |
+| `docs/notificacoes.md:709` | 3.5.5 | `docs/arch/modelagem-dados.md` | \| ~~N6~~ \| Modelagem de `ViagemTaxiDog` e `ParadaMovel` \| ✅ `architecture.md` **3.5.4** e **3.5.5** \| |
+
+**3. Número de seção sem `§` dentro do `architecture.md` e de `docs/arch/` que agora aponta para outro arquivo — 129.**
+
+Ex.: `capacidade em pets (3.5.4.1)` em `docs/arch/telas.md`; o 3.5.4.1 mora em `docs/arch/modelagem-dados.md`. Antes do recorte o arquivo era óbvio; agora não é.
+
+| Onde | Número | Agora está em |
+|---|---|---|
+| `docs/arch/concorrencia-agenda.md:13` | 3.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:14` | 3.5.5.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:59` | 3.5.5.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:91` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:97` | 3.5.5.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:138` | 3.5.5.10 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:159` | 3.5.7 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:164` | 3.5.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:171` | 3.5.5.10 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:194` | 3.7.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:194` | 3.7.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:198` | 3.7.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:217` | 3.7.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:264` | 3.7.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/concorrencia-agenda.md:297` | 3.7.1 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:11` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:14` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:38` | 3.6.7 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:52` | 3.6.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:67` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:138` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:173` | 3.6.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/financeiro.md:183` | 8.5 | `docs/arch/roadmap.md` |
+| `docs/arch/modelagem-dados.md:45` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/arch/modelagem-dados.md:191` | 8.8 | `docs/arch/roadmap.md` |
+| `docs/arch/modelagem-dados.md:430` | 8.18 | `docs/arch/roadmap.md` |
+| `docs/arch/modelagem-dados.md:716` | 8.11 | `docs/arch/roadmap.md` |
+| `docs/arch/modelagem-dados.md:764` | 8.5 | `docs/arch/roadmap.md` |
+| `docs/arch/modelagem-dados.md:1283` | 8.16 | `docs/arch/roadmap.md` |
+| `docs/arch/roadmap.md:17` | 3.9 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:72` | 3.7.7 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:90` | 3.8.7 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:94` | 3.3.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:107` | 3.8.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:139` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:145` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:146` | 3.5.5.10 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:166` | 3.6.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/roadmap.md:188` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/seguranca-lgpd.md:27` | 3.6.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/seguranca-lgpd.md:31` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/arch/seguranca-lgpd.md:41` | 3.8.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/seguranca-lgpd.md:43` | 3.6.10 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/seguranca-lgpd.md:60` | 3.6.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/seguranca-lgpd.md:104` | 8.22 | `docs/arch/roadmap.md` |
+| `docs/arch/telas.md:241` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/arch/telas.md:412` | 3.8.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:418` | 3.8.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:477` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:495` | 3.9.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:580` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:586` | 8.12 | `docs/arch/roadmap.md` |
+| `docs/arch/telas.md:589` | 3.5.5.9 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:590` | 3.5.5.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:594` | 3.5.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:614` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:631` | 3.6.9 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:638` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/arch/telas.md:651` | 3.5.4.1 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:654` | 3.7.7 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:697` | 3.5.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:697` | 3.8.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:698` | 3.5.4.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:703` | 3.9.5 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:705` | 3.9.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:706` | 3.9.6 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:737` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:738` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/arch/telas.md:763` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:64` | 3.9 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:256` | 3.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:257` | 3.3.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:266` | 3.9.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:266` | 3.7.5 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:267` | 8.20 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:318` | 3.5.4.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:327` | 3.9.5 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:338` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:339` | 3.5.4.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:344` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:356` | 3.5.5.6 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:359` | 3.5.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:374` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:456` | 8.14 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:457` | 8.21 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:458` | 3.9.1 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:459` | 8.18 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:460` | 8.16 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:472` | 8.12 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:490` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:490` | 3.5.5.10 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:491` | 8.20 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:502` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:505` | 3.9.6 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:508` | 8.5 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:508` | 8.22 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:511` | 3.9.1 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:511` | 3.6.5 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:511` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:513` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:515` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:517` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:519` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:526` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:526` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:528` | 8.14 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:529` | 3.8.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:531` | 3.8.6 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:533` | 8.3 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:534` | 3.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:534` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:550` | 3.3.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:584` | 3.7.6 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:599` | 3.5.5.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:599` | 3.5.5.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:599` | 3.5.5.10 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:601` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:603` | 3.7.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:603` | 3.6.7 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:603` | 3.5.7 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:603` | 3.5.4 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:603` | 3.7.5 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:603` | 3.6.2 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:605` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:608` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:609` | 8.14 | `docs/arch/roadmap.md` |
+| `docs/architecture.md:611` | 3.7.3 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:618` | 3.1 | `docs/arch/modelagem-dados.md` |
+| `docs/architecture.md:618` | 3.9 | `docs/arch/modelagem-dados.md` |
+
+**Pronto quando.**
+- testes: não tem — só documento. A conferência é a do PR #47: a lista `arquivo:linha:token`
+  de `grep -rno "§[0-9][0-9.]*" docs/ claude/ CLAUDE.md .claude/` sai igual antes e depois,
+  ou só com os `§` que a tarefa acrescentou, contados no PR; e nenhuma linha criada ou apagada.
+- PR: cada uma das 150 ocorrências como **alterada** ou **mantida, com o motivo**.
+- tela: não tem — documento.
+
+**Para se.** A correção de uma referência exigir mudar a redação da frase — fica sem
+alteração e vai listada no PR, não para a tarefa.
 
 **— Fixo —**
 
