@@ -82,9 +82,11 @@ lê o `EXPIRADO` que ela grava.
 fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os documentos que ela
 corrige. **T-069 a T-080** *(decisões de arquitetura de 21 e 22/11)* ficam na seção nova
 *"— Cadastro do fornecedor, back-office e páginas legais —"*, logo antes do *"— Endurecimento
-—"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem **T-080 → T-069 → T-070
-→ T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 → T-079**. T-011, T-035, T-036,
-T-037, T-042 e T-065 ganharam critérios; a T-042 passa a depender da T-080 (e-mail).
+—"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem ~~**T-080 →**~~ **T-069 →
+T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 → T-079**. T-011, T-035,
+T-036, T-037, T-042 e T-065 ganharam critérios; a T-042 passa a depender da T-080 (e-mail).
+*Ajuste de 22/11 (respostas do item 0 do PR #50):* **a T-080 fica logo antes da T-014**, na E3.5,
+e a T-014 depende dela — a recuperação de senha manda e-mail.
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -1267,6 +1269,41 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 
 **Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
+### T-080 · e-mail em produção (Resend)
+
+> *22/11/2026 (ajustes do arquiteto a partir das respostas do item 0 do PR #50):* saiu da seção
+> *"— Cadastro do fornecedor, back-office e páginas legais —"* e veio para **logo antes da
+> T-014**, que depende dela: a recuperação de senha manda e-mail, e hoje não há envio. Ganhou no
+> *Para se* o domínio de envio. Tipo, Revisores e Merge não mudaram.
+
+| | |
+|---|---|
+| **Etapa** | antes do piloto |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Ligar o envio de e-mail de verdade em produção: hoje não há `EMAIL_BACKEND` nem
+provedor configurado (vale o SMTP padrão do Django). Provedor **com plano gratuito** — o
+**Resend Free**, já escolhido em `docs/arch/hospedagem.md` §13.1 e `custos.md` (3.000/mês), nada
+que gere custo antes do teste.
+
+**Referência.** `docs/arch/hospedagem.md` §13.1, §13.7 · `custos.md` (Resend) ·
+`notificacoes.md` §10.1 · `docs/arch/telas.md` §17.11.8 (recuperação de senha).
+
+**Pronto quando.**
+- testes: em teste e em dev o backend é o de memória/console (nenhum e-mail sai); em produção o
+  backend lê a chave de variável de ambiente, e **sem a chave o `settings.py` falha fechado**
+  (`docs/arch/hospedagem.md` §13.10); o remetente vem de configuração.
+- tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração.
+
+**Para se.** Mudança em `settings.py` e `render.yaml` (§10.4 item 4) · dependência nova (item 3),
+se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`)
+· *(22/11)* domínio de envio não verificado no Resend (DNS) — pendência da Thábata
+(`docs/status.md` §11.1).
+
 ### T-014 · conta do tutor
 
 | | |
@@ -1298,10 +1335,15 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   enviado"* é **a mesma** para e-mail com e sem conta (nenhuma tela revela quem é cliente);
   depois de salvar a senha nova o tutor **entra de novo**; o e-mail tem o assunto *"Crie uma
   senha nova na {BRAND.name}"* e o botão *"Criar senha nova"* (`marca-identidade.md` §6.9).
+- testes *(22/11 — `docs/arch/telas.md` §17.11.19 item 27, `docs/arch/seguranca-lgpd.md` §16.6)*:
+  *"Entrar"* aceita **e-mail, celular ou usuário da equipe (`OPERADOR`)**; a recuperação de
+  senha **responde pelo formato do que foi digitado e nunca revela se o usuário existe**; usuário
+  da equipe recebe *"Peça ao responsável pelo pet shop"*.
 - tela: `conta-tutor.html` e `-tablet-desktop` (recuperação: 10–15, K7–K11).
 
-**Para se.** Migration de constraint — `UNIQUE` em `PerfilCliente.telefone` (item 1) ·
-`config/settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · Migration de constraint —
+`UNIQUE` em `PerfilCliente.telefone` (item 1) · `config/settings.py` (item 4) · houver pendência
+aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-015 · tela de cadastro do pet
 
@@ -2323,38 +2365,15 @@ processo.
 > *22/11/2026 — das decisões de arquitetura de 21 e 22/11* (`docs/arch/telas.md` §17.11.19–21,
 > `docs/arch/modelagem-dados.md` §3.9.7, `architecture.md` §6). Ficam antes do *"—
 > Endurecimento —"*, para a revisão da T-051 alcançá-las, e antes do piloto (T-043). A ordem física
-> é a de dependência: **T-080 → T-069 → T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 →
-> T-077 → T-078 → T-079**.
-
-### T-080 · e-mail em produção (Resend)
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Ligar o envio de e-mail de verdade em produção: hoje não há `EMAIL_BACKEND` nem
-provedor configurado (vale o SMTP padrão do Django). Provedor **com plano gratuito** — o
-**Resend Free**, já escolhido em `docs/arch/hospedagem.md` §13.1 e `custos.md` (3.000/mês), nada
-que gere custo antes do teste.
-
-**Referência.** `docs/arch/hospedagem.md` §13.1, §13.7 · `custos.md` (Resend) ·
-`notificacoes.md` §10.1 · `docs/arch/telas.md` §17.11.8 (recuperação de senha).
-
-**Pronto quando.**
-- testes: em teste e em dev o backend é o de memória/console (nenhum e-mail sai); em produção o
-  backend lê a chave de variável de ambiente, e **sem a chave o `settings.py` falha fechado**
-  (`docs/arch/hospedagem.md` §13.10); o remetente vem de configuração.
-- tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração.
-
-**Para se.** Mudança em `settings.py` e `render.yaml` (§10.4 item 4) · dependência nova (item 3),
-se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`).
+> é a de dependência: ~~**T-080 →**~~ **T-069 → T-070 → T-071 → T-072 → T-073 → T-074 → T-076 →
+> T-075 → T-077 → T-078 → T-079**. *(22/11: a T-080 subiu para logo antes da T-014, na E3.5.)*
 
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
+
+> *22/11/2026 (ajustes do arquiteto a partir das respostas do item 0 do PR #50):* **o status
+> substitui `Fornecedor.ativo`** — os dois não convivem —, com a regra da migration decidida, e
+> fica registrado onde mora cada campo (`docs/arch/modelagem-dados.md` §3.9.1, `docs/arch/telas.md`
+> §17.11.19 item 5a). Tipo, Revisores e Merge não mudaram.
 
 | | |
 |---|---|
@@ -2369,13 +2388,27 @@ se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-de
 APROVADO | RECUSADO`, `APROVADO ↔ PAUSADO`), **CNPJ** com dígitos verificadores e **razão
 social** obrigatórios, **mudanças pendentes** (CNPJ, chave Pix, endereço da loja) e o
 **histórico de ações administrativas**, só de inserção. A busca e a reserva passam a exigir
-`APROVADO` + catálogo + vaga.
+`APROVADO` + catálogo + vaga. **O status substitui `Fornecedor.ativo`** *(22/11)*.
 
-**Referência.** `docs/arch/telas.md` §17.11.19 A, C, D · `docs/arch/modelagem-dados.md` §3.9.1 ·
-`docs/arch/seguranca-lgpd.md` §16.1.
+**Onde mora cada coisa** *(22/11)*: **status de aprovação no `Fornecedor`**; **CNPJ, razão social
+e chave Pix na `Empresa`** (o titular da chave é o CNPJ); **endereço e coordenada no
+`Fornecedor`**. **Cada mudança pendente fica junto do campo que ela muda** — CNPJ novo e chave
+nova na `Empresa`, endereço novo no `Fornecedor`.
+
+**Referência.** `docs/arch/telas.md` §17.11.19 A, C, D (item 5a) · `docs/arch/modelagem-dados.md`
+§3.9.1 · `docs/arch/seguranca-lgpd.md` §16.1.
 
 **Pronto quando.**
 - migration: status, CNPJ, razão social, mudanças pendentes, histórico.
+- migration *(22/11)*: **`Fornecedor.ativo` sai**, substituído pelo status. Dados:
+  `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`. **Todo código que lê `ativo` passa a ler
+  o status** — hoje: `agendamentos/views.py:208` (`_fornecedor_ativo`, usado em seis views),
+  `agendamentos/services/busca.py:206`, `agendamentos/services/horarios_fixo.py:103`,
+  `agendamentos/services/reserva.py:262`, o Admin (`fornecedores/admin.py:58`, `:145`, `:146`) e
+  o seed. *(`Profissional.ativo`, `fornecedores/models.py:168`, não muda.)*
+- testes *(22/11)*:
+  - **nenhuma consulta de busca ou de reserva usa mais `ativo`**;
+  - a migration de dados leva `ativo=True` a `APROVADO` e `ativo=False` a `PAUSADO`.
 - testes:
   - fornecedor não `APROVADO` nunca aparece na busca nem recebe reserva;
   - `APROVADO` sem catálogo ou sem vaga não aparece;
@@ -2388,9 +2421,10 @@ social** obrigatórios, **mudanças pendentes** (CNPJ, chave Pix, endereço da l
 - tela: não tem — modelo e serviço; as telas são da T-070 e da T-072.
 
 **Para se.** Migration que altera coluna ou dado existente (§10.4 item 1): `Fornecedor.ativo`
-(`fornecedores/models.py:52`) e o status novo precisam de regra para os fornecedores que já
-existem (seed). *(22/11: a unicidade do CNPJ não é mais motivo de parada — `Empresa.cnpj` fica
-como está.)*
+(`fornecedores/models.py:52`) sai e vira status. ~~precisam de regra para os fornecedores que já
+existem (seed)~~ *(22/11: a regra está decidida — `ativo=True` → `APROVADO`, `ativo=False` →
+`PAUSADO`; a parada continua, para mostrar a migration antes de aplicar.)* *(22/11: a unicidade
+do CNPJ não é mais motivo de parada — `Empresa.cnpj` fica como está.)*
 
 ### T-070 · cadastro do fornecedor
 
