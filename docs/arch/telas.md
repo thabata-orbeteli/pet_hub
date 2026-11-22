@@ -826,8 +826,13 @@ pessoa da plataforma com acesso ao back-office.
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
    Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
    `notificacoes.md` §10.1), e o estado aparece no painel.
-8. **CNPJ repetido não bloqueia** (a multi-unidade, `docs/arch/roadmap.md` §8.19, vai precisar
-   disso). Na aprovação aparece o aviso *"CNPJ já cadastrado em {fornecedor}"*.
+8. ~~**CNPJ repetido não bloqueia**~~ **CNPJ já cadastrado é recusado** *(revisto pelo arquiteto
+   em 22/11/2026, no PR)* — **no cadastro e na troca de CNPJ**, com a mensagem *"Este CNPJ já está
+   cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (`{BRAND.name}` =
+   *Auzza* hoje). **`Empresa.cnpj` continua único.** Sai o aviso *"CNPJ já cadastrado em
+   {fornecedor}"* da aprovação. **Por quê:** na multi-unidade (`docs/arch/roadmap.md` §8.19) as
+   lojas são `Fornecedor` da **mesma** `Empresa`, com o mesmo CNPJ — o CNPJ nunca precisa
+   repetir entre empresas (`docs/arch/modelagem-dados.md` §3.9.1).
 9. **A coordenada é digitada pela dona na aprovação, só para Pet Shop** (endereço da loja). Pet
    Móvel não tem coordenada. **Mantém a decisão de 19/11** (sem geocodificador, `architecture.md`
    §6); a fonte **não pode ser o Google** (cláusula 6.3, `docs/arch/roadmap.md` §8.17).

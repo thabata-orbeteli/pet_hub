@@ -532,7 +532,8 @@ em manual clínico é assumir um papel que a Pet Hub não tem — ela não prest
 *Todo motivo começa com maiúscula e termina com ponto. Antes de 22/11 a coluna era só o porquê
 (nada a cortar · dano ao pelo e à termorregulação · descaracteriza · não há comprimento a
 modelar), e o seed (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) guarda frases
-curtas em minúscula — a T-037 reescreve.*
+curtas em minúscula — a T-037 reescreve. Os textos valem para cão e gato: as duas linhas de
+gato do seed (`CURTO` na máquina e na tesoura) usam os mesmos textos de cão curto.*
 
 > ✅ **No carrinho, o bloqueado aparece ~~em cinza~~ com o `motivo`, sem esmaecer** da
 > `AplicabilidadeServico` *(decidido em 27/10 · registrado em 14/11/2026 · "sem esmaecer" em

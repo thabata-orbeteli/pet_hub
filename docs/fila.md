@@ -1464,10 +1464,9 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
     temperatura."*
   - Tosa na máquina·`DURO`: *"A máquina amolece e desbota o pelo duro de forma permanente."*
   - Tosa na tesoura·`CURTO`: *"Pelo curto não tem comprimento para modelar na tesoura."*
-  - ⚠️ o seed atual (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) tem **seis**
-    linhas: as quatro de cão e mais **gato·`CURTO`** em máquina e em tesoura. Os textos acima são
-    por serviço·pelagem e não citam espécie; **se a sessão precisar de texto diferente para
-    gato, para e pergunta** — não inventa.
+  - o seed atual (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) tem **seis**
+    linhas: as quatro de cão e mais **gato·`CURTO`** em máquina e em tesoura. **As duas de gato
+    usam os mesmos textos de cão curto** — máquina e tesoura *(decidido no PR, 22/11/2026)*.
 - tela: `carrinho.html` (ícone e texto com o motivo, sem esmaecer) e os textos da busca —
   pendências **13, 20 e 23**.
 
@@ -2224,7 +2223,7 @@ processo.
 
 **— Busca completa —**
 
-### T-038 · coordenada do fornecedor digitada no Admin
+### T-038 · coordenada digitada pela dona na aprovação, no back-office (só Pet Shop)
 
 | | |
 |---|---|
@@ -2238,15 +2237,23 @@ processo.
 > *19/11/2026:* era *"geocodificar o endereço do fornecedor"* (Mapbox Permanent). Geocodificação
 > é step 2 — sem custo novo antes do teste (`architecture.md` §6, linha de 19/11).
 
-**Objetivo.** Coordenada do fornecedor digitada pela equipe no Admin (latitude e longitude), com
-validação de faixa; sem serviço de geocodificação, sem dependência nova.
+> *22/11/2026:* ~~"coordenada do fornecedor digitada no Admin"~~ → **digitada pela dona na
+> aprovação, no back-office, só para Pet Shop** (`docs/arch/telas.md` §17.11.19 item 9). Pet
+> Móvel não tem coordenada. O Django Admin fica só para emergência.
 
-**Referência.** G21 · `docs/arch/modelagem-dados.md` §3.8.5, `docs/arch/seguranca-lgpd.md` §16.3, `architecture.md` §6 (19/11).
+**Objetivo.** Coordenada do Pet Shop (latitude e longitude) **digitada pela dona na aprovação, no
+back-office**, com validação de faixa; Pet Móvel sem coordenada; sem serviço de geocodificação,
+sem dependência nova. Esta tarefa faz a regra e o serviço; **o campo na tela de aprovação é da
+T-072**, que chama esse serviço. Até lá, o seed preenche a coordenada dos Pet Shops.
+
+**Referência.** G21 · `docs/arch/modelagem-dados.md` §3.8.5, `docs/arch/seguranca-lgpd.md` §16.3,
+`docs/arch/telas.md` §17.11.19 item 9, `architecture.md` §6 (19/11).
 
 **Pronto quando.**
-- testes: coordenada fora da faixa é recusada no campo, nas duas portas (serviço e Admin), e a
-  válida passa (controle); o endereço do tutor nunca ganha coordenada; nenhuma chamada de rede.
-- tela: o Admin — dado para a T-039.
+- testes: coordenada fora da faixa é recusada no campo, nas portas que existirem (serviço e
+  Admin, que continua porta de emergência), e a válida passa (controle); **Pet Móvel não recebe
+  coordenada**; o endereço do tutor nunca ganha coordenada; nenhuma chamada de rede.
+- tela: o campo na aprovação do back-office vem na T-072 — aqui, o dado para a T-039.
 
 **Para se.** —
 
@@ -2265,7 +2272,8 @@ validação de faixa; sem serviço de geocodificação, sem dependência nova.
 > pago, `architecture.md` §6, linha de 19/11). Ficam a distância, a ordenação e a nota.
 
 **Objetivo.** A antiga onda 2 da busca, agora no MVP, menos a geolocalização: distância em km a
-partir da coordenada do fornecedor digitada no Admin (T-038), ordenação e nota.
+partir da coordenada do Pet Shop digitada pela dona na aprovação (T-038; *até 22/11, "no
+Admin"*), ordenação e nota.
 
 **Referência.** `docs/arch/modelagem-dados.md` §3.8.6, §3.8.7, `docs/arch/telas.md` §17.11.4 (15/11), `docs/arch/telas.md` §17.11.7, `architecture.md` §6 (19/11) ·
 `cancelamentos.md` §8.1.
@@ -2371,14 +2379,16 @@ social** obrigatórios, **mudanças pendentes** (CNPJ, chave Pix, endereço da l
   - `APROVADO` sem catálogo ou sem vaga não aparece;
   - pausar não altera reserva existente;
   - CNPJ com dígito inválido é recusado;
+  - **CNPJ repetido → recusa**, no cadastro e na troca de CNPJ, com *"Este CNPJ já está
+    cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* — e um CNPJ
+    novo passa (controle); `Empresa.cnpj` continua único *(revisto no PR, 22/11/2026)*;
   - o histórico não pode ser editado nem apagado pela aplicação.
 - tela: não tem — modelo e serviço; as telas são da T-070 e da T-072.
 
-**Para se.** Migration que altera coluna ou dado existente (§10.4 item 1): hoje `Empresa.cnpj` é
-`unique=True` (`fornecedores/models.py:23`) e a decisão é *"CNPJ repetido não bloqueia"* — se
-tirar a unicidade, ou se o CNPJ repetido vira outra `Empresa` ou a mesma, é decisão do plan mode,
-com a Thábata; `Fornecedor.ativo` (`fornecedores/models.py:52`) e o status novo precisam de
-regra para os fornecedores que já existem (seed).
+**Para se.** Migration que altera coluna ou dado existente (§10.4 item 1): `Fornecedor.ativo`
+(`fornecedores/models.py:52`) e o status novo precisam de regra para os fornecedores que já
+existem (seed). *(22/11: a unicidade do CNPJ não é mais motivo de parada — `Empresa.cnpj` fica
+como está.)*
 
 ### T-070 · cadastro do fornecedor
 
@@ -2432,7 +2442,8 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
   - chave no formato de CPF é recusada;
   - chave nova não aparece no checkout antes da aprovação;
   - aprovar troca, recusar mantém a anterior;
-  - CNPJ e endereço novos seguem a mesma regra;
+  - CNPJ e endereço novos seguem a mesma regra; CNPJ novo já cadastrado é recusado na hora,
+    sem virar mudança pendente (regra da T-069);
   - o checkout mostra a razão social.
 - tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
   painel do dono — pendências **14, 15 e 24**.
@@ -2453,7 +2464,8 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
 | **Merge** | `manual` |
 
 **Objetivo.** O back-office da dona com ações: aprovar e recusar cadastro e mudanças pendentes
-(antigo e novo lado a lado), **digitar a coordenada** do Pet Shop na aprovação, pausar e
+(antigo e novo lado a lado), **digitar a coordenada** do Pet Shop na aprovação (serviço da
+T-038), pausar e
 reativar, bloquear e desbloquear tutor — com as telas do tutor bloqueado e do fornecedor
 pausado; confirmação em toda ação; atualização a cada 1 minuto; **contato da equipe em
 configuração** (§17.11.19 H).
@@ -2470,7 +2482,7 @@ configuração** (§17.11.19 H).
 - tela: back-office (em análise, mudanças pendentes, ações) e as telas de pausado e bloqueado —
   pendências **15 e 25**.
 
-**Para se.** depois da T-071 e da T-065 · houver pendência aberta para esta tela em
+**Para se.** depois da T-071 e da T-065 e da T-038 · houver pendência aberta para esta tela em
 *"Pendências para o designer"* (`docs/mocks/telas.md`) — **15 e 25**.
 
 ### T-073 · back-office: fichas, clientes e movimentado

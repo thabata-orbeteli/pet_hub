@@ -1485,8 +1485,9 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > ✅ ***22/11/2026 — autocadastro do fornecedor*** (`docs/arch/telas.md` §17.11.19; **T-069,
 > T-071**). O fornecedor se cadastra sozinho: **CNPJ obrigatório** (dígitos verificadores, sem
 > API) e **razão social obrigatória**, separada do nome exibido; **status** `RASCUNHO →
-> EM_ANALISE → APROVADO | RECUSADO`, com `APROVADO ↔ PAUSADO`; **CNPJ repetido não bloqueia** —
-> aviso na aprovação; **chave Pix** de tipo CNPJ, e-mail, celular ou aleatória (**formato de CPF
+> EM_ANALISE → APROVADO | RECUSADO`, com `APROVADO ↔ PAUSADO`; **CNPJ já cadastrado é recusado**,
+> no cadastro e na troca — **`Empresa.cnpj` continua único**, porque a multi-unidade é N
+> `Fornecedor` na mesma `Empresa`; **chave Pix** de tipo CNPJ, e-mail, celular ou aleatória (**formato de CPF
 > recusado**); **CNPJ, chave Pix e endereço da loja mudam por mudança pendente** — até a dona
 > aprovar, vale o aprovado; e um **histórico de ações administrativas só de inserção**. A regra
 > vive no §17.11.19; o desenho das tabelas é do plan mode da T-069.
