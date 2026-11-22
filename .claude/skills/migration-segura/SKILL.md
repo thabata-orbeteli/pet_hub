@@ -20,7 +20,7 @@ que a sustenta precisa ter o mesmo `WHERE` — senão o Postgres mantém um
 
 ## `DEFERRABLE INITIALLY DEFERRED` só onde o recurso é remanejável
 
-§10.2: as quatro exclusion constraints da agenda usam `EXCLUDE USING gist`.
+`docs/arch/concorrencia-agenda.md` §10.2: as quatro exclusion constraints da agenda usam `EXCLUDE USING gist`.
 Só duas levam `DEFERRABLE INITIALLY DEFERRED` — `profissional_sem_sobreposicao`
 e `van_sem_sobreposicao` — porque o painel deixa o dono **remanejar** quem
 atende: sem `DEFERRABLE`, o estado intermediário de uma troca (A e B

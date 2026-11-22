@@ -70,7 +70,7 @@ Corte executado majoritariamente **à tesoura**, preservando a estrutura do pelo
  
 Exige tosador qualificado, leva o dobro ou o triplo do tempo da tosa na máquina, e é o
 serviço de **maior valor agregado** do banho e tosa. É também o que mais justifica a
-avaliação por profissional (`architecture.md` §8.2): o resultado depende da pessoa, não
+avaliação por profissional (`docs/arch/roadmap.md` §8.2): o resultado depende da pessoa, não
 do estabelecimento.
  
 > ⚠️ **Um serviço só, não dois.** "Padrão da raça" e "ursinho" são **estilos**, não
@@ -101,7 +101,7 @@ depois que ele já começou**, com duas consequências ao mesmo tempo:
 - **preço** — precisa de autorização do tutor;
 - **agenda** — serviço a mais é tempo a mais, e o próximo cliente escorrega.
 É o caso dominante do *ajuste de valor durante o atendimento*
-(`architecture.md` §8.6, step 2), e uma das duas origens da cascata de atraso
+(`docs/arch/roadmap.md` §8.6, step 2), e uma das duas origens da cascata de atraso
 (`cancelamentos.md` §7.4).
  
 ### 1.7 Trimming — *alargado para pelo duplo em 14/09/2026*
@@ -191,7 +191,7 @@ banheira e tempo. Para o Pet Hub vale a régua da operação, não a da raça.
 2 kg e um Shih Tzu de 9 kg é real, sobretudo na tosa. Se a validação de campo mostrar
 que ninguém usa, fundir é trivial; separar depois obriga a remexer preço já cadastrado.
  
-> ⚠️ **Estas faixas são dado versionado, não constante no código** — `architecture.md`
+> ⚠️ **Estas faixas são dado versionado, não constante no código** — `docs/arch/modelagem-dados.md`
 > §3.3 e gatilho G8. Recalibrar com dado próprio precisa gerar uma **nova versão** da
 > tabela, nunca editar a vigente.
  
@@ -209,7 +209,7 @@ Guardar o porte no perfil (é dado útil), mas precificar por pelagem.
  
 > ⚠️ **`PEQUENO` de gato não é `PEQUENO` de cão** — até 4 kg contra 5–10 kg. Por isso a
 > **espécie entra na chave** da célula de preço e da aplicabilidade
-> (`architecture.md` §3.4.2).
+> (`docs/arch/modelagem-dados.md` §3.4.2).
  
 ---
  
@@ -316,7 +316,7 @@ Derivada da raça, com o tutor podendo corrigir, cobrindo SRD e mestiços.
  
 As pessoas erram ao escolher "médio", mas sabem que o cachorro tem uns 8 quilos. O
 sistema deriva o porte, e ainda se ganha o peso real para recalibrar as faixas depois.
-*Fechado em 25/08/2026 — `architecture.md` §3.3.*
+*Fechado em 25/08/2026 — `docs/arch/modelagem-dados.md` §3.3.*
  
 ### 4.5 Peso aferido no atendimento — *fechado em 25/08/2026*
  
@@ -333,14 +333,14 @@ pesou o Thor: 12 kg. Atualizamos o perfil."*
  
 A distinção importa por dois motivos: o tutor não é pego de surpresa com o preço mudando
 sem explicação, e fica registrado **quem mediu** — o que passa a valer dinheiro quando o
-ajuste de valor entrar (`architecture.md` §8.6).
+ajuste de valor entrar (`docs/arch/roadmap.md` §8.6).
  
 **O que acontece com o dinheiro:**
  
 | Momento | O que acontece |
 |---|---|
 | **MVP** | O perfil é corrigido. **O atendimento em curso não é recobrado** — o pet shop absorve a diferença daquele dia |
-| **Step 2** | A diferença é cobrada, com aceite do tutor (`architecture.md` §8.6) |
+| **Step 2** | A diferença é cobrada, com aceite do tutor (`docs/arch/roadmap.md` §8.6) |
  
 **Por que isso é aceitável no MVP:** o prejuízo é de **um atendimento por pet**. Corrigido
 o perfil, o preço sai certo da próxima vez — e **em qualquer pet shop**, porque o perfil é
@@ -358,7 +358,7 @@ próxima vez**. O pet shop preenche por interesse próprio, não por disciplina.
 | Condição | Como é determinada |
 |---|---|
 | `AGRESSIVO` | flag declarada no perfil do pet |
-| `IDOSO` | **derivada** de data de nascimento + porte — tabela em `architecture.md` §3.3.2 |
+| `IDOSO` | **derivada** de data de nascimento + porte — tabela em `docs/arch/modelagem-dados.md` §3.3.2 |
 | `NECESSIDADES_ESPECIAIS` | flag declarada — **campo estruturado**, não só o texto livre de "problema de saúde", senão não casa com a declaração do fornecedor e não vira filtro |
  
 Cada fornecedor declara, por condição, **três estados distintos**:
@@ -370,7 +370,7 @@ Cada fornecedor declara, por condição, **três estados distintos**:
 | **atende, com acréscimo** | valor ou percentual — **varia de estabelecimento para estabelecimento** |
  
 **Escopo MVP:** entram **se atende** e **quantos minutos a mais** o atendimento leva. O
-**acréscimo em dinheiro fica para o step 2** (`architecture.md` §8.7).
+**acréscimo em dinheiro fica para o step 2** (`docs/arch/roadmap.md` §8.7).
  
 Os minutos não são funcionalidade de preço, são **correção de agenda** — pet que leva
 30 min a mais sem esse tempo reservado faz o dia inteiro escorregar, e a duração alimenta
@@ -383,7 +383,7 @@ de porte entre um banho e o outro**. Um pet que começa a tomar banho com 3 mese
 noutra faixa de peso no atendimento seguinte, e assim até por volta de 1 ano.
  
 A solução é **confirmar o peso com o tutor antes de cada agendamento** enquanto o pet
-tiver menos de ~1 ano. **Step 2** — `architecture.md` §8.8 e `notificacoes.md` §2.4.
+tiver menos de ~1 ano. **Step 2** — `docs/arch/roadmap.md` §8.8 e `notificacoes.md` §2.4.
  
 É **prevenção** do ajuste de valor durante o atendimento, não um caso dele.
  
@@ -418,7 +418,7 @@ exceções. Uma fonte da verdade — a célula —, configuração em lote.
 **Estado inicial: `NAO_OFERECE`** *(K1)*. Nada vem pré-marcado como oferta pela
 plataforma; o dono configura. Cadastro incompleto mostra um pet shop com menos serviços,
 nunca um prometendo o que não faz. Na prática a matriz **nasce vazia** — célula ausente já é
-esse estado, sem linha nenhuma (`architecture.md` §3.4.6).
+esse estado, sem linha nenhuma (`docs/arch/modelagem-dados.md` §3.4.6).
  
 ### 5.2 ⚠️ Um item `INCLUSO` não tem preço zero
  
@@ -441,7 +441,7 @@ está sendo entregue junto. Mesma informação, efeito oposto.
  
 ### 5.4 Consequência para o modelo de dados
  
-Fechado em `architecture.md` §3.4.1 — **dois níveis**:
+Fechado em `docs/arch/modelagem-dados.md` §3.4.1 — **dois níveis**:
  
 ```
 ItemCatalogo    fornecedor_id, servico_id
@@ -487,7 +487,7 @@ oferta cadastrada não há produto.** É gargalo de negócio, não detalhe de UX
 > custa 1,4× o pequeno"* — ele tem a tabela de balcão na cabeça, **um preço e um tempo por
 > porte** (`architecture.md` §4.21). **Sem multiplicadores.**
 
-✅ **O cadastro em lote** *(14/11/2026, `architecture.md` §17.11.14, G24)*:
+✅ **O cadastro em lote** *(14/11/2026, `docs/arch/telas.md` §17.11.14, G24)*:
 
 - **Por serviço, o modo** — **"Cobro · Incluso no banho · Não faço"** — e **preço e tempo POR
   PORTE**.
@@ -502,7 +502,7 @@ oferta cadastrada não há produto.** É gargalo de negócio, não detalhe de UX
 - **Gato tem tabela própria** (portes e pelagens dele).
 
 > ⬜ **Consequência de construção — L25** (`docs/status.md` §10): o gerador atual
-> (`catalogo.services.gerar_matriz`, `architecture.md` §3.4.4) usa multiplicadores, e
+> (`catalogo.services.gerar_matriz`, `docs/arch/modelagem-dados.md` §3.4.4) usa multiplicadores, e
 > **manter os ajustes à mão** exige o sistema saber **quais células foram ajustadas** — dado
 > que hoje não existe. Decidir o formato na sessão da tela (G24).
 
@@ -603,7 +603,7 @@ Total                                           R$ 620
  
 > ⚠️ **O bloco do pet não tem campo "Profissional"** — *25/08/2026*. No MVP o cliente
 > escolhe o **horário**; o sistema atribui o profissional e o fornecedor pode remanejar
-> (`CLAUDE.md` — Fluxo de agendamento, e `architecture.md` §3.5.6). O profissional
+> (`CLAUDE.md` — Fluxo de agendamento, e `docs/arch/modelagem-dados.md` §3.5.6). O profissional
 > aparece **na confirmação**, como informação, não como escolha.
  
 Três detalhes fazem a caixa funcionar:
@@ -611,7 +611,7 @@ Três detalhes fazem a caixa funcionar:
 - **Vem pré-preenchida com o pedido da última vez.** Na maioria das visitas o tutor não
   digita nada — só confere. *(14/11/2026)* Vem o **texto**, editável, **sem data**, com a linha
   *"Repetido do último atendimento. Confira antes de seguir."* — a data de uma reserva que pode
-  nunca ter acontecido seria texto falso (`architecture.md` §17.9, §17.11).
+  nunca ter acontecido seria texto falso (`docs/arch/telas.md` §17.9, §17.11).
 - **O placeholder ensina pelo exemplo.** `Ex: tosa bem baixinha, deixar a orelha comprida`
   recebe resposta útil; "Observações" recebe resposta vazia.
 - **A observação permanente aparece ali, só para leitura.**
@@ -704,9 +704,9 @@ fica resolvido pelo caminho que o tutor já usa toda vez que volta.
 **É preferência, não exigência.** Amanda ocupada não bloqueia o horário: o sistema atribui
 outro profissional e o agendamento acontece. A tensão entre *querer a Amanda* e *querer
 as 15h* — e como oferecer as duas saídas ao cliente — está registrada em
-`architecture.md` §8.11, para o step 2.
+`docs/arch/roadmap.md` §8.11, para o step 2.
  
-> **É também o precursor barato do agendamento recorrente** (`architecture.md` §8.5).
+> **É também o precursor barato do agendamento recorrente** (`docs/arch/roadmap.md` §8.5).
  
 ---
  
@@ -723,7 +723,7 @@ as 15h* — e como oferecer as duas saídas ao cliente — está registrada em
 | **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** |
 | ~~K8~~ | Registro técnico entra no MVP? | ✅ **Sim**, opcional por desenho (§6.3) |
 | ~~K9~~ | "Repetir último atendimento" entra no MVP? | ✅ **Sim**, com re-precificação (§6.5) e **trazendo o profissional** (§6.5.1) |
-| ~~K10~~ | Faixas de idade→`IDOSO` por porte | ✅ Fechado — tabela em `architecture.md` §3.3.2 *(07/09)* |
+| ~~K10~~ | Faixas de idade→`IDOSO` por porte | ✅ Fechado — tabela em `docs/arch/modelagem-dados.md` §3.3.2 *(07/09)* |
 | ~~K11~~ | Tosa em pelo duplo: o que bloqueia e o que não | ✅ **Só a máquina bloqueia** (§1.3, §5.7). Tosa na tesoura existe; o estilo vai na observação *(14/09)* |
  
 ---
@@ -760,15 +760,15 @@ Ver §5.5. `vigencia_inicio` / `vigencia_fim` já reservados em `ItemCatalogo`.
  
 ### 8.3 Acréscimo em dinheiro por condição do pet
  
-`architecture.md` §8.7. A tabela já existe no MVP com `atende` e os minutos.
+`docs/arch/roadmap.md` §8.7. A tabela já existe no MVP com `atende` e os minutos.
  
 ### 8.4 Reconfirmação de peso de filhote
  
-Ver §4.7. Régua em `notificacoes.md` §2.4; modelo em `architecture.md` §8.8.
+Ver §4.7. Régua em `notificacoes.md` §2.4; modelo em `docs/arch/roadmap.md` §8.8.
  
 ### 8.5 Cobrança da diferença de peso e de serviço não agendado
  
-Ver §4.5 e §1.6. É o *ajuste de valor durante o atendimento* — `architecture.md` §8.6.
+Ver §4.5 e §1.6. É o *ajuste de valor durante o atendimento* — `docs/arch/roadmap.md` §8.6.
  
 ### 8.6 Reajuste de preço em massa
  
@@ -777,5 +777,5 @@ nem existem no cadastro (§5.6).
  
 ### 8.7 Escolha explícita de profissional
  
-Ver §6.5.1. `architecture.md` §8.11 (a tensão preferência × horário) e §8.12 (agenda por
+Ver §6.5.1. `docs/arch/roadmap.md` §8.11 (a tensão preferência × horário) e §8.12 (agenda por
 profissional). Também é o que destrava a **avaliação por profissional** (§1.4).

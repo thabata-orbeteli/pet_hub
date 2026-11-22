@@ -66,7 +66,7 @@ CLAUDE CODE
 ```
 
 **Plan mode é o único lugar onde o plano encontra o código que existe.** Daqui eu raciocino
-sobre o §14, mas não sei que o `services.py` já tem uma função de recomposição.
+sobre o `docs/arch/financeiro.md` §14, mas não sei que o `services.py` já tem uma função de recomposição.
 
 ⚠️ **E é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
 
@@ -103,7 +103,7 @@ HOOK      age NA PORTA           →  "não passa"
 > ler um documento e formar juízo.
 
 > ⚠️ **O teste de todo agente novo: qual documento ele citaria?** `revisor-financeiro` cita
-> o §14. Um "backend-developer" citaria nada — só teria opinião. Foi por isso que os 100
+> o `docs/arch/financeiro.md` §14. Um "backend-developer" citaria nada — só teria opinião. Foi por isso que os 100
 > subagentes por cargo do VoltAgent saíram: **descrevem outro stack e começam frios**, e
 > começar frio é vantagem para revisar e defeito para construir.
 
@@ -117,7 +117,7 @@ HOOK      age NA PORTA           →  "não passa"
 | **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem dos mocks validados (`docs/mocks/`) + `docs/marca-identidade.md` *(15/11/2026 — antes, de um plugin de design que não foi religado)* |
 | **QA** | hooks + skills + os revisores + TDD do `superpowers`. **Não é uma pessoa, é a rede** |
 | **Segurança** | `security-guidance` (OWASP genérico) + `revisor-de-seguranca` (o que só este projeto tem) |
-| **DevOps** | §13 fechado; deploy automático do `main` |
+| **DevOps** | `docs/arch/hospedagem.md` §13 fechado; deploy automático do `main` |
 
 ---
 
@@ -129,13 +129,13 @@ Rafael ganham os mesmos revisores.
 | Agente | Cita | Modelo | Entra |
 |---|---|---|---|
 | **`revisor-de-codigo`** | **§4** (23 práticas) + convenções Django | sonnet | **E1** |
-| **`revisor-de-testes`** | §14.2, §16.1, §10.6, §4.23 | sonnet | **E1** |
-| **`revisor-de-seguranca`** | **§16** + §13.7 | opus | **E1** |
+| **`revisor-de-testes`** | `docs/arch/financeiro.md` §14.2, `docs/arch/seguranca-lgpd.md` §16.1, `docs/arch/concorrencia-agenda.md` §10.6, `architecture.md` §4.23 | sonnet | **E1** |
+| **`revisor-de-seguranca`** | **`docs/arch/seguranca-lgpd.md` §16** + `docs/arch/hospedagem.md` §13.7 | opus | **E1** |
 | **`guarda-de-escopo`** | escopo, ondas, step 2 | sonnet | **E1** |
 | **`explorador`** | — *(isolamento de contexto)* | sonnet | sempre |
-| **`revisor-de-agenda`** | §10, §3.5, §4.19, §4.22 | opus | **E2** |
-| **`revisor-financeiro`** | §14, §3.6.7, `cancelamentos.md` §3 | opus | **E5** |
-| **`revisor-de-notificacoes`** | §15, `notificacoes.md` | sonnet | **E6** |
+| **`revisor-de-agenda`** | `docs/arch/concorrencia-agenda.md` §10, `docs/arch/modelagem-dados.md` §3.5, `architecture.md` §4.19, §4.22 | opus | **E2** |
+| **`revisor-financeiro`** | `docs/arch/financeiro.md` §14, `docs/arch/modelagem-dados.md` §3.6.7, `cancelamentos.md` §3 | opus | **E5** |
+| **`revisor-de-notificacoes`** | `docs/arch/motor-notificacoes.md` §15, `notificacoes.md` | sonnet | **E6** |
 
 **Desenho comum:** todos são `Read, Grep, Glob` — **nenhum escreve**. Revisor que corrige é
 revisor que esconde o próprio achado. Todos mandam **ler o documento** em vez de repetir a
@@ -432,7 +432,7 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 | MCP | Etapa | Decisão |
 |---|---|---|
 | **GitHub** | já | ✅ ⚠️ o PAT expira **12/02/2027** (gerado em 14/11/2026, 90 dias) — renovar na semana anterior e refazer o MCP |
-| **Asaas** (`https://docs.asaas.com/mcp`) | **E5** → **step 2** *(15/11/2026: gateway saiu do MVP; o Asaas é candidato, não escolhido — `architecture.md` §9.3)* | ✅ MCP de **documentação** — endpoints e schemas de split e subconta. Antídoto contra API inventada. Desinstalar depois. ⚠️ Sandbox só |
+| **Asaas** (`https://docs.asaas.com/mcp`) | **E5** → **step 2** *(15/11/2026: gateway saiu do MVP; o Asaas é candidato, não escolhido — `docs/arch/roadmap.md` §9.3)* | ✅ MCP de **documentação** — endpoints e schemas de split e subconta. Antídoto contra API inventada. Desinstalar depois. ⚠️ Sandbox só |
 | **Sentry** | **E6** | ✅ quando houver erro real para triar |
 | **Neon** | E1/E5 | ⚠️ prefira a **CLI** — mesma capacidade de branch, sem custo de contexto |
 | **Browser** | E3 | ⚠️ teste Playwright **no repositório**, não MCP |
@@ -587,7 +587,7 @@ E5            ⚠️ step 2 desde 15/11/2026 — o MVP não tem gateway (archite
               ↳ ponto de virada para o Max 5x
 E6            revisor-de-notificacoes em uso · MCP do Sentry
               ⚠️ /model opus na sessão inteira
-E7            §16 revisado pelo revisor-de-seguranca
+E7            `docs/arch/seguranca-lgpd.md` §16 revisado pelo revisor-de-seguranca
 
 ⚠️ 12/02/2027    o PAT do GitHub expira (gerado em 14/11/2026, 90 dias);
                  renovar na semana anterior e refazer o MCP
@@ -707,7 +707,7 @@ Cada tarefa tem:
 | **revisores** | os que o §3.1 manda para esta tarefa |
 | **objetivo** | uma frase |
 | **referência** | documento + seção — a regra vive lá, não aqui |
-| **pronto quando** | **testes + tela** — etapa não fecha sem tela (`architecture.md` §17) |
+| **pronto quando** | **testes + tela** — etapa não fecha sem tela (`docs/arch/telas.md` §17) |
 | **para se** | condições específicas da tarefa, além da lista do §10.4 |
 | **merge** | `auto` ou `manual` (§10.5) |
 | **status** | `a fazer` · `em andamento` · `feito` · `parado` |
@@ -907,7 +907,7 @@ passariam por fora do `ask`.
 **Merge commit** — nunca squash, nunca force.
 
 > ⚠️ **Merge na `main` é deploy.** O `render.yaml` declara `autoDeployTrigger: checksPass`
-> (`architecture.md` §13.7): o que passa no CI sobe. E **não há branch protection** — o
+> (`docs/arch/hospedagem.md` §13.7): o que passa no CI sobe. E **não há branch protection** — o
 > repositório é privado no plano gratuito, que não oferece. Portanto **a regra do agente não
 > é trava da plataforma; quem segura é o CI — e agora também o `ask`**, que devolve a decisão
 > à Thábata a cada merge. Um CI com teste fraco ainda vira deploy, mas não mais *sem ninguém

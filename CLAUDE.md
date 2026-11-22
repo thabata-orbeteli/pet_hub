@@ -10,7 +10,7 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
  
 | Documento | Cobre |
 |---|---|
-| `docs/architecture.md` | decisões técnicas, modelo de dados, boas práticas, escopo, roadmap, **ordem de construção (E0–E7)**, **dinheiro (§14)**, **motor de notificações (§15)**, **segurança/LGPD (§16)**, **hospedagem (§13)** |
+| `docs/architecture.md` | decisões técnicas, modelo de dados, boas práticas, escopo, roadmap, **ordem de construção (E0–E7)**, **dinheiro (`docs/arch/financeiro.md` §14)**, **motor de notificações (`docs/arch/motor-notificacoes.md` §15)**, **segurança/LGPD (`docs/arch/seguranca-lgpd.md` §16)**, **hospedagem (`docs/arch/hospedagem.md` §13)** |
 | `docs/catalogo-servicos.md` | serviços, portes, pelagens, condições do pet, modo de cobrança, observações |
 | `docs/notificacoes.md` | régua de mensagens, janela de silêncio, grade da agenda, taxi dog, fila do móvel, textos |
 | `docs/cancelamentos.md` | cancelamento pelos dois lados, ausência, atraso, retenção, repasse, confiabilidade |
@@ -19,7 +19,7 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 | `docs/marca-identidade.md` | nome provisório, tokens visuais, tipografia, regras de interface e os dois registros (tutor × balcão) |
  
 > ⚠️ **`custos.md` é o custo da Pet Hub, não o do pet shop.** O custo do fornecedor é uma
-> **funcionalidade do produto** — a área de custos do painel (`architecture.md` §3.9).
+> **funcionalidade do produto** — a área de custos do painel (`docs/arch/modelagem-dados.md` §3.9).
  
 ## Vocabulário do projeto
  
@@ -36,7 +36,7 @@ Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
 14/11/2026 — antes era só o móvel; o taxi dog veio com as telas da E3.5)*. **Onda 2**
 acrescenta **distância em km, ordenação, geolocalização e avaliação na busca**. A
 **curadoria de bairro é antes do piloto** (G55). As duas ondas são o **mesmo MVP** — onda não
-é step. `architecture.md` §17.11.4.
+é step. `docs/arch/telas.md` §17.11.4.
 
 > ✅ **Revisto em 15/11/2026 — ondas não organizam mais o trabalho.** O MVP é um **teste não
 > oficial** (Studio Pet Móvel + Pet Shop fixo de colegas + dados fictícios num ambiente de
@@ -52,7 +52,7 @@ acrescenta **distância em km, ordenação, geolocalização e avaliação na bu
 > ⚠️ **E3.5 — as telas que a E3 deixou para trás** *(25/09/2026)*. A E3 fechou busca e
 > reserva **como serviço**, com `views` explicitamente fora do recorte. Antes da E4 entra
 > uma fatia vertical fina: **busca → carrinho → checkout (sem pagar)** e a **agenda do dia
-> do fornecedor**. `architecture.md` §17.
+> do fornecedor**. `docs/arch/telas.md` §17.
 >
 > **E daí em diante cada etapa fecha com as próprias telas** — dívida de interface
 > acumulada estoura toda junta no fim, e é a parte do produto que `pytest` não cobre.
@@ -120,7 +120,7 @@ explicitamente.
 > ⚠️ **Regra de interface não é testável por `pytest`.** "Incluso" em vez de "R$ 0,00",
 > faixa em vez de minuto cravado, nota com a quantidade de avaliações, `[14h só o Thor]` —
 > todas passam num domínio perfeito e só aparecem na tela. **Por isso etapa não fecha sem
-> tela** (§17).
+> tela** (`docs/arch/telas.md` §17).
  
 ---
  
@@ -173,7 +173,7 @@ Empresa (CNPJ)
 > ⚠️ **A van do móvel não é o veículo do taxi dog.** O veículo de taxi dog **transporta** o
 > pet até a loja; a van do móvel **é** o local do atendimento. Nunca coexistem no mesmo
 > fornecedor — quem é móvel não faz taxi dog, a van já vai até o cliente.
-> `architecture.md` §3.9.2.
+> `docs/arch/modelagem-dados.md` §3.9.2.
  
 **Recorte:** o **modelo** aceita N unidades desde o MVP. **As telas de multi-unidade**
 (seletor de unidade, consolidado entre unidades, catálogo herdado) são **step 2**.
@@ -201,7 +201,7 @@ Empresa (CNPJ)
   o Pix"* no prazo, a reserva **expira sozinha** (`EXPIRADO`, origem `SISTEMA`, T-067) e o horário
   fica livre; **não há confirmação depois do prazo**. O tutor vê *"Reserva expirada"*; o dono vê
   *"expira às {hora}"* na agenda. **Cancelar antes de fazer o Pix não custa nada**, mesmo com
-  menos de 4h. `architecture.md` §3.7.3 · `docs/mocks/telas.md`, pergunta 12.
+  menos de 4h. `docs/arch/modelagem-dados.md` §3.7.3 · `docs/mocks/telas.md`, pergunta 12.
 - **Sem comissão** — decidir antes do oficial (G64).
 - **Retenção e estorno continuam sendo a regra** (`cancelamentos.md`) e aparecem nas telas, mas
   **quem aplica é o fornecedor**, fora da plataforma (*"O {pet shop} devolve R$ X pelo Pix"*). O
@@ -210,7 +210,7 @@ Empresa (CNPJ)
 - **Cancelamento por falta de pagamento** *(18/11)*: o tutor vê *"Reserva cancelada: o pet shop
   não recebeu o Pix. Se você já pagou, fale com o {pet shop}"*, com o contato; **não conta na
   confiabilidade de nenhum dos lados**, sem retenção, e o horário volta a ficar livre. Status e
-  origem técnicos: plan mode da T-017. `architecture.md` §3.7.3.
+  origem técnicos: plan mode da T-017. `docs/arch/modelagem-dados.md` §3.7.3.
 - ⚠️ **Risco, sem decisão:** a confirmação é manual — se o dono esquecer, o tutor que pagou fica
   pendente. Observar no teste com o Studio (G68). *19/11:* com o prazo de 20 min, o esquecimento
   expira a reserva; e o tutor que paga **depois** do prazo depende do pet shop para devolver
@@ -230,7 +230,7 @@ Empresa (CNPJ)
   de marketplaces como iFood e Uber.
 - **Comissão separada automaticamente pelo split.** Referência **10%**, configurável, sobre o
   total da reserva **incluindo taxi dog**, nunca sobre valor retido.
-- **Escolha do gateway:** as 12 perguntas eliminatórias de `architecture.md` §9.3 continuam
+- **Escolha do gateway:** as 12 perguntas eliminatórias de `docs/arch/roadmap.md` §9.3 continuam
   valendo; subconta com retenção e liberação sob comando é eliminatório. Candidatos: Asaas,
   Pagar.me, Iugu, Zoop, Stripe Connect.
 
@@ -253,7 +253,7 @@ Empresa (CNPJ)
 | **Cancelamento pelo fornecedor** | **plataforma** |
  
 Regra única, sem exceções — e **o fornecedor nunca fica negativo**: no pior caso recebe
-zero. `cancelamentos.md` §3.0 · tabela completa de split em `architecture.md` §3.6.7.
+zero. `cancelamentos.md` §3.0 · tabela completa de split em `docs/arch/modelagem-dados.md` §3.6.7.
  
 > **Efeito colateral bom:** com Pix a R$ 1,99 contra R$ 9,16 no cartão, **o fornecedor
 > passa a querer o Pix tanto quanto a plataforma.**
@@ -264,7 +264,7 @@ Todo movimento vira uma linha em **`MovimentoFinanceiro`** — *append-only*: **
 `UPDATE`, nunca `DELETE`**. Estorno é lançamento novo, não correção do antigo.
  
 **A invariante: a soma dos lançamentos de uma reserva é sempre zero.** É um teste
-automatizado de uma linha, e pega quase todo bug financeiro. `architecture.md` §14.
+automatizado de uma linha, e pega quase todo bug financeiro. `docs/arch/financeiro.md` §14.
  
 **Repasse ao fornecedor apenas após a conclusão do atendimento.** Até lá o valor fica em
 custódia — é isso que torna possíveis o estorno automático, a retenção parcial e o
@@ -273,7 +273,7 @@ cancelamento pelo fornecedor.
 > ⚠️ **A custódia não pode passar pela conta da plataforma.** O que caracteriza
 > participação no arranjo de pagamento perante o BACEN é o dinheiro **transitar** pela
 > conta da empresa. A solução é split com **subconta do fornecedor dentro do gateway**.
-> **Critério eliminatório** na escolha do gateway: `architecture.md` §9.3.
+> **Critério eliminatório** na escolha do gateway: `docs/arch/roadmap.md` §9.3.
 >
 > ⚠️ **E a dispensa por volume acabou** — Resolução BCB 494/2025. `custos.md` §5.3.
  
@@ -309,10 +309,10 @@ torne **o sistema de gestão deles**.
 A busca é por **região**, não por raio, e **não exige conta** *(14/11/2026)*: o visitante
 escolhe uma das cidades curadas ou digita o CEP, e a plataforma mostra quem atende ali. Pet e
 conta só são exigidos no agendamento. O CEP vai no corpo de um POST, **nunca na URL**, e não é
-persistido nem logado (`architecture.md` §3.8.7).
+persistido nem logado (`docs/arch/modelagem-dados.md` §3.8.7).
  
 **Ordenação (o cliente escolhe, estilo iFood) — ~~onda 2~~ MVP** *(revisto em 19/11/2026 —
-`docs/mocks/telas.md`, pergunta 10; `architecture.md` §3.8.6)*: **Distância · Preço · Nota.**
+`docs/mocks/telas.md`, pergunta 10; `docs/arch/modelagem-dados.md` §3.8.6)*: **Distância · Preço · Nota.**
  
 | Critério | Observação |
 |---|---|
@@ -325,7 +325,7 @@ persistido nem logado (`architecture.md` §3.8.7).
 o critério é onda 2.~~ Visitante só com a cidade: sem km, e "Distância" e "Preço" desativadas
 com o motivo — vale "Nota" *(19/11)*.
 
-**O que a tela da busca mostra** *(14/11/2026 · `architecture.md` §3.8.6)*:
+**O que a tela da busca mostra** *(14/11/2026 · `docs/arch/modelagem-dados.md` §3.8.6)*:
 
 - **Filtro de tipo**, escolha única: **Todos · Pet Shop · Pet Móvel · Oferece taxi dog**. **Só
   aparece quando a região tem 2 ou mais tipos.** "Pet Shop" é **só fornecedor fixo**, inclusive
@@ -377,7 +377,7 @@ vitrine mais diferenciada do produto.
  
 **A região é dado curado pela plataforma**, com dois níveis (cidade e bairro). O CEP entra
 como chave de busca; **não** define área — CEP é rota de entrega, não polígono
-(`architecture.md` §3.8.1).
+(`docs/arch/modelagem-dados.md` §3.8.1).
  
 | Fornecedor | O que declara |
 |---|---|
@@ -409,7 +409,7 @@ depois, a viagem de três meses atrás continua verdadeira.
  
 > ⚠️ **O endereço é o dado mais sensível do sistema.** A plataforma **nunca guarda a
 > coordenada real do cliente** — para distância usa o **centroide da região**.
-> `architecture.md` §16.3.
+> `docs/arch/seguranca-lgpd.md` §16.3.
  
 ---
  
@@ -431,12 +431,12 @@ depois, a viagem de três meses atrás continua verdadeira.
 > ⚠️ **(Step 2) Slot liberado por tempo é o caso clássico de falha silenciosa.** Se o webhook do
 > gateway não chegar, o cliente pagou e o horário expirou. Por isso existe **reconciliação
 > ativa**: todo pagamento `PENDENTE` há mais de 20 min é consultado no gateway.
-> `architecture.md` §14.5.
+> `docs/arch/financeiro.md` §14.5.
  
 ### ⚠️ No MVP o cliente escolhe o horário, não quem atende
 
 > ✅ **Confirmado em 14/11/2026**, já com o fixo na onda 1. Escolher o profissional segue no
-> step 2 (`architecture.md` §3.5.6 e §8.11).
+> step 2 (`docs/arch/modelagem-dados.md` §3.5.6 e `docs/arch/roadmap.md` §8.11).
  
 O cliente diz **quando** quer. **O sistema atribui o recurso** — o profissional no pet shop
 fixo, a **van** no móvel — e o **fornecedor pode remanejar** no painel. A agenda é dele.
@@ -476,7 +476,7 @@ incidente, não bug).
  
 Vale a pena porque banho e tosa é naturalmente recorrente, e porque é o **precursor do
 agendamento recorrente** e das **cobranças depois do serviço** (ambos step 2).
-`architecture.md` §14.7, §8.4 e §16.3.
+`docs/arch/financeiro.md` §14.7, `docs/arch/roadmap.md` §8.4 e `docs/arch/seguranca-lgpd.md` §16.3.
  
 ### Disponibilidade e antecedência
  
@@ -505,7 +505,7 @@ responder *"há dois recursos livres às 14h?"* — uma contagem, não uma busca
 > ✅ **No Pet Shop, a melhor distribuição é MVP** *(18/11/2026, G66 e G67 b — T-060)*: a grade
 > testa as ordens dos pets e as atribuições de profissional, no paralelo e na sequência, e o
 > checkout confere o plano escolhido. **O arranjo misto e o "2 de 3" continuam no step 2.**
-> `architecture.md` §8.9.
+> `docs/arch/roadmap.md` §8.9.
  
 **Capacidade física não é modelada** — o fornecedor abre a agenda e já sabe a própria.
  
@@ -546,7 +546,7 @@ continua guardado** enquanto o tutor entra ou cria a conta.
 - ⚠️ **Política de privacidade e termos de uso: antes do piloto (G60).** Até lá, os links ficam
   fora da tela.
 
-`architecture.md` §17.11.8 · textos em `marca-identidade.md` §6.9.
+`docs/arch/telas.md` §17.11.8 · textos em `marca-identidade.md` §6.9.
 
 ## Cadastro do pet (obrigatório antes de agendar)
  
@@ -571,7 +571,7 @@ cachorro tem uns 8 quilos.
 especiais** com Sim/Não **sem pré-marcação**. **Nascimento por mês e ano**, aceitando
 aproximação — grava o dia 1, sem campo novo. O **porte aparece calculado embaixo do peso**, e a
 pelagem vem sugerida pela raça (selo *"Pela raça"*; SRD sem sugestão; gato só Curto e Longo).
-`architecture.md` §17.11.9 · textos em `marca-identidade.md` §6.10.
+`docs/arch/telas.md` §17.11.9 · textos em `marca-identidade.md` §6.10.
  
 **Preço = serviço × porte × pelagem.** A pelagem informa **preço e duração**, e entra na
 chave da célula — por isso vive **no perfil, não no carrinho**.
@@ -697,7 +697,7 @@ Quando a fila atrasa, o sistema recalcula uma **previsão** e mostra ela ao clie
 **o horário combinado continua guardado**. É contra ele que o atraso de 1h30 é medido.
  
 Sem essa separação, cada deslize de 20 minutos reescreveria a âncora e o cliente nunca
-cruzaria o limite — o sapo na panela. `architecture.md` §3.6.9.
+cruzaria o limite — o sapo na panela. `docs/arch/modelagem-dados.md` §3.6.9.
  
 ### Não comparecimento
  
@@ -747,7 +747,7 @@ agendamento continua de pé. Na agenda, o selo **"Remarcação pedida"**.
 `MUDANCA_AGENDA_FORNECEDOR`, nem tutor nem fornecedor: estorno integral, **fora da
 confiabilidade do fornecedor**, **separada nos relatórios**; e remarcar **não consome** as 2
 remarcações tardias do cliente. `cancelamentos.md` §5.5
-· `notificacoes.md` N13 · `architecture.md` §17.11.11.
+· `notificacoes.md` N13 · `docs/arch/telas.md` §17.11.11.
  
 ### Atraso do fornecedor — direito de recusa
  
@@ -771,14 +771,14 @@ fornecedor.
  
 **`ator` = quem clicou. `origem` = quem é responsável** — e é a origem que decide o
 dinheiro e alimenta as métricas. Na recusa por atraso, `ator = CLIENTE` e
-`origem = FORNECEDOR`. Tabela completa em `architecture.md` §3.7.4.
+`origem = FORNECEDOR`. Tabela completa em `docs/arch/modelagem-dados.md` §3.7.4.
  
 ---
  
 ## Notificações
  
 > Régua completa, textos aprovados e templates em `docs/notificacoes.md`.
-> **Desenho do motor** (varredura, idempotência, status de entrega) em `architecture.md` §15.
+> **Desenho do motor** (varredura, idempotência, status de entrega) em `docs/arch/motor-notificacoes.md` §15.
  
 1. **Toda mensagem ou pede uma decisão, ou entrega informação nova.**
 2. **Quem responde ganha silêncio.**
@@ -801,7 +801,7 @@ trás. **Exceção:** mensagens **operacionais** de atendimento em curso.
  
 > ⚠️ **O motor é varredura periódica, não fila de disparos agendados.** O estado atual é a
 > verdade — não existe mensagem para "desagendar" quando o cliente confirma ou cancela.
-> `architecture.md` §15.1.
+> `docs/arch/motor-notificacoes.md` §15.1.
 >
 > ⚠️ **Mensagem não enviada é registro, não silêncio.** M4 empurrada pela janela de silêncio
 > para depois do atendimento vira uma linha `SUPRIMIDA` **com motivo** — senão a ausência
@@ -820,9 +820,9 @@ notificação sem resolver nada que o painel não resolva.
 > ⚠️ **Revista em 14/11/2026:** o destaque passou a ser o selo **"1ª vez"**, que marca só
 > **cliente novo neste pet shop** — quem já foi atendido por ele não recebe selo, e o cartão não mostra a hora em que
 > o agendamento foi feito. **Risco registrado: agendamento novo de cliente antigo passar
-> despercebido (G56).** `architecture.md` §17.11.5.
+> despercebido (G56).** `docs/arch/telas.md` §17.11.5.
 >
-> ⚠️ **É por isso que essa tela entra na E3.5** (§17) — ela não é enfeite, é a
+> ⚠️ **É por isso que essa tela entra na E3.5** (`docs/arch/telas.md` §17) — ela não é enfeite, é a
 > contrapartida de uma decisão já fechada.
  
 **Cloud API da Meta direto, sem BSP.** Custo ~R$ 0,15–0,25 por reserva.
@@ -844,7 +844,7 @@ submeter à Meta.
 Serviço de buscar/levar o pet. **O preço é escolha do fornecedor, em três estados**
 *(14/11/2026 — antes era "valor fixo")*: **não oferece** · **oferece com taxa** · **oferece
 incluso**. No `taxi_dog` da reserva, **valor 0 significa incluso**, e a tela mostra
-**"Incluso"**, nunca "R$ 0,00" (`architecture.md` §3.5.4, §4.9, §4.18). **Cobrado por
+**"Incluso"**, nunca "R$ 0,00" (`docs/arch/modelagem-dados.md` §3.5.4, `architecture.md` §4.9, §4.18). **Cobrado por
 reserva, não por pet** — é uma ida só.
  
 > ⚠️ **Taxi dog é serviço do pet shop FIXO.** O veículo só transporta o pet até a loja; o
@@ -852,7 +852,7 @@ reserva, não por pet** — é uma ida só.
  
 > ⚠️ **No MVP, ida e volta são um serviço só, com um preço só.** Poder contratar só a ida,
 > ou ida e volta separadas, ou buscar num endereço e entregar em outro, é **step 2** —
-> `architecture.md` §8.18.
+> `docs/arch/roadmap.md` §8.18.
  
 **A unidade é a viagem, não o endereço.** O motorista leva quantos couberem e volta
 depois. **Capacidade conta pets**, e **a chamada é por viagem**.
@@ -962,7 +962,7 @@ quiser, linha por linha.
 >
 > A escolha **trava**: a mesma van não pode estar em dois lugares sobrepostos — *"A Van 2 já
 > está em Santo André das 17h às 18h30. Escolha outra van ou deixe 'Qualquer van'."* **O tutor
-> continua nunca vendo a van.** `architecture.md` §3.5.5.2 e §3.5.5.10; medição no G59.
+> continua nunca vendo a van.** `docs/arch/modelagem-dados.md` §3.5.5.2 e §3.5.5.10; medição no G59.
  
 **É idêntico ao pet shop fixo**, que abre "4 horários às 15h" sem dizer que são a Amanda, o
 João, a Maria e o Pedro. Van no lugar de banhista, mesmo mecanismo.
@@ -1037,7 +1037,7 @@ profissional), uma **por pet atendido**.
 >
 > ✅ **Revisto em 14/11/2026: coletada desde a onda 1** (*"Avaliar"* em Meus agendamentos, uma
 > por pet); **a nota na busca e a ordenação por ela seguem na onda 2**. Antes, a coleta também
-> era onda 2. `architecture.md` §17.11.7.
+> era onda 2. `docs/arch/telas.md` §17.11.7.
  
 ✅ **Amostra mínima: 10 avaliações** (C10). Abaixo disso o pet shop aparece como *"sem
 avaliações ainda"* e não entra na ordenação por avaliação. **E a nota nunca aparece
@@ -1054,7 +1054,7 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
   cliente novo neste pet shop; G56).
   Layouts: tablet de 1024 px por van · celular de 390 px · Pet Shop por profissional.
   *(14/11, v2)* Três tamanhos, filtro **"Todas · Van 1 · …"** (ou por profissional), escolha
-  guardada no aparelho; selo novo **"Remarcação pedida"**. `architecture.md` §17.11.12.
+  guardada no aparelho; selo novo **"Remarcação pedida"**. `docs/arch/telas.md` §17.11.12.
 - **Agenda** — blocos de 30 min, com o **status de confirmação do cliente** visível:
   **Confirmado** · **Não confirmado** · **Sem resposta** *(14/11/2026)*; e ainda **Pagamento
   pendente** · **Livre** · **↳ continua**. Ícone + palavra, uma ou duas palavras, sem exceção.
@@ -1062,7 +1062,7 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
   **fechar agenda** em lote; no móvel, **o roteiro semanal de vagas por cidade**, com a van
   **opcional** por vaga *(14/11)*. Telas **"Horários"** (Pet Shop) e **"Vagas"** (Pet Móvel),
   cada uma com o padrão e as **Próximas semanas**; mudança que atinge cliente vira **pedido de
-  remarcação**. `architecture.md` §17.11.10–11.
+  remarcação**. `docs/arch/telas.md` §17.11.10–11.
 - **Remanejar o recurso** de um agendamento — o profissional (fixo) ou a van (móvel).
 - **Catálogo** — serviços, preço e duração por porte e pelagem, profissionais vinculados.
 - **Declaração de aptidão** — **portes** e **espécies** atendidos, **condições do pet**
@@ -1071,10 +1071,10 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
   e a preferência de volta do tutor (P5) visível na reserva.
 - **Fila do dia** — a sequência de cada van, com o horário previsto. *(14/11)* Botão grande
   com o próximo passo (Chegou → Começar banho → Pronto), *"Previsto {hora} · combinado {hora}"*
-  quando desliza. `architecture.md` §17.11.12.
+  quando desliza. `docs/arch/telas.md` §17.11.12.
 - **Relatório básico** — vendas e agendamentos, do estabelecimento e por profissional.
   *(14/11)* Vendas **antes da comissão e da taxa**; por profissional (Pet Shop) ou **por van**
-  (Pet Móvel); clientes novos; mais vendidos. `architecture.md` §17.11.17.
+  (Pet Móvel); clientes novos; mais vendidos. `docs/arch/telas.md` §17.11.17.
 - **Extrato financeiro** — comissão e taxa de pagamento **em linhas separadas**. *(Step 2: no
   MVP não há comissão nem taxa — o Pix vai direto ao pet shop.)*
 - **Área de custos e resultado** — ver abaixo.
@@ -1084,7 +1084,7 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
 - **Tela de conclusão** — **peso aferido** e **registro técnico**, ambos opcionais.
 > ⚠️ **O perfil `OPERADOR` não vê dinheiro** — extrato, comissão, custos e o valor da
 > reserva. Ele vê o serviço, o pet e o horário. Como o pagamento é sempre antecipado, ele
-> não precisa do valor para operar. `architecture.md` §16.2.
+> não precisa do valor para operar. `docs/arch/seguranca-lgpd.md` §16.2.
  
 ### Área de custos e resultado do fornecedor
  
@@ -1110,7 +1110,7 @@ A divisão dos custos gerais é escolha dele: **não ratear** · **dividir igual
 > ele **sempre** diz de qual van é. São perguntas diferentes — na agenda ele pensa *"quantos
 > atendimentos consigo dar ali"*, e às vezes também *"qual van já vai estar lá"*; no custo ele
 > pensa *"de quem é essa despesa"*. E o custo por van lê **a van que atendeu**, não a escolhida
-> na vaga (`architecture.md` §3.5.5.4).
+> na vaga (`docs/arch/modelagem-dados.md` §3.5.5.4).
  
 **Custo recorrente é obrigatório, não refinamento.** Salário, aluguel, seguro e parcela do
 veículo são os maiores custos e os mais chatos de digitar. Declara uma vez, repete todo
@@ -1134,7 +1134,7 @@ LUCRO DO MÊS                                        R$ 7.500
 > ⚠️⚠️ **Nunca fechar uma van olhando o número rateado.** Se a van 2 só dá prejuízo depois
 > de absorver a parte dela do contador, fechar a van 2 **não faz o contador sumir** — ele
 > se redistribui, e a van 3 passa a parecer ruim. **A margem decide; o resultado rateado
-> só fecha o total.** `architecture.md` §3.9.5 e §4.20.
+> só fecha o total.** `docs/arch/modelagem-dados.md` §3.9.5 e `architecture.md` §4.20.
  
 **Recorte:** no MVP o lançamento pode ser feito **pelo Django Admin** (concierge), mas a
 **tela de resultado tem que ser do dono** — olhar o número no lugar dele não testa nada.
@@ -1146,7 +1146,7 @@ unidades são **onda 2**; comparativo entre meses, tendência e ponto de equilí
  
 ## Infraestrutura — o essencial
  
-> Decisão completa em `architecture.md` §13; custos em `custos.md`.
+> Decisão completa em `docs/arch/hospedagem.md` §13; custos em `custos.md`.
  
 | | Escolha |
 |---|---|
@@ -1189,7 +1189,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
   *"Modelo de receita"*.
 - **Qualquer cobrança avulsa** — dinheiro novo pedido ao cliente depois da compra. *Direção de
   18/11 (ajuste aprovado pelo tutor antes do serviço, cartão salvo, "saldo pendente" que
-  bloqueia agendamento novo): `architecture.md` §8.4.*
+  bloqueia agendamento novo): `docs/arch/roadmap.md` §8.4.*
 - **Multa de remarcação tardia**, **taxa por atraso do cliente** e **ajuste de valor
   durante o atendimento** — os três dependem do mesmo mecanismo, e entram juntos.
 - **Telas de gestão multi-unidade** — seletor de unidade, consolidado entre unidades,
@@ -1249,7 +1249,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
   recorrente** (step 2). Pré-requisitos em aberto: **consentimento LGPD** (cadastro nasce
   pendente; cliente ativa e aceita; sem ativação no prazo, dados apagados) · **pagamento**
   (banhos ficam *"aguardando o cliente"* até ele pagar) · **comissão sobre cliente trazido
-  pelo fornecedor** (menor, carência ou igual). `architecture.md` §8.22 e §16.7.
+  pelo fornecedor** (menor, carência ou igual). `docs/arch/roadmap.md` §8.22 e `docs/arch/seguranca-lgpd.md` §16.7.
  
 ## Pendências em aberto
  
@@ -1261,7 +1261,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
  
 | Pendência | Onde |
 |---|---|
-| ⚠️ **As 12 perguntas eliminatórias ao gateway** — subconta, split, custódia, webhook, estorno parcial | `architecture.md` §9.3 · **bloqueia o ponto 5 e a E5** — *revisto em 15/11/2026: escolha do gateway é step 2* |
+| ⚠️ **As 12 perguntas eliminatórias ao gateway** — subconta, split, custódia, webhook, estorno parcial | `docs/arch/roadmap.md` §9.3 · **bloqueia o ponto 5 e a E5** — *revisto em 15/11/2026: escolha do gateway é step 2* |
 | ⚠️ **Base de cálculo do imposto: a comissão ou o valor total da reserva?** | `custos.md` G13 — **antes de faturar** · *15/11: antes do oficial* |
 | ⚠️ **Efeito da receita de comissão no Fator R da consultoria** | `custos.md` §5.2.1 — **mandar junto com a G13** |
 | **Um mesmo CNPJ pode ter mais de uma subconta no gateway?** | `architecture.md` G26 |
@@ -1284,7 +1284,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | Remarcação tardia repetida alimenta o contador de restrição de conta? | `cancelamentos.md` C13 |
 | **Validar em campo o que faz o preço mudar** | `architecture.md` G5 |
 | **Validar as categorias de custo com um operador real** | `architecture.md` G25 |
-| **Faixas de peso→porte e de idade→`IDOSO`** — semente definida, aferida no uso | `architecture.md` G8 · §3.3.2 |
+| **Faixas de peso→porte e de idade→`IDOSO`** — semente definida, aferida no uso | `architecture.md` G8 · `docs/arch/modelagem-dados.md` §3.3.2 |
  
 > ⚠️ **Três dessas não são "depois do piloto" — são campo a construir antes dele.** G27 e
 > G28 só fecham se o sistema **registrar** o horário real de início/fim e permitir ao dono
@@ -1302,7 +1302,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 | **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
 | **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mocks completos, inclusive o `carrinho.html` de celular) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
 | **G60 — política de privacidade e termos de uso** (até lá, links fora da tela de conta) | **antes do piloto** | `architecture.md` §7 |
-| ✅ ~~**G61 — `ator` e `origem` do pedido de remarcação**~~ — **decidida 14/11**: origem própria `MUDANCA_AGENDA_FORNECEDOR`, não consome remarcação tardia; desbloqueia Vagas/Horários (E4); enum no código: L26 | — | `architecture.md` §3.7.4 · `cancelamentos.md` §5.5 |
+| ✅ ~~**G61 — `ator` e `origem` do pedido de remarcação**~~ — **decidida 14/11**: origem própria `MUDANCA_AGENDA_FORNECEDOR`, não consome remarcação tardia; desbloqueia Vagas/Horários (E4); enum no código: L26 | — | `docs/arch/modelagem-dados.md` §3.7.4 · `cancelamentos.md` §5.5 |
 | **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
 | ✅ **G63 — busca do taxi dog não realizada** (decidida; falta construir: tentativa de contato na viagem, prova no log, prazo de 15 min no motor) | sessão do taxi dog | `architecture.md` §7 · `cancelamentos.md` §4.4 |
 | **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |

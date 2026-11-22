@@ -71,7 +71,7 @@
       <p class="mb-3 text-base text-text-main"><strong class="font-semibold">Terça, 17/11</strong> · Thor às 14h, Lulu às 15h</p><a href="#" class="flex h-12 w-full items-center justify-center rounded-xl bg-brand-primary text-base font-semibold text-brand-primary-fg">Usar este horário</a>
     </div>
   </div>
-  <p class="mt-2 max-w-[375px] text-sm text-text-muted">No Pet Móvel o normal é em sequência, e ela vem primeiro. "Ao mesmo tempo" só aparece quando a vaga das 14h tem dois lugares, ou seja, duas vans (§10.5). Em sequência, a vaga do segundo pet precisa encostar na do primeiro (<code>multiplos-pets.md</code> §3.3, tolerância 0): com vaga de 60 min, 14h e 15h passam, e 14h e 16h não aparecem. A van nunca aparece.</p>
+  <p class="mt-2 max-w-[375px] text-sm text-text-muted">No Pet Móvel o normal é em sequência, e ela vem primeiro. "Ao mesmo tempo" só aparece quando a vaga das 14h tem dois lugares, ou seja, duas vans (`docs/arch/concorrencia-agenda.md` §10.5). Em sequência, a vaga do segundo pet precisa encostar na do primeiro (<code>multiplos-pets.md</code> §3.3, tolerância 0): com vaga de 60 min, 14h e 15h passam, e 14h e 16h não aparecem. A van nunca aparece.</p>
 </figure>
 <figure>
   <figcaption class="mb-2 font-display text-base font-bold text-text-main">3 · Dois pets, só cabe um: tudo ou nada</figcaption>
@@ -102,7 +102,7 @@
       <p class="mb-3 text-base text-text-main">Escolha uma das opções acima.</p><button type="button" disabled class="flex h-12 w-full items-center justify-center rounded-xl bg-border text-base font-semibold text-text-muted">Usar este horário</button>
     </div>
   </div>
-  <p class="mt-2 max-w-[375px] text-sm text-text-muted">Reserva com dois pets é tudo ou nada (§10.5): a tela nunca agenda metade em silêncio. As três saídas vêm do próprio texto da regra. "Só o Thor" tira a Lulu deste agendamento, e ela pode ser marcada depois. A sugestão "os dois" é o próximo dia em que cabem os dois, com a mesma leitura das vagas.</p>
+  <p class="mt-2 max-w-[375px] text-sm text-text-muted">Reserva com dois pets é tudo ou nada (`docs/arch/concorrencia-agenda.md` §10.5): a tela nunca agenda metade em silêncio. As três saídas vêm do próprio texto da regra. "Só o Thor" tira a Lulu deste agendamento, e ela pode ser marcada depois. A sugestão "os dois" é o próximo dia em que cabem os dois, com a mesma leitura das vagas.</p>
 </figure>
 <figure>
   <figcaption class="mb-2 font-display text-base font-bold text-text-main">4 · Dia sem vaga <span class="font-body text-sm font-normal text-text-muted">(recorte de estado)</span></figcaption>
@@ -144,7 +144,7 @@
       <a href="#" class="mt-4 flex h-12 w-full items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">Ver outros pet shops</a><a href="#" class="mt-2 flex h-12 w-full items-center justify-center rounded-xl text-base font-semibold text-brand-primary">Voltar para o carrinho</a>
     </section>
   </div>
-  <p class="mt-2 max-w-[375px] text-sm text-text-muted">O pet móvel que cobre a cidade, mas não abriu vaga, continua na busca com "Ainda sem horários abertos" (§3.5.5.8). Aqui, a saída é a busca já filtrada pela cidade e pelos serviços do carrinho, a mesma de "outros pet shops na região" do cancelamento (<code>cancelamentos.md</code> §2.2). A tela não promete quando as vagas abrem.</p>
+  <p class="mt-2 max-w-[375px] text-sm text-text-muted">O pet móvel que cobre a cidade, mas não abriu vaga, continua na busca com "Ainda sem horários abertos" (`docs/arch/modelagem-dados.md` §3.5.5.8). Aqui, a saída é a busca já filtrada pela cidade e pelos serviços do carrinho, a mesma de "outros pet shops na região" do cancelamento (<code>cancelamentos.md</code> §2.2). A tela não promete quando as vagas abrem.</p>
 </figure>
 <figure>
   <figcaption class="mb-2 font-display text-base font-bold text-text-main">6 · Carregando (troca de dia) <span class="font-body text-sm font-normal text-text-muted">(recorte de estado)</span></figcaption>
@@ -184,7 +184,7 @@
       <p class="mb-3 text-base text-text-main">Escolha um horário.</p><button type="button" disabled class="flex h-12 w-full items-center justify-center rounded-xl bg-border text-base font-semibold text-text-muted">Usar este horário</button>
     </div>
   </div>
-  <p class="mt-2 max-w-[375px] text-sm text-text-muted">Mesmo padrão da busca e do carrinho: o problema e a saída vêm juntos, sem código técnico. Um horário que sumiu entre a escolha e a confirmação não aparece aqui: ele volta como "Esse horário acabou de ser ocupado" no carrinho (§10.6).</p>
+  <p class="mt-2 max-w-[375px] text-sm text-text-muted">Mesmo padrão da busca e do carrinho: o problema e a saída vêm juntos, sem código técnico. Um horário que sumiu entre a escolha e a confirmação não aparece aqui: ele volta como "Esse horário acabou de ser ocupado" no carrinho (`docs/arch/concorrencia-agenda.md` §10.6).</p>
 </figure>
 <figure>
   <figcaption class="mb-2 font-display text-base font-bold text-text-main">8 · Pet Shop: grade de horários</figcaption>

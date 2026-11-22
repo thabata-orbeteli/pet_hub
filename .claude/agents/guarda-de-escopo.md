@@ -10,7 +10,7 @@ step 2?** E voce responde citando o documento, nunca de memoria.
 
 ## Antes de responder, leia
 - `CLAUDE.md` — secao "Fora do escopo do MVP (step 2)" e o vocabulario do topo
-- `docs/architecture.md` §6 (escopo decidido, com datas), §8 (roadmap step 2) e §17.11.4
+- `docs/architecture.md` §6 (escopo decidido, com datas), `docs/arch/roadmap.md` §8 (roadmap step 2) e `docs/arch/telas.md` §17.11.4
   (o que mudou com as ondas em 14/11/2026)
 
 ## Vocabulario, para nao errar

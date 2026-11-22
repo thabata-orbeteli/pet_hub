@@ -113,7 +113,7 @@ motivo.
 
 **Pronto quando.**
 - testes: …
-- tela: … *(etapa não fecha sem tela — `architecture.md` §17)*
+- tela: … *(etapa não fecha sem tela — `docs/arch/telas.md` §17)*
 
 **Para se.** Condições específicas, além da lista de parada.
 ```
@@ -166,7 +166,7 @@ motivo.
 
 > **Ordem de 15/11/2026.** Os grupos seguem a dependência técnica; dentro de cada um, a ordem
 > é a dos ids. **Para se** foi conferido contra a lista de parada (orquestração §10.4): o item
-> vai entre parênteses. *"Função nova (§17.3)"* é parada do `architecture.md` §17.3, não do
+> vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. Migration de **tabela ou coluna nova passa** (§10.4 item 1).
 
 **— Base —**
@@ -359,7 +359,7 @@ com reservas nos próximos dias; logins por perfil (vários tutores, dono do Stu
 operador da van, operador/motorista do fixo); `deslocamento_medio_minutos` nos móveis; roteiro de
 testar-telas por perfil e aparelho.
 
-**Referência.** `docs/status.md` L6, L10 (seed) e §8 · `architecture.md` §17.8 ·
+**Referência.** `docs/status.md` L6, L10 (seed) e §8 · `docs/arch/telas.md` §17.8 ·
 `claude/testar-telas.md`.
 
 **Pronto quando.**
@@ -408,7 +408,7 @@ testar-telas por perfil e aparelho.
 **Objetivo.** Serviço Render separado + branch do Neon para o teste do MVP; o seed só roda ali,
 liberado por variável explícita, **nunca em produção**.
 
-**Referência.** `architecture.md` §13.4 (nota de 15/11) · §6 (linhas de 15/11).
+**Referência.** `docs/arch/hospedagem.md` §13.4 (nota de 15/11) · `architecture.md` §6 (linhas de 15/11).
 
 **Pronto quando.**
 - testes: o seed recusa rodar sem a variável e em produção; roda com ela (controle positivo).
@@ -583,7 +583,7 @@ sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
 **Objetivo.** Um serviço só devolve os horários reserváveis do fixo: compõe **na data**, aplica
 `janela_de_antecedencia()` e responde *"cabem os dois?"*.
 
-**Referência.** `docs/status.md` L2 · G45 (a)(b)(c) · `architecture.md` §3.5.7 ·
+**Referência.** `docs/status.md` L2 · G45 (a)(b)(c) · `docs/arch/modelagem-dados.md` §3.5.7 ·
 `multiplos-pets.md` §3.3.
 
 **Pronto quando.**
@@ -641,7 +641,7 @@ ou mais pets com o mesmo profissional, um logo depois do outro, dentro da contig
 oferece o checkout aceite.
 
 **Referência.** G67 · `multiplos-pets.md` §3.1, §3.3 · `marca-identidade.md` §6.8 ·
-`architecture.md` §17.11.3.
+`docs/arch/telas.md` §17.11.3.
 
 **Pronto quando.**
 - testes: Pet Shop com um profissional só, Thor (60 min) e Mel (90 min) → a grade oferece "em
@@ -687,8 +687,8 @@ acabou de ser ocupado"*. Se o código já tiver a preferência pelo profissional
 atendimento, ela entra **só como desempate** entre planos que funcionam; se não tiver, nada muda
 nesta tarefa.
 
-**Referência.** G66 · G67 · `multiplos-pets.md` §3.1, §3.3 · `architecture.md` §3.5.6, §8.9,
-§8.11, §17.11.3 · T-058.
+**Referência.** G66 · G67 · `multiplos-pets.md` §3.1, §3.3 · `docs/arch/modelagem-dados.md` §3.5.6, `docs/arch/roadmap.md` §8.9,
+`docs/arch/roadmap.md` §8.11, `docs/arch/telas.md` §17.11.3 · T-058.
 
 **Pronto quando.**
 - testes: o caso do Amigo Fiel (Maria até 13h, João ocupado 12h–13h, Mel 90 + Thor 60, carrinho
@@ -721,7 +721,7 @@ nesta tarefa.
 parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 
 **Referência.** `docs/status.md` L1 e §4 · decisão de 14/11 (fixo na onda 1) ·
-`architecture.md` §17.11.3.
+`docs/arch/telas.md` §17.11.3.
 
 **Pronto quando.**
 - testes: `test_fornecedor_fixo_ainda_nao_tem_grade` **invertido — inversão autorizada pela
@@ -746,14 +746,14 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 **Objetivo.** O cartão do Pet Shop mostra bairro e endereço, sem km; o filtro *Todos · Pet Shop
 · Pet Móvel* só aparece com 2+ tipos na região *(o bairro depende da T-009)*.
 
-**Referência.** `docs/status.md` L22 (parte) · `architecture.md` §3.8.6, §17.11.1.
+**Referência.** `docs/status.md` L22 (parte) · `docs/arch/modelagem-dados.md` §3.8.6, `docs/arch/telas.md` §17.11.1.
 
 **Pronto quando.**
 - testes: região com um tipo não mostra o filtro, com dois mostra; "Pet Shop" traz só fixo;
   o cartão do fixo traz o bairro.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
-**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-052 · URLs públicas com `uuid` em vez da PK sequencial do `Fornecedor`
 
@@ -770,7 +770,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 do `Fornecedor` (`ModeloBase.uuid`, já existe), como a `Regiao` já faz; a chave de sessão do
 carrinho acompanha.
 
-**Referência.** `architecture.md` §4.2, §3.8.7 · revisão da e3.5, `docs/status.md` §12 (A1).
+**Referência.** `architecture.md` §4.2, `docs/arch/modelagem-dados.md` §3.8.7 · revisão da e3.5, `docs/status.md` §12 (A1).
 
 **Pronto quando.**
 - testes: o HTML da busca do visitante não traz a PK do fornecedor; a rota com o `uuid` abre o
@@ -842,7 +842,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 
 **Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados, com faixas de CEP.
 
-**Referência.** G55 · `docs/status.md` L20 · `architecture.md` §3.8.1, §3.8.2.
+**Referência.** G55 · `docs/status.md` L20 · `docs/arch/modelagem-dados.md` §3.8.1, §3.8.2.
 
 **Pronto quando.**
 - testes: CEP de bairro conhecido resolve para o bairro e a cidade-mãe; faixas de bairro não
@@ -866,7 +866,7 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 `busca._cobre_a_cidade` e `reserva._endereco_cai_na`. `views._sem_grade` é o terceiro chamador
 da regra única (A9, *16/11*).
 
-**Referência.** G47 · `docs/status.md` L12 · `architecture.md` §3.8.3.
+**Referência.** G47 · `docs/status.md` L12 · `docs/arch/modelagem-dados.md` §3.8.3.
 
 **Pronto quando.**
 - testes: a mesma tabela de casos dá o mesmo resultado nas duas formas — inclusive bairro filho
@@ -890,14 +890,14 @@ da regra única (A9, *16/11*).
 endereço"* por CEP (ViaCEP), com *"Salvar como: Casa · Trabalho · Outro"*; Minha conta ganha a
 lista de endereços (editar, apagar). O endereço só é pedido quando o atendimento precisa (Pet
 Móvel ou taxi dog). O modelo já aceita vários endereços por tutor; a reserva continua guardando
-o snapshot. **A coordenada do tutor nunca é guardada** (§16.3).
+o snapshot. **A coordenada do tutor nunca é guardada** (`docs/arch/seguranca-lgpd.md` §16.3).
 
 *19/11/2026:* Minha conta tem *"Adicionar endereço"* (o mesmo formulário do carrinho) e *"Usar
 como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apagar o padrão: se
 sobra um, ele vira o padrão; se sobram dois ou mais, fica sem padrão, e o carrinho pede para
-escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
+escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/telas.md` §17.11.8).
 
-**Referência.** `architecture.md` §3.6.10, §16.3, §17.11.2, §17.11.8 (19/11) · CLAUDE.md,
+**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 (19/11) · CLAUDE.md,
 *"Endereço"*.
 
 **Pronto quando.**
@@ -911,7 +911,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
   dos bairros do taxi dog aparece **desativado, com o motivo**; primeira reserva sem endereço: o
   botão desativado com *"Falta o endereço do atendimento."*; sem padrão, o carrinho não
   pré-seleciona nenhum. **"No máximo um padrão por tutor" já é a constraint
-  `endereco_padrao_unico_por_cliente`** (`contas/models.py`, `architecture.md` §3.8.4): o resto
+  `endereco_padrao_unico_por_cliente`** (`contas/models.py`, `docs/arch/modelagem-dados.md` §3.8.4): o resto
   é regra de serviço, sem constraint nova — se o plan mode concluir que precisa de outra, é
   lista de parada.
 - tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
@@ -936,8 +936,8 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
 `Fornecedor`, linha própria no total, endereço obrigatório, antecedência + deslocamento e
 *"Taxi dog fora do seu bairro"* *(depois da T-009 e da T-010)*.
 
-**Referência.** `docs/status.md` L21 · `architecture.md` §3.5.4, §3.5.7, §3.6.2, §4.9, §4.18,
-§17.11.2 · `multiplos-pets.md` §3.5.
+**Referência.** `docs/status.md` L21 · `docs/arch/modelagem-dados.md` §3.5.4, §3.5.7, §3.6.2, `architecture.md` §4.9, §4.18,
+`docs/arch/telas.md` §17.11.2 · `multiplos-pets.md` §3.5.
 
 **Pronto quando.**
 - testes: cobrado por reserva, não por pet; valor 0 mostra "Incluso", nunca "R$ 0,00";
@@ -961,7 +961,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (§17.11.8).
 **Objetivo.** O `ResultadoBusca` diz se o fornecedor oferece taxi dog e se cobre o bairro do
 endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 
-**Referência.** G57 · `docs/status.md` L22 · `architecture.md` §3.8.6.
+**Referência.** G57 · `docs/status.md` L22 · `docs/arch/modelagem-dados.md` §3.8.6.
 
 **Pronto quando.**
 - testes: quem oferece aparece no filtro mesmo sem cobrir o endereço, com *"Taxi dog fora do
@@ -969,7 +969,7 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
   linha.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
-**Para se.** Função nova na camada de serviço (§17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-057 · busca sem resultado conta demanda, não requisição
 
@@ -1018,8 +1018,8 @@ Pay e Google Pay desabilitados, *"Em breve"*); chave Pix do fornecedor nos dados
 da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / *"Confirmado"*;
 *"Esse horário acabou de ser ocupado"*; `[Só o Thor]`.
 
-**Referência.** `docs/status.md` L3 · `architecture.md` §3.6.5 e §3.9.1 (notas de 15/11), §6
-(15/11), §10.5, §17.11.2 · `docs/mocks/telas.md`, *Pendências para o designer* 1–3.
+**Referência.** `docs/status.md` L3 · `docs/arch/modelagem-dados.md` §3.6.5 e §3.9.1 (notas de 15/11), `architecture.md` §6
+(15/11), `docs/arch/concorrencia-agenda.md` §10.5, `docs/arch/telas.md` §17.11.2 · `docs/mocks/telas.md`, *Pendências para o designer* 1–3.
 
 **Pronto quando.**
 - testes: o `POST` cria a reserva em `AGUARDANDO_PAGAMENTO`; corrida perdida devolve a grade
@@ -1030,7 +1030,7 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 - testes *(16/11)*: corrida em HTTP — duas sessões na mesma parada de 1 vaga, a segunda recebe
   *"Esse horário acabou de ser ocupado"* (A17).
 - *(18/11)* campo de telefone de contato no `Fornecedor`, preenchido pelo seed para todo
-  fornecedor, mostrado no botão de contato do estado cancelado (`architecture.md` §3.9.1, nota
+  fornecedor, mostrado no botão de contato do estado cancelado (`docs/arch/modelagem-dados.md` §3.9.1, nota
   de 18/11). Coluna nova: não para a fila.
 - *(19/11 — `docs/mocks/telas.md`, pergunta 12)* a *"Reserva criada"* mostra **"Pague até as
   {hora}"** (criação + 20 min, parâmetro; sem contagem regressiva) e o texto do
@@ -1056,7 +1056,7 @@ da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / 
 **Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;
 a sessão preserva busca e carrinho. O rate limit fica na T-041.
 
-**Referência.** `docs/status.md` L24 · `architecture.md` §17.11.8, §16.6 ·
+**Referência.** `docs/status.md` L24 · `docs/arch/telas.md` §17.11.8, `docs/arch/seguranca-lgpd.md` §16.6 ·
 `marca-identidade.md` §6.9.
 
 **Pronto quando.**
@@ -1068,7 +1068,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 - testes *(19/11)*: o link de recuperação vale 1 hora e funciona uma vez só:
   `PASSWORD_RESET_TIMEOUT = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão.
   Link usado depois de 1 hora mostra *"link expirado"*; link já usado não troca a senha de
-  novo; dentro da hora funciona (controle). Regra em `architecture.md` §17.11.8 e §16.6.
+  novo; dentro da hora funciona (controle). Regra em `docs/arch/telas.md` §17.11.8 e `docs/arch/seguranca-lgpd.md` §16.6.
 - testes *(19/11 — `docs/mocks/telas.md`, pendência 8, resolvida)*: a tela de *"e-mail
   enviado"* é **a mesma** para e-mail com e sem conta (nenhuma tela revela quem é cliente);
   depois de salvar a senha nova o tutor **entra de novo**; o e-mail tem o assunto *"Crie uma
@@ -1091,7 +1091,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 
 **Objetivo.** Cadastro do pet em uma página, três blocos — sem campo novo.
 
-**Referência.** `architecture.md` §17.11.9, §3.3 · `marca-identidade.md` §6.10 ·
+**Referência.** `docs/arch/telas.md` §17.11.9, `docs/arch/modelagem-dados.md` §3.3 · `marca-identidade.md` §6.10 ·
 `catalogo-servicos.md` (portes e pelagens).
 
 **Pronto quando.**
@@ -1119,14 +1119,14 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 
 **Objetivo.** O tutor vê os próximos e os anteriores, e o detalhe de cada um, só leitura.
 
-**Referência.** `architecture.md` §17.11.16 (parte).
+**Referência.** `docs/arch/telas.md` §17.11.16 (parte).
 
 **Pronto quando.**
 - testes: o tutor só vê as próprias reservas (a de outro → 404); próximos × anteriores pela
   data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
 - testes *(18/11)*: reserva cancelada fica em "Próximos" com o selo **"Cancelada"** até a data
   passar, e depois vai para "Anteriores" — para todo cancelamento, de quem quer que seja
-  (`architecture.md` §17.11.16, nota de 18/11).
+  (`docs/arch/telas.md` §17.11.16, nota de 18/11).
 - *(19/11 — pergunta 12 e pendência 5)* reserva `EXPIRADO` aparece como **"Reserva expirada"**,
   com o selo **"Cancelada"**, pela mesma regra; o detalhe diz **"Total da reserva"**, nunca
   *"Total pago"* (`tutor-agendamentos.html` B, B2).
@@ -1151,14 +1151,14 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"*, *"Recebi o
 Pix"* e *"Cancelar por falta de pagamento"*.
 
-**Referência.** `docs/status.md` L4 · `architecture.md` §17.11.5, §17.11.12, §4.23.1 caso 8,
-§3.7.3 e §16.2 (notas de 15/11) · N3 (G56).
+**Referência.** `docs/status.md` L4 · `docs/arch/telas.md` §17.11.5, §17.11.12, `architecture.md` §4.23.1 caso 8,
+`docs/arch/modelagem-dados.md` §3.7.3 e `docs/arch/seguranca-lgpd.md` §16.2 (notas de 15/11) · N3 (G56).
 
 **Pronto quando.**
 - testes: o `OPERADOR` vê o celular e não vê valor; a empresa A não vê a agenda da B; *"Recebi o
   Pix"* leva `AGUARDANDO_PAGAMENTO` → `AGENDADO` com evento (ator e origem); "1ª vez" só para
-  cliente novo neste pet shop; rótulos de confirmação pela tabela do §17.11.5.
-- testes *(19/11 — `docs/mocks/telas.md`, pergunta 12; `architecture.md` §3.7.3)*: o cartão
+  cliente novo neste pet shop; rótulos de confirmação pela tabela do `docs/arch/telas.md` §17.11.5.
+- testes *(19/11 — `docs/mocks/telas.md`, pergunta 12; `docs/arch/modelagem-dados.md` §3.7.3)*: o cartão
   pendente do **dono** mostra *"Pix de R$ X ainda não confirmado · expira às {hora}"*, e o
   `OPERADOR` não vê nem o valor (controle); *"Recebi o Pix"* e *"Cancelar por falta de
   pagamento"* **depois dos 20 min são recusados**, conferindo o prazo no ato, com o relógio
@@ -1184,7 +1184,7 @@ falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência a
 migrations: parar no `sqlmigrate` de cada uma e mostrar); depois do merge, criar a branch do
 próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 
-**Referência.** `architecture.md` §17.4 · processo.
+**Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.**
 - o `/ultrareview` (quem dispara é a Thábata) sai sem achado bloqueante; PR mergeado com merge
@@ -1219,7 +1219,7 @@ textos sai do sexo do pet.
 - testes *(16/11)*: sexo fora das opções → sem artigo, nunca 500 (A12).
 - tela: `carrinho.html` (cinza com motivo) e os textos da busca.
 
-**Para se.** Função nova na camada de serviço (§17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+**Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
 
 ### T-047 · fechar a E3.5
 
@@ -1233,14 +1233,14 @@ textos sai do sexo do pet.
 | **Merge** | `manual` |
 
 **Objetivo.**
-1. Conferir que a etapa tem tela (§17.4).
+1. Conferir que a etapa tem tela (`docs/arch/telas.md` §17.4).
 2. Revisão local sobre o recorte **da última tag `etapa/*` até a `main` atual**, com os
    revisores do projeto aplicáveis ao que a etapa tocou: agenda, financeiro, notificações ou
    segurança, além de `revisor-de-codigo` e `revisor-de-testes`.
 3. Perguntar à Thábata se ela quer rodar também o `/code-review ultra`. É opcional.
 4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e marcar `feito`.
 
-**Referência.** `architecture.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
+**Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
 
 **Pronto quando.**
 - a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
@@ -1262,7 +1262,7 @@ textos sai do sexo do pet.
 **Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)
 (`validar_declaracao_movel` vai para o serviço).
 
-**Referência.** `architecture.md` §3.5.5.5, §3.5.5.6, §13.5, §4.23.1 caso 4 · G39.
+**Referência.** `docs/arch/modelagem-dados.md` §3.5.5.5, §3.5.5.6, `docs/arch/hospedagem.md` §13.5, `architecture.md` §4.23.1 caso 4 · G39.
 
 **Pronto quando.**
 - testes: gerar duas vezes não duplica; padrão que estoura o teto é recusado sob lock, também
@@ -1287,7 +1287,7 @@ textos sai do sexo do pet.
 *"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*.
 
 **Referência.** `docs/status.md` L25 · G24 · `catalogo-servicos.md` §5.6, §5.7 ·
-`architecture.md` §3.4.4, §17.11.14.
+`docs/arch/modelagem-dados.md` §3.4.4, `docs/arch/telas.md` §17.11.14.
 
 **Pronto quando.**
 - testes: gerar → ajustar uma célula → gerar de novo mantém o ajuste e avisa; *"Recalcular esses
@@ -1367,11 +1367,11 @@ simuladas** (o que o motor teria enviado, por reserva); **Saúde** (sinal de vid
 erros recentes). Cada bloco leva ao Admin filtrado.
 
 *19/11/2026* (`docs/mocks/telas.md`, pergunta 10 e pendência 9, resolvidas): regra completa em
-`architecture.md` **§17.11.18**. Desktop e tablet, sem celular; a equipe só olha e liga.
+`docs/arch/telas.md` **§17.11.18**. Desktop e tablet, sem celular; a equipe só olha e liga.
 
 **Referência.** T-064 · T-018 (horizonte) · T-021 (sinal de vida) · T-022 (mensagens simuladas)
-· T-035 (confiabilidade) · T-057 (demanda) · T-067 (expiração) · `architecture.md` §16,
-§17.11.18.
+· T-035 (confiabilidade) · T-057 (demanda) · T-067 (expiração) · `docs/arch/seguranca-lgpd.md` §16,
+`docs/arch/telas.md` §17.11.18.
 
 **Pronto quando.**
 - testes: tutor e fornecedor recebem 403; cada número bate com a consulta no banco; blocos que
@@ -1402,7 +1402,7 @@ erros recentes). Cada bloco leva ao Admin filtrado.
 **Objetivo.** O Background Worker sobe, grava o sinal de vida, o `/health/` passa a checá-lo, e o
 gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente (A14, *16/11*).
 
-**Referência.** G35 · `architecture.md` §13.2, §13.5, §10.4.
+**Referência.** G35 · `docs/arch/hospedagem.md` §13.2, §13.5, `docs/arch/concorrencia-agenda.md` §10.4.
 
 **Pronto quando.**
 - testes: `/health/` responde 503 com sinal de vida de mais de 5 min e 200 com sinal fresco
@@ -1433,7 +1433,7 @@ gerador do horizonte (T-018) roda agendado. `clearsessions` agendado diariamente
 `ator` e `origem` **`SISTEMA`**, e o horário volta a ficar livre. A transição já existe em
 `TRANSICOES` (`agendamentos/services/eventos.py`) — não há enum novo.
 
-**Referência.** `architecture.md` §3.7.3 (nota de 19/11), §3.7.4, §10.4, §4.23.1 caso 2 ·
+**Referência.** `docs/arch/modelagem-dados.md` §3.7.3 (nota de 19/11), §3.7.4, `docs/arch/concorrencia-agenda.md` §10.4, `architecture.md` §4.23.1 caso 2 ·
 `notificacoes.md` §10 (*"Reserva cancelada por falta de pagamento"* também na expiração) ·
 G71.
 
@@ -1445,7 +1445,7 @@ G71.
   `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
 - tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
 
-**Para se.** Worker ainda não no ar (T-021) · a corrida exigir mudar a ordem de lock (§10.7).
+**Para se.** Worker ainda não no ar (T-021) · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
 
 ### T-022 · motor de notificações por varredura, envio só em log
 
@@ -1465,7 +1465,7 @@ verdade e simula o envio:** cada mensagem fica em `MensagemEnviada` com status d
 Painel da equipe (T-065) mostra por reserva. **O envio real pelo WhatsApp é step 2**, porque é
 pago por mensagem.
 
-**Referência.** `architecture.md` §15 · `docs/notificacoes.md`.
+**Referência.** `docs/arch/motor-notificacoes.md` §15 · `docs/notificacoes.md`.
 
 **Pronto quando.**
 - testes: duas varreduras não geram a mesma mensagem; M4 empurrada para depois do atendimento
@@ -1486,11 +1486,11 @@ pago por mensagem.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
 `etapa/E6-fechada` e `feito`.
 
-**Referência.** `architecture.md` §17.4 · processo.
+**Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
@@ -1512,7 +1512,7 @@ processo.
 
 **Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
 
-**Referência.** `architecture.md` §17.11.10, §3.5.5 · `marca-identidade.md` §7.3.
+**Referência.** `docs/arch/telas.md` §17.11.10, `docs/arch/modelagem-dados.md` §3.5.5 · `marca-identidade.md` §7.3.
 
 **Pronto quando.**
 - testes: o teto bloqueia com a mensagem e a linha da colisão; sem van → *"Cadastre suas vans
@@ -1535,7 +1535,7 @@ processo.
 **Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
 origem própria.
 
-**Referência.** `architecture.md` §17.11.11, §3.7.4 · `docs/status.md` L26 · G61 ·
+**Referência.** `docs/arch/telas.md` §17.11.11, `docs/arch/modelagem-dados.md` §3.7.4 · `docs/status.md` L26 · G61 ·
 `cancelamentos.md` §5.5 · `notificacoes.md` N13.
 
 **Pronto quando.**
@@ -1561,14 +1561,14 @@ origem própria.
 **Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
 compareceu no prazo e remanejo na tela.
 
-**Referência.** `architecture.md` §17.11.12, §10.10 item 4 · `cancelamentos.md` §4.1, §4.2.
+**Referência.** `docs/arch/telas.md` §17.11.12, `docs/arch/concorrencia-agenda.md` §10.10 item 4 · `cancelamentos.md` §4.1, §4.2.
 
 **Pronto quando.**
 - testes: *"Não compareceu"* só depois do fim do bloco + 15 min e até o fim do dia; remanejo só
   para recurso livre e registra *"Previsto · Foi"*; a conclusão grava os horários reais e o peso
   como medição.
 - *(19/11 — `docs/mocks/telas.md`, pendência 6, resolvida)* **sem personalizar pela pessoa
-  logada** (`architecture.md` §17.11.12): van e profissional são filtros guardados no aparelho;
+  logada** (`docs/arch/telas.md` §17.11.12): van e profissional são filtros guardados no aparelho;
   resumo *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van; *"o valor
   que fica com o pet shop"*; *"Ligar"* em todo cartão; nada esmaecido. Teste: a tela é a mesma
   para dois `OPERADOR` da mesma empresa (nada depende de quem entrou).
@@ -1591,7 +1591,7 @@ compareceu no prazo e remanejo na tela.
 pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, `clean`).
 
 **Referência.** `docs/status.md` L16, L10 e §8 · N5, N9 · `notificacoes.md` §6.3, §6.4 ·
-`architecture.md` §3.6.9, §3.5.4.5, §3.7.5.
+`docs/arch/modelagem-dados.md` §3.6.9, §3.5.4.5, §3.7.5.
 
 **Pronto quando.**
 - testes: `inicio` nunca muda, só `inicio_previsto`; aviso aos 20 e aos 50 min, nada abaixo de
@@ -1614,7 +1614,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
 **Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
 reserva.
 
-**Referência.** G44 · `architecture.md` §3.7.6 · `multiplos-pets.md` §3.3 ·
+**Referência.** G44 · `docs/arch/modelagem-dados.md` §3.7.6 · `multiplos-pets.md` §3.3 ·
 `cancelamentos.md` §2.4.
 
 **Pronto quando.**
@@ -1638,8 +1638,8 @@ reserva.
 **Objetivo.** *"Qual van vai? · opcional"* na vaga, com a trava de sobreposição e o *"Previsto ·
 Foi"* no painel.
 
-**Referência.** `docs/status.md` L23 · G59 · `architecture.md` §3.5.5.2, §3.5.5.10, §10.8 D1,
-§10.9 F.
+**Referência.** `docs/status.md` L23 · G59 · `docs/arch/modelagem-dados.md` §3.5.5.2, §3.5.5.10, `docs/arch/concorrencia-agenda.md` §10.8 D1,
+`docs/arch/concorrencia-agenda.md` §10.9 F.
 
 **Pronto quando.**
 - testes: a mesma van em dois lugares sobrepostos é recusada com a mensagem; van escolhida
@@ -1666,7 +1666,7 @@ Foi"* no painel.
 **Objetivo.** As duas tabelas com exclusion constraints (dependem de
 `agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
 
-**Referência.** `architecture.md` §3.5.4, §10.2 · G34 · G63.
+**Referência.** `docs/arch/modelagem-dados.md` §3.5.4, `docs/arch/concorrencia-agenda.md` §10.2 · G34 · G63.
 
 **Pronto quando.**
 - testes: veículo ou motorista em duas viagens sobrepostas recusado pelo banco (`SET
@@ -1690,14 +1690,14 @@ Foi"* no painel.
 **Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e
 de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 
-**Referência.** G58 · `architecture.md` §17.11.13, §3.5.4.1, §3.5.4.2, §4.19 ·
+**Referência.** G58 · `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.5.4.1, §3.5.4.2, `architecture.md` §4.19 ·
 `multiplos-pets.md` §3.2.2.
 
 **Pronto quando.**
 - testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
 - *(19/11 — pendência 6, resolvida)* no painel do dono, o nome do tutor sem artigo e sem gênero
   (*"Ligar para Carla"*, *"Tata escolheu"*); botão desabilitado com cadeado e borda tracejada
-  (`architecture.md` §17.11.13; `marca-identidade.md` §7.5).
+  (`docs/arch/telas.md` §17.11.13; `marca-identidade.md` §7.5).
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`). *(coluna nova passa)*
@@ -1722,13 +1722,13 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 **Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
 horários reais.
 
-**Referência.** `architecture.md` §17.11.13, §3.7.7, §8.3 (nota de 15/11) ·
+**Referência.** `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.7.7, `docs/arch/roadmap.md` §8.3 (nota de 15/11) ·
 `notificacoes.md` §5.2.
 
 **Pronto quando.**
 - testes: *"A caminho"* dispara o *"desça"* só para os pets daquela viagem; cada passo grava o
   horário real; a empresa A não vê viagem da B.
-- *(19/11 — pendência 6, resolvida; `architecture.md` §17.11.13)* a tela abre na **lista das
+- *(19/11 — pendência 6, resolvida; `docs/arch/telas.md` §17.11.13)* a tela abre na **lista das
   viagens do dia** (carro, placa, motorista escalado); quem está com o aparelho escolhe, o
   aparelho guarda a escolha, e há *"Trocar viagem"*; sem viagem: *"Nenhuma viagem montada para
   hoje"* com *"Atualizar"*; *"este carro recebe um chamado"*, nunca *"você"*
@@ -1779,7 +1779,7 @@ plataforma — status, origem e antecedência são gravados.
 **Objetivo.** Cancelar, remarcar (usa a T-027) e responder à consulta por atraso; retenção e
 estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 
-**Referência.** `architecture.md` §17.11.16 · `cancelamentos.md` §2, §3, §7 ·
+**Referência.** `docs/arch/telas.md` §17.11.16 · `cancelamentos.md` §2, §3, §7 ·
 `docs/mocks/telas.md`, *Pendências para o designer* 5.
 
 **Pronto quando.**
@@ -1788,7 +1788,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 - *(19/11 — `docs/mocks/telas.md`, pendência 5, resolvida, e pergunta 12)* o texto diz quem
   devolve e o prazo: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da
   {BRAND.name}…"* (`marca-identidade.md` §6.3); **cancelar antes do Pix** (C4): sem custo e sem
-  valores, mesmo com menos de 4h, origem `CLIENTE` (`architecture.md` §3.7.4); teste: reserva
+  valores, mesmo com menos de 4h, origem `CLIENTE` (`docs/arch/modelagem-dados.md` §3.7.4); teste: reserva
   `AGUARDANDO_PAGAMENTO` com −4h cancela sem retenção, e a mesma reserva `AGENDADO` com −4h
   retém 25% (controle).
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
@@ -1816,13 +1816,13 @@ futuras dele são **canceladas sem custo, independentemente da antecedência** (
 devolve o Pix integral), e nenhum lembrete sai para ele.
 
 **Referência.** `cancelamentos.md` §3 · `multiplos-pets.md` §3.5, §3.5.1 (taxi dog segue o
-último pet ativo) · `architecture.md` §3.7.4 (`ator` × `origem`), §15 · T-033.
+último pet ativo) · `docs/arch/modelagem-dados.md` §3.7.4 (`ator` × `origem`), `docs/arch/motor-notificacoes.md` §15 · T-033.
 
 **Pronto quando.**
 - testes: marcar cancela as reservas futuras desse pet sem retenção, e as de outro pet da mesma
   reserva seguem (controle); o pet não aparece para agendar; o histórico continua; o motor não
   gera mensagem para ele.
-- *(19/11 — `docs/mocks/telas.md`, pergunta 13 e pendência 11, resolvidas; `architecture.md`
+- *(19/11 — `docs/mocks/telas.md`, pergunta 13 e pendência 11, resolvidas; `docs/arch/modelagem-dados.md`
   §3.3)*: a opção fica no fim de *"Editar pet"*; o pet vai para **"Histórico"**, com
   **"Desfazer"** — desfazer devolve o pet com o mesmo cadastro e **não** restaura as reservas
   canceladas; numa reserva com outros pets, **o tutor escolhe quais cancelar** (o que faleceu
@@ -1857,7 +1857,7 @@ decidir no plan mode · houver pendência aberta para esta tela em *"Pendências
 **Objetivo.** Avaliação coletada desde já (uma por pet; nota só com 10+, sempre com a
 quantidade) e contestação em 24 horas úteis.
 
-**Referência.** `architecture.md` §17.11.7, §17.11.16 · `cancelamentos.md` §4.2, §6.3, §8.1.
+**Referência.** `docs/arch/telas.md` §17.11.7, §17.11.16 · `cancelamentos.md` §4.2, §6.3, §8.1.
 
 **Pronto quando.**
 - testes: uma avaliação por pet atendido; a nota nunca aparece sem a quantidade e some abaixo
@@ -1879,7 +1879,7 @@ quantidade) e contestação em 24 horas úteis.
 
 **Objetivo.** As três telas finais do painel.
 
-**Referência.** `architecture.md` §17.11.17 · `cancelamentos.md` §5, §8.
+**Referência.** `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5, §8.
 
 **Pronto quando.**
 - testes: `OUTRO` exige texto; horário reservado só fecha pelo fluxo com cliente; relatório por
@@ -1900,14 +1900,14 @@ quantidade) e contestação em 24 horas úteis.
 | **Merge** | `manual` |
 
 > *22/11/2026:* + `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
-> e segurança (`OPERADOR` não vê dinheiro, §16.2) (revisão da Tipo/caminhos).
+> e segurança (`OPERADOR` não vê dinheiro, `docs/arch/seguranca-lgpd.md` §16.2) (revisão da Tipo/caminhos).
 
 > *22/11/2026:* Merge manual: revisor sensível.
 
 **Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
 custos lançados pelo Admin.
 
-**Referência.** `architecture.md` §17.11.15, §3.9.4, §3.9.5, §4.20.
+**Referência.** `docs/arch/telas.md` §17.11.15, `docs/arch/modelagem-dados.md` §3.9.4, §3.9.5, `architecture.md` §4.20.
 
 **Pronto quando.**
 - testes: a margem usa a van que atendeu; o rateio nos três estados fecha com o total; custo
@@ -1927,11 +1927,11 @@ custos lançados pelo Admin.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
 `etapa/E4-fechada` e `feito`.
 
-**Referência.** `architecture.md` §17.4 · processo.
+**Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
@@ -1957,7 +1957,7 @@ processo.
 **Objetivo.** Coordenada do fornecedor digitada pela equipe no Admin (latitude e longitude), com
 validação de faixa; sem serviço de geocodificação, sem dependência nova.
 
-**Referência.** G21 · `architecture.md` §3.8.5, §16.3, §6 (19/11).
+**Referência.** G21 · `docs/arch/modelagem-dados.md` §3.8.5, `docs/arch/seguranca-lgpd.md` §16.3, `architecture.md` §6 (19/11).
 
 **Pronto quando.**
 - testes: coordenada fora da faixa é recusada no campo, nas duas portas (serviço e Admin), e a
@@ -1983,13 +1983,13 @@ validação de faixa; sem serviço de geocodificação, sem dependência nova.
 **Objetivo.** A antiga onda 2 da busca, agora no MVP, menos a geolocalização: distância em km a
 partir da coordenada do fornecedor digitada no Admin (T-038), ordenação e nota.
 
-**Referência.** `architecture.md` §3.8.6, §3.8.7, §17.11.4 (15/11), §17.11.7, §6 (19/11) ·
+**Referência.** `docs/arch/modelagem-dados.md` §3.8.6, §3.8.7, `docs/arch/telas.md` §17.11.4 (15/11), `docs/arch/telas.md` §17.11.7, `architecture.md` §6 (19/11) ·
 `cancelamentos.md` §8.1.
 
 **Pronto quando.**
 - testes: a distância sai do centroide da região do cliente até a coordenada do fornecedor
   (T-038); o móvel não tem km (*"vai até você"*); avaliação só ordena quem tem 10+.
-- testes *(19/11 — `docs/mocks/telas.md`, pergunta 10 e pendência 10; `architecture.md`
+- testes *(19/11 — `docs/mocks/telas.md`, pergunta 10 e pendência 10; `docs/arch/modelagem-dados.md`
   §3.8.6)*: **`Distância · Preço · Nota`**; por distância, **Pet Móveis no topo** pela próxima
   vaga, depois os Pet Shops pelo km; por preço, o **total da reserva** (pets, serviços e taxi
   dog), e sem pet e serviço a opção vem desativada com o motivo; por nota, 10+ primeiro e o
@@ -2008,16 +2008,16 @@ partir da coordenada do fornecedor digitada no Admin (T-038), ordenação e nota
 |---|---|
 | **Etapa** | busca completa |
 | **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, §16.3) |
+| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, `docs/arch/seguranca-lgpd.md` §16.3) |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
 `etapa/busca-completa-fechada` e `feito`.
 
-**Referência.** `architecture.md` §17.4 · processo.
+**Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
@@ -2044,7 +2044,7 @@ processo.
 
 **Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
 
-**Referência.** G36 · A22 (`docs/status.md` §12) · `architecture.md` §13.10, §16.6.
+**Referência.** G36 · A22 (`docs/status.md` §12) · `docs/arch/hospedagem.md` §13.10, `docs/arch/seguranca-lgpd.md` §16.6.
 
 **Pronto quando.**
 - testes: `SECURE_HSTS_SECONDS = 31536000` com `DEBUG=False`; `includeSubDomains`/`preload`
@@ -2071,7 +2071,7 @@ processo.
 **Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
 na consulta ao ViaCEP.
 
-**Referência.** G52 · `architecture.md` §16.6, §3.8.7 · `docs/status.md` §12 A18.
+**Referência.** G52 · `docs/arch/seguranca-lgpd.md` §16.6, `docs/arch/modelagem-dados.md` §3.8.7 · `docs/status.md` §12 A18.
 
 **Pronto quando.**
 - testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
@@ -2195,11 +2195,11 @@ GitHub · dependência nova.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** Os quatro passos da **T-047**: tela (§17.4); revisão local do recorte da última tag
+**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
 `etapa/E7-fechada` e `feito`.
 
-**Referência.** `architecture.md` §17.4 · processo.
+**Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
@@ -2222,7 +2222,7 @@ processo.
 **Objetivo.** Seed definitivo no ambiente de demonstração, logins por aparelho e roteiro de teste
 por perfil.
 
-**Referência.** `architecture.md` §13.4 (15/11) · T-004 · T-005 · `claude/testar-telas.md`.
+**Referência.** `docs/arch/hospedagem.md` §13.4 (15/11) · T-004 · T-005 · `claude/testar-telas.md`.
 
 **Pronto quando.**
 - testes: o seed do ambiente de demonstração roda limpo.
@@ -2250,14 +2250,14 @@ por perfil.
 **Objetivo.** Excluir conta anonimiza — **só exclui conta sem reserva futura ativa**; todo modelo
 com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.clean()`).
 
-**Referência.** `architecture.md` §16.4, §16.1, §4.1.1, §6 (19/11) · G39.
+**Referência.** `docs/arch/seguranca-lgpd.md` §16.4, §16.1, `architecture.md` §4.1.1, §6 (19/11) · G39.
 
 **Pronto quando.**
 - testes: excluir anonimiza e mantém reservas e eventos; conta com reserva futura ativa não é
   excluída, e sem ela é (controle); teste parametrizado por modelo com dono (a empresa A não lê
   a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
 - testes *(16/11)*: `Agendamento.observacao_atendimento` anonimizado, e o campo na lista do
-  `architecture.md` §16.4 (A13).
+  `docs/arch/seguranca-lgpd.md` §16.4 (A13).
 - tela: *"Excluir conta"* em Minha conta (`conta-tutor.html`).
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).

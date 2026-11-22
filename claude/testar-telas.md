@@ -64,7 +64,7 @@ o `IDOSO` do Amigo Fiel, por exemplo, fica revogado).
 
 **Catálogo "completo":** os 11 serviços, com trimming e stripping só em pelagem dupla e dura, e sem
 trimming/stripping para gato. O corte de unhas é âncora do banho e vem **incluso** nos portes MINI e
-PEQUENO. Preço e duração escalam por porte e pelagem (§3.4.4); nenhuma célula tem preço zero.
+PEQUENO. Preço e duração escalam por porte e pelagem (`docs/arch/modelagem-dados.md` §3.4.4); nenhuma célula tem preço zero.
 
 ### O que cada caso exercita
 
@@ -140,7 +140,7 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 
 ## A busca sem cadastro *(14/11/2026)*
 
-`/busca/` é **pública**: abra numa janela anônima, sem logar. É o que o visitante vê (§3.8.7).
+`/busca/` é **pública**: abra numa janela anônima, sem logar. É o que o visitante vê (`docs/arch/modelagem-dados.md` §3.8.7).
 
 1. **Sem região escolhida:** só os botões das cidades (SBC, SA, SCS) e o campo de CEP; nenhuma lista.
 2. **Botão de cidade:** a lista traz **fixo e móvel juntos**. O móvel leva o selo *"vai até você"* e a

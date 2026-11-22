@@ -84,7 +84,7 @@ pessoas desiste e simplesmente **não aparece** — convertendo um cancelamento 
 e recuperável em uma ausência. Dificultar o cancelamento produz exatamente o problema
 que todo este documento existe para reduzir.
 
-> ✅ **As telas** *(14/11/2026, `architecture.md` §17.11.16, mock `tutor-agendamentos.html`)*: no
+> ✅ **As telas** *(14/11/2026, `docs/arch/telas.md` §17.11.16, mock `tutor-agendamentos.html`)*: no
 > detalhe, **Remarcar vem antes de Cancelar**; na tela de cancelar, a ordem desta seção, a
 > retenção **por pet** com os valores que ficam e que voltam, e o botão principal **"Manter
 > agendamento"** — cancelar continua a um toque. Textos em `marca-identidade.md` §6.3.
@@ -164,14 +164,14 @@ falta                           R$  72,50
 Três propriedades que a tornam barata quando chegar a hora: **não entra em custódia**;
 **vai 100% ao fornecedor**; **a reserva original fica intacta**.
  
-> *18/11/2026 — direção para as cobranças depois do serviço* (`architecture.md` §8.4): o que só
+> *18/11/2026 — direção para as cobranças depois do serviço* (`docs/arch/roadmap.md` §8.4): o que só
 > surge depois — a remarcação tardia entre eles — é registrado com prova, contestável em 24h
 > úteis e cobrado no **cartão salvo**; recusada, ou sem cartão, vira **"saldo pendente"**, que
 > bloqueia agendamento novo. O desenho acima é revisto com ela quando o step 2 começar.
 
 > **Nota de sequenciamento:** é a **cobrança avulsa mais simples do produto**. Quando
-> entrar, é o alicerce do *ajuste de valor durante o atendimento* (`architecture.md` §8.6)
-> e da *taxa por atraso do cliente* (§8.4). **Os três entram no mesmo step.**
+> entrar, é o alicerce do *ajuste de valor durante o atendimento* (`docs/arch/roadmap.md` §8.6)
+> e da *taxa por atraso do cliente* (`docs/arch/roadmap.md` §8.4). **Os três entram no mesmo step.**
  
 ---
  
@@ -212,7 +212,7 @@ sumir (50%). É o que ensina o caminho certo.
 
 > *Revisto em 15/11/2026 — step 2: o MVP não tem gateway. Ver `architecture.md` §6.*
  
-O fornecedor absorve a taxa do meio de pagamento (`architecture.md` §14.1). Mas a regra
+O fornecedor absorve a taxa do meio de pagamento (`docs/arch/financeiro.md` §14.1). Mas a regra
 literal quebra num caso: **cancelamento com mais de 4h**, retenção 0%. A taxa já foi paga
 e não volta — se o fornecedor absorvesse, ele ficaria **negativo num atendimento que nunca
 existiu**.
@@ -363,7 +363,7 @@ opção **não existe** na tela. O botão **exige motivo**.
 > contestação. `architecture.md` G63.
 
 **3. Busca não feita por culpa do pet shop** — sem motorista, veículo quebrado — é
-**cancelamento pelo fornecedor** (§5): estorno integral, `origem = FORNECEDOR` (`architecture.md`
+**cancelamento pelo fornecedor** (§5): estorno integral, `origem = FORNECEDOR` (`docs/arch/modelagem-dados.md`
 §3.7.4), qualquer que seja o `ator`.
 
 **4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
@@ -389,12 +389,12 @@ não aparecer nos outros seis.
  
 O painel precisa de **fechar agenda** (dia ou período), operando em lote.
 
-✅ **A tela** *(14/11/2026, `architecture.md` §17.11.17)*: dia todo ou período, a lista de quem
+✅ **A tela** *(14/11/2026, `docs/arch/telas.md` §17.11.17)*: dia todo ou período, a lista de quem
 é atingido, o motivo da lista fechada (§5.2), a prévia da mensagem — e entra **pela agenda do
 dia** e **por Próximas semanas** (Vagas/Horários).
  
 > ⚠️ **Isto só vale quando há reserva dentro.** Fechar um horário **livre** é gestão de
-> agenda comum — `architecture.md` §3.5.3 — e a invariante é que **a primeira nunca pode
+> agenda comum — `docs/arch/modelagem-dados.md` §3.5.3 — e a invariante é que **a primeira nunca pode
 > apagar um horário reservado**.
  
 ### 5.2 ✅ C7 — motivo obrigatório, lista fechada — *fechado em 07/09/2026*
@@ -436,7 +436,7 @@ Por §1. A consequência dele é reputacional e de distribuição (§8), não fi
 
 Quando o dono **muda o padrão** — o horário da loja ou o roteiro da van — e a mudança atinge
 clientes agendados, ele não está fechando o dia: está **mudando a rotina**. Por isso o caminho é
-outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
+outro (`docs/arch/telas.md` §17.11.11, `notificacoes.md` N13):
 
 | | Fechar o dia (§5.1) | Pedido de remarcação |
 |---|---|---|
@@ -450,7 +450,7 @@ outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
 
 > ✅ **G61 — decidida em 14/11/2026.** O cancelamento e a remarcação feitos por esse caminho têm
 > **origem própria** — `MUDANCA_AGENDA_FORNECEDOR`, nem CLIENTE nem FORNECEDOR
-> (`architecture.md` §3.7.4): **estorno integral**, **não conta na confiabilidade do
+> (`docs/arch/modelagem-dados.md` §3.7.4): **estorno integral**, **não conta na confiabilidade do
 > fornecedor** (§8) e **aparece separada nos relatórios**. **Remarcar por esse pedido não consome
 > as 2 remarcações tardias** do cliente (§2.4).
  
@@ -466,7 +466,7 @@ outro (`architecture.md` §17.11.11, `notificacoes.md` N13):
  
 **O repasse só é feito após a conclusão do atendimento.** Antes disso o valor fica
 retido na **subconta do fornecedor dentro do gateway**, nunca na conta da plataforma
-(`architecture.md` §9.3).
+(`docs/arch/roadmap.md` §9.3).
  
 ### 6.2 Ciclo: semanal, na segunda — *fechado em 25/08/2026*
  
@@ -527,7 +527,7 @@ O atraso quase nunca nasce no fornecedor: o cliente 1 chega 40 minutos atrasado,
 desliza, e quem desiste é o cliente 4. **O cliente 4 não pode pagar pelo atraso do
 cliente 1.** Quem absorve é o fornecedor.
  
-✅ **C9 fechada:** a **taxa por atraso do cliente** (`architecture.md` §8.4) fica no
+✅ **C9 fechada:** a **taxa por atraso do cliente** (`docs/arch/roadmap.md` §8.4) fica no
 **step 2**, junto com a multa de remarcação e o ajuste de valor — os três dependem do mesmo
 mecanismo de cobrança avulsa (§2.5).
  
@@ -589,7 +589,7 @@ pet shop"*. **Informação já resolve**, a custo administrativo zero.
  
 ## 9. Consequência para o modelo de dados
  
-> ✅ **Fechado na sub-decisão 3.7** de `architecture.md`. O dinheiro está no **§14**.
+> ✅ **Fechado na sub-decisão 3.7** de `architecture.md`. O dinheiro está no **`docs/arch/financeiro.md` §14**.
  
 ```
 Agendamento

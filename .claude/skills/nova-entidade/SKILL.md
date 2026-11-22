@@ -14,7 +14,7 @@ depois via migration.
 1. **Herda `ModeloBase` ou `ModeloImutavel`, nunca `models.Model` direto.**
    `nucleo/models.py`. Use `ModeloImutavel` só quando o registro é
    append-only de verdade — nunca `UPDATE`, nunca `DELETE` (ex.:
-   `MovimentoFinanceiro` §14.2, `AgendamentoEvento` §3.7.5). Todo o resto usa
+   `MovimentoFinanceiro` `docs/arch/financeiro.md` §14.2, `AgendamentoEvento` `docs/arch/modelagem-dados.md` §3.7.5). Todo o resto usa
    `ModeloBase`.
 
 2. **O identificador público é o `uuid`, não o `id`.** §4.2. O `id` inteiro
@@ -42,7 +42,7 @@ depois via migration.
    nunca só validação em Python.** Sobreposição de agenda, teto de vagas,
    soma zero do `MovimentoFinanceiro`: se dá para contornar com um segundo
    processo, uma corrida de concorrência ou o Django Admin, a regra não está
-   protegida. Padrão em §10.2 (`EXCLUDE USING gist`); veja a skill
+   protegida. Padrão em `docs/arch/concorrencia-agenda.md` §10.2 (`EXCLUDE USING gist`); veja a skill
    `migration-segura` para o que muda quando a constraint precisa ser
    `DEFERRABLE`.
 

@@ -48,12 +48,12 @@ menos — ver §0.4.
 | **TOTAL** | **R$ 569,17** | **R$ 1.882,07** |
  
 > ⚠️ **O worker entrou em 31/08 e não estava na conta.** O motor de tempo
-> (`architecture.md` §10.4) — expirar pagamento, disparar a régua, fechar repasse — roda num
+> (`docs/arch/concorrencia-agenda.md` §10.4) — expirar pagamento, disparar a régua, fechar repasse — roda num
 > **processo separado do web**. No Render é um serviço à parte, e **Background Worker não
 > tem plano gratuito** (Web Service tem). São +US$ 7/mês.
 >
 > Foi decidido **não** rodar os dois no mesmo container: economizaria R$ 36 e custaria caro
-> no primeiro incidente (`architecture.md` §13.2).
+> no primeiro incidente (`docs/arch/hospedagem.md` §13.2).
  
 ### 0.2 Despesa única
  
@@ -71,13 +71,13 @@ menos — ver §0.4.
 |---|---|
 | **WhatsApp** | R$ 0,14 (sem taxi dog) a R$ 0,25 (com) |
 | **Simples Nacional** | 15,5% ⚠️ — mas sobre **qual base**? É a pendência **G13** (§5.1) |
-| Taxa do gateway (MDR) ⚠️ *step 2 desde 15/11 — no MVP o Pix vai direto ao pet shop, sem taxa* | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `architecture.md` §14.1 |
+| Taxa do gateway (MDR) ⚠️ *step 2 desde 15/11 — no MVP o Pix vai direto ao pet shop, sem taxa* | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `docs/arch/financeiro.md` §14.1 |
  
 > ✅ **Fechado em 07/09/2026.** A taxa **só vira despesa da Pet Hub** nos desfechos em que
 > ninguém retém dinheiro: cancelamento ou remarcação com **mais de 4h**, cancelamento
 > **pelo fornecedor** e recusa por atraso. No atendimento normal e em todo desfecho com
 > retenção, quem absorve é o fornecedor. Tabela completa por desfecho em
-> `architecture.md` §3.6.7 e `cancelamentos.md` §3.
+> `docs/arch/modelagem-dados.md` §3.6.7 e `cancelamentos.md` §3.
  
 ### 0.4 ⚠️ Quando cada custo começa — **o desenvolvimento é quase todo de graça**
  
@@ -140,7 +140,7 @@ o piloto rodar no CNPJ atual (§5.2.1).
  
 O dinheiro que vai para o pet shop **não é despesa da Pet Hub**. Numa reserva de R$ 290,
 os R$ 261 do fornecedor não são custo nem receita — e **nem passam pela conta da
-plataforma**: caem direto na subconta dele dentro do gateway (`architecture.md` §9.3).
+plataforma**: caem direto na subconta dele dentro do gateway (`docs/arch/roadmap.md` §9.3).
  
 Num mês de piloto com 300 agendamentos, isso são **R$ 78.300** que não entram em conta
 nenhuma deste documento.
@@ -156,7 +156,7 @@ verdade — app, worker, banco, storage, e-mail, monitoramento — é só **R$ 1
 **Onde não vale economizar:** infraestrutura. Cortar R$ 134/mês é otimizar o que não dói —
 e as duas economias tentadoras já foram avaliadas e recusadas: **VPS próprio** (custa
 noites) e **worker no mesmo container** (custa o primeiro incidente).
-`architecture.md` §13.1 e §13.2.
+`docs/arch/hospedagem.md` §13.1 e §13.2.
  
 ---
  
@@ -182,7 +182,7 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
  
 > ⚠️ **App e banco na mesma região, sempre.** O Render não tem região no Brasil; o Neon
 > tem. **Não colocar o banco em São Paulo com o app em Virginia** — cada query cruzaria o
-> equador. `architecture.md` §13.3.
+> equador. `docs/arch/hospedagem.md` §13.3.
  
 > ⚠️ **O plano gratuito de banco não serve** assim que entrar dinheiro real. Neon Free tem
 > **6 horas** de recuperação; Render Postgres Free **não tem backup nenhum**. É o gatilho
@@ -212,17 +212,17 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
  
 **Subtotal step 2:** ~US$ 106/mês ≈ **R$ 545/mês**.
  
-> **Crescer é trocar de plano, não de arquitetura** — `architecture.md` §13.8.
+> **Crescer é trocar de plano, não de arquitetura** — `docs/arch/hospedagem.md` §13.8.
  
 ---
  
 ## 2. Gateway de pagamento
  
-> Critérios eliminatórios em `architecture.md` §9.3. Aqui estão os **preços**.
+> Critérios eliminatórios em `docs/arch/roadmap.md` §9.3. Aqui estão os **preços**.
 >
 > ✅ **Revisto em 15/11/2026 — o gateway é step 2.** O MVP não tem gateway (Pix direto ao
 > fornecedor); a pesquisa abaixo fica como **lista de candidatos**, e o Asaas deixa de ser "o
-> primeiro". Ver `architecture.md` §6 e §9.3.
+> primeiro". Ver `architecture.md` §6 e `docs/arch/roadmap.md` §9.3.
  
 ### 2.1 ⚠️ O maior custo fixo do projeto é o escrow
  
@@ -261,8 +261,8 @@ primeira semana**. É o gatilho **G14** — confirmar com o comercial antes de c
 ✅ **Quem absorve a taxa está decidido** (07/09/2026): **o fornecedor**, em linha separada
 do extrato dele. A taxa **só é despesa da Pet Hub** nos desfechos em que ninguém retém
 valor da reserva — cancelamento ou remarcação com mais de 4h, cancelamento pelo fornecedor
-e recusa por atraso. Regra e justificativa em `architecture.md` §14.1; tabela por desfecho
-em §3.6.7. Os preços de tabela:
+e recusa por atraso. Regra e justificativa em `docs/arch/financeiro.md` §14.1; tabela por desfecho
+em `docs/arch/modelagem-dados.md` §3.6.7. Os preços de tabela:
  
 | Gateway | Pix | Cartão à vista | Mensalidade | Tipo |
 |---|---|---|---|---|
@@ -277,7 +277,7 @@ em §3.6.7. Os preços de tabela:
  
 > ⚠️ **A diferença entre Pix e cartão agora tem dois interessados.** Com o fornecedor
 > absorvendo, R$ 1,99 contra R$ 9,16 deixou de ser só margem da plataforma: **o fornecedor
-> passa a querer o Pix tanto quanto ela** (`architecture.md` §14.1).
+> passa a querer o Pix tanto quanto ela** (`docs/arch/financeiro.md` §14.1).
  
 > **O sandbox é gratuito** — dá para desenvolver e testar toda a E5 antes de a mensalidade
 > começar.
@@ -437,7 +437,7 @@ folha cai no Anexo V, a 15,5%** — não nos 6%.
  
 A Thábata já tem **CNPJ de ME no Simples**, de atividade de TI. **Dá para rodar o piloto
 nele, e a arquitetura é o que torna isso aceitável:** o desenho de custódia
-(`architecture.md` §9.3) faz o dinheiro do pet shop **nunca transitar pela conta da
+(`docs/arch/roadmap.md` §9.3) faz o dinheiro do pet shop **nunca transitar pela conta da
 plataforma** — cai direto na subconta dele dentro do gateway. Se o dinheiro passasse pela
 empresa de consultoria, a resposta seria **não**, sem discussão (§5.3).
  
@@ -478,7 +478,7 @@ e a WABA, com dinheiro circulando.
 2. **Toda conta de terceiro no nome de um e-mail da empresa**, nunca no pessoal — gateway,
    WABA, Render, Neon, Cloudflare, domínio.
 3. **Nada de CNPJ hardcoded.** Já é regra (`architecture.md` §4.12), e ele mora na
-   `Empresa` (§3.9.1), que é o lugar certo.
+   `Empresa` (`docs/arch/modelagem-dados.md` §3.9.1), que é o lugar certo.
 4. **A marca, quando for depositada, no nome da entidade final** (§5.4).
 ### 5.3 ⚠️ BACEN — a regra mudou, e reforça a arquitetura
  
@@ -496,7 +496,7 @@ Mas o inverso ficou muito mais perigoso: **receber tudo na conta da empresa e re
 depois** caracteriza retenção de recursos de terceiros — e **não existe mais "só quando eu
 passar de R$ 500 milhões"**.
  
-> **Leitura para a arquitetura:** o desenho de `architecture.md` §9.3 — sair do fluxo
+> **Leitura para a arquitetura:** o desenho de `docs/arch/roadmap.md` §9.3 — sair do fluxo
 > financeiro, subconta no gateway — deixou de ser boa prática e virou **a única saída
 > viável**.
 >
@@ -534,7 +534,7 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
  
 > ⚠️ **Não se corta por ser piloto fechado.** Os tutores são pessoas reais, com endereço
 > residencial guardado — e o endereço é **obrigatório em toda reserva de fornecedor móvel**
-> (`architecture.md` §3.6.10). O dado mais sensível do sistema nasce na primeira reserva.
+> (`docs/arch/modelagem-dados.md` §3.6.10). O dado mais sensível do sistema nasce na primeira reserva.
  
 ### 5.6 Números
  
@@ -563,13 +563,13 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | **G15** | Rate card oficial da Meta + mudança de 01/10/2026 | §3.2 — **setembro/2026, ou seja: agora** |
 | **G16** | Depositar a marca no INPI | §5.4 — assim que o nome estiver definido |
 | ⬜ | **Busca de anterioridade gratuita no INPI** | §5.4 — **uma hora, agora** |
-| **G17** | Gateway retém por ≥45 dias e faz estorno parcial de split? | §2 e `architecture.md` §9.3 |
+| **G17** | Gateway retém por ≥45 dias e faz estorno parcial de split? | §2 e `docs/arch/roadmap.md` §9.3 |
 | **G22** | Migrar para CNPJ próprio | §5.2.1 — no primeiro fornecedor fora da família |
 | **G30** | Reavaliar o plano do Render — 512 MB e hibernação | `architecture.md` §7 — antes do piloto aberto |
 | **G4** | Reconferir todos os preços deste documento | antes de contratar |
 | ⬜ | Confirmar comissão de loja para serviço físico (Apple/Google) | §4 |
 | ⬜ | Consulta a advogado de fintech sobre o enquadramento BACEN | §5.3 |
-| ~~⬜~~ | ~~Quem absorve a taxa do gateway~~ | ✅ **Fechado em 07/09/2026** — `architecture.md` §14.1 · §0.3 e §2.3 acima |
+| ~~⬜~~ | ~~Quem absorve a taxa do gateway~~ | ✅ **Fechado em 07/09/2026** — `docs/arch/financeiro.md` §14.1 · §0.3 e `architecture.md` §2.3 acima |
 | ~~⬜~~ | ~~Worker sobe na E4~~ | ✅ **Corrigido em 25/09/2026** — sobe na **E5** (§0.4, §1.1) |
  
 ---
@@ -589,7 +589,7 @@ comissão:
 - ✅ **Quem absorve a taxa do gateway deixou de ser questão em aberto** — *fechado em
   07/09/2026*. Das três formas levantadas aqui — plataforma (5,19%), rateio proporcional
   (8,04%) e fornecedor (8,35%) — foi escolhida a **do fornecedor**, com a ressalva de que
-  **a plataforma absorve quando ninguém retém**. Justificativa em `architecture.md` §14.1.
+  **a plataforma absorve quando ninguém retém**. Justificativa em `docs/arch/financeiro.md` §14.1.
 - **O sistema continua suportando as três formas** — o rateio é parâmetro, não constante
   (`architecture.md` §4.12). **Isso já era decisão técnica fechada.**
 - **A maior alavanca de margem do MVP é empurrar o Pix**: R$ 7,17 por agendamento de
