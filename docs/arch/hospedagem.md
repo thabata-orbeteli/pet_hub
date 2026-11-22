@@ -26,10 +26,10 @@ O motor de tempo roda um `qcluster` **separado do web**: mais US$ 7/mês.
 **Descartado: rodar os dois no mesmo container.** Economizaria R$ 36 e custaria caro no
 primeiro incidente — log misturado, você não sabe qual processo morreu.
  
-⚠️ **O worker importa os mesmos serviços que a view** (§4.1).
+⚠️ **O worker importa os mesmos serviços que a view** (`architecture.md` §4.1).
  
 > ⚠️ **Nesta etapa (E0) sobe só o WEB — fechado em 10/09/2026.** O Background Worker não
-> tem plano gratuito, e ainda não haveria o que ele executasse: a tabela do §10.4 (expirar
+> tem plano gratuito, e ainda não haveria o que ele executasse: a tabela do `docs/arch/concorrencia-agenda.md` §10.4 (expirar
 > pagamento, varrer notificação, reconciliar, repasse) só existe a partir da E5. O worker
 > entra junto com a primeira tarefa agendada de verdade — G35.
 >
@@ -161,7 +161,7 @@ quando falhar.**
 >
 > ⚠️ **E o fluxo nativo do Neon foi recusado por desenho** — `neon.ts`, `neon deploy`,
 > driver serverless e o MCP deles criariam um caminho de deploy concorrente com o Render
-> e amarrariam o app ao provedor, contra o §4.4. Do Neon usa-se **só a connection string**,
+> e amarrariam o app ao provedor, contra o `architecture.md` §4.4. Do Neon usa-se **só a connection string**,
 > direta (sem `-pooler`: o pooler é pgbouncer em modo transação, e o psycopg 3 usa prepared
 > statements — a combinação quebra de forma intermitente). O **branching** é o único
 > recurso deles que interessa, e é E5, pelo painel.
@@ -177,7 +177,7 @@ varredura de classes é **declarada, não automática** — `static/css/input.cs
 `@source` explícito apontando para `templates/` e `nucleo/`. Deixar a v4 detectar sozinha
 dependeria de onde o build é invocado; como `input.css` mora em `static/css/`, a raiz
 errada geraria um `output.css` sem nenhuma utility, a página perderia o estilo, e nenhum
-teste que só confira "o arquivo existe e é referenciado" pegaria isso — é o §4.23 de novo,
+teste que só confira "o arquivo existe e é referenciado" pegaria isso — é o `architecture.md` §4.23 de novo,
 falha silenciosa.
  
 `npm run build` gera `static/css/output.css` (minificado) e copia `htmx.min.js` de
@@ -205,5 +205,5 @@ O que **não** é aceito em silêncio:
   `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` e `SECURE_PROXY_SSL_HEADER` (o Render fica
   atrás de proxy).
 - `sentry_sdk.init` só roda com `SENTRY_DSN` presente, e com `send_default_pii=False` — é
-  isso que impede uma ferramenta de erro de virar depósito de dado pessoal (§16.3).
-É o §16.6 — *"o básico que não se inventa"*.
+  isso que impede uma ferramenta de erro de virar depósito de dado pessoal (`docs/arch/seguranca-lgpd.md` §16.3).
+É o `docs/arch/seguranca-lgpd.md` §16.6 — *"o básico que não se inventa"*.

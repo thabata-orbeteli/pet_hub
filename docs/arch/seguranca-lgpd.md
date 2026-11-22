@@ -37,14 +37,14 @@ essa é a razão de o recorte ser limpo em vez de negociado.
 | | Guardar? |
 |---|---|
 | **Número do cartão** (PAN, CVV) | ❌ **Nunca.** É PCI — ter no banco é **incidente**, não bug |
-| **Token do gateway** | ✅ **Sim**, com opt-in (§14.7). Não vale nada fora da nossa conta |
+| **Token do gateway** | ✅ **Sim**, com opt-in (`docs/arch/financeiro.md` §14.7). Não vale nada fora da nossa conta |
 | **Coordenada real do cliente** | ❌ **Não.** O sistema usa o **centroide da região** (3.8.5) |
  
 **O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (3.6.10)
 — e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.
  
 > ⚠️ **O Sentry não pode virar depósito desse dado.** `send_default_pii=False` é o que
-> impede stack trace de carregar e-mail, IP e corpo de request para fora — §13.10.
+> impede stack trace de carregar e-mail, IP e corpo de request para fora — `docs/arch/hospedagem.md` §13.10.
  
 ### 16.4 Exclusão de conta: **anonimiza, não apaga**
  
@@ -74,7 +74,7 @@ só para marketing** — e marketing não existe no MVP.
 > residencial guardado desde a primeira reserva.
  
 > ⚠️ **A política precisa dizer que o dado é processado FORA DO BRASIL.** App, banco e
-> Sentry estão nos EUA (§13.1). A LGPD permite a transferência internacional (arts. 33–36),
+> Sentry estão nos EUA (`docs/arch/hospedagem.md` §13.1). A LGPD permite a transferência internacional (arts. 33–36),
 > mas ela tem que estar declarada — em português claro, como manda §16.4.
  
 ### 16.6 O básico que não se inventa
@@ -83,21 +83,21 @@ só para marketing** — e marketing não existe no MVP.
 - **Rate limit no login.** *(14/11/2026)* O login aceita **celular ou e-mail** + senha, e o
   limite vale para os dois; a tela diz *"Muitas tentativas. Tente de novo em {minutos} min."*
   — e a recusa nunca diz qual dos dois errou (*"Celular, e-mail ou senha incorretos."*). Conta
-  do tutor em §17.11.8; implementação em L24. **Código de acesso pelo WhatsApp é step 2.**
+  do tutor em `docs/arch/telas.md` §17.11.8; implementação em L24. **Código de acesso pelo WhatsApp é step 2.**
 - **Expiração de sessão.**
 - **Link de recuperação de senha: 1 hora, uso único** *(19/11/2026)*. `PASSWORD_RESET_TIMEOUT
   = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão do Django. Link usado depois
   de 1 hora mostra *"link expirado"*; link já usado não troca a senha de novo. Conta do tutor
-  em §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
+  em `docs/arch/telas.md` §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
   (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/mocks/telas.md`,
   pendência 8).
-- **HTTPS obrigatório**, `SECURE_*` ligados — implementado em §13.10.
-- **Segredo só em variável de ambiente** (§13.7).
+- **HTTPS obrigatório**, `SECURE_*` ligados — implementado em `docs/arch/hospedagem.md` §13.10.
+- **Segredo só em variável de ambiente** (`docs/arch/hospedagem.md` §13.7).
 
 ### 16.7 Dado pessoal inserido por terceiro — *15/11/2026*
 
 **No MVP todo dado do tutor é digitado pelo próprio tutor**, e a base é execução de contrato
-(§16.5). A **migração da carteira** (§8.22, step 3) quebra isso: o pet shop digita nome,
+(§16.5). A **migração da carteira** (`docs/arch/roadmap.md` §8.22, step 3) quebra isso: o pet shop digita nome,
 celular e pets de alguém que **ainda não contratou nada com a plataforma** — e execução de
 contrato não cobre quem não é parte do contrato.
 

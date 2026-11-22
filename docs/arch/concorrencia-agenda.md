@@ -6,7 +6,7 @@
  
 ### 10.1 O critério
  
-> Ver **§4.19**.
+> Ver **`architecture.md` §4.19**.
  
 ### 10.2 As constraints do banco
  
@@ -89,23 +89,23 @@ partir de 1h30 ele é consultado** (`cancelamentos.md` §7).
 | Tarefa | Frequência | Onde a regra mora |
 |---|---|---|
 | Expirar `AGUARDANDO_PAGAMENTO` — *no MVP desde 19/11/2026: o Pix sem "Recebi o Pix" em 20 min (**T-067**)* | a cada minuto | 3.7.3 |
-| **Reconciliar pagamentos pendentes** | a cada N min | §14.5 |
-| **Varrer a régua de notificações** | a cada minuto | §15.1 |
+| **Reconciliar pagamentos pendentes** | a cada N min | `docs/arch/financeiro.md` §14.5 |
+| **Varrer a régua de notificações** | a cada minuto | `docs/arch/motor-notificacoes.md` §15.1 |
 | Checar atraso de 1h e de 1h30 | contínua | `cancelamentos.md` §7 |
 | Fechar o repasse semanal | segunda-feira | `cancelamentos.md` §6.2 |
-| **Reconciliar saldo com o extrato do gateway** | semanal | §14.5 |
+| **Reconciliar saldo com o extrato do gateway** | semanal | `docs/arch/financeiro.md` §14.5 |
 | **Estender o horizonte de vagas** — com o lock do teto (§10.8 D3) | diária | 3.5.5.5 |
-| **`pg_dump` para o R2** | semanal | §13.6 |
-| **Gravar o próprio sinal de vida** | a cada minuto | §13.5 |
+| **`pg_dump` para o R2** | semanal | `docs/arch/hospedagem.md` §13.6 |
+| **Gravar o próprio sinal de vida** | a cada minuto | `docs/arch/hospedagem.md` §13.5 |
  
 **Fila com broker no próprio Postgres** (`django-q2` ou `huey`), não Celery + Redis.
 Quando algo falhar às 23h de domingo **há um lugar só para olhar**.
  
 ⚠️ **Cron do provedor foi descartado.** ⚠️ **Expirar não pode ser preguiçoso.**
-⚠️ **Isso exige um segundo processo em produção** — §13.2.
+⚠️ **Isso exige um segundo processo em produção** — `docs/arch/hospedagem.md` §13.2.
  
 ⚠️ **Metade desta tabela existe porque o sistema não pode confiar cegamente em terceiro nem
-em si mesmo** — §4.23.
+em si mesmo** — `architecture.md` §4.23.
  
 ### 10.5 Reserva multi-pet é tudo ou nada
  
@@ -144,7 +144,7 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
 **Descartados:** atribuir no pagamento (anula §10.2) · `SERIALIZABLE` (retentativa no app
 inteiro, contra §10.7) · advisory lock (chave invisível no ORM) · contador `vagas_ocupadas`
 com CHECK (denormalização que diverge) · desempate pelo uuid do agendamento (não é comum
-entre transações concorrentes) · vagas declaradas no fixo (contra §4.22).
+entre transações concorrentes) · vagas declaradas no fixo (contra `architecture.md` §4.22).
  
 **Tradução de erro:** `ExclusionViolation` e `DeadlockDetected` viram a mensagem de §10.6 —
 nunca "erro interno".
@@ -152,12 +152,12 @@ nunca "erro interno".
 ### 10.9 Decisões de construção da E2.4 — *17/09/2026*
  
 - **A** — No móvel o agendamento ocupa a vaga inteira: `fim = inicio + duracao_vaga` (a mesma janela
-  do teto; o deslocamento é invisível, §4.22).
+  do teto; o deslocamento é invisível, `architecture.md` §4.22).
 - **B** — Serviço com duração maior que a vaga → recusa.
 - **C** — ~~O serviço de criação recebe a duração já composta~~ — **substituída na E3.2a**:
-  `criar_reserva` agora COMPÕE o atendimento internamente, antes de qualquer lock (§3.4.9).
+  `criar_reserva` agora COMPÕE o atendimento internamente, antes de qualquer lock (`docs/arch/modelagem-dados.md` §3.4.9).
 - **D** — Antecedência mínima e máxima (3.5.7) é conferida na criação, com parâmetros configuráveis
-  (§4.12): `ANTECEDENCIA_MINIMA_MINUTOS = 30` e `ANTECEDENCIA_MAXIMA_DIAS = 30` — "1 mês" vira 30 dias,
+  (`architecture.md` §4.12): `ANTECEDENCIA_MINIMA_MINUTOS = 30` e `ANTECEDENCIA_MAXIMA_DIAS = 30` — "1 mês" vira 30 dias,
   o mesmo horizonte da remarcação.
 - **E** — No fixo, a criação trava o `Profissional` escolhido (`FOR UPDATE`); criar `Bloqueio` de
   profissional trava o mesmo registro. Fecha a corrida reserva × bloqueio. **E o outro lado de
@@ -183,7 +183,7 @@ nunca "erro interno".
   pegou na primeira rodada. Imediata, a FK trava o `Fornecedor` no **primeiro INSERT (a `Reserva`)**,
   no topo da cadeia. Os nomes das duas constraints continuam contrato — do remanejo (E2.5) e dos
   testes.
-- **Parâmetros (§4.12):** registro único em `nucleo/parametros.py` — nome, valor e seção do documento —
+- **Parâmetros (`architecture.md` §4.12):** registro único em `nucleo/parametros.py` — nome, valor e seção do documento —
   lido por `parametro("NOME")`, **sem** override por settings/env: o mesmo valor em teste, dev e
   produção; mudar é um commit. O acessor é o ponto único para trocar a fonte por tabela editável
   depois (G11) sem mexer em quem chama. Constante de **estrutura** (o passo de 30 min da grade) não é
@@ -206,7 +206,7 @@ exceção. É a primeira `RunSQL` do projeto — com `reverse_sql`, como toda mi
  
 > ⚠️ **Consequência obrigatória: as FKs do evento são `PROTECT`.** `SET_NULL` emitiria
 > `UPDATE` e `CASCADE` emitiria `DELETE` na tabela de log — e o trigger transformaria "apagar
-> um usuário" em erro de banco. Combina com §16.4: conta se anonimiza, não se apaga.
+> um usuário" em erro de banco. Combina com `docs/arch/seguranca-lgpd.md` §16.4: conta se anonimiza, não se apaga.
  
 **`ERRCODE = 'restrict_violation'` e `CONSTRAINT = 'agendamento_evento_append_only'` no
 `RAISE`**, para a violação chegar como `IntegrityError` com `diag.constraint_name`
@@ -237,15 +237,15 @@ contradizer. Um CHECK amarra `tipo` à nulidade de `de_status`/`para_status`.
  
 #### 3 — Cancelamento sem dinheiro, com a antecedência gravada no evento
  
-A E2.5 muda status e grava log; **estorno, retenção e `MovimentoFinanceiro` são E5** (§14). O
+A E2.5 muda status e grava log; **estorno, retenção e `MovimentoFinanceiro` são E5** (`docs/arch/financeiro.md` §14). O
 que nasce agora é o número que a E5 não conseguiria recomputar depois — o corolário de
-captura do §4.13.
+captura do `architecture.md` §4.13.
  
 ```
 dados["antecedencia_minutos"] = (agendamento.inicio − agora()) em minutos
 ```
  
-**Contra `inicio`, nunca contra `inicio_previsto`** (§4.17, §3.6.9): a âncora é o que foi
+**Contra `inicio`, nunca contra `inicio_previsto`** (`architecture.md` §4.17, `docs/arch/modelagem-dados.md` §3.6.9): a âncora é o que foi
 combinado. **Inteiro, não fração de hora** — a borda que decide 0% × 25% é 4h = **240 min**, e
 arredondar float move dinheiro. **O sinal é preservado:** cancelar depois do horário dá
 negativo, e isso é informação.
@@ -284,10 +284,10 @@ mesma ordem. Não trava `Fornecedor` nem `ParadaMovel` — o remanejo não mexe 
 direito com `desativar_van`, que trava a mesma linha.
  
 > ⚠️ **O remanejo não confere `RegraDisponibilidade` nem `Bloqueio`.** A agenda é do
-> fornecedor, e remanejar é o ato dele de **sobrepor a própria declaração** (§4.21) — bloquear
+> fornecedor, e remanejar é o ato dele de **sobrepor a própria declaração** (`architecture.md` §4.21) — bloquear
 > seria o sistema discutindo com quem já decidiu. O que continua valendo é o que ele não pode
 > desfazer: a trava de sobreposição no banco e a aptidão do recurso (ativo, do mesmo
-> fornecedor, `ATENDE` — §3.2, quem dirige não dá banho).
+> fornecedor, `ATENDE` — `docs/arch/modelagem-dados.md` §3.2, quem dirige não dá banho).
  
 **Remanejar para o recurso que já está lá é no-op silencioso, sem evento** — senão salvar o
 form do Admin sem tocar no campo viraria erro.
@@ -295,11 +295,11 @@ form do Admin sem tocar no campo viraria erro.
 #### 5 — `confirmacao` nasce `AGUARDANDO`, e a E2.5 não escreve nela
  
 O campo entra agora porque é do 3.7.1 e porque o painel o exibe; **quem o escreve é o motor de
-notificações (E6, §15)**. `NAO_RESPONDEU` é materializado, não derivado — e a confirmação
+notificações (E6, `docs/arch/motor-notificacoes.md` §15)**. `NAO_RESPONDEU` é materializado, não derivado — e a confirmação
 continua sendo **termômetro, não portão**: ela não participa de nenhuma transição.
  
 **Descartados:** `tipo` do evento espelhando o nome do status (dois campos para o mesmo fato)
-· antecedência em coluna própria (§3.7.7 pede coluna para o que é **computado em massa**; a
+· antecedência em coluna própria (`docs/arch/modelagem-dados.md` §3.7.7 pede coluna para o que é **computado em massa**; a
 retenção é por agendamento) · antecedência em horas com float (arredondamento na borda das 4h)
 · `remanejar` conferindo no `COMMIT` de quem chama (500 no Admin, contra §10.6) · permitir
 criar `Agendamento` pelo Admin (segunda porta em volta de `criar_reserva`).

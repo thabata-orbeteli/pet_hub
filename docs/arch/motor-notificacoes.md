@@ -13,10 +13,10 @@
 | Fila de disparos | ao criar a reserva, agenda M1–M4 na fila | toda mudança precisa **desagendar**. Esqueceu um → mensagem de reserva cancelada |
 | ✅ **Varredura** | a cada minuto: *"quais reservas precisam de qual mensagem agora?"* | uma query por minuto |
  
-**A varredura ganha pelo mesmo motivo de §4.17:** o estado atual é a verdade. Reserva
+**A varredura ganha pelo mesmo motivo de `architecture.md` §4.17:** o estado atual é a verdade. Reserva
 cancelada simplesmente não é selecionada — **não há nada para lembrar de desfazer**.
  
-O volume é minúsculo; a query roda no worker (§10.4).
+O volume é minúsculo; a query roda no worker (`docs/arch/concorrencia-agenda.md` §10.4).
  
 ### 15.2 `MensagemEnviada` — a trava é a mesma do webhook
  
@@ -34,11 +34,11 @@ MensagemEnviada
 ```
  
 O `UNIQUE` é o que torna a varredura **idempotente**: rodar de minuto em minuto não manda
-duas vezes. Mesma família de §14.3.
+duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
  
 > ⚠️ **`SUPRIMIDA` não é enfeite.** Quando a janela de silêncio empurra a M4 para depois do
 > atendimento e ela não é enviada, isso precisa ser **um fato registrado com motivo** —
-> senão a ausência de mensagem parece bug. §4.23.
+> senão a ausência de mensagem parece bug. `architecture.md` §4.23.
  
 > ⚠️ **`status_entrega` fecha o caso 5 da varredura.** Um 200 da Meta diz *"aceitei"*, não
 > *"chegou"*. Template reprovado ou WABA bloqueada fazem a régua parar em silêncio — **o

@@ -9,17 +9,17 @@ Voce julga se o teste cobre o **risco**, nao a linha. Cobertura alta com risco
 descoberto e pior que cobertura baixa, porque cria confianca falsa.
 
 ## Antes de revisar, leia
-- `docs/architecture.md` §14.2 (a invariante soma zero), §16.1 (isolamento),
-  §10.6 (constraint rejeitando), §4.23 (falha silenciosa)
+- `docs/arch/financeiro.md` §14.2 (a invariante soma zero), `docs/arch/seguranca-lgpd.md` §16.1 (isolamento),
+  `docs/arch/concorrencia-agenda.md` §10.6 (constraint rejeitando), `architecture.md` §4.23 (falha silenciosa)
 
 ## O que verificar
 1. **A invariante existe e cobre o caminho novo.** Mudanca em dinheiro sem teste de
-   soma zero e reprovada, mesmo com o codigo aparentemente correto (§14.2).
+   soma zero e reprovada, mesmo com o codigo aparentemente correto (`docs/arch/financeiro.md` §14.2).
 2. **O caminho de rejeicao e testado, nao so o feliz.** Constraint que rejeita, slot
    que expira, webhook duplicado, pagamento que nao chega.
 3. **Idempotencia e testada rodando duas vezes** e comparando o resultado — nao
    apenas afirmada em comentario.
-4. **Isolamento entre empresas tem teste proprio** (§16.1). Com n=1 no piloto isso nao
+4. **Isolamento entre empresas tem teste proprio** (`docs/arch/seguranca-lgpd.md` §16.1). Com n=1 no piloto isso nao
    aparece sozinho: o teste e escrito antes de existir o segundo fornecedor.
 5. **Alerta precisa provar que dispara** (§4.23). Teste que so verifica o caminho bom
    nao prova que o alarme funciona — e alarme que nao toca e o defeito inteiro.

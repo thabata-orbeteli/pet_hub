@@ -10,7 +10,7 @@
 | 3.2 | Fornecedor, profissional e vínculo | ✅ 24/08 · revisto 27 e 29/08 |
 | 3.3 | Pet, peso, porte, pelagem e condições | ✅ 25/08 · **07/09** (idade→`IDOSO`) |
 | 3.4 | Catálogo, matriz de preço e duração | ✅ 25/08 |
-| 3.5 | Disponibilidade e deslocamento | ✅ 25/08 · revisto 29, 30 e 31/08 · **16/09** (§10.8) |
+| 3.5 | Disponibilidade e deslocamento | ✅ 25/08 · revisto 29, 30 e 31/08 · **16/09** (`docs/arch/concorrencia-agenda.md` §10.8) |
 | 3.6 | `Reserva`, `Agendamento` e itens (snapshot) | ✅ 26/08 · revisto 27, 29 e 30/08 |
 | 3.7 | Estados, histórico e **origem** | ✅ 26/08 |
 | 3.8 | Endereço e região | ✅ 27/08 · revisto 31/08 |
@@ -27,7 +27,7 @@ User (auth do Django)
 ```
  
 **Uma tabela `User` única.** `DONO` tem acesso total; `OPERADOR` opera agenda e
-atendimento e **não vê dados financeiros** — o recorte exato está em §16.2.
+atendimento e **não vê dados financeiros** — o recorte exato está em `docs/arch/seguranca-lgpd.md` §16.2.
  
 > ⚠️ **`MembroFornecedor` virou `Membro`, e passou a pendurar na `Empresa`** *(29/08)*.
 > `fornecedor_id` nulo significa **"vale para todas as unidades"**. Ver 3.9.
@@ -49,7 +49,7 @@ Profissional      fornecedor_id, nome, ativo,
 > banho não dirige o taxi dog e vice-versa; é assim na operação real do setor.
 >
 > **Consequência boa:** as duas ocupações nunca se cruzam — então **cada constraint vive
-> numa tabela só** e não existe ocupação cruzada entre tabelas (§10.2).
+> numa tabela só** e não existe ocupação cruzada entre tabelas (`docs/arch/concorrencia-agenda.md` §10.2).
 >
 > **Risco residual:** se alguém realmente fizer as duas coisas, o fornecedor cadastra
 > **duas pessoas com o mesmo nome** — e o sistema não vê o conflito. É a saída de
@@ -79,16 +79,16 @@ Pet    uuid, cliente_id, nome, especie (CAO | GATO), raca_id,
 **Preço = serviço × porte × pelagem.**
 
 **Sexo — *11/10/2026 (E3.x7)*.** Existe **só para o texto falar "o Thor" / "a Mel"**: não entra em
-preço, serviço, condição nem agenda. É de **três estados** (§4.9): `MACHO`, `FEMEA` e **nulo =
+preço, serviço, condição nem agenda. É de **três estados** (`architecture.md` §4.9): `MACHO`, `FEMEA` e **nulo =
 não informado**, e nulo é **sem artigo** (*"Só Thor"*) — nunca um palpite. Duas decisões:
 
 - **"Não informado" tem uma representação só: `NULL`.** `Pet.save()` normaliza `""` para `None`;
   `criar_pet`, o Admin e o seed passam por ele. `Pet.objects.update(sexo="")` e `bulk_create`
   contornam o `save()`.
 - **Sem CHECK no banco**, como `especie` e `pelagem`. Quem denuncia valor impossível é o filtro de
-  apresentação `artigo` (`nucleo/templatetags/apresentacao.py`), que **levanta `ValueError`** (§4.23).
+  apresentação `artigo` (`nucleo/templatetags/apresentacao.py`), que **levanta `ValueError`** (`architecture.md` §4.23).
 
-Hoje só o botão `[Só o Thor]` da escolha de horário (§17.10) usa o artigo. Os *"o {{ pet.nome }}"*
+Hoje só o botão `[Só o Thor]` da escolha de horário (`docs/arch/telas.md` §17.10) usa o artigo. Os *"o {{ pet.nome }}"*
 fixos nos templates de busca e carrinho ainda não passam pelo filtro.
 
 > ✅ **14/11/2026 — o sexo é campo opcional do cadastro, e decide o artigo na microcopy.** Com
@@ -119,7 +119,7 @@ fixos nos templates de busca e carrinho ainda não passam pelo filtro.
 > forma das duas coisas fica para o plan mode da T-063** (lista de parada).
  
 **⚠️ A tabela de faixas peso→porte é dado versionado** (G8). **O porte é congelado em
-snapshot** (§4.7).
+snapshot** (`architecture.md` §4.7).
  
 #### 3.3.1 Condições do pet
  
@@ -132,7 +132,7 @@ PoliticaCondicao   fornecedor_id, condicao_id,
                    acrescimo_valor                                  ← step 2
 ```
  
-**Três estados, não dois** (§4.9). **Recorte MVP: o tempo entra, o dinheiro espera.**
+**Três estados, não dois** (`architecture.md` §4.9). **Recorte MVP: o tempo entra, o dinheiro espera.**
  
 #### 3.3.2 ✅ G9 — as faixas de idade→`IDOSO` — *fechado em 07/09/2026 · portes corrigidos em 12/09/2026, validado pela Thábata (médica-veterinária)*
 
@@ -178,11 +178,11 @@ IdadeIdosoPorPorte           ← tabela semente, versionada como as faixas de pe
  
 1. **O formato do modelo já estava certo.** Derivar `IDOSO` de `(porte, idade)` é
    exatamente a aproximação operacional da regra dos 25% — e o porte já vem do peso.
-2. **Refinar por raça é step 2** (§8.14). Temos `raca_id` numa tabela fechada, e um Border
+2. **Refinar por raça é step 2** (`docs/arch/roadmap.md` §8.14). Temos `raca_id` numa tabela fechada, e um Border
    Collie de 8 anos não é sênior como um Labrador de 8. Mas no MVP a condição só serve para
    **acrescentar minutos e permitir que o fornecedor recuse** — porte basta para isso.
 **A condição é derivada, nunca digitada.** O tutor informa a data de nascimento (§3.3); o
-sistema classifica. É §4.11 outra vez: onde o preço deriva de dado declarado, não se pede o
+sistema classifica. É `architecture.md` §4.11 outra vez: onde o preço deriva de dado declarado, não se pede o
 resultado, pede-se o insumo.
  
 #### 3.3.3 Filhote não é condição — é deriva de peso
@@ -242,7 +242,7 @@ duração do agendamento =
 agendamento e a capacidade da viagem de taxi dog.
  
 > ⚠️ **No fornecedor móvel esse número NÃO define a capacidade da vaga** — ver 3.5.5.3 e
-> §4.22.
+> `architecture.md` §4.22.
  
 #### 3.4.4 Multiplicadores são tela, não dado
 
@@ -279,7 +279,7 @@ espera de preenchimento.
 O valor `NAO_OFERECE` **continua no enum** — não é dispensado pela ausência de linha — porque
 serve para **desligar uma célula já cadastrada sem perder o preço** dela: o dono que atendia
 gigante e parou de atender não perde o histórico de quanto cobrava, só marca que não oferece
-mais. Os três estados do §4.9, aplicados aqui:
+mais. Os três estados do `architecture.md` §4.9, aplicados aqui:
  
 | Estado | Como aparece |
 |---|---|
@@ -292,17 +292,17 @@ mais. Os três estados do §4.9, aplicados aqui:
 Não existe tabela própria de "espécies/portes atendidos" no MVP. **Não atende gigante = não
 tem célula ativa de gigante.** A busca (§3.8.7) filtra por **existência de célula `COBRADO`
 ou `INCLUSO`** para a espécie/porte/pelagem do pet — nunca por uma segunda fonte da verdade
-que pudesse divergir da matriz (§4.8: declaração de aptidão é filtro, não descoberta). A
+que pudesse divergir da matriz (`architecture.md` §4.8: declaração de aptidão é filtro, não descoberta). A
 "declaração de aptidão" que aparece no painel (escopo mínimo do MVP, `CLAUDE.md`) é **leitura**
 da matriz, não um cadastro à parte.
  
 #### 3.4.8 O isolamento de `PrecoServico` é por join — *15/09/2026*
  
-`PrecoServico` não tem `fornecedor_id`. O escopo do §16.1 chega por
+`PrecoServico` não tem `fornecedor_id`. O escopo do `docs/arch/seguranca-lgpd.md` §16.1 chega por
 `item_catalogo__fornecedor__empresa_id` / `item_catalogo__fornecedor_id`, com o índice que a
 própria FK de `item_catalogo_id` já cria — sem `Index` extra. Denormalizar economizaria um
 join e abriria a chance de as duas colunas discordarem; aqui a coluna errada mostraria o
-preço de um fornecedor no painel de outro, o exato dano que o §16.1 existe para evitar.
+preço de um fornecedor no painel de outro, o exato dano que o `docs/arch/seguranca-lgpd.md` §16.1 existe para evitar.
 
 #### 3.4.9 Decisões de construção da E3.1 — *22/09/2026*
 
@@ -313,14 +313,14 @@ carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, lo
 
 - **`ReservaInvalida` desceu para `nucleo.services`.** Nasceu em
   `agendamentos.services.reserva` (E2.4); a composição também precisa recusar com mensagem
-  pronta para a tela (§4.19), e `catalogo` não pode importar de `agendamentos` — a direção é
+  pronta para a tela (`architecture.md` §4.19), e `catalogo` não pode importar de `agendamentos` — a direção é
   sempre `agendamentos → catalogo/fornecedores/pets`, nunca o inverso. Mesma hierarquia
   (`ErroDeReserva` → `ReservaInvalida`), sem classe nova (G39 continua valendo).
   `agendamentos.services.reserva` reexporta os dois nomes.
 - **A grade de 30 é `fornecedores.models.MINUTOS_DA_GRADE`**, a mesma constante do CHECK de
   `duracao_vaga_minutos` e do passo da disponibilidade — desde a E3.x2, o único nome da
   grade. Não virou parâmetro em `nucleo/parametros.py`: o passo da grade é **estrutura**,
-  não regra de negócio (§4.12).
+  não regra de negócio (`architecture.md` §4.12).
 - **A linha grava o modo EFETIVO, não o cadastrado.** `INCLUSO` só quando o preço realmente
   zerou (âncora no carrinho); item incluso sem âncora vira `COBRADO` com o preço avulso —
   invariante `modo == INCLUSO ⟺ preco_centavos == 0`, para a tela nunca escrever "Incluso"
@@ -330,7 +330,7 @@ carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, lo
 - **`ancora_servico_id` nulo é tratado como âncora ausente** — mesma recusa/cobrança avulsa
   de quando o âncora simplesmente não está no carrinho (R2).
 - **R3 é inteiramente do wrapper**, porque só ele tem o fornecedor: `PoliticaCondicao`
-  ausente é tão recusa quanto `atende=False` explícito — três estados, nunca dois (§4.9,
+  ausente é tão recusa quanto `atende=False` explícito — três estados, nunca dois (`architecture.md` §4.9,
   mesmo princípio do §3.4.6).
 - **`IDOSO` é derivado na `data_atendimento`**, nunca em `hoje_parede()` (R4) —
   `pets.services.pet_e_idoso` ganhou o parâmetro `data` (default `hoje_parede()`, os
@@ -338,26 +338,26 @@ carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, lo
   isso.
 - **`acrescimo_tipo`/`acrescimo_valor` nem são lidos** — R5, o espaço do step 2
   (`catalogo-servicos.md` §8.3) continua reservado, vazio.
-- **A recusa "duração maior que a vaga" (§10.9-B) não mudou de lugar** — a composição não
+- **A recusa "duração maior que a vaga" (`docs/arch/concorrencia-agenda.md` §10.9-B) não mudou de lugar** — a composição não
   conhece `Fornecedor.duracao_vaga_minutos` nem `Reserva`; essa conferência continua em
   `criar_reserva`.
-- **`criar_reserva` compõe; preço e duração nunca vêm do chamador (E3.2a, §10.9-C
+- **`criar_reserva` compõe; preço e duração nunca vêm do chamador (E3.2a, `docs/arch/concorrencia-agenda.md` §10.9-C
   substituída).** `ItemFixo`/`ItemMovel` trocam `duracao_minutos` pelo carrinho (`servicos`);
   a composição de TODOS os itens roda inteira antes do primeiro `SELECT … FOR UPDATE`
-  (§10.7) — leitura de catálogo não entra na janela do lock. `Composicao` passa a carregar o
+  (`docs/arch/concorrencia-agenda.md` §10.7) — leitura de catálogo não entra na janela do lock. `Composicao` passa a carregar o
   snapshot do pet (`especie`/`porte`/`pelagem`/`peso_kg`) no momento em que a célula foi
   escolhida, para a E3.2b congelar o `Agendamento` a partir daqui, nunca re-derivando do
-  `Pet` ao vivo (§4.7).
+  `Pet` ao vivo (`architecture.md` §4.7).
 - **Parada que muda de dia sob o lock é recomposta** — *25/09/2026, ultrareview da E3*. A
   composição do móvel usa a data da parada que o chamador trouxe, sem lock; a parada pode
   ter sido movida até o `FOR UPDATE` (`editar_parada` só recusa mover depois que há
   reserva). Com `IDOSO` derivado na data (R4), mudar de dia pode mudar a condição, e com
   ela a política e a duração. `_agendar_movel` recompõe **só o item cuja parada mudou de
-  dia** e reconfere a vaga (§10.9-B) com a duração nova — a mesma reconferência sob lock que
+  dia** e reconfere a vaga (`docs/arch/concorrencia-agenda.md` §10.9-B) com a duração nova — a mesma reconferência sob lock que
   a antecedência e a região já tinham. No caminho feliz a data é a mesma e o catálogo
   continua fora da janela do lock.
 
-### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026* · decisões de 16/09 em §10.8
+### 3.5 Disponibilidade e deslocamento ✅ *fechado em 25/08 · revisto até 31/08/2026* · decisões de 16/09 em `docs/arch/concorrencia-agenda.md` §10.8
  
 #### 3.5.1 A grade é de 30 minutos
  
@@ -368,11 +368,11 @@ falsa, não para ser exata**.
 #### 3.5.2 Capacidade **física** não é modelada
  
 Banheira, mesa e secador não entram no sistema: **o fornecedor já sabe quantos
-tem**, e isso é alerta, nunca bloqueio (§4.19).
+tem**, e isso é alerta, nunca bloqueio (`architecture.md` §4.19).
  
 > ⚠️ **Não confundir com capacidade de atendimento** *(esclarecido em 16/09/2026)*. No fixo
 > ela é **derivada** dos profissionais `ATENDE` disponíveis em cada instante (3.5.5.1,
-> §10.8 D2); no móvel é **declarada** em `vagas` (3.5.5.3).
+> `docs/arch/concorrencia-agenda.md` §10.8 D2); no móvel é **declarada** em `vagas` (3.5.5.3).
  
 #### 3.5.3 Como o fornecedor **fixo** declara a disponibilidade
  
@@ -385,7 +385,7 @@ Bloqueio               fornecedor_id, profissional_id (nullable),
                        inicio, fim, motivo
 ```
  
-> ✅ **Como o cálculo lê as duas tabelas** — *16/09/2026, §10.8 D2*
+> ✅ **Como o cálculo lê as duas tabelas** — *16/09/2026, `docs/arch/concorrencia-agenda.md` §10.8 D2*
 >
 > - Profissional **com** regras próprias (`profissional_id` preenchido): valem **só** as dele.
 > - Profissional **sem** regras próprias: vale o horário da loja (`profissional_id` nulo).
@@ -430,10 +430,10 @@ atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
 ⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — 8.18.
 
 ✅ **14/11/2026 — o taxi dog entra no piloto (onda 1)**, e o preço é escolha do fornecedor, em
-**três estados** (§4.9): **não oferece** · **oferece com taxa** · **oferece incluso**. No
+**três estados** (`architecture.md` §4.9): **não oferece** · **oferece com taxa** · **oferece incluso**. No
 snapshot `taxi_dog` da `Reserva` (§3.6.2), **valor 0 significa incluso**; na tela aparece
-**"Incluso"**, nunca "R$ 0,00" (§4.18). Continua **cobrado por reserva, não por pet**. A
-política com tipo `FIXO | DISTANCIA` do §8.1 segue como preparação do step 2.
+**"Incluso"**, nunca "R$ 0,00" (`architecture.md` §4.18). Continua **cobrado por reserva, não por pet**. A
+política com tipo `FIXO | DISTANCIA` do `docs/arch/roadmap.md` §8.1 segue como preparação do step 2.
  
 ##### 3.5.4.1 ⚠️ O sistema calcula, não compõe
  
@@ -444,7 +444,7 @@ espera **por pet**. **Nenhuma composição é bloqueada.**
  
 O sistema **alerta — não bloqueia**. ✅ **N8 fechada em 07/09:** minutos absolutos, não
 múltiplo da duração — `notificacoes.md` §5.6. Múltiplo muda de significado conforme o
-serviço; o dono pensa em *"não quero pet fora mais de 4 horas"* (§4.21).
+serviço; o dono pensa em *"não quero pet fora mais de 4 horas"* (`architecture.md` §4.21).
 
 ✅ **14/11/2026 — P5: na volta de 2+ pets, o teto conversa com a preferência do tutor**
 (`multiplos-pets.md` §3.2.2). Em reserva com 2+ pets e taxi dog, o carrinho pergunta se, quando
@@ -458,7 +458,7 @@ estourar o teto de algum pet** — e entra na condição dos dois alertas da mon
 | Juntos estoura · tutor escolheu **"juntos"** | voltam juntos, com **alerta de teto** ao fornecedor |
 | Juntos estoura · tutor escolheu **"separado"** | o fornecedor pode separar **sem o alerta P3** |
 
-**Nada é bloqueado** (§4.19). A preferência é atributo da **`Reserva`** (a volta é da reserva,
+**Nada é bloqueado** (`architecture.md` §4.19). A preferência é atributo da **`Reserva`** (a volta é da reserva,
 não do pet) e aparece no painel de montagem das viagens.
 
 > ⬜ **Pendência de modelagem — G58.** O campo não existe na `Reserva` (§3.6.2); entra na
@@ -475,7 +475,7 @@ continua aparecendo na busca**.
 
 > ✅ **Revisto em 14/11/2026:** para endereço fora do bairro atendido, o carrinho **mostra o
 > estado correspondente** (*"Taxi dog fora do seu bairro"*) em vez de esconder a opção
-> (§17.11.2).
+> (`docs/arch/telas.md` §17.11.2).
  
 ##### 3.5.4.5 Deslocamento: um número, depois vários
  
@@ -512,7 +512,7 @@ ParadaMovel   fornecedor_id
 **✅ Modelo A — o roteiro é publicado antes.**
  
 O dono **já sabe** onde ficar em cada dia da semana — é conhecimento de anos, e é ele quem
-otimiza a rota. O sistema **publica a decisão dele** (§4.21).
+otimiza a rota. O sistema **publica a decisão dele** (`architecture.md` §4.21).
  
 ```
 o dono declara     "segunda, São Bernardo, 15h — 3 horários"
@@ -529,7 +529,7 @@ operador real não tem.
 |---|---|---|
 | Disponibilidade | `RegraDisponibilidade` por dia da semana | **`ParadaMovel`** |
 | Onde | endereço fixo | a `regiao_id` da vaga |
-| Capacidade | **derivada** dos profissionais disponíveis e da duração (3.4.3, §10.8 D2) | **declarada** — `vagas` (3.5.5.3) |
+| Capacidade | **derivada** dos profissionais disponíveis e da duração (3.4.3, `docs/arch/concorrencia-agenda.md` §10.8 D2) | **declarada** — `vagas` (3.5.5.3) |
 | Recurso que o cliente não escolhe | profissional | **van** |
  
 **Não declarou vaga num dia? Não há agenda nesse dia.** Um mecanismo a menos.
@@ -547,14 +547,14 @@ operador real não tem.
 > ✅ **Revisto em 14/11/2026 (telas da E4) — ele *pode* escolher a van, e não é obrigado.** Ao
 > declarar uma vaga (no roteiro, `PadraoParadaMovel`, ou num dia, `ParadaMovel`), o dono pode
 > escolher vans — **opcional, até o número de vagas**. Sem escolha = **"Qualquer van"**, e o
-> sistema atribui como hoje (§10.8 D1). O caso real: a van que já vai estar naquela cidade.
+> sistema atribui como hoje (`docs/arch/concorrencia-agenda.md` §10.8 D1). O caso real: a van que já vai estar naquela cidade.
 >
 > - **A escolha é preferência de rota, não contrato com o tutor.** O tutor **nunca vê a van**
 >   (3.5.5.4) — exceção mantida: no taxi dog ele recebe **motorista e placa** (3.5.4), que é
 >   outro veículo.
 > - **O que a revisão de 30/08 recusou continua recusado:** a vaga **não exige** van, e o
 >   cliente nunca escolhe nem vê. O que entrou é o dono **poder declarar** a rota que já tem na
->   cabeça (§4.21).
+>   cabeça (`architecture.md` §4.21).
 > - **Trava na declaração** (3.5.5.6): a van escolhida não pode estar em **duas paradas ativas
 >   que se sobrepõem** (`[início, início + duracao_vaga)`) nem ter **atendimento ativo** nesse
 >   intervalo em outra parada. **Diminuir `vagas` abaixo do número de vans escolhidas é
@@ -562,7 +562,7 @@ operador real não tem.
 >   deixe 'Qualquer van'."*
 > - **Van escolhida ocupada na hora da reserva → vai para outra van livre.** O tutor **não é
 >   recusado**; o painel mostra *"Previsto: Van X · Foi: Van Y"* (3.5.5.4, G59).
-> - **Remanejo no dia continua livre** (§10.10 item 4).
+> - **Remanejo no dia continua livre** (`docs/arch/concorrencia-agenda.md` §10.10 item 4).
 > - **Tela:** *"Qual van vai? · opcional"* na declaração e a etiqueta da van no cartão da grade
 >   (`marca-identidade.md` §7.3).
  
@@ -576,7 +576,7 @@ FIXO      capacidade DERIVADA    o sistema enxerga todo o tempo que ela consome
 MOVEL     capacidade DECLARADA   falta o deslocamento entre clientes
 ```
  
-Regra geral em **§4.22**.
+Regra geral em **`architecture.md` §4.22**.
  
 ##### 3.5.5.4 A van entra no agendamento, não na vaga
  
@@ -584,7 +584,7 @@ Regra geral em **§4.22**.
 Agendamento.van_id   ← atribuída pelo sistema · NULO só em fornecedor FIXO
 ```
  
-Três coisas dependem disso: **a trava de sobreposição** (§10.2), **o relatório de custo por
+Três coisas dependem disso: **a trava de sobreposição** (`docs/arch/concorrencia-agenda.md` §10.2), **o relatório de custo por
 van** (3.9.3) e **o remanejo**.
  
 > ⚠️ **O cliente nunca vê a van.**
@@ -595,13 +595,13 @@ reserva, ou o dono remanejou —, o painel mostra *"Previsto: Van X · Foi: Van 
 `Agendamento` não muda**: o relatório de custo por van (3.9.3) continua lendo `van_id`. O piloto
 mede quanto diverge e por quê — **G59**, junto do G28.
  
-##### 3.5.5.5 Declaração em lote — sexta ocorrência de §4.14
+##### 3.5.5.5 Declaração em lote — sexta ocorrência de `architecture.md` §4.14
  
 **Padrão semanal gera as instâncias** para o horizonte rolante. **O dado continua sendo a
 vaga concreta.** Editar uma semana não mexe nas outras.
  
 ⚠️ **A geração precisa de alarme** — se parar, o horizonte encolhe em silêncio e o cliente
-vê *"sem horários"* em vez de erro. §4.23.1, caso 4.
+vê *"sem horários"* em vez de erro. `architecture.md` §4.23.1, caso 4.
  
 ##### 3.5.5.6 ⚠️ O teto: vagas simultâneas ≤ vans ativas
  
@@ -613,15 +613,15 @@ para qualquer instante t:
 **Bloqueio na declaração**, não alerta: quem paga o erro é **o cliente que agendou e fica
 sem van**.
  
-⚠️ **Não é exclusion constraint** — é soma entre linhas. Vai na camada de serviço (§4.19).
+⚠️ **Não é exclusion constraint** — é soma entre linhas. Vai na camada de serviço (`architecture.md` §4.19).
 ⚠️ **Requer `duracao_vaga_minutos`** no fornecedor móvel, e que ele **cadastre as vans**.
  
-✅ **Concorrência do teto** — *16/09/2026, §10.8 D3.* Todo caminho que altera um dos lados da
+✅ **Concorrência do teto** — *16/09/2026, `docs/arch/concorrencia-agenda.md` §10.8 D3.* Todo caminho que altera um dos lados da
 desigualdade faz `SELECT … FOR UPDATE` na linha do `Fornecedor` antes de conferir: **criar ou
 editar `ParadaMovel`**, **gerar o horizonte** (worker) e ⚠️ **desativar uma `Van`** — o
 número de vans cai e o teto seria violado em silêncio.
  
-✅ **E a parada tem o próprio teto** — *§10.8 D3b:* agendamentos ativos numa `ParadaMovel` ≤
+✅ **E a parada tem o próprio teto** — *`docs/arch/concorrencia-agenda.md` §10.8 D3b:* agendamentos ativos numa `ParadaMovel` ≤
 `vagas`. A reserva faz `SELECT … FOR UPDATE` na parada antes de contar.
 
 ✅ **E a van escolhida tem a própria trava** — *14/11/2026, 3.5.5.2.* Conferida em
@@ -629,7 +629,7 @@ número de vans cai e o teto seria violado em silêncio.
 está em outra parada ativa sobreposta, nem tem atendimento ativo no intervalo em outra parada;
 e `vagas` ≥ nº de vans escolhidas. **Sem exclusion constraint na tabela de ligação** — a
 sobreposição depende da `duracao_vaga` do fornecedor e do horário da parada, que não moram na
-ligação (§4.19, camada de serviço).
+ligação (`architecture.md` §4.19, camada de serviço).
  
 ##### 3.5.5.7 A granularidade da região é o controle de rota — **e no MVP é a cidade**
  
@@ -645,7 +645,7 @@ modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
 ##### 3.5.5.8 Móvel que cobre a região mas não tem vaga aberta
  
 **Aparece na busca, com a próxima data disponível** — *"vai até você · próxima vaga: terça,
-14h"*. É §4.18.
+14h"*. É `architecture.md` §4.18.
  
 | | `AtendimentoRegiao` | `ParadaMovel` |
 |---|---|---|
@@ -665,7 +665,7 @@ modelo e entra na **onda 2**, junto com taxi dog e distância (G19, G27).
 - O teto trata cada parada como [início, início + duracao_vaga) e soma as vagas das paradas
   ativas que se sobrepõem (3.5.5.6).
 - Diminuir `vagas` abaixo do já reservado → erro. Desativar `Van` com agendamento futuro
-  ativo → erro ("remaneje antes"); o remanejo é E2.5 (§10.9 G).
+  ativo → erro ("remaneje antes"); o remanejo é E2.5 (`docs/arch/concorrencia-agenda.md` §10.9 G).
 - **Parada com agendamento em `STATUS_ATIVOS`:** `horario_inicio`, `data`, `regiao` e
   `ativa=False` são recusados ("remarque ou cancele antes") — "agenda livre, reserva travada"
   (3.5.3). Só `vagas` muda: para cima respeitando o teto, para baixo até o reservado. Sem
@@ -692,9 +692,9 @@ PadraoParadaMovelVan   padrao (FK) · van (FK, PROTECT) · UNIQUE (padrao, van)
 - **`criar_reserva` em duas fases.** **(1) Plano, sem lock:** ordem de preferência das vans —
   **as escolhidas desta parada → as livres não escolhidas em parada sobreposta → as escolhidas
   de outra parada**. **(2) Execução:** trava as vans em ordem `(inicio, id)` (D4) e insere com o
-  `SET CONSTRAINTS ALL IMMEDIATE` de sempre (§10.9); candidato que falha cai pelo **savepoint**
-  e o próximo é tentado; `DeadlockDetected` vira a mensagem do §10.6.
-- **Multi-pet em sequência** (§10.9 F): o pet seguinte **prefere a van que já está no
+  `SET CONSTRAINTS ALL IMMEDIATE` de sempre (`docs/arch/concorrencia-agenda.md` §10.9); candidato que falha cai pelo **savepoint**
+  e o próximo é tentado; `DeadlockDetected` vira a mensagem do `docs/arch/concorrencia-agenda.md` §10.6.
+- **Multi-pet em sequência** (`docs/arch/concorrencia-agenda.md` §10.9 F): o pet seguinte **prefere a van que já está no
   endereço**, se livre, **mesmo que a vaga seguinte tenha outra van escolhida** — não faz sentido
   trocar de van na porta do mesmo tutor.
 - **`vagas_livres_movel`** devolve as vans nessa mesma ordem.
@@ -704,12 +704,12 @@ PadraoParadaMovelVan   padrao (FK) · van (FK, PROTECT) · UNIQUE (padrao, van)
 - **Gerador do horizonte** (3.5.5.5): copia as escolhas do padrão para a parada. Se a van não
   puder (sobreposição, van inativa), **a parada nasce sem aquela escolha** e o painel mostra um
   alerta. **A geração nunca falha por causa disso** — parar o gerador encolheria o horizonte em
-  silêncio (§4.23.1, caso 4).
+  silêncio (`architecture.md` §4.23.1, caso 4).
  
 #### 3.5.6 ⚠️ No MVP o cliente escolhe o **horário**, não o recurso
  
 > ✅ **Confirmado em 14/11/2026** — o cliente escolhe o horário e o sistema atribui o
-> profissional (fixo) ou a van (móvel). A escolha de profissional segue no **step 2** (§8.11).
+> profissional (fixo) ou a van (móvel). A escolha de profissional segue no **step 2** (`docs/arch/roadmap.md` §8.11).
  
 ```
 MVP:      pet  →  serviços  →  horário          (o sistema atribui o recurso)
@@ -720,9 +720,9 @@ Step 2:   escolha e preferência de profissional (8.11)
 - **O fornecedor pode remanejar no painel.**
 - **O multi-pet paralelo fica mais simples** (`multiplos-pets.md` §3.1).
 - ✅ **O recurso é atribuído na criação**, com o agendamento já em `AGUARDANDO_PAGAMENTO` —
-  nunca depois do pagamento. É o que faz a constraint de §10.2 travar o slot durante a
+  nunca depois do pagamento. É o que faz a constraint de `docs/arch/concorrencia-agenda.md` §10.2 travar o slot durante a
   janela de 20 min. **Regra de escolha: o primeiro recurso livre, por ordem de cadastro.**
-  *16/09/2026, §10.8 D1.* No móvel, desde **14/11/2026**, a ordem é a de preferência do
+  *16/09/2026, `docs/arch/concorrencia-agenda.md` §10.8 D1.* No móvel, desde **14/11/2026**, a ordem é a de preferência do
   3.5.5.10 (vans escolhidas na vaga primeiro).
 > ⚠️ **`Agendamento.van_id` é para o móvel o que `profissional` é para o fixo** — mesmo
 > papel, mesma trava, mesma tela de remanejo.
@@ -745,7 +745,7 @@ máxima:                1 mês   (sem recorrência)
 **A reserva já paga não pode mudar junto com o catálogo.** Se a tela recalcular o histórico
 na tabela vigente, o comprovante mente — e é ele que vira prova numa contestação.
  
-**Passado não se recalcula.** É §4.7.
+**Passado não se recalcula.** É `architecture.md` §4.7.
  
 #### 3.6.2 Três níveis
  
@@ -767,7 +767,7 @@ Reserva                    ← o dinheiro e a ida
         uuid, reserva_id, pet
         profissional                       ← NULO em fornecedor MOVEL
         van_id                             ← NULO em fornecedor FIXO   (3.5.5.4)
-                                           ← exatamente um dos dois (§10.2, CHECK)
+                                           ← exatamente um dos dois (`docs/arch/concorrencia-agenda.md` §10.2, CHECK)
         inicio, fim                        ← O COMBINADO — congelado (3.6.9)
         inicio_previsto, fim_previsto      ← o que a fila calcula agora (3.6.9)
         parada_movel_id                    ← NULO exceto em fornecedor MOVEL
@@ -795,32 +795,32 @@ Reserva                    ← o dinheiro e a ida
 `valor_centavos`, `porte`, `pelagem`, `peso_kg`, `condicoes_aplicadas`, `buffer_minutos`.
 Quem grava é `criar_reserva`, **a partir da `Composicao`** (§3.4.9) e nunca re-derivando do
 `Pet` ao vivo: entre compor e inserir o tutor pode editar o peso, e o que vale é o que
-decidiu o preço (§4.7).
+decidiu o preço (`architecture.md` §4.7).
  
 - **Os seis são `NOT NULL` e não têm default** — snapshot que nasce vazio por esquecimento
-  é falha silenciosa (§4.23). Sem default, quem esquecer leva `IntegrityError`.
+  é falha silenciosa (`architecture.md` §4.23). Sem default, quem esquecer leva `IntegrityError`.
 - **`condicoes_aplicadas` é lista de `{slug, acrescimo_minutos}`, não FK para
   `CondicaoPet`**: o acréscimo é o do fornecedor **naquele dia**, e `IDOSO` é derivado na
   data do atendimento (R4). Nada disso sobrevive numa FK ao dado vivo.
 - **`ItemAgendamento` é `ModeloImutavel`** — a única porta de escrita é `criar_reserva`, e
   o Admin é só leitura (inline sem add/change/delete).
 - **A invariante `(modo = 'INCLUSO') = (preco_centavos = 0)` é CHECK no banco** (§3.4.9,
-  §4.19), junto com `modo IN (COBRADO, INCLUSO)`, `duracao_minutos > 0` e
+  `architecture.md` §4.19), junto com `modo IN (COBRADO, INCLUSO)`, `duracao_minutos > 0` e
   `UNIQUE (agendamento, servico)`. `NAO_OFERECE` bate **duas** vezes: no CHECK e no
   `varchar(7)` da coluna.
 - **`valor_centavos = Σ itens.preco_centavos` fica na camada de serviço**, não no banco —
-  cruza duas tabelas, então é §4.19 linha 2, com teste em cima.
+  cruza duas tabelas, então é `architecture.md` §4.19 linha 2, com teste em cima.
 - **A migration entrou sem backfill** porque `agendamentos_agendamento` estava **vazia em
   produção**, conferido no Neon antes de gerar. Fora dessa condição, `NOT NULL` novo exige
   backfill (skill `migration-segura`).
  
-**Continua fora:** os agregados de dinheiro e o `status_pagamento` da `Reserva` (E5, §14) ·
+**Continua fora:** os agregados de dinheiro e o `status_pagamento` da `Reserva` (E5, `docs/arch/financeiro.md` §14) ·
 `ordem_fila` (E4) · `observacao_atendimento` e `registro_tecnico`. *(O `endereco_snapshot`
 entrou na E3.x3, logo abaixo.)*
  
 > ⬜ **Adiado, e é adiamento registrado, não esquecimento:** o **trigger append-only no
-> `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (§8.4).
-> Hoje não há o que ele barre, e o trigger do §10.10, decisão 1 é o molde pronto.
+> `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (`docs/arch/roadmap.md` §8.4).
+> Hoje não há o que ele barre, e o trigger do `docs/arch/concorrencia-agenda.md` §10.10, decisão 1 é o molde pronto.
 
 ##### ✅ O que a E3.x3 construiu: o endereço do atendimento — *24/09/2026*
 
@@ -836,7 +836,7 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 
 - **Obrigatório no móvel; proibido no fixo sem taxi dog.** No fixo, endereço recebido é
   `ValueError` (erro de programação): ninguém vai até o cliente, e não se guarda dado
-  pessoal à toa (§16.3).
+  pessoal à toa (`docs/arch/seguranca-lgpd.md` §16.3).
 - **O endereço é do tutor da reserva e cai na região da parada de TODOS os pets** — a
   própria cidade ou um bairro filho dela, a mesma regra da busca (§3.8.3). Endereço sem
   região (CEP fora das curadas) não cai em lugar nenhum. Tudo isso roda **antes do primeiro
@@ -844,8 +844,8 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 - **A região é reconferida sob o lock**, no mesmo passo que reconfere a antecedência:
   `editar_parada` troca a `regiao` de uma parada sem reserva, e entre a validação e o
   `FOR UPDATE` a van poderia ser mandada a um endereço fora da vaga sem nada estourar
-  (§4.23).
-- **CHECK `reserva_endereco_inteiro_ou_nenhum`** (§4.19): os seis nulos, ou os seis
+  (`architecture.md` §4.23).
+- **CHECK `reserva_endereco_inteiro_ou_nenhum`** (`architecture.md` §4.19): os seis nulos, ou os seis
   preenchidos com CEP, logradouro e número não vazios. Complemento e bairro podem ser `''`
   — o ViaCEP devolve bairro vazio. *"Obrigatório no móvel"* cruza com `fornecedor.tipo` e
   mora no serviço; o banco guarda só o "inteiro ou nenhum".
@@ -853,8 +853,8 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 > ⚠️ **Sem FK para `Endereco` — exceção deliberada à regra do snapshot** ("guarda-se o
 > resultado e mantém-se a FK", acima). A FK do snapshot serve para "de quem é" e para
 > relatório; aqui o "de quem é" já está em `cliente`, e uma FK para a linha viva seria um
-> **segundo caminho até o dado mais sensível do sistema** (§16.3), que a anonimização da E7
-> teria de seguir (§16.4). Sem ela, o tutor apaga a própria casa sem nada o segurar, e a ida
+> **segundo caminho até o dado mais sensível do sistema** (`docs/arch/seguranca-lgpd.md` §16.3), que a anonimização da E7
+> teria de seguir (`docs/arch/seguranca-lgpd.md` §16.4). Sem ela, o tutor apaga a própria casa sem nada o segurar, e a ida
 > de três meses atrás continua verdadeira.
 
 > ⬜ **Adiado, registrado em 24/09/2026:** o ramo **taxi dog** do §3.6.10. A `Reserva` ainda
@@ -864,10 +864,10 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
  
 ##### ✅ O que a E3.x4 construiu: a observação do atendimento e o que o carrinho vende — *29/09/2026*
 
-Lacuna achada ao planejar a E3.5 (§17): a caixa de observação do carrinho
+Lacuna achada ao planejar a E3.5 (`docs/arch/telas.md` §17): a caixa de observação do carrinho
 (`catalogo-servicos.md` §6.2) não tinha onde gravar, *"o pedido da última vez"* não tinha
 consulta, e o carrinho não tinha a lista do que o fornecedor oferece para aquele pet. Entrou
-**antes** das telas, para elas não inventarem regra de domínio (§17.3).
+**antes** das telas, para elas não inventarem regra de domínio (`docs/arch/telas.md` §17.3).
 
 **Construído:**
 
@@ -879,9 +879,9 @@ consulta, e o carrinho não tinha a lista do que o fornecedor oferece para aquel
   (a maioria dos banhos não tem instrução) — nos seis campos do §3.6.2 vazio é esquecimento.
 - **`ItemFixo`/`ItemMovel` ganham `observacao: str = ""`**, e `criar_reserva` grava o texto
   **sem as bordas** — o mesmo `strip()` que confere o limite (`_observacao_do`).
-- **`OBSERVACAO_MAX_CARACTERES = 500`** em `nucleo/parametros.py` (§4.12). A recusa é
+- **`OBSERVACAO_MAX_CARACTERES = 500`** em `nucleo/parametros.py` (`architecture.md` §4.12). A recusa é
   `ReservaInvalida` com mensagem pronta (*"A observação de Thor tem 501 caracteres; o máximo é
-  500."*), **antes de qualquer lock** e **sem CHECK no banco** — regra de entrada (§4.19), e
+  500."*), **antes de qualquer lock** e **sem CHECK no banco** — regra de entrada (`architecture.md` §4.19), e
   o limite é parâmetro. O teste da borda: 500 passa, 501 recusa.
 - **`ultima_observacao(pet)`** — a mais recente **com texto**, de **qualquer status** (inclusive
   `EXPIRADO`) e **qualquer fornecedor**; `""` sem histórico. Sem `.para(membro)`: é fluxo do
@@ -892,7 +892,7 @@ consulta, e o carrinho não tinha a lista do que o fornecedor oferece para aquel
   **A busca passou a ler a mesma regra** (`busca._tem_celula_para`): o pet shop só aparece
   na lista se o carrinho tem o que vender nele.
 - **Admin:** o campo entra em `CAMPOS_DO_AGENDAMENTO` e fica **readonly**. Como `save_model`
-  só chama `remanejar`, um campo editável ali seria edição que some em silêncio (§4.23).
+  só chama `remanejar`, um campo editável ali seria edição que some em silêncio (`architecture.md` §4.23).
 
 > ⚠️ **A busca com pet mudou em dois casos de borda.** Fornecedor cuja **única** célula é de
 > serviço **bloqueado** (§5.7) — só existe se alguém a criou à mão, porque `gerar_matriz` já
@@ -916,7 +916,7 @@ serviço** e **"repetir o último atendimento"**.
 | **Snapshot do pet** | `Agendamento` | responde *"por que custou R$ 90 se hoje custa R$ 120?"* |
 | **Vaga e ordem na fila** | `Agendamento` | é por pet |
 | **Van** | `Agendamento` | é o recurso que executa (3.5.5.4) |
-| **Dinheiro** | `MovimentoFinanceiro` | §14.2 — nível próprio, append-only |
+| **Dinheiro** | `MovimentoFinanceiro` | `docs/arch/financeiro.md` §14.2 — nível próprio, append-only |
  
 #### 3.6.5 Pagamento: captura imediata, no ato do agendamento
  
@@ -930,11 +930,11 @@ E o principal: **a escada de retenção só funciona porque a plataforma já tem
 > **fornecedor confirma na agenda do dia** — *"Recebi o Pix"* (3.7.3). O seletor mostra cartão,
 > Apple Pay e Google Pay **desabilitados, com "Em breve"**. A captura imediata acima, Pix e
 > cartão, **vale para o step 2**, com o gateway. **A escada de retenção continua sendo a regra e
-> aparece nas telas** — no MVP quem aplica é o fornecedor, fora da plataforma (§6).
+> aparece nas telas** — no MVP quem aplica é o fornecedor, fora da plataforma (`architecture.md` §6).
 >
 > ✅ **Revisto em 19/11/2026 — o Pix do MVP tem 20 minutos**, o mesmo prazo do gateway no step 2:
 > sem *"Recebi o Pix"* nesse prazo, a reserva expira sozinha (3.7.3; `docs/mocks/telas.md`,
-> pergunta 12). A devolução, quando houver, é **pelo pet shop, pelo Pix, em até 24 horas** (§6).
+> pergunta 12). A devolução, quando houver, é **pelo pet shop, pelo Pix, em até 24 horas** (`architecture.md` §6).
  
 #### 3.6.6 A janela de ajuste é o período de retenção
  
@@ -952,7 +952,7 @@ E o principal: **a escada de retenção só funciona porque a plataforma já tem
 #### 3.6.7 ⚠️ O split é **recalculado**, não estornado parcialmente
  
 Numa reserva de R$ 290 com 10%, **cartão** (taxa R$ 9,16, absorvida pelo fornecedor —
-§14.1):
+`docs/arch/financeiro.md` §14.1):
  
 | Situação | Cliente | Fornecedor | Pet Hub | Gateway |
 |---|---|---|---|---|
@@ -963,14 +963,14 @@ Numa reserva de R$ 290 com 10%, **cartão** (taxa R$ 9,16, absorvida pelo fornec
 | Não compareceu (50%) | R$ 145,00 | R$ 135,84 | R$ 0 | R$ 9,16 |
 | Fornecedor cancelou · recusa por atraso | R$ 290,00 | — | **−R$ 9,16** | R$ 9,16 |
  
-> ⚠️ **Onde a plataforma aparece negativa, é a regra de §14.1 funcionando:** se ninguém
+> ⚠️ **Onde a plataforma aparece negativa, é a regra de `docs/arch/financeiro.md` §14.1 funcionando:** se ninguém
 > retém, a taxa é dela. **O fornecedor nunca fica negativo.**
  
 #### 3.6.8 O que a janela **não** resolve
  
-- **A taxa do gateway não volta** no estorno — quem a absorve está em §14.1.
+- **A taxa do gateway não volta** no estorno — quem a absorve está em `docs/arch/financeiro.md` §14.1.
 - **O estorno no cartão demora** — até dois ciclos de fatura. Vira texto de template.
-- **Estorno parcial precisa existir no gateway** (§9.3).
+- **Estorno parcial precisa existir no gateway** (`docs/arch/roadmap.md` §9.3).
 #### 3.6.9 ⚠️ O combinado e o previsto são campos diferentes — *27/08/2026*
  
 ```
@@ -996,7 +996,7 @@ endereço obrigatório  ⟺  reserva.taxi_dog = True
                           OU  fornecedor.tipo = MOVEL
 ```
  
-E o snapshot vale nos dois casos (§4.7). ⚠️ **E o endereço precisa cair na `regiao_id` da
+E o snapshot vale nos dois casos (`architecture.md` §4.7). ⚠️ **E o endereço precisa cair na `regiao_id` da
 vaga escolhida** — com a vaga por cidade, é uma comparação de cidade.
  
 ### 3.7 Estados, histórico e origem ✅ *fechado em 26/08/2026*
@@ -1037,11 +1037,11 @@ AGUARDANDO_PAGAMENTO ──(webhook do gateway)──► AGENDADO
 ⚠️ **Borda obrigatória:** webhook de pagamento sobre agendamento já `EXPIRADO` dispara
 **estorno automático**.
  
-⚠️ **Quem expira é o motor de tempo** (§10.4) — a constraint é literal e continuaria
+⚠️ **Quem expira é o motor de tempo** (`docs/arch/concorrencia-agenda.md` §10.4) — a constraint é literal e continuaria
 bloqueando o slot.
  
 ⚠️⚠️ **E isso só funciona se o webhook chegar.** Se não chegar, o cliente pagou e o
-agendamento expirou — **a solução é a reconciliação de §14.5.**
+agendamento expirou — **a solução é a reconciliação de `docs/arch/financeiro.md` §14.5.**
 
 > ✅ **Revisto em 15/11/2026 — no MVP quem confirma é o fornecedor.**
 >
@@ -1062,7 +1062,7 @@ agendamento expirou — **a solução é a reconciliação de §14.5.**
 > - **"Cancelar por falta de pagamento"** existe **desde a criação da reserva, sem prazo**; pede
 >   para conferir o extrato e oferece *"Ligar"*.
 > - **Só o dono vê o valor e os dois botões.** O `OPERADOR` vê *"Pagamento pendente"* e
->   *"Ligar"* (§16.2).
+>   *"Ligar"* (`docs/arch/seguranca-lgpd.md` §16.2).
 > - **No cancelamento por falta de pagamento, o tutor vê** *"Reserva cancelada: o pet shop não
 >   recebeu o Pix. Se você já pagou, fale com o {pet shop}"*, com o contato. **Não conta na
 >   confiabilidade de nenhum dos lados, não tem retenção, e o horário volta a ficar livre.** Se o
@@ -1080,7 +1080,7 @@ agendamento expirou — **a solução é a reconciliação de §14.5.**
 > ```
 >
 > - **20 minutos, configurável** — o mesmo prazo do gateway no step 2. Quem expira é o **motor de
->   tempo** (§10.4, **T-067**), com `ator` e `origem` **`SISTEMA`** (3.7.4), e o horário volta a
+>   tempo** (`docs/arch/concorrencia-agenda.md` §10.4, **T-067**), com `ator` e `origem` **`SISTEMA`** (3.7.4), e o horário volta a
 >   ficar livre. A transição `AGUARDANDO_PAGAMENTO → EXPIRADO` já existe no código.
 > - **Não há confirmação depois do prazo** (piloto controlado): *"Recebi o Pix"* sobre reserva
 >   expirada é **recusado**.
@@ -1089,7 +1089,7 @@ agendamento expirou — **a solução é a reconciliação de §14.5.**
 > - **Reserva criada:** *"Pague até as {hora}"*, sem contagem regressiva (`checkout-pix.html`
 >   R1–R5). **Agenda do dia:** o cartão pendente do **dono** mostra *"Pix de R$ X ainda não
 >   confirmado · expira às {hora}"* e **sai da agenda quando expira**; o `OPERADOR` continua vendo
->   só *"Pagamento pendente"* e *"Ligar"* (§16.2).
+>   só *"Pagamento pendente"* e *"Ligar"* (`docs/arch/seguranca-lgpd.md` §16.2).
 > - **O tutor vê "Reserva expirada"** (selo *"Cancelada"*), com *"Agendar de novo"* e a rede de
 >   segurança *"Se você já fez o Pix, fale com o {pet shop}."* (`checkout-pix.html` E1–E3). A
 >   notificação é a mesma *"Reserva cancelada por falta de pagamento"* (`notificacoes.md` §10).
@@ -1150,7 +1150,7 @@ está indo** — o que está sendo atrasado —, não no que acabou de ser concl
 > código aberto), não desta seção: é **um registro por van e por data**, que desliga à
 > meia-noite, **sem coluna nova em `Agendamento`**.
  
-> **O dinheiro tem log próprio** — `MovimentoFinanceiro`, §14.2.
+> **O dinheiro tem log próprio** — `MovimentoFinanceiro`, `docs/arch/financeiro.md` §14.2.
  
 #### 3.7.6 Remarcação move, não recria
  
@@ -1233,20 +1233,20 @@ mensagem. Ainda não há serviço de edição, e hoje a única porta de edição
 serviço existir, ele chama `validar_numero`.
 
 **Sem CHECK no `Endereco`:** é regra de entrada com mensagem, não invariante catastrófica
-(§4.19). O backstop no banco é o `reserva_endereco_inteiro_ou_nenhum`, que recusa `''` no
+(`architecture.md` §4.19). O backstop no banco é o `reserva_endereco_inteiro_ou_nenhum`, que recusa `''` no
 snapshot da reserva (§3.6.2, E3.x3).
 
 **Endereço padrão** *(19/11/2026 — `docs/mocks/telas.md`, pergunta 11 e pendência 7 · T-062)*:
 o primeiro endereço salvo vira o padrão; *"Usar como padrão"* troca; escolher outro no carrinho
 **não** muda o padrão; apagar o padrão deixa o único que sobrar como padrão, ou **nenhum** se
-sobrarem dois ou mais (regra completa em §17.11.8). **"No máximo um padrão por tutor" já é
+sobrarem dois ou mais (regra completa em `docs/arch/telas.md` §17.11.8). **"No máximo um padrão por tutor" já é
 invariante no banco:** a constraint parcial `endereco_padrao_unico_por_cliente`
 (`contas/models.py`). O resto é regra de serviço da T-062.
  
 #### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
  
 **Do fornecedor:** Mapbox Permanent, ~US$ 0,25 no total.
-**Do cliente:** o **centroide da `Regiao`** — nunca a coordenada real (§16.3).
+**Do cliente:** o **centroide da `Regiao`** — nunca a coordenada real (`docs/arch/seguranca-lgpd.md` §16.3).
  
 > ⚠️ **Por que não Google.** Cláusula 6.3 dos Maps Service Terms proíbe cache de lat/lng
 > por mais de 30 dias fora do escopo do próprio usuário.
@@ -1275,11 +1275,11 @@ sem a quantidade ao lado**.
 >   ainda"*. A nota no cartão só aparece com 10+, **sempre com a quantidade**.
 > - **Km no cartão do Pet Shop:** *"~N km do seu bairro"* — km **inteiro**; abaixo de 1 km,
 >   *"menos de 1 km"* —, medido do **centroide do bairro do tutor** até a coordenada do
->   fornecedor (3.8.5; nunca a coordenada real do tutor, §16.3). O Pet Móvel continua *"vai até
+>   fornecedor (3.8.5; nunca a coordenada real do tutor, `docs/arch/seguranca-lgpd.md` §16.3). O Pet Móvel continua *"vai até
 >   você"*.
 > - **Visitante só com a cidade:** sem km; *"Distância"* e *"Preço"* desativadas, com o motivo;
 >   vale *"Nota"*.
-> - **Sem "usar minha localização"** — step 2 (§6, linha de 19/11).
+> - **Sem "usar minha localização"** — step 2 (`architecture.md` §6, linha de 19/11).
 > - **Ordenar por disponibilidade** sai do MVP e vai para o **step 2** (8.16) — *decidido pela
 >   Thábata em 20/11/2026*. *"Próxima vaga"* continua no cartão.
 
@@ -1302,39 +1302,39 @@ sem a quantidade ao lado**.
   do seu bairro" (nota acima).*
 - **O seletor de serviços aparece depois do pet, sem nenhum marcado.** O preço só aparece com
   pet **e** serviços escolhidos (§3.8.7).
-- **"Próxima vaga" fica sem faixa** — *"terça, 13/10, 14h"*, na convenção de data do §17.7. É
-  **disponibilidade**, não o horário prometido; a faixa de ~10 min (§4.18) é do horário que o
+- **"Próxima vaga" fica sem faixa** — *"terça, 13/10, 14h"*, na convenção de data do `docs/arch/telas.md` §17.7. É
+  **disponibilidade**, não o horário prometido; a faixa de ~10 min (`architecture.md` §4.18) é do horário que o
   tutor escolhe.
 - **Sem resultado, a tela não afirma o motivo** — nada de *"nenhum pet shop atende esse porte e
   pelagem"*: a busca não sabe qual condição eliminou cada fornecedor.
  
 #### 3.8.7 Preço na listagem: filtro opcional de pet
  
-**Sem pet, sem preço.** Nada de *"a partir de R$ 45"* — §4.18.
+**Sem pet, sem preço.** Nada de *"a partir de R$ 45"* — `architecture.md` §4.18.
 
 **O preço só aparece com pet _e_ serviços, e sai da composição** — `compor_atendimento`
-(§3.4.9), o mesmo número do checkout (§4.18). Pet sem serviços filtra aptidão e não mostra
+(§3.4.9), o mesmo número do checkout (`architecture.md` §4.18). Pet sem serviços filtra aptidão e não mostra
 preço. Fornecedor que recusa a composição do carrinho sai da lista.
 
 ##### Busca sem cadastro ✅ *fechado em 14/11/2026*
 
 **O visitante busca pet shops sem conta.** Pet e conta só são exigidos **no agendamento** —
 o carrinho e tudo o que vem depois seguem exigindo tutor logado. **Sem pet, a lista sai sem
-preço** (§4.18): o filtro de pet é só de quem está logado.
+preço** (`architecture.md` §4.18): o filtro de pet é só de quem está logado.
 
 **A região vem de dois lugares:**
 
 - **(a) botões** com as cidades **curadas e ativas** (`Regiao` tipo `CIDADE`) — `BAIRRO` não
   entra, na onda 1 tudo é por cidade (§3.8.2). **Cada botão é um POST com o `uuid` da região**
-  (§4.2), não um link com a PK;
+  (`architecture.md` §4.2), não um link com a PK;
 - **(b) CEP digitado**, mapeado pela `RegiaoFaixaCep` (§3.8.1) e **consultado no ViaCEP pelo
   servidor**. **A nossa faixa decide primeiro** — é ela que diz se **atendemos** — e **só o CEP
   que ela cobre vai ao ViaCEP**, para confirmar que **existe**. CEP que não atendemos nem sai
-  para o terceiro: menos dado de visitante fora do servidor (§16) e menos chamada externa por
+  para o terceiro: menos dado de visitante fora do servidor (`docs/arch/seguranca-lgpd.md` §16) e menos chamada externa por
   POST anônimo (G52). Faixa de bairro sobe para a cidade pai, e **uma só regra** faz isso para
   endereço, sessão e CEP (`regioes.services.cidade_da_busca`). Com o ViaCEP fora do ar a faixa
   decide sozinha — terceiro lento não derruba a busca — **mas a queda é `logger.error`**, evento
-  no Sentry, não degradação em silêncio (§4.23). O cliente não segue redirecionamento.
+  no Sentry, não degradação em silêncio (`architecture.md` §4.23). O cliente não segue redirecionamento.
 
 > ⚠️ **Escolher a região é POST, nunca GET** — `/busca/regiao/` é a única porta que a grava. Um
 > GET que escrevesse sessão (e, numa cidade sem pet shop, uma `BuscaSemResultado`) seria
@@ -1346,14 +1346,14 @@ Quem já tem cadastro e ainda não escolheu parte da região do endereço padrã
 
 **CEP fora das cidades atendidas** → *"Ainda não atendemos aqui."* A plataforma não sabe, então
 não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia + linha em
-`BuscaSemResultado` (§8.20), **só com a região — nunca o CEP** (§3.8.8).
+`BuscaSemResultado` (`docs/arch/roadmap.md` §8.20), **só com a região — nunca o CEP** (§3.8.8).
 
 > ⚠️ **CEP sem região curada não vira `BuscaSemResultado`.** A linha exige `regiao` (FK `NOT
 > NULL`) e, sem região, não há o que gravar. Registrar a demanda de **onde ainda não
 > atendemos** exigiria coluna nova (região anulável, ou texto da cidade) e passa pela lista de
 > parada (`orquestracao` §10.4) — **decisão aberta**, `docs/status.md`.
 
-> ⚠️ **O CEP é o dado mais sensível que o visitante digita** (§16.3) e **nunca é persistido nem
+> ⚠️ **O CEP é o dado mais sensível que o visitante digita** (`docs/arch/seguranca-lgpd.md` §16.3) e **nunca é persistido nem
 > logado**: vai no **corpo de um POST** (`/busca/regiao/`), **nunca na URL** — o log de acesso
 > do Render grava a URL. Não entra na sessão, em mensagem, em exceção (o cliente do ViaCEP
 > levanta erro de texto fixo, `from None`) nem em `BuscaSemResultado`. Um `?cep=` na URL de
@@ -1378,10 +1378,10 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
   **sem olhar `ParadaMovel`** (§3.5.5.8). O fixo entra pela região do endereço, que pode
   ser a cidade ou um bairro filho dela (`pai`). Só entram fornecedor ativo e região ativa.
 - **Região que não é `CIDADE` é recusada** com `ValueError` até a onda 2 (§3.5.5.7). Sem
-  isso, um bairro devolveria lista vazia em silêncio (§4.23).
+  isso, um bairro devolveria lista vazia em silêncio (`architecture.md` §4.23).
 - **Aptidão por `Exists` correlacionado por fornecedor**, sobre a matriz (célula
   `COBRADO`/`INCLUSO` de item ativo, §3.4.7) e sobre a `PoliticaCondicao` (`atende=True`,
-  R3). Não há segunda fonte da verdade. A correlação é também o isolamento do §16.1.
+  R3). Não há segunda fonte da verdade. A correlação é também o isolamento do `docs/arch/seguranca-lgpd.md` §16.1.
 - **`IDOSO` é derivado em `hoje_parede()`**, passado explicitamente, e a mesma data vai
   para a composição. A reserva reconfere na data real do atendimento (R4).
 - **Uma composição por candidato**, sem otimizar. No volume do piloto (poucos fornecedores
@@ -1392,12 +1392,12 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
 **E3.3b.** O `ResultadoBusca` ganhou `proxima_vaga`, e a busca passou a registrar quando
 volta vazia.
 
-- **Busca sem resultado vira linha em `BuscaSemResultado`** (§4.13, §8.20): `regiao`,
+- **Busca sem resultado vira linha em `BuscaSemResultado`** (`architecture.md` §4.13, `docs/arch/roadmap.md` §8.20): `regiao`,
   `criado_em` (herdado do `ModeloImutavel`), `especie`/`porte`/`pelagem` (nulos sem pet;
   um CHECK garante que os três vêm juntos ou nenhum) e `servicos` (ids ordenados, lista
   vazia sem carrinho). Toda lista vazia grava, inclusive a de região inativa. Região que
   não é `CIDADE` recusa antes e não grava. Admin só de leitura.
-- ⚠️ **Conta buscas, não pessoas.** Minimização (§16): nada identifica quem buscou, nem
+- ⚠️ **Conta buscas, não pessoas.** Minimização (`docs/arch/seguranca-lgpd.md` §16): nada identifica quem buscou, nem
   cliente, nem pet, nem CEP. A mesma pessoa buscando cinco vezes gera cinco linhas, e esse
   é o preço aceito de não guardar quem.
 - **`proxima_vaga` só no móvel** (o fixo fica com `None`): é o início da primeira
@@ -1413,17 +1413,17 @@ volta vazia.
 - **Uma consulta por dia com parada**: primeiro as datas que têm parada no horizonte,
   depois `vagas_livres_movel` por data, até achar a primeira. Aceitável no volume do
   piloto, sem otimizar.
-- **Regra B antecipada** (§10.9): no móvel com pet e serviços, se a duração composta passa
+- **Regra B antecipada** (`docs/arch/concorrencia-agenda.md` §10.9): no móvel com pet e serviços, se a duração composta passa
   de `duracao_vaga_minutos`, o fornecedor sai da lista. O predicado é `cabe_na_vaga`, o
   mesmo de `criar_reserva`. A regra B não se aplica ao fixo, que não tem vaga.
 - **Móvel sem `duracao_vaga_minutos`** (erro de cadastro, que o `clean()` já impede) **sai
   da lista com `logger.error`**, com o id do fornecedor. A `LoggingIntegration` padrão do
   Sentry transforma isso em evento. O erro de cadastro de um fornecedor não derruba a busca
-  da cidade inteira: fica barulhento para quem conserta, não para o cliente (§4.23). A
+  da cidade inteira: fica barulhento para quem conserta, não para o cliente (`architecture.md` §4.23). A
   busca captura só `DuracaoDaVagaAusente`, e a duração é conferida antes da regra B e da
   próxima vaga, que dependem dela. **`criar_reserva` continua levantando**: no checkout
   não há lista a proteger.
-- **Ficou fora:** relatório e tela das buscas sem resultado (§8.20, step 2), próxima vaga
+- **Ficou fora:** relatório e tela das buscas sem resultado (`docs/arch/roadmap.md` §8.20, step 2), próxima vaga
   do fixo, distância, avaliação, ordenação (onda 2) e views.
 
 **E3.x1 — *24/09/2026*.** Atrito do aceite da E3: a busca devolvia o **instante** da próxima
@@ -1440,7 +1440,7 @@ casar pelo início.
 - **`disponiveis` é o menor entre vagas restantes e vans livres** (`VagaLivre.disponiveis`): uma
   van presa num atendimento mais longo, de outra parada, tira um lugar mesmo com vaga sobrando.
 - **É a primeira vaga com pelo menos um lugar**, não a primeira com N. Com N pets e
-  `disponiveis < N`, a tela do §10.5 (`[14h só o Thor]` `[15h os dois]`) relê
+  `disponiveis < N`, a tela do `docs/arch/concorrencia-agenda.md` §10.5 (`[14h só o Thor]` `[15h os dois]`) relê
   `vagas_livres_movel`. É atrito aceito, sem G novo.
 - **O fixo continua sem horário na busca** — é o G45.
  
@@ -1455,7 +1455,7 @@ Empresa        razao_social, cnpj, dados de recebimento (subconta no gateway)
 ```
  
 **Por que a `Empresa` existe desde o MVP:** o CNPJ e a subconta são da **pessoa jurídica**.
-Acrescentar um nível **acima** depois é a migração destrutiva clássica (§1.1), com dinheiro
+Acrescentar um nível **acima** depois é a migração destrutiva clássica (`architecture.md` §1.1), com dinheiro
 circulando. **Custo hoje: uma tabela, quatro campos.**
  
 | Caso | Como fica |
@@ -1463,7 +1463,7 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 | **Dois CNPJs** | **duas `Empresa`** — contas, repasses e extratos separados |
 | **Um CNPJ, várias unidades** | **uma `Empresa`, N `Fornecedor`** — um repasse, divisão interna |
  
-> ⚠️ **A subconta segue o CNPJ** — pergunta 11 de §9.3 (G26).
+> ⚠️ **A subconta segue o CNPJ** — pergunta 11 de `docs/arch/roadmap.md` §9.3 (G26).
 
 > ✅ **Revisto em 15/11/2026 — a chave Pix mora aqui.** No MVP o tutor paga por Pix **direto
 > ao fornecedor** (3.6.5), e a chave precisa de lugar no modelo: os **dados de recebimento da
@@ -1500,7 +1500,7 @@ Van       fornecedor_id, apelido, placa, ativa              ← É o pet shop ·
 **Cadastrar as vans é obrigatório** — é o teto das vagas (3.5.5.6) e o eixo do custo
 (3.9.3).
  
-> ⚠️ **Desativar uma van passa pelo lock do teto** (3.5.5.6, §10.8 D3).
+> ⚠️ **Desativar uma van passa pelo lock do teto** (3.5.5.6, `docs/arch/concorrencia-agenda.md` §10.8 D3).
  
 #### 3.9.3 O eixo do relatório: `Agendamento.van_id`
  
@@ -1508,7 +1508,7 @@ Van       fornecedor_id, apelido, placa, ativa              ← É o pet shop ·
 receita por van   =   GROUP BY agendamento.van_id
 ```
  
-> ⚠️ **O dado precisa nascer na onda 1**, mesmo com o relatório na onda 2 — §4.13.
+> ⚠️ **O dado precisa nascer na onda 1**, mesmo com o relatório na onda 2 — `architecture.md` §4.13.
 >
 > ⚠️ **E a atribuição precisa refletir a realidade** — se o sistema atribuiu a van 1 e foi a
 > van 2, o custo por van mente. Por isso o remanejo no painel do dia tem que ser **fácil e
@@ -1537,7 +1537,7 @@ CustoFornecedor
 **A diferença de custo entre vans é a razão de a área existir.**
  
 > ⚠️ **A assimetria é proposital:** ele **não** escolhe a van ao abrir a vaga, mas
-> **escolhe** ao lançar o custo. São perguntas diferentes (§4.21).
+> **escolhe** ao lançar o custo. São perguntas diferentes (`architecture.md` §4.21).
  
 **⚠️ Custo recorrente não é refinamento** — sem ele o relatório vira ficção.
  
@@ -1567,7 +1567,7 @@ receita                    R$ 8.400     R$ 6.100     R$ 9.200
 LUCRO DO MÊS                                        R$ 7.500
 ```
  
-**A margem decide; o resultado rateado fecha o total.** §4.20.
+**A margem decide; o resultado rateado fecha o total.** `architecture.md` §4.20.
  
 #### 3.9.6 Recorte
  
@@ -1580,7 +1580,7 @@ LUCRO DO MÊS                                        R$ 7.500
 | Tela própria de lançamento, no celular | | ✅ | |
 | Seletor de unidade e consolidado | | ✅ | |
 | Comparativo entre meses · ponto de equilíbrio | | | ✅ **candidato a pago** |
-| **Resultado por funcionário** (Pet Shop) *(14/11)* — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (§17.11.15) | | | ✅ |
+| **Resultado por funcionário** (Pet Shop) *(14/11)* — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (`docs/arch/telas.md` §17.11.15) | | | ✅ |
  
 > ⚠️ **A tela de resultado tem que ser dele.** Lançar pelo Admin é concierge aceitável;
 > olhar o número no lugar dele não testa nada.

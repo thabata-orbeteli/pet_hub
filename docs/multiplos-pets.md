@@ -50,7 +50,7 @@ termina em momento diferente, pode ser cancelado sem o outro, e recebe avaliaç�
 dinheiro) e o do agendamento (a execução).
  
 > ✅ **P4 fechada** — `Reserva` está modelada em `architecture.md` **3.6.2**, e o dinheiro
-> dela em **§14** (ponto 4).
+> dela em **`docs/arch/financeiro.md` §14** (ponto 4).
  
 ---
  
@@ -69,29 +69,29 @@ Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranj
 
 > ✅ **No Pet Shop (fixo), a grade oferece os dois** *(G67, decidido em 16/11/2026; feito em
 > 18/11/2026, T-058)*: o paralelo, e o sequencial **na ordem do carrinho, a partir do início
-> escolhido** — *"14h Thor, 15h Mel"*. Sem procurar a melhor ordem (§8.9). No Pet Móvel o
-> sequencial entre paradas segue no §8.9 (`architecture.md` §17.10).
+> escolhido** — *"14h Thor, 15h Mel"*. Sem procurar a melhor ordem (`docs/arch/roadmap.md` §8.9). No Pet Móvel o
+> sequencial entre paradas segue no `docs/arch/roadmap.md` §8.9 (`docs/arch/telas.md` §17.10).
 >
 > ✅ ***Revisto em 18/11/2026 pela Thábata* (G66, G67 b):** no Pet Shop a ordem do carrinho
 > deixa de ser a regra — a grade procura a melhor distribuição de pets e profissionais, no
 > paralelo e na sequência, e o checkout confere o plano escolhido (**T-060**). Misto e "2 de 3"
-> seguem no §8.9.
+> seguem no `docs/arch/roadmap.md` §8.9.
  
 **⚠️ E ficou mais simples do que se imaginava, porque no MVP o cliente escolhe o horário,
-não o recurso** (`architecture.md` §3.5.6). Com o horário dado pelo cliente, o sistema só
+não o recurso** (`docs/arch/modelagem-dados.md` §3.5.6). Com o horário dado pelo cliente, o sistema só
 precisa responder *"há dois recursos livres às 14h pelo tempo necessário?"* — uma contagem
 sobre um instante conhecido, não uma busca combinatória sobre a agenda inteira.
  
 > ⚠️ **No fornecedor móvel isso lê assim:** "duas vagas às 14h em São Bernardo" significa
 > **duas vans**, e portanto os dois pets podem ser atendidos **em paralelo, em veículos
-> diferentes, no mesmo endereço** (`architecture.md` §10.5). É o arranjo paralelo, sem
+> diferentes, no mesmo endereço** (`docs/arch/concorrencia-agenda.md` §10.5). É o arranjo paralelo, sem
 > nenhum mecanismo novo.
  
 **Capacidade física não é modelada.** O fornecedor abre a agenda manualmente e **já sabe a
 própria capacidade**.
  
 > A versão cara — **o sistema procurar sozinho o melhor arranjo** — fica para o step 2
-> (`architecture.md` §8.9).
+> (`docs/arch/roadmap.md` §8.9).
  
 ### 3.2 Taxi dog — ⚠️ capacidade conta **pets**, não clientes
  
@@ -152,7 +152,7 @@ aparece**. Ela é atributo da **`Reserva`**, não do agendamento (é a volta da 
 no **painel de montagem das viagens** e entra na condição dos dois alertas — teto e P3.
 
 > ⬜ **(a) Modelagem do campo na `Reserva`** — pendência da sessão do taxi dog,
-> `architecture.md` §3.5.4.2 e **G58**.
+> `docs/arch/modelagem-dados.md` §3.5.4.2 e **G58**.
 >
 > ⬜ **(b) Notificação da volta separada** — conferido em `notificacoes.md` em 14/11: a
 > previsão de retorno é **uma por reserva** (M1, §5.7), e a mensagem de conclusão com taxi
@@ -197,7 +197,7 @@ Se o piloto mostrar que 0 é apertado demais, sobe num commit (G11).
 | Fornecedor | `fim` | Por quê |
 |---|---|---|
 | **Fixo** | `inicio + duração composta` | é o tempo do atendimento |
-| **Móvel** | `inicio + duração da vaga` — a vaga **inteira** | regra A (`architecture.md` §10.9): o que prende o tutor é o bloco em que a van fica ali, não o serviço |
+| **Móvel** | `inicio + duração da vaga` — a vaga **inteira** | regra A (`docs/arch/concorrencia-agenda.md` §10.9): o que prende o tutor é o bloco em que a van fica ali, não o serviço |
  
 > ⚠️ **Consequência decidida, não defeito:** com vaga de 60 min, paradas às **15h e 16h30**
 > são **recusadas**. A das 15h termina às 16h, e o tutor esperaria meia hora com a van
@@ -215,7 +215,7 @@ no móvel, junto com a antecedência (§4.23: a parada pode ter sido movida no i
 > já tomada. Reconferir aqui prenderia o tutor na reserva inteira, e o cancelamento é por
 > **agendamento** (§3.5).
  
-> ⬜ **Requisito da remarcação, quando ela for construída** (`architecture.md` §3.7.6, G44):
+> ⬜ **Requisito da remarcação, quando ela for construída** (`docs/arch/modelagem-dados.md` §3.7.6, G44):
 > mover um pet **é criar horário novo**, não sobra de cancelamento — a remarcação precisa
 > reconferir a contiguidade contra os **outros agendamentos da mesma reserva**.
  
@@ -236,7 +236,7 @@ comparecimento.
 - a retenção incide sobre o valor do **pet cancelado**;
 - o não comparecimento também pode ser parcial.
 > ⚠️ **E a taxa do gateway não se divide por pet.** Ela é da transação, e sai de quem retém
-> valor da reserva — `architecture.md` §14.1. Numa reserva de dois pets em que um é
+> valor da reserva — `docs/arch/financeiro.md` §14.1. Numa reserva de dois pets em que um é
 > cancelado com antecedência, a taxa continua saindo do desfecho do outro.
 
 > *18/11/2026 — vale para esta seção e para o P6 (§3.5.1):* no MVP não há gateway nem taxa; o
@@ -257,7 +257,7 @@ quando um pet sai: **o taxi dog existe enquanto houver pet para buscar.** Só o 
 | **Não comparecimento do último pet ativo** | segue os **50%**, aplicados sobre o valor do taxi dog |
 | **Cancelamento pelo fornecedor** | **estorno integral**, como o resto da reserva |
 
-> ⚠️ **Taxi dog "Incluso" (valor 0, `architecture.md` §3.5.4) não tem valor a reter nem a
+> ⚠️ **Taxi dog "Incluso" (valor 0, `docs/arch/modelagem-dados.md` §3.5.4) não tem valor a reter nem a
 > estornar** — a regra só move dinheiro quando o taxi dog foi cobrado.
 
 **Por que não dar desconto no cancelamento parcial:** a ida continua acontecendo — o motorista
@@ -285,7 +285,7 @@ Uma avaliação **por agendamento** (portanto por pet), não por reserva.
 | ~~P1~~ | "Mais de um pet" = mesmo tutor | ✅ **Sim** — a reserva é de um cliente só (§1.1) *(07/09)* |
 | ~~P2~~ | Arranjo sequencial apenas, ou também paralelo? | ✅ **Os dois** — e o cliente escolhe o horário, não o recurso *(25/08)* |
 | ~~P3~~ | Pets da mesma reserva nunca separados entre viagens? | ✅ **Podem, com alerta** — e o alerta da volta é o que importa (§3.2.1) *(07/09)* |
-| ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `architecture.md` **3.6.2** e **§14** |
+| ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `architecture.md` **3.6.2** e **`docs/arch/financeiro.md` §14** |
 | ~~P5~~ | Volta com 2+ pets quando juntos estoura o teto de tempo fora | ✅ **O tutor diz no carrinho**; a preferência só vale se juntos estourar o teto, e nada é bloqueado (§3.2.2) *(14/11)* |
 | ~~P6~~ | O que acontece com o taxi dog quando pets da reserva são cancelados | ✅ **Segue o último pet ativo** — parcial não dá desconto; o último leva o taxi dog com o mesmo desfecho (§3.5.1) *(14/11)* |
  

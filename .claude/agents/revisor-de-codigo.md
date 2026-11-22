@@ -28,7 +28,7 @@ Nao confie na sua memoria da §4. Leia o arquivo: ele muda.
    vai para o servico; julgamento operacional vira alerta. Nao inverter as camadas.
 9. §4.23 Toda tarefa que roda sozinha precisa de sinal de vida.
 10. Django: N+1 sem `select_related`/`prefetch_related`, escrita de varias tabelas fora
-    de `transaction.atomic`, `objects.all()` em tela de fornecedor (ver §16.1).
+    de `transaction.atomic`, `objects.all()` em tela de fornecedor (ver `docs/arch/seguranca-lgpd.md` §16.1).
 
 ## Como responder
 VEREDICTO: APROVADO | APROVADO COM RESSALVA | REPROVADO

@@ -43,16 +43,16 @@
 | Background Worker | **G35** — entra na E5, com a primeira tarefa agendada |
 | Cloudflare R2 | vai junto com o worker |
 | Monitor de uptime | — |
-| Gateway de pagamento | Ponto 5 — critérios eliminatórios em `architecture.md` §9.3 |
+| Gateway de pagamento | Ponto 5 — critérios eliminatórios em `docs/arch/roadmap.md` §9.3 |
 
 ### ❌ Removido da lista
 
 - **`supabase`** — descartado como opção preferencial em 24/08/2026
-  (`architecture.md` §9.6). Não instalar.
+  (`docs/arch/roadmap.md` §9.6). Não instalar.
 - **`vercel`** — era pressuposto de stack JS. Com Django, não se aplica.
 - **Fluxo nativo do Neon** (`neon.ts`, `neon deploy`, driver serverless, MCP do Neon) —
   recusado por desenho, criaria caminho de deploy concorrente com o Render
-  (`architecture.md` §13.8). Do Neon usa-se só a connection string direta.
+  (`docs/arch/hospedagem.md` §13.8). Do Neon usa-se só a connection string direta.
 - **`typescript-lsp`** — não haverá frontend em TS.
 - **Os 3 plugins `voltagent` e o marketplace de terceiro** — removidos em 09/09/2026
   (`orquestracao-e-modelos.md` §0). Duplicavam `security-guidance` e `pr-review-toolkit`,
@@ -406,17 +406,17 @@ tamanho sem imprimir o conteúdo.
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://*.onrender.com` (`sync: false`) |
 
 ⚠️ **Só `DJANGO_SECRET_KEY` usa `generateValue`.** Reconstruir o Blueprint (staging na
-E5, §13.4) recria a chave sem tela de digitar nada — as outras quatro vêm de fora
+E5, `docs/arch/hospedagem.md` §13.4) recria a chave sem tela de digitar nada — as outras quatro vêm de fora
 (Neon, Sentry, domínio) e continuam `sync: false`.
 
 ⚠️ **Por que a string do Neon é a direta, não a `-pooler`:** o pooler é pgbouncer em
 modo transação, e o psycopg 3 usa prepared statements — a combinação quebra de forma
-intermitente (`architecture.md` §13.8).
+intermitente (`docs/arch/hospedagem.md` §13.8).
 
 ## Frontend estático (Tailwind + HTMX)
 
 Node só existe na máquina de desenvolvimento — a imagem de produção do Render é só
-Python (`architecture.md` §13.9). `static/css/output.css` e `static/js/htmx.min.js` vão
+Python (`docs/arch/hospedagem.md` §13.9). `static/css/output.css` e `static/js/htmx.min.js` vão
 para o Git já gerados; ninguém precisa de Node para rodar `pytest` ou servir a página.
 
 ```bash
@@ -450,7 +450,7 @@ usa. Template em pasta nova precisa de um `@source` novo no `input.css`.
 **1. Token semântico, nunca valor cru.** `bg-surface`, `text-main`, `border-border`,
 `bg-brand-primary` — nunca `bg-blue-500`, `teal-700` nem hex no template. **Os tokens
 moram no bloco `@theme` de `static/css/input.css`** (Tailwind v4 — **não existe
-`tailwind.config.js`**, §13.9 do `architecture.md`); os nomes e valores são os de
+`tailwind.config.js`**, §13.9 do `docs/arch/hospedagem.md`); os nomes e valores são os de
 `docs/marca-identidade.md` §3.1. Trocar a marca é editar `BRAND` (settings) + o `@theme` + o
 arquivo do logo, e nada mais. **É esta regra que deixa o frontend e o branding correrem em
 paralelo.** O nome da marca nunca é escrito à mão no template: `{{ BRAND.name }}`.
@@ -509,13 +509,13 @@ notificacoes   nucleo     pets     regioes
 
 Três decisões sustentam o recorte:
 
-- **`agendamentos` concentra §3.5–3.7** — disponibilidade e ocupação são a mesma
+- **`agendamentos` concentra `docs/arch/modelagem-dados.md` §3.5–3.7** — disponibilidade e ocupação são a mesma
   pergunta. Por isso `models/` e `services/` são **pacotes**, não arquivos únicos.
-- **`Endereco` mora em `contas`, não em `regioes`** — `architecture.md` §16.4 anonimiza
+- **`Endereco` mora em `contas`, não em `regioes`** — `docs/arch/seguranca-lgpd.md` §16.4 anonimiza
   perfil e endereço juntos na exclusão de conta, e `regioes` ficaria sem importar
   ninguém se o endereço fosse para lá.
 - **`CustoFornecedor` mora em `fornecedores`, não em `financeiro`** — não participa da
-  invariante de soma zero de `MovimentoFinanceiro` (`architecture.md` §14.2).
+  invariante de soma zero de `MovimentoFinanceiro` (`docs/arch/financeiro.md` §14.2).
 
 ⚠️ **`nucleo` não aceita model concreto** — só abstrações compartilhadas.
 
@@ -635,7 +635,7 @@ push na main → CI (ruff, pytest) verde → Render → buildCommand (pip, colle
                          vermelho → não publica
 ```
 
-**A porta do deploy é o CI** (`autoDeployTrigger: checksPass`, `architecture.md` §13.7):
+**A porta do deploy é o CI** (`autoDeployTrigger: checksPass`, `docs/arch/hospedagem.md` §13.7):
 commit da `main` sem check verde não chega à produção. **É o segundo alicerce do §4.3** —
 `git push` está liberado sem prompt justamente porque o CI é a porta, não a aprovação.
 

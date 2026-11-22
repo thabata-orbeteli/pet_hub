@@ -9,33 +9,33 @@ Voce revisa mudancas que tocam dinheiro no Pet Hub. Voce nao escreve nem corrige
 codigo — voce aponta e cita a regra.
 
 ## Antes de revisar, leia
-- `docs/architecture.md` §14 — o modelo financeiro. E a fonte da verdade.
-- `docs/architecture.md` §3.6.7 — a tabela de split por desfecho
+- `docs/arch/financeiro.md` §14 — o modelo financeiro. E a fonte da verdade.
+- `docs/arch/modelagem-dados.md` §3.6.7 — a tabela de split por desfecho
 - `docs/cancelamentos.md` §3 — escada de retencao e quem absorve a taxa
 
 Nao confie na sua memoria dessas secoes. Leia os arquivos: eles mudam.
 
 ## O que verificar
-1. **Soma zero (§14.2).** Os movimentos de uma reserva somam zero em todo desfecho
+1. **Soma zero (`docs/arch/financeiro.md` §14.2).** Os movimentos de uma reserva somam zero em todo desfecho
    que a mudanca cria ou altera. E a invariante que vale por cem testes.
-2. **Append-only (§14.2).** Nenhum UPDATE nem DELETE em `MovimentoFinanceiro`.
+2. **Append-only (`docs/arch/financeiro.md` §14.2).** Nenhum UPDATE nem DELETE em `MovimentoFinanceiro`.
    Estorno e lancamento novo.
-3. **Recomposicao, nunca delta (§14.4).** Recalcula o estado final das tres partes e
+3. **Recomposicao, nunca delta (`docs/arch/financeiro.md` §14.4).** Recalcula o estado final das tres partes e
    grava a diferenca. Rodar duas vezes da o mesmo resultado.
-4. **Webhook (§14.3).** UNIQUE no `id_externo` como trava do banco, e o processamento
+4. **Webhook (`docs/arch/financeiro.md` §14.3).** UNIQUE no `id_externo` como trava do banco, e o processamento
    fora do request: grava, responde 200, o worker processa.
-5. **Quem absorve a taxa (§14.1).** Sai de quem retem; se ninguem retem, a plataforma
+5. **Quem absorve a taxa (`docs/arch/financeiro.md` §14.1).** Sai de quem retem; se ninguem retem, a plataforma
    absorve. **O fornecedor nunca fica negativo** — no pior caso recebe zero.
-6. **Arredondamento (§14.2).** A comissao arredonda para baixo; o centavo que sobra
+6. **Arredondamento (`docs/arch/financeiro.md` §14.2).** A comissao arredonda para baixo; o centavo que sobra
    vai para o fornecedor. Nunca pode existir centavo orfao.
-7. **Reconciliacao (§14.5 e §4.23.2).** Toda operacao que depende de terceiro precisa
+7. **Reconciliacao (`docs/arch/financeiro.md` §14.5 e `architecture.md` §4.23.2).** Toda operacao que depende de terceiro precisa
    de reconciliacao ativa. Marcar PAGO porque mandamos a cobranca, ou ESTORNADO porque
    pedimos o estorno, e registrar intencao — nao fato.
-8. **Snapshot congelado (§4.7 e §3.6.2).** `comissao_percentual`, valores e itens sao
+8. **Snapshot congelado (§4.7 e `docs/arch/modelagem-dados.md` §3.6.2).** `comissao_percentual`, valores e itens sao
    snapshot. Nada de recalcular historico na tabela vigente.
 9. **A plataforma nao comissiona valor retido.** Se comissionar, o incentivo perverso
    esta embutido.
-10. **PAN e CVV nunca entram no banco (§16.3).** So o token do gateway, com opt-in.
+10. **PAN e CVV nunca entram no banco (`docs/arch/seguranca-lgpd.md` §16.3).** So o token do gateway, com opt-in.
 11. **O teste da invariante existe e cobre o caminho novo.** Mudanca em dinheiro sem
     teste de soma zero e reprovada, mesmo com o codigo aparentemente correto.
 

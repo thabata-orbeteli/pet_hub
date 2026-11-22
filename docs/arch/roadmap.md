@@ -16,13 +16,13 @@
 *Preparação:* `Profissional.user_id` já existe e fica nulo.
 > **A área de custos (3.9) é o outro candidato**, e provavelmente o mais forte.
 
-✅ *14/11/2026* — **o chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (§6):
+✅ *14/11/2026* — **o chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (`architecture.md` §6):
 sem login individual, não há do outro lado uma pessoa identificada com quem conversar.
 
 ✅ *19/11/2026* — **até lá, nenhuma tela personaliza pela pessoa logada** (`docs/mocks/telas.md`,
 pendência 6): na agenda, na fila do dia e no taxi dog, **van, profissional e viagem são filtros
-guardados no aparelho**, e os textos falam da van ou do profissional, nunca *"você"* (§17.11.12,
-§17.11.13). Quando o login individual chegar, a personalização é ganho dele.
+guardados no aparelho**, e os textos falam da van ou do profissional, nunca *"você"* (`docs/arch/telas.md` §17.11.12,
+`docs/arch/telas.md` §17.11.13). Quando o login individual chegar, a personalização é ganho dele.
 
 ✅ *15/11/2026* — **no MVP, motorista e banhista entram como `OPERADOR` da empresa.** Este item
 segue no step 2. As telas da fila do dia e do motorista **não personalizam pela pessoa logada**
@@ -32,7 +32,7 @@ segue no step 2. As telas da fila do dia e do motorista **não personalizam pela
  
 **Taxa por atraso do cliente** · **ajuste de valor durante o atendimento** · **multa de
 remarcação tardia**. ⚠️ **Entram juntos**, porque compartilham o mesmo mecanismo, que o MVP
-não tem (§4.16). Desenho em `cancelamentos.md` §2.5.
+não tem (`architecture.md` §4.16). Desenho em `cancelamentos.md` §2.5.
 
 > ✅ ***18/11/2026, Thábata — direção para as cobranças depois do serviço*** (detalhe no step 2):
 >
@@ -40,7 +40,7 @@ não tem (§4.16). Desenho em `cancelamentos.md` §2.5.
 >   tutor **aprova o novo valor pelo app** antes do serviço.
 > - **O que só surge depois** (atraso do tutor, remarcação tardia, dano): o pet shop registra
 >   **com prova, num prazo curto**; o tutor pode **contestar em 24h úteis**; a cobrança vai para
->   o **cartão salvo** (§14.7).
+>   o **cartão salvo** (`docs/arch/financeiro.md` §14.7).
 > - **Cobrança recusada, ou tutor sem cartão salvo:** **"saldo pendente"** no app, pago por Pix
 >   ou cartão. **Enquanto houver pendência, o tutor não faz agendamento novo em nenhum pet
 >   shop**; as reservas que já existem continuam.
@@ -53,7 +53,7 @@ não tem (§4.16). Desenho em `cancelamentos.md` §2.5.
 ### 8.5 Agendamento recorrente
  
 **⚠️ O bloqueio não é a agenda — é a cobrança.** *Preparação:* `Reserva.serie_id` nulo,
-**cartão tokenizado** (§14.7), e **a geração de vagas por padrão semanal**, que já é um
+**cartão tokenizado** (`docs/arch/financeiro.md` §14.7), e **a geração de vagas por padrão semanal**, que já é um
 horizonte rolante funcionando.
  
 ### 8.7 Acréscimo em dinheiro por condição · 8.8 Reconfirmação de peso de filhote
@@ -65,20 +65,20 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
 > ✅ *18/11/2026, Thábata (G66, G67 b):* **no Pet Shop, a melhor distribuição entra no MVP** — a
 > grade testa as ordens dos pets e as atribuições de profissional, no paralelo e na sequência, e
 > o checkout confere o plano escolhido (**T-060**). Seguem aqui o arranjo misto, o "2 de 3" e o
-> sequencial entre paradas do Pet Móvel (§17.10).
+> sequencial entre paradas do Pet Móvel (`docs/arch/telas.md` §17.10).
  
 ### 8.10 Otimização e composição automática de viagem de taxi dog
  
 *Preparação no MVP:* horários reais em **colunas** (3.7.7), não só no log (G12).
-> ⚠️ **Não confundir com roteirização de van móvel**, **descartada por desenho** (§4.21).
+> ⚠️ **Não confundir com roteirização de van móvel**, **descartada por desenho** (`architecture.md` §4.21).
  
 ### 8.11 Escolha e preferência de profissional · 8.12 Horário por profissional
  
 > ✅ **Confirmado como step 2 em 14/11/2026** — com o fixo na onda 1, a pergunta voltou e a
-> resposta foi a mesma de 25/08 (§3.5.6).
+> resposta foi a mesma de 25/08 (`docs/arch/modelagem-dados.md` §3.5.6).
  
 **⚠️ O sistema mostra o trade-off, não escolhe por ele.** *Preparação:*
-`RegraDisponibilidade.profissional_id` já existe e o cálculo já o respeita (§10.8 D2) —
+`RegraDisponibilidade.profissional_id` já existe e o cálculo já o respeita (`docs/arch/concorrencia-agenda.md` §10.8 D2) —
 **falta a tela**.
 
 *18/11/2026, Thábata:* quando o profissional escolhido não pode no horário, a tela não recusa:
@@ -132,11 +132,11 @@ Seletor de unidade · consolidado · catálogo herdado. **Zero migração.**
 | *"suas vagas de terça ficam 60% vazias"* | ocupação por vaga |
  
 **Sugere, nunca decide.** *Preparação no MVP:* registrar as buscas sem resultado. ✅
-**Feito na E3.3b**: `BuscaSemResultado` (§3.8.8).
+**Feito na E3.3b**: `BuscaSemResultado` (`docs/arch/modelagem-dados.md` §3.8.8).
 
 ✅ *14/11/2026* — **sugestão automática de van** pelo que já está declarado (*"a Van 2 já está em
 Santo André às 15h; quer ela também às 17h?"*): **sugere, nunca decide**, sobre a escolha
-opcional do 3.5.5.2. **Sugestão por GPS, só com app nativo** (§5, §7 de `notificacoes.md`).
+opcional do 3.5.5.2. **Sugestão por GPS, só com app nativo** (`architecture.md` §5, §7 de `notificacoes.md`).
  
 ### 8.21 ~~Escolher a van nominalmente ao abrir a vaga~~ — ✅ *entrou no MVP em 14/11/2026 (E4)*
  
@@ -161,34 +161,34 @@ e um dono que precisa convencer cada cliente a se cadastrar do zero não migra.
 
 1. **Consentimento LGPD.** O cadastro feito pelo dono nasce **pendente**; o cliente recebe o
    convite, ativa e aceita os termos. **Sem ativação no prazo, os dados são apagados.** Dado
-   pendente não serve para nada além do convite. §16.7.
+   pendente não serve para nada além do convite. `docs/arch/seguranca-lgpd.md` §16.7.
 2. **Pagamento.** Os banhos programados pelo dono ficam **"aguardando o cliente"** até ele
-   ativar e pagar (ou cadastrar cartão, §14.7) — mantém o pagamento antecipado (3.6.5).
+   ativar e pagar (ou cadastrar cartão, `docs/arch/financeiro.md` §14.7) — mantém o pagamento antecipado (3.6.5).
 3. **Comissão sobre cliente trazido pelo próprio fornecedor** — menor, carência ou igual.
    **Decisão de negócio antes de construir.**
 4. **Depende do agendamento recorrente (8.5)** — desenhar junto.
 
 **Avaliação do espaço no modelo — *15/11/2026*: não reservar agora.** A regra *"nunca adiar o
-espaço"* (§1) protege contra migração destrutiva ou com preenchimento ambíguo. Aqui não há
+espaço"* (`architecture.md` §1) protege contra migração destrutiva ou com preenchimento ambíguo. Aqui não há
 nenhum dos dois:
 
 - **Um campo `origem_cadastro` (`PROPRIO` | `CONVIDADO_FORNECEDOR`) entra depois com
   `default=PROPRIO`, e o default é exatamente verdadeiro** para toda linha que existir até lá —
   todo tutor do MVP se cadastrou sozinho. É um `AddField` comum.
 - **O cadastro pendente provavelmente nem mora em `PerfilCliente`.** A conta do tutor exige
-  celular, e-mail e senha, com **celular e e-mail únicos** (§17.11.8) — e o mesmo tutor pode ser
+  celular, e-mail e senha, com **celular e e-mail únicos** (`docs/arch/telas.md` §17.11.8) — e o mesmo tutor pode ser
   cliente de dois pet shops, que mandariam dois convites para o mesmo celular. O desenho que
-  se insinua é uma **entidade própria do convite**, com dono (`Empresa`, isolada como no §16.1)
-  e **apagável no prazo** (apaga, não anonimiza: não há transação a preservar, §16.4), que na
+  se insinua é uma **entidade própria do convite**, com dono (`Empresa`, isolada como no `docs/arch/seguranca-lgpd.md` §16.1)
+  e **apagável no prazo** (apaga, não anonimiza: não há transação a preservar, `docs/arch/seguranca-lgpd.md` §16.4), que na
   ativação cria ou encontra a conta. Nesse desenho, nada no MVP precisa mudar.
 
 **Perguntas que o desenho vai ter que responder** *(registradas, não decididas)*:
 
 - **O banho "aguardando o cliente" segura a vaga?** Hoje a única coisa que trava slot sem
-  pagamento é `AGUARDANDO_PAGAMENTO`, por **20 minutos** (3.7.3, §10.2). Segurar dias sem
+  pagamento é `AGUARDANDO_PAGAMENTO`, por **20 minutos** (3.7.3, `docs/arch/concorrencia-agenda.md` §10.2). Segurar dias sem
   pagamento é outra regra — e quem perde se o cliente nunca ativar é o próximo tutor que
   queria aquele horário.
-- **Quem é o controlador do dado pendente** — o pet shop, que digitou, ou a plataforma? §16.7.
+- **Quem é o controlador do dado pendente** — o pet shop, que digitou, ou a plataforma? `docs/arch/seguranca-lgpd.md` §16.7.
  
 ---
  
@@ -205,12 +205,12 @@ INPI, gateway) — e isso **continuar aberto é o desenho funcionando**, não um
  
 ### 9.2 Concorrência e integridade da agenda
  
-✅ **Fechado — §10**, com as decisões de abertura da E2 em **§10.8**.
+✅ **Fechado — `docs/arch/concorrencia-agenda.md` §10**, com as decisões de abertura da E2 em **`docs/arch/concorrencia-agenda.md` §10.8**.
  
 ### 9.3 Gateway (ponto 5) — critérios eliminatórios
 
 > ✅ **Revisto em 15/11/2026: a escolha do gateway é step 2.** O MVP não tem gateway (Pix direto
-> ao fornecedor, §6). As 12 perguntas e os critérios eliminatórios continuam valendo para quando
+> ao fornecedor, `architecture.md` §6). As 12 perguntas e os critérios eliminatórios continuam valendo para quando
 > a escolha voltar; **a tabela abaixo é lista de candidatos** — o Asaas deixa de ser "o primeiro".
  
 **A solução é sair do fluxo financeiro:** subconta do fornecedor dentro do gateway,
@@ -232,7 +232,7 @@ retida, liberada sob comando via API.
 10. **Cobrança avulsa simples** — destrava 8.4, 8.6 e 8.15.
 11. ⚠️ **Um mesmo CNPJ pode ter mais de uma subconta de recebedor?** (G26)
 12. ⚠️ **Como consultar o status real de um pagamento, e existe listagem por período?**
-    (G31) — **sem isso não há reconciliação** (§14.5).
+    (G31) — **sem isso não há reconciliação** (`docs/arch/financeiro.md` §14.5).
 | Gateway | Situação |
 |---|---|
 | **Efí** | ❌ **Eliminado.** Não estorna cobrança já repassada via split |

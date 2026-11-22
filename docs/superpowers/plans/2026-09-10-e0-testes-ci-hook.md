@@ -19,7 +19,7 @@ devolve o módulo a um estado consistente. O hook de pre-commit é
 **Tech Stack:** `pytest`, `pytest-django`, GitHub Actions com service
 container `postgres:16`.
 
-**Spec:** `docs/architecture.md` §12.3 (itens 4 e 6), §12.2, §13.7, §7
+**Spec:** `docs/architecture.md` §12.3 (itens 4 e 6), §12.2, `docs/arch/hospedagem.md` §13.7, `architecture.md` §7
 
 ## Global Constraints
 

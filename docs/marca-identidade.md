@@ -223,7 +223,7 @@ mãos."**
 
 #### 5.2.1 O artigo do pet ✅ *14/11/2026*
 
-O artigo sai de `Pet.sexo` (`architecture.md` §3.3), que é **opcional**. Sem sexo, o texto fica
+O artigo sai de `Pet.sexo` (`docs/arch/modelagem-dados.md` §3.3), que é **opcional**. Sem sexo, o texto fica
 **sem artigo** — nunca um palpite.
 
 | `Pet.sexo` | Com "de" | Exemplo | Botão |
@@ -264,9 +264,9 @@ precisa saber que o próximo passo é pagar — senão desconfia.
 | Reserva expirada *(19/11)* | Título: **"Reserva expirada"**, selo **"Cancelada"**. Corpo: "O Pix não foi confirmado em 20 minutos, e o horário ficou livre. Se quiser, agende de novo." Botão: **"Agendar de novo"**. Embaixo: "Se você já fez o Pix, fale com o {pet shop}." + **"Ligar para o {pet shop}"** (`checkout-pix.html` E1–E3) |
 | Confirmado | Título: **"Tudo certo, o banho do {pet} está confirmado"**. Corpo: "{dia}, entre {hora_inicio} e {hora_fim} · {pet_shop}. Você recebe um lembrete na véspera." |
 | Confirmado, dois pets *(18/11)* | Título: **"Tudo certo, os banhos do Thor e da Lulu estão confirmados"**. Linha de apoio embaixo: **"Pode relaxar. Seus pets estão em boas mãos."** — o plural da frase de apoio (§5.1). O artigo de cada pet vem do sexo (§5.2.1) |
-| Cancelada por falta de pagamento *(18/11)* | **"Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {pet shop}."** — com o contato do pet shop (`architecture.md` §3.7.3) |
+| Cancelada por falta de pagamento *(18/11)* | **"Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {pet shop}."** — com o contato do pet shop (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Erro de pagamento — **step 2** *(18/11: cartão e prazo só existem com o gateway)* | "O pagamento não passou e nada foi cobrado. Confira os dados do cartão ou pague com Pix. Seu horário fica reservado por mais {minutos} min." |
-| Horário ocupado (§10.6) | "Esse horário acabou de ser ocupado. Escolha outro." |
+| Horário ocupado (`docs/arch/concorrencia-agenda.md` §10.6) | "Esse horário acabou de ser ocupado. Escolha outro." |
 
 ### 6.3 Cancelamento
 
@@ -282,7 +282,7 @@ precisa saber que o próximo passo é pagar — senão desconfia.
 | Remarcar com menos de 4h *(14/11)* | o contador **"1ª de 2"** e o limite de 30 dias (`cancelamentos.md` §2.4) |
 | Consulta por atraso *(14/11)* | **"Consigo aguardar"** · **"Não consigo"** → remarcar, outros pet shops ou estorno integral, sem custo (`cancelamentos.md` §7) |
 
-Telas: `architecture.md` §17.11.16 · mock `docs/mocks/tutor-agendamentos.html`. **No detalhe
+Telas: `docs/arch/telas.md` §17.11.16 · mock `docs/mocks/tutor-agendamentos.html`. **No detalhe
 do agendamento, "Remarcar" vem antes de "Cancelar"**, e cancelar fica a um toque.
 
 ### 6.4 Atraso — com o motivo ✅ *decidido com o arquiteto em 14/11/2026*
@@ -323,7 +323,7 @@ genérico.** Ninguém escolhe o texto à mão.
 
 ### 6.6 Busca ✅ *14/11/2026*
 
-Regra completa em `architecture.md` §3.8.6 e §17.11.1.
+Regra completa em `docs/arch/modelagem-dados.md` §3.8.6 e `docs/arch/telas.md` §17.11.1.
 
 - **Os tipos se chamam sempre "Pet Shop" e "Pet Móvel"**, em todas as telas. **Nunca "loja".**
 - **Filtro de tipo:** "Todos" · "Pet Shop" · "Pet Móvel" · "Oferece taxi dog" — só aparece
@@ -368,7 +368,7 @@ Regra completa em `architecture.md` §3.8.6 e §17.11.1.
 
 ### 6.7 Carrinho ✅ *14/11/2026*
 
-Regra completa em `architecture.md` §17.11.2 e `catalogo-servicos.md` §6.2.
+Regra completa em `docs/arch/telas.md` §17.11.2 e `catalogo-servicos.md` §6.2.
 
 | Situação | Texto |
 |---|---|
@@ -410,7 +410,7 @@ cancelar sem custo até {data_limite}."*).
 - **Dias sem vaga apagados, nunca somem.** Tocar num dia apagado não diz o porquê — o sistema
   só sabe que não há vaga — e leva ao próximo dia com vaga.
 - **Dois pets: "Em sequência" primeiro, com o selo "Mais comum"**; "Os dois ao mesmo tempo"
-  só quando o horário tem dois recursos (`architecture.md` §17.11.3).
+  só quando o horário tem dois recursos (`docs/arch/telas.md` §17.11.3).
 
 **Textos da tela** (`docs/mocks/escolher-horario.html`):
 
@@ -421,7 +421,7 @@ cancelar sem custo até {data_limite}."*).
 | Horário (um pet) | "entre {hora_inicio} e {hora_fim}" |
 | Dois pets, em sequência | selo **"Mais comum"** · "Em sequência, a partir das {hora}" · "{pet} · entre …" · "{pet} · em seguida, entre …" — vem **primeiro** |
 | Dois pets, juntos | "Os dois ao mesmo tempo" · "{pet} e {pet} · entre …" — só com dois recursos no horário |
-| Só cabe um (`architecture.md` §10.5) | "Às {hora} há vaga para **um pet só**." · "{hora} só {o pet}" · "{dia}, às {hora}, os dois" · "Ver outros dias" |
+| Só cabe um (`docs/arch/concorrencia-agenda.md` §10.5) | "Às {hora} há vaga para **um pet só**." · "{hora} só {o pet}" · "{dia}, às {hora}, os dois" · "Ver outros dias" |
 | Barra | "{dia}, {data} · entre …" · botão **"Usar este horário"** · sem escolha: "Escolha um horário." |
 | Dia sem vaga | Título: "Sem vaga na {dia}, {data}". Corpo: "O próximo dia com vaga em {cidade} é {dia}, {data}." Botão: "Ver {dia}, {data}" |
 | Nenhum horário no mês | Título: "Sem horários abertos no próximo mês". Corpo: "{O pet shop} ainda não abriu vagas em {cidade} para as próximas semanas." Botões: "Ver outros pet shops" · "Voltar para o carrinho" |
@@ -430,7 +430,7 @@ cancelar sem custo até {data_limite}."*).
 
 ### 6.9 Conta do tutor ✅ *14/11/2026*
 
-Regra em `architecture.md` §17.11.8.
+Regra em `docs/arch/telas.md` §17.11.8.
 
 | Momento | Texto |
 |---|---|
@@ -445,7 +445,7 @@ Regra em `architecture.md` §17.11.8.
 **Sem links de política e termos até eles existirem** (G60).
 
 **Endereços** *(19/11/2026 — `docs/mocks/telas.md`, pergunta 11 e pendência 7 · `conta-tutor.html`
-5–9, K3–K6 · regra em `architecture.md` §17.11.8)*:
+5–9, K3–K6 · regra em `docs/arch/telas.md` §17.11.8)*:
 
 | Momento | Texto |
 |---|---|
@@ -454,7 +454,7 @@ Regra em `architecture.md` §17.11.8.
 | Recusa de CEP (sem fornecedor) | "Ainda não atendemos aqui." · "CEP não encontrado. Confira os números." |
 
 **Recuperação de senha** *(19/11/2026 — pendência 8 · `conta-tutor.html` 10–15, K7–K11 · regra em
-`architecture.md` §17.11.8 e §16.6)*:
+`docs/arch/telas.md` §17.11.8 e `docs/arch/seguranca-lgpd.md` §16.6)*:
 
 | Momento | Texto |
 |---|---|
@@ -465,7 +465,7 @@ Regra em `architecture.md` §17.11.8.
 | E-mail | Remetente: "{BRAND.name}" (endereço de não responder). Assunto: **"Crie uma senha nova na {BRAND.name}"**. "Oi, {primeiro nome}. Recebemos um pedido para criar uma senha nova na sua conta." · botão **"Criar senha nova"** · "O link vale por 1 hora e só funciona uma vez. Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma." — só o primeiro nome, link só no botão. *"na", porque a marca é feminina (§1)* |
 
 **Pet que faleceu** *(19/11/2026 — pergunta 13 e pendência 11 · `conta-tutor.html` 16–21,
-K16–K19 · regra em `architecture.md` §3.3)*:
+K16–K19 · regra em `docs/arch/modelagem-dados.md` §3.3)*:
 
 | Momento | Texto |
 |---|---|
@@ -479,7 +479,7 @@ O artigo do pet segue o §5.2.1 (*"o Thor"*, *"a Lulu"*, sem sexo: sem artigo).
 
 ### 6.10 Cadastro do pet ✅ *14/11/2026*
 
-Regra em `architecture.md` §17.11.9. Três blocos: **Perfil · Tamanho e pelo · Cuidados**.
+Regra em `docs/arch/telas.md` §17.11.9. Três blocos: **Perfil · Tamanho e pelo · Cuidados**.
 
 | Campo | Pergunta / apoio |
 |---|---|
@@ -494,7 +494,7 @@ Regra em `architecture.md` §17.11.9. Três blocos: **Perfil · Tamanho e pelo �
 
 ### 6.11 Escolher outro horário (pedido de remarcação) ✅ *14/11/2026*
 
-Regra em `architecture.md` §17.11.11 e `cancelamentos.md` §5.5.
+Regra em `docs/arch/telas.md` §17.11.11 e `cancelamentos.md` §5.5.
 
 - A sugestão tocada no WhatsApp **já vem marcada**; *"mesmo serviço, mesmo preço"* — sem pagar de
   novo.
@@ -522,7 +522,7 @@ Na tela da van (e, no fluxo do motorista do taxi dog — onda 1 desde 14/11/2026
 
 ### 7.2 Agenda do dia ✅ *14/11/2026*
 
-Regra completa em `architecture.md` §17.11.5. Na E3.5 é **só leitura** e atualiza sozinha a
+Regra completa em `docs/arch/telas.md` §17.11.5. Na E3.5 é **só leitura** e atualiza sozinha a
 cada 60 s.
 
 | O quê | Texto | Quando |
@@ -531,9 +531,9 @@ cada 60 s.
 | Confirmação | **Não confirmado** | o lembrete foi enviado e o prazo para responder ainda não acabou |
 | Confirmação | **Sem resposta** | o prazo acabou e o cliente não respondeu |
 | Pagamento | **Pagamento pendente** | reserva ainda sem pagamento |
-| Pagamento — só o dono *(18/11)* | **"Recebi o Pix"** → confirmação **"Recebeu este Pix?"**, com o valor | sem desfazer; o `OPERADOR` vê só **Pagamento pendente** e **Ligar** (`architecture.md` §3.7.3) |
+| Pagamento — só o dono *(18/11)* | **"Recebi o Pix"** → confirmação **"Recebeu este Pix?"**, com o valor | sem desfazer; o `OPERADOR` vê só **Pagamento pendente** e **Ligar** (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Pagamento — só o dono *(18/11)* | **"Cancelar por falta de pagamento"** | desde a criação, ~~sem prazo~~ **até a reserva expirar** *(revisto em 19/11)*; pede para conferir o extrato e oferece **Ligar** |
-| Pagamento — só o dono *(19/11 — `docs/mocks/telas.md`, pergunta 12)* | **"Pix de R$ {valor} ainda não confirmado · expira às {hora}"** | o Pix tem 20 min; ao expirar, o cartão **sai da agenda** e o horário volta a **Livre** (`architecture.md` §3.7.3) |
+| Pagamento — só o dono *(19/11 — `docs/mocks/telas.md`, pergunta 12)* | **"Pix de R$ {valor} ainda não confirmado · expira às {hora}"** | o Pix tem 20 min; ao expirar, o cartão **sai da agenda** e o horário volta a **Livre** (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Contato *(18/11)* | **"Ligar para {tutor}"** — ex.: *"Ligar para Tata"* | o nome do tutor vai **sem artigo**: o cadastro do tutor não tem sexo (§5.2.1) |
 | Bloco | **Livre** | horário sem agendamento |
 | Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
@@ -548,7 +548,7 @@ cada 60 s.
   organizado **por profissional**.
 - *(v2, 14/11)* Filtro **"Todas · Van 1 · …"** (Pet Móvel) ou **"Todos · {profissional} · …"**
   (Pet Shop); a escolha fica guardada no aparelho. Com taxi dog, a faixa **"Taxi dog hoje"**;
-  sem taxi dog, **"leva à loja"**. `architecture.md` §17.11.12.
+  sem taxi dog, **"leva à loja"**. `docs/arch/telas.md` §17.11.12.
 
 **Textos da tela** (`docs/mocks/agenda-do-dia.html`):
 
@@ -565,7 +565,7 @@ cada 60 s.
 
 ### 7.3 Vagas (Pet Móvel) e Horários (Pet Shop) ✅ *14/11/2026*
 
-Regra em `architecture.md` §17.11.10 e §3.5.5.2.
+Regra em `docs/arch/telas.md` §17.11.10 e `docs/arch/modelagem-dados.md` §3.5.5.2.
 
 | Momento | Texto |
 |---|---|
@@ -581,7 +581,7 @@ Regra em `architecture.md` §17.11.10 e §3.5.5.2.
 
 ### 7.4 Fila do dia ✅ *14/11/2026*
 
-Regra em `architecture.md` §17.11.12.
+Regra em `docs/arch/telas.md` §17.11.12.
 
 - **Botão grande com o próximo passo:** **Chegou → Começar banho → Pronto**. *"Pronto"* abre a
   conclusão (peso na balança e **"O que foi feito"**, ambos opcionais).
@@ -605,7 +605,7 @@ Regra em `architecture.md` §17.11.12.
 
 ### 7.5 Taxi dog ✅ *19/11/2026*
 
-Regra em `architecture.md` §17.11.13 · `docs/mocks/telas.md`, pendência 6 · `taxi-dog.html`.
+Regra em `docs/arch/telas.md` §17.11.13 · `docs/mocks/telas.md`, pendência 6 · `taxi-dog.html`.
 
 | Onde | Texto |
 |---|---|

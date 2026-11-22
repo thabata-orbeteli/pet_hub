@@ -11,7 +11,7 @@
 > (§14.3), expiração automática de 20 min (3.7.3), **`MovimentoFinanceiro`** (§14.2) e
 > **reconciliação** (§14.5). **Retenção e estorno (`cancelamentos.md`) continuam sendo a regra e
 > aparecem nas telas**: no MVP quem aplica é o fornecedor, fora da plataforma, e o sistema grava
-> status, origem e antecedência (3.7.4, §10.10 item 3). §6, linhas de 15/11.
+> status, origem e antecedência (3.7.4, `docs/arch/concorrencia-agenda.md` §10.10 item 3). `architecture.md` §6, linhas de 15/11.
  
 ### 14.1 ⚠️ Quem paga a taxa do gateway — **o fornecedor, e ela sai de quem retém**
  
@@ -88,7 +88,7 @@ REPASSE        FORNECEDOR  +25184
 >
 > Dinheiro não some nem aparece. Isso é **um teste automatizado de uma linha** que pega
 > quase todo erro financeiro possível — arredondamento, estorno duplicado, split mal
-> recomposto. É §4.15 virando algo verificável em vez de intenção.
+> recomposto. É `architecture.md` §4.15 virando algo verificável em vez de intenção.
  
 **Por que separado do `AgendamentoEvento`:** dinheiro se move em momentos que **não são**
 mudança de status — o repasse acontece três dias depois de `CONCLUIDO`. E o ledger precisa
@@ -105,7 +105,7 @@ WebhookRecebido
   payload (JSONB) · recebido_em · processado_em · resultado
 ```
  
-1. **`UNIQUE` no `id_externo`.** A trava é do **banco**, não do código (§4.19). Reenvio
+1. **`UNIQUE` no `id_externo`.** A trava é do **banco**, não do código (`architecture.md` §4.19). Reenvio
    colide, o handler responde 200 e não reprocessa.
 2. **Nunca processar dentro do request.** Recebe → grava → responde 200 → **o worker
    processa**. Se der exceção no meio do processamento, o evento **já está no banco** e dá
@@ -137,7 +137,7 @@ a cada N minutos:
  
 **Por que isto existe:** a borda de 3.7.3 (webhook atrasado sobre `EXPIRADO` dispara
 estorno) só roda **se o webhook chegar atrasado**. Se ele nunca chegar, nada acontece — e o
-cliente descobre pelo extrato do cartão. É o caso 2 de §4.23.1.
+cliente descobre pelo extrato do cartão. É o caso 2 de `architecture.md` §4.23.1.
  
 > **O extrato do gateway é a verdade; o nosso ledger é a nossa crença.** Quando divergem,
 > quem está errado somos nós. **G32** mede a frequência nas primeiras semanas.
@@ -172,7 +172,7 @@ dele nele.
 > ✅ **Revisto em 15/11/2026: step 2.** O MVP não tem cartão (o seletor mostra *"Em breve"*,
 > 3.6.5). A decisão abaixo — opt-in, token, nunca o número — vale quando o gateway entrar.
  
-**Guardamos o token do gateway, nunca o número** (§16.3). É o que faz *"usar o cartão
+**Guardamos o token do gateway, nunca o número** (`docs/arch/seguranca-lgpd.md` §16.3). É o que faz *"usar o cartão
 salvo"* funcionar, e o token não vale nada fora da nossa conta no gateway.
  
 > *"Salvar este cartão para a próxima?"* — **opt-in explícito, removível.**
@@ -187,5 +187,5 @@ três toques.
  
 ### 14.8 O que fica para o step 2
  
-**Cobrança avulsa** — e com ela os três de §8.4/8.6/8.15. **Antecipação de recebíveis**
+**Cobrança avulsa** — e com ela os três de `docs/arch/roadmap.md` §8.4/8.6/8.15. **Antecipação de recebíveis**
 (`cancelamentos.md` §6.4).

@@ -5,7 +5,7 @@
 > **só no código**. Prova sempre em `[arquivo:linha]` ou commit. Os testes **não foram
 > rodados** nesta auditoria; "tem teste" significa que o teste existe, não que passa agora.
 > Os achados vieram de leitura por três agentes e as provas mais pesadas foram conferidas à mão
-> (C5, C6, `MENSAGEM_FIXO`, `ATRASO_INFORMADO`, §17).
+> (C5, C6, `MENSAGEM_FIXO`, `ATRASO_INFORMADO`, `docs/arch/telas.md` §17).
 >
 > ✅ **15/11/2026:** cada lacuna do §10 aponta a tarefa da fila (`L1 → T-007`); L14 e L15
 > resolvidas; seção nova **§11 "Antes do oficial (sem código)"**. As medições não foram refeitas.
@@ -173,13 +173,13 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
   veículo** [seed_demo.py:442,465]. **Nenhum móvel tem valor — e sem valor a medição de
   "trânsito" nunca confirma.**
 - **Faltam para o N9:** declaração "Trânsito pesado hoje" por van e por data (sem model) ·
-  `ATRASO_INFORMADO` · `MensagemEnviada.template` com a variante (§15.2) · um produtor de
+  `ATRASO_INFORMADO` · `MensagemEnviada.template` com a variante (`docs/arch/motor-notificacoes.md` §15.2) · um produtor de
   `inicio_previsto`. O deslize do N5 (≥20 min, +30, 1h30) também não existe — esperado, é E4.
 
 ## 9. Divergências doc × código
 
-1. **§17 "✅ fechado em 25/09"** [architecture.md:2713] × C5 e C6 placeholders. A regra *etapa
-   não fecha sem tela* (§17.4) está violada.
+1. **`docs/arch/telas.md` §17 "✅ fechado em 25/09"** [architecture.md:2713] × C5 e C6 placeholders. A regra *etapa
+   não fecha sem tela* (`docs/arch/telas.md` §17.4) está violada.
 2. **`claude/ambiente-desenvolvimento.md:482-487`** diz que `testar-telas.md` "já testa C2…C6";
    o próprio `claude/testar-telas.md:5-8` tem só a seção do seed e `:127` admite a agenda como
    placeholder.
@@ -209,32 +209,32 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 
 | # | Lacuna | Referência | Para? |
 |---|---|---|---|
-| L1 → **T-007** | **Fixo na tela de horário**: grade do fixo, `Escolha` sem parada, `confirmar` sem parada, texto de "Onde" (loja × endereço do tutor); remover `MENSAGEM_FIXO` e inverter o teste `test_fornecedor_fixo_ainda_nao_tem_grade` | G45 · §3.5 | teste existente contradiz o doc (item 5) |
+| L1 → **T-007** | **Fixo na tela de horário**: grade do fixo, `Escolha` sem parada, `confirmar` sem parada, texto de "Onde" (loja × endereço do tutor); remover `MENSAGEM_FIXO` e inverter o teste `test_fornecedor_fixo_ainda_nao_tem_grade` | G45 · `docs/arch/modelagem-dados.md` §3.5 | teste existente contradiz o doc (item 5) |
 | ~~L2 → **T-006**~~ | ~~**G45 (a)(b)(c)**: serviço único de "horários reserváveis do fixo" que aplique `janela_de_antecedencia()` e responda "cabem os dois pets?"~~ ✅ **feito em 16/11/2026 (T-006)** — `agendamentos/services/horarios_fixo.py` (`horarios_reservaveis_fixo`); limite da atribuição no G66 | G45 | agenda → `revisor-de-agenda` |
-| L3 → **T-013** | **C5 checkout (sem pagar)**: `POST` que chama `criar_reserva`, *"esse horário acabou de ser ocupado"*, `[14h só o Thor]`, tela de reserva criada | §17 · CLAUDE.md | concorrência → `revisor-de-agenda` |
-| L4 → **T-017** | **C6 agenda do dia** *(revisto em 14/11, telas)*: primeira tela do painel, **só leitura**, atualiza a cada 60 s com aviso **"Sem conexão"**, rótulos "Confirmado" · "Não confirmado" · "Sem resposta" · "Pagamento pendente" · "Livre" · "↳ continua", selo **"1ª vez"** (cliente novo neste pet shop), layouts por van / por profissional | §17.11.5 · §4.23.1 caso 8 · N3 (G56) | — |
-| ~~L5~~ | ~~**Reabrir o §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482`~~ ✅ **feito em 15/11/2026** — cabeçalho do §17 e `ambiente-desenvolvimento.md:487` corrigidos | §17.4 | só doc |
+| L3 → **T-013** | **C5 checkout (sem pagar)**: `POST` que chama `criar_reserva`, *"esse horário acabou de ser ocupado"*, `[14h só o Thor]`, tela de reserva criada | `docs/arch/telas.md` §17 · CLAUDE.md | concorrência → `revisor-de-agenda` |
+| L4 → **T-017** | **C6 agenda do dia** *(revisto em 14/11, telas)*: primeira tela do painel, **só leitura**, atualiza a cada 60 s com aviso **"Sem conexão"**, rótulos "Confirmado" · "Não confirmado" · "Sem resposta" · "Pagamento pendente" · "Livre" · "↳ continua", selo **"1ª vez"** (cliente novo neste pet shop), layouts por van / por profissional | `docs/arch/telas.md` §17.11.5 · `architecture.md` §4.23.1 caso 8 · N3 (G56) | — |
+| ~~L5~~ | ~~**Reabrir o `docs/arch/telas.md` §17**: corrigir *"fechado em 25/09"* e a frase de `ambiente-desenvolvimento.md:482`~~ ✅ **feito em 15/11/2026** — cabeçalho do `docs/arch/telas.md` §17 e `ambiente-desenvolvimento.md:487` corrigidos | `docs/arch/telas.md` §17.4 | só doc |
 | L6 → **T-004** | **`testar-telas.md`**: roteiro tela a tela de C2…C6, fixo e móvel | `claude/testar-telas.md` | só doc |
 | ~~L7 → **T-002**~~ | ~~**Marca — infraestrutura**: `BRAND` + context processor, `@theme` com os tokens (incluindo os tamanhos de 22 e 28 px dos mocks, *14/11*), fonte, logo; trocar os 12 "Pet Hub" (com a concordância feminina)~~ ✅ **feito em 16/11/2026 (T-002)** — `nucleo/marca.py` + context processor, `{{ BRAND.de }}`/`{{ BRAND.por }}` pela concordância, logo em texto até a arte final | `marca-identidade.md` · `architecture.md` §6 | **toca `settings.py`** |
 | ~~L8 → **T-003**~~ | ~~**Marca — troca mecânica**: 91 cores cruas → tokens; 2 asserts em `test_frontend.py`~~ ✅ **feito em 17/11/2026 (T-003)** — 115 classes cruas (a contagem de 15/11 era 91) viram token; `test_frontend.py` vigia a ausência | `marca-identidade.md` §3 | — |
 | ~~L9 → **T-003**~~ | ~~**Alvo de toque 48px (tutor) / 56px (balcão)** nos ~14–25 controles~~ ✅ **feito em 17/11/2026 (T-003)** — token `min-h-toque`, valor decidido pelo `data-registro` do `<body>` | `ambiente-desenvolvimento.md` (frontend) | — |
-| L10 → **T-004 · T-026** | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `architecture.md` §3.5.4 | só se virar obrigatório (aí é constraint) |
+| L10 → **T-004 · T-026** | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `docs/arch/modelagem-dados.md` §3.5.4 | só se virar obrigatório (aí é constraint) |
 | L11 → **T-020** | **G46**: validação do Admin de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` + teste "erro no campo, não 500" | G46 | — |
 | L12 → **T-010** | **G47**: unificar `_cobre_a_cidade` × `_endereco_cai_na` | G47 | — |
 | L13 · *gatilho, sem tarefa* | **G49**: filtro de `ultima_observacao` por fornecedor | G49 | gatilho revisto em 14/11: **durante o piloto**, no primeiro relato de texto fora de contexto |
 | ~~L14~~ | ~~**Registro de uso do `revisor-de-agenda`** — ou decidir que o §9 do doc está resolvido~~ ✅ **resolvido em 15/11/2026** — o registro de uso passa a ser o campo **"Revisores"** de cada tarefa da fila | orquestração §9 | — |
 | ~~L15~~ | ~~**Plugin `design`**: religar ou tirar de `orquestracao:117,452`~~ ✅ **resolvido em 15/11/2026** — tirado da orquestração; a UX vem dos mocks validados (`docs/mocks/`) + `marca-identidade.md` | orquestração §9 | — |
-| L16 → **T-026** | **N9 / E4 (motivo do atraso)**: `ATRASO_INFORMADO`, declaração "trânsito pesado" por van e data, produtor de `inicio_previsto`, `MensagemEnviada.template` | `notificacoes.md` §6.4 · `architecture.md` §3.7.5, §15.2 | migration de tabela nova passa; **depende da E4** |
+| L16 → **T-026** | **N9 / E4 (motivo do atraso)**: `ATRASO_INFORMADO`, declaração "trânsito pesado" por van e data, produtor de `inicio_previsto`, `MensagemEnviada.template` | `notificacoes.md` §6.4 · `docs/arch/modelagem-dados.md` §3.7.5, `docs/arch/motor-notificacoes.md` §15.2 | migration de tabela nova passa; **depende da E4** |
 | L17 · *gatilho, sem tarefa* | **G50**: rever o merge automático ~~antes do piloto com tutor real~~ **antes do oficial** *(gatilho do G50 desde 15/11; aqui corrigido em 19/11, T-061 — até lá, merge sem toque nas tarefas `auto`)* | `architecture.md` §7, G50 | — |
-| L18 → **T-037** | **G53 — carrinho com bloqueado/indisponível em cinza, com o motivo** *(14/11, telas)*: leitura nova ao lado de `servicos_oferecidos`, sem mexer nela (a busca e a composição dependem de ela trazer só o oferecido) | G53 · `catalogo-servicos.md` §6.2 | **função nova na camada de serviço** (§17.3) |
+| L18 → **T-037** | **G53 — carrinho com bloqueado/indisponível em cinza, com o motivo** *(14/11, telas)*: leitura nova ao lado de `servicos_oferecidos`, sem mexer nela (a busca e a composição dependem de ela trazer só o oferecido) | G53 · `catalogo-servicos.md` §6.2 | **função nova na camada de serviço** (`docs/arch/telas.md` §17.3) |
 | L19 → **T-037** | **G54 — `Pet.sexo` no texto** *(14/11, telas)*: filtro do/da/de ao lado de `artigo`, trocar os *"o {{ pet.nome }}"* fixos, "Subtotal · Mel"; a tela de cadastro do pet vem depois | G54 · `marca-identidade.md` §5.2.1 | — |
-| L20 → **T-009** | **G55 — curar `Regiao` tipo `BAIRRO`** *(14/11, telas)*: faixas de CEP por bairro das três cidades, antes do piloto | G55 · `architecture.md` §3.8.2 | migration de dados |
-| L21 → **T-011** | **Taxi dog na onda 1** *(14/11, telas)*: campo `taxi_dog` + valor na `Reserva` (0 = incluso), declaração de três estados no `Fornecedor`, linha própria no carrinho e o estado "fora do seu bairro" | `architecture.md` §3.5.4, §3.6.2 | **migration de coluna** · dinheiro → `revisor-financeiro` |
-| L22 → **T-008 · T-012** | **G57 — busca das telas** *(14/11, telas)*: taxi dog e bairro no `ResultadoBusca`, filtro de tipo só com 2+ tipos, cartão sem km, sem resultado sem afirmar o motivo | G57 · `architecture.md` §3.8.6 | **função nova na camada de serviço** (§17.3); depende de L20 |
-| L23 → **T-028** | **Van escolhida na vaga** *(14/11, E4)*: `ParadaMovelVan` e `PadraoParadaMovelVan` (PROTECT, UNIQUE, sem backfill); trava em `conferir_parada` sob o `FOR UPDATE` do `Fornecedor`; `criar_reserva` em duas fases (plano sem lock → trava em `(inicio, id)`, savepoint); `vagas_livres_movel` na ordem de preferência; gerador copia escolhas sem nunca falhar; `desativar_van` com só escolhas futuras; "Previsto · Foi" no painel | `architecture.md` §3.5.5.2, §3.5.5.10, §10.8 D1, §10.9 F · G59 | **migration de tabela nova** · agenda → `revisor-de-agenda` |
-| L24 → **T-014** | **Conta do tutor** *(14/11, telas)*: auth por celular **ou** e-mail; celular e e-mail únicos (hoje `PerfilCliente.telefone` não é único); rate limit no login (§16.6); reset de senha por e-mail; sessão que preserva busca e carrinho | `architecture.md` §17.11.8, §16.6 · G60 | **migration de constraint** · segurança → `revisor-de-seguranca` |
-| L25 → **T-019** | **Catálogo em lote sem multiplicadores** *(14/11, revê o K6)*: trocar `catalogo.services.gerar_matriz` por preço e tempo **por porte** + acréscimo por pelagem (tempo sempre; valor só com "Cobro a mais por pelagem"); **regerar mantém os ajustes à mão** — hoje não há como saber quais células foram ajustadas | `catalogo-servicos.md` §5.6 · `architecture.md` §3.4.4, §17.11.14 · G24 | **provável migration** (marca de célula ajustada à mão) · teste existente do gerador muda |
-| L26 → **T-024** | **Origem `MUDANCA_AGENDA_FORNECEDOR`** *(14/11, G61)*: valor novo no enum `Origem` (`agendamentos/models/eventos.py`); cancelamento por pedido de remarcação com estorno integral; remarcação que **não** consome as 2 tardias; fora da confiabilidade do fornecedor e separada nos relatórios. Entra com a tela de Vagas/Horários (E4) | `architecture.md` §3.7.4 · `cancelamentos.md` §5.5 · G61 | **migration de choices** · dinheiro → `revisor-financeiro` |
+| L20 → **T-009** | **G55 — curar `Regiao` tipo `BAIRRO`** *(14/11, telas)*: faixas de CEP por bairro das três cidades, antes do piloto | G55 · `docs/arch/modelagem-dados.md` §3.8.2 | migration de dados |
+| L21 → **T-011** | **Taxi dog na onda 1** *(14/11, telas)*: campo `taxi_dog` + valor na `Reserva` (0 = incluso), declaração de três estados no `Fornecedor`, linha própria no carrinho e o estado "fora do seu bairro" | `docs/arch/modelagem-dados.md` §3.5.4, §3.6.2 | **migration de coluna** · dinheiro → `revisor-financeiro` |
+| L22 → **T-008 · T-012** | **G57 — busca das telas** *(14/11, telas)*: taxi dog e bairro no `ResultadoBusca`, filtro de tipo só com 2+ tipos, cartão sem km, sem resultado sem afirmar o motivo | G57 · `docs/arch/modelagem-dados.md` §3.8.6 | **função nova na camada de serviço** (`docs/arch/telas.md` §17.3); depende de L20 |
+| L23 → **T-028** | **Van escolhida na vaga** *(14/11, E4)*: `ParadaMovelVan` e `PadraoParadaMovelVan` (PROTECT, UNIQUE, sem backfill); trava em `conferir_parada` sob o `FOR UPDATE` do `Fornecedor`; `criar_reserva` em duas fases (plano sem lock → trava em `(inicio, id)`, savepoint); `vagas_livres_movel` na ordem de preferência; gerador copia escolhas sem nunca falhar; `desativar_van` com só escolhas futuras; "Previsto · Foi" no painel | `docs/arch/modelagem-dados.md` §3.5.5.2, §3.5.5.10, `docs/arch/concorrencia-agenda.md` §10.8 D1, `docs/arch/concorrencia-agenda.md` §10.9 F · G59 | **migration de tabela nova** · agenda → `revisor-de-agenda` |
+| L24 → **T-014** | **Conta do tutor** *(14/11, telas)*: auth por celular **ou** e-mail; celular e e-mail únicos (hoje `PerfilCliente.telefone` não é único); rate limit no login (`docs/arch/seguranca-lgpd.md` §16.6); reset de senha por e-mail; sessão que preserva busca e carrinho | `docs/arch/telas.md` §17.11.8, `docs/arch/seguranca-lgpd.md` §16.6 · G60 | **migration de constraint** · segurança → `revisor-de-seguranca` |
+| L25 → **T-019** | **Catálogo em lote sem multiplicadores** *(14/11, revê o K6)*: trocar `catalogo.services.gerar_matriz` por preço e tempo **por porte** + acréscimo por pelagem (tempo sempre; valor só com "Cobro a mais por pelagem"); **regerar mantém os ajustes à mão** — hoje não há como saber quais células foram ajustadas | `catalogo-servicos.md` §5.6 · `docs/arch/modelagem-dados.md` §3.4.4, `docs/arch/telas.md` §17.11.14 · G24 | **provável migration** (marca de célula ajustada à mão) · teste existente do gerador muda |
+| L26 → **T-024** | **Origem `MUDANCA_AGENDA_FORNECEDOR`** *(14/11, G61)*: valor novo no enum `Origem` (`agendamentos/models/eventos.py`); cancelamento por pedido de remarcação com estorno integral; remarcação que **não** consome as 2 tardias; fora da confiabilidade do fornecedor e separada nos relatórios. Entra com a tela de Vagas/Horários (E4) | `docs/arch/modelagem-dados.md` §3.7.4 · `cancelamentos.md` §5.5 · G61 | **migration de choices** · dinheiro → `revisor-financeiro` |
 
 ## 11. Antes do oficial (sem código)
 
@@ -245,15 +245,15 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 
 | # | Item | G | Onde |
 |---|---|---|---|
-| 1 | **Política de privacidade e termos de uso** — até lá, os links ficam fora da tela | G60 | `architecture.md` §7, §17.11.8 |
+| 1 | **Política de privacidade e termos de uso** — até lá, os links ficam fora da tela | G60 | `architecture.md` §7, `docs/arch/telas.md` §17.11.8 |
 | 2 | **Termo de adesão do fornecedor** | G65 | `architecture.md` §7 |
 | 3 | **CNPJ próprio** | G22 | `custos.md` §5.2.1 |
 | 4 | **Contador** — base do Simples: comissão ou total | G13 | `custos.md` §5.1 |
 | 5 | **Decisão de comissão** — o MVP não cobra | G64 | `architecture.md` §6, §7 |
 | 6 | **Busca e depósito do nome no INPI** | G16 | `custos.md` §5.4 |
 | 7 | **Conta na Meta, verificação do negócio e templates** — `custos.md` parado desde 25/09 | G2 · G7 · G15 | `notificacoes.md` §10 · `custos.md` §3 |
-| 8 | **Backup pago** (banco com PITR) — o MVP não tem dado real | G1 | `architecture.md` §13.6 |
-| 9 | **Monitor de uptime** batendo no `/health/` | — | `architecture.md` §13.5 |
+| 8 | **Backup pago** (banco com PITR) — o MVP não tem dado real | G1 | `docs/arch/hospedagem.md` §13.6 |
+| 9 | **Monitor de uptime** batendo no `/health/` | — | `docs/arch/hospedagem.md` §13.5 |
 | 10 | **`WEB_CONCURRENCY` no painel do Render** | G52 | `architecture.md` §7 |
 | 11 | **Merge automático revisto** — o `ask` e o que deveria virar branch protection | G50 | `orquestracao` §10.5 |
 | 12 | **Frases de marca do "Criar conta"** — provisórias, melhorar com o branding *(19/11/2026)* | G70 | `marca-identidade.md` §6.9 · `architecture.md` §7 |
@@ -279,7 +279,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 
 | # | Achado | Onde | Revisor | Encaminhamento |
 |---|---|---|---|---|
-| A1 | **A PK sequencial do `Fornecedor` aparece na URL e no formulário da busca pública**, contra o §4.2 e o §3.8.7. A `Regiao` já usa `uuid`. Não é IDOR, porque a posse é conferida, mas trocar a URL fica mais caro depois do deploy, já que a chave de sessão `carrinho:<pk>` também depende dela | [templates/busca/_resultados.html:22] · [config/urls.py:32-41] | código · segurança | **→ T-052** |
+| A1 | **A PK sequencial do `Fornecedor` aparece na URL e no formulário da busca pública**, contra o §4.2 e o `docs/arch/modelagem-dados.md` §3.8.7. A `Regiao` já usa `uuid`. Não é IDOR, porque a posse é conferida, mas trocar a URL fica mais caro depois do deploy, já que a chave de sessão `carrinho:<pk>` também depende dela | [templates/busca/_resultados.html:22] · [config/urls.py:32-41] | código · segurança | **→ T-052** |
 | A2 | **`servico=²` dá 500.** O `isdigit` aceita "²" e o `int()` quebra. Só acontece para tutor logado com pet | [agendamentos/views.py:106] | código | **→ T-053** |
 | A3 | **Um id com mais de 4.300 dígitos dá 500**, porque estoura o limite do `int()`. Só acontece para usuário logado | [agendamentos/views.py:106] · [agendamentos/views.py:227] | código | **→ T-053** |
 | A4 | **"o Mel":** o texto escreve "o" fixo antes do nome do pet, embora o filtro `com_artigo` já exista | [templates/busca/_resultados.html:20] · `_servicos.html` · `_bloco.html` | código | **→ T-037** (G54) |
@@ -291,8 +291,8 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | A10 | **A allowlist do `.claude/settings.json` roda sem confirmação** `migrate*`, `makemigrations*` e `seed_demo*`, contra qualquer banco que esteja no `.env`, apesar da regra "parar antes de migration". Além disso, `git checkout *` deixa passar `git checkout <ref> <arquivo>` sem `--`, que sobrescreve o arquivo | [.claude/settings.json:13-22] · [.claude/settings.json:27] | código · segurança | **→ T-054** |
 | A11 | **A trava do `seed_demo` olha o `DEBUG`, não o banco.** Com `DJANGO_DEBUG=True` e um `DATABASE_URL` apontando para o Neon de produção, o comando cria lá o superusuário `admin@pethub.test` | [nucleo/management/commands/seed_demo.py:247] | segurança | ✅ **T-005, 17/11/2026** — a trava passa a olhar o ambiente e o banco conectado (`SEED_DEMO_BANCO`), não o `DEBUG` |
 | A12 | **`criar_pet(sexo="X")` grava o valor inválido**, porque o serviço não chama `full_clean`. O Admin recusa, mas o filtro `artigo` levanta `ValueError` e a tela dá 500. Falta o teste da porta do serviço | [pets/services.py:82] | testes | **→ T-015 e T-037** |
-| A13 | **`Agendamento.observacao_atendimento` precisa entrar na lista de anonimização** (§16.4). É texto livre do tutor, como "portão azul, interfone 32" | [agendamentos/models/reserva.py:246] | segurança | **→ T-042** |
-| A14 | **Cada POST anônimo cria uma linha em `django_session`**, e a sessão do carrinho guarda a observação. Não há `clearsessions` agendado, e a duração da sessão ficou no padrão do Django, 2 semanas, sem decisão explícita (§16.6) | `settings.py` (sem `SESSION_COOKIE_AGE`) · worker | segurança | **→ T-014 e T-021** |
+| A13 | **`Agendamento.observacao_atendimento` precisa entrar na lista de anonimização** (`docs/arch/seguranca-lgpd.md` §16.4). É texto livre do tutor, como "portão azul, interfone 32" | [agendamentos/models/reserva.py:246] | segurança | **→ T-042** |
+| A14 | **Cada POST anônimo cria uma linha em `django_session`**, e a sessão do carrinho guarda a observação. Não há `clearsessions` agendado, e a duração da sessão ficou no padrão do Django, 2 semanas, sem decisão explícita (`docs/arch/seguranca-lgpd.md` §16.6) | `settings.py` (sem `SESSION_COOKIE_AGE`) · worker | segurança | **→ T-014 e T-021** |
 | A15 | **Faltam testes de borda na grade e na janela:** <br>• nenhuma parada de outra cidade do mesmo fornecedor, nem com `ativa=False` (o `regiao=` do helper `_parada` nunca é usado); <br>• o teto da antecedência é testado com 8h e 10h, e não exatamente às 9h, onde o `<=` é inclusivo; <br>• o ramo `duracao_vaga_minutos is None` de `_sem_grade` não tem teste, nem do `logger.error` nem da mensagem | [tests/test_tela_horario.py:97] · [tests/test_tela_horario.py:312-318] · [agendamentos/views.py:345] | testes | ✅ **T-055, 18/11/2026** — grade e escolha (as duas portas) em [tests/test_tela_horario.py:331-397]; o ramo sem duração, com o `logger.error`, em [tests/test_tela_horario.py:486] |
 | A16 | **O ViaCEP tem dois ramos sem teste:** o 400 que vira `None` e a variante antiga `{"erro": "true"}`, em string | [regioes/viacep.py:66] · [regioes/viacep.py:82] | testes | ✅ **T-055, 18/11/2026** — [tests/test_busca_sem_cadastro.py:593-605] |
 | A17 | **Falta um teste HTTP da corrida:** duas sessões na mesma parada de 1 vaga, e a segunda recebendo "esse horário acabou de ser ocupado". Hoje só existe a versão por `_ocupar` | — (nasce com a C5) | testes | **→ T-013** (C5) |

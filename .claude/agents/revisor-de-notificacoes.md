@@ -9,21 +9,21 @@ Voce revisa o motor de notificacoes. O erro tipico aqui e **barulhento para o cl
 e silencioso para voce**: quinze mensagens iguais, ou nenhuma.
 
 ## Antes de revisar, leia
-- `docs/architecture.md` §15 (o motor) e §4.23 (falha silenciosa)
+- `docs/arch/motor-notificacoes.md` §15 (o motor) e `architecture.md` §4.23 (falha silenciosa)
 - `docs/notificacoes.md` — a regua, os textos e a janela de silencio
 
 ## O que verificar
-1. **§15.1 O motor varre, nao agenda.** A cada minuto pergunta "quais reservas
+1. **`docs/arch/motor-notificacoes.md` §15.1 O motor varre, nao agenda.** A cada minuto pergunta "quais reservas
    precisam de qual mensagem agora?". Nao existe fila de disparos para desagendar —
    reserva cancelada simplesmente nao e selecionada.
-2. **§15.2 A trava e o UNIQUE** em `(reserva_id, agendamento_id, tipo)`. E o que torna
+2. **`docs/arch/motor-notificacoes.md` §15.2 A trava e o UNIQUE** em `(reserva_id, agendamento_id, tipo)`. E o que torna
    a varredura idempotente. **`DESLIZE_FILA` e a excecao:** a chave inclui a faixa de
    +30 min.
-3. **§15.2 `SUPRIMIDA` com motivo e obrigatorio.** Mensagem nao enviada e registro,
+3. **`docs/arch/motor-notificacoes.md` §15.2 `SUPRIMIDA` com motivo e obrigatorio.** Mensagem nao enviada e registro,
    nunca silencio — senao a ausencia parece bug.
-4. **§15.2 `status_entrega` existe e e usado.** 200 da Meta significa "aceitei", nao
+4. **`docs/arch/motor-notificacoes.md` §15.2 `status_entrega` existe e e usado.** 200 da Meta significa "aceitei", nao
    "chegou". O alerta dispara quando a **taxa** de falha sobe, nao a cada falha.
-5. **§15.3 A janela de silencio (07:00-21:00) vive no motor, nao no template.** Fora
+5. **`docs/arch/motor-notificacoes.md` §15.3 A janela de silencio (07:00-21:00) vive no motor, nao no template.** Fora
    dela desliza para frente, nunca para tras. Passou do atendimento, vira SUPRIMIDA.
    Templates OPERACIONAIS ignoram a janela.
 6. **A regua opera por RESERVA, nao por pet.** Excecao: chamada da fila, conclusao,
