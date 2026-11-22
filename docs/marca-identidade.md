@@ -267,6 +267,7 @@ precisa saber que o próximo passo é pagar — senão desconfia.
 | Cancelada por falta de pagamento *(18/11)* | **"Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {pet shop}."** — com o contato do pet shop (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Erro de pagamento — **step 2** *(18/11: cartão e prazo só existem com o gateway)* | "O pagamento não passou e nada foi cobrado. Confira os dados do cartão ou pague com Pix. Seu horário fica reservado por mais {minutos} min." |
 | Horário ocupado (`docs/arch/concorrencia-agenda.md` §10.6) | "Esse horário acabou de ser ocupado. Escolha outro." |
+| Checkout *(21/11 — `docs/mocks/telas.md`, pendência 24)* | "Confira se o recebedor é {razão social}." — embaixo da chave, no lugar de "Em nome de…" (`checkout-pix.html` R1, R2, R4–R7) |
 
 ### 6.3 Cancelamento
 
@@ -398,17 +399,24 @@ cancelar sem custo até {data_limite}."*).
 | Recalculando | "Calculando…" (subtotal e total) |
 | Erro de conexão | "**Não foi possível atualizar o valor.** Confira sua conexão. Suas escolhas não se perderam." · "O total aparece quando o valor for atualizado." |
 | Horário ocupado | "**Esse horário acabou de ser ocupado.** Escolha outro. Os serviços e as observações continuam aqui." |
-| Endereço do atendimento *(19/11 — `docs/mocks/telas.md`, pendência 7)* | Só com Pet Móvel ou taxi dog. Pet Móvel: "A van vai até este endereço." · endereço salvo: "{apelido}" + "{rua}, {número} · {cidade}" + "Trocar" · **"Novo endereço"** |
-| Novo endereço *(19/11)* | "CEP" → rua, bairro e cidade vêm do CEP · "Número" + "Sem número? Use S/N." · "Complemento (opcional)" · **"Salvar como"** "Casa · Trabalho · Outro" — "Outro" pede **"Nome do endereço"** · botão "Usar este endereço" |
-| Endereço fora da área *(19/11)* | aparece **desativado, com o motivo** (fora da cidade do Pet Móvel ou dos bairros do taxi dog) — nunca some |
+| Endereço do atendimento *(19/11 — `docs/mocks/telas.md`, pendência 7)* | Só com Pet Móvel ou taxi dog. Pet Móvel: "A van vai até este endereço." · endereço salvo: "{apelido}" + "{rua}, {número} · {cidade}" + "Trocar" · **"Adicionar endereço"** *(nome único desde 21/11)* |
+| Adicionar endereço *(19/11; nome único desde 21/11)* | "CEP" → rua, bairro e cidade vêm do CEP · "Número" + "Sem número? Use S/N." · "Complemento (opcional)" · **"Salvar como"** "Casa · Trabalho · Outro" — "Outro" pede **"Nome do endereço"** · botão "Usar este endereço" |
+| ~~Endereço fora da área *(19/11)*~~ | ~~aparece **desativado, com o motivo** (fora da cidade do Pet Móvel ou dos bairros do taxi dog) — nunca some~~ — *substituído em 21/11 (linha "Endereço fora da área" abaixo): vira texto, não controle desativado (§7.5)* |
 | Sem endereço na primeira reserva *(19/11)* | botão desativado, com o motivo embaixo: "**Falta o endereço do atendimento.**" |
+| Serviço não disponível *(21/11 — `docs/mocks/telas.md`, pendência 13)* | **"Não disponível."** + "Esse lugar não faz para o perfil {do/da/de} {pet}." |
+| Serviço não indicado *(21/11 — pendência 13)* | **"Não indicado."** + `AplicabilidadeServico.motivo` (frase completa) |
+| Pet não atendido *(21/11 — pendência 20)* | **"Não disponível."** + "Esse lugar não atende o perfil {da/do/de} {pet}." |
+| Endereço fora da área *(21/11 — pendência 20)* | **"Fora da área."** + "Esse lugar não atende {região}." (no taxi dog, o texto da L21) |
+| Nenhum pet / endereço *(21/11 — pendência 20)* | "Nenhum dos seus pets pode ser atendido aqui." · "Nenhum endereço salvo fica na área deste pet shop." + "Ver outros lugares" / "Adicionar endereço" |
+| Tutor bloqueado *(21/11 — pendência 25)* | "Sua conta está bloqueada para novos agendamentos." + "As reservas que você já tem continuam valendo." + "Fale com a equipe" |
 
 ### 6.8 Escolher horário ✅ *14/11/2026*
 
 - **Horário em faixa de ~10 min** — *"entre 10h e 10h10"* (`architecture.md` §4.18).
 - **Faixa de dias rolável**, e o **dia escolhido fica sempre visível**.
-- **Dias sem vaga apagados, nunca somem.** Tocar num dia apagado não diz o porquê — o sistema
-  só sabe que não há vaga — e leva ao próximo dia com vaga.
+- **Dias sem vaga ~~apagados~~, nunca somem** *(21/11: sem esmaecer — "sem vaga" em texto, e o
+  dia continua tocável; §7.5, pendências 18 e 21)*. Tocar num dia sem vaga não diz o porquê — o
+  sistema só sabe que não há vaga — e leva ao próximo dia com vaga.
 - **Dois pets: "Em sequência" primeiro, com o selo "Mais comum"**; "Os dois ao mesmo tempo"
   só quando o horário tem dois recursos (`docs/arch/telas.md` §17.11.3).
 
@@ -417,7 +425,7 @@ cancelar sem custo até {data_limite}."*).
 | Momento | Texto |
 |---|---|
 | Cabeçalho | **"Escolher horário"** · "{pet shop} · {pets}" |
-| Faixa de dias | "{dia da semana} {dd}" · "com vaga" / "sem vaga" (apagado, nunca some) |
+| Faixa de dias | "{dia da semana} {dd}" · "com vaga" / "sem vaga" (~~apagado~~ sem esmaecer *(21/11)*, nunca some) |
 | Horário (um pet) | "entre {hora_inicio} e {hora_fim}" |
 | Dois pets, em sequência | selo **"Mais comum"** · "Em sequência, a partir das {hora}" · "{pet} · entre …" · "{pet} · em seguida, entre …" — vem **primeiro** |
 | Dois pets, juntos | "Os dois ao mesmo tempo" · "{pet} e {pet} · entre …" — só com dois recursos no horário |
@@ -427,6 +435,7 @@ cancelar sem custo até {data_limite}."*).
 | Nenhum horário no mês | Título: "Sem horários abertos no próximo mês". Corpo: "{O pet shop} ainda não abriu vagas em {cidade} para as próximas semanas." Botões: "Ver outros pet shops" · "Voltar para o carrinho" |
 | Pet Shop | horários da grade de 30 min, em **"Manhã"** e **"Tarde"**; o botão mostra o início, a faixa vai no resumo |
 | Erro | "**Não foi possível carregar os horários.** Confira sua conexão e tente de novo." Botão: "Tentar de novo" |
+| Limite de agendamento *(21/11)* | **"Dá para agendar até {data}."** — embaixo do calendário do mês, quando o mês passa do limite. {data} é o **limite de antecedência da plataforma** (hoje, 1 mês), o mesmo dos dias sem toque. **Não confundir com "Vagas abertas até {data}"**, que é o horizonte do fornecedor (T-018/T-023) |
 
 ### 6.9 Conta do tutor ✅ *14/11/2026*
 
@@ -434,15 +443,22 @@ Regra em `docs/arch/telas.md` §17.11.8.
 
 | Momento | Texto |
 |---|---|
-| Entrar | campo **"Celular ou e-mail"** + senha |
-| Erro de login | *"Celular, e-mail ou senha incorretos."* |
+| ~~Entrar~~ | ~~campo **"Celular ou e-mail"** + senha~~ — *substituído em 22/11 (linha "Entrar" abaixo)* |
+| ~~Erro de login~~ | ~~*"Celular, e-mail ou senha incorretos."*~~ — *substituído em 22/11* |
+| Entrar *(22/11 — `docs/mocks/telas.md`, pendência 29)* | campo **"Celular, e-mail ou usuário da equipe"** + senha · erro *"Celular, e-mail, usuário ou senha incorretos."* |
 | Muitas tentativas | *"Muitas tentativas. Tente de novo em {minutos} min."* |
 | Celular já cadastrado | *"Este celular já tem conta."* + **"Entrar com este celular"** |
 | Entrou no meio do agendamento | *"Seu carrinho no {pet shop} continua guardado."* |
 | Minha conta | dados editáveis · pets · **"Cadastrar pet"** · **"Sair"** |
 | Frase do "Criar conta" — desktop *(19/11, provisórias — G70)* | A frase grande **varia a cada visita** entre: "Cheirinho de banho, sem complicação." · "Cada pet do seu jeito, cada banho no seu tempo." · "Banho e tosa na palma da mão." · "Agendar o banho do seu pet ficou simples." · "Banho e tosa na sua porta ou perto de você." — sai *"Banho e tosa sem ligar para ninguém."*. Melhorar antes do oficial, com o branding (`conta-tutor-tablet-desktop.html` K2) |
 
-**Sem links de política e termos até eles existirem** (G60).
+~~**Sem links de política e termos até eles existirem** (G60).~~ *Revisto em 22/11: páginas
+provisórias antes do piloto (G60) — linha "Aceite e documentos" abaixo.*
+
+| Momento | Texto |
+|---|---|
+| Excluir conta *(21/11)* | ver `docs/mocks/telas.md`, pendência 17 |
+| Aceite e documentos *(22/11)* | "Ao continuar, você aceita os {termos} e a {política de privacidade}." acima do botão, sem caixa · faixa "Versão provisória do período de teste…" · "Versão de {data}" · novo aceite: ver `docs/mocks/telas.md`, pendência 32 |
 
 **Endereços** *(19/11/2026 — `docs/mocks/telas.md`, pergunta 11 e pendência 7 · `conta-tutor.html`
 5–9, K3–K6 · regra em `docs/arch/telas.md` §17.11.8)*:
@@ -615,7 +631,24 @@ Regra em `docs/arch/telas.md` §17.11.13 · `docs/mocks/telas.md`, pendência 6 
 | Motorista — esperando o tutor | "A tolerância é de 15 min. Depois disso, siga a rota. Se o tutor pedir e o pet shop aceitar, **este carro recebe um chamado** para passar aqui de novo." — nunca *"você"* |
 | Painel do dono — tutor | nome **sem artigo e sem gênero**: *"Ligar para Carla"* · *"Aviso enviado a Carla"* · *"Tata escolheu"* (§7.2, regra de 18/11) |
 | "Problema nosso" | devolução **pelo pet shop, pelo Pix, em até 24 horas** (`cancelamentos.md`, topo) |
-| Botão desabilitado | **cadeado e borda tracejada**, não só cinza (AAA, §4) |
+| ~~Botão desabilitado~~ | ~~**cadeado e borda tracejada**, não só cinza (AAA, §4)~~ — *substituído em 21/11 pelas linhas abaixo (`docs/mocks/telas.md`, pendências 18 a 23); valem para o app inteiro* |
+| Não se pode colocar na reserva | **É texto, não controle desabilitado** (horário sem vaga, serviço não indicado ou não disponível, pet não atendido, endereço fora da área): sem caixa, sem botão, texto em `text-main` (7:1 ou mais), com o motivo quando houver. **Navegação continua tocável mesmo sem conteúdo** (ex.: dia sem vaga abre o dia e oferece o próximo com vaga) |
+| Ação desativada | **Só para ação que existe mas ainda não está liberada** ("Em breve", passo anterior pendente): **cadeado + borda tracejada de 2 px em `text-muted` + fundo `surface` + texto em `text-main`** (15,4:1). Embaixo, uma linha diz o que falta. Nunca `bg-border` nem `opacity`. Onde não há o que liberar, vai a saída, não o botão desativado |
+| Palavra | **"sem vaga"**, no dia e no horário; "Esgotado" não se usa |
+| Cor com alfa | Proibida. **Única exceção: a camada escura atrás de modal ou folha** (`bg-text-main/40`): nunca leva texto, e o conteúdo do modal fica sempre sobre fundo sólido |
+| `text-text-muted` | Só sobre branco ou `surface`. Sobre fundo colorido (`warning-bg`, `success-bg`, `danger-bg`, `bg-border`), `text-text-main` |
+| Seletor (segmentado) | faixa `surface` + `border-border`; opções não escolhidas em `text-main`; a escolhida com quadrinho branco, verde e ✓; `radiogroup` |
+| Quem a tela trata por "você" *(22/11)* | Não personalizar pela pessoa logada vale para as telas do login compartilhado (operador). Tela só do dono pode usar "você" |
+| Nome da ação de endereço | **"Adicionar endereço"** no app inteiro (carrinho, "nenhum endereço na área", Minha conta), no botão e no título do formulário. "Novo endereço" não se usa |
+
+**Textos do painel e do back-office** *(21 e 22/11/2026)*:
+
+| Momento | Texto |
+|---|---|
+| Cadastro do pet shop e back-office *(21/11)* | ver `docs/mocks/telas.md`, pendências 14 e 15 · CNPJ já cadastrado, no campo: *"Este CNPJ já está cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (revisão do arquiteto, 22/11 — `docs/arch/telas.md` §17.11.19 item 8) |
+| Erros *(21/11)* | 404: "Não encontramos essa página." · 500: "Algo deu errado do nosso lado. Tente de novo em instantes." (pendência 26) |
+| Custos *(21/11)* | ver `docs/mocks/telas.md`, pendências 27 e 28 |
+| Dados do pet shop, navegação e fechar o dia *(22/11)* | ver `docs/mocks/telas.md`, pendências 29 a 31 |
 
 ---
 
