@@ -1284,6 +1284,8 @@ def test_o_script_nunca_passa_opusplan(tmp_path):
     ("Tipo: código\n\nTroque o botão.", ("sonnet", "medium"), False),
     ("**Tipo:** `codigo`\n\nTroque o botão.", ("sonnet", "medium"), False),
     ("tipo: Código\n\nTroque o botão.", ("sonnet", "medium"), False),
+    ("Tipo: código\r\n\r\nTroque o botão.", ("sonnet", "medium"), False),  # corpo com CRLF
+    ("| Tipo | código |\n\nTroque o botão.", ("sonnet", "medium"), False),
     # a resposta corrige o corpo: `código` vence `documento`
     ("Tipo: documento\n\nTroque o botão.\n\nTipo: código", ("sonnet", "medium"), False),
     # área declarada → opus · high (e merge manual, no portão) — 21/11/2026
@@ -1313,6 +1315,10 @@ def test_modelo_e_trava_da_issue_aplicar(tmp_path, corpo, esperado, com_trava):
 @pytest.mark.parametrize("corpo, valor", [
     ("Tipo: xyz\n\nTroque o botão.", "xyz"),
     ("Tipo: código\n\nTipo: agendas", "agendas"),
+    # texto a mais no valor: inválido, não "a área citada vence" (21/11/2026)
+    ("Tipo: código — agendamento\n\nTroque o botão.", "código — agendamento"),
+    ("Tipo: documento e financeiro", "documento e financeiro"),
+    ("- Tipo: código, notificação", "código, notificação"),
 ])
 def test_issue_aplicar_com_tipo_invalido_para_e_pede_correcao(tmp_path, corpo, valor):
     """Não roda sessão: comenta pedindo a correção e segue para o próximo trabalho."""
@@ -1385,7 +1391,7 @@ def test_issue_aplicar_com_area_leva_merge_manual_ao_portao(tmp_path, corpo, man
 
 
 @pytest.mark.parametrize("corpo", ["- Tipo: agenda", "## Tipos — financeiro",
-                                   "Tipo: documento e segurança"])
+                                   "| Tipo | segurança |", "**Tipo:** `agenda`"])
 def test_area_em_outro_formato_vai_para_opus(tmp_path, corpo):
     pedido = issue(120, "x", "aplicar", corpo=f"Pedido.\n\n{corpo}")
     clone, env = preparar(tmp_path, issues=[pedido])

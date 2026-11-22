@@ -416,7 +416,8 @@ def escolher(estado, login):
 # | issue `aplicar` · `Tipo: código`                      | sonnet | medium          | não   |
 # | issue `aplicar` · `Tipo:` agenda, financeiro,         | opus   | high            | não   |
 # |   notificações ou segurança                           |        |                 |       |
-# | issue `aplicar` · `Tipo:` que não existe              | — não roda: comenta pedindo   |
+# | issue `aplicar` · `Tipo:` que não existe, ou com      | — não roda: comenta pedindo   |
+# |   texto a mais (`código — agendamento`)               |                               |
 # |                                                       |   a correção (recusa)         |
 # | issue `decisão`                                       | a regra da tarefa              |
 #
@@ -439,19 +440,16 @@ REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-no
 # (tests/test_portao_merge.py confere as duas).
 TIPO_NA_LINHA = re.compile(
     r"(?im)^[\s>*_#`|+\-]*(?:\d+[.)][\s*_`]*)?tipos?[\s*_`]*[:|—–-][\s*_`|:—–-]*(.*)$")
-PALAVRA = re.compile(r"[^\W\d_]+")
+# A marcação de markdown em volta do valor (espaço, negrito, itálico, crase, célula).
+BORDA_DO_VALOR = re.compile(r"^[\s*_`|]+|[\s*_`|]+$")
 AREAS = ("agenda", "financeiro", "notificacoes", "seguranca")
 
 
 def valores_de_tipo(texto):
-    """O valor de cada linha `Tipo` do texto: a área, se a linha citar alguma (`documento e
-    financeiro` é financeiro); senão a primeira palavra; `""` se não houver nenhuma."""
-    valores = []
-    for m in TIPO_NA_LINHA.finditer(texto or ""):
-        palavras = PALAVRA.findall(m.group(1))
-        area = next((p for p in palavras if colacao(p) in AREAS), None)
-        valores.append(area or (palavras[0] if palavras else ""))
-    return valores
+    """O valor de cada linha `Tipo` do texto, inteiro, sem a marcação de markdown em volta;
+    `""` se a linha não tiver valor. Texto a mais não é ignorado (21/11/2026): `código —
+    agendamento` volta assim — e não existe, então a issue para e pede a correção."""
+    return [BORDA_DO_VALOR.sub("", m.group(1)) for m in TIPO_NA_LINHA.finditer(texto or "")]
 TIPOS_DA_ISSUE = ("documento", "codigo", *AREAS)
 TIPOS_DA_ISSUE_TEXTO = "`documento` · `código` · `agenda` · `financeiro` · `notificações` · " \
                        "`segurança`"
@@ -533,8 +531,8 @@ def recusar_tipo(cwd, trabalho, motivo, log):
     começando por `Tipo:`: o portão lê os comentários da issue."""
     numero = trabalho["issue"]["number"]
     comentar(cwd, numero,
-             f"Não apliquei: {motivo}. Os valores que valem na linha do Tipo são "
-             f"{TIPOS_DA_ISSUE_TEXTO}. Corrija a linha no corpo da issue e responda aqui "
+             f"Não apliquei: {motivo}. A linha do Tipo leva exatamente um destes valores, "
+             f"sem texto a mais: {TIPOS_DA_ISSUE_TEXTO}. Corrija a linha no corpo da issue e responda aqui "
              "para eu tentar de novo — uma resposta com o valor certo não basta, porque o "
              "valor que não existe continua no corpo.")
     log["paradas"].append(f"issue #{numero} ({trabalho['issue']['url']}): recusada — "

@@ -305,7 +305,8 @@ sem toque; o resto em Sonnet, e nunca `opusplan` (`orquestracao-e-modelos.md` §
 *"Modelo no `rodar-fila`"*). Na issue `aplicar`, a linha `Tipo:` no corpo diz o que é:
 `código`; `agenda`, `financeiro`, `notificações` ou `segurança` (Opus e merge manual); sem
 ela, vale documento — e PR de tarefa documento que traga código não tem merge sem toque.
-`Tipo:` com valor que não existe não roda: o script comenta pedindo a correção no corpo.
+`Tipo:` com valor que não existe — ou com texto a mais, como `código — agendamento`: a linha
+leva exatamente um valor — não roda: o script comenta pedindo a correção no corpo.
 
 **Responder uma issue `decisão`:** um comentário seu com o número da opção ou o texto da
 decisão. Comentário de outra pessoa não conta. Se a resposta for ambígua, o script pergunta

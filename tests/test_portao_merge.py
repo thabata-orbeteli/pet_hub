@@ -163,7 +163,10 @@ def test_sob_o_rodar_fila_so_a_branch_da_tarefa_da_sessao(tmp_path):
 
 def test_origin_fora_do_github_pergunta(tmp_path):
     r, clone = portao(tmp_path, estado())
-    git(clone, "remote", "set-url", "origin", str(tmp_path / "dono" / "pet_hub.git"))
+    # um origin que existe (o fetch do invólucro passa), mas fora do GitHub
+    fora = tmp_path / "dono" / "pet_hub.git"
+    shutil.copytree(tmp_path / "github.com" / "dono" / "pet_hub.git", fora)
+    git(clone, "remote", "set-url", "origin", str(fora))
     d, motivo = decisao(chamar(clone, r.env))
     assert d == "ask"
     assert "origin" in motivo
@@ -315,6 +318,9 @@ def test_hook_registrado_para_a_tool_de_merge_e_falha_fechada():
     assert "python3 -I " in comando  # nada da pasta do repositório no sys.path
     assert "$CLAUDE_PROJECT_DIR/.claude/hooks/portao-merge.py" not in comando
     assert "'{'*)" in comando  # exit 0 sem a decisão em JSON também bloqueia
+    # antes de ler, traz a main do GitHub para a ref — forçado, para desfazer ref mexida
+    assert "fetch -q origin +refs/heads/main:refs/remotes/origin/main &&" in comando
+    assert comando.index(" fetch ") < comando.index(" show origin/main:")
     assert comando.rstrip().endswith("|| exit 2")
 
 
@@ -361,6 +367,37 @@ def test_branch_que_afrouxa_o_portao_continua_barrada_pelo_da_main(tmp_path):
     d, motivo = decisao(chamar(clone, r.env))
     assert d == "ask"
     assert ".claude/hooks/portao-merge.py" in motivo
+
+
+def test_ref_da_origin_main_mexida_volta_a_main_real_antes_de_ler(tmp_path):
+    """A `origin/main` é ref local: `git update-ref` a apontaria para um commit com o portão
+    afrouxado. O `fetch` antes do `git show` a traz de volta à main do origin (o bare local
+    dos testes, nunca o GitHub)."""
+    gh = estado(arquivos=(".claude/hooks/portao-merge.py",))
+    r, clone = portao(tmp_path, gh)
+    assert decisao(r)[0] == "ask"
+    real = git(clone, "rev-parse", "origin/main").strip()
+    git(clone, "switch", "-q", "-c", "tarefa/T-002-frouxo")
+    (clone / ".claude" / "hooks" / HOOK.name).write_text(PORTAO_FROUXO, encoding="utf-8")
+    git(clone, "commit", "-q", "-am", "afrouxa")
+    git(clone, "update-ref", "refs/remotes/origin/main", "HEAD")
+    # controle: a ref agora mostra o portão frouxo
+    assert "frouxo" in git(clone, "show", "origin/main:.claude/hooks/portao-merge.py")
+
+    d, motivo = decisao(chamar(clone, r.env))
+
+    assert d == "ask"
+    assert ".claude/hooks/portao-merge.py" in motivo
+    assert git(clone, "rev-parse", "origin/main").strip() == real
+
+
+def test_fetch_que_falha_bloqueia(tmp_path):
+    r, clone = portao(tmp_path, estado())
+    assert decisao(r)[0] == "allow"  # controle
+    git(clone, "remote", "set-url", "origin", str(tmp_path / "nao-existe.git"))
+    r2 = chamar(clone, r.env)
+    assert r2.returncode == 2
+    assert r2.stdout == ""
 
 
 @pytest.mark.parametrize("texto", [
@@ -419,6 +456,8 @@ def _casa(regra, comando):
     "gh issue create --title x --label aplicar --body y", "gh issue comment 101 --body 2",
     "gh issue edit 120 --body z", "gh issue view 101", "gh issue list",
     "gh label create aplicar", "gh label list",
+    # a ref da origin/main é a versão do portão que roda (21/11/2026)
+    "git update-ref refs/remotes/origin/main HEAD", "git update-ref -d refs/remotes/origin/main",
 ])
 def test_atalhos_por_fora_do_portao_negados(comando):
     assert any(_casa(r, comando) for r in _settings()["permissions"]["deny"])
@@ -659,6 +698,10 @@ def test_vale_o_tipo_da_main_no_github_nao_o_do_pr(tmp_path):
     ("Tipo: código\n\nTroque o botão.", ("Tipo: agenda",)),  # a resposta declara a área
     ("Tipo: xyz", ()),  # não existe: na dúvida, pergunta
     ("Tipo: código", ("Tipo: qualquer",)),
+    # texto a mais no valor: inválido (21/11/2026)
+    ("Tipo: código — agendamento\n\nTroque o botão.", ()),
+    ("Tipo: código", ("Tipo: código, notificação",)),
+    ("Tipo: código (rápido)", ()),
 ])
 def test_issue_aplicar_com_area_ou_tipo_invalido_pergunta(tmp_path, corpo, comentarios):
     issue = ISSUE_APLICAR | {"body": corpo}
@@ -678,6 +721,8 @@ def test_issue_aplicar_com_area_ou_tipo_invalido_pergunta(tmp_path, corpo, comen
     # código
     ("Tipo: código", (), ("app/x.py",)),
     ("**Tipo:** `codigo`", ("Pode seguir.",), ("app/x.py",)),
+    ("Tipo: código\r\n\r\nTroque o botão.", (), ("app/x.py",)),  # corpo com CRLF
+    ("| Tipo | código |", (), ("app/x.py",)),
     ("Tipo: documento", ("Tipo: código",), ("app/x.py",)),  # a resposta corrige
 ])
 def test_issue_aplicar_documento_ou_codigo_libera(tmp_path, corpo, comentarios, arquivos):
@@ -746,6 +791,8 @@ def test_comentarios_da_issue_que_falham_bloqueiam(tmp_path):
     "catalogo/services.py", "regioes/models.py", "regioes/services.py",
     "fornecedores/models.py", "fornecedores/services.py", "nucleo/tempo.py",
     "nucleo/parametros.py", "pets/admin.py", "catalogo/admin.py", "nucleo/admin.py",
+    # 21/11, revisão da Thábata: porte, IDOSO e a tabela de preço e duração
+    "pets/models.py", "pets/services.py", "catalogo/models.py", "nucleo/services.py",
     ".claude/hooks/portao-merge.py", ".githooks/pre-commit", "scripts/rodar_fila.py",
     ".github/workflows/ci.yml",
 ])
@@ -780,7 +827,7 @@ def test_instrucao_do_agente_em_qualquer_pasta_pergunta(tmp_path, arquivo):
 
 
 @pytest.mark.parametrize("arquivo", [
-    "pets/models.py", "catalogo/models.py", "nucleo/marca.py", "fornecedores/tests.py",
+    "pets/views.py", "catalogo/views.py", "nucleo/marca.py", "fornecedores/tests.py",
     "templates/busca/busca.html", "tests/test_busca.py", "tests/test_admin.py",
     "docs/status.md",
 ])
@@ -888,6 +935,7 @@ TEXTOS_DE_TIPO = [
     "", "Pedido.", "Tipo: documento", "Tipo: código", "**Tipo:** `codigo`", "tipo: CÓDIGO",
     "Tipo: agenda", "- Tipo: agenda", "## Tipo: financeiro", "| Tipo | segurança |",
     "Tipo — notificações", "Tipo: documento e financeiro", "Tipo:", "Tipo: xyz",
+    "Tipo: código — agendamento", "Tipo: código\r\n", "| Tipo | código |",
     "Tipo de pelagem: curto", "O tipo de dado: data", "Tipo: código\n\nTipo: agenda",
     "Tipo: documento\n\nTipo: código", "`Tipo: código `",
 ]

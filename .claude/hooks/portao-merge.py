@@ -125,7 +125,14 @@ PARADA_POR_CAMINHO = (
     # as regras do fornecedor (`fornecedores/models.py`, `fornecedores/services.py`), o
     # relógio e os parâmetros de negócio (`nucleo/tempo.py`, `nucleo/parametros.py`) e
     # todo `admin.py` (o Admin é porta de escrita — §4, "as duas portas").
+    # Lista revisada pela Thábata em 21/11/2026: entram o porte, o IDOSO e a tabela de preço
+    # e duração (`pets/models.py`, `pets/services.py`, `catalogo/models.py`, §4.7) e
+    # `nucleo/services.py`.
     re.compile(r"^catalogo/services\.py$"),
+    re.compile(r"^catalogo/models\.py$"),
+    re.compile(r"^pets/models\.py$"),
+    re.compile(r"^pets/services\.py$"),
+    re.compile(r"^nucleo/services\.py$"),
     re.compile(r"^regioes/"),
     re.compile(r"^fornecedores/models\.py$"),
     re.compile(r"^fornecedores/services\.py$"),
@@ -157,7 +164,7 @@ REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-no
 # scripts/rodar_fila.py (tests/test_portao_merge.py confere as duas).
 TIPO_NA_LINHA = re.compile(
     r"(?im)^[\s>*_#`|+\-]*(?:\d+[.)][\s*_`]*)?tipos?[\s*_`]*[:|—–-][\s*_`|:—–-]*(.*)$")
-PALAVRA = re.compile(r"[^\W\d_]+")
+BORDA_DO_VALOR = re.compile(r"^[\s*_`|]+|[\s*_`|]+$")
 AREAS = {"agenda", "financeiro", "notificacoes", "seguranca"}
 # Na issue, só estes liberam sem toque; área e valor que não existe vão para o merge manual.
 TIPOS_DA_ISSUE_SEM_TOQUE = {"documento", "codigo"}
@@ -219,14 +226,10 @@ def tipo_da_tarefa(campos):
 
 
 def valores_de_tipo(texto):
-    """O valor de cada linha `Tipo` do texto: a área, se a linha citar alguma; senão a
-    primeira palavra; `""` se não houver nenhuma."""
-    valores = []
-    for m in TIPO_NA_LINHA.finditer(texto or ""):
-        palavras = PALAVRA.findall(m.group(1))
-        area = next((p for p in palavras if colacao(p) in AREAS), None)
-        valores.append(area or (palavras[0] if palavras else ""))
-    return valores
+    """O valor de cada linha `Tipo` do texto, inteiro, sem a marcação de markdown em volta;
+    `""` se a linha não tiver valor. Texto a mais (`código — agendamento`) é valor que não
+    existe: pergunta (21/11/2026)."""
+    return [BORDA_DO_VALOR.sub("", m.group(1)) for m in TIPO_NA_LINHA.finditer(texto or "")]
 
 
 def tipos_que_perguntam(textos):

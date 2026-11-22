@@ -2077,12 +2077,15 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >
 > *21/11/2026:* ✅ **item 8 feito fora da T-066** — o comando do portão no `settings.json`
 > executa `git show origin/main:.claude/hooks/portao-merge.py` (com `python3 -I`, sob
-> `timeout 30`; `git show` que falha, ou saída sem a decisão em JSON, bloqueia). Resta,
-> registrado: a `origin/main` é ref **local** (`git update-ref` ou um `fetch` de outro remote
-> a mudariam — nenhum dos dois está no `deny`), **fica velha até o próximo `fetch`** (na
-> sessão interativa, o merge seguinte a um que endureceu o portão ainda roda o antigo; o
-> `rodar-fila` faz `fetch` a cada volta), e o próprio comando mora no
-> `.claude/settings.json` da árvore de trabalho.
+> `timeout 30`; `git show` que falha, ou saída sem a decisão em JSON, bloqueia).
+>
+> *21/11/2026, decisão da Thábata:* ✅ **resolvido o ponto da `origin/main` ser ref local** —
+> antes de ler, o comando faz `git fetch origin +refs/heads/main:refs/remotes/origin/main`
+> (forçado: desfaz uma ref apontada para um portão afrouxado, e traz o portão recém-mergeado
+> sem esperar o próximo `fetch`); `fetch` que falha bloqueia; e `git update-ref` entrou no
+> `deny`. Resta, registrado: o próprio comando mora no `.claude/settings.json` da árvore de
+> trabalho, e o `fetch` confia na URL do `origin` (o portão confere que ela é do GitHub e do
+> repositório certo, mas lê a versão de si mesmo antes dessa conferência).
 
 **Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
 §10.5 · G50 · T-061.

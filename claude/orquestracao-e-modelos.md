@@ -646,7 +646,7 @@ no `claude -p` não há plan mode (§1.1), e `opusplan` seria Sonnet sem ningué
 | Issue `aplicar` sem linha `Tipo:`, ou `Tipo: documento` | **`sonnet`** | `medium` |
 | Issue `aplicar` · `Tipo: código` | **`sonnet`** | `medium` |
 | Issue `aplicar` · `Tipo:` `agenda`, `financeiro`, `notificações` ou `segurança` — **merge manual** | **`opus`** | `high` |
-| Issue `aplicar` · `Tipo:` que não existe | **não roda** — o script comenta pedindo a correção | |
+| Issue `aplicar` · `Tipo:` que não existe, ou com texto a mais | **não roda** — o script comenta pedindo a correção | |
 | Issue `decisão` | herda a regra da tarefa | |
 
 **Quem garante o merge manual é o portão, não o modelo.** O `.claude/hooks/portao-merge.py` lê
@@ -655,8 +655,10 @@ comentários** da issue `aplicar` — não depende do que o script passou para a
 cima, toda sessão em Opus abre com `RODAR_FILA_MERGE_MANUAL=1`, que o portão respeita mesmo se
 o texto da issue mudar durante a sessão. Na `aplicar`, a linha mais restritiva vence: área >
 `código` > `documento`; a linha vale com marcação de markdown na frente (`- Tipo: agenda`,
-`## Tipo — agenda`, `| Tipo | agenda |`), e uma área citada em qualquer ponto dela conta
-(`Tipo: documento e financeiro` é financeiro).
+`## Tipo — agenda`, `| Tipo | agenda |`), e **leva exatamente um valor aceito** — texto a
+mais no valor (`Tipo: código — agendamento`, `Tipo: documento e financeiro`) é `Tipo` que não
+existe: o script para e comenta, e o portão pergunta *(21/11/2026; antes, uma área citada em
+qualquer ponto da linha contava)*.
 
 **O `Tipo` liga a trava.** O campo (`documento` · `código`) é preenchido por quem escreve a
 tarefa (`docs/fila.md`, *Formato*); na `aplicar` é uma linha `Tipo:` no corpo, **sem label** (o
@@ -835,7 +837,9 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 >   `templates/painel/`, `templates/carrinho/`, `financeiro/`, `notificacoes/`, `contas/`,
 >   `nucleo/managers.py`, `templates/registration/`, `config/urls.py`, `catalogo/services.py`,
 >   `regioes/`, `fornecedores/models.py`, `fornecedores/services.py`, `nucleo/tempo.py`,
->   `nucleo/parametros.py` e todo `admin.py`. **A lista vive num lugar só, o
+>   `nucleo/parametros.py`, todo `admin.py` e — revisada pela Thábata em 21/11 — porte,
+>   IDOSO e preço: `pets/models.py`, `pets/services.py`, `catalogo/models.py`,
+>   `nucleo/services.py`. **A lista vive num lugar só, o
 >   `PARADA_POR_CAMINHO` do portão**, com a origem de cada item; aqui é reflexo;
 > - **tarefa documento só com documento** — pelo `Tipo` que o portão lê (fila da `main`, ou a
 >   `aplicar` sem linha `Tipo` / só `Tipo: documento`) ou pela `RODAR_FILA_SO_DOCUMENTO=1`:
@@ -847,9 +851,11 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 > O portão é **autocontido** (não importa nada do repositório) e o `.claude/` inteiro está
 > sob `ask` de Edit e Write — a sessão que ele vigia não o edita sem toque (testado em
 > `claude -p`: recusa). **E roda a versão da `origin/main`, nunca a da pasta** (21/11/2026,
-> T-066 item 8): o comando do `settings.json` faz `git show
-> origin/main:.claude/hooks/portao-merge.py`, executa com `python3 -I` sob `timeout 30`, e
-> `git show` que falha bloqueia — uma branch que afrouxe o portão não muda o que roda. E
+> T-066 item 8): o comando do `settings.json` faz `git fetch origin
+> +refs/heads/main:refs/remotes/origin/main` (forçado: desfaz uma ref mexida, e traz o portão
+> recém-mergeado), depois `git show origin/main:.claude/hooks/portao-merge.py`, executa com
+> `python3 -I` sob `timeout 30`, e `fetch` ou `git show` que falha bloqueia — uma branch que
+> afrouxe o portão não muda o que roda, e `git update-ref` está no `deny`. E
 > saída `0` **sem a decisão em JSON** também bloqueia: o merge está fora do `ask`, e um portão
 > mudo deixaria passar.
 >
