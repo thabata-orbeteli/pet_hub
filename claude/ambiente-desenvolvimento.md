@@ -1,6 +1,8 @@
 # Pet Hub — Ambiente de Desenvolvimento
 
-Última atualização: **27/10/2026**
+Última atualização: **22/11/2026** — plugins *synced* no terminal (correção), `pyright-lsp`,
+uso de plugins e skills, divisão do `architecture.md`, `ask` de `.claude/` × script, issue
+no `deny`, vencimento do PAT do GitHub. Antes: 27/10/2026.
 
 ---
 
@@ -12,10 +14,10 @@
 |---|---|
 | Claude Code | Instalação nativa no WSL, atualiza sozinho |
 | PATH | `~/.local/bin` adicionado ao `~/.bashrc` |
-| Plugins no Claude Code | 4 ativos, escopo `user` (ver abaixo) |
+| Plugins no Claude Code | 4 ativos no escopo `user` + `pyright-lsp` no escopo `project` *(22/11/2026)* (ver abaixo) |
 | MCP do GitHub | Conectado via PAT fine-grained, 45 tools |
 | Repositório | Pasta `~/projetos/pet_hub` + repo no GitHub |
-| `docs/architecture.md` | Criado. **Ponto 1 (stack) fechado em 24/08/2026** |
+| `docs/architecture.md` | Criado. **Ponto 1 (stack) fechado em 24/08/2026** · **dividido em 22/11/2026** (PR #47, merge `cb58ba9`): núcleo de 4.124 → 688 linhas + 8 arquivos em `docs/arch/`, numeração das seções preservada — ~62 mil tokens a menos por sessão |
 | Docker Desktop | Com WSL2 |
 | Postgres | 16.15 validado, local via Docker Compose |
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
@@ -74,6 +76,32 @@ não vão pro Git.
 
 > ⚠️ **`pr-review-toolkit` a reavaliar na E2.** Com o `revisor-de-codigo` no ar, ele
 > provavelmente virou redundante (`orquestracao-e-modelos.md` §3.1).
+>
+> ⚠️ **22/11/2026: `commit-commands` e `pr-review-toolkit` com ZERO uso em 91 dias** (dado
+> do painel `/plugin`). Ficam ligados por ora; **reavaliar na E5**. O `pr-review-toolkit`
+> provavelmente perdeu a função para o `revisor-de-codigo`.
+
+### No escopo `project` *(22/11/2026)*
+
+| Plugin | Função |
+|---|---|
+| `pyright-lsp` | Navegação de código e diagnóstico depois de cada edição |
+
+Fica em `enabledPlugins` do `.claude/settings.json` do projeto (vai pro Git).
+
+> ⏳ **Pendência:** avaliar o ruído do Pyright no ORM do Django depois de uma semana de uso.
+> Se incomodar, as saídas são `django-stubs` ou `typeCheckingMode: "basic"`.
+
+### Skills próprias são o que mais rende *(22/11/2026, painel `/plugin`)*
+
+| Skill | Custo no contexto | Uso |
+|---|---|---|
+| `proxima-tarefa` | ~22 tokens | 18 usos num dia |
+| `migration-segura` | ~77 tokens | 13 usos em 41 dias |
+| `nova-entidade` | ~50 tokens | 11 usos em 59 dias |
+| **Juntas** | **149 tokens** | **42 usos** |
+
+As skills sincronizadas da conta que **nunca foram usadas** somam **~2.558 tokens**.
 
 > **Nota sobre plugins:** o `superpowers` puxa subagente sozinho em boa parte dos
 > fluxos. Em tarefa pequena, o preâmbulo *"não abra subagentes nesta sessão"* resolve
@@ -96,7 +124,21 @@ não vão pro Git.
 
 São coisas diferentes dos plugins do Claude Code: estes ficam na conta e são
 carregados como *synced plugins* em sessões do Cowork e da nuvem, somando
-contexto. Não afetam sessões abertas no terminal.
+contexto. ~~Não afetam sessões abertas no terminal.~~
+
+> ⚠️ **CORREÇÃO de 22/11/2026: a frase riscada acima estava ERRADA.** Plugins da conta
+> **carregam no terminal**, como *synced*. Em 22/11 o `/plugin` mostrava `engineering` e
+> `product-management` carregados no terminal, trazendo **19 skills** e **14 servidores MCP
+> não autenticados** (Slack, Jira, Monday, Amplitude, Datadog, Notion...).
+>
+> **Corrigido no `enabledPlugins` do `.claude/settings.json` do projeto:**
+>
+> ```json
+> "engineering@synced": false,
+> "product-management@synced": false
+> ```
+>
+> **O sufixo `@synced` é obrigatório.**
 
 ---
 
@@ -252,7 +294,8 @@ unset TOKEN
   `.mcp.json` do repositório.
 - Token: fine-grained PAT, só no repositório `pet-hub`, com Issues (read/write),
   Pull requests (read/write), Contents (read-only).
-- **Expira em ~21/11/2026.** Quando o MCP começar a falhar por autenticação,
+- **Expira em 21/02/2027** *(data conferida no GitHub em 22/11/2026; antes o doc dizia
+  "~21/11/2026", estimada)*. Quando o MCP começar a falhar por autenticação,
   é isso — refazer o bloco acima com um token novo.
 - 45 tools, mas o custo de contexto é baixo: o Claude Code usa *tool search* por
   padrão, carregando só os nomes e buscando a definição sob demanda.
@@ -394,6 +437,21 @@ tamanho sem imprimir o conteúdo.
 > (`orquestracao-e-modelos.md` §4.3) — `.env` barrado pelo Read e pelas vias de Bash.
 > **A trava por Bash é lombada, não muro:** variação de shell escapa do padrão. A proteção
 > de verdade continua sendo `.env` fora do Git mais o grep do pre-commit.
+
+### O `ask` de `.claude/` não protege contra script — *achado de 22/11/2026*
+
+O `ask` de `Edit(./.claude/**)` e `Write(./.claude/**)` **não protege contra script**. No PR
+#47, as edições em `.claude/agents/`, `.claude/skills/` e no hook foram feitas por um script
+Python rodado pelo Bash, e o `ask` **não disparou**. **A permissão é por ferramenta, não por
+caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**. Registrado também em
+`orquestracao-e-modelos.md` §4.3.
+
+### Issue fica no `deny` — *decisão de 22/11/2026*
+
+`gh issue*` e `mcp__github__issue_write` **ficam no `deny`**, de propósito. **Issue é como o
+trabalho entra na fila** do `rodar-fila.sh`: o agente **propõe no PR**, e **a Thábata decide
+o que vira tarefa**. É deliberado, não esquecimento. No PR #47 a issue das referências por
+número de linha e por prosa ficou escrita na descrição, para ela abrir.
 
 ### Variáveis de produção (Render)
 
