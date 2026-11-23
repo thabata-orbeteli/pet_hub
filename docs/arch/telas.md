@@ -980,7 +980,9 @@ pessoa da plataforma com acesso ao back-office.
 5. **Versão por documento e aceite por documento.** Quando a versão muda, o novo aceite pede só o
    documento que mudou.
 6. **Quem aceita:** o tutor aceita os termos de uso; **o dono aceita os termos para pet shops pela
-   empresa**; quem tem os dois papéis aceita os dois. **O operador nunca vê o aceite.**
+   empresa** — um aceite por empresa: se outro dono já aceitou a versão vigente, não aparece de
+   novo *(23/11/2026 — `docs/arch/modelagem-dados.md` §3.1.1)*; quem tem os dois papéis aceita os
+   dois. **O operador nunca vê o aceite.**
 7. **Sem o novo aceite, a pessoa só cumpre o que já foi combinado.**
    - **Tutor:** Meus agendamentos (ver, cancelar, pagar o Pix pendente), ler os documentos, sair,
      excluir a conta. Reserva nova, não.
