@@ -333,6 +333,9 @@ scripts/rodar-fila.sh -n 10    # até 10
 - **Login do Claude Code que não expira no meio da noite.** O `claude -p` avisa quando o
   login acaba (*"use claude setup-token for unattended jobs"*) — rode `claude setup-token` e
   ponha o token como variável de ambiente, nunca em arquivo do repositório.
+  ✅ feito em 23/11/2026 — token em variável de ambiente (`CLAUDE_CODE_OAUTH_TOKEN`), carregada
+  pelo `~/.bashrc`; conferência: `echo ${#CLAUDE_CODE_OAUTH_TOKEN}`. Válido por 1 ano: renovar
+  antes de 23/11/2027 (rodar `claude setup-token` de novo e trocar a variável).
 - **Apague a linha `mcp__github__merge_pull_request` do `.claude/settings.local.json`.** Não
   fura o portão (testado), mas é uma porta aberta à toa.
 - Árvore limpa na `main`. O script para se a árvore estiver suja antes de uma sessão.

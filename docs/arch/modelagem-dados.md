@@ -6,7 +6,7 @@
  
 | | Sub-decisão | Status |
 |---|---|---|
-| 3.1 | Identidade e papéis | ✅ 24/08 · revisto 29/08 |
+| 3.1 | Identidade e papéis | ✅ 24/08 · revisto 29/08 · **22/11** (documentos legais, 3.1.1) |
 | 3.2 | Fornecedor, profissional e vínculo | ✅ 24/08 · revisto 27 e 29/08 |
 | 3.3 | Pet, peso, porte, pelagem e condições | ✅ 25/08 · **07/09** (idade→`IDOSO`) |
 | 3.4 | Catálogo, matriz de preço e duração | ✅ 25/08 |
@@ -39,6 +39,32 @@ atendimento e **não vê dados financeiros** — o recorte exato está em `docs/
 > independentes; a tela troca entre *"Meus pets / Meu pet shop"*. **O login do `OPERADOR`** é um
 > `User` com `Membro(papel=OPERADOR)` e nome de usuário **`{empresa}.{posto}`**, **sem e-mail nem
 > celular**; o dono define e troca a senha, e desativar ou trocar a senha encerra as sessões.
+
+#### 3.1.1 Documentos legais e aceite — *22/11/2026* (decisão do arquiteto · **T-079**)
+
+**O texto legal fica versionado no repositório.** Cada versão mora num **template versionado no
+repo**, e **publicar uma versão nova é um PR**. O banco guarda só a identidade da versão e quem a
+aceitou.
+
+```
+DocumentoLegal     tipo            TERMOS_USO | TERMOS_PET_SHOP | POLITICA_PRIVACIDADE
+                   versao          inteiro crescente por tipo
+                   hash            do texto
+                   vigente_desde
+                   única por (tipo, versao)
+
+AceiteDocumento    usuario
+                   documento       FK → DocumentoLegal
+                   aceito_em
+                   única por (usuario, documento) · só de inserção
+```
+
+- **`AceiteDocumento` é só de inserção**, como o histórico de ações administrativas (3.9.1, nota
+  de 22/11): aceite não se edita nem se apaga.
+- **"Novo aceite só do que mudou"** = falta aceite da **versão vigente daquele tipo**. Versão nova
+  de um tipo não pede aceite dos outros.
+- Quem aceita, os bloqueios sem o novo aceite e o rodapé: `docs/arch/telas.md` §17.11.21. Texto
+  provisório dos três documentos: **T-078**.
  
 ### 3.2 Fornecedor, profissional e vínculo — *fechado em 24/08 · revisto em 27 e 29/08*
  

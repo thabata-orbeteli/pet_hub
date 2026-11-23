@@ -893,7 +893,7 @@ e os dois profissionais em turnos.
 |---|---|
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
@@ -2713,7 +2713,7 @@ G60 · G65.
 aceite** (tutor e dono só cumprem o combinado; o operador trabalha normalmente) e o **rodapé do
 tutor**.
 
-**Referência.** `docs/arch/telas.md` §17.11.21 · G60.
+**Referência.** `docs/arch/telas.md` §17.11.21 · `docs/arch/modelagem-dados.md` §3.1.1 · G60.
 
 **Pronto quando.**
 - testes:
