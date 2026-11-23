@@ -40,7 +40,7 @@ atendimento e **não vê dados financeiros** — o recorte exato está em `docs/
 > `User` com `Membro(papel=OPERADOR)` e nome de usuário **`{empresa}.{posto}`**, **sem e-mail nem
 > celular**; o dono define e troca a senha, e desativar ou trocar a senha encerra as sessões.
 
-#### 3.1.1 Documentos legais e aceite — *22/11/2026* (decisão do arquiteto · **T-079**)
+#### 3.1.1 Documentos legais e aceite — *22/11/2026 · revisto em 23/11/2026* (decisões do arquiteto · **T-079**)
 
 **O texto legal fica versionado no repositório.** Cada versão mora num **template versionado no
 repo**, e **publicar uma versão nova é um PR**. O banco guarda só a identidade da versão e quem a
@@ -53,16 +53,34 @@ DocumentoLegal     tipo            TERMOS_USO | TERMOS_PET_SHOP | POLITICA_PRIVA
                    vigente_desde
                    única por (tipo, versao)
 
-AceiteDocumento    usuario
+AceiteDocumento    usuario         quem clicou
                    documento       FK → DocumentoLegal
+                   empresa         FK → Empresa, NULA      ← 23/11
                    aceito_em
-                   única por (usuario, documento) · só de inserção
+                   única por (usuario, documento)  WHERE empresa IS NULL
+                   única por (empresa, documento)  WHERE empresa IS NOT NULL
+                   só de inserção
 ```
+
+> ✅ ***23/11/2026 — o aceite dos termos para pet shops é da empresa*** (decisão do arquiteto
+> sobre a dúvida *"pela empresa ou por pessoa"* do PR #59).
+>
+> | Tipo | Quem aceita | `empresa` | Único por |
+> |---|---|---|---|
+> | `TERMOS_PET_SHOP` | **a `Empresa`**, por um dono — `usuario` é o dono que clicou, a prova de quem representou a empresa | **preenchida** | `(empresa, documento)` — outro dono da mesma empresa **não aceita de novo** |
+> | `TERMOS_USO` · `POLITICA_PRIVACIDADE` | **a pessoa** | **nula** | `(usuario, documento)` |
+>
+> **Por quê:** os termos para pet shops são contrato, e quem contrata é o CNPJ; a política trata
+> o dado da pessoa.
+>
+> **Só o dono aceita pela empresa**; o `OPERADOR` nunca é bloqueado (**T-079**). As duas
+> unicidades são **constraints únicas parciais**.
 
 - **`AceiteDocumento` é só de inserção**, como o histórico de ações administrativas (3.9.1, nota
   de 22/11): aceite não se edita nem se apaga.
-- **"Novo aceite só do que mudou"** = falta aceite da **versão vigente daquele tipo**. Versão nova
-  de um tipo não pede aceite dos outros.
+- **"Novo aceite só do que mudou"** = falta aceite da **versão vigente daquele tipo** — da
+  pessoa, nos termos de uso e na política; da empresa, nos termos para pet shops. Versão nova de
+  um tipo não pede aceite dos outros.
 - Quem aceita, os bloqueios sem o novo aceite e o rodapé: `docs/arch/telas.md` §17.11.21. Texto
   provisório dos três documentos: **T-078**.
  
