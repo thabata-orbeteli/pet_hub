@@ -325,4 +325,6 @@ ficam registrados:
 
 20/11/2026 — teste 2 do fluxo `aplicar`: conferência do merge automático pelo portão, com progresso visível. *Resultado: parou antes do portão* (issue #36 → PR #37, merge à mão). O pytest passou dos 600 s do Bash e foi para o segundo plano; a sessão encerrou a vez esperando um Monitor do CI que nunca disparava (`gh pr checks --json` não existe no gh 2.45, e não há `jq`), e o `claude -p` saiu 10 min depois sem o arquivo de resultado. Correção no script: a sessão roda sem segundo plano, com prazo de comando de 40 min, e a parada diz o que a sessão esperava (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*).
 
-⚠️ **20/11/2026 — conferência do merge `auto` pelo portão ainda pendente — refazer após o PR da sessão sem segundo plano** (`orquestracao-e-modelos.md` §4.3). Ela é refeita com uma issue `aplicar` nova, com a rodada no terminal da Thábata.
+21/11/2026 — teste 3 do fluxo `aplicar` (issue #40 → PR #41, Tipo documento, sonnet): merge feito pelo portão às 18:31, sem toque.
+
+✅ conferido em 21/11 (teste 3). O portão mudou depois (PRs #42–#45); esta issue reconfere a versão atual (a #55 foi interrompida com o CI verde e refeita).
