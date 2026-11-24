@@ -3,6 +3,7 @@ serviços, nunca 'a partir de', móvel que não some por falta de vaga (§3.5.5.
 pet e endereço de outro tutor como 404 (§16.1)."""
 
 import datetime
+import uuid
 from types import SimpleNamespace
 
 import pytest
@@ -367,24 +368,42 @@ def test_restauracao_de_historico_do_htmx_recebe_a_pagina_inteira(tela):
 def test_card_leva_ao_carrinho_do_fornecedor_com_a_query_atual(tela):
     html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [tela.banho.pk]}))
 
-    link = f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/?"
+    link = f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/?"
     assert link in _card(html, "A Móvel")
     assert f"pet={tela.pet.pk}" in _card(html, "A Móvel")
 
 
 @pytest.mark.django_db
 def test_carrinho_abre_para_o_cliente(tela):
-    resposta = tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/")
+    resposta = tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/")
 
     assert resposta.status_code == 200
     assert "A Móvel" in _html(resposta)
 
 
 @pytest.mark.django_db
-def test_carrinho_de_fornecedor_inativo_e_404(tela):
+def test_rotas_do_fornecedor_abrem_pelo_uuid_e_a_pk_ou_uuid_alheio_e_404(tela):
+    """O identificador público é o `uuid` (§4.2): a PK sequencial deixou de ser
+    rota, e um `uuid` que não é de nenhum fornecedor também é 404."""
+    fornecedor = tela.fornecedor_a_movel
+    assert tela.client.get(f"/fornecedores/{fornecedor.uuid}/carrinho/").status_code == 200  # controle
+
+    for chave in (fornecedor.pk, uuid.uuid4(), "nao-e-uuid"):
+        base = f"/fornecedores/{chave}"
+        assert tela.client.get(f"{base}/carrinho/").status_code == 404, chave
+        assert tela.client.post(f"{base}/carrinho/pets/", {"pet": tela.pet.pk}).status_code == 404, chave
+        assert tela.client.post(f"{base}/carrinho/pets/{tela.pet.pk}/").status_code == 404, chave
+        assert tela.client.post(f"{base}/carrinho/pets/{tela.pet.pk}/remover/").status_code == 404, chave
+        assert tela.client.get(f"{base}/horario/").status_code == 404, chave
+        assert tela.client.post(f"{base}/horario/", {"pet": tela.pet.pk}).status_code == 404, chave
+        assert tela.client.get(f"{base}/confirmar/").status_code == 404, chave
+
+
+@pytest.mark.django_db
+def test_carrinho_de_fornecedor_inativo_e_404_pelo_uuid(tela):
     Fornecedor.objects.filter(pk=tela.fornecedor_a_movel.pk).update(ativo=False)
 
-    assert tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/").status_code == 404
+    assert tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/").status_code == 404
 
 
 @pytest.mark.django_db
@@ -394,4 +413,4 @@ def test_carrinho_exige_cliente(tela, client):
     Membro.objects.create(user=tela.user, empresa=tela.empresa_a, papel=Membro.Papel.DONO)
     tela.cliente.delete()
 
-    assert client.get(f"/fornecedores/{tela.fornecedor_a_movel.pk}/carrinho/").status_code == 403
+    assert client.get(f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/").status_code == 403

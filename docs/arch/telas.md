@@ -139,8 +139,9 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
   *out-of-band swap* (`hx-swap-oob`, atributo, sem JS). A mesma URL devolve página ou
   fragmento, então a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` (o
   "voltar" do navegador) recebe a página inteira.
-- **Link do card** vai para `/fornecedores/<id>/carrinho/` (placeholder da C3) levando a query
-  efetiva.
+- **Link do card** vai para `/fornecedores/<uuid>/carrinho/` (placeholder da C3) levando a query
+  efetiva. *24/11/2026 (T-052): o `uuid` público do `Fornecedor` (`architecture.md` §4.2), nunca a
+  PK sequencial — a rota com a PK dá 404.*
 - **Adiado:** o "último pet pré-selecionado" de quem já é cliente (CLAUDE.md) — precisa da
   última reserva, e reserva paga é E5.
 
@@ -256,11 +257,12 @@ sem migration e sem campo novo.
 
 ### 17.9 Decisões de construção da C3 (carrinho) — *11/10/2026*
 
-`/fornecedores/<id>/carrinho/` troca o placeholder da C2: um bloco por pet, preço de
+`/fornecedores/<uuid>/carrinho/` troca o placeholder da C2: um bloco por pet, preço de
 `compor_atendimento`, caixa de observação (`catalogo-servicos.md` §6.2). Nenhuma função nova na
 camada de serviço (§17.3), nenhum model, nenhuma migration.
 
-- **Estado na sessão do Django, chave por fornecedor** (`carrinho:<id>`), em
+- **Estado na sessão do Django, chave por fornecedor** (`carrinho:<uuid>` — o `uuid` público
+  desde 24/11/2026, T-052; antes, a PK), em
   `agendamentos/carrinho.py` — camada HTTP, como `contas/acesso.py`. Guarda **ids** (pet, serviços)
   e a observação. **Toda leitura re-filtra:** pet que não é do tutor some (`docs/arch/seguranca-lgpd.md` §16.1, mesmo com sessão
   adulterada) e serviço que o fornecedor deixou de oferecer também. Rascunho do tutor, não dado:
@@ -291,12 +293,12 @@ camada de serviço (§17.3), nenhum model, nenhuma migration.
   data é preciso fechar **de qual status** ela vem; mudar a assinatura do serviço é decisão de
   outra etapa (§17.3). A caixa já vem preenchida, que é o que importa ao tutor.
   ✅ *Resolvido em 14/11/2026: a linha sai **sem data** — §17.11.*
-- **Fora do recorte:** a escolha de horário é a C4 (§17.10) — `/fornecedores/<id>/horario/` só
+- **Fora do recorte:** a escolha de horário é a C4 (§17.10) — `/fornecedores/<uuid>/horario/` só
   abre com o carrinho pronto.
 
 ### 17.10 Decisões de construção da C4 (escolha de horário) — *11/10/2026*
 
-`/fornecedores/<id>/horario/` troca o placeholder: as vagas do móvel por dia, em faixa, com o
+`/fornecedores/<uuid>/horario/` troca o placeholder: as vagas do móvel por dia, em faixa, com o
 multi-pet tudo-ou-nada (`docs/arch/concorrencia-agenda.md` §10.5). Só **lê** `vagas_livres_movel`, `janela_de_antecedencia` e
 `cabe_na_vaga`, como estão — nenhuma função nova na camada de serviço (§17.3), nenhum model,
 nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada HTTP como o
@@ -326,7 +328,7 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   serviço ou observação não derruba. POST de parada de outro fornecedor, pet alheio ou fora do
   carrinho é 404 e **nada é guardado**; parada que não cabe mais os pets vira *"Esse horário não
   está mais disponível — escolha outro."*. POST → redirect (recarregar não reenvia).
-- **"Revisar e confirmar"** leva a `/fornecedores/<id>/confirmar/`, **placeholder da C5**: só abre
+- **"Revisar e confirmar"** leva a `/fornecedores/<uuid>/confirmar/`, **placeholder da C5**: só abre
   com carrinho pronto e escolha vigente.
 - **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — fixo, distância e taxi
   dog são onda 2. ⚠️ **Superado em 14/11/2026:** o fixo entrou na onda 1; a mensagem é uma

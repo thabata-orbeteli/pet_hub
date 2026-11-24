@@ -78,7 +78,7 @@ def horario(agenda, relogio, client):
 
 
 def _base(fornecedor):
-    return f"/fornecedores/{fornecedor.pk}"
+    return f"/fornecedores/{fornecedor.uuid}"
 
 
 def _carrinho(fornecedor):
@@ -531,7 +531,7 @@ def test_post_num_movel_sem_duracao_da_vaga_volta_com_a_mensagem_e_nao_500(horar
 
     assert resposta.status_code == 200
     assert "A Móvel ainda não abriu horários." in _texto(resposta.content.decode())
-    assert "escolha" not in horario.client.session[f"carrinho:{horario.fornecedor.pk}"]
+    assert "escolha" not in horario.client.session[f"carrinho:{horario.fornecedor.uuid}"]
 
 
 # ─── Sem vaga no horizonte ───
@@ -736,7 +736,7 @@ def test_sessao_com_endereco_e_escolha_alheios_e_ignorada(horario, abertas, alhe
     do_outro = endereco_em(alheio.cliente, horario.regiao, logradouro="Rua do Outro Tutor")
     _pronto(horario, horario.pet)
     sessao = horario.client.session
-    chave = f"carrinho:{horario.fornecedor.pk}"
+    chave = f"carrinho:{horario.fornecedor.uuid}"
     sessao[chave] = {
         **sessao[chave],
         "endereco": do_outro.pk,
@@ -760,7 +760,7 @@ def test_sessao_com_escolha_de_parada_de_outro_fornecedor_e_ignorada(horario, ab
     de_b = _parada(horario, datetime.date(2026, 9, 22), 15, fornecedor=horario.fornecedor_b_movel)
     _pronto(horario, horario.pet)
     sessao = horario.client.session
-    chave = f"carrinho:{horario.fornecedor.pk}"
+    chave = f"carrinho:{horario.fornecedor.uuid}"
     sessao[chave] = {
         **sessao[chave],
         "escolha": {"parada": de_b.pk, "pets": [horario.pet.pk], "endereco": horario.endereco.pk},
@@ -776,7 +776,7 @@ def test_sessao_com_escolha_de_parada_de_outro_fornecedor_e_ignorada(horario, ab
 def test_lixo_na_sessao_nao_derruba_a_tela(horario, abertas, lixo):
     _pronto(horario, horario.pet)
     sessao = horario.client.session
-    chave = f"carrinho:{horario.fornecedor.pk}"
+    chave = f"carrinho:{horario.fornecedor.uuid}"
     sessao[chave] = {**sessao[chave], "endereco": lixo, "escolha": lixo}
     sessao.save()
 

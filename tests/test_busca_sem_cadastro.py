@@ -19,6 +19,7 @@ import datetime
 import http.client
 import json
 import logging
+import re
 import urllib.error
 import uuid
 
@@ -498,7 +499,7 @@ def test_post_anonimo_sem_token_csrf_e_recusado_e_com_token_funciona(cidade, via
 
 
 def _rotas_do_agendamento(fornecedor):
-    base = f"/fornecedores/{fornecedor.pk}"
+    base = f"/fornecedores/{fornecedor.uuid}"
     return [
         ("get", f"{base}/carrinho/"),
         ("post", f"{base}/carrinho/pets/"),
@@ -524,7 +525,7 @@ def test_todo_passo_do_agendamento_manda_o_anonimo_para_o_login_com_volta(client
 def test_depois_do_login_volta_ao_carrinho_com_a_regiao_da_busca_preservada(client, cidade):
     user, senha, _perfil = _tutor()
     _escolher(client, cidade.regiao)
-    carrinho = f"/fornecedores/{cidade.fornecedor_a_movel.pk}/carrinho/"
+    carrinho = f"/fornecedores/{cidade.fornecedor_a_movel.uuid}/carrinho/"
 
     resposta = client.post("/entrar/", {"username": user.username, "password": senha, "next": carrinho})
 
@@ -534,12 +535,28 @@ def test_depois_do_login_volta_ao_carrinho_com_a_regiao_da_busca_preservada(clie
 
 
 @pytest.mark.django_db
-def test_o_card_do_visitante_leva_ao_carrinho_que_exige_login(client, cidade):
+def test_o_card_do_visitante_leva_ao_carrinho_pelo_uuid_e_nao_expoe_a_pk(client, cidade):
+    """A PK sequencial do fornecedor não vai a HTML de anônimo (§4.2, §3.8.7):
+    o link do card usa o `uuid` público, como os botões de cidade."""
     _escolher(client, cidade.regiao)
 
     html = _html(client.get(BUSCA))
 
-    assert f"/fornecedores/{cidade.fornecedor_a_movel.pk}/carrinho/" in html
+    assert f"/fornecedores/{cidade.fornecedor_a_movel.uuid}/carrinho/" in html  # controle: o card está lá
+    assert f"/fornecedores/{cidade.fornecedor_a_movel.pk}/" not in html
+    caminhos = re.findall(r"/fornecedores/([^/\"?]+)/", html)
+    assert caminhos and all(_e_uuid(c) for c in caminhos), caminhos
+    card = html[html.index('data-fornecedor="A Móvel"') :]
+    card = card[: card.index("</li>")]
+    assert f'="{cidade.fornecedor_a_movel.pk}"' not in card  # nem em atributo (data-*, value, hx-vals)
+
+
+def _e_uuid(valor):
+    try:
+        uuid.UUID(valor)
+    except ValueError:
+        return False
+    return True
 
 
 # ─── O cliente do ViaCEP ───

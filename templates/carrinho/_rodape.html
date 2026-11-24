@@ -2,7 +2,7 @@
 <div id="rodape"{% if oob %} hx-swap-oob="true"{% endif %} class="mt-6">
     {% if carrinho.pronto %}
     <p class="flex justify-between border-t border-border pt-3 text-lg font-semibold"><span>Total</span><span>{{ carrinho.total_centavos|reais }}</span></p>
-    <a href="{% url 'escolher_horario' fornecedor.pk %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-center font-semibold text-brand-primary-fg">Escolher horário</a>
+    <a href="{% url 'escolher_horario' fornecedor.uuid %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-center font-semibold text-brand-primary-fg">Escolher horário</a>
     {% elif carrinho.blocos %}
     <p class="text-sm text-text-muted">O valor e o horário aparecem quando todos os pets tiverem ao menos um serviço.</p>
     {% endif %}

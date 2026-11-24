@@ -23,7 +23,7 @@
         {% if r.preco_centavos is not None %}
         <p class="mt-1 text-sm font-medium">Para o {{ pet.nome }}: {{ r.preco_centavos|reais }}</p>
         {% endif %}
-        <a href="{% url 'carrinho' r.fornecedor.pk %}?{{ consulta }}" class="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-brand-primary underline">Ver serviços</a>
+        <a href="{% url 'carrinho' r.fornecedor.uuid %}?{{ consulta }}" class="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-brand-primary underline">Ver serviços</a>
     </li>
     {% endfor %}
 </ul>

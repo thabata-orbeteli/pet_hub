@@ -1334,7 +1334,7 @@ def test_o_pet_shop_do_seed_chega_ao_confirmar_com_horario_escolhido(db, relogio
     loja = _fornecedor(AMIGO_FIEL)
     pet = _pet("Thor")
     client.force_login(pet.cliente.user)
-    base = f"/fornecedores/{loja.pk}"
+    base = f"/fornecedores/{loja.uuid}"
     client.post(f"{base}/carrinho/pets/", {"pet": pet.pk})
     client.post(f"{base}/carrinho/pets/{pet.pk}/", {"servico": [_banho().pk]})
 

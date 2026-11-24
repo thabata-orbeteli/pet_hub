@@ -16,7 +16,9 @@
 > T-039, T-041, T-062, T-063 e T-065 ganharam critérios. Em 22/11, das decisões de arquitetura de
 > 21 e 22/11, entraram **T-069 a T-080** (autocadastro do fornecedor, back-office da dona, custos
 > da plataforma, logins da equipe, páginas de erro, páginas legais e e-mail em produção), e T-011,
-> T-035, T-036, T-037, T-042 e T-065 ganharam critérios.
+> T-035, T-036, T-037, T-042 e T-065 ganharam critérios. Em 24/11, da revisão de segurança da
+> T-052 (PR #67), entrou a **T-081** (ids sequenciais que sobram no HTML), no fim da seção
+> *"— Antes do oficial —"*, depois da T-042.
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -1057,7 +1059,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` — 24/11/2026 |
 | **Merge** | `manual` |
 
 **Objetivo.** O cartão da busca e as rotas `fornecedores/<pk>/…` passam a usar o `uuid` público
@@ -3039,3 +3041,32 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   **17** *(resolvida em 21/11)*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) — **17** · e-mail em produção ainda não feito: depois da T-080.
+
+### T-081 · IDs sequenciais que sobram no HTML → uuid público
+
+| | |
+|---|---|
+| **Etapa** | antes do oficial |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** A parada do Pet Móvel (`templates/carrinho/horario.html`: `data-parada` e
+`name="parada"`), o pet e o endereço do tutor (rotas `carrinho/pets/<pet_pk>/…`, `?pet=`,
+`?endereco=` e os campos dos formulários) passam a usar o `uuid` público (`ModeloBase.uuid`, já
+existe), como o `Fornecedor` desde a T-052. O dono já é conferido (`docs/arch/seguranca-lgpd.md`
+§16.1): o risco é a sequência revelar o tamanho da plataforma — mesmo princípio da T-052.
+
+**Referência.** `architecture.md` §4.2 · T-052 e o PR #67 (revisão de segurança, *"Fora do
+recorte"*).
+
+**Pronto quando.**
+- testes: o HTML do horário, do carrinho e da busca do tutor não traz a PK da parada, do pet nem
+  do endereço; a rota e o formulário com a PK dão 404 e com o `uuid` funcionam (controle); parada,
+  pet e endereço alheios seguem 404 pelo `uuid`, em cada porta; carrinho e escolha guardados na
+  sessão continuam válidos.
+- tela: nenhuma visível — os links e os campos dos formulários mudam.
+
+**Para se.** —

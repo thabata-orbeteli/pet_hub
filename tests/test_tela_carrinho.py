@@ -65,7 +65,7 @@ def cesta(agenda, relogio, client):
 
 
 def _base(fornecedor):
-    return f"/fornecedores/{fornecedor.pk}"
+    return f"/fornecedores/{fornecedor.uuid}"
 
 
 def _carrinho(fornecedor):
@@ -319,6 +319,30 @@ def test_carrinho_sobrevive_a_recarregar_a_pagina(cesta):
 
 
 @pytest.mark.django_db
+def test_carrinho_e_escolha_guardados_continuam_depois_do_login(cesta):
+    """A chave da sessão é o `uuid` público (`carrinho:<uuid>`, §4.2) — e o
+    login de quem chega anônimo troca a chave da SESSÃO (`cycle_key`), não o
+    que ela guarda: carrinho e horário escolhido seguem lá."""
+    user = cesta.cliente.user
+    user.set_password("senha-de-teste-1")
+    user.save()
+    cesta.client.logout()
+    chave = f"carrinho:{cesta.fornecedor.uuid}"
+    escolha = {"parada": 1, "pets": [cesta.pet.pk], "endereco": 1}
+    sessao = cesta.client.session
+    sessao[chave] = {"pets": [{"pet": cesta.pet.pk, "servicos": [cesta.banho.pk], "observacao": ""}], "escolha": escolha}
+    sessao.save()
+    antes = cesta.client.session.session_key
+
+    resposta = cesta.client.post("/entrar/", {"username": user.username, "password": "senha-de-teste-1"})
+
+    assert resposta.status_code == 302
+    assert cesta.client.session.session_key != antes  # controle: houve login de verdade
+    assert cesta.client.session[chave]["escolha"] == escolha
+    assert f'value="{cesta.banho.pk}" checked' in _bloco(_pagina(cesta), cesta.pet)
+
+
+@pytest.mark.django_db
 def test_remover_pet_tira_so_aquele_bloco(cesta):
     _adicionar(cesta, cesta.pet)
     _adicionar(cesta, cesta.mel)
@@ -489,7 +513,7 @@ def test_pet_proprio_fora_do_carrinho_e_404_no_post_do_bloco(cesta):
 @pytest.mark.django_db
 def test_sessao_com_pet_alheio_e_ignorada(cesta, alheio):
     sessao = cesta.client.session
-    sessao[f"carrinho:{cesta.fornecedor.pk}"] = {
+    sessao[f"carrinho:{cesta.fornecedor.uuid}"] = {
         "pets": [
             {"pet": alheio.pk, "servicos": [cesta.banho.pk], "observacao": "SEGREDO DO OUTRO TUTOR"},
             {"pet": cesta.pet.pk, "servicos": [cesta.banho.pk], "observacao": "meu pedido"},
@@ -509,7 +533,7 @@ def test_sessao_com_pet_alheio_e_ignorada(cesta, alheio):
 @pytest.mark.django_db
 def test_sessao_adulterada_com_lixo_nao_derruba_a_tela(cesta):
     sessao = cesta.client.session
-    sessao[f"carrinho:{cesta.fornecedor.pk}"] = {"pets": [{"pet": "x"}, {"pet": cesta.pet.pk, "servicos": ["a", 99999999]}]}
+    sessao[f"carrinho:{cesta.fornecedor.uuid}"] = {"pets": [{"pet": "x"}, {"pet": cesta.pet.pk, "servicos": ["a", 99999999]}]}
     sessao.save()
 
     html = _pagina(cesta)

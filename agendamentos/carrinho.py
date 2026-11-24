@@ -1,8 +1,9 @@
 """Estado do carrinho na sessão (E3.5 C3, §17.2) — camada HTTP, não serviço.
 
 Sem model e sem migration: o carrinho é rascunho do tutor, e a reserva só nasce
-no checkout. A chave é por fornecedor (`carrinho:<id>`), então o carrinho de um
-pet shop nunca vaza para o de outro. A composição do preço NÃO mora aqui —
+no checkout. A chave é por fornecedor (`carrinho:<uuid>`, o identificador
+público — §4.2), então o carrinho de um pet shop nunca vaza para o de outro. A
+composição do preço NÃO mora aqui —
 `montar` só chama `compor_atendimento`, como está (§17.3).
 
 ⚠️ A sessão guarda ids, e TODA leitura re-filtra: pet que não é do tutor some
@@ -58,7 +59,7 @@ def normalizar_observacao(texto):
 
 
 def _chave(fornecedor):
-    return f"carrinho:{fornecedor.pk}"
+    return f"carrinho:{fornecedor.uuid}"
 
 
 def _ids(valores):
