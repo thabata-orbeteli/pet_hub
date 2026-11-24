@@ -15,7 +15,7 @@ nem renumerados; cada seção diz o step no título ou no texto)*.
 ### 8.3 Acesso individual do profissional — *candidato a monetização*
  
 *Preparação:* `Profissional.user_id` já existe e fica nulo.
-> **A área de custos (3.9) é o outro candidato**, e provavelmente o mais forte.
+> **A área de custos (`docs/arch/modelagem-dados.md` §3.9) é o outro candidato**, e provavelmente o mais forte.
 
 ✅ *14/11/2026* — **o chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (`architecture.md` §6):
 sem login individual, não há do outro lado uma pessoa identificada com quem conversar.
@@ -70,7 +70,7 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
  
 ### 8.10 Otimização e composição automática de viagem de taxi dog
  
-*Preparação no MVP:* horários reais em **colunas** (3.7.7), não só no log (G12).
+*Preparação no MVP:* horários reais em **colunas** (`docs/arch/modelagem-dados.md` §3.7.7), não só no log (G12).
 > ⚠️ **Não confundir com roteirização de van móvel**, **descartada por desenho** (`architecture.md` §4.21).
  
 ### 8.11 Escolha e preferência de profissional · 8.12 Horário por profissional
@@ -88,11 +88,11 @@ decide. A busca da T-060 (plano com restrição de profissional) é a base disso
  
 ### 8.13 Inversão da ordem do fluxo
  
-**No MVP resolvido pelo filtro opcional** (3.8.7).
+**No MVP resolvido pelo filtro opcional** (`docs/arch/modelagem-dados.md` §3.8.7).
  
 ### 8.14 Outros itens
  
-- **Refinar `IDOSO` por raça** — temos `raca_id`; um Border Collie de 8 não é sênior (3.3.2)
+- **Refinar `IDOSO` por raça** — temos `raca_id`; um Border Collie de 8 não é sênior (`docs/arch/modelagem-dados.md` §3.3.2)
 - App nativo iOS/Android · Gatilho por aproximação (GPS)
 - Catálogo de estilos de tosa por raça, com foto
 - Gestão de promoções (`vigencia_*` já reservados) · reajuste de preço em massa
@@ -105,7 +105,7 @@ decide. A busca da T-060 (plano com restrição de profissional) é a base disso
 ### ~~8.16 Ordenar a busca por preço~~ — ✅ *entrou no MVP em 19/11/2026 (T-039)* · 8.16 Ordenar por disponibilidade · 8.17 Busca por raio real
 
 *19/11/2026:* ordenar por preço entrou no MVP — o preço é o **total da reserva** (pets, serviços e
-taxi dog), o que resolve *"qual preço compara"* (3.8.6). **Ordenar por disponibilidade** (quem
+taxi dog), o que resolve *"qual preço compara"* (`docs/arch/modelagem-dados.md` §3.8.6). **Ordenar por disponibilidade** (quem
 tem o horário livre mais cedo) ficou fora da ordenação do MVP e vem para cá — *decidido pela
 Thábata em 20/11/2026*; *"Próxima vaga"* continua no cartão.
 
@@ -137,14 +137,14 @@ Seletor de unidade · consolidado · catálogo herdado. **Zero migração.**
 
 ✅ *14/11/2026* — **sugestão automática de van** pelo que já está declarado (*"a Van 2 já está em
 Santo André às 15h; quer ela também às 17h?"*): **sugere, nunca decide**, sobre a escolha
-opcional do 3.5.5.2. **Sugestão por GPS, só com app nativo** (`architecture.md` §5, §7 de `notificacoes.md`).
+opcional do `docs/arch/modelagem-dados.md` §3.5.5.2. **Sugestão por GPS, só com app nativo** (`architecture.md` §5, §7 de `notificacoes.md`).
  
 ### 8.21 ~~Escolher a van nominalmente ao abrir a vaga~~ — ✅ *entrou no MVP em 14/11/2026 (E4)*
  
 ~~*Preparação:* `Agendamento.van_id` já existe e já é editável. **Zero migração.**~~
 
-Saiu do step 2: a escolha **opcional** da van na vaga está no 3.5.5.2, com o desenho no
-3.5.5.10. **Exige migration** (as duas tabelas de ligação) — a preparação acima não bastava,
+Saiu do step 2: a escolha **opcional** da van na vaga está no `docs/arch/modelagem-dados.md` §3.5.5.2, com o desenho no
+`docs/arch/modelagem-dados.md` §3.5.5.10. **Exige migration** (as duas tabelas de ligação) — a preparação acima não bastava,
 porque a escolha é da **vaga**, e `Agendamento.van_id` é do atendimento. O que fica no step 2 é a
 **sugestão automática** (§8.20).
 
@@ -164,7 +164,7 @@ e um dono que precisa convencer cada cliente a se cadastrar do zero não migra.
    convite, ativa e aceita os termos. **Sem ativação no prazo, os dados são apagados.** Dado
    pendente não serve para nada além do convite. `docs/arch/seguranca-lgpd.md` §16.7.
 2. **Pagamento.** Os banhos programados pelo dono ficam **"aguardando o cliente"** até ele
-   ativar e pagar (ou cadastrar cartão, `docs/arch/financeiro.md` §14.7) — mantém o pagamento antecipado (3.6.5).
+   ativar e pagar (ou cadastrar cartão, `docs/arch/financeiro.md` §14.7) — mantém o pagamento antecipado (`docs/arch/modelagem-dados.md` §3.6.5).
 3. **Comissão sobre cliente trazido pelo próprio fornecedor** — menor, carência ou igual.
    **Decisão de negócio antes de construir.**
 4. **Depende do agendamento recorrente (8.5)** — desenhar junto.
@@ -186,7 +186,7 @@ nenhum dos dois:
 **Perguntas que o desenho vai ter que responder** *(registradas, não decididas)*:
 
 - **O banho "aguardando o cliente" segura a vaga?** Hoje a única coisa que trava slot sem
-  pagamento é `AGUARDANDO_PAGAMENTO`, por **20 minutos** (3.7.3, `docs/arch/concorrencia-agenda.md` §10.2). Segurar dias sem
+  pagamento é `AGUARDANDO_PAGAMENTO`, por **20 minutos** (`docs/arch/modelagem-dados.md` §3.7.3, `docs/arch/concorrencia-agenda.md` §10.2). Segurar dias sem
   pagamento é outra regra — e quem perde se o cliente nunca ativar é o próximo tutor que
   queria aquele horário.
 - **Quem é o controlador do dado pendente** — o pet shop, que digitou, ou a plataforma? `docs/arch/seguranca-lgpd.md` §16.7.

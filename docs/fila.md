@@ -600,7 +600,7 @@ sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | *nenhum (§3.1.1)* |
 | **Tipo** | `documento` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 **Objetivo.** Fazer as 150 referências abaixo apontarem para o arquivo onde a seção mora hoje:

@@ -24,11 +24,11 @@ não da view — se ficar na view, a próxima view esquece.
  
 **Extrato, comissão, custos e o valor da reserva.** Ele vê o serviço, o pet e o horário.
  
-Como o pagamento é **sempre antecipado** (3.6.5), ele não precisa do valor para operar — e
+Como o pagamento é **sempre antecipado** (`docs/arch/modelagem-dados.md` §3.6.5), ele não precisa do valor para operar — e
 essa é a razão de o recorte ser limpo em vez de negociado.
 
 > ✅ **Revisto em 15/11/2026 — o celular do tutor é visível ao dono e ao `OPERADOR`**, na agenda
-> do dia, com o botão *"Ligar"*. Sem chat in-app (8.3) e com motorista e banhista entrando como
+> do dia, com o botão *"Ligar"*. Sem chat in-app (`docs/arch/roadmap.md` §8.3) e com motorista e banhista entrando como
 > `OPERADOR`, é por ele que o balcão fala com o tutor (`notificacoes.md` §9.1). **O resto do
 > recorte não muda:** o `OPERADOR` segue sem ver extrato, comissão, custos e valor. T-017.
 
@@ -43,9 +43,9 @@ essa é a razão de o recorte ser limpo em vez de negociado.
 |---|---|
 | **Número do cartão** (PAN, CVV) | ❌ **Nunca.** É PCI — ter no banco é **incidente**, não bug |
 | **Token do gateway** | ✅ **Sim**, com opt-in (`docs/arch/financeiro.md` §14.7). Não vale nada fora da nossa conta |
-| **Coordenada real do cliente** | ❌ **Não.** O sistema usa o **centroide da região** (3.8.5) |
+| **Coordenada real do cliente** | ❌ **Não.** O sistema usa o **centroide da região** (`docs/arch/modelagem-dados.md` §3.8.5) |
  
-**O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (3.6.10)
+**O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (`docs/arch/modelagem-dados.md` §3.6.10)
 — e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.
  
 > ⚠️ **O Sentry não pode virar depósito desse dado.** `send_default_pii=False` é o que
@@ -62,7 +62,7 @@ dois se resolvem assim:
   `endereco_logradouro`, `endereco_numero`, `endereco_complemento`, `endereco_bairro_texto`
   e `endereco_regiao`, **os seis juntos**, porque o CHECK `reserva_endereco_inteiro_ou_nenhum`
   não aceita meio endereço. A cidade do atendimento continua em
-  `Agendamento.parada_movel.regiao` (3.6.2, E3.x3);
+  `Agendamento.parada_movel.regiao` (`docs/arch/modelagem-dados.md` §3.6.2, E3.x3);
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
 #### 16.4.1 O fluxo da exclusão — *22/11/2026* (pendência 17) → **T-042**
@@ -135,6 +135,6 @@ só para marketing** — e marketing não existe no MVP.
 celular e pets de alguém que **ainda não contratou nada com a plataforma** — e execução de
 contrato não cobre quem não é parte do contrato.
 
-Por isso o pré-requisito do 8.22: **cadastro pendente, usado só para o convite, apagado sem
+Por isso o pré-requisito do `docs/arch/roadmap.md` §8.22: **cadastro pendente, usado só para o convite, apagado sem
 ativação no prazo, e aceite dos termos na ativação.** Base legal e controlador do dado
 pendente vão para o jurídico **junto com a política de privacidade (G60)**, antes de construir.

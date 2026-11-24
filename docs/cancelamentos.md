@@ -197,13 +197,13 @@ Valores **configuráveis**, nunca hardcoded.
 sumir (50%). É o que ensina o caminho certo.
 
 > ✅ ***19/11/2026 — duas exceções: sem retenção, mesmo com menos de 4h*** (`docs/mocks/telas.md`,
-> perguntas 12 e 13; `architecture.md` 3.7.4, origem `CLIENTE` nas duas):
+> perguntas 12 e 13; `docs/arch/modelagem-dados.md` 3.7.4, origem `CLIENTE` nas duas):
 >
 > 1. **O tutor cancela antes de fazer o Pix.** Nada foi pago, então não há o que reter: *"Você
 >    ainda não fez o Pix desta reserva. Cancelar não custa nada, mesmo com menos de 4 horas."*
 >    Se o Pix tiver sido feito e ainda não confirmado, o pet shop devolve o valor
->    (`tutor-agendamentos.html` C4). Vale até a reserva expirar (20 min, `architecture.md` 3.7.3).
-> 2. **O pet faleceu** (`architecture.md` 3.3). As reservas futuras dele são canceladas **sem
+>    (`tutor-agendamentos.html` C4). Vale até a reserva expirar (20 min, `docs/arch/modelagem-dados.md` 3.7.3).
+> 2. **O pet faleceu** (`docs/arch/modelagem-dados.md` 3.3). As reservas futuras dele são canceladas **sem
 >    custo, independentemente da antecedência**; numa reserva com outros pets, **o tutor escolhe
 >    quais cancelar** (o que faleceu sempre; os outros vêm desmarcados), e o taxi dog segue o
 >    último pet ativo (P6, `multiplos-pets.md` §3.5.1). Pix já pago: o pet shop devolve em até
@@ -602,7 +602,7 @@ pet shop"*. **Informação já resolve**, a custo administrativo zero.
  
 ## 9. Consequência para o modelo de dados
  
-> ✅ **Fechado na sub-decisão 3.7** de `architecture.md`. O dinheiro está no **`docs/arch/financeiro.md` §14**.
+> ✅ **Fechado na sub-decisão 3.7** de `docs/arch/modelagem-dados.md`. O dinheiro está no **`docs/arch/financeiro.md` §14**.
  
 ```
 Agendamento
@@ -642,7 +642,7 @@ Cinco distinções que precisam existir no schema:
 | ~~C8~~ | Aviso prévio ao fornecedor antes de consultar o cliente | ✅ **Sim, a 1h de atraso** (§7.6) *(07/09)* |
 | ~~C9~~ | Antecipar a taxa por atraso do cliente | ✅ **Não — step 2**, com a multa e o ajuste (§7.4) *(07/09)* |
 | ~~C10~~ | Amostra mínima para exibir confiabilidade | ✅ **10 avaliações**, com a quantidade sempre visível (§8.1) *(07/09)* |
-| ~~C11~~ | Campos `motivo` / `origem` e custódia | ✅ Fechado em `architecture.md` **3.7** *(26/08)* |
+| ~~C11~~ | Campos `motivo` / `origem` e custódia | ✅ Fechado em `docs/arch/modelagem-dados.md` **3.7** *(26/08)* |
 | **C12** | **Medir no piloto a frequência de remarcação tardia** — decide se a multa do §2.5 sobe na fila | ⬜ **após o piloto** |
 | **C13** | Remarcação tardia repetida deve alimentar o contador de §3.4? | ⬜ **após o piloto** |
  
