@@ -1,7 +1,7 @@
 # Pet Hub — Agendamento de múltiplos pets
  
 > Requisito de produto e sua consequência de modelagem. Alimenta as sub-decisões
-> **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/architecture.md`.
+> **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/arch/modelagem-dados.md`.
 >
 > **Data:** 24/08/2026 · atualizado em 25/08 (§3.1, §4), **07/09/2026** (P1, P3, P4) e
 > **14/11/2026** (P5, P6) e **18/11/2026** (§3.1: sequencial na grade do fixo, T-058)
@@ -49,7 +49,7 @@ termina em momento diferente, pode ser cancelado sem o outro, e recebe avaliaç�
 **Consequência:** pagamento, estorno e comissão passam a ter dois níveis — o da reserva (o
 dinheiro) e o do agendamento (a execução).
  
-> ✅ **P4 fechada** — `Reserva` está modelada em `architecture.md` **3.6.2**, e o dinheiro
+> ✅ **P4 fechada** — `Reserva` está modelada em `docs/arch/modelagem-dados.md` **3.6.2**, e o dinheiro
 > dela em **`docs/arch/financeiro.md` §14** (ponto 4).
  
 ---
@@ -266,7 +266,7 @@ sai, vai ao mesmo endereço e volta. Um pet a menos libera **um lugar** no veíc
 > ⬜ **Construção:** o estorno do último cancelamento inclui a linha do taxi dog no recálculo
 > do split e na invariante "soma zero" — `architecture.md` **G62**.
 
-> ✅ ***19/11/2026 — pet que faleceu*** (`architecture.md` 3.3, `cancelamentos.md` §3;
+> ✅ ***19/11/2026 — pet que faleceu*** (`docs/arch/modelagem-dados.md` 3.3, `cancelamentos.md` §3;
 > `docs/mocks/telas.md`, pergunta 13): numa reserva com outros pets, **o tutor escolhe quais pets
 > cancelar** — o que faleceu sempre; os outros vêm desmarcados. **Sem retenção, mesmo com menos de
 > 4h.** Esta tabela continua valendo para o taxi dog: enquanto outro pet vai, o taxi dog continua;
@@ -285,7 +285,7 @@ Uma avaliação **por agendamento** (portanto por pet), não por reserva.
 | ~~P1~~ | "Mais de um pet" = mesmo tutor | ✅ **Sim** — a reserva é de um cliente só (§1.1) *(07/09)* |
 | ~~P2~~ | Arranjo sequencial apenas, ou também paralelo? | ✅ **Os dois** — e o cliente escolhe o horário, não o recurso *(25/08)* |
 | ~~P3~~ | Pets da mesma reserva nunca separados entre viagens? | ✅ **Podem, com alerta** — e o alerta da volta é o que importa (§3.2.1) *(07/09)* |
-| ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `architecture.md` **3.6.2** e **`docs/arch/financeiro.md` §14** |
+| ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `docs/arch/modelagem-dados.md` **3.6.2** e **`docs/arch/financeiro.md` §14** |
 | ~~P5~~ | Volta com 2+ pets quando juntos estoura o teto de tempo fora | ✅ **O tutor diz no carrinho**; a preferência só vale se juntos estourar o teto, e nada é bloqueado (§3.2.2) *(14/11)* |
 | ~~P6~~ | O que acontece com o taxi dog quando pets da reserva são cancelados | ✅ **Segue o último pet ativo** — parcial não dá desconto; o último leva o taxi dog com o mesmo desfecho (§3.5.1) *(14/11)* |
  
