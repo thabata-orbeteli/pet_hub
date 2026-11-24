@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError, connection
 from django.http import Http404, JsonResponse
@@ -23,12 +22,14 @@ def health(request):
     return JsonResponse({"status": "ok"})
 
 
-@login_required
 def inicio(request):
-    """Despacho por papel depois do login (E3.5 C1). Membro vem primeiro: dono
-    de pet shop que também é tutor cai no painel. Sem nenhum vínculo, a equipe
-    do Pet Hub (`is_staff`) vai para o Admin; o resto recebe 403 — a conta
-    existe, mas não há tela para ela."""
+    """A porta de entrada. O visitante vai para a busca, que não pede conta
+    (decisão de 14/11, T-056). Logado, é o despacho por papel (E3.5 C1). Membro
+    vem primeiro: dono de pet shop que também é tutor cai no painel. Sem nenhum
+    vínculo, a equipe do Pet Hub (`is_staff`) vai para o Admin; o resto recebe
+    403 — a conta existe, mas não há tela para ela."""
+    if not request.user.is_authenticated:
+        return redirect("busca")
     if Membro.objects.filter(user=request.user).exists():
         return redirect("agenda_do_dia")
     if PerfilCliente.objects.filter(user=request.user).exists():
