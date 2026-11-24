@@ -2,7 +2,8 @@
 (§3.5.6, §10.2, §10.5–10.9).
 
 Uma transação, tudo ou nada; recurso atribuído na criação, em
-AGUARDANDO_PAGAMENTO, o primeiro livre por ordem de cadastro (D1); parada
+AGUARDANDO_PAGAMENTO — no fixo, o profissional do plano, conferido exato
+(G66, T-060); no móvel, a primeira van livre por ordem de cadastro (D1); parada
 travada antes de contar (D3b); profissional/van travados antes de inserir
 (§10.9 E); ExclusionViolation e DeadlockDetected viram a mensagem do §10.6.
 
@@ -141,8 +142,17 @@ def outro_cliente(username="tutor2", regiao=None):
     return SimpleNamespace(cliente=cliente, pet=segundo_pet(cliente, nome="Rex"), endereco=endereco)
 
 
-def item_fixo(pet, hora, minuto=0, servicos=None, dia=DIA, **campos):
-    return ItemFixo(pet=pet, inicio=local_(hora, minuto, dia), servicos=servicos or [_banho()], **campos)
+def item_fixo(pet, hora, minuto=0, servicos=None, dia=DIA, profissional=None, **campos):
+    """O plano mais comum dos testes deste arquivo: a Amanda (`fixo.a`). Quem
+    precisa de outro profissional — paralelo, corrida — passa `profissional=`.
+    Desde a T-060 o checkout do fixo não atribui: confere o plano (G66)."""
+    return ItemFixo(
+        pet=pet,
+        inicio=local_(hora, minuto, dia),
+        servicos=servicos or [_banho()],
+        profissional=profissional or Profissional.objects.get(nome="Amanda"),
+        **campos,
+    )
 
 
 def item_movel(pet, parada, servicos=None, **campos):
@@ -165,11 +175,14 @@ def contagem():
     return Reserva.objects.count(), Agendamento.objects.count()
 
 
-# ─── a–d — fixo: D1, multi-pet paralelo e sequencial ───
+# ─── a–d — fixo: o plano (G66, T-060), multi-pet paralelo e sequencial ───
 
 
 @pytest.mark.django_db
-def test_fixo_um_pet_pega_o_profissional_de_menor_id_e_o_segundo_cliente_o_proximo(fixo):
+def test_fixo_um_pet_fica_com_o_profissional_do_plano_e_o_segundo_cliente_no_mesmo_e_recusado(fixo):
+    """O checkout confere o plano, não atribui: o segundo tutor com a Amanda
+    no plano recebe a mensagem do §10.6 — mesmo com o Rafael livre — e com o
+    Rafael no plano passa."""
     reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
 
     assert (reserva.fornecedor, reserva.cliente) == (fixo.fornecedor, fixo.cliente)
@@ -181,44 +194,175 @@ def test_fixo_um_pet_pega_o_profissional_de_menor_id_e_o_segundo_cliente_o_proxi
     assert (agendamento.inicio, agendamento.fim) == (local_(10), local_(11))
 
     outro = outro_cliente()
-    [do_outro] = criar_reserva(outro.cliente, fixo.fornecedor, [item_fixo(outro.pet, 10)]).agendamentos.all()
+    antes = contagem()
+    with pytest.raises(HorarioOcupado) as excinfo:
+        criar_reserva(outro.cliente, fixo.fornecedor, [item_fixo(outro.pet, 10)])
+    assert str(excinfo.value) == "Esse horário acabou de ser ocupado."
+    assert contagem() == antes
+    [do_outro] = criar_reserva(
+        outro.cliente, fixo.fornecedor, [item_fixo(outro.pet, 10, profissional=fixo.a2)]
+    ).agendamentos.all()
     assert do_outro.profissional == fixo.a2
 
 
 @pytest.mark.django_db
-def test_fixo_todos_ocupados_e_erro_amigavel_sem_nada_criado(fixo):
-    criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a, status=StatusAgendamento.AGENDADO)
+def test_fixo_profissional_do_plano_ocupado_e_a_mensagem_do_10_6_sem_nada_criado(fixo):
     criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a2)  # AGUARDANDO_PAGAMENTO ocupa
     antes = contagem()
 
-    with pytest.raises(HorarioIndisponivel) as excinfo:
-        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+    with pytest.raises(HorarioOcupado) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, profissional=fixo.a2)])
 
-    assert excinfo.value.pet == fixo.pet
-    assert str(excinfo.value) == "Não há mais horário às 10h para Thor."
+    assert str(excinfo.value) == "Esse horário acabou de ser ocupado."
     assert contagem() == antes
 
 
 @pytest.mark.django_db
 def test_fixo_multi_pet_paralelo_dois_profissionais_e_tudo_ou_nada(fixo):
-    """`multiplos-pets.md` §3.1 — dois recursos livres às 10h. Com um só livre
-    às 14h, nem o primeiro pet fica agendado (§10.5)."""
+    """`multiplos-pets.md` §3.1 — dois recursos livres às 10h. Às 14h o
+    Rafael do plano está ocupado: o Thor, com a Amanda, entra primeiro (D4) e
+    é desfeito junto — nem o primeiro pet fica agendado (§10.5)."""
     mel = segundo_pet(fixo.cliente)
 
-    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 10)])
+    reserva = criar_reserva(
+        fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 10, profissional=fixo.a2)]
+    )
     assert {ag.pet: ag.profissional for ag in reserva.agendamentos.all()} == {fixo.pet: fixo.a, mel: fixo.a2}
 
     criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
     antes = contagem()
-    with pytest.raises(HorarioIndisponivel) as excinfo:
-        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 14), item_fixo(mel, 14)])
-    assert excinfo.value.pet == mel
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(
+            fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 14), item_fixo(mel, 14, profissional=fixo.a2)]
+        )
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_fixo_plano_com_o_mesmo_profissional_em_dois_pets_ao_mesmo_tempo_e_recusado(fixo):
+    """Um plano que a grade não ofereceria (a Amanda nos dois, às 10h): a
+    releitura sob o lock enxerga o agendamento que esta reserva acabou de
+    inserir, e a reserva inteira cai com a mensagem — sem 500, sem metade."""
+    mel = segundo_pet(fixo.cliente)
+    antes = contagem()
+
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 10)])
+
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("qual", ["de_outro_pet_shop", "nenhum"])
+def test_fixo_plano_sem_profissional_desta_loja_e_recusado_antes_de_qualquer_lock(fixo, monkeypatch, qual):
+    """§16.1 — o plano nomeia o profissional; o de outra empresa (ou nenhum)
+    é recusado em `_validar`, com mensagem e não 500, sem `FOR UPDATE` e sem
+    gravar nada."""
+    travados = _registrando_travas(monkeypatch)
+    profissional = fixo.profissional_b if qual == "de_outro_pet_shop" else None
+    item = ItemFixo(pet=fixo.pet, inicio=local_(10), servicos=[_banho()], profissional=profissional)
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida, match="não está mais aberto"):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item])
+
+    assert (contagem(), travados) == (antes, [])
+    # Controle: o mesmo pedido com a Amanda, desta loja, trava a Amanda e passa.
+    assert criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]).pk is not None
+    assert travados == [fixo.a]
+
+
+def _registrando_travas(monkeypatch):
+    """Embrulha `_travar_profissional`: a lista devolvida guarda, na ordem,
+    quem a criação tentou travar."""
+    travar = servico._travar_profissional
+    travados = []
+
+    def registra_e_trava(profissional, fornecedor):
+        travados.append(profissional)
+        return travar(profissional, fornecedor)
+
+    monkeypatch.setattr(servico, "_travar_profissional", registra_e_trava)
+    return travados
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("o_que_mudou", ["apagado", "movido_para_outra_loja"])
+def test_fixo_profissional_do_plano_que_sumiu_da_loja_e_a_mensagem_e_nao_500(fixo, o_que_mudou):
+    """Entre a grade e o checkout o dono apaga a Bia (sem agendamento, o
+    Admin deixa) ou a move para a loja da empresa B. O plano chega com o
+    objeto velho — `_validar` não percebe —, e a trava, escopada nesta loja,
+    não acha a linha: *"Esse horário acabou de ser ocupado"*, nada gravado, e
+    nenhum `FOR UPDATE` na linha de outra empresa."""
+    bia = Profissional.objects.create(fornecedor=fixo.fornecedor, nome="Bia", funcao=Profissional.Funcao.ATENDE)
+    item = item_fixo(fixo.pet, 10, profissional=bia)
+    if o_que_mudou == "apagado":
+        Profissional.objects.filter(pk=bia.pk).delete()
+    else:
+        Profissional.objects.filter(pk=bia.pk).update(fornecedor=fixo.fornecedor_b_fixo)
+    antes = contagem()
+
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item])
+
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_fixo_motorista_no_plano_e_recusado(fixo):
+    """Quem DIRIGE não dá banho (§3.2): mesmo desta loja, ele não está entre
+    os livres da grade, e o plano com ele é recusado — o controle é a Amanda,
+    no mesmo horário."""
+    motorista = Profissional.objects.create(
+        fornecedor=fixo.fornecedor, nome="Zé", funcao=Profissional.Funcao.DIRIGE
+    )
+    antes = contagem()
+
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, profissional=motorista)])
+
+    assert contagem() == antes
+    assert criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]).pk is not None
+
+
+@pytest.mark.django_db
+def test_fixo_plano_trocado_trava_em_ordem_de_profissional_d4(fixo, monkeypatch):
+    """§10.8 D4 — inserções em `(inicio, recurso_id)`. O plano trocado do G66
+    (Thor, pk menor, com o Rafael; Mel com a Amanda, no mesmo início) trava a
+    Amanda primeiro: a ordem é a do recurso, não a do pet — a mesma do
+    bloqueio da loja, que trava todos por id."""
+    travados = _registrando_travas(monkeypatch)
+    mel = segundo_pet(fixo.cliente)
+
+    criar_reserva(
+        fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, profissional=fixo.a2), item_fixo(mel, 10)]
+    )
+
+    assert fixo.pet.pk < mel.pk and fixo.a.pk < fixo.a2.pk  # a premissa do cenário
+    assert travados == [fixo.a, fixo.a2]
+
+
+@pytest.mark.django_db
+def test_fixo_colisao_que_escapa_a_releitura_cai_na_constraint_e_vira_a_mensagem(fixo, monkeypatch):
+    """Sem o savepoint por candidato, a `ExclusionViolation` do INSERT sobe:
+    a releitura é forçada a dizer que o Rafael está livre, a constraint
+    IMMEDIATE recusa o INSERT, e a tradução dá a mensagem do §10.6 — sem 500
+    e sem nada gravado. É o backstop da §4.19 com prova."""
+    criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
+    monkeypatch.setattr(servico, "_profissionais_livres", lambda *_: [fixo.a2])
+    antes = contagem()
+
+    with pytest.raises(HorarioOcupado) as excinfo:
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10, profissional=fixo.a2)])
+
+    assert str(excinfo.value) == "Esse horário acabou de ser ocupado."
+    assert isinstance(excinfo.value.__cause__.__cause__, ExclusionViolation)
     assert contagem() == antes
 
 
 @pytest.mark.django_db
 def test_fixo_multi_pet_sequencial_pode_ser_o_mesmo_profissional(fixo):
-    """Itens fora de ordem de propósito: o serviço ordena por (inicio, pet)."""
+    """Itens fora de ordem de propósito: o serviço ordena por (inicio, profissional, pet)."""
     mel = segundo_pet(fixo.cliente)
 
     reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(mel, 11), item_fixo(fixo.pet, 10)])
@@ -260,24 +404,23 @@ def test_antecedencia_29_min_recusa_30_passa_e_31_dias_recusa(fixo, relogio):
 
 
 @pytest.mark.django_db
-def test_profissional_desativado_entre_a_leitura_e_o_lock_nao_e_atribuido(fixo, monkeypatch):
-    """A reconferência depois do FOR UPDATE (§10.9 E) é o que pega: o cálculo
-    já tinha devolvido `a` como candidato."""
+def test_profissional_do_plano_desativado_entre_a_leitura_e_o_lock_e_recusado(fixo, monkeypatch):
+    """A reconferência depois do FOR UPDATE (§10.9 E) é o que pega: a grade
+    tinha posto a Amanda no plano. Desde a T-060 a reserva não cai no Rafael —
+    o plano não vale mais, e o tutor relê a grade."""
     travar = servico._travar_profissional
 
-    def desativa_e_trava(profissional):
+    def desativa_e_trava(profissional, fornecedor):
         Profissional.objects.filter(pk=fixo.a.pk).update(ativo=False)
-        return travar(profissional)
+        return travar(profissional, fornecedor)
 
     monkeypatch.setattr(servico, "_travar_profissional", desativa_e_trava)
+    antes = contagem()
 
-    [agendamento] = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]).agendamentos.all()
-    assert agendamento.profissional == fixo.a2
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
 
-    Profissional.objects.filter(pk=fixo.a.pk).update(ativo=True)
-    criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
-    with pytest.raises(HorarioIndisponivel):
-        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 14)])
+    assert contagem() == antes
     assert not Agendamento.objects.filter(profissional__ativo=False, status__in=STATUS_ATIVOS).exists()
 
 
@@ -814,7 +957,7 @@ def test_concorrencia_fixo_um_profissional_livre_so_uma_reserva_passa(fixo):
     )
 
     assert isinstance(de_t1, Reserva)
-    assert isinstance(de_t2, (HorarioIndisponivel, HorarioOcupado)), de_t2
+    assert isinstance(de_t2, HorarioOcupado), de_t2
     assert Agendamento.objects.filter(profissional=fixo.a, inicio=local_(10), status__in=STATUS_ATIVOS).count() == 1
 
 
@@ -869,16 +1012,17 @@ def test_concorrencia_reserva_segura_e_bloqueio_do_profissional_e_recusado(fixo)
 
 
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
-def test_concorrencia_bloqueio_do_profissional_segura_e_a_reserva_cai_no_proximo(fixo):
+def test_concorrencia_bloqueio_do_profissional_segura_e_a_reserva_do_plano_e_recusada(fixo):
+    """A reserva espera o lock da Amanda, acorda e vê o bloqueio: o plano não
+    vale mais, e ela NÃO cai no Rafael (T-060) — mensagem do §10.6."""
     de_t1, de_t2 = corrida(
         lambda: criar_bloqueio(fixo.fornecedor, local_(10), local_(11), profissional=fixo.a),
         lambda: criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]),
     )
 
     assert isinstance(de_t1, Bloqueio)
-    assert isinstance(de_t2, Reserva), de_t2
-    [agendamento] = de_t2.agendamentos.all()
-    assert agendamento.profissional == fixo.a2
+    assert isinstance(de_t2, HorarioOcupado), de_t2
+    assert not Agendamento.objects.filter(status__in=STATUS_ATIVOS, profissional=fixo.a2, inicio=local_(10)).exists()
     assert not agendamento_ativo_dentro_de_bloqueio()
 
 
@@ -892,7 +1036,7 @@ def test_concorrencia_bloqueio_da_loja_segura_todos_e_a_reserva_e_recusada(fixo)
     )
 
     assert isinstance(de_t1, Bloqueio)
-    assert isinstance(de_t2, HorarioIndisponivel), de_t2
+    assert isinstance(de_t2, HorarioOcupado), de_t2
     assert not agendamento_ativo_dentro_de_bloqueio()
 
 
@@ -947,7 +1091,11 @@ def test_demonstracao_sem_o_for_update_da_parada_duas_reservas_passam_da_capacid
 def test_criacao_grava_um_evento_criado_por_agendamento(fixo):
     """O log começa no nascimento: `de_status` nulo, `para_status` igual ao
     status em que o agendamento nasce, e o ator é o tutor."""
-    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(segundo_pet(fixo.cliente), 10)])
+    reserva = criar_reserva(
+        fixo.cliente,
+        fixo.fornecedor,
+        [item_fixo(fixo.pet, 10), item_fixo(segundo_pet(fixo.cliente), 10, profissional=fixo.a2)],
+    )
 
     eventos = AgendamentoEvento.objects.filter(agendamento__reserva=reserva)
     assert eventos.count() == reserva.agendamentos.count() == 2
@@ -961,12 +1109,16 @@ def test_criacao_grava_um_evento_criado_por_agendamento(fixo):
 @pytest.mark.django_db
 def test_reserva_desfeita_nao_deixa_evento(fixo):
     """§10.5 tudo ou nada: se um pet fica sem horário, a reserva inteira some —
-    e o log não pode guardar o nascimento de um agendamento que não existe."""
-    Profissional.objects.filter(pk=fixo.a2.pk).update(ativo=False)
-    criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a, reserva=fixo.reserva_a_fixo)
+    e o log não pode guardar o nascimento de um agendamento que não existe.
+    O Thor, com a Amanda livre, chega a ser inserido (D4: ela vem antes); o
+    Rafael da Mel está ocupado, e a reserva cai inteira."""
+    criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a2, reserva=fixo.reserva_a_fixo)
+    mel = segundo_pet(fixo.cliente)
 
-    with pytest.raises(HorarioIndisponivel):
-        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(
+            fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 10, profissional=fixo.a2)]
+        )
 
     assert AgendamentoEvento.objects.count() == 0
 
@@ -1169,9 +1321,13 @@ def test_reserva_contigua_e_aceita(fixo, horas):
     """Os três arranjos do §3.1 passam sem caso especial no algoritmo: mesmo
     início (paralelo), encostado (sequencial) e os dois juntos."""
     pets = [fixo.pet] + [segundo_pet(fixo.cliente, nome=f"Pet {i}") for i in range(1, len(horas))]
+    # O plano: a Amanda, e o Rafael para quem divide o início com alguém antes.
+    profissionais = [fixo.a2 if hora in horas[:i] else fixo.a for i, hora in enumerate(horas)]
 
     reserva = criar_reserva(
-        fixo.cliente, fixo.fornecedor, [item_fixo(pet, hora) for pet, hora in zip(pets, horas, strict=True)]
+        fixo.cliente,
+        fixo.fornecedor,
+        [item_fixo(pet, hora, profissional=p) for pet, hora, p in zip(pets, horas, profissionais, strict=True)],
     )
 
     assert reserva.agendamentos.count() == len(horas)
@@ -1201,7 +1357,11 @@ def test_a_uniao_usa_o_maior_fim_ja_visto_e_nao_o_do_vizinho(fixo):
     reserva = criar_reserva(
         fixo.cliente,
         fixo.fornecedor,
-        [item_fixo(fixo.pet, 9, 30, servicos=[longo]), item_fixo(mel, 10), item_fixo(rex, 11, 30)],
+        [
+            item_fixo(fixo.pet, 9, 30, servicos=[longo]),
+            item_fixo(mel, 10, profissional=fixo.a2),
+            item_fixo(rex, 11, 30, profissional=fixo.a2),
+        ],
     )
 
     assert reserva.agendamentos.count() == 3
@@ -1211,8 +1371,8 @@ def test_a_uniao_usa_o_maior_fim_ja_visto_e_nao_o_do_vizinho(fixo):
 @pytest.mark.django_db
 def test_nove_e_vinte_horas_no_mesmo_dia_e_recusado(fixo):
     """O caso que o G43 nomeia: a validação de "mesmo dia" deixava passar. E a
-    recusa é `ReservaInvalida`, não `HorarioIndisponivel` — a contiguidade é
-    conferida ANTES de o sistema sair procurando profissional às 20h."""
+    recusa é `ReservaInvalida`, não `HorarioOcupado` — a contiguidade é
+    conferida ANTES de o sistema travar o profissional das 20h."""
     mel = segundo_pet(fixo.cliente)
 
     with pytest.raises(ReservaInvalida) as excinfo:

@@ -172,7 +172,13 @@ nunca "erro interno".
 - **G** — Remanejo e `AgendamentoEvento` são E2.5.
 - **Ordem de lock completa:** `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
   recursos em ordem de `(inicio, id)`. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
-  teto. O lock do candidato vive num **savepoint**: desfeito, solta o lock e tenta o próximo. ⚠️ O
+  teto. No **móvel** o lock da van candidata vive num **savepoint**: desfeito, solta o lock e tenta
+  a próxima. No **fixo**, desde 24/11/2026 (T-060), não há candidato: o profissional é o do plano,
+  travado com a query escopada no fornecedor, e plano que não vale mais derruba a reserva com a
+  mensagem do §10.6. ⚠️ A sequência do plano pode travar profissionais em ordem decrescente de id
+  (12h a Maria, 13h o João), enquanto o bloqueio da loja trava todos por id — um deadlock possível,
+  traduzido do lado da reserva; do lado do Admin do bloqueio, ainda sem tradução (achado do
+  `revisor-de-agenda` na T-060, registrado como risco, sem mudança de lock). ⚠️ O
   lock é na linha do recurso, sem dimensão de horário — reserva multi-pet ainda pode cruzar com
   outra; `DeadlockDetected` é o que §10.6 já traduz.
 - ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de

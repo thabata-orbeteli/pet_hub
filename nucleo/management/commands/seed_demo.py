@@ -861,7 +861,16 @@ class Command(BaseCommand):
         )
         if livre is None:
             return
-        criar_reserva(tutor.cliente, loja, [ItemFixo(pet=pet, inicio=livre.inicio, servicos=carrinho) for pet in pets])
+        # O plano (T-060): um profissional livre por pet, na ordem de cadastro.
+        # Livre pela MAIOR duração é livre pela de cada pet.
+        criar_reserva(
+            tutor.cliente,
+            loja,
+            [
+                ItemFixo(pet=pet, inicio=livre.inicio, servicos=carrinho, profissional=profissional)
+                for pet, profissional in zip(pets, livre.profissionais[: len(pets)], strict=True)
+            ],
+        )
 
     def _ja_agendado(self, pet, fornecedor, dia):
         """Qualquer agendamento do pet no fornecedor naquele dia, em qualquer
@@ -1179,7 +1188,14 @@ class Command(BaseCommand):
             criar_reserva(
                 base.ocupante,
                 fornecedor,
-                [ItemFixo(pet=pet, inicio=livres[0].inicio, servicos=[base.banho])],
+                [
+                    ItemFixo(
+                        pet=pet,
+                        inicio=livres[0].inicio,
+                        servicos=[base.banho],
+                        profissional=livres[0].profissionais[0],
+                    )
+                ],
             )
         raise CommandError(
             f"'{fornecedor.nome}' ainda tinha horário livre em {dia:%d/%m} depois de "

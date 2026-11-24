@@ -95,6 +95,7 @@ G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum códig
 | G40 | feito (alerta) | `_post_clean` em `agendamentos/admin.py`, `fornecedores/admin.py` · [tests/test_remanejo.py:331] | alarme de versão do Django |
 | G44 | só no doc | `services/remarcacao.py` (1 linha) | remarcação não existe |
 | ~~G45~~ | **feito** | `agendamentos/services/horarios_fixo.py` · `tests/test_horarios_fixo.py` | ✅ *16/11/2026 (T-006)*: (a)(b)(c) fechados; G66 registra o limite da atribuição |
+| ~~G66~~ | **feito** | `agendamentos/services/horarios_fixo.py` (`_plano_paralelo`, `_plano_sequencial`) · `_agendar_fixo` em `agendamentos/services/reserva.py` · `tests/test_horarios_fixo.py` | ✅ *24/11/2026 (T-060)*: a grade devolve o plano; o checkout confere o plano exato |
 | G46 | só no doc | [fornecedores/admin.py:158-200] fora do form · modelo certo em [agendamentos/admin.py:37-55] | sem teste de "erro no campo, não 500" |
 | G47 | só no doc | [busca.py:71] × [reserva.py:327] | duplicação existe |
 | G49 | só no doc | [reserva.py:183] | `ultima_observacao` sem filtro de fornecedor |

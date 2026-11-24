@@ -900,7 +900,7 @@ e os dois profissionais em turnos.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 > *19/11/2026:* G66 e G67 (b) decididos pela Thábata em 18/11 — *"a grade procura a melhor
@@ -930,6 +930,19 @@ nesta tarefa.
 - tela: nenhuma própria — a tela é a T-007.
 
 **Para se.** A validação do plano exigir mudar constraint ou lock (item 1).
+
+**Feito** *(24/11/2026)*. `HorarioReservavel` passou a devolver três **planos** — tuplas de
+`Passo(pet, inicio, profissional)`: `cabem` (cada pet sozinho), `para_todos` (paralelo, por
+emparelhamento com retrocesso; o primeiro ramo é a atribuição gulosa de antes) e `em_sequencia`
+(a primeira ordem que cabe, começando pela do carrinho). `ItemFixo.profissional` é
+**obrigatório**: `criar_reserva` no fixo trava o profissional do plano, reconfere e insere, sem
+cair no próximo — plano que não vale mais é `HorarioOcupado`. Profissional de outro pet shop (ou
+nenhum) é recusado antes do lock, e a trava é escopada no fornecedor: apagado ou movido entre a
+grade e o checkout dá a mensagem, não 500. Risco registrado sem decisão (§10.9): sequência com
+profissionais em ordem decrescente de id × bloqueio da loja pode dar deadlock — o Admin do
+bloqueio ainda não traduz. Constraint e mecanismo de lock iguais; as inserções seguem `(inicio,
+profissional)`, o D4. A `Escolha` de sessão do fixo fica com a T-007. Sem preferência pelo
+profissional do último atendimento no código — nenhum desempate novo.
 
 ### T-007 · fixo na tela de horário
 
