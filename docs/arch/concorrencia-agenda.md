@@ -135,7 +135,7 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
  
 | # | Pergunta | Decisão |
 |---|---|---|
-| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ *Revisto em 14/11 para o móvel:* primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (3.5.5.10). Sem escolha, segue a ordem de cadastro |
+| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ *Revisto em 14/11 para o móvel:* primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (3.5.5.10). Sem escolha, segue a ordem de cadastro. ✅ *Revisto em 24/11/2026 para o fixo (T-060, G66):* o profissional vem do **plano** que a grade ofereceu (`ItemFixo.profissional`, obrigatório); a criação trava esse profissional, reconfere e insere — **sem cair no próximo**: plano que não vale mais é *"Esse horário acabou de ser ocupado"* (§10.6). Inserções em `(inicio, profissional_id)`, o D4. Constraint e lock iguais |
 | D2 | Capacidade do fixo | **Derivada** dos profissionais `ATENDE`. O cálculo respeita `RegraDisponibilidade.profissional_id` quando preenchido e desconta `Bloqueio`. **Sem tela nova** — regra por profissional via Admin |
 | D3 | Concorrência do teto Σ vagas ≤ vans | `SELECT FOR UPDATE` no `Fornecedor`, em todo caminho que altera o teto — **inclusive desativar `Van`** |
 | D3b | Agendamentos ativos ≤ `vagas` da parada | `SELECT FOR UPDATE` na `ParadaMovel` antes de contar. Multi-pet trava uma vez e conta +N |
@@ -172,7 +172,13 @@ nunca "erro interno".
 - **G** — Remanejo e `AgendamentoEvento` são E2.5.
 - **Ordem de lock completa:** `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
   recursos em ordem de `(inicio, id)`. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
-  teto. O lock do candidato vive num **savepoint**: desfeito, solta o lock e tenta o próximo. ⚠️ O
+  teto. No **móvel** o lock da van candidata vive num **savepoint**: desfeito, solta o lock e tenta
+  a próxima. No **fixo**, desde 24/11/2026 (T-060), não há candidato: o profissional é o do plano,
+  travado com a query escopada no fornecedor, e plano que não vale mais derruba a reserva com a
+  mensagem do §10.6. ⚠️ A sequência do plano pode travar profissionais em ordem decrescente de id
+  (12h a Maria, 13h o João), enquanto o bloqueio da loja trava todos por id — um deadlock possível,
+  traduzido do lado da reserva; do lado do Admin do bloqueio, ainda sem tradução (achado do
+  `revisor-de-agenda` na T-060, registrado como risco, sem mudança de lock). ⚠️ O
   lock é na linha do recurso, sem dimensão de horário — reserva multi-pet ainda pode cruzar com
   outra; `DeadlockDetected` é o que §10.6 já traduz.
 - ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de

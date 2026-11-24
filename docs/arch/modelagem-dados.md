@@ -773,7 +773,10 @@ Step 2:   escolha e preferência de profissional (8.11)
   nunca depois do pagamento. É o que faz a constraint de `docs/arch/concorrencia-agenda.md` §10.2 travar o slot durante a
   janela de 20 min. **Regra de escolha: o primeiro recurso livre, por ordem de cadastro.**
   *16/09/2026, `docs/arch/concorrencia-agenda.md` §10.8 D1.* No móvel, desde **14/11/2026**, a ordem é a de preferência do
-  3.5.5.10 (vans escolhidas na vaga primeiro).
+  3.5.5.10 (vans escolhidas na vaga primeiro). **No fixo, desde 24/11/2026 (T-060, G66), quem
+  escolhe é a grade:** ela devolve um plano (pet, início, profissional) e a criação confere esse
+  plano exato, sem reatribuir — o primeiro livre por ordem de cadastro vira o primeiro ramo da
+  busca da grade. O tutor continua sem ver o profissional.
 > ⚠️ **`Agendamento.van_id` é para o móvel o que `profissional` é para o fixo** — mesmo
 > papel, mesma trava, mesma tela de remanejo.
  

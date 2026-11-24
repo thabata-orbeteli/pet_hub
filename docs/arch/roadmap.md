@@ -65,7 +65,7 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
 
 > ✅ *18/11/2026, Thábata (G66, G67 b):* **no Pet Shop, a melhor distribuição entra no MVP** — a
 > grade testa as ordens dos pets e as atribuições de profissional, no paralelo e na sequência, e
-> o checkout confere o plano escolhido (**T-060**). Seguem aqui o arranjo misto, o "2 de 3" e o
+> o checkout confere o plano escolhido (**T-060**, *feita em 24/11/2026*). Seguem aqui o arranjo misto, o "2 de 3" e o
 > sequencial entre paradas do Pet Móvel (`docs/arch/telas.md` §17.10).
  
 ### 8.10 Otimização e composição automática de viagem de taxi dog

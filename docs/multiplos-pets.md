@@ -75,7 +75,10 @@ Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranj
 > ✅ ***Revisto em 18/11/2026 pela Thábata* (G66, G67 b):** no Pet Shop a ordem do carrinho
 > deixa de ser a regra — a grade procura a melhor distribuição de pets e profissionais, no
 > paralelo e na sequência, e o checkout confere o plano escolhido (**T-060**). Misto e "2 de 3"
-> seguem no `docs/arch/roadmap.md` §8.9.
+> seguem no `docs/arch/roadmap.md` §8.9. ✅ ***Feito em 24/11/2026 (T-060):*** a sequência tenta
+> primeiro a ordem do carrinho e, se ela não cabe, as outras; o paralelo procura o emparelhamento
+> de pets e profissionais que cabe. Se o plano escolhido não vale mais no checkout, *"Esse horário
+> acabou de ser ocupado"* — nunca outro profissional em silêncio.
  
 **⚠️ E ficou mais simples do que se imaginava, porque no MVP o cliente escolhe o horário,
 não o recurso** (`docs/arch/modelagem-dados.md` §3.5.6). Com o horário dado pelo cliente, o sistema só
@@ -91,7 +94,9 @@ sobre um instante conhecido, não uma busca combinatória sobre a agenda inteira
 própria capacidade**.
  
 > A versão cara — **o sistema procurar sozinho o melhor arranjo** — fica para o step 2
-> (`docs/arch/roadmap.md` §8.9).
+> (`docs/arch/roadmap.md` §8.9). *Desde 18/11/2026 (G66, G67 b; feito na T-060 em 24/11), no Pet
+> Shop a busca da melhor ordem e do melhor emparelhamento entrou no MVP; o misto e o "2 de 3"
+> seguem no step 2.*
  
 ### 3.2 Taxi dog — ⚠️ capacidade conta **pets**, não clientes
  

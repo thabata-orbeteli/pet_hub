@@ -299,8 +299,11 @@ def test_fixo_pet_que_vira_idoso_ate_a_data_tem_o_acrescimo_e_o_preco_da_busca(a
     # A grade é a dos 90 min compostos na data: o último início é 16h30, não 17h.
     assert horarios[-1].inicio == instante_local(SEGUNDA, datetime.time(16, 30))
     escolhido = horarios[0]
+    [passo] = escolhido.cabem  # o plano de `[Só o Duque]`: o pet, o início e quem atende (T-060)
     reserva = criar_reserva(
-        a.cliente, resultado.fornecedor, [ItemFixo(pet=duque, inicio=escolhido.inicio, servicos=[a.banho])]
+        a.cliente,
+        resultado.fornecedor,
+        [ItemFixo(pet=passo.pet, inicio=passo.inicio, servicos=[a.banho], profissional=passo.profissional)],
     )
 
     # Fixo sem taxi dog: ninguém vai até o tutor, e nada do endereço dele é guardado (§16.3).
@@ -310,8 +313,9 @@ def test_fixo_pet_que_vira_idoso_ate_a_data_tem_o_acrescimo_e_o_preco_da_busca(a
     assert agendamento.fim - agendamento.inicio == datetime.timedelta(minutes=90)  # 60 + 15 = 75 → 90 na grade
     assert agendamento.condicoes_aplicadas == [{"slug": "IDOSO", "acrescimo_minutos": 15}]
     assert agendamento.valor_centavos == resultado.preco_centavos == _soma_dos_itens(agendamento) == 9000
-    assert escolhido.cabem == (duque,)
-    assert agendamento.profissional == a.profissional_a  # D1 — o horário não expõe quem atende
+    assert passo.pet == duque
+    # O plano traz quem atende e o checkout grava esse — a tela não o mostra (§3.5.6).
+    assert agendamento.profissional == passo.profissional == a.profissional_a
 
 
 # ─── Busca vazia ───

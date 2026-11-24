@@ -2,8 +2,9 @@
 substituída (E3.2a) · snapshot e itens (E3.2b) · endereço do móvel (E3.5).
 
 Uma transação, tudo ou nada (§10.5): `Reserva` + um `Agendamento` por pet, já
-em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — o primeiro livre, por
-ordem de cadastro —, o snapshot do atendimento e as linhas do carrinho
+em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — no fixo, o
+profissional do plano que a grade ofereceu, conferido exato (G66, T-060); no
+móvel, a primeira van livre —, o snapshot do atendimento e as linhas do carrinho
 congelados (§3.6.2, §3.6.3), e um evento `CRIADO` por agendamento (§3.7.5,
 E2.5). Sem HTTP (§4.1); COMPÕE a duração e o preço de cada pet internamente
 (`catalogo.services.compor_atendimento`, §3.4.3) — nenhum parâmetro de
@@ -32,8 +33,10 @@ desde o primeiro INSERT, e é isso que a mantém na ordem da cadeia (ver
 `constraints_imediatas`). O mesmo INSERT segura em KEY SHARE a `Regiao` do
 endereço — fora da cadeia, e sem risco: ninguém trava `Regiao` com FOR
 UPDATE. A exclusion constraint roda IMMEDIATE (D1) para a
-colisão aparecer no INSERT, dentro de um savepoint: o rollback do savepoint
-solta o lock do candidato, e o próximo é tentado.
+colisão aparecer no INSERT. No MÓVEL ela aparece dentro de um savepoint por
+van: o rollback do savepoint solta o lock da candidata, e a próxima é
+tentada. No FIXO não há candidato (T-060): o profissional é o do plano, e a
+colisão derruba a reserva inteira — `traduzindo_concorrencia` dá a mensagem.
 
 Tudo que sai daqui para a tela é `ErroDeReserva`, com mensagem pronta (§10.6:
 nunca "erro interno"). Erro de quem chama — duração fora da grade, móvel sem
@@ -73,8 +76,9 @@ __all__ = [
 
 
 class HorarioIndisponivel(ErroDeReserva):
-    """Sem recurso livre para um dos pets — a reserva inteira foi desfeita
-    (§10.5). `pet` é quem ficou sem horário."""
+    """MÓVEL: sem vaga ou van livre para um dos pets — a reserva inteira foi
+    desfeita (§10.5). `pet` é quem ficou sem horário. No fixo o plano é
+    conferido exato, e o que não vale mais é `HorarioOcupado` (T-060)."""
 
     def __init__(self, mensagem, pet):
         super().__init__(mensagem)
@@ -82,17 +86,21 @@ class HorarioIndisponivel(ErroDeReserva):
 
 
 class HorarioOcupado(ErroDeReserva):
-    """§10.6 — `ExclusionViolation` ou `DeadlockDetected` que escapou: outra
-    reserva ganhou a corrida. A tela recarrega a grade, sem o horário."""
+    """§10.6 — `ExclusionViolation` ou `DeadlockDetected` que escapou, ou o
+    plano do fixo que não vale mais sob o lock (T-060): outra reserva ganhou a
+    corrida. A tela recarrega a grade, sem o horário."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class ItemFixo:
-    """Um pet no fornecedor FIXO: o cliente escolhe o horário (3.5.6)."""
+    """Um pet no fornecedor FIXO: o cliente escolhe o horário (3.5.6), e o
+    profissional vem do PLANO que a grade ofereceu (`horarios_fixo.Passo`,
+    G66 — T-060). `criar_reserva` confere esse plano exato; não reatribui."""
 
     pet: object
     inicio: datetime.datetime  # UTC (§4.3), na grade
     servicos: list  # Servico — o carrinho deste pet (§3.4.3); compor_atendimento deriva o resto
+    profissional: Profissional  # o do plano — nunca escolhido pelo tutor (§3.5.6)
     observacao: str = ""  # catalogo-servicos.md §6.2 — a instrução do tutor para esta vez
 
 
@@ -112,7 +120,8 @@ class _Proximo(Exception):
 
 def constraints_imediatas():
     """§10.8 D1, §10.9 — na criação NADA fica para o COMMIT: nem a exclusion
-    constraint (a colisão tem que aparecer no INSERT, dentro do savepoint), nem
+    constraint (a colisão tem que aparecer no INSERT — no móvel, dentro do
+    savepoint da van; no fixo, derrubando a reserva com a mensagem), nem
     a FK. A FK do Django é DEFERRABLE INITIALLY DEFERRED, e o lock implícito
     dela — KEY SHARE na linha referenciada — só entraria no COMMIT, fora da
     ordem da cadeia: a reserva já segurando a Van esperaria o Fornecedor, que
@@ -271,6 +280,11 @@ def _validar(cliente, fornecedor, itens):
         if pet.cliente_id != cliente.pk:
             raise ReservaInvalida(f"{pet.nome} não é um pet seu.")
     _conferir_observacoes(itens)
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        # T-060 — o plano nomeia o profissional: antes de qualquer lock, ele é
+        # DESTE pet shop. Nunca se trava linha de outra empresa (§16.1).
+        if any(item.profissional is None or item.profissional.fornecedor_id != fornecedor.pk for item in itens):
+            raise ReservaInvalida("Esse horário não está mais aberto.")
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         if fornecedor.duracao_vaga_minutos is None:  # erro de cadastro, não do cliente — como na E2.3
             raise DuracaoDaVagaAusente("Fornecedor móvel sem duração da vaga — é ela que dá o teto (§3.5.5.6).")
@@ -451,8 +465,12 @@ def _conferir_antecedencia(inicios):
 # ─── FIXO — D1, D2, E ───
 
 
-def _travar_profissional(profissional):
-    return Profissional.objects.select_for_update().get(pk=profissional.pk)
+def _travar_profissional(profissional, fornecedor):
+    """A linha FRESCA do profissional do plano, travada — escopada no
+    fornecedor (§16.1): o `FOR UPDATE` só alcança linha deste pet shop, mesmo
+    que o objeto de quem chama esteja desatualizado. `None` se ele não existe
+    mais aqui (apagado ou movido entre a grade e o checkout): o plano não vale."""
+    return Profissional.objects.select_for_update().filter(pk=profissional.pk, fornecedor_id=fornecedor.pk).first()
 
 
 def _profissionais_livres(fornecedor, data_local, inicio, duracao_minutos):
@@ -464,54 +482,40 @@ def _profissionais_livres(fornecedor, data_local, inicio, duracao_minutos):
 
 
 def _agendar_fixo(reserva, fornecedor, itens, composicoes):
-    """Devolve os pares `(agendamento, composicao)` — é deles que saem as
-    linhas do carrinho, depois que todos os pets couberam (§10.5)."""
+    """G66 — T-060: confere o PLANO exato, sem reatribuir. Cada pet fica com o
+    profissional do `ItemFixo`, ou a reserva inteira cai com *"Esse horário
+    acabou de ser ocupado"* (§10.6) — mesmo que outro profissional esteja
+    livre: o plano que o tutor escolheu não vale mais, e a tela relê a grade.
+
+    Itens em `(inicio, profissional, pet)` — o D4 literal, `(inicio,
+    recurso_id)` nas inserções. Por item: trava o profissional (§10.9 E),
+    reconfere pelo MESMO cálculo da E2.2 — ativo, regra, bloqueio,
+    agendamentos, inclusive os que esta reserva acabou de inserir — e insere.
+    A sobreposição que escapar à releitura fica com a constraint IMMEDIATE,
+    e `traduzindo_concorrencia` a transforma na mesma mensagem.
+
+    Devolve os pares `(agendamento, composicao)` — é deles que saem as linhas
+    do carrinho, depois que todos os pets couberam (§10.5)."""
     fuso = fuso_parede()
     congelados = []
-    for item in sorted(itens, key=lambda i: (i.inicio, i.pet.pk)):  # D4: (inicio, id)
+    for item in sorted(itens, key=lambda i: (i.inicio, i.profissional.pk, i.pet.pk)):  # D4
         data_local = item.inicio.astimezone(fuso).date()
         composicao = composicoes[id(item)]
-        fim = item.inicio + datetime.timedelta(minutes=composicao.duracao_minutos)
-        for candidato in _profissionais_livres(fornecedor, data_local, item.inicio, composicao.duracao_minutos):
-            agendamento = _tentar_profissional(reserva, item, fim, candidato, data_local, composicao)
-            if agendamento is not None:
-                congelados.append((agendamento, composicao))
-                break
-        else:
-            hora = hora_parede(item.inicio)
-            raise HorarioIndisponivel(f"Não há mais horário às {hora} para {item.pet.nome}.", item.pet)
+        profissional = _travar_profissional(item.profissional, fornecedor)
+        livres = _profissionais_livres(fornecedor, data_local, item.inicio, composicao.duracao_minutos)
+        if profissional is None or profissional not in livres:
+            raise HorarioOcupado(MENSAGEM_HORARIO_OCUPADO)
+        agendamento = Agendamento.objects.create(
+            reserva=reserva,
+            pet=item.pet,
+            profissional=profissional,
+            inicio=item.inicio,
+            fim=item.inicio + datetime.timedelta(minutes=composicao.duracao_minutos),
+            observacao_atendimento=_observacao_do(item),
+            **_campos_do_snapshot(composicao),
+        )
+        congelados.append((agendamento, composicao))
     return congelados
-
-
-def _tentar_profissional(reserva, item, fim, candidato, data_local, composicao):
-    """Um savepoint por candidato: trava (§10.9 E), reconfere pelo MESMO cálculo
-    da E2.2 — ativo, regra, bloqueio, agendamentos — e insere. O rollback do
-    savepoint solta o lock: o próximo candidato não fica preso ao anterior.
-    Devolve o `Agendamento` criado, ou `None` para "tenta o próximo"."""
-    try:
-        with transaction.atomic():
-            profissional = _travar_profissional(candidato)
-            livres = _profissionais_livres(
-                reserva.fornecedor, data_local, item.inicio, composicao.duracao_minutos
-            )
-            if profissional not in livres:
-                raise _Proximo
-            agendamento = Agendamento.objects.create(
-                reserva=reserva,
-                pet=item.pet,
-                profissional=profissional,
-                inicio=item.inicio,
-                fim=fim,
-                observacao_atendimento=_observacao_do(item),
-                **_campos_do_snapshot(composicao),
-            )
-    except _Proximo:
-        return None
-    except IntegrityError as erro:
-        if isinstance(erro.__cause__, ExclusionViolation):
-            return None
-        raise
-    return agendamento
 
 
 # ─── MÓVEL — D3b, F, A ───

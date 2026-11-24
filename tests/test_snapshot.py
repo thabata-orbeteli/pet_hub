@@ -29,10 +29,10 @@ from psycopg.errors import CheckViolation, UniqueViolation
 from agendamentos.admin import CAMPOS_DO_AGENDAMENTO, AgendamentoAdmin, ItemAgendamentoInline
 from agendamentos.models import Agendamento, ItemAgendamento, StatusAgendamento
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade
-from agendamentos.services.reserva import HorarioIndisponivel, ItemFixo, ItemMovel, criar_reserva, ultima_observacao
+from agendamentos.services.reserva import HorarioOcupado, ItemFixo, ItemMovel, criar_reserva, ultima_observacao
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import definir_ancora
-from fornecedores.models import PoliticaCondicao
+from fornecedores.models import PoliticaCondicao, Profissional
 from nucleo.tempo import fuso_parede
 from pets.models import CondicaoPet, Raca
 from pets.services import criar_pet
@@ -111,8 +111,16 @@ def segundo_pet(cliente, nome="Mel", **campos):
     )
 
 
-def item_fixo(pet, hora, slugs=("banho",), **campos):
-    return ItemFixo(pet=pet, inicio=local_(hora), servicos=[_servico(slug) for slug in slugs], **campos)
+def item_fixo(pet, hora, slugs=("banho",), profissional=None, **campos):
+    """O plano mais comum: a Amanda. O segundo pet do paralelo passa o
+    Rafael — desde a T-060 o checkout confere o plano, não atribui (G66)."""
+    return ItemFixo(
+        pet=pet,
+        inicio=local_(hora),
+        servicos=[_servico(slug) for slug in slugs],
+        profissional=profissional or Profissional.objects.get(nome="Amanda"),
+        **campos,
+    )
 
 
 def item_movel(pet, parada, slugs=("banho",), **campos):
@@ -263,7 +271,7 @@ def test_fixo_multi_pet_congela_um_snapshot_por_pet(fixo):
     que responde "por que o do Thor custou 90 e o da Mel, 50?"."""
     mel = segundo_pet(fixo.cliente)
 
-    reserva = criar_reserva(fixo.cliente, fixo.fornecedor_a_fixo, [item_fixo(fixo.pet, 10), item_fixo(mel, 10)])
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor_a_fixo, [item_fixo(fixo.pet, 10), item_fixo(mel, 10, profissional=fixo.profissional_a2)])
 
     por_pet = {agendamento.pet: agendamento for agendamento in reserva.agendamentos.all()}
     thor, mel_ag = por_pet[fixo.pet], por_pet[mel]
@@ -284,7 +292,7 @@ def test_fixo_multi_pet_congela_os_itens_de_cada_pet_e_o_total_fecha(fixo):
     reserva = criar_reserva(
         fixo.cliente,
         fixo.fornecedor_a_fixo,
-        [item_fixo(fixo.pet, 10, ("banho", "hidratacao")), item_fixo(mel, 10)],
+        [item_fixo(fixo.pet, 10, ("banho", "hidratacao")), item_fixo(mel, 10, profissional=fixo.profissional_a2)],
     )
 
     por_pet = {agendamento.pet: agendamento for agendamento in reserva.agendamentos.all()}
@@ -410,13 +418,18 @@ def test_o_passado_nao_se_recalcula_quando_o_pet_e_a_celula_mudam_depois(fixo):
 
 @pytest.mark.django_db
 def test_reserva_desfeita_no_meio_nao_deixa_item_nenhum(fixo):
-    """§10.5 — tudo ou nada vale para os itens também: com um profissional só
-    livre às 14h, a reserva de dois pets cai inteira."""
+    """§10.5 — tudo ou nada vale para os itens também: o Rafael do plano está
+    ocupado às 14h, e a reserva de dois pets cai inteira — inclusive o Thor,
+    que a Amanda chegou a receber."""
     mel = segundo_pet(fixo.cliente)
     criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.profissional_a2, status=StatusAgendamento.AGENDADO)
 
-    with pytest.raises(HorarioIndisponivel):
-        criar_reserva(fixo.cliente, fixo.fornecedor_a_fixo, [item_fixo(fixo.pet, 14), item_fixo(mel, 14)])
+    with pytest.raises(HorarioOcupado):
+        criar_reserva(
+            fixo.cliente,
+            fixo.fornecedor_a_fixo,
+            [item_fixo(fixo.pet, 14), item_fixo(mel, 14, profissional=fixo.profissional_a2)],
+        )
 
     assert ItemAgendamento.objects.count() == 0
     assert Agendamento.objects.filter(reserva__cliente=fixo.cliente).count() == 1  # só o que o teste plantou
@@ -443,7 +456,7 @@ def test_fixo_multi_pet_grava_a_observacao_de_cada_pet_sem_as_bordas(fixo):
         fixo.fornecedor_a_fixo,
         [
             item_fixo(fixo.pet, 10, observacao="  tosa bem baixinha  "),
-            item_fixo(mel, 10, observacao="deixar a orelha comprida"),
+            item_fixo(mel, 10, profissional=fixo.profissional_a2, observacao="deixar a orelha comprida"),
         ],
     )
 
@@ -470,7 +483,10 @@ def test_sem_observacao_o_agendamento_nasce_com_texto_vazio(fixo):
     reserva = criar_reserva(
         fixo.cliente,
         fixo.fornecedor_a_fixo,
-        [item_fixo(fixo.pet, 10), item_fixo(segundo_pet(fixo.cliente), 10, observacao="   ")],
+        [
+            item_fixo(fixo.pet, 10),
+            item_fixo(segundo_pet(fixo.cliente), 10, profissional=fixo.profissional_a2, observacao="   "),
+        ],
     )
 
     assert {agendamento.observacao_atendimento for agendamento in reserva.agendamentos.all()} == {""}
