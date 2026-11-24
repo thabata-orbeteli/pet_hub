@@ -1084,7 +1084,7 @@ carrinho acompanha.
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` — 24/11/2026 |
 | **Merge** | `auto` |
 
 **Objetivo.** Parâmetro numérico inválido na busca é ignorado, não 500: `servico=²` passa no
@@ -1100,6 +1100,21 @@ estoura o limite do `int()` ali e em `_ids_numericos` (`views.py:227`).
 - tela: nenhuma.
 
 **Para se.** —
+
+**Feito** *(24/11/2026)*. `_ids_numericos` (`agendamentos/views.py`) aceita só dígito ASCII,
+com até 19 dígitos (o tamanho do `BigAutoField`), e a busca passou a usá-la em vez do
+`int()`/`isdigit` inline. É uma regra só para as três portas que leem `servico`: a busca, o
+link da busca para o carrinho e o formulário do bloco.
+
+- **Achado na exploração:** o `isdecimal` também aceitava dígito de outro alfabeto ("٣", "３"),
+  e o `int()` o convertia. `servico=٣` filtrava pelo id 3 em vez de ser ignorado.
+- **Decisão registrada:** o filtro é ASCII + tamanho antes do `int()`. Descartado o
+  `try/except ValueError`, que não pega o dígito de outro alfabeto.
+- **Decisão registrada:** `_id_ou_404` (pet, endereço, parada) não muda. `²`, 5.000 dígitos e um
+  id acima do bigint já dão 404 (o Django esvazia a consulta fora da faixa), e agora há teste
+  disso. Um pk em outro alfabeto ali só acha objeto do próprio tutor.
+- **Testes:** `tests/test_tela_busca.py` e `tests/test_tela_carrinho.py`, cada porta com o
+  controle ASCII; a tabela de ids inválidos está em `tests/apoio_ids.py`.
 
 ### T-056 · visitante anônimo chega à busca
 

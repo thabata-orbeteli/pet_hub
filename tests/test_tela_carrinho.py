@@ -23,6 +23,7 @@ from nucleo.tempo import hoje_parede, instante_local
 from pets.models import Pet, Raca
 from pets.services import criar_pet
 from tests.apoio_agenda import criar_agendamento
+from tests.apoio_ids import IDS_INVALIDOS
 
 
 @pytest.fixture
@@ -471,6 +472,35 @@ def test_servico_da_busca_que_o_fornecedor_nao_oferece_e_descartado(cesta):
     bloco = _bloco(resposta.content.decode(), cesta.pet)
     assert f'value="{cesta.banho.pk}" checked' in bloco
     assert f'value="{higienica.pk}"' not in bloco
+
+
+# T-053 — as duas portas do carrinho que leem `servico`: o link da busca (GET) e o
+# formulário do bloco (POST). O último caso de cada lista é o controle: o mesmo pk,
+# em dígitos ASCII, marca o banho — sem ele, "não marcado" passaria com qualquer view.
+CASOS_DO_ID = [*((como, IDS_INVALIDOS[como], False) for como in IDS_INVALIDOS), ("ascii", str, True)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("como", "escrever", "marca"), CASOS_DO_ID, ids=[c[0] for c in CASOS_DO_ID])
+def test_id_de_servico_no_link_da_busca_que_nao_e_numero_ascii_e_ignorado(cesta, como, escrever, marca):
+    resposta = cesta.client.get(
+        _carrinho(cesta.fornecedor), {"pet": cesta.pet.pk, "servico": escrever(cesta.banho.pk)}, follow=True
+    )
+
+    assert resposta.status_code == 200
+    bloco = _bloco(resposta.content.decode(), cesta.pet)
+    assert (f'value="{cesta.banho.pk}" checked' in bloco) is marca
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("como", "escrever", "marca"), CASOS_DO_ID, ids=[c[0] for c in CASOS_DO_ID])
+def test_id_de_servico_no_formulario_do_bloco_que_nao_e_numero_ascii_e_ignorado(cesta, como, escrever, marca):
+    _adicionar(cesta, cesta.pet)
+
+    resposta = cesta.client.post(f"{_carrinho(cesta.fornecedor)}pets/{cesta.pet.pk}/", {"servico": escrever(cesta.banho.pk)})
+
+    assert resposta.status_code == 302
+    assert (f'value="{cesta.banho.pk}" checked' in _bloco(_pagina(cesta), cesta.pet)) is marca
 
 
 # ─── Isolamento (§16.1) ───
