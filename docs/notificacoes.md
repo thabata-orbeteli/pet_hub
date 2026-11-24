@@ -750,7 +750,7 @@ finais dos três entram com as tarefas (T-070, T-042) e vão ao advogado junto c
 | ~~N3~~ | Fornecedor recebe WhatsApp fora do expediente? | ✅ **Não** — com contrapartida no painel (§9.1) *(07/09)* |
 | ~~N4~~ | Textos dos templates | ✅ **Completos** — §10 *(07/09)* |
 | ~~N5~~ | Deslize de fila abaixo de 1h30 | ✅ **≥ 20 min, e a cada +30** (§6.3) *(07/09)* |
-| ~~N6~~ | Modelagem de `ViagemTaxiDog` e `ParadaMovel` | ✅ `architecture.md` **3.5.4** e **3.5.5** |
+| ~~N6~~ | Modelagem de `ViagemTaxiDog` e `ParadaMovel` | ✅ `docs/arch/modelagem-dados.md` **3.5.4** e **3.5.5** |
 | ~~N7~~ | Onde a reconfirmação de peso de filhote encaixa | ✅ **Não é mensagem, é tela** (§2.4) *(07/09)* |
 | ~~N8~~ | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) *(07/09)* |
 | ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |

@@ -92,7 +92,7 @@ Fornecedor        a UNIDADE de atendimento
                   tipo   FIXO | MOVEL
 Profissional      fornecedor_id, nome, ativo,
                   funcao       ATENDE | DIRIGE      ← EXCLUSIVO
-                  user_id      NULO no MVP (ver 8.3)
+                  user_id      NULO no MVP (ver `docs/arch/roadmap.md` §8.3)
 ```
  
 > ⚠️ **`funcao` é exclusiva — não existe "ambas"** *(corrigido em 27/08/2026)*. Quem dá
@@ -238,7 +238,7 @@ resultado, pede-se o insumo.
 #### 3.3.3 Filhote não é condição — é deriva de peso
  
 **Muda de porte entre um banho e o outro.** Caso de **reconfirmação de peso** — step 2
-(8.8), e **é tela, não mensagem** (`notificacoes.md` §2.4).
+(`docs/arch/roadmap.md` §8.8), e **é tela, não mensagem** (`notificacoes.md` §2.4).
  
 #### 3.3.4 Peso declarado — incentivo, correção e reincidência
  
@@ -477,7 +477,7 @@ Fornecedor        + deslocamento_medio_minutos
 **O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
 atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
  
-⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — 8.18.
+⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — `docs/arch/roadmap.md` §8.18.
 
 ✅ **14/11/2026 — o taxi dog entra no piloto (onda 1)**, e o preço é escolha do fornecedor, em
 **três estados** (`architecture.md` §4.9): **não oferece** · **oferece com taxa** · **oferece incluso**. No
@@ -763,7 +763,7 @@ PadraoParadaMovelVan   padrao (FK) · van (FK, PROTECT) · UNIQUE (padrao, van)
  
 ```
 MVP:      pet  →  serviços  →  horário          (o sistema atribui o recurso)
-Step 2:   escolha e preferência de profissional (8.11)
+Step 2:   escolha e preferência de profissional (`docs/arch/roadmap.md` §8.11)
 ```
  
 - **`Agendamento.profissional` continua existindo** — muda **quem preenche**.
@@ -811,7 +811,7 @@ Reserva                    ← o dinheiro e a ida
                                  (14/11, G63 — genérica, não só taxi dog)
   pagamento_id                   referência no gateway
   status_pagamento               PENDENTE | PAGO | ESTORNADO_PARCIAL | ESTORNADO
-  serie_id                       ← nulo (recorrência, 8.5)
+  serie_id                       ← nulo (recorrência, `docs/arch/roadmap.md` §8.5)
  
   └── Agendamento            ← um por pet
         uuid, reserva_id, pet
@@ -1330,7 +1330,7 @@ sem a quantidade ao lado**.
 > - **Visitante só com a cidade:** sem km; *"Distância"* e *"Preço"* desativadas, com o motivo;
 >   vale *"Nota"*.
 > - **Sem "usar minha localização"** — step 2 (`architecture.md` §6, linha de 19/11).
-> - **Ordenar por disponibilidade** sai do MVP e vai para o **step 2** (8.16) — *decidido pela
+> - **Ordenar por disponibilidade** sai do MVP e vai para o **step 2** (`docs/arch/roadmap.md` §8.16) — *decidido pela
 >   Thábata em 20/11/2026*. *"Próxima vaga"* continua no cartão.
 
 ##### Filtros e cartão da busca ✅ *14/11/2026*

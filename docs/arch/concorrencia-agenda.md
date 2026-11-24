@@ -10,8 +10,8 @@
  
 ### 10.2 As constraints do banco
  
-**Quatro, todas no mesmo formato** — possível porque `funcao` é exclusiva (3.2) e porque a
-van entrou no `Agendamento` (3.5.5.4):
+**Quatro, todas no mesmo formato** — possível porque `funcao` é exclusiva (`docs/arch/modelagem-dados.md` §3.2) e porque a
+van entrou no `Agendamento` (`docs/arch/modelagem-dados.md` §3.5.5.4):
  
 ```sql
 -- profissional não dá dois banhos ao mesmo tempo (fornecedor FIXO)
@@ -56,7 +56,7 @@ ALTER TABLE agendamento ADD CONSTRAINT agendamento_van_com_parada
 #### ⚠️ O que a constraint **não** alcança: o teto de vagas
  
 `Σ vagas ≤ nº de vans` é **soma entre linhas**. Vai na camada de serviço, **como
-bloqueio** — 3.5.5.6.
+bloqueio** — `docs/arch/modelagem-dados.md` §3.5.5.6.
  
 O mesmo vale para **agendamentos ativos ≤ `vagas` da parada** (§10.8 D3b). As duas regras
 dependem de lock para valer sob concorrência.
@@ -88,13 +88,13 @@ partir de 1h30 ele é consultado** (`cancelamentos.md` §7).
  
 | Tarefa | Frequência | Onde a regra mora |
 |---|---|---|
-| Expirar `AGUARDANDO_PAGAMENTO` — *no MVP desde 19/11/2026: o Pix sem "Recebi o Pix" em 20 min (**T-067**)* | a cada minuto | 3.7.3 |
+| Expirar `AGUARDANDO_PAGAMENTO` — *no MVP desde 19/11/2026: o Pix sem "Recebi o Pix" em 20 min (**T-067**)* | a cada minuto | `docs/arch/modelagem-dados.md` §3.7.3 |
 | **Reconciliar pagamentos pendentes** | a cada N min | `docs/arch/financeiro.md` §14.5 |
 | **Varrer a régua de notificações** | a cada minuto | `docs/arch/motor-notificacoes.md` §15.1 |
 | Checar atraso de 1h e de 1h30 | contínua | `cancelamentos.md` §7 |
 | Fechar o repasse semanal | segunda-feira | `cancelamentos.md` §6.2 |
 | **Reconciliar saldo com o extrato do gateway** | semanal | `docs/arch/financeiro.md` §14.5 |
-| **Estender o horizonte de vagas** — com o lock do teto (§10.8 D3) | diária | 3.5.5.5 |
+| **Estender o horizonte de vagas** — com o lock do teto (§10.8 D3) | diária | `docs/arch/modelagem-dados.md` §3.5.5.5 |
 | **`pg_dump` para o R2** | semanal | `docs/arch/hospedagem.md` §13.6 |
 | **Gravar o próprio sinal de vida** | a cada minuto | `docs/arch/hospedagem.md` §13.5 |
  
@@ -135,7 +135,7 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
  
 | # | Pergunta | Decisão |
 |---|---|---|
-| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ *Revisto em 14/11 para o móvel:* primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (3.5.5.10). Sem escolha, segue a ordem de cadastro |
+| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ *Revisto em 14/11 para o móvel:* primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (`docs/arch/modelagem-dados.md` §3.5.5.10). Sem escolha, segue a ordem de cadastro |
 | D2 | Capacidade do fixo | **Derivada** dos profissionais `ATENDE`. O cálculo respeita `RegraDisponibilidade.profissional_id` quando preenchido e desconta `Bloqueio`. **Sem tela nova** — regra por profissional via Admin |
 | D3 | Concorrência do teto Σ vagas ≤ vans | `SELECT FOR UPDATE` no `Fornecedor`, em todo caminho que altera o teto — **inclusive desativar `Van`** |
 | D3b | Agendamentos ativos ≤ `vagas` da parada | `SELECT FOR UPDATE` na `ParadaMovel` antes de contar. Multi-pet trava uma vez e conta +N |
@@ -156,19 +156,19 @@ nunca "erro interno".
 - **B** — Serviço com duração maior que a vaga → recusa.
 - **C** — ~~O serviço de criação recebe a duração já composta~~ — **substituída na E3.2a**:
   `criar_reserva` agora COMPÕE o atendimento internamente, antes de qualquer lock (`docs/arch/modelagem-dados.md` §3.4.9).
-- **D** — Antecedência mínima e máxima (3.5.7) é conferida na criação, com parâmetros configuráveis
+- **D** — Antecedência mínima e máxima (`docs/arch/modelagem-dados.md` §3.5.7) é conferida na criação, com parâmetros configuráveis
   (`architecture.md` §4.12): `ANTECEDENCIA_MINIMA_MINUTOS = 30` e `ANTECEDENCIA_MAXIMA_DIAS = 30` — "1 mês" vira 30 dias,
   o mesmo horizonte da remarcação.
 - **E** — No fixo, a criação trava o `Profissional` escolhido (`FOR UPDATE`); criar `Bloqueio` de
   profissional trava o mesmo registro. Fecha a corrida reserva × bloqueio. **E o outro lado de
-  "agenda livre, reserva travada" (3.5.3):** bloqueio com agendamento ativo dentro de `[inicio, fim)`
+  "agenda livre, reserva travada" (`docs/arch/modelagem-dados.md` §3.5.3):** bloqueio com agendamento ativo dentro de `[inicio, fim)`
   é **recusado** — fechar horário com reserva é "fechar o dia" (`cancelamentos.md` §5.1), fora desta
   etapa. Bloqueio da **loja inteira** trava todos os `ATENDE` ativos, em ordem de id. **O Admin do
   `Bloqueio` passa pelo serviço**, como o da `ParadaMovel`.
 - **F** — Móvel sequencial: o pet seguinte vai numa parada posterior e tenta primeiro a van do pet
   anterior (`multiplos-pets.md` §3.3). ✅ *14/11/2026:* **vale mesmo que a vaga seguinte tenha
   outra van escolhida** — a van que já está no endereço ganha da escolha da vaga, se estiver
-  livre (3.5.5.10).
+  livre (`docs/arch/modelagem-dados.md` §3.5.5.10).
 - **G** — Remanejo e `AgendamentoEvento` são E2.5.
 - **Ordem de lock completa:** `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
   recursos em ordem de `(inicio, id)`. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
@@ -191,11 +191,11 @@ nunca "erro interno".
  
 ### 10.10 Decisões de construção da E2.5 — *21/09/2026*
  
-Eventos (3.7.5), máquina de estados (3.7.2) e remanejo — o que o §10.9 G deixou marcado.
+Eventos (`docs/arch/modelagem-dados.md` §3.7.5), máquina de estados (`docs/arch/modelagem-dados.md` §3.7.2) e remanejo — o que o §10.9 G deixou marcado.
  
 #### 1 — O log é append-only **por trigger no banco**, não por convenção de código
  
-`AgendamentoEvento` é a prova de quem-fez-o-quê numa contestação (3.7.5). Promessa em
+`AgendamentoEvento` é a prova de quem-fez-o-quê numa contestação (`docs/arch/modelagem-dados.md` §3.7.5). Promessa em
 docstring não sobrevive a um `.update()` distraído três etapas à frente, então a recusa
 desce para o banco: um trigger `BEFORE UPDATE OR DELETE ... FOR EACH ROW` que levanta
 exceção. É a primeira `RunSQL` do projeto — com `reverse_sql`, como toda migration daqui.
@@ -214,7 +214,7 @@ preenchido — igual às outras travas da agenda, e legível pelo mesmo helper d
  
 #### 2 — Transições numa tabela única, e `tipo` não repete o status
  
-A máquina do 3.7.2 vira **um dicionário só** no serviço (`TRANSICOES`), fonte única do que é
+A máquina do `docs/arch/modelagem-dados.md` §3.7.2 vira **um dicionário só** no serviço (`TRANSICOES`), fonte única do que é
 permitido. **Inclui `EM_ANDAMENTO → NAO_COMPARECEU`**, que o diagrama desenha e a operação
 confirma: no móvel a van chega ao endereço, o fornecedor marca início, e ninguém atende a
 porta — o prazo do cliente (`cancelamentos.md` §4.1) vence depois disso.
@@ -261,7 +261,7 @@ negativo, e isso é informação.
  
 `inicio`, `fim` e `parada_movel` ficam fora do `update_fields`, e no Admin são readonly: a
 garantia é estrutural, não uma regra que alguém precisa lembrar. **Remarcação — mudar o
-horário combinado — é 3.7.6 e fica fora da E2 inteira.**
+horário combinado — é `docs/arch/modelagem-dados.md` §3.7.6 e fica fora da E2 inteira.**
  
 **É aqui que o `DEFERRABLE` do §10.2 se paga.** Trocar a Amanda com o Rafael passa por um
 estado intermediário sobreposto, que só é legal se a conferência esperar o fim:
@@ -294,7 +294,7 @@ form do Admin sem tocar no campo viraria erro.
  
 #### 5 — `confirmacao` nasce `AGUARDANDO`, e a E2.5 não escreve nela
  
-O campo entra agora porque é do 3.7.1 e porque o painel o exibe; **quem o escreve é o motor de
+O campo entra agora porque é do `docs/arch/modelagem-dados.md` §3.7.1 e porque o painel o exibe; **quem o escreve é o motor de
 notificações (E6, `docs/arch/motor-notificacoes.md` §15)**. `NAO_RESPONDEU` é materializado, não derivado — e a confirmação
 continua sendo **termômetro, não portão**: ela não participa de nenhuma transição.
  

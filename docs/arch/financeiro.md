@@ -8,10 +8,10 @@
 > **Pix direto ao fornecedor**; a plataforma não toca no dinheiro, **não há gateway** e **não há
 > comissão** (decisão antes do oficial, **G64**). Vão para o step 2: gateway, split, subconta,
 > escrow, cartão, carteiras, cartão salvo (§14.7), confirmação automática do Pix por webhook
-> (§14.3), expiração automática de 20 min (3.7.3), **`MovimentoFinanceiro`** (§14.2) e
+> (§14.3), expiração automática de 20 min (`docs/arch/modelagem-dados.md` §3.7.3), **`MovimentoFinanceiro`** (§14.2) e
 > **reconciliação** (§14.5). **Retenção e estorno (`cancelamentos.md`) continuam sendo a regra e
 > aparecem nas telas**: no MVP quem aplica é o fornecedor, fora da plataforma, e o sistema grava
-> status, origem e antecedência (3.7.4, `docs/arch/concorrencia-agenda.md` §10.10 item 3). `architecture.md` §6, linhas de 15/11.
+> status, origem e antecedência (`docs/arch/modelagem-dados.md` §3.7.4, `docs/arch/concorrencia-agenda.md` §10.10 item 3). `architecture.md` §6, linhas de 15/11.
  
 ### 14.1 ⚠️ Quem paga a taxa do gateway — **o fornecedor, e ela sai de quem retém**
  
@@ -35,7 +35,7 @@ absorvesse, ele ficaria **negativo num atendimento que nunca existiu**.
 > **A taxa sai de quem fica com dinheiro da reserva. Se ninguém retém, a plataforma
 > absorve.**
  
-Tabela completa por desfecho em 3.6.7 e `cancelamentos.md` §3. **O fornecedor nunca fica
+Tabela completa por desfecho em `docs/arch/modelagem-dados.md` §3.6.7 e `cancelamentos.md` §3. **O fornecedor nunca fica
 negativo** — no pior caso recebe zero. **Isto fecha o C5 pelo mesmo princípio.**
  
 #### O efeito colateral, e ele é o melhor da decisão
@@ -49,7 +49,7 @@ lados**.
  
 **A comissão de 10% incide sobre o valor total da reserva, incluindo o taxi dog.** É
 serviço do fornecedor como qualquer outro, e separar criaria um segundo percentual para
-manter. `Reserva.comissao_percentual` é snapshot (3.6.2).
+manter. `Reserva.comissao_percentual` é snapshot (`docs/arch/modelagem-dados.md` §3.6.2).
  
 ### 14.2 `MovimentoFinanceiro` — e a invariante que vale por cem testes
  
@@ -64,7 +64,7 @@ MovimentoFinanceiro          append-only: nunca UPDATE, nunca DELETE
   parte                      CLIENTE | CUSTODIA | FORNECEDOR | PLATAFORMA | GATEWAY
   valor_centavos             ← COM SINAL, do ponto de vista da parte
   referencia_gateway
-  origem                     ← o enum de 3.7.4
+  origem                     ← o enum de `docs/arch/modelagem-dados.md` §3.7.4
   dados                      JSONB
 ```
  
@@ -135,7 +135,7 @@ a cada N minutos:
         não pago? → confirmar EXPIRADO e encerrar
 ```
  
-**Por que isto existe:** a borda de 3.7.3 (webhook atrasado sobre `EXPIRADO` dispara
+**Por que isto existe:** a borda de `docs/arch/modelagem-dados.md` §3.7.3 (webhook atrasado sobre `EXPIRADO` dispara
 estorno) só roda **se o webhook chegar atrasado**. Se ele nunca chegar, nada acontece — e o
 cliente descobre pelo extrato do cartão. É o caso 2 de `architecture.md` §4.23.1.
  
@@ -170,7 +170,7 @@ dele nele.
 ### 14.7 Cartão tokenizado — com opt-in
 
 > ✅ **Revisto em 15/11/2026: step 2.** O MVP não tem cartão (o seletor mostra *"Em breve"*,
-> 3.6.5). A decisão abaixo — opt-in, token, nunca o número — vale quando o gateway entrar.
+> `docs/arch/modelagem-dados.md` §3.6.5). A decisão abaixo — opt-in, token, nunca o número — vale quando o gateway entrar.
  
 **Guardamos o token do gateway, nunca o número** (`docs/arch/seguranca-lgpd.md` §16.3). É o que faz *"usar o cartão
 salvo"* funcionar, e o token não vale nada fora da nossa conta no gateway.
@@ -180,7 +180,7 @@ salvo"* funcionar, e o token não vale nada fora da nossa conta no gateway.
 **Entra no MVP, não na onda 2**, por motivo de produto: **banho e tosa é recorrente por
 natureza** — mensal, quinzenal. Se a segunda compra pedir o cartão de novo, o atrito cai em
 cima do cliente que mais vale. É uma coluna e um checkbox, e é o **precursor do agendamento
-recorrente** (8.5).
+recorrente** (`docs/arch/roadmap.md` §8.5).
  
 Com endereço e pets já salvos, mais *"repetir o último atendimento"*, a segunda compra vira
 três toques.

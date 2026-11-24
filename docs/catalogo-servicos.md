@@ -2,7 +2,7 @@
  
 > Definição das **categorias padronizadas pela plataforma**. É o vocabulário fixo que
 > todo fornecedor usa — não é texto livre. Vira dado semente (seed) do banco.
-> Alimenta a sub-decisão **3.4** de `docs/architecture.md`, **fechada em 25/08/2026**.
+> Alimenta a sub-decisão **3.4** de `docs/arch/modelagem-dados.md`, **fechada em 25/08/2026**.
 >
 > **Data:** 24/08/2026 · atualizado em 25/08/2026 (§1.6, §1.11, §1.12, §4.2, §4.5–§4.7,
 > §5, §6.2, §6.5) · **atualizado em 14/09/2026** — correção de pelo duplo: §1.1, §1.3,
