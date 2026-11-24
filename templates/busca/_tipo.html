@@ -1,0 +1,16 @@
+{# Filtro de tipo (§3.8.6): só com 2+ tipos na lista. A div fica sempre na página — é o alvo do hx-swap-oob. #}
+<div id="filtro-tipo"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% if mostrar_filtro_tipo %}
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">Tipo de atendimento</legend>
+        <div class="mt-1 flex rounded-lg border border-border bg-surface p-1">
+            {% for valor, rotulo in tipos_do_filtro %}
+            <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary {% if valor == tipo_escolhido %}bg-surface-raised font-semibold text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">
+                <input type="radio" name="tipo" value="{{ valor }}" id="id_tipo_{{ valor|default:'todos'|lower }}"{% if valor == tipo_escolhido %} checked{% endif %} class="sr-only">
+                {% if valor == tipo_escolhido %}<span aria-hidden="true">✓</span>{% endif %}{{ rotulo }}
+            </label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    {% endif %}
+</div>

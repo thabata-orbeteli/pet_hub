@@ -102,8 +102,8 @@ def test_nenhuma_cor_crua_do_tailwind():
 # ─── alvo de toque ───
 
 TAG_CONTROLE = re.compile(r"<(a|button|select|input)\b[^>]*>", re.S)
-LABEL_COM_CHECKBOX = re.compile(r"<label\b[^>]*>\s*<input\b[^>]*type=\"checkbox\"", re.S)
-NAO_CLICAVEL = re.compile(r'type="(hidden|checkbox)"')
+LABEL_COM_CHECKBOX = re.compile(r"<label\b[^>]*>\s*<input\b[^>]*type=\"(checkbox|radio)\"", re.S)
+NAO_CLICAVEL = re.compile(r'type="(hidden|checkbox|radio)"')
 
 
 def _sem_alvo(html):
@@ -112,7 +112,7 @@ def _sem_alvo(html):
     for m in TAG_CONTROLE.finditer(html):
         tag = m.group(0)
         if m.group(1) == "input" and NAO_CLICAVEL.search(tag):
-            continue  # o checkbox mede pelo <label> que o envolve
+            continue  # checkbox e rádio medem pelo <label> que os envolve
         if "min-h-toque" not in tag:
             faltando.append(tag)
     for m in LABEL_COM_CHECKBOX.finditer(html):
@@ -128,10 +128,12 @@ def test_o_verificador_de_toque_acusa_controle_pequeno():
     assert _sem_alvo('<input type="text" name="cep" class="px-3 py-2">')
     assert _sem_alvo('<select name="pet" class="px-3">')
     assert _sem_alvo('<label class="flex gap-2">\n    <input type="checkbox" name="servico">')
+    assert _sem_alvo('<label class="flex gap-2">\n    <input type="radio" name="tipo" class="sr-only">')
 
     assert not _sem_alvo('<a href="#" class="inline-flex min-h-toque items-center">Voltar</a>')
     assert not _sem_alvo('<input type="hidden" name="pet" value="1">')
     assert not _sem_alvo('<label class="flex min-h-toque gap-2">\n    <input type="checkbox" class="size-5">')
+    assert not _sem_alvo('<label class="flex min-h-toque gap-2">\n    <input type="radio" class="sr-only">')
 
 
 def test_todo_controle_clicavel_tem_o_alvo_de_toque():
