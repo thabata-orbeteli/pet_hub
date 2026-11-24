@@ -15,4 +15,5 @@ IDS_INVALIDOS = {
     "arabico-indico": lambda pk: _com_digitos(pk, "٠"),
     "largura-total": lambda pk: _com_digitos(pk, "０"),
     "5000-digitos": lambda _pk: "1" * 5000,  # passa do limite de 4.300 do int()
+    "acima-do-bigint": lambda _pk: "9999999999999999999",  # 19 dígitos, mas > 2⁶³ − 1
 }

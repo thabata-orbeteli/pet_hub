@@ -265,21 +265,26 @@ def _endereco_do_tutor(perfil, valor):
     return get_object_or_404(Endereco, pk=_id_ou_404(valor), cliente=perfil)
 
 
-# O maior id do `BigAutoField` (2⁶³ − 1) tem 19 dígitos: com mais que isso, nenhum id
-# existe. É teto de tamanho, não de valor — um número de 19 dígitos acima de 2⁶³ − 1 passa,
-# e é inofensivo porque os ids só são comparados em Python (`servicos_validos`, a busca).
+# O maior id do `BigAutoField` é 2⁶³ − 1, de 19 dígitos. O teto de tamanho barra o texto
+# gigante antes do `int()`; o teto de valor barra os 19 dígitos acima de 2⁶³ − 1, que
+# virariam 500 ao serem passados a uma consulta do banco.
 DIGITOS_MAXIMOS_DO_ID = 19
+ID_MAXIMO = 2**63 - 1
 
 
 def _ids_numericos(valores):
     """Os ids da query ou do formulário que são número; o resto é descartado, nunca
     500 (T-053). Só dígito ASCII: "²" passa no `isdigit` e quebra o `int()`; "٣" e
     "３" passam no `isdecimal` e o `int()` os converte num id que ninguém escreveu.
-    E com limite de tamanho: acima de 4.300 dígitos o `int()` levanta `ValueError`."""
+    E com limite de tamanho (acima de 4.300 dígitos o `int()` levanta `ValueError`) e de
+    valor (acima de 2⁶³ − 1 nenhum id existe)."""
     return {
         int(valor)
         for valor in valores
-        if valor.isascii() and valor.isdecimal() and len(valor) <= DIGITOS_MAXIMOS_DO_ID
+        if valor.isascii()
+        and valor.isdecimal()
+        and len(valor) <= DIGITOS_MAXIMOS_DO_ID
+        and int(valor) <= ID_MAXIMO
     }
 
 
