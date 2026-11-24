@@ -38,6 +38,18 @@ def sem_variaveis_do_rodar_fila(monkeypatch):
         monkeypatch.delenv(nome)
 
 
+@pytest.fixture(autouse=True)
+def _viacep_do_endereco_sem_rede(monkeypatch):
+    """Gravar endereço consulta o ViaCEP pelo bairro (§3.8.1, T-009). Nenhum teste
+    vai à rede: o falso responde "CEP desconhecido", e o endereço fica na cidade
+    da faixa — o comportamento de antes dos bairros. Quem precisa de bairro põe a
+    própria resposta (`tests/test_bairros.py`).
+
+    O patch é na ligação de `regioes.bairros`, não em `regioes.viacep`: os testes
+    do cliente do ViaCEP continuam exercendo o `consultar_cep` de verdade."""
+    monkeypatch.setattr("regioes.bairros.consultar_cep", lambda cep: None)
+
+
 class Relogio:
     """`agora()` congelado e ajustável dentro do teste: `relogio.momento = ...`."""
 

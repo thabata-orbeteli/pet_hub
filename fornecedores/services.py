@@ -1,5 +1,6 @@
 from pets.models import CondicaoPet
-from regioes.services import normalizar_cep, resolver_regiao_por_cep
+from regioes.bairros import resolver_regiao_do_endereco
+from regioes.services import normalizar_cep
 
 from .models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Van, Veiculo
 
@@ -12,10 +13,23 @@ class TipoFornecedorInvalido(Exception):
 
 def derivar_regiao_do_endereco(fornecedor):
     """Normaliza `endereco_cep` e deriva `endereco_regiao` dele, com o mesmo
-    mecanismo do endereço do cliente (§3.8.1). Devolve a região encontrada,
-    ou `None` se o CEP não cair em nenhuma região curada."""
-    fornecedor.endereco_cep = normalizar_cep(fornecedor.endereco_cep)
-    fornecedor.endereco_regiao = resolver_regiao_por_cep(fornecedor.endereco_cep)
+    mecanismo do endereço do cliente (§3.8.1: cidade pela faixa, bairro pelo
+    ViaCEP). Devolve a região encontrada, ou `None` se o CEP não cair em
+    nenhuma região curada.
+
+    **Só resolve de novo quando o CEP mudou** (ou a região está vazia). O Admin
+    chama esta função em todo save: sem isso, editar o nome da loja com o ViaCEP
+    fora do ar rebaixaria em silêncio o bairro já gravado para a cidade, e cada
+    save somaria +1 na fila de curadoria (`BairroNaoReconhecido`). Bairro curado
+    depois do cadastro só é pego quando o CEP muda — a região é classificada no
+    cadastro (§4.7)."""
+    cep = normalizar_cep(fornecedor.endereco_cep)
+    fornecedor.endereco_cep = cep
+    if fornecedor.pk is not None and fornecedor.endereco_regiao_id is not None:
+        cep_gravado = Fornecedor.objects.filter(pk=fornecedor.pk).values_list("endereco_cep", flat=True).first()
+        if cep_gravado == cep:
+            return fornecedor.endereco_regiao
+    fornecedor.endereco_regiao = resolver_regiao_do_endereco(cep)
     return fornecedor.endereco_regiao
 
 
