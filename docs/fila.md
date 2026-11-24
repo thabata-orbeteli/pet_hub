@@ -148,6 +148,11 @@ motivo.
 - **Tarefas *"fechar …"* (T-047 a T-051) são sempre `manual`: o PR do fechamento leva os achados
   da revisão, e eles precisam ser lidos antes de a etapa ser dada como fechada** *(18/11/2026)*.
   Vale independentemente dos Revisores da tarefa.
+- **O campo diz o que acontece de fato** *(23/11/2026)*: o `rodar-fila` roda em Opus toda tarefa
+  com revisor de segurança ou com `opus` no campo **Modelo / esforço**, e sessão em Opus tem
+  sempre merge manual (`scripts/rodar_fila.py`, `escolher_modelo`). Por isso T-014, T-016,
+  T-038, T-040, T-041, T-042, T-052, T-062, T-065, T-068 e T-078 passaram de `auto` para
+  `manual` (issue #60).
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
 **Regras do campo `Tipo`** *(20/11/2026 — orquestração §10.1, "Modelo no `rodar-fila`")*:
@@ -596,7 +601,7 @@ sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
 | **Revisores** | *nenhum (§3.1.1)* |
 | **Tipo** | `documento` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Fazer as 150 referências abaixo apontarem para o arquivo onde a seção mora hoje:
 8 por número de linha, 13 por prosa com o nome do arquivo e 129 números de seção sem `§`
@@ -988,7 +993,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** O cartão da busca e as rotas `fornecedores/<pk>/…` passam a usar o `uuid` público
 do `Fornecedor` (`ModeloBase.uuid`, já existe), como a `Regiao` já faz; a chave de sessão do
@@ -1108,7 +1113,7 @@ da regra única (A9, *16/11*).
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou *"Novo
 endereço"* por CEP (ViaCEP), com *"Salvar como: Casa · Trabalho · Outro"*; Minha conta ganha a
@@ -1314,7 +1319,7 @@ se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-de
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;
 a sessão preserva busca e carrinho. O rate limit fica na T-041.
@@ -1380,7 +1385,7 @@ aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`)
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 > *22/11/2026:* + `revisor-de-seguranca`: segurança (reserva de outro tutor e o endereço
 > guardado nela) (revisão da Tipo/caminhos).
@@ -1650,7 +1655,7 @@ eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, *
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Uma tela só para a equipe (superusuário), somente leitura, com: **Hoje**
 (reservas, ~~Pix pendentes há mais de {parâmetro} horas~~ *Pix aguardando confirmação pela hora
@@ -2277,7 +2282,7 @@ processo.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 > *19/11/2026:* era *"geocodificar o endereço do fornecedor"* (Mapbox Permanent). Geocodificação
 > é step 2 — sem custo novo antes do teste (`architecture.md` §6, linha de 19/11).
@@ -2678,7 +2683,7 @@ designer"* (`docs/mocks/telas.md`) — **26**.
 | **Revisores** | *nenhum (§3.1.1)* |
 | **Tipo** | `documento` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Gerar os três documentos provisórios — **Termos de uso** (tutor), **Termos para pet
 shops** e **Política de privacidade** — a partir do inventário de dados do
@@ -2742,7 +2747,7 @@ tutor**.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
 
@@ -2768,7 +2773,7 @@ tutor**.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
 na consulta ao ViaCEP.
@@ -2947,7 +2952,7 @@ por perfil.
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Merge** | `manual` |
 
 **Objetivo.** Excluir conta anonimiza — **só exclui conta sem reserva futura ativa**; todo modelo
 com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.clean()`).
