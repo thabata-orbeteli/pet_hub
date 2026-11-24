@@ -804,7 +804,7 @@ def test_label_parecida_sem_acento_para_com_mensagem_clara(tmp_path):
     assert r.returncode == 1
     assert "'decisao'" in r.stdout and "'decisão'" in r.stdout
     assert "renomeie" in r.stdout
-    assert "404" not in r.stdout
+    assert "HTTP 404" not in r.stdout  # o erro do gh; "404" solto casa com 14:04:20 e -140420.md
     assert sessoes_abertas(tmp_path) == []
 
 
