@@ -11,6 +11,7 @@ deixou de oferecer também (o catálogo muda entre uma visita e outra).
 """
 
 import dataclasses
+import datetime
 
 from agendamentos.services.reserva import ultima_observacao
 from catalogo.models import Servico
@@ -156,12 +157,27 @@ class Escolha:
     endereco_id: int
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class EscolhaFixo:
+    """O que a sessão guarda de um horário escolhido no Pet Shop (T-007): os
+    passos que o tutor VIU — cada pet com o seu início, na ordem do
+    atendimento — e o arranjo (`horario.ARRANJOS_FIXO`). Sem profissional e
+    sem endereço: o profissional sai da grade relida a cada leitura
+    (`horario.escolha_vigente_fixo`), e o fixo sem taxi dog não leva endereço
+    (§3.6.10)."""
+
+    passos: tuple[tuple[int, datetime.datetime], ...]  # (pet_id, início UTC)
+    arranjo: str
+
+
 def guardar_endereco(sessao, fornecedor, endereco):
-    """Guarda o endereço onde a van atende. A escolha de horário que foi feita
-    para OUTRO endereço cai: a parada pode nem ser da região do novo."""
+    """Guarda o endereço onde a van atende. A escolha de horário do móvel que
+    foi feita para OUTRO endereço cai: a parada pode nem ser da região do novo.
+    A do Pet Shop fica — ela não depende do endereço do tutor."""
     estado = dict(_estado(sessao, fornecedor))
     escolha = estado.get("escolha")
-    if not isinstance(escolha, dict) or escolha.get("endereco") != endereco.pk:
+    do_fixo = isinstance(escolha, dict) and "passos" in escolha
+    if not do_fixo and (not isinstance(escolha, dict) or escolha.get("endereco") != endereco.pk):
         estado.pop("escolha", None)
     estado["endereco"] = endereco.pk
     sessao[_chave(fornecedor)] = estado
@@ -194,6 +210,51 @@ def escolha_guardada(sessao, fornecedor):
     if not parada or not endereco or not pets or len(pets) != len(bruto["pets"]):
         return None
     return Escolha(parada_id=parada[0], pet_ids=tuple(pets), endereco_id=endereco[0])
+
+
+def guardar_escolha_fixo(sessao, fornecedor, passos, arranjo):
+    """`passos`: os `horarios_fixo.Passo` do plano escolhido — só o pet e o
+    início entram na sessão."""
+    estado = dict(_estado(sessao, fornecedor))
+    estado["escolha"] = {
+        "passos": [{"pet": passo.pet.pk, "inicio": passo.inicio.isoformat()} for passo in passos],
+        "arranjo": arranjo,
+    }
+    sessao[_chave(fornecedor)] = estado
+
+
+def _instante(valor):
+    """O início ISO da sessão, ou `None` se não é texto, não parseia ou não
+    tem fuso — sessão adulterada não vira 500 nem hora no fuso da máquina."""
+    if not isinstance(valor, str):
+        return None
+    try:
+        instante = datetime.datetime.fromisoformat(valor)
+    except ValueError:
+        return None
+    return instante if instante.tzinfo is not None else None
+
+
+def escolha_fixo_guardada(sessao, fornecedor):
+    """A `EscolhaFixo` da sessão, ou `None` se não há ou não tem o formato
+    (inclusive a escolha do móvel, que não tem `passos`)."""
+    bruto = _estado(sessao, fornecedor).get("escolha")
+    if not isinstance(bruto, dict) or not isinstance(bruto.get("passos"), list) or not bruto["passos"]:
+        return None
+    arranjo = bruto.get("arranjo")
+    if not isinstance(arranjo, str):
+        return None
+    passos = []
+    for passo in bruto["passos"]:
+        if not isinstance(passo, dict):
+            return None
+        pet, inicio = _ids([passo.get("pet")]), _instante(passo.get("inicio"))
+        if not pet or inicio is None:
+            return None
+        passos.append((pet[0], inicio.astimezone(datetime.UTC)))
+    if len({pet for pet, _ in passos}) != len(passos):
+        return None
+    return EscolhaFixo(passos=tuple(passos), arranjo=arranjo)
 
 
 def descartar_escolha(sessao, fornecedor):

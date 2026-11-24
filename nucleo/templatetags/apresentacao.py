@@ -105,6 +105,35 @@ def dia(data):
     return f"{_DIAS_DA_SEMANA[data.weekday()]}, {data:%d/%m}"
 
 
+_DIAS_CURTOS = ("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
+
+
+@register.filter
+def dia_curto(data):
+    """`ter 22` — o dia na faixa de dias da escolha de horário
+    (`marca-identidade.md` §6.8). Mesma recusa de `datetime` que `dia`."""
+    if isinstance(data, datetime.datetime):
+        raise ValueError("dia_curto exige date; converta o instante para o dia local antes.")
+    return f"{_DIAS_CURTOS[data.weekday()]} {data:%d}"
+
+
+@register.filter
+def no_dia(data):
+    """`na terça, 22/09` · `no sábado, 26/09` — `dia` com a preposição certa,
+    para "Sem vaga {no_dia}"."""
+    return f"{'no' if data.weekday() >= 5 else 'na'} {dia(data)}"
+
+
+@register.filter
+def hora(inicio):
+    """`14h` · `9h30` — o início no botão do Pet Shop (`marca-identidade.md`
+    §6.8: o botão mostra o início, a faixa vai no resumo). Naive é recusado,
+    pelo mesmo motivo de `faixa_horario`."""
+    if inicio.tzinfo is None:
+        raise ValueError("hora exige datetime com fuso (aware).")
+    return hora_parede(inicio)
+
+
 @register.filter
 def proxima_vaga(inicio):
     """`terça, 13/10, 14h` — o instante da próxima vaga do móvel, em hora de

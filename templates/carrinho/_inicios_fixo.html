@@ -1,0 +1,68 @@
+{% load apresentacao %}
+{% if inicios %}
+<h3 class="mt-4 text-sm font-medium text-text-muted">{{ titulo }}</h3>
+<ul class="mt-2 space-y-2">
+    {% for i in inicios %}
+    {% with escolhido=selecao.passos.0.inicio %}
+    <li data-inicio="{{ i.inicio.isoformat }}"{% if escolhido == i.inicio %} aria-current="true"{% endif %} class="rounded-lg border bg-surface-raised p-3 {% if escolhido == i.inicio %}border-brand-primary ring-1 ring-brand-primary{% else %}border-border{% endif %}">
+        {% if n_pets == 1 %}
+        {% for passo in i.so %}
+        <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="so">
+            {% csrf_token %}
+            <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
+            <input type="hidden" name="arranjo" value="so">
+            <input type="hidden" name="pet" value="{{ passo.pet.pk }}">
+            <button type="submit" class="flex min-h-toque w-full items-center text-left font-medium">{{ i.inicio|hora }}</button>
+        </form>
+        {% endfor %}
+        {% else %}
+        <p class="font-medium">{{ i.inicio|hora }}</p>
+        <div class="mt-2 space-y-2">
+            {% if i.sequencia %}
+            <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="sequencia">
+                {% csrf_token %}
+                <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
+                <input type="hidden" name="arranjo" value="sequencia">
+                {% for bloco in carrinho.blocos %}<input type="hidden" name="pet" value="{{ bloco.pet.pk }}">{% endfor %}
+                <button type="submit" class="flex min-h-toque w-full flex-col items-start rounded-lg border border-brand-primary px-3 py-2 text-left">
+                    <span class="rounded-full border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-brand-primary">Mais comum</span>
+                    <span class="mt-1 font-semibold text-text-main">Em sequência, a partir das {{ i.inicio|hora }}</span>
+                    {% for p in i.sequencia %}
+                    <span class="text-sm text-text-muted">{{ p.pet.nome }} · {% if not forloop.first %}em seguida, {% endif %}{{ p.inicio|faixa_horario }}</span>
+                    {% endfor %}
+                </button>
+            </form>
+            {% endif %}
+            {% if i.juntos %}
+            <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="juntos">
+                {% csrf_token %}
+                <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
+                <input type="hidden" name="arranjo" value="juntos">
+                {% for bloco in carrinho.blocos %}<input type="hidden" name="pet" value="{{ bloco.pet.pk }}">{% endfor %}
+                <button type="submit" class="flex min-h-toque w-full flex-col items-start rounded-lg border border-brand-primary px-3 py-2 text-left">
+                    <span class="font-semibold text-text-main">{{ rotulo_todos|capfirst }} ao mesmo tempo</span>
+                    <span class="text-sm text-text-muted">{% for p in i.juntos %}{{ p.pet.nome }}{% if not forloop.last %} e {% endif %}{% endfor %} · {{ i.inicio|faixa_horario }}</span>
+                </button>
+            </form>
+            {% endif %}
+            {% if i.so %}
+            <p class="text-sm text-text-muted">Às {{ i.inicio|hora }} há vaga para um pet só.</p>
+            <div class="flex flex-wrap gap-2">
+                {% for passo in i.so %}
+                <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="so">
+                    {% csrf_token %}
+                    <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
+                    <input type="hidden" name="arranjo" value="so">
+                    <input type="hidden" name="pet" value="{{ passo.pet.pk }}">
+                    <button type="submit" class="inline-flex min-h-toque items-center rounded-full border border-brand-primary px-4 text-sm font-medium text-brand-primary">{{ i.inicio|hora }} só {{ passo.pet|com_artigo }}</button>
+                </form>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </li>
+    {% endwith %}
+    {% endfor %}
+</ul>
+{% endif %}

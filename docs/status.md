@@ -60,6 +60,11 @@ disponibilidade e catálogo [nucleo/management/commands/seed_demo.py:394-479], i
 > `horarios_reservaveis_fixo` (`agendamentos/services/horarios_fixo.py`) compõe na data,
 > aplica a janela de antecedência e responde `cabem` / `para_todos`. **Nenhuma tela o chama
 > ainda** — é a T-007. A tabela abaixo é o retrato de 14/11.
+>
+> ✅ *24/11/2026 — T-007:* a tela de horário chama o serviço. O Pet Shop mostra **um dia por
+> vez** em Manhã e Tarde, com "em sequência", "ao mesmo tempo" e "só {o pet}". A sessão guarda
+> os passos que o tutor viu e relê a grade a cada leitura. O `confirmar` mostra a loja em
+> "Onde". `MENSAGEM_FIXO` saiu. Falta a busca (T-008).
 
 | Ponto | Prova |
 |---|---|
@@ -205,6 +210,9 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 >   um: T-013 e T-017.
 > - **L10, parte do seed, feita.** Todo móvel sai do seed com `deslocamento_medio_minutos`. O
 >   comentário e o `clean` continuam com a **T-026**.
+>
+> ✅ *24/11/2026 — T-007:* **L1 feito.** O Pet Shop agenda pela tela de horário (§4, nota de
+> 24/11).
 >
 > As linhas da tabela abaixo ficam como estavam, no retrato de 15/11.
 

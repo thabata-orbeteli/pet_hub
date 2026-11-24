@@ -4,6 +4,9 @@
 {% block title %}Horário · {{ fornecedor.nome }} · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
+{% if fornecedor.tipo == "FIXO" %}
+{% include "carrinho/_horario_fixo.html" %}
+{% else %}
 <h1 class="text-xl font-semibold">{{ fornecedor.nome }}</h1>
 <p class="mt-1 text-sm text-text-muted">Para {% for bloco in carrinho.blocos %}{{ bloco.pet.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
 
@@ -71,4 +74,5 @@
     <a href="{% url 'carrinho' fornecedor.pk %}" class="inline-flex min-h-toque items-center text-brand-primary underline">Voltar ao carrinho</a>
     <a href="{% url 'busca' %}" class="inline-flex min-h-toque items-center text-brand-primary underline">Voltar à busca</a>
 </p>
+{% endif %}
 {% endblock %}

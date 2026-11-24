@@ -6,12 +6,22 @@
 {% block content %}
 <h1 class="text-xl font-semibold">{{ fornecedor.nome }}</h1>
 
+{% if selecao_fixo %}
+{% comment %}Pet Shop (T-007): "Onde" é a loja; o profissional nunca aparece (§3.5.6).{% endcomment %}
+<dl class="mt-4 space-y-2 rounded-lg border border-border bg-surface-raised p-4 text-sm">
+    <div class="flex justify-between gap-4"><dt class="text-text-muted">Quando</dt><dd class="text-right font-medium">{% if selecao_fixo.arranjo == "sequencia" %}{% for p in selecao_fixo.passos %}<span class="block">{{ p.pet.nome }} · {% if not forloop.first %}em seguida, {% endif %}{{ p.inicio|faixa_horario }}</span>{% endfor %}{% else %}{{ selecao_fixo.passos.0.inicio|faixa_horario }}{% endif %}</dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-text-muted">Dia</dt><dd class="font-medium">{{ selecao_fixo.data|dia }}</dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-text-muted">Para</dt><dd class="font-medium">{% for p in selecao_fixo.pets %}{{ p.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-text-muted">Onde</dt><dd class="text-right font-medium">{{ fornecedor.endereco_logradouro }}, {{ fornecedor.endereco_numero }}{% if fornecedor.endereco_complemento %} · {{ fornecedor.endereco_complemento }}{% endif %}{% if fornecedor.endereco_bairro_texto %} · {{ fornecedor.endereco_bairro_texto }}{% endif %}</dd></div>
+</dl>
+{% else %}
 <dl class="mt-4 space-y-2 rounded-lg border border-border bg-surface-raised p-4 text-sm">
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Quando</dt><dd class="font-medium">{{ selecao.horario.inicio|faixa_horario }}</dd></div>
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Dia</dt><dd class="font-medium">{{ selecao.horario.parada.data|dia }}</dd></div>
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Para</dt><dd class="font-medium">{% for p in selecao.pets %}{{ p.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Onde</dt><dd class="font-medium">{{ endereco.logradouro }}, {{ endereco.numero }}</dd></div>
 </dl>
+{% endif %}
 
 <p class="mt-4 text-text-muted">Confirmação e pagamento em construção.</p>
 

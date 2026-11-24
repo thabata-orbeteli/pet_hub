@@ -1322,3 +1322,28 @@ def test_os_logins_da_equipe_sao_membros_e_profissional_nao_tem_login(db, relogi
             esperado = STUDIO if login.endswith(".studio") else BOM_PELO
             assert membro.fornecedor.nome == esperado, login
     assert not Profissional.objects.filter(user__isnull=False).exists()
+
+
+# ─── T-007: o Pet Shop do seed agenda pela tela ───
+
+
+def test_o_pet_shop_do_seed_chega_ao_confirmar_com_horario_escolhido(db, relogio, liberado, client):
+    """O fixo do seed (Amigo Fiel) vai do carrinho ao `confirmar` pela tela de
+    horário, com o tutor do seed — o caminho que o `MENSAGEM_FIXO` fechava."""
+    _rodar()
+    loja = _fornecedor(AMIGO_FIEL)
+    pet = _pet("Thor")
+    client.force_login(pet.cliente.user)
+    base = f"/fornecedores/{loja.pk}"
+    client.post(f"{base}/carrinho/pets/", {"pet": pet.pk})
+    client.post(f"{base}/carrinho/pets/{pet.pk}/", {"servico": [_banho().pk]})
+
+    html = client.get(f"{base}/horario/", follow=True).content.decode()
+    inicio = re.search(r'name="inicio" value="([^"]+)"', html)
+    assert inicio is not None, "o Pet Shop do seed não mostrou horário"
+    resposta = client.post(f"{base}/horario/", {"inicio": inicio.group(1), "arranjo": "so", "pet": [pet.pk]})
+    assert resposta.status_code == 302
+
+    confirmar = client.get(f"{base}/confirmar/")
+    assert confirmar.status_code == 200
+    assert "Rua Jurubatuba, 800" in confirmar.content.decode()
