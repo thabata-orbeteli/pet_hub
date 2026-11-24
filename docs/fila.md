@@ -1218,7 +1218,9 @@ saves do Admin do Fornecedor e da Empresa.
   - o centroide de cada bairro → T-039;
   - o limite por tutor no endpoint de endereço e a recusa do CEP inválido com mensagem → T-062;
   - o ViaCEP na lista de terceiros da política → T-078 (§16.5);
-  - a tela da fila de curadoria no back-office não tem tarefa (por enquanto, o Django Admin).
+  - a tela da fila de curadoria no back-office → G73 (por enquanto, o Django Admin);
+  - o resto das ressalvas dos revisores virou pendência com gatilho: G74 a G81
+    (`architecture.md` §7) e o G20 (os nomes de bairro na revisão anual).
 - **Testes:** `tests/test_bairros.py` e um caso novo em `tests/test_seed_demo.py`. Nos testes, o
   ViaCEP é sempre falso, por uma fixture autouse no `conftest`.
 
