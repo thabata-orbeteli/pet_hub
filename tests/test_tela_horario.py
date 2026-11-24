@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.auth import get_user_model
 
-from agendamentos.models import ParadaMovel, StatusAgendamento
+from agendamentos.models import DiaSemana, ParadaMovel, StatusAgendamento
+from agendamentos.services.disponibilidade import criar_regra_disponibilidade
 from agendamentos.views import MENSAGEM_SEM_REGIAO
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
@@ -501,16 +502,36 @@ def test_movel_sem_duracao_da_vaga_nao_mostra_horario_e_dispara_o_alarme(horario
 
 
 @pytest.mark.django_db
-def test_fornecedor_fixo_ainda_nao_tem_grade(horario):
+def test_fornecedor_fixo_tem_grade_e_nao_a_mensagem_antiga(horario):
+    """Invertido na T-007 — inversão autorizada pela decisão de 14/11/2026
+    (o fixo entrou na onda 1). Antes: "ainda não recebe agendamento". A
+    grade do Pet Shop tem teste próprio em `tests/test_tela_horario_fixo.py`."""
     item = ItemCatalogo.objects.create(fornecedor=horario.fornecedor_a_fixo, servico=horario.banho)
     horario.celula(item, "GRANDE", "CURTO", 8000)
+    criar_regra_disponibilidade(
+        horario.fornecedor_a_fixo, DiaSemana.SEGUNDA, datetime.time(9), datetime.time(18)
+    )
     horario.fornecedor = horario.fornecedor_a_fixo
     _pronto(horario, horario.pet)
 
     html = _pagina(horario)
 
-    assert "ainda não recebe agendamento pela Auzza" in html
+    assert "ainda não recebe agendamento" not in html
+    assert "Escolher horário" in html and "data-inicio=" in html
     assert "data-parada" not in html
+
+
+@pytest.mark.django_db
+def test_post_num_movel_sem_duracao_da_vaga_volta_com_a_mensagem_e_nao_500(horario, abertas):
+    """Observação do revisor na T-055: o POST passa pela mesma porta do GET."""
+    _pronto(horario, horario.pet)
+    Fornecedor.objects.filter(pk=horario.fornecedor.pk).update(duracao_vaga_minutos=None)
+
+    resposta = horario.client.post(_url(horario), {"parada": abertas.terca.pk, "pet": [horario.pet.pk]}, follow=True)
+
+    assert resposta.status_code == 200
+    assert "A Móvel ainda não abriu horários." in _texto(resposta.content.decode())
+    assert "escolha" not in horario.client.session[f"carrinho:{horario.fornecedor.pk}"]
 
 
 # ─── Sem vaga no horizonte ───

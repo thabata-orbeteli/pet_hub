@@ -1,9 +1,11 @@
+import datetime
 import logging
 from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.cache import patch_vary_headers
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -12,15 +14,29 @@ from agendamentos.carrinho import (
     atualizar_pet,
     descartar_escolha,
     endereco_guardado,
+    escolha_fixo_guardada,
     escolha_guardada,
     guardar_endereco,
     guardar_escolha,
+    guardar_escolha_fixo,
     montar,
     normalizar_observacao,
     remover_pet,
     servicos_validos,
 )
-from agendamentos.horario import escolha_vigente, grade, horario_da_parada
+from agendamentos.horario import (
+    ARRANJOS_FIXO,
+    dia_fixo,
+    dias_do_prazo,
+    escolha_vigente,
+    escolha_vigente_fixo,
+    grade,
+    horario_da_parada,
+    pedidos_do_carrinho,
+    plano_escolhido,
+    proximo_dia_com_vaga,
+    servicos_do_bloco,
+)
 from agendamentos.models import ParadaMovel
 from agendamentos.regiao_da_busca import guardar_regiao, regiao_guardada
 from agendamentos.services.busca import buscar_fornecedores
@@ -31,6 +47,7 @@ from contas.models import Endereco, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor
 from nucleo.marca import marca
 from nucleo.parametros import parametro
+from nucleo.tempo import fuso_parede
 from pets.models import Pet
 from regioes import viacep
 from regioes.models import Regiao
@@ -52,7 +69,6 @@ MENSAGEM_CEP_INVALIDO = "Digite um CEP com 8 números."
 MENSAGEM_CEP_NAO_ENCONTRADO = "Não encontramos esse CEP. Confira os números."
 MENSAGEM_FORA_DA_AREA = "Ainda não atendemos aqui."
 MENSAGEM_CIDADE_INDISPONIVEL = "Essa cidade não está disponível. Escolha uma da lista."
-MENSAGEM_FIXO = "Este pet shop ainda não recebe agendamento {por}."
 MENSAGEM_HORARIO_PERDIDO = "Esse horário não está mais disponível — escolha outro."
 MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
 
@@ -321,7 +337,7 @@ def carrinho_remover_pet(request, pk, pet_pk):
 
 
 def _sem_grade(fornecedor, endereco, carrinho_atual):
-    """Por que NÃO há grade de horários para este fornecedor, endereço e carrinho:
+    """Só do MÓVEL. Por que NÃO há grade de horários para este fornecedor, endereço e carrinho:
     `(mensagem, None)`; ou `(None, cidade)` quando há — a cidade é a região das
     paradas, que `vagas_livres_movel` pede. Nenhuma regra nova (§17.3): é
     leitura do que o domínio já declara — a cobertura (`AtendimentoRegiao`, a
@@ -329,7 +345,7 @@ def _sem_grade(fornecedor, endereco, carrinho_atual):
     checkout). Em todos os casos a tela não mostra horário: a plataforma não sabe,
     então não promete (§3.8.2)."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
-        return MENSAGEM_FIXO.format(**marca()), None  # fixo, distância e taxi dog são onda 2
+        raise ValueError("_sem_grade é do móvel; o Pet Shop tem a própria grade (T-007).")
     if endereco is None:
         return MENSAGEM_SEM_ENDERECO.format(**marca()), None
     if endereco.regiao is None:
@@ -365,10 +381,11 @@ def _rotulo_todos(n_pets):
 @exige_cliente
 @require_http_methods(["GET", "POST"])
 def escolher_horario(request, pk):
-    """A escolha de horário do móvel (E3.5 C4, §17.2): as vagas por dia, em faixa de
+    """A escolha de horário (E3.5 C4, §17.2): as vagas por dia, em faixa de
     ~10 min (§4.18), e o multi-pet tudo-ou-nada (§10.5). Só abre com o carrinho
     pronto — todos os pets compondo. Nenhuma função nova na camada de serviço
-    (§17.3).
+    (§17.3). O Pet Shop (fixo) tem ramo próprio, `_escolher_horario_fixo`
+    (T-007); o resto desta docstring é o móvel.
 
     GET `?endereco=` guarda o endereço (404 se não é do tutor, §16.1) e
     redireciona para a URL limpa. A escolha vive na sessão e é reconferida contra
@@ -379,6 +396,10 @@ def escolher_horario(request, pk):
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
         return redirect("carrinho", pk=fornecedor.pk)
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        if request.method == "POST":
+            return _escolher_horario_fixo_post(request, fornecedor, carrinho_atual)
+        return _escolher_horario_fixo(request, fornecedor, carrinho_atual)
     if request.method == "POST":
         return _escolher_horario_post(request, fornecedor, perfil, carrinho_atual)
 
@@ -410,6 +431,89 @@ def escolher_horario(request, pk):
         "prazo_dias": parametro("ANTECEDENCIA_MAXIMA_DIAS"),
     }
     return render(request, "carrinho/horario.html", contexto)
+
+
+def _dia_da_url(valor):
+    """`?dia=AAAA-MM-DD` que não é data não é "sem filtro" — é URL errada."""
+    try:
+        return datetime.date.fromisoformat(valor)
+    except (TypeError, ValueError):
+        raise Http404 from None
+
+
+def _inicio_do_post(valor):
+    """O início ISO do botão. Sem fuso é recusado: viraria hora no fuso da
+    máquina, e não é o que a tela mandou (§4.3)."""
+    try:
+        inicio = datetime.datetime.fromisoformat(valor)
+    except (TypeError, ValueError):
+        raise Http404 from None
+    if inicio.tzinfo is None:
+        raise Http404
+    return inicio.astimezone(datetime.UTC)
+
+
+def _escolher_horario_fixo(request, fornecedor, carrinho_atual):
+    """A escolha de horário do Pet Shop (T-007): UM dia por vez (decisão de
+    24/11/2026), em Manhã e Tarde, com os planos de `horarios_reservaveis_fixo`
+    — a mesma grade que o checkout confere. Sem `?dia=` (ou com um dia fora do
+    prazo), abre o dia da escolha guardada ou o primeiro com vaga. Sem "Onde":
+    o atendimento é na loja, e o fixo sem taxi dog não leva endereço do tutor
+    (§3.6.10)."""
+    pedidos = pedidos_do_carrinho(carrinho_atual)
+    dias = dias_do_prazo()
+    selecao = escolha_vigente_fixo(request.session, fornecedor, carrinho_atual)
+    if selecao is None and escolha_fixo_guardada(request.session, fornecedor) is not None:
+        descartar_escolha(request.session, fornecedor)
+        messages.info(request, MENSAGEM_ESCOLHA_PERDIDA)
+
+    pedido = _dia_da_url(request.GET["dia"]) if "dia" in request.GET else None
+    if pedido not in dias:
+        pedido = selecao.data if selecao is not None else None
+    aberto = dia_fixo(fornecedor, pedidos, pedido) if pedido is not None else proximo_dia_com_vaga(fornecedor, pedidos)
+    # Com `recusa` a tela só mostra o motivo: varrer o prazo atrás do próximo seria leitura à toa.
+    sem_vaga = aberto is not None and aberto.vazio and not aberto.recusa
+    proximo = proximo_dia_com_vaga(fornecedor, pedidos, depois_de=aberto.data) if sem_vaga else None
+
+    n_pets = len(carrinho_atual.blocos)
+    contexto = {
+        "fornecedor": fornecedor,
+        "carrinho": carrinho_atual,
+        "dias": dias,
+        "aberto": aberto,
+        "proximo": proximo,
+        "selecao": selecao,
+        "n_pets": n_pets,
+        "rotulo_todos": _rotulo_todos(n_pets),
+        "prazo_dias": parametro("ANTECEDENCIA_MAXIMA_DIAS"),
+    }
+    return render(request, "carrinho/horario.html", contexto)
+
+
+def _escolher_horario_fixo_post(request, fornecedor, carrinho_atual):
+    """Guarda `inicio` + `arranjo` + `pet` (repetível) do Pet Shop. Pet alheio
+    ou fora do carrinho, arranjo fora da lista ou número de pets que o arranjo
+    não admite: 404 (§16.1) — nada é guardado. `so` é um pet; `juntos` e
+    `sequencia` são todos os do carrinho — nunca uma reserva pela metade em
+    silêncio (§10.5). O plano é relido agora: o que sumiu entre a grade e o
+    clique vira aviso, e a grade recarrega sem ele (§10.6)."""
+    inicio = _inicio_do_post(request.POST.get("inicio"))
+    arranjo = request.POST.get("arranjo")
+    ids = {_id_ou_404(valor) for valor in request.POST.getlist("pet")}
+    no_carrinho = {bloco.pet.pk: bloco for bloco in carrinho_atual.blocos}
+    if arranjo not in ARRANJOS_FIXO or not ids or not ids <= no_carrinho.keys():
+        raise Http404
+    if (arranjo == "so" and len(ids) != 1) or (arranjo != "so" and (len(ids) < 2 or ids != no_carrinho.keys())):
+        raise Http404
+    pedidos = [(bloco.pet, servicos_do_bloco(bloco)) for pk, bloco in no_carrinho.items() if pk in ids]
+
+    plano = plano_escolhido(fornecedor, pedidos, inicio, arranjo)
+    if not plano:
+        messages.warning(request, MENSAGEM_HORARIO_PERDIDO)
+    else:
+        guardar_escolha_fixo(request.session, fornecedor, plano, arranjo)
+    dia = inicio.astimezone(fuso_parede()).date()
+    return redirect(f"{reverse('escolher_horario', args=[fornecedor.pk])}?dia={dia.isoformat()}")
 
 
 def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
@@ -448,6 +552,16 @@ def confirmar(request, pk):
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
         return redirect("carrinho", pk=fornecedor.pk)
+
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        # "Onde" é a loja (T-007): o endereço do tutor não entra, e o
+        # profissional do plano nunca aparece (§3.5.6).
+        selecao = escolha_vigente_fixo(request.session, fornecedor, carrinho_atual)
+        if selecao is None:
+            messages.warning(request, "Escolha um horário para continuar.")
+            return redirect("escolher_horario", pk=fornecedor.pk)
+        contexto = {"fornecedor": fornecedor, "selecao_fixo": selecao, "carrinho": carrinho_atual}
+        return render(request, "carrinho/confirmar.html", contexto)
 
     endereco = endereco_guardado(request.session, fornecedor, perfil)
     mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)

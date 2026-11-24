@@ -952,7 +952,7 @@ profissional do último atendimento no código — nenhum desempate novo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `manual` |
 
 > *22/11/2026:* + `revisor-de-agenda`: agenda (revisão da Tipo/caminhos).
@@ -973,6 +973,36 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 - tela: `escolher-horario.html` e `-tablet-desktop`, versão Pet Shop.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`) · roda depois da T-058 (G67 decidido em 16/11) e da T-060 (G66 e G67 b, 18/11).
+
+**Feito** *(24/11/2026)*. O Pet Shop agenda pela tela de horário, e `MENSAGEM_FIXO` saiu.
+
+- **Decisões da Thábata (24/11):**
+  - A tela mostra **um dia por vez**. A faixa de dias não traz o rótulo com/sem vaga, porque
+    isso exigiria calcular o mês inteiro a cada abertura. A tela abre no dia da escolha ou no
+    primeiro dia com vaga.
+  - A sessão guarda os **passos que o tutor viu**: cada pet com o seu início, mais o arranjo
+    (`juntos` · `sequencia` · `so`), em `EscolhaFixo`. A cada leitura, a grade é relida
+    (`horario.escolha_vigente_fixo`), e o profissional sai dela. Passo que mudou derruba a
+    escolha com *"O horário escolhido não está mais disponível."*
+- **A tela:** Manhã e Tarde. *"Em sequência"* vem primeiro, com o selo *"Mais comum"*. *"Os dois
+  ao mesmo tempo"* só aparece com dois profissionais livres. Quando só cabe um, aparece *"17h só
+  {o pet}"*. Dia sem vaga leva ao próximo com vaga. Composição recusada na data vira a mensagem
+  do domínio.
+- **O `confirmar`** mostra a loja em *"Onde"*. Não mostra o endereço do tutor nem o
+  profissional.
+- **O que a T-013 recebe:** os `Passo(pet, inicio, profissional)` de
+  `escolha_vigente_fixo(...).passos`. Com os serviços do carrinho, eles viram os `ItemFixo`.
+  Nenhuma função nova na camada de serviço; `criar_reserva` não mudou.
+- **Para a T-013, da revisão:**
+  - Com *"só {o pet}"* num carrinho de dois, o `confirmar` diz só *"Para Thor"*. A T-013
+    precisa dizer que a Mel fica de fora e decidir o que acontece com ela no carrinho.
+  - `HorarioOcupado` no checkout volta à grade do dia (`?dia=`) com *"Esse horário acabou de ser
+    ocupado"* (§10.6), nunca 500.
+- **Decisão registrada:** o servidor aceita *"só {o pet}"* também onde os dois cabem. É escolha
+  explícita do tutor, como no móvel, e há teste para isso.
+- **Testes:** `tests/test_tela_horario_fixo.py` (inclusive a varredura *"cada botão do dia → o
+  checkout aceita"*), o teste invertido em `tests/test_tela_horario.py` e o caminho do seed em
+  `tests/test_seed_demo.py`.
 
 ### T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo
 

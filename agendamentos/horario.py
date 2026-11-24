@@ -1,4 +1,5 @@
-"""A grade de horários do móvel para a tela (E3.5 C4, §17.2) — camada HTTP, não serviço.
+"""A grade de horários para a tela (E3.5 C4, §17.2) — camada HTTP, não serviço.
+O móvel vem primeiro; o Pet Shop (fixo, T-007) está no fim do arquivo.
 
 Só LÊ o que já existe: `vagas_livres_movel` (vaga e van livres, sem lock) e
 `janela_de_antecedencia` (a MESMA janela que `criar_reserva` confere — uma vaga
@@ -14,10 +15,12 @@ confiada.
 import dataclasses
 import datetime
 
-from agendamentos.carrinho import Carrinho, escolha_guardada
+from agendamentos.carrinho import Carrinho, escolha_fixo_guardada, escolha_guardada
 from agendamentos.models import ParadaMovel
+from agendamentos.services.horarios_fixo import horarios_reservaveis_fixo
 from agendamentos.services.parada_movel import vagas_livres_movel
 from agendamentos.services.reserva import janela_de_antecedencia
+from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede
 from pets.models import Pet
 
@@ -110,3 +113,164 @@ def escolha_vigente(sessao, fornecedor, carrinho: Carrinho, endereco, cidade):
     if horario is None or not horario.para_todos:
         return None
     return Selecao(horario=horario, pets=pets)
+
+
+# ─── Pet Shop (FIXO) — T-007 ───
+#
+# A grade do fixo é `horarios_reservaveis_fixo` (T-006/T-058/T-060), chamada como
+# está: cada início traz os planos `cabem` / `para_todos` / `em_sequencia`
+# (`Passo(pet, inicio, profissional)`). A tela mostra um dia por vez (decisão de
+# 24/11/2026): cada dia custa uma leitura da agenda, e o prazo tem ~31.
+#
+# A sessão guarda os PASSOS VISÍVEIS — cada pet com o seu início — e o arranjo
+# (decisão de 24/11/2026). A cada leitura a grade é relida e o profissional sai
+# dela: o tutor nunca o vê (§3.5.6), e quem garante o recurso é `criar_reserva`,
+# sob lock, com o plano relido. Se a grade não oferece mais exatamente aqueles
+# passos, a escolha caiu — o que o tutor viu é o que vai ao checkout (§4.18).
+
+ARRANJOS_FIXO = ("juntos", "sequencia", "so")
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class InicioFixo:
+    """Um início do dia, com os planos que a tela oferece. Com dois ou mais
+    pets: `sequencia` (vem primeiro, "Mais comum") e `juntos` — `()` quando não
+    cabem —, e `so` só quando nenhum dos dois cabe: os pets que cabem SOZINHOS
+    aqui (`[14h só o Thor]`, §10.5). Com um pet só, o plano dele é `so`."""
+
+    inicio: datetime.datetime  # UTC (§4.3)
+    sequencia: tuple
+    juntos: tuple
+    so: tuple
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class DiaFixo:
+    """Um dia LOCAL da grade do fixo, em Manhã e Tarde (`marca-identidade.md`
+    §6.8). `recusa` é a mensagem do domínio quando a composição na data é
+    recusada (R4 — o pet vira `IDOSO` e o Pet Shop não atende): o dia não tem
+    horário, e a tela diz por quê."""
+
+    data: datetime.date
+    manha: tuple[InicioFixo, ...]
+    tarde: tuple[InicioFixo, ...]
+    recusa: str | None = None
+
+    @property
+    def vazio(self):
+        return not (self.manha or self.tarde)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class SelecaoFixo:
+    """Uma escolha do fixo que ainda vale: o plano relido agora (com o
+    profissional, que só o checkout usa) e o arranjo."""
+
+    passos: tuple  # horarios_fixo.Passo, na ordem do atendimento
+    arranjo: str
+
+    @property
+    def pets(self):
+        return tuple(passo.pet for passo in self.passos)
+
+    @property
+    def data(self):
+        return self.passos[0].inicio.astimezone(fuso_parede()).date()
+
+
+def servicos_do_bloco(bloco):
+    """Os serviços marcados de um pet do carrinho, na ordem do catálogo."""
+    return [servico for servico in bloco.oferecidos if servico.pk in bloco.marcados]
+
+
+def pedidos_do_carrinho(carrinho: Carrinho):
+    """`[(pet, servicos)]` na ordem do carrinho — a que a sequência tenta
+    primeiro (G67 b)."""
+    return [(bloco.pet, servicos_do_bloco(bloco)) for bloco in carrinho.blocos]
+
+
+def dias_do_prazo():
+    """Os dias LOCAIS que tocam a `janela_de_antecedencia()`, em ordem."""
+    primeiro, ultimo = janela_de_antecedencia()
+    fuso = fuso_parede()
+    dia, fim = primeiro.astimezone(fuso).date(), ultimo.astimezone(fuso).date()
+    dias = []
+    while dia <= fim:
+        dias.append(dia)
+        dia += datetime.timedelta(days=1)
+    return tuple(dias)
+
+
+def _reservaveis(fornecedor, pedidos, data):
+    """`(horarios, None)` ou `((), mensagem)` quando a composição na data é
+    recusada — regra de domínio vira conteúdo da tela, nunca 500."""
+    try:
+        return horarios_reservaveis_fixo(fornecedor, data, pedidos), None
+    except ReservaInvalida as erro:
+        return (), str(erro)
+
+
+def dia_fixo(fornecedor, pedidos, data):
+    horarios, recusa = _reservaveis(fornecedor, pedidos, data)
+    varios = len(pedidos) > 1
+    manha, tarde = [], []
+    for horario in horarios:
+        if varios:
+            cabe_todos = horario.em_sequencia or horario.para_todos
+            item = InicioFixo(horario.inicio, horario.em_sequencia, horario.para_todos, () if cabe_todos else horario.cabem)
+        else:
+            item = InicioFixo(horario.inicio, (), (), horario.cabem)
+        (manha if horario.inicio.astimezone(fuso_parede()).hour < 12 else tarde).append(item)
+    return DiaFixo(data, tuple(manha), tuple(tarde), recusa)
+
+
+def proximo_dia_com_vaga(fornecedor, pedidos, depois_de=None):
+    """O primeiro `DiaFixo` do prazo com algum início, depois de `depois_de`
+    (exclusive) — `None` se não há. Para no primeiro: no caso comum é o
+    primeiro ou o segundo dia."""
+    for data in dias_do_prazo():
+        if depois_de is not None and data <= depois_de:
+            continue
+        dia = dia_fixo(fornecedor, pedidos, data)
+        if not dia.vazio:
+            return dia
+    return None
+
+
+def plano_escolhido(fornecedor, pedidos, inicio, arranjo):
+    """O plano do `arranjo` em `inicio`, relido agora com os pets de `pedidos`
+    — `()` se ele não está mais na grade. O POST e a releitura da escolha
+    passam por aqui: a tela e a escolha nunca discordam. `so` é um pet só (o
+    plano dele é o `para_todos` da grade de um pet); `juntos` e `sequencia`,
+    dois ou mais."""
+    um = len(pedidos) == 1
+    if (arranjo == "so") != um or arranjo not in ARRANJOS_FIXO:
+        return ()
+    horarios, _ = _reservaveis(fornecedor, pedidos, inicio.astimezone(fuso_parede()).date())
+    horario = next((horario for horario in horarios if horario.inicio == inicio), None)
+    if horario is None:
+        return ()
+    return horario.em_sequencia if arranjo == "sequencia" else horario.para_todos
+
+
+def escolha_vigente_fixo(sessao, fornecedor, carrinho: Carrinho):
+    """A escolha do fixo guardada na sessão, SE ainda vale: os pets continuam
+    no carrinho do tutor (§16.1) e a grade relida oferece exatamente os mesmos
+    passos (pet e início de cada um). `None` caso contrário — sem efeito
+    colateral; quem chama decide se avisa e descarta."""
+    guardada = escolha_fixo_guardada(sessao, fornecedor)
+    if guardada is None:
+        return None
+    escolhidos = {pet_id for pet_id, _ in guardada.passos}
+    pedidos = [
+        (bloco.pet, servicos_do_bloco(bloco)) for bloco in carrinho.blocos if bloco.pet.pk in escolhidos
+    ]
+    if len(pedidos) != len(escolhidos):
+        return None
+    if guardada.arranjo != "so" and len(pedidos) != len(carrinho.blocos):
+        return None  # "juntos"/"sequencia" são o carrinho inteiro — o "2 de 3" é step 2 (§8.9)
+    inicio = min(inicio for _, inicio in guardada.passos)
+    plano = plano_escolhido(fornecedor, pedidos, inicio, guardada.arranjo)
+    if tuple((passo.pet.pk, passo.inicio) for passo in plano) != guardada.passos:
+        return None
+    return SelecaoFixo(passos=plano, arranjo=guardada.arranjo)
