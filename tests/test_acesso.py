@@ -41,12 +41,23 @@ def _entrar(client, usuario, next_=None):
 # ─── anônimo ───
 
 
-@pytest.mark.parametrize("rota", ["/", "/painel/agenda/"])
-def test_anonimo_vai_para_o_login_e_volta_depois(client, rota):
-    resposta = client.get(rota)
+@pytest.mark.django_db
+def test_anonimo_que_abre_o_inicio_vai_para_a_busca(client):
+    """Decisão de 14/11 (D1, T-056): a busca não pede conta, então a porta de
+    entrada do visitante é ela, não o login."""
+    resposta = client.get("/")
 
     assert resposta.status_code == 302
-    assert resposta.url == f"/entrar/?next={rota}"
+    assert resposta.url == "/busca/"
+    assert client.get("/busca/").status_code == 200
+
+
+def test_anonimo_no_painel_vai_para_o_login_e_volta_depois(client):
+    """Controle: o que exige conta continua mandando ao login."""
+    resposta = client.get("/painel/agenda/")
+
+    assert resposta.status_code == 302
+    assert resposta.url == "/entrar/?next=/painel/agenda/"
 
 
 def test_pagina_de_login_abre_para_anonimo(client):
@@ -151,6 +162,53 @@ def test_sair_encerra_a_sessao(client, usuario, membro):
 
 
 # ─── base.html ───
+
+
+def _cabecalho(html):
+    return re.search(r"<header.*?</header>", html, re.S).group(0)
+
+
+def _principal(html):
+    return re.search(r"<main.*?</main>", html, re.S).group(0)
+
+
+LINK_BUSCAR = re.compile(r'<a href="/busca/"[^>]*>\s*Buscar\s*</a>')
+
+
+@pytest.mark.django_db
+def test_login_leva_a_busca_no_cabecalho_e_no_corpo(client):
+    """T-056: o visitante que caiu no login chega à busca sem digitar a URL."""
+    html = client.get("/entrar/").content.decode()
+
+    assert LINK_BUSCAR.search(_cabecalho(html))
+    assert LINK_BUSCAR.search(_principal(html))
+    assert "aria-current" not in _cabecalho(html), "fora da busca o link não é a página atual"
+
+
+@pytest.mark.django_db
+def test_busca_marca_o_proprio_link_no_cabecalho(client):
+    cabecalho = _cabecalho(client.get("/busca/").content.decode())
+
+    assert re.search(r'<a href="/busca/"[^>]*aria-current="page"', cabecalho)
+
+
+def test_tutor_logado_ve_buscar_no_cabecalho(client, usuario, perfil_cliente):
+    client.force_login(usuario)
+
+    cabecalho = _cabecalho(client.get("/busca/").content.decode())
+
+    assert LINK_BUSCAR.search(cabecalho)
+    assert "Sair" in cabecalho
+
+
+def test_agenda_do_dono_nao_tem_buscar_no_cabecalho(client, usuario, membro):
+    """O painel é a tela do dono; a navegação dele é outra (T-075)."""
+    client.force_login(usuario)
+
+    html = client.get("/painel/agenda/").content.decode()
+
+    assert "/busca/" not in html
+    assert "Sair" in _cabecalho(html)
 
 
 def test_pagina_logada_manda_o_csrf_em_todo_pedido_htmx(client, usuario, membro):

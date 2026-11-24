@@ -28,4 +28,9 @@
 
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Entrar</button>
 </form>
+
+{# A busca não pede conta (14/11): o visitante que caiu aqui chega a ela sem digitar a URL (T-056). #}
+<p class="mt-4 text-center">
+    <a href="{% url 'busca' %}" class="inline-flex min-h-toque items-center justify-center text-sm font-semibold text-brand-primary underline">Buscar</a>
+</p>
 {% endblock %}

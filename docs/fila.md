@@ -1124,7 +1124,7 @@ link da busca para o carrinho e o formulário do bloco.
 | **Modelo / esforço** | `opusplan` · `medium` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `auto` |
 
 **Objetivo.** `/` do anônimo vai para `/busca/` [D1]; link "Buscar" no `base.html` e no login.
@@ -1137,6 +1137,22 @@ link da busca para o carrinho e o formulário do bloco.
 - tela: busca e login nos três tamanhos.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+**Feito** *(24/11/2026)*. O `inicio` (`nucleo/views.py`) deixou de exigir login: o anônimo vai
+para `/busca/`, e o logado segue o despacho por papel de antes. O cabeçalho do `base.html` tem
+**"Buscar"** (com `aria-current="page"` na própria busca), e o login também o tem no corpo, abaixo
+do botão *"Entrar"*.
+
+- **Decisão registrada:** o link fica num `{% block nav %}`, e a agenda do dia o esvazia. O
+  painel é a tela do dono, e a navegação dele é a T-075. Descartado: mostrar "Buscar" também
+  no painel.
+- **Decisão registrada:** "Buscar" no corpo do login, além do cabeçalho. Descartado: só o
+  cabeçalho, que o login herda do `base.html`.
+- **Sobra para a T-014:** o *"Entrar" no canto* do cabeçalho do visitante
+  (`marca-identidade.md` §6.6, mock `busca.html`). Não estava nesta tarefa nem na T-014.
+- **Testes:** `tests/test_acesso.py`. O `/` anônimo foi invertido, e o `/painel/agenda/`
+  anônimo continua indo ao login (controle). Também há testes do link no cabeçalho e no corpo
+  do login, e da ausência dele na agenda do dono.
 
 **— Região e taxi dog no carrinho —**
 
