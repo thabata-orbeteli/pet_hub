@@ -1235,6 +1235,25 @@ O que vai ser **computado em massa** vira **coluna**; o log guarda o **quem-fez-
 codificação por logradouro.
  
 **Conclusão: a região é dado curado pela plataforma.**
+
+> ✅ **Revisto em 24/11/2026 (T-009, decisão do arquiteto) — o bairro, nas cidades com CEP por
+> logradouro.** O bloqueio acima valia para cidade **sem** CEP por logradouro, onde o ViaCEP
+> devolve `bairro: ""`. **SBC, Santo André e São Caetano têm CEP por logradouro**, e lá o
+> ViaCEP devolve o bairro dos Correios. O que não existe nelas é **faixa de CEP por bairro**:
+> os bairros se intercalam (em São Caetano, o Centro vai de 09510 a 09552 e a Cerâmica de
+> 09530 a 09581). Por isso a resolução tem dois níveis:
+>
+> - **a cidade continua pela `RegiaoFaixaCep`**, onde as faixas são limpas;
+> - **o bairro vem do texto do ViaCEP**, consultado **pelo servidor** e normalizado (sem
+>   acento, sem caixa, sem pontuação). Ele é comparado com os `BAIRRO` ativos filhos dessa
+>   cidade e com os apelidos deles (`regioes/bairros.py`, `resolver_regiao_do_endereco`);
+> - **bairro vazio ou desconhecido fica na cidade**, e o nome é contado em
+>   `BairroNaoReconhecido`, **sem o CEP**, para a curadoria (§3.8.2);
+> - ViaCEP fora do ar também fica na cidade, com `logger.error` sem o CEP (§4.23). CEP fora das
+>   faixas não sai para o ViaCEP.
+>
+> O texto digitado pelo tutor (`bairro_texto`) **não decide a região**. Se decidisse, editar o
+> texto bastaria para cair num bairro coberto pelo taxi dog.
  
 #### 3.8.2 `Regiao` — dois níveis, curada pela plataforma
  
@@ -1254,6 +1273,22 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 >
 > ✅ **Revisto em 14/11/2026: o dado não espera mais — curar `BAIRRO` antes do piloto (G55).**
 > Taxi dog na onda 1 (§3.5.4) e bairro no cartão da busca (§3.8.6).
+>
+> ✅ **Curado em 24/11/2026 (T-009, `regioes` 0004)**: os bairros das três cidades, **só o
+> nome**. Não há faixa de CEP por bairro nem centroide (o centroide é da T-039). Os nomes são os
+> dos Correios, que o ViaCEP devolve: a união de duas listas públicas (cepsbrasil e ruacep),
+> conferida no ViaCEP. "Área Rural de {cidade}" ficou fora. O bairro é resolvido pelo texto do
+> ViaCEP (§3.8.1, revisão de 24/11).
+>
+> ```
+> BairroNaoReconhecido   cidade_id, nome, contagem   ← sem CEP, sem cliente
+> ```
+>
+> É a fila de curadoria: nome que o ViaCEP devolveu e não casou com nenhum bairro nem
+> apelido. A curadoria resolve criando o `BAIRRO` ou um `RegiaoApelido`, e depois apaga a linha
+> da fila. Por enquanto, a leitura é no Django Admin. ⚠️ **Isso vale para os endereços gravados
+> dali em diante.** Os que já estão na cidade continuam lá, porque a região é classificada no
+> cadastro (§4.7). O endereço do fornecedor só é resolvido de novo quando o CEP muda.
  
 #### 3.8.3 O que cada tipo de fornecedor declara
  
@@ -1274,7 +1309,7 @@ AtendimentoRegiao   fornecedor_id, regiao_id,
 ```
 Endereco    cliente_id, cep, logradouro, numero, complemento,
             bairro_texto            ← texto, nunca FK
-            regiao_id               ← derivada do CEP
+            regiao_id               ← cidade pelo CEP; bairro pelo ViaCEP (3.8.1)
             apelido, padrao
             latitude, longitude     ← NULOS no MVP
 ```

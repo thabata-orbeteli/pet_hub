@@ -36,6 +36,10 @@ class Regiao(ModeloBase):
         ]
 
     def __str__(self):
+        # Bairro leva a cidade: "Centro" existe nas três cidades do piloto, e o
+        # autocomplete do Admin (cobertura do taxi dog) mostraria três iguais.
+        if self.tipo == self.Tipo.BAIRRO and self.pai_id is not None:
+            return f"{self.nome} ({self.pai.nome})/{self.uf}"
         return f"{self.nome}/{self.uf}"
 
 
@@ -71,3 +75,26 @@ class RegiaoApelido(ModeloBase):
 
     def __str__(self):
         return self.nome
+
+
+class BairroNaoReconhecido(ModeloBase):
+    """Bairro que o ViaCEP devolveu e a curadoria ainda não tem (§3.8.1, revisão
+    de 24/11/2026). O endereço fica na cidade, e o nome é contado aqui para a
+    curadoria decidir: virar `Regiao` `BAIRRO`, virar `RegiaoApelido` de um que
+    já existe, ou ficar de fora.
+
+    ⚠️ Contagem por nome, **sem o CEP** e sem ligação a cliente (§16.3): é dado de
+    curadoria, não de pessoa. `nome` vazio conta os CEPs sem bairro no ViaCEP."""
+
+    cidade = models.ForeignKey(Regiao, on_delete=models.PROTECT, related_name="bairros_nao_reconhecidos")
+    nome = models.CharField(max_length=100, blank=True)
+    contagem = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-contagem", "nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["cidade", "nome"], name="bairro_nao_reconhecido_unico_por_cidade"),
+        ]
+
+    def __str__(self):
+        return f"{self.nome or '(sem bairro)'} — {self.cidade} ({self.contagem})"

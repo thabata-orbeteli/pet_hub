@@ -105,6 +105,12 @@ só para marketing** — e marketing não existe no MVP.
 > ⚠️ **A política precisa dizer que o dado é processado FORA DO BRASIL.** App, banco e
 > Sentry estão nos EUA (`docs/arch/hospedagem.md` §13.1). A LGPD permite a transferência internacional (arts. 33–36),
 > mas ela tem que estar declarada — em português claro, como manda §16.4.
+
+> ⚠️ **O CEP do tutor vai ao ViaCEP** *(24/11/2026, T-009)*. Ao gravar um endereço, o servidor
+> consulta o ViaCEP com o CEP para saber o bairro (`docs/arch/modelagem-dados.md` §3.8.1). Vai só
+> o CEP, sem nome nem identificação, e só quando ele cai numa cidade atendida. Antes disso, só o
+> CEP digitado na busca sem cadastro ia ao ViaCEP. **A política precisa listar o ViaCEP entre os
+> terceiros** (T-078, G60).
  
 ### 16.6 O básico que não se inventa
  

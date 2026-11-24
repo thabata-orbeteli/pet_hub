@@ -1347,3 +1347,34 @@ def test_o_pet_shop_do_seed_chega_ao_confirmar_com_horario_escolhido(db, relogio
     confirmar = client.get(f"{base}/confirmar/")
     assert confirmar.status_code == 200
     assert "Rua Jurubatuba, 800" in confirmar.content.decode()
+
+
+# ─── Bairro pelo ViaCEP (T-009) ───
+
+
+@pytest.mark.django_db
+def test_com_o_viacep_dando_bairro_o_cenario_inteiro_sobe_e_os_enderecos_ficam_nos_bairros(
+    relogio, liberado, monkeypatch
+):
+    """Fora do pytest o seed vai ao ViaCEP de verdade, e o endereço ganha o bairro
+    (§3.8.1, revisão de 24/11). O cenário não pode supor que `Endereco.regiao` é a
+    cidade: o falso daqui responde "Centro" — que existe nas três cidades — na
+    cidade da faixa de cada CEP."""
+    from regioes import bairros
+    from regioes.services import resolver_regiao_por_cep
+    from regioes.viacep import DadosCep
+
+    def viacep_com_centro(cep):
+        cidade = resolver_regiao_por_cep(cep)
+        return DadosCep(cep=cep, logradouro="Rua X", bairro="Centro", cidade=cidade.nome, uf="SP")
+
+    monkeypatch.setattr(bairros, "consultar_cep", viacep_com_centro)
+
+    _rodar()
+
+    enderecos = Endereco.objects.select_related("regiao")
+    assert enderecos.count() == 6
+    no_piloto = [e for e in enderecos if e.regiao is not None]  # há endereço fora do piloto
+    assert no_piloto
+    assert {(e.regiao.tipo, e.regiao.nome) for e in no_piloto} == {(Regiao.Tipo.BAIRRO, "Centro")}
+    assert Reserva.objects.exists()

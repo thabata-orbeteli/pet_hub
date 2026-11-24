@@ -394,6 +394,12 @@ própria cidade** — no ABC as três cidades são vizinhas.
 >
 > ✅ **Revisto em 14/11/2026: curar `BAIRRO` antes do piloto (G55)** — o taxi dog entrou na
 > onda 1 e o cartão da busca mostra o bairro. A vaga do móvel segue por cidade.
+>
+> ✅ **Curado em 24/11/2026 (T-009) — e o bairro não tem faixa de CEP.** No ABC o CEP é por
+> logradouro, e os bairros se intercalam. **A cidade sai da faixa de CEP; o bairro sai do texto
+> do ViaCEP** (consultado pelo servidor, nunca o digitado), casado com os nomes curados.
+> Desconhecido fica na cidade e é contado para curadoria, sem o CEP.
+> `docs/arch/modelagem-dados.md` §3.8.1.
  
 **Se o CEP do cliente não cai em nenhuma região curada, a opção não aparece.** A plataforma
 não sabe, então não promete.

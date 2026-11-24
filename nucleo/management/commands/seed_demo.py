@@ -42,6 +42,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.db.models import Q
 from django.urls import reverse
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel, RegraDisponibilidade
@@ -362,6 +363,14 @@ def _girar(itens, dia):
         return []
     inicio = dia.toordinal() % len(itens)
     return itens[inicio:] + itens[:inicio]
+
+
+def _enderecos_na_cidade(cliente, cidade):
+    """Os endereços do cliente na cidade ou num bairro dela. Fora do pytest o
+    `criar_endereco` consulta o ViaCEP, e o endereço pode nascer no bairro
+    (§3.8.1, revisão de 24/11 — T-009); o cenário não supõe a cidade. A regra
+    "ela ou um bairro filho" ganha lugar único em `regioes` na T-010 (G47)."""
+    return cliente.enderecos.filter(Q(regiao=cidade) | Q(regiao__pai=cidade))
 
 
 def _anos_atras(anos):
@@ -781,7 +790,7 @@ class Command(BaseCommand):
                     self._pet(cliente, nome, raca, peso_kg, _anos_atras(anos), especie=especie, **campos)
                     for nome, raca, especie, peso_kg, anos, campos in pets
                 ],
-                endereco_sa=cliente.enderecos.filter(regiao=santo_andre).order_by("id").first(),
+                endereco_sa=_enderecos_na_cidade(cliente, santo_andre).order_by("id").first(),
             )
         return tutores
 
@@ -1173,7 +1182,7 @@ class Command(BaseCommand):
             base.ocupante,
             fornecedor,
             [ItemMovel(pet=pet, parada=parada, servicos=[base.banho])],
-            endereco=base.ocupante.enderecos.get(regiao=parada.regiao),
+            endereco=_enderecos_na_cidade(base.ocupante, parada.regiao).order_by("id").first(),
         )
 
     def _lotar_agenda_do_fixo(self, fornecedor, dia, base, pet):

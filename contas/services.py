@@ -1,4 +1,5 @@
-from regioes.services import normalizar_cep, resolver_regiao_por_cep
+from regioes.bairros import resolver_regiao_do_endereco
+from regioes.services import normalizar_cep
 
 from .models import Endereco, Membro
 
@@ -20,9 +21,10 @@ def validar_numero(numero):
 
 
 def criar_endereco(cliente, cep, logradouro, numero, complemento="", bairro_texto="", apelido="", padrao=False):
-    """Deriva `regiao` do CEP (§3.8.1) — mesmo mecanismo do endereço inline
-    do Fornecedor. `regiao=None` quando o CEP não cai em nenhuma região
-    curada; o cadastro não falha por isso (§3.8.2)."""
+    """Deriva `regiao` do CEP (§3.8.1) — a cidade pela faixa, o bairro pelo
+    ViaCEP (revisão de 24/11), o mesmo mecanismo do endereço do Fornecedor.
+    `regiao=None` quando o CEP não cai em nenhuma região curada; o cadastro
+    não falha por isso (§3.8.2). O `bairro_texto` digitado não decide a região."""
     validar_numero(numero)
     cep = normalizar_cep(cep)
     return Endereco.objects.create(
@@ -32,7 +34,7 @@ def criar_endereco(cliente, cep, logradouro, numero, complemento="", bairro_text
         numero=numero,
         complemento=complemento,
         bairro_texto=bairro_texto,
-        regiao=resolver_regiao_por_cep(cep),
+        regiao=resolver_regiao_do_endereco(cep),
         apelido=apelido,
         padrao=padrao,
     )

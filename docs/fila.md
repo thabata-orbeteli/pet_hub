@@ -1162,21 +1162,65 @@ do botão *"Entrar"*.
 |---|---|
 | **Etapa** | dados |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` *(24/11: endereço e terceiro)* |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` |
+| **Status** | `feito` |
+| **Merge** | `manual` *(24/11, decisão do arquiteto; antes `auto`)* |
 
-**Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados, com faixas de CEP.
+> *24/11/2026 — decisão do arquiteto, que revê o §3.8.1:* nessas três cidades o CEP é por
+> logradouro e os bairros se intercalam, então **não há faixa de CEP por bairro**. A cidade
+> continua pela `RegiaoFaixaCep`. O bairro vem do texto do ViaCEP, comparado com os nomes
+> curados e os apelidos. Vazio ou desconhecido fica na cidade e é contado, sem o CEP. Os
+> bairros são semeados **só pelo nome**, e o centroide foi para a T-039.
+
+**Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados, ~~com faixas de
+CEP~~ **pelo nome, com o bairro do endereço resolvido pelo texto do ViaCEP** *(24/11)*.
 
 **Referência.** G55 · `docs/status.md` L20 · `docs/arch/modelagem-dados.md` §3.8.1, §3.8.2.
 
 **Pronto quando.**
-- testes: CEP de bairro conhecido resolve para o bairro e a cidade-mãe; faixas de bairro não
-  se sobrepõem e caem dentro da faixa da cidade; a cidade continua resolvendo (controle).
-- tela: nenhuma — dado; aparece na T-008 e na T-012.
+- testes: ~~CEP de bairro conhecido resolve para o bairro e a cidade-mãe; faixas de bairro não
+  se sobrepõem e caem dentro da faixa da cidade~~ *(24/11)* bairro conhecido no ViaCEP resolve
+  para o bairro filho da cidade da faixa (caixa, acento e apelido inclusos); desconhecido ou
+  vazio fica na cidade e é contado sem o CEP; ViaCEP fora fica na cidade, com log sem o CEP;
+  CEP fora da faixa não sai para o ViaCEP; cada porta (endereço do tutor, do fornecedor, Admin);
+  nomes normalizados sem colisão; a cidade continua resolvendo (controle).
+- tela: nenhuma — dado; aparece na T-012 *(a T-008 passou a usar o `endereco_bairro_texto`)*.
 
 **Para se.** Alterar faixa ou dado de cidade já semeado (item 1). Inserir bairros passa.
+
+**Feito** *(24/11/2026)*. A `regioes` 0004 semeia **188 bairros** (115 em Santo André, 58 em
+São Bernardo e 15 em São Caetano), só pelo nome, e a 0003 cria `BairroNaoReconhecido`.
+`regioes/bairros.py:resolver_regiao_do_endereco` resolve a cidade pela faixa e o bairro pelo
+ViaCEP. Ela é chamada pelo `criar_endereco` e pelo `derivar_regiao_do_endereco`, que roda nos
+saves do Admin do Fornecedor e da Empresa.
+
+- **Fonte dos nomes:** a união do cepsbrasil e do ruacep (264 nomes). Ficou só o nome que o
+  ViaCEP devolveu exatamente assim para algum CEP da faixa do bairro. Saíram os nomes que os
+  Correios guardam sem logradouro (Capuava, "Acampamento Anchieta (Bloco A)"…), os que o ViaCEP
+  não conhece mais e "Área Rural de {cidade}".
+- **Decisão registrada:** o bairro vem do ViaCEP chamado pelo servidor, nunca do `bairro_texto`
+  digitado. Descartado: usar o digitado, que bastaria editar para cair num bairro coberto pelo
+  taxi dog.
+- **Decisão registrada:** o endereço do fornecedor só é resolvido de novo quando o CEP muda.
+  Descartado: resolver a cada save do Admin, que rebaixava o bairro para a cidade com o ViaCEP
+  fora do ar e contava saves em vez de endereços.
+- **Decisão registrada:** a localidade do ViaCEP diferente da cidade da faixa vira
+  `logger.error`, porque a faixa é nossa. Descartado: `warning`, que o Sentry não recebe.
+- **Decisão registrada:** o `__str__` do bairro leva a cidade, como em "Centro (São Bernardo do
+  Campo)/SP", porque "Centro" existe nas três cidades. Descartado: manter "Centro/SP" no
+  autocomplete do Admin.
+- **Decisão registrada:** na fila de curadoria do Admin não se cria nem se edita, mas se apaga.
+  Descartado: só leitura total, que deixaria a fila sem como esvaziar.
+- **`seed_demo`:** o cenário procura o endereço "na cidade ou num bairro dela", porque fora do
+  pytest o seed vai ao ViaCEP. Teste com ViaCEP falso que dá "Centro".
+- **Sobras:**
+  - o centroide de cada bairro → T-039;
+  - o limite por tutor no endpoint de endereço e a recusa do CEP inválido com mensagem → T-062;
+  - o ViaCEP na lista de terceiros da política → T-078 (§16.5);
+  - a tela da fila de curadoria no back-office não tem tarefa (por enquanto, o Django Admin).
+- **Testes:** `tests/test_bairros.py` e um caso novo em `tests/test_seed_demo.py`. Nos testes, o
+  ViaCEP é sempre falso, por uma fixture autouse no `conftest`.
 
 ### T-010 · regra única "a região é ela ou um bairro filho"
 
@@ -1241,6 +1285,11 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   `endereco_padrao_unico_por_cliente`** (`contas/models.py`, `docs/arch/modelagem-dados.md` §3.8.4): o resto
   é regra de serviço, sem constraint nova — se o plan mode concluir que precisa de outra, é
   lista de parada.
+- *(24/11, revisão de segurança da T-009)* gravar endereço consulta o ViaCEP pelo servidor
+  (`regioes.bairros`). O endpoint que cria endereço precisa de **limite por tutor**: cadastrar
+  e apagar em laço sai do IP do servidor, e o ViaCEP bloqueia o IP, levando junto a busca por
+  CEP dos anônimos. CEP inválido é recusado com mensagem aqui; o serviço só devolve região
+  `None`.
 - tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
   *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos (`carrinho.html` 12–17,
   `carrinho-tablet-desktop.html` C5–C8, `conta-tutor.html` 5–9, K3–K6).
@@ -2418,6 +2467,13 @@ T-072**, que chama esse serviço. Até lá, o seed preenche a coordenada dos Pet
 
 > *19/11/2026:* a geolocalização (*"usar minha localização"*) saiu — vai para o step 2 (serviço
 > pago, `architecture.md` §6, linha de 19/11). Ficam a distância, a ordenação e a nota.
+>
+> *24/11/2026 (T-009, decisão do arquiteto):* **o centroide de cada bairro entra no escopo
+> desta tarefa.** A T-009 curou os bairros das três cidades só pelo nome: `latitude` e
+> `longitude` estão nulos, e sem elas o km do tutor não tem de onde partir (§3.8.6). Fonte
+> pública a decidir aqui (IBGE ou OSM). ⚠️ **Os nomes curados (dos Correios) podem não bater
+> com os polígonos da fonte.** Bairro sem par, ou com par duvidoso, precisa de conferência
+> antes de gravar o centroide, e o resultado fica registrado.
 
 **Objetivo.** A antiga onda 2 da busca, agora no MVP, menos a geolocalização: distância em km a
 partir da coordenada do Pet Shop digitada pela dona na aprovação (T-038; *até 22/11, "no
@@ -2427,6 +2483,8 @@ Admin"*), ordenação e nota.
 `cancelamentos.md` §8.1.
 
 **Pronto quando.**
+- dado *(24/11)*: centroide de cada `BAIRRO` das três cidades preenchido, com a fonte e a
+  conferência dos nomes registradas.
 - testes: a distância sai do centroide da região do cliente até a coordenada do fornecedor
   (T-038); o móvel não tem km (*"vai até você"*); avaliação só ordena quem tem 10+.
 - testes *(19/11 — `docs/mocks/telas.md`, pergunta 10 e pendência 10; `docs/arch/modelagem-dados.md`
@@ -2795,7 +2853,8 @@ G60 · G65.
   publicada antes do lançamento."* no topo e *"Versão de {data}"* embaixo do título;
 - nada promete o que não sabemos cumprir (prazos de retenção: *"será detalhado na versão
   oficial"*); o processamento fora do Brasil está declarado (§16.5); a retenção e os backups
-  seguem o §16.4.1.
+  seguem o §16.4.1; *(24/11, T-009)* o ViaCEP está entre os terceiros, porque o CEP do
+  endereço vai a ele (§16.5).
 - tela: não tem — documento.
 
 **Para se.** —
