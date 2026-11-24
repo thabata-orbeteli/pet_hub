@@ -130,7 +130,7 @@ def busca(request):
 
     catalogo, marcados = [], []
     if pet is not None:
-        ids = {int(valor) for valor in request.GET.getlist("servico") if valor.isdigit()}
+        ids = _ids_numericos(request.GET.getlist("servico"))
         catalogo = list(servicos_aplicaveis(pet.especie, pet.pelagem))
         marcados = [servico for servico in catalogo if servico.pk in ids]
 
@@ -265,9 +265,22 @@ def _endereco_do_tutor(perfil, valor):
     return get_object_or_404(Endereco, pk=_id_ou_404(valor), cliente=perfil)
 
 
+# O maior id do `BigAutoField` (2⁶³ − 1) tem 19 dígitos: com mais que isso, nenhum id
+# existe. É teto de tamanho, não de valor — um número de 19 dígitos acima de 2⁶³ − 1 passa,
+# e é inofensivo porque os ids só são comparados em Python (`servicos_validos`, a busca).
+DIGITOS_MAXIMOS_DO_ID = 19
+
+
 def _ids_numericos(valores):
-    # `isdecimal`, não `isdigit`: "²" é dígito para `isdigit` e quebra o `int()`.
-    return {int(valor) for valor in valores if valor.isdecimal()}
+    """Os ids da query ou do formulário que são número; o resto é descartado, nunca
+    500 (T-053). Só dígito ASCII: "²" passa no `isdigit` e quebra o `int()`; "٣" e
+    "３" passam no `isdecimal` e o `int()` os converte num id que ninguém escreveu.
+    E com limite de tamanho: acima de 4.300 dígitos o `int()` levanta `ValueError`."""
+    return {
+        int(valor)
+        for valor in valores
+        if valor.isascii() and valor.isdecimal() and len(valor) <= DIGITOS_MAXIMOS_DO_ID
+    }
 
 
 @exige_cliente

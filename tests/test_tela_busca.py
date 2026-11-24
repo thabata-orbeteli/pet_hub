@@ -20,6 +20,7 @@ from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE, endereco_em
+from tests.apoio_ids import IDS_INVALIDOS
 
 URL = "/busca/"
 
@@ -149,6 +150,40 @@ def test_servicos_da_url_sao_ignorados_sem_pet(tela):
     assert "R$" not in html
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("como", IDS_INVALIDOS)
+def test_id_de_servico_que_nao_e_numero_ascii_e_ignorado_sem_500(tela, como):
+    """T-053 — "²", o pk do banho escrito em outro alfabeto e um id de 5.000 dígitos:
+    a busca roda sem o filtro. Sem serviço não há preço, então "R$" ausente prova que
+    nem o pk que os dígitos de outro alfabeto apontam foi aplicado."""
+    resposta = tela.client.get(URL, {"pet": tela.pet.pk, "servico": [IDS_INVALIDOS[como](tela.banho.pk)]})
+
+    html = _html(resposta)
+    assert resposta.status_code == 200
+    assert "A Móvel" in html and "B Móvel" in html
+    assert "R$" not in html
+
+
+@pytest.mark.django_db
+def test_id_de_servico_ascii_continua_filtrando(tela):
+    """Controle do anterior: o mesmo pk, em dígitos ASCII, põe o preço na tela."""
+    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [str(tela.banho.pk)]}))
+
+    assert reais(9000) in _card(html, "A Móvel")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("como", IDS_INVALIDOS)
+def test_id_invalido_ao_lado_de_um_valido_nao_derruba_o_valido(tela, como):
+    """Link colado com dois `servico`, um corrompido: só ele sai — descartar a lista
+    inteira também passaria nos testes acima."""
+    servicos = [IDS_INVALIDOS[como](tela.banho.pk), str(tela.banho.pk)]
+
+    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": servicos}))
+
+    assert reais(9000) in _card(html, "A Móvel")
+
+
 # ─── Móvel: nunca some por falta de vaga ───
 
 
@@ -202,8 +237,13 @@ def test_endereco_de_outro_tutor_e_404(tela):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("parametro", ["pet", "endereco"])
-def test_id_que_nao_e_numero_e_404(tela, parametro):
-    assert tela.client.get(URL, {parametro: "abc"}).status_code == 404
+@pytest.mark.parametrize(
+    "valor",
+    ["abc", "²", "1" * 5000, "9" * 25],  # "²" e 5.000 dígitos quebram o int(); 25 dígitos passam do bigint
+    ids=["letras", "sobrescrito", "5000-digitos", "acima-do-bigint"],
+)
+def test_id_que_nao_e_numero_e_404(tela, parametro, valor):
+    assert tela.client.get(URL, {parametro: valor}).status_code == 404
 
 
 # ─── Endereço ───
