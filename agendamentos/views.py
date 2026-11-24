@@ -72,6 +72,15 @@ MENSAGEM_CIDADE_INDISPONIVEL = "Essa cidade não está disponível. Escolha uma 
 MENSAGEM_HORARIO_PERDIDO = "Esse horário não está mais disponível — escolha outro."
 MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
 
+# As opções do filtro de tipo da busca (§3.8.6), na ordem da tela. Os nomes são
+# sempre "Pet Shop" e "Pet Móvel", nunca "loja" nem o rótulo do enum
+# (`marca-identidade.md` §6.6). "Oferece taxi dog" entra com a T-012.
+TIPOS_DO_FILTRO = (
+    ("", "Todos"),
+    (Fornecedor.Tipo.FIXO.value, "Pet Shop"),
+    (Fornecedor.Tipo.MOVEL.value, "Pet Móvel"),
+)
+
 
 def _id_ou_404(valor):
     """Id na URL que não é número não é "sem filtro" — é URL errada."""
@@ -144,6 +153,17 @@ def busca(request):
 
     resultados = buscar_fornecedores(regiao, pet, marcados or None) if regiao is not None else None
 
+    # Filtro de tipo (§3.8.6): só aparece com 2+ tipos na lista de "Todos" desta
+    # busca, e só filtra por um tipo que está nela. Valor inválido, ou de um
+    # filtro que nem aparece, é ignorado — nunca uma lista vazia sem saída.
+    tipos = {r.tipo for r in resultados or []}
+    mostrar_filtro_tipo = len(tipos) >= 2
+    tipo = request.GET.get("tipo")
+    if mostrar_filtro_tipo and tipo in tipos:
+        resultados = [r for r in resultados if r.tipo == tipo]
+    else:
+        tipo = None
+
     consulta = [("endereco", endereco.pk)] if endereco else []
     if pet is not None:
         consulta.append(("pet", pet.pk))
@@ -160,6 +180,9 @@ def busca(request):
         "servicos_marcados": {servico.pk for servico in marcados},
         "mensagem": mensagem,
         "resultados": resultados,
+        "mostrar_filtro_tipo": mostrar_filtro_tipo,
+        "tipo_escolhido": tipo or "",
+        "tipos_do_filtro": TIPOS_DO_FILTRO,
         "consulta": urlencode(consulta),
     }
 

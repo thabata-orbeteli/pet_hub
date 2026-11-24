@@ -1012,7 +1012,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `auto` |
 
 **Objetivo.** O cartão do Pet Shop mostra bairro e endereço, sem km; o filtro *Todos · Pet Shop
@@ -1026,6 +1026,28 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
 **Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/mocks/telas.md`).
+
+**Feito** *(24/11/2026)*. O cartão do Pet Shop mostra *"{bairro}, {cidade}"*, e o filtro
+*Todos · Pet Shop · Pet Móvel* aparece só com 2+ tipos.
+
+- **Decisões da Thábata (24/11):**
+  - O bairro é o `endereco_bairro_texto` da loja, não a `Regiao` `BAIRRO` da T-009. A tarefa
+    não depende mais da T-009. Bairro vazio mostra só a cidade.
+  - O cartão leva só bairro e cidade, sem rua, como no `marca-identidade.md` §6.6 e nos
+    mocks. O endereço completo continua no `confirmar`.
+- **Decisão registrada:** os "2+ tipos" são contados na lista de *"Todos"* da busca atual, já
+  filtrada pelo pet e pelos serviços. Um `?tipo=` fora dela é ignorado, como o valor inválido
+  ou o tipo de um filtro escondido. Assim a tela nunca mostra uma lista vazia sem saída.
+- **Sem função nova na camada de serviço.** O filtro roda na view, sobre
+  `ResultadoBusca.tipo`; `buscar_fornecedores` não mudou.
+- **A tela:** seletor segmentado com ✓ na opção escolhida, rótulos "Pet Shop" e "Pet Móvel" e
+  alvo de toque. O formulário agora aparece também para o visitante quando há filtro. Na
+  resposta HTMX, o filtro vai como oob, e as caixas de serviço só vão para quem está logado.
+  O link do carrinho não leva o `tipo`.
+- **Para a T-012:** falta a opção *"Oferece taxi dog"* em `TIPOS_DO_FILTRO`
+  (`agendamentos/views.py`) e o vazio por tipo (quadro 12 do mock), que com o taxi dog passa
+  a ser alcançável. **Para a T-039:** o km entra depois do bairro, na mesma linha do cartão.
+- **Testes:** `tests/test_tela_busca_tipo.py`.
 
 ### T-052 · URLs públicas com `uuid` em vez da PK sequencial do `Fornecedor`
 

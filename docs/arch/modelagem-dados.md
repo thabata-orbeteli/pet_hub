@@ -1353,6 +1353,13 @@ sem a quantidade ao lado**.
 - ~~**Sem km no piloto.**~~ O cartão do Pet Shop mostra o **bairro**; o do Pet Móvel, *"vai até
   você"*. ~~Distância em km é onda 2.~~ *Revisto em 19/11/2026: o bairro e a distância, "~N km
   do seu bairro" (nota acima).*
+- ✅ **Construído na T-008 (24/11/2026), decisões da Thábata:** o bairro do cartão é o
+  **`Fornecedor.endereco_bairro_texto`** (o bairro do endereço da loja), não a `Regiao` `BAIRRO`
+  curada da T-009; vazio, o cartão mostra só a cidade. A cidade é a região buscada. **Sem rua.**
+  Os **"2 ou mais tipos"** são os da lista de *"Todos"* da busca atual — já filtrada pelo pet e
+  pelos serviços —, e um `?tipo=` que não é um deles (inválido, ou de um filtro que não aparece)
+  é ignorado: nunca uma lista vazia sem saída. O filtro é feito na view, sobre
+  `ResultadoBusca.tipo`; `buscar_fornecedores` não mudou.
 - **O seletor de serviços aparece depois do pet, sem nenhum marcado.** O preço só aparece com
   pet **e** serviços escolhidos (§3.8.7).
 - **"Próxima vaga" fica sem faixa** — *"terça, 13/10, 14h"*, na convenção de data do `docs/arch/telas.md` §17.7. É

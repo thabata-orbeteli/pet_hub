@@ -34,10 +34,12 @@
     </form>
 </section>
 
-{% if perfil %}
+{# Pet e serviços são só do tutor logado; o filtro de tipo é de todos — visitante incluído. #}
+{% if perfil or mostrar_filtro_tipo %}
 <form method="get" action="{% url 'busca' %}"
       hx-get="{% url 'busca' %}" hx-trigger="change" hx-target="#resultados" hx-push-url="true"
       class="mt-4 space-y-4">
+    {% if perfil %}
     <div>
         <label for="id_pet" class="block text-sm font-medium text-text-main">Para quem? <span class="font-normal text-text-muted">(opcional)</span></label>
         <select name="pet" id="id_pet" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
@@ -49,6 +51,9 @@
     </div>
 
     {% include "busca/_servicos.html" %}
+    {% endif %}
+
+    {% include "busca/_tipo.html" %}
 
     <noscript><button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Buscar</button></noscript>
 </form>

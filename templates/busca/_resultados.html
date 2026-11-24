@@ -13,6 +13,10 @@
             <h2 class="font-semibold">{{ r.fornecedor.nome }}</h2>
             {% if r.selo_vai_ate_voce %}<span class="rounded-full border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-brand-primary">vai até você</span>{% endif %}
         </div>
+        {% if not r.selo_vai_ate_voce %}
+        {# O bairro da loja (texto do endereço) e a cidade buscada — o fixo só entra na lista se está nela. Sem rua, sem km (§6.6; km é a T-039). #}
+        <p class="mt-1 text-sm text-text-muted">{% if r.fornecedor.endereco_bairro_texto %}{{ r.fornecedor.endereco_bairro_texto }}, {% endif %}{{ regiao.nome }}</p>
+        {% endif %}
         {% if r.selo_vai_ate_voce %}
         <p class="mt-1 text-sm text-text-muted">{% if r.proxima_vaga %}próxima vaga: {{ r.proxima_vaga.inicio|proxima_vaga }}{% else %}sem vaga aberta ainda{% endif %}</p>
         {% endif %}
@@ -24,4 +28,7 @@
     {% endfor %}
 </ul>
 {% endif %}
-{% if parcial %}{% include "busca/_servicos.html" with oob=True %}{% endif %}
+{% if parcial %}
+{% if perfil %}{% include "busca/_servicos.html" with oob=True %}{% endif %}
+{% include "busca/_tipo.html" with oob=True %}
+{% endif %}
