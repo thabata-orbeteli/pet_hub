@@ -244,9 +244,11 @@ def escolher_regiao(request):
     return redirect("busca")
 
 
-def _fornecedor_ativo(pk):
-    """Inativo e inexistente são a mesma coisa para o tutor: 404."""
-    return get_object_or_404(Fornecedor, pk=pk, ativo=True)
+def _fornecedor_ativo(fornecedor_uuid):
+    """Pelo `uuid` público, nunca pela PK sequencial (§4.2) — o conversor da rota
+    já recusa o que não é uuid. Inativo e inexistente são a mesma coisa para o
+    tutor: 404."""
+    return get_object_or_404(Fornecedor, uuid=fornecedor_uuid, ativo=True)
 
 
 def _perfil(request):
@@ -270,7 +272,7 @@ def _ids_numericos(valores):
 
 @exige_cliente
 @require_GET
-def carrinho(request, pk):
+def carrinho(request, fornecedor_uuid):
     """O carrinho (E3.5 C3, §17.2) — um bloco por pet, o preço de cada um vindo de
     `compor_atendimento`. Nenhuma função nova na camada de serviço (§17.3).
 
@@ -281,7 +283,7 @@ def carrinho(request, pk):
     sessão junto do carrinho (C4) — é o padrão da escolha de horário, onde o
     tutor ainda pode trocá-lo. Pet e endereço são conferidos ANTES de qualquer
     escrita: um 404 não deixa o carrinho pela metade."""
-    fornecedor = _fornecedor_ativo(pk)
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
     perfil = _perfil(request)
 
     if request.GET:
@@ -294,7 +296,7 @@ def carrinho(request, pk):
             adicionar_pet(request.session, fornecedor, pet, marcados or None)  # sem serviço no link, mantém o que há
         if endereco is not None:
             guardar_endereco(request.session, fornecedor, endereco)
-        return redirect("carrinho", pk=fornecedor.pk)
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
     contexto = {
         "fornecedor": fornecedor,
@@ -306,23 +308,23 @@ def carrinho(request, pk):
 
 @exige_cliente
 @require_POST
-def carrinho_adicionar_pet(request, pk):
-    fornecedor = _fornecedor_ativo(pk)
+def carrinho_adicionar_pet(request, fornecedor_uuid):
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
     pet = _pet_do_tutor(_perfil(request), request.POST.get("pet"))
     adicionar_pet(request.session, fornecedor, pet)
-    return redirect("carrinho", pk=fornecedor.pk)
+    return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
 
 @exige_cliente
 @require_POST
-def carrinho_pet(request, pk, pet_pk):
+def carrinho_pet(request, fornecedor_uuid, pet_pk):
     """O formulário do bloco: serviços marcados e observação, juntos. Quem
     desmarca tudo manda sem `servico` — o formulário é o estado inteiro do pet.
 
     HTMX recebe só o preview (a caixa de texto fica fora do swap, para o que o
     tutor digita não se perder) e o rodapé por out-of-band; sem HTMX, volta ao
     carrinho. Observação acima do limite não é gravada e vira aviso no bloco."""
-    fornecedor = _fornecedor_ativo(pk)
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
     perfil = _perfil(request)
     pet = get_object_or_404(Pet, pk=pet_pk, cliente=perfil)
 
@@ -347,16 +349,16 @@ def carrinho_pet(request, pk, pet_pk):
 
     if aviso:
         messages.error(request, f"{pet.nome}: {aviso}")
-    return redirect("carrinho", pk=fornecedor.pk)
+    return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
 
 @exige_cliente
 @require_POST
-def carrinho_remover_pet(request, pk, pet_pk):
-    fornecedor = _fornecedor_ativo(pk)
+def carrinho_remover_pet(request, fornecedor_uuid, pet_pk):
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
     pet = get_object_or_404(Pet, pk=pet_pk, cliente=_perfil(request))
     remover_pet(request.session, fornecedor, pet)
-    return redirect("carrinho", pk=fornecedor.pk)
+    return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
 
 def _sem_grade(fornecedor, endereco, carrinho_atual):
@@ -403,7 +405,7 @@ def _rotulo_todos(n_pets):
 
 @exige_cliente
 @require_http_methods(["GET", "POST"])
-def escolher_horario(request, pk):
+def escolher_horario(request, fornecedor_uuid):
     """A escolha de horário (E3.5 C4, §17.2): as vagas por dia, em faixa de
     ~10 min (§4.18), e o multi-pet tudo-ou-nada (§10.5). Só abre com o carrinho
     pronto — todos os pets compondo. Nenhuma função nova na camada de serviço
@@ -413,12 +415,12 @@ def escolher_horario(request, pk):
     GET `?endereco=` guarda o endereço (404 se não é do tutor, §16.1) e
     redireciona para a URL limpa. A escolha vive na sessão e é reconferida contra
     a grade a cada leitura: ela pode ter lotado entre uma tela e outra (§10.6)."""
-    fornecedor = _fornecedor_ativo(pk)
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
     perfil = _perfil(request)
     carrinho_atual = montar(request.session, fornecedor, perfil)
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
-        return redirect("carrinho", pk=fornecedor.pk)
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
         if request.method == "POST":
             return _escolher_horario_fixo_post(request, fornecedor, carrinho_atual)
@@ -428,7 +430,7 @@ def escolher_horario(request, pk):
 
     if (id_endereco := _da_url(request, "endereco")) is not None:
         guardar_endereco(request.session, fornecedor, _endereco_do_tutor(perfil, id_endereco))
-        return redirect("escolher_horario", pk=fornecedor.pk)  # URL limpa: recarregar não reaplica
+        return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)  # URL limpa: recarregar não reaplica
 
     endereco = endereco_guardado(request.session, fornecedor, perfil)
     mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
@@ -536,7 +538,7 @@ def _escolher_horario_fixo_post(request, fornecedor, carrinho_atual):
     else:
         guardar_escolha_fixo(request.session, fornecedor, plano, arranjo)
     dia = inicio.astimezone(fuso_parede()).date()
-    return redirect(f"{reverse('escolher_horario', args=[fornecedor.pk])}?dia={dia.isoformat()}")
+    return redirect(f"{reverse('escolher_horario', args=[fornecedor.uuid])}?dia={dia.isoformat()}")
 
 
 def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
@@ -547,7 +549,7 @@ def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
     endereco = endereco_guardado(request.session, fornecedor, perfil)
     mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
     if mensagem is not None:
-        return redirect("escolher_horario", pk=fornecedor.pk)  # o GET mostra o porquê
+        return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)  # o GET mostra o porquê
 
     parada = get_object_or_404(ParadaMovel, pk=_id_ou_404(request.POST.get("parada")), fornecedor=fornecedor)
     ids = {_id_ou_404(valor) for valor in request.POST.getlist("pet")}
@@ -561,20 +563,20 @@ def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
         messages.warning(request, MENSAGEM_HORARIO_PERDIDO)
     else:
         guardar_escolha(request.session, fornecedor, parada, pets, endereco)
-    return redirect("escolher_horario", pk=fornecedor.pk)
+    return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
 
 
 @exige_cliente
 @require_GET
-def confirmar(request, pk):
+def confirmar(request, fornecedor_uuid):
     """Placeholder da C5 (revisão e checkout). Só abre com carrinho pronto e uma
     escolha que ainda vale — reconferida aqui, não confiada à sessão."""
-    fornecedor = _fornecedor_ativo(pk)
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
     perfil = _perfil(request)
     carrinho_atual = montar(request.session, fornecedor, perfil)
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
-        return redirect("carrinho", pk=fornecedor.pk)
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
         # "Onde" é a loja (T-007): o endereço do tutor não entra, e o
@@ -582,7 +584,7 @@ def confirmar(request, pk):
         selecao = escolha_vigente_fixo(request.session, fornecedor, carrinho_atual)
         if selecao is None:
             messages.warning(request, "Escolha um horário para continuar.")
-            return redirect("escolher_horario", pk=fornecedor.pk)
+            return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
         contexto = {"fornecedor": fornecedor, "selecao_fixo": selecao, "carrinho": carrinho_atual}
         return render(request, "carrinho/confirmar.html", contexto)
 
@@ -593,6 +595,6 @@ def confirmar(request, pk):
     )
     if selecao is None:
         messages.warning(request, "Escolha um horário para continuar.")
-        return redirect("escolher_horario", pk=fornecedor.pk)
+        return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
     contexto = {"fornecedor": fornecedor, "endereco": endereco, "selecao": selecao, "carrinho": carrinho_atual}
     return render(request, "carrinho/confirmar.html", contexto)

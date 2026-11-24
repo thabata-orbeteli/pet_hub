@@ -7,7 +7,7 @@
     <li data-inicio="{{ i.inicio.isoformat }}"{% if escolhido == i.inicio %} aria-current="true"{% endif %} class="rounded-lg border bg-surface-raised p-3 {% if escolhido == i.inicio %}border-brand-primary ring-1 ring-brand-primary{% else %}border-border{% endif %}">
         {% if n_pets == 1 %}
         {% for passo in i.so %}
-        <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="so">
+        <form method="post" action="{% url 'escolher_horario' fornecedor.uuid %}" data-arranjo="so">
             {% csrf_token %}
             <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
             <input type="hidden" name="arranjo" value="so">
@@ -19,7 +19,7 @@
         <p class="font-medium">{{ i.inicio|hora }}</p>
         <div class="mt-2 space-y-2">
             {% if i.sequencia %}
-            <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="sequencia">
+            <form method="post" action="{% url 'escolher_horario' fornecedor.uuid %}" data-arranjo="sequencia">
                 {% csrf_token %}
                 <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
                 <input type="hidden" name="arranjo" value="sequencia">
@@ -34,7 +34,7 @@
             </form>
             {% endif %}
             {% if i.juntos %}
-            <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="juntos">
+            <form method="post" action="{% url 'escolher_horario' fornecedor.uuid %}" data-arranjo="juntos">
                 {% csrf_token %}
                 <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
                 <input type="hidden" name="arranjo" value="juntos">
@@ -49,7 +49,7 @@
             <p class="text-sm text-text-muted">Às {{ i.inicio|hora }} há vaga para um pet só.</p>
             <div class="flex flex-wrap gap-2">
                 {% for passo in i.so %}
-                <form method="post" action="{% url 'escolher_horario' fornecedor.pk %}" data-arranjo="so">
+                <form method="post" action="{% url 'escolher_horario' fornecedor.uuid %}" data-arranjo="so">
                     {% csrf_token %}
                     <input type="hidden" name="inicio" value="{{ i.inicio.isoformat }}">
                     <input type="hidden" name="arranjo" value="so">

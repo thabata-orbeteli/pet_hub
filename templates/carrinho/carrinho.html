@@ -16,7 +16,7 @@
     <h2 class="text-sm font-medium text-text-main">{% if carrinho.blocos %}Para quem mais?{% else %}Para quem é o atendimento?{% endif %}</h2>
     <div class="mt-2 flex flex-wrap gap-2">
         {% for p in carrinho.pets_fora %}
-        <form method="post" action="{% url 'carrinho_adicionar_pet' fornecedor.pk %}">
+        <form method="post" action="{% url 'carrinho_adicionar_pet' fornecedor.uuid %}">
             {% csrf_token %}
             <input type="hidden" name="pet" value="{{ p.pk }}">
             <button type="submit" class="inline-flex min-h-toque items-center rounded-full border border-brand-primary px-4 text-sm font-medium text-brand-primary">+ {{ p.nome }}</button>

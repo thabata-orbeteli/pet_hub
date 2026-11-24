@@ -38,9 +38,9 @@
 | Tela | Rota · view | Teste | Estado |
 |---|---|---|---|
 | C2 busca | `/busca/` · `busca` | `tests/test_tela_busca.py` | existe |
-| C3 carrinho | `/fornecedores/<pk>/carrinho/` · `carrinho` | `tests/test_tela_carrinho.py` | existe |
-| C4 horário | `/fornecedores/<pk>/horario/` · `escolher_horario` | `tests/test_tela_horario.py` | **só móvel** |
-| **C5 checkout** | `/fornecedores/<pk>/confirmar/` · `confirmar` [agendamentos/views.py:358] | indireto | **placeholder** — só GET, não chama `criar_reserva`, *"Confirmação e pagamento em construção"* [templates/carrinho/confirmar.html:16]. Sem *"esse horário acabou de ser ocupado"* |
+| C3 carrinho | `/fornecedores/<uuid>/carrinho/` · `carrinho` | `tests/test_tela_carrinho.py` | existe |
+| C4 horário | `/fornecedores/<uuid>/horario/` · `escolher_horario` | `tests/test_tela_horario.py` | **só móvel** |
+| **C5 checkout** | `/fornecedores/<uuid>/confirmar/` · `confirmar` [agendamentos/views.py:358] | indireto | **placeholder** — só GET, não chama `criar_reserva`, *"Confirmação e pagamento em construção"* [templates/carrinho/confirmar.html:16]. Sem *"esse horário acabou de ser ocupado"* |
 | **C6 agenda do dia** | `/painel/agenda/` [fornecedores/views.py:7] | só 200/403 [tests/test_acesso.py] | **placeholder** — *"Em construção"* [templates/painel/agenda_do_dia.html:7] |
 
 > ⚠️ **C6 é a contrapartida obrigatória do N3** (o fornecedor não recebe WhatsApp). Continua
@@ -299,7 +299,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 
 | # | Achado | Onde | Revisor | Encaminhamento |
 |---|---|---|---|---|
-| A1 | **A PK sequencial do `Fornecedor` aparece na URL e no formulário da busca pública**, contra o §4.2 e o `docs/arch/modelagem-dados.md` §3.8.7. A `Regiao` já usa `uuid`. Não é IDOR, porque a posse é conferida, mas trocar a URL fica mais caro depois do deploy, já que a chave de sessão `carrinho:<pk>` também depende dela | [templates/busca/_resultados.html:22] · [config/urls.py:32-41] | código · segurança | **→ T-052** |
+| A1 | **A PK sequencial do `Fornecedor` aparece na URL e no formulário da busca pública**, contra o §4.2 e o `docs/arch/modelagem-dados.md` §3.8.7. A `Regiao` já usa `uuid`. Não é IDOR, porque a posse é conferida, mas trocar a URL fica mais caro depois do deploy, já que a chave de sessão `carrinho:<pk>` também depende dela | [templates/busca/_resultados.html:22] · [config/urls.py:32-41] | código · segurança | ✅ **T-052, 24/11/2026** — rotas `fornecedores/<uuid:fornecedor_uuid>/…`, link do card e chave `carrinho:<uuid>`; a PK dá 404 [tests/test_tela_busca.py] · [tests/test_busca_sem_cadastro.py] · [tests/test_tela_carrinho.py] |
 | A2 | **`servico=²` dá 500.** O `isdigit` aceita "²" e o `int()` quebra. Só acontece para tutor logado com pet | [agendamentos/views.py:106] | código | **→ T-053** |
 | A3 | **Um id com mais de 4.300 dígitos dá 500**, porque estoura o limite do `int()`. Só acontece para usuário logado | [agendamentos/views.py:106] · [agendamentos/views.py:227] | código | **→ T-053** |
 | A4 | **"o Mel":** o texto escreve "o" fixo antes do nome do pet, embora o filtro `com_artigo` já exista | [templates/busca/_resultados.html:20] · `_servicos.html` · `_bloco.html` | código | **→ T-037** (G54) |

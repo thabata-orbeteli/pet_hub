@@ -96,7 +96,7 @@ def um_banhista(fixo):
 
 
 def _base(f):
-    return f"/fornecedores/{f.fornecedor.pk}"
+    return f"/fornecedores/{f.fornecedor.uuid}"
 
 
 def _url(f):
@@ -132,7 +132,7 @@ def _li(html, inicio):
 
 
 def _guardada(f):
-    return f.client.session[f"carrinho:{f.fornecedor.pk}"].get("escolha")
+    return f.client.session[f"carrinho:{f.fornecedor.uuid}"].get("escolha")
 
 
 def _vigente(f):
@@ -528,7 +528,7 @@ def test_sessao_com_juntos_de_parte_do_carrinho_e_ignorada(fixo):
         data_nascimento=datetime.date(2022, 1, 1),
     )
     sessao = fixo.client.session
-    chave = f"carrinho:{fixo.fornecedor.pk}"
+    chave = f"carrinho:{fixo.fornecedor.uuid}"
     escolha = sessao[chave]["escolha"]
     _pronto(fixo, duque)  # entrar pet derruba a escolha — ela volta à mão, como numa sessão adulterada
     sessao = fixo.client.session
@@ -580,7 +580,7 @@ def test_dia_malformado_e_404(fixo):
 def test_lixo_na_sessao_nao_derruba_a_tela(fixo, lixo):
     _pronto(fixo, fixo.thor)
     sessao = fixo.client.session
-    chave = f"carrinho:{fixo.fornecedor.pk}"
+    chave = f"carrinho:{fixo.fornecedor.uuid}"
     sessao[chave] = {**sessao[chave], "escolha": lixo}
     sessao.save()
 
@@ -594,7 +594,7 @@ def test_lixo_na_sessao_nao_derruba_a_tela(fixo, lixo):
 def test_escolha_de_pet_alheio_na_sessao_e_ignorada(fixo):
     _pronto(fixo, fixo.thor)
     sessao = fixo.client.session
-    chave = f"carrinho:{fixo.fornecedor.pk}"
+    chave = f"carrinho:{fixo.fornecedor.uuid}"
     passos = [{"pet": fixo.mel.pk, "inicio": _utc(local_(14)).isoformat()}]  # a Mel não está no carrinho
     sessao[chave] = {**sessao[chave], "escolha": {"passos": passos, "arranjo": "so"}}
     sessao.save()

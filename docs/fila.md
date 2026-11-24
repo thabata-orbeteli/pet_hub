@@ -1057,7 +1057,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` — 24/11/2026 |
 | **Merge** | `manual` |
 
 **Objetivo.** O cartão da busca e as rotas `fornecedores/<pk>/…` passam a usar o `uuid` público

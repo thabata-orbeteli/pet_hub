@@ -43,12 +43,12 @@ Sem "Onde": o atendimento é na loja. Nunca mostra o profissional (§3.5.6).
 {% if selecao %}
 <div class="mt-6 border-t border-border pt-3">
     <p class="text-sm text-text-main">Escolhido: {{ selecao.data|dia }} · {% if selecao.arranjo == "sequencia" %}{% for p in selecao.passos %}{{ p.pet.nome }} {{ p.inicio|faixa_horario }}{% if not forloop.last %}, em seguida {% endif %}{% endfor %}{% else %}{% for p in selecao.passos %}{{ p.pet.nome }}{% if not forloop.last %} e {% endif %}{% endfor %} · {{ selecao.passos.0.inicio|faixa_horario }}{% endif %}</p>
-    <a href="{% url 'confirmar' fornecedor.pk %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-center font-semibold text-brand-primary-fg">Revisar e confirmar</a>
+    <a href="{% url 'confirmar' fornecedor.uuid %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-center font-semibold text-brand-primary-fg">Revisar e confirmar</a>
 </div>
 {% endif %}
 {% endif %}
 
 <p class="mt-4 flex gap-4 text-sm">
-    <a href="{% url 'carrinho' fornecedor.pk %}" class="inline-flex min-h-toque items-center text-brand-primary underline">Voltar ao carrinho</a>
+    <a href="{% url 'carrinho' fornecedor.uuid %}" class="inline-flex min-h-toque items-center text-brand-primary underline">Voltar ao carrinho</a>
     <a href="{% url 'busca' %}" class="inline-flex min-h-toque items-center text-brand-primary underline">Voltar à busca</a>
 </p>

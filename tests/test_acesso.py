@@ -134,7 +134,7 @@ def test_agendar_continua_exigindo_conta_de_cliente(client, usuario, membro):
     não é tutor, e redireciona o anônimo (`test_busca_sem_cadastro.py`)."""
     client.force_login(usuario)
 
-    assert client.get("/fornecedores/1/carrinho/").status_code == 403
+    assert client.get("/fornecedores/00000000-0000-4000-8000-000000000001/carrinho/").status_code == 403
 
 
 # ─── logout ───
