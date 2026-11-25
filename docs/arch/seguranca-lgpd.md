@@ -63,6 +63,9 @@ dois se resolvem assim:
   e `endereco_regiao`, **os seis juntos**, porque o CHECK `reserva_endereco_inteiro_ou_nenhum`
   não aceita meio endereço. A cidade do atendimento continua em
   `Agendamento.parada_movel.regiao` (`docs/arch/modelagem-dados.md` §3.6.2, E3.x3);
+  *25/11/2026:* o snapshot ganha a **marca "bairro escolhido pelo tutor"**
+  (`docs/arch/modelagem-dados.md` §3.8.1, §3.8.4) — não é dado pessoal sozinha, mas descreve o
+  endereço e é zerada **junto** com os seis; a T-062 ajusta a anonimização (e a T-042, que a executa);
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
 #### 16.4.1 O fluxo da exclusão — *22/11/2026* (pendência 17) → **T-042**

@@ -1,8 +1,10 @@
 # Pet Hub — Ambiente de Desenvolvimento
 
-Última atualização: **22/11/2026** — plugins *synced* no terminal (correção), `pyright-lsp`,
-uso de plugins e skills, divisão do `architecture.md`, `ask` de `.claude/` × script, issue
-no `deny`, vencimento do PAT do GitHub. Antes: 27/10/2026.
+Última atualização: **25/11/2026** — token da fila sem supervisão (`claude setup-token`,
+feito em 23/11): onde fica, conferência, renovação e a lição do print. Antes: 22/11/2026
+(plugins *synced* no terminal, `pyright-lsp`, uso de plugins e skills, divisão do
+`architecture.md`, `ask` de `.claude/` × script, issue no `deny`, vencimento do PAT do GitHub)
+e 27/10/2026.
 
 ---
 
@@ -333,9 +335,17 @@ scripts/rodar-fila.sh -n 10    # até 10
 - **Login do Claude Code que não expira no meio da noite.** O `claude -p` avisa quando o
   login acaba (*"use claude setup-token for unattended jobs"*) — rode `claude setup-token` e
   ponha o token como variável de ambiente, nunca em arquivo do repositório.
-  ✅ feito em 23/11/2026 — token em variável de ambiente (`CLAUDE_CODE_OAUTH_TOKEN`), carregada
-  pelo `~/.bashrc`; conferência: `echo ${#CLAUDE_CODE_OAUTH_TOKEN}`. Válido por 1 ano: renovar
-  antes de 23/11/2027 (rodar `claude setup-token` de novo e trocar a variável).
+  ✅ **Feito em 23/11/2026.** Token gerado com `claude setup-token`, **válido por 1 ano:
+  renovar antes de ~23/11/2027**.
+  - **Onde fica:** `~/.claude-fila.env`, com permissão `600` e **fora do repositório**,
+    carregado pelo `~/.bashrc` como `CLAUDE_CODE_OAUTH_TOKEN`. Conferência **só pelo tamanho**:
+    `echo ${#CLAUDE_CODE_OAUTH_TOKEN}` — nunca `echo` do conteúdo.
+  - **`ANTHROPIC_API_KEY` tem de estar vazia.** Se existir, ela vence o token e a fila passa a
+    ser cobrada na API.
+  - **Renovar:** `claude setup-token` de novo, reescrever o `~/.claude-fila.env` e **revogar o
+    token antigo** em claude.ai/settings/claude-code.
+  - ⚠️ **Lição de 23/11:** o primeiro token apareceu num print enviado ao chat e foi revogado.
+    **Print do terminal só depois do `clear`** (*"Segredo nunca passa por chat"*, `CLAUDE.md`).
 - **Apague a linha `mcp__github__merge_pull_request` do `.claude/settings.local.json`.** Não
   fura o portão (testado), mas é uma porta aberta à toa.
 - Árvore limpa na `main`. O script para se a árvore estiver suja antes de uma sessão.

@@ -9,15 +9,15 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | Arquivo | Tela | Etapa | Situação |
 |---|---|---|---|
 | `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular, tablet e desktop validados em 14/11 · 19/11: distância, "Ordenar por", nota com 10+ e limite de CEP (celular 1–17, tablet/desktop B1–B5) · **mudanças de 19/11 validadas em 19/11** · 21/11: pendências 18, 23 e 25 (ver lote de 21 e 22/11) · **validadas em 21/11** |
-| `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho com seletor de pagamento (Pix direto ao pet shop) | E3.5 | ✅ validados em 18/11 — seletor de pagamento nos quadros com horário, linhas da marca §6.1 de 18/11, sem expiração de 20 min (*revisto em 19/11, pergunta 12: o Pix tem 20 min; nota do quadro 5 atualizada*), escala AAA · 19/11: endereço do atendimento (T-062, celular 12–17, tablet/desktop C5–C8) · **mudanças de 19/11 validadas em 19/11** · 21/11: pendências 13, 18, 20, 23 e 25 (ver lote de 21 e 22/11) · **validadas em 21/11** |
-| `checkout-pix.html` | Checkout (seletor) · Reserva criada: Aguardando confirmação do Pix / Confirmado / Reserva cancelada por falta de pagamento · espaço do QR (step 2) | E3.5 (T-013) | ✅ validada em 18/11 · 19/11: Pix com prazo de 20 min ("Pague até as {hora}") e estado novo "Reserva expirada" (E1–E3) · **mudanças de 19/11 validadas em 19/11** · 21/11: pendências 18 e 24 (ver lote de 21 e 22/11) · **validadas em 21/11** · 25/11: **pendência 33 aberta** ("só um pet", ver lote de 25/11) |
+| `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho com seletor de pagamento (Pix direto ao pet shop) | E3.5 | ✅ validados em 18/11 — seletor de pagamento nos quadros com horário, linhas da marca §6.1 de 18/11, sem expiração de 20 min (*revisto em 19/11, pergunta 12: o Pix tem 20 min; nota do quadro 5 atualizada*), escala AAA · 19/11: endereço do atendimento (T-062, celular 12–17, tablet/desktop C5–C8) · **mudanças de 19/11 validadas em 19/11** · 21/11: pendências 13, 18, 20, 23 e 25 (ver lote de 21 e 22/11) · **validadas em 21/11** · 25/11: **pendência 34 aberta** (bairro não reconhecido, ver lote de 25/11) |
+| `checkout-pix.html` | Checkout (seletor) · Reserva criada: Aguardando confirmação do Pix / Confirmado / Reserva cancelada por falta de pagamento · espaço do QR (step 2) | E3.5 (T-013) | ✅ validada em 18/11 · 19/11: Pix com prazo de 20 min ("Pague até as {hora}") e estado novo "Reserva expirada" (E1–E3) · **mudanças de 19/11 validadas em 19/11** · 21/11: pendências 18 e 24 (ver lote de 21 e 22/11) · **validadas em 21/11** · 25/11: **pendência 33 aberta** ("só um pet", ver lote de 25/11) · **decidida em 25/11, mock pendente** |
 | `escolher-horario.html` · `escolher-horario-tablet-desktop.html` | Escolher horário | E3.5 | ✅ celular, tablet e desktop validados em 14/11 · 21/11: pendências 18, 21 e 23 (ver lote de 21 e 22/11) · **validadas em 21/11** |
 | `cadastro-pet.html` · `cadastro-pet-tablet-desktop.html` | Cadastro do pet | E3.5 | ✅ celular, tablet e desktop validados em 14/11 · 21/11: pendência 23 (ver lote de 21 e 22/11) · **validadas em 21/11** |
-| `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados em 14/11 · 19/11: endereços e endereço padrão (T-062, quadros 5–9, K3–K6) · 19/11: recuperação de senha (T-014, quadros 10–15, K7–K11) · tablet de Minha conta, endereços e senha nova (K12–K15) · 20/11: assunto do e-mail "…na Auzza" (marca feminina) e exclusão de conta antes do oficial (T-042), **validadas em 20/11** · 19/11: pet que faleceu (T-063, quadros 16–21, K16–K19), **validado em 19/11** · **mudanças de 19/11 validadas em 19/11** · 21 e 22/11: pendências 17, 23, 29 e 32 (ver lote de 21 e 22/11) · **validadas em 22/11** |
+| `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados em 14/11 · 19/11: endereços e endereço padrão (T-062, quadros 5–9, K3–K6) · 19/11: recuperação de senha (T-014, quadros 10–15, K7–K11) · tablet de Minha conta, endereços e senha nova (K12–K15) · 20/11: assunto do e-mail "…na Auzza" (marca feminina) e exclusão de conta antes do oficial (T-042), **validadas em 20/11** · 19/11: pet que faleceu (T-063, quadros 16–21, K16–K19), **validado em 19/11** · **mudanças de 19/11 validadas em 19/11** · 21 e 22/11: pendências 17, 23, 29 e 32 (ver lote de 21 e 22/11) · **validadas em 22/11** · 25/11: **pendência 34 aberta** (bairro não reconhecido, ver lote de 25/11) |
 | `agenda-do-dia.html` | Agenda do dia (balcão) | E3.5 (T-017) | ✅ v3 validada em 18/11 — "Ligar" em todo cartão; "Pagamento pendente" com "Recebi o Pix" e "Cancelar por falta de pagamento" (só dono, com confirmação); dono × operador; E2 sem esmaecer; escala AAA · 19/11: cartão pendente com "expira às {hora}" (Pix de 20 min) · **mudanças de 19/11 validadas em 19/11** · 21/11: pendência 23 (ver lote de 21 e 22/11) · **validadas em 21/11** |
 | `vagas-e-horarios.html` | Vagas (Pet Móvel) · Horários (Pet Shop) · pedido de remarcação · página do tutor | E4 | ✅ 3 tamanhos · van opcional fechada com o arquiteto · 21/11: pendência 23 (ver lote de 21 e 22/11) · **validadas em 21/11** |
 | `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | ✅ validada em 14/11 · 19/11: pendência 6 resolvida (operador sem nome, filtros no aparelho, sem esmaecer, "Ligar" em todo cartão) · **validada em 19/11** · 21/11: pendência 23 (ver lote de 21 e 22/11) · **validadas em 21/11** |
-| `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada em 14/11 · 19/11: pendência 6 resolvida (motorista escolhe a viagem no aparelho, X13–X15; tutor sem artigo; sem esmaecer) · **validada em 19/11** · 21/11: pendências 18 e 22 (ver lote de 21 e 22/11) · **validadas em 21/11** |
+| `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada em 14/11 · 19/11: pendência 6 resolvida (motorista escolhe a viagem no aparelho, X13–X15; tutor sem artigo; sem esmaecer) · **validada em 19/11** · 21/11: pendências 18 e 22 (ver lote de 21 e 22/11) · **validadas em 21/11** · 25/11: **pendência 34 aberta** (marca "bairro informado pelo cliente", ver lote de 25/11) |
 | `catalogo.html` | Catálogo em lote · tabela completa · o que atendo | antes do piloto aberto (G24) | ✅ validada em 14/11 · 21/11: pendências 19 e 23 (ver lote de 21 e 22/11) · **validadas em 21/11** |
 | `resultado-do-mes.html` | Resultado do mês (margem por van / resultado da loja) | onda 1 | ✅ validada em 14/11 · 21/11: pendência 27 ("Lançar custos", linha "Custos da empresa, sem dividir", R7) (ver lote de 21 e 22/11) · **validadas em 21/11** |
 | `tutor-agendamentos.html` | Meus agendamentos · detalhe · cancelar · remarcar · consulta por atraso · avaliação · contestar não comparecimento · P5 no carrinho de celular · reserva cancelada por falta de pagamento | E4/E5 (cancelar e remarcar mexem em dinheiro) | ✅ validada em 18/11 — estado novo na lista (A) e no detalhe (K), status com ícone e palavra, escala AAA · 19/11: quem devolve no MVP (T-033) em C, C2, C3, E, E2, G e no detalhe ("Total da reserva"); cabeçalho de tablet/desktop só com a cidade · devolução em até 24 h · C4 cancelar antes do Pix · **mudanças de 19/11 validadas em 19/11** · 21/11: pendências 23 e 25 (ver lote de 21 e 22/11) · **validadas em 21/11** |
@@ -168,3 +168,43 @@ Ordem de entrega: 7 → 8 → 9 → 10 → 5 → 6 → 11 → 12.
     observação. Na *"Reserva criada"*, **"Agendar {o pet}"** volta ao carrinho só com os pets que
     ficaram de fora. Telas: `checkout-pix.html` R1–R5 e Confirmado, três tamanhos. — **aberta**
     *(25/11/2026)*; trava a T-013 até ser resolvida.
+
+    ✅ **Decidida em 25/11/2026 (com a Thábata) · mock pendente — continua travando a T-013 até o
+    designer entregar.** *(Revê o texto acima onde ele diverge: a frase "{O pet} fica fora desta
+    reserva." sai do confirmar e vai para a "Reserva criada", com o botão — itens a, d e e.)*
+    - **(a) "2 de 3" continua no step 2** (`docs/arch/roadmap.md` §8.9). Com 3 pets e um
+      *"{hora} só {o pet}"*, a **"Reserva criada"** diz *"A Lulu e a Mel ficam fora desta
+      reserva."* e tem **um botão só**, *"Agendar a Lulu e a Mel"*, que volta ao carrinho com as
+      duas. Artigo de cada pet pelo sexo (`marca-identidade.md` §5.2.1, G54); sem sexo, sem artigo
+      (*"Agendar Lulu e Mel"*).
+    - **(b) Taxi dog:** cada reserva tem o seu e cobra pela regra de sempre (*"Incluso"* continua
+      incluso), **sem desconto entre reservas**. No confirmar, com taxi dog, uma linha: *"O taxi
+      dog desta reserva leva só o Thor."* Pets de reservas diferentes podem cair na mesma viagem
+      (quem monta é o dono; o sistema não impede). A pergunta P5 some na reserva de um pet só e
+      volta na reserva seguinte se ela tiver 2+ pets.
+    - **(c) Carrinho depois da reserva:** o pet reservado sai; os de fora ficam, com serviços,
+      observação e o mesmo endereço. *"Agendar a Lulu"* recoloca a Lulu no carrinho **deste** pet
+      shop; serviços e observação voltam se ainda estiverem guardados, senão ela entra no estado
+      *"Sem serviço"*. Pet falecido ou não agendável: o botão não aparece. Carrinho de outro pet
+      shop não é afetado. Pet que já está no carrinho não duplica.
+    - **(d) O botão aparece só na "Reserva criada"** (Aguardando Pix e Confirmado). Não aparece em
+      Meus agendamentos nem na reserva expirada ou cancelada: **a reserva não guarda quem ficou de
+      fora**. O *"Agendar de novo"* da expirada traz só os pets daquela reserva.
+    - **(e) No confirmar**, o pet de fora aparece numa linha só, *"Lulu · fica fora desta
+      reserva"*, sem serviços, sem subtotal e fora do total. De volta ao carrinho, vem marcado em
+      *"Quem vai?"*.
+    - **(f) Existe no Pet Móvel e no Pet Shop.** No Pet Shop, os casos são fim de expediente e um
+      profissional livre só (o *"{hora} só {o pet}"* só aparece quando cabem menos pets do que o
+      carrinho tem — `docs/arch/telas.md` §17.10). **Mock:** Pet Móvel completo + um quadro do Pet
+      Shop **com taxi dog** (é ele que mostra a linha do item b).
+    - **(g) A M1 é por reserva** e fala só dos pets dela. Nada novo para o G2.
+
+34. **Bairro não reconhecido: o tutor escolhe na lista (T-062, T-030):** decisão de 25/11/2026
+    (`docs/arch/modelagem-dados.md` §3.8.1). No *"Adicionar endereço"* — carrinho e Minha conta,
+    **três tamanhos** —, o estado *"Não encontramos seu bairro. Escolha na lista:"* com os
+    **bairros ativos da cidade daquele CEP** (nunca de outra cidade). **Só aparece quando o ViaCEP
+    devolve um bairro que não está na lista curada**; bairro reconhecido continua automático, sem
+    escolha. Na **montagem das viagens do taxi dog** (`taxi-dog.html`), o dono vê o endereço
+    completo com a marca *"bairro informado pelo cliente"*. Telas: `carrinho.html`,
+    `carrinho-tablet-desktop.html`, `conta-tutor.html`, `conta-tutor-tablet-desktop.html`,
+    `taxi-dog.html`. — **aberta** *(25/11/2026)*; trava a T-062 e a T-030 até ser resolvida.
