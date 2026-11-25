@@ -147,7 +147,7 @@ fixos nos templates de busca e carrinho ainda não passam pelo filtro.
 > **dentro** da variável (`notificacoes.md` §10, N10). O campo `Pet.sexo` já existe; falta a
 > tela e o texto: **G54**.
 
-> ✅ **19/11/2026 — pet que faleceu** (`docs/mocks/telas.md`, pergunta 13 e pendência 11 ·
+> ✅ **19/11/2026 — pet que faleceu** (`docs/telas.md`, pergunta 13 e pendência 11 ·
 > `conta-tutor.html` 16–21, K16–K19 · **T-063**). O tutor informa em *"Editar pet"* (a opção
 > fica no fim, separada de *"Salvar"*, sem cor de alerta); a equipe também pode marcar no Admin.
 > **O pet nunca é apagado:**
@@ -986,7 +986,7 @@ E o principal: **a escada de retenção só funciona porque a plataforma já tem
 > aparece nas telas** — no MVP quem aplica é o fornecedor, fora da plataforma (`architecture.md` §6).
 >
 > ✅ **Revisto em 19/11/2026 — o Pix do MVP tem 20 minutos**, o mesmo prazo do gateway no step 2:
-> sem *"Recebi o Pix"* nesse prazo, a reserva expira sozinha (3.7.3; `docs/mocks/telas.md`,
+> sem *"Recebi o Pix"* nesse prazo, a reserva expira sozinha (3.7.3; `docs/telas.md`,
 > pergunta 12). A devolução, quando houver, é **pelo pet shop, pelo Pix, em até 24 horas** (`architecture.md` §6).
  
 #### 3.6.6 A janela de ajuste é o período de retenção
@@ -1123,7 +1123,7 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 > - ⚠️ **Risco registrado, sem decisão:** a confirmação é manual — se o dono esquecer, o tutor que
 >   pagou fica em *"Pagamento pendente"*. **Observar no teste com o Studio** (**G68**).
 >
-> ✅ **Revisto em 19/11/2026 — o Pix do MVP tem prazo de 20 minutos** (`docs/mocks/telas.md`,
+> ✅ **Revisto em 19/11/2026 — o Pix do MVP tem prazo de 20 minutos** (`docs/telas.md`,
 > pergunta 12; revê o *"sem expiração automática"* de 15/11 e a pergunta 6(b) de 18/11):
 >
 > ```
@@ -1167,7 +1167,7 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 | Cliente cancela por um **pedido de remarcação** — o dono mudou horário ou roteiro *(14/11, G61)* | CLIENTE | **`MUDANCA_AGENDA_FORNECEDOR`** | estorno integral |
 | Cliente remarca por um **pedido de remarcação** *(14/11, G61)* | CLIENTE | **`MUDANCA_AGENDA_FORNECEDOR`** | 0% · **não consome** as 2 remarcações tardias |
 | Pagamento expirou *(no MVP desde 19/11: o Pix sem "Recebi o Pix" em 20 min, 3.7.3)* | SISTEMA | SISTEMA | nada a estornar |
-| Tutor cancela **antes de fazer o Pix** *(19/11, `docs/mocks/telas.md` pergunta 12)* | CLIENTE | CLIENTE | **sem custo, mesmo com −4h** — nada foi pago |
+| Tutor cancela **antes de fazer o Pix** *(19/11, `docs/telas.md` pergunta 12)* | CLIENTE | CLIENTE | **sem custo, mesmo com −4h** — nada foi pago |
 | Tutor informa que o **pet faleceu** *(19/11, pergunta 13 — 3.3)* | CLIENTE | CLIENTE | **sem retenção, mesmo com −4h**; Pix pago devolvido pelo pet shop em até 24 h |
 | Admin decide contestação | ADMIN | PLATAFORMA | conforme a decisão |
  
@@ -1324,7 +1324,7 @@ serviço existir, ele chama `validar_numero`.
 (`architecture.md` §4.19). O backstop no banco é o `reserva_endereco_inteiro_ou_nenhum`, que recusa `''` no
 snapshot da reserva (§3.6.2, E3.x3).
 
-**Endereço padrão** *(19/11/2026 — `docs/mocks/telas.md`, pergunta 11 e pendência 7 · T-062)*:
+**Endereço padrão** *(19/11/2026 — `docs/telas.md`, pergunta 11 e pendência 7 · T-062)*:
 o primeiro endereço salvo vira o padrão; *"Usar como padrão"* troca; escolher outro no carrinho
 **não** muda o padrão; apagar o padrão deixa o único que sobrar como padrão, ou **nenhum** se
 sobrarem dois ou mais (regra completa em `docs/arch/telas.md` §17.11.8). **"No máximo um padrão por tutor" já é
@@ -1351,7 +1351,7 @@ onda 2.**
 sem a quantidade ao lado**.
 
 > ✅ **Revisto em 19/11/2026 — a ordenação do MVP é `Distância · Preço · Nota`**
-> (`docs/mocks/telas.md`, pergunta 10 e pendência 10 · `busca.html` 1–3, 10, 11, 14–16,
+> (`docs/telas.md`, pergunta 10 e pendência 10 · `busca.html` 1–3, 10, 11, 14–16,
 > `busca-tablet-desktop.html` B1–B4 · **T-039**):
 >
 > - **Distância** (padrão): os **Pet Móveis ficam no topo**, antes dos Pet Shops — vão até o

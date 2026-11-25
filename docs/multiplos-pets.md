@@ -167,7 +167,7 @@ no **painel de montagem das viagens** e entra na condição dos dois alertas —
 > ✅ **(c) Nos mocks** *(completo em 14/11)* — a pergunta em `docs/mocks/carrinho.html`
 > (celular, quadros 9 e 11), em `carrinho-tablet-desktop.html` e em `tutor-agendamentos.html`
 > (quadro H1); a preferência na montagem das viagens em `taxi-dog.html`. Índice em
-> `docs/mocks/telas.md`.
+> `docs/telas.md`.
  
 ### 3.3 ✅ A reserva é contígua — consecutivos **ou** simultâneos, nunca espalhados — *fechado em 23/09/2026 (G43)*
  
@@ -272,7 +272,7 @@ sai, vai ao mesmo endereço e volta. Um pet a menos libera **um lugar** no veíc
 > do split e na invariante "soma zero" — `architecture.md` **G62**.
 
 > ✅ ***19/11/2026 — pet que faleceu*** (`docs/arch/modelagem-dados.md` 3.3, `cancelamentos.md` §3;
-> `docs/mocks/telas.md`, pergunta 13): numa reserva com outros pets, **o tutor escolhe quais pets
+> `docs/telas.md`, pergunta 13): numa reserva com outros pets, **o tutor escolhe quais pets
 > cancelar** — o que faleceu sempre; os outros vêm desmarcados. **Sem retenção, mesmo com menos de
 > 4h.** Esta tabela continua valendo para o taxi dog: enquanto outro pet vai, o taxi dog continua;
 > se o cancelado é o último pet ativo, o taxi dog sai junto — também sem retenção.

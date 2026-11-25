@@ -87,7 +87,7 @@ exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem
 
 > ✅ **E toda tela nasce em três tamanhos** *(regra de trabalho, 14/11/2026)*: **celular, tablet
 > e desktop**, nas versões **Pet Móvel** e **Pet Shop** (com e sem taxi dog). Os mocks ficam em
-> `docs/mocks/`, com a situação de cada tela e as perguntas abertas em `docs/mocks/telas.md`
+> `docs/mocks/`, com a situação de cada tela e as perguntas abertas em `docs/telas.md`
 > (§17.11.6). **Exceção: a tela do motorista do taxi dog é celular e tablet, sem desktop** —
 > ela é usada dentro do veículo.
 
@@ -357,7 +357,7 @@ busca (com ou sem conta) → carrinho → escolher horário
 tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
 
 > **Referência visual: `docs/mocks/`** — um HTML por tela (Tailwind v4, só com os tokens de
-> `marca-identidade.md` §3.1), com a situação de cada uma em `docs/mocks/telas.md`. **São
+> `marca-identidade.md` §3.1), com a situação de cada uma em `docs/telas.md`. **São
 > referência de aparência e de comportamento, não código para copiar**: a implementação é
 > template Django + HTMX + Tailwind, e **a regra vive nos docs** — se o mock e o doc divergirem,
 > o doc vence e o mock é corrigido.
@@ -371,7 +371,7 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
 - ~~**Sem km no piloto**~~ — o cartão mostra o bairro. Preço só com pet **e** serviços.
 - **Sem resultado, não afirmar o motivo.**
 - Regra completa: `docs/arch/modelagem-dados.md` §3.8.6. Dado de taxi dog no resultado: **G57**.
-- ✅ **Revisto em 19/11/2026** (`docs/mocks/telas.md`, pergunta 10 e pendências 10 e 12 ·
+- ✅ **Revisto em 19/11/2026** (`docs/telas.md`, pergunta 10 e pendências 10 e 12 ·
   `busca.html` 1–3, 10, 11, 14–17 · `busca-tablet-desktop.html` B1–B5): **"Ordenar por"
   `Distância · Preço · Nota`** e **"~N km do seu bairro"** no cartão do Pet Shop (regras em
   `docs/arch/modelagem-dados.md` §3.8.6, **T-039**). No tablet e no desktop o **cabeçalho mostra só a cidade**, e a origem da
@@ -414,7 +414,7 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   por tutor, e a reserva continua guardando o snapshot (`docs/arch/modelagem-dados.md` §3.6.10). *"Usar minha localização"*
   para sugerir o endereço é **step 2** (serviço pago de geocodificação reversa), e mesmo lá **a
   coordenada só preenche o formulário e é descartada** (`docs/arch/seguranca-lgpd.md` §16.3). → **T-062**.
-  - *Telas de 19/11/2026* (`docs/mocks/telas.md`, pendência 7 e pergunta 11 · `carrinho.html`
+  - *Telas de 19/11/2026* (`docs/telas.md`, pendência 7 e pergunta 11 · `carrinho.html`
     12–17, `carrinho-tablet-desktop.html` C5–C8): o bloco escolhe um endereço salvo ou usa
     *"Adicionar endereço"* pelo CEP *(nome único desde 21/11, `marca-identidade.md` §7.5)* — número com *"Sem número? Use S/N."* (`docs/arch/modelagem-dados.md` §3.8.4), complemento
     opcional, *"Salvar como: Casa · Trabalho · Outro"*, e *"Outro"* pede *"Nome do endereço"*.
@@ -465,7 +465,9 @@ Onde dizem "onda 2", hoje leia "MVP".
 
 #### 17.11.5 Agenda do dia do pet shop
 
-- **Na E3.5 o painel tem só a agenda, em modo leitura.**
+- **Na E3.5 o painel tem só a agenda, ~~em modo leitura~~.** *(Corrigido em 25/11/2026: desde
+  18/11 o dono tem **"Recebi o Pix"** e **"Cancelar por falta de pagamento"**; o resto da agenda é
+  leitura.)*
 - **Atualiza sozinha a cada 60 s.** Se a atualização falhar, a agenda mostra o aviso **"Sem
   conexão desde {hora}…"** — nunca a agenda velha como se fosse a atual (`architecture.md` §4.23.1, caso 8).
   Texto completo em `marca-identidade.md` §7.2.
@@ -480,7 +482,7 @@ Onde dizem "onda 2", hoje leia "MVP".
 
   Outros: **Pagamento pendente** · **Livre** · **↳ continua**. Todos seguem a regra de uma ou
   duas palavras do balcão, **sem exceção** (`marca-identidade.md` §5.2).
-- **Pix com prazo** *(19/11/2026 — `docs/mocks/telas.md`, pergunta 12 · `agenda-do-dia.html`)*:
+- **Pix com prazo** *(19/11/2026 — `docs/telas.md`, pergunta 12 · `agenda-do-dia.html`)*:
   o cartão pendente do **dono** mostra *"Pix de R$ X ainda não confirmado · expira às {hora}"*,
   com *"Recebi o Pix"* e *"Cancelar por falta de pagamento"*; **ao expirar, o cartão sai da
   agenda** e o horário volta a *"Livre"* (`docs/arch/modelagem-dados.md` §3.7.3). O `OPERADOR` segue vendo só o selo e *"Ligar"*
@@ -496,7 +498,7 @@ Onde dizem "onda 2", hoje leia "MVP".
 
 - **Mocks em `docs/mocks/`**, um HTML por tela. Referência, não código (topo da §17.11).
 - ✅ **Todas as telas de `docs/mocks/` foram validadas em 14/11/2026.** A lista, com a etapa de
-  cada tela, está em `docs/mocks/telas.md`.
+  cada tela, está em `docs/telas.md`.
 - **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi
   dog) — §17.4. **Exceção: a tela do motorista do taxi dog, só celular e tablet.** *19/11/2026:*
   e o **Painel da equipe**, só desktop e tablet, porque é interno (§17.11.18).
@@ -525,7 +527,7 @@ Onde dizem "onda 2", hoje leia "MVP".
 - **O link de recuperação vale 1 hora e funciona uma vez só** *(19/11/2026)* —
   `PASSWORD_RESET_TIMEOUT = 3600`, no lugar dos 3 dias do padrão. Depois de 1 hora, a tela diz
   *"link expirado"*; link já usado não troca a senha de novo (`docs/arch/seguranca-lgpd.md` §16.6). → **T-014**.
-- **Recuperação de senha — telas** *(19/11/2026 — `docs/mocks/telas.md`, pendência 8 ·
+- **Recuperação de senha — telas** *(19/11/2026 — `docs/telas.md`, pendência 8 ·
   `conta-tutor.html` 10–15, `conta-tutor-tablet-desktop.html` K7–K11)*: pedir o link (e-mail) ·
   *"Confira seu e-mail"* · senha nova (um campo, com *"mostrar"*) · *"Este link não vale mais"*
   (vencido, já usado ou adulterado: a mesma saída) · o e-mail. **Nenhuma tela revela se o e-mail
@@ -549,7 +551,7 @@ Onde dizem "onda 2", hoje leia "MVP".
   - **Apagar o padrão:** se sobra **um** endereço, ele vira o padrão; se sobram **dois ou
     mais**, fica **sem padrão**, e o carrinho pede para escolher.
   - **Escolher outro endereço no carrinho não muda o padrão** — vale só para aquela reserva.
-  - *Telas de 19/11/2026* (`docs/mocks/telas.md`, pendência 7 e pergunta 11 · `conta-tutor.html`
+  - *Telas de 19/11/2026* (`docs/telas.md`, pendência 7 e pergunta 11 · `conta-tutor.html`
     5–9, `conta-tutor-tablet-desktop.html` K3–K6): editar e adicionar usam o **mesmo formulário
     do carrinho** (§17.11.2); com dois ou mais restantes depois de apagar o padrão, **o próximo
     carrinho que precisar de endereço não pré-seleciona nenhum** — endereço errado leva a van ou
@@ -643,7 +645,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   `architecture.md` §4.2); **remanejar** van ou profissional pelo menu *"…"* (só os livres; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
   `notificacoes.md` §6.4).
-- ✅ **Sem personalizar pela pessoa logada** *(19/11/2026 — `docs/mocks/telas.md`, pendência 6 ·
+- ✅ **Sem personalizar pela pessoa logada** *(19/11/2026 — `docs/telas.md`, pendência 6 ·
   `fila-do-dia.html` F1, F3, F4, F7, F9, F11)*: o login é o `OPERADOR` da empresa (`architecture.md` §6, linha de
   15/11; `docs/arch/roadmap.md` §8.3). **Van e profissional são filtros guardados no aparelho**, como na agenda v3; o
   resumo diz *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van (*"A Van
@@ -681,7 +683,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   shop pode não conseguir voltar.
 - **P5:** a pergunta da volta aparece no carrinho e a preferência na montagem das viagens (G58).
 - Templates novos desses avisos → **G2**.
-- ✅ **Sem personalizar pela pessoa logada** *(19/11/2026 — `docs/mocks/telas.md`, pendência 6 ·
+- ✅ **Sem personalizar pela pessoa logada** *(19/11/2026 — `docs/telas.md`, pendência 6 ·
   `taxi-dog.html` X4, X5, X10, X13–X15)*:
   - **Motorista:** a tela abre na **lista das viagens do dia** (carro, placa, motorista escalado)
     e **quem está com o aparelho escolhe a viagem**; o aparelho guarda a escolha, e o cabeçalho da
@@ -740,7 +742,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).
 - **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas úteis** (§6.3),
   o admin resolve, o repasse espera a janela.
-- ✅ **Quem devolve, no MVP** *(19/11/2026 — `docs/mocks/telas.md`, pendência 5 e pergunta 12 ·
+- ✅ **Quem devolve, no MVP** *(19/11/2026 — `docs/telas.md`, pendência 5 e pergunta 12 ·
   `tutor-agendamentos.html` B, B2, C, C2, C3, C4, E, E2, G)*: cancelar, remarcar e contestar dizem
   **quem devolve e em quanto tempo** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
   horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop."*; na contestação aceita, o
@@ -778,7 +780,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 Tela da equipe da plataforma (superusuário), **somente leitura**: a equipe **só olha e liga** —
 quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é interna). Mock:
 `docs/mocks/painel-equipe.html` (desktop P1–P6, tablet T1–T5, em que as tabelas viram fichas)
-· `docs/mocks/telas.md`, pergunta 10 e pendência 9 · **T-065**.
+· `docs/telas.md`, pergunta 10 e pendência 9 · **T-065**.
 
 - **Hoje:** reservas para hoje (por tipo); **"Pix aguardando confirmação"**, ordenados pela hora
   em que **expiram**, com **selo amarelo a 5 min ou menos** — substitui o alerta de *"Pix pendente
@@ -803,7 +805,7 @@ quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é 
 
 Conversa de arquitetura de 21 e 22/11/2026 (`architecture.md` §6, linhas de 21–22/11). Tudo
 aqui **fica no MVP**, salvo o bloco I (step 2). As telas são as pendências de design **14, 15,
-24, 25, 29 e 30** (`docs/mocks/telas.md`). **A dona** é a dona da plataforma; **a equipe** é toda
+24, 25, 29 e 30** (`docs/telas.md`). **A dona** é a dona da plataforma; **a equipe** é toda
 pessoa da plataforma com acesso ao back-office.
 
 **A. Cadastro do fornecedor** (pendência 14) → **T-070**

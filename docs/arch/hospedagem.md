@@ -39,6 +39,12 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
 >
 > **Mesma lógica para o `pg_dump` semanal (§13.6):** é tarefa de worker, entra com ele.
 > Sem conta no R2 ainda.
+
+> ✅ **Revisto em 25/11/2026 — o worker roda só local até o teste, sem custo.** A T-021 sobe o
+> `qcluster` na máquina local, **sem Background Worker no `render.yaml`**. Produção e
+> demonstração seguem só com o web. Pagar o worker no teste — ou rodar o da máquina da Thábata
+> apontado ao banco da demonstração — se decide na T-043 (G83). O `/health/` fica condicionado
+> por variável (§13.5, nota de 25/11).
  
 ### 13.3 ⚠️ Região — a armadilha e a escolha
  
@@ -99,7 +105,9 @@ webhook**, e testar webhook contra `localhost` exige túnel.
 > - **Rota `/demonstracao/erro/`**, só em `demonstracao` e só para superusuário (404 fora
 >   disso, inclusive para anônimo). Serve para conferir o G51 num evento real. Não tem limite de
 >   chamadas, o que é aceito porque só a equipe chega até ela. O rate limit geral é o G52 (T-041).
-> - **Sem worker** no `pethub-demo`: ele sobe com a T-021.
+> - **Sem worker** no `pethub-demo`: ~~ele sobe com a T-021~~ *(25/11/2026: a T-021 roda o
+>   worker só local; o worker do teste — máquina local apontada ao banco da demonstração ou
+>   Render pago — se decide na T-043, G83)*.
  
 ### 13.5 ⚠️ Observabilidade — o sinal de vida do worker é o item nº 1
  
@@ -121,6 +129,12 @@ um monitor de uptime bate no /health/ e avisa
  
 ⚠️ **O `/health/` não pode consultar só o banco.** Um 200 com o worker morto é pior que
 não ter health check. *(Vale a partir da E5 — antes disso não existe worker; G35.)*
+
+> ✅ **Revisto em 25/11/2026 — o sinal de vida é condicionado por variável.** Com o worker só
+> local até o teste (§13.2, nota de 25/11), **`PETHUB_WORKER_ATIVO`** (padrão desligado) diz se o
+> ambiente tem worker. **Ligada**, o `/health/` responde 503 com sinal de vida de mais de 5 min.
+> **Desligada**, continua conferindo só o banco — produção e demonstração, sem worker, seguem 200.
+> A regra acima vale onde há worker. Construção: T-021.
  
 ### 13.6 Backup — o G1, mais uma segunda linha
  

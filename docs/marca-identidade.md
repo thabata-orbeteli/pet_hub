@@ -20,9 +20,13 @@
 **Nome de trabalho do MVP: Auzza.** Substitui "Pet Hub" como nome de marca. O nome interno
 do código (`pet_hub`, apps, banco, variáveis) **não muda**.
 
-> ⚠️ **Nome e slogan serão 100% decididos antes do lançamento na web** — e antes de
-> qualquer contato com pet shop ou tutor real no piloto, porque o nome que eles veem gruda.
+> ⚠️ **Nome e slogan serão 100% decididos antes do lançamento na web** — ~~e antes de
+> qualquer contato com pet shop ou tutor real no piloto, porque o nome que eles veem gruda~~.
 > Ajuste posterior com equipe de marketing é esperado.
+>
+> ✅ ***Revisto em 25/11/2026 — o gate do nome é "antes do oficial".*** O teste com o Studio e os
+> colegas é **interno**: usa o nome provisório, **avisado a quem testa**. Nome e slogan fecham
+> antes do lançamento oficial (`architecture.md` §6, linha de 25/11).
 
 | | |
 |---|---|
@@ -260,14 +264,14 @@ precisa saber que o próximo passo é pagar — senão desconfia.
 | Momento | Texto |
 |---|---|
 | ~~Pix pendente *(18/11)*~~ | ~~"Faça o Pix agora para garantir o horário. O pet shop confirma o recebimento, e a reserva passa para Confirmado. Se o Pix não chegar, o pet shop pode cancelar a reserva."~~ — *substituído em 19/11 (linha abaixo): o Pix do MVP tem 20 min* |
-| Pix pendente *(19/11 — `docs/mocks/telas.md`, pergunta 12)* | Selo **"Pague até as {hora}"** (amarelo, com ícone; sem contagem regressiva) e o texto: "Faça o Pix até as {hora} para garantir o horário. O pet shop confirma o recebimento, e a reserva passa para Confirmado. Se o Pix não for confirmado até lá, a reserva é cancelada e o horário fica livre." (`checkout-pix.html` R1–R5) |
+| Pix pendente *(19/11 — `docs/telas.md`, pergunta 12)* | Selo **"Pague até as {hora}"** (amarelo, com ícone; sem contagem regressiva) e o texto: "Faça o Pix até as {hora} para garantir o horário. O pet shop confirma o recebimento, e a reserva passa para Confirmado. Se o Pix não for confirmado até lá, a reserva é cancelada e o horário fica livre." (`checkout-pix.html` R1–R5) |
 | Reserva expirada *(19/11)* | Título: **"Reserva expirada"**, selo **"Cancelada"**. Corpo: "O Pix não foi confirmado em 20 minutos, e o horário ficou livre. Se quiser, agende de novo." Botão: **"Agendar de novo"**. Embaixo: "Se você já fez o Pix, fale com o {pet shop}." + **"Ligar para o {pet shop}"** (`checkout-pix.html` E1–E3) |
 | Confirmado | Título: **"Tudo certo, o banho do {pet} está confirmado"**. Corpo: "{dia}, entre {hora_inicio} e {hora_fim} · {pet_shop}. Você recebe um lembrete na véspera." |
 | Confirmado, dois pets *(18/11)* | Título: **"Tudo certo, os banhos do Thor e da Lulu estão confirmados"**. Linha de apoio embaixo: **"Pode relaxar. Seus pets estão em boas mãos."** — o plural da frase de apoio (§5.1). O artigo de cada pet vem do sexo (§5.2.1) |
 | Cancelada por falta de pagamento *(18/11)* | **"Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {pet shop}."** — com o contato do pet shop (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Erro de pagamento — **step 2** *(18/11: cartão e prazo só existem com o gateway)* | "O pagamento não passou e nada foi cobrado. Confira os dados do cartão ou pague com Pix. Seu horário fica reservado por mais {minutos} min." |
 | Horário ocupado (`docs/arch/concorrencia-agenda.md` §10.6) | "Esse horário acabou de ser ocupado. Escolha outro." |
-| Checkout *(21/11 — `docs/mocks/telas.md`, pendência 24)* | "Confira se o recebedor é {razão social}." — embaixo da chave, no lugar de "Em nome de…" (`checkout-pix.html` R1, R2, R4–R7) |
+| Checkout *(21/11 — `docs/telas.md`, pendência 24)* | "Confira se o recebedor é {razão social}." — embaixo da chave, no lugar de "Em nome de…" (`checkout-pix.html` R1, R2, R4–R7) |
 
 ### 6.3 Cancelamento
 
@@ -275,7 +279,7 @@ precisa saber que o próximo passo é pagar — senão desconfia.
 |---|---|
 | Sem custo | "Você pode cancelar sem custo até {data_limite}." |
 | Com retenção | Título: **"Cancelar o banho do {pet}?"** Corpo: "Faltam menos de {horas} horas. Se cancelar agora, {percentual}% do valor (R$ {retido}) fica com o pet shop, que reservou esse horário para vocês. ~~R$ {estorno} voltam para você.~~" Botões: **"Manter agendamento"** (principal) · "Cancelar mesmo assim" · *19/11: a última frase sai; quem devolve vem na caixa abaixo* |
-| Quem devolve, no MVP *(19/11 — `docs/mocks/telas.md`, pendência 5)* | Caixa: **"O {pet shop} devolve pelo Pix · R$ {estorno}"** + "Em até 24 horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop." Por pet: "R$ {total} · R$ {retido} ficam com o pet shop · R$ {estorno} devolvidos". Vale para cancelar, consulta por atraso (*"Se cancelar, o {pet shop} devolve os R$ {estorno} pelo Pix."*) e fechar o dia (`tutor-agendamentos.html` C, C2, C3, E, E2) |
+| Quem devolve, no MVP *(19/11 — `docs/telas.md`, pendência 5)* | Caixa: **"O {pet shop} devolve pelo Pix · R$ {estorno}"** + "Em até 24 horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop." Por pet: "R$ {total} · R$ {retido} ficam com o pet shop · R$ {estorno} devolvidos". Vale para cancelar, consulta por atraso (*"Se cancelar, o {pet shop} devolve os R$ {estorno} pelo Pix."*) e fechar o dia (`tutor-agendamentos.html` C, C2, C3, E, E2) |
 | Cancelar antes do Pix *(19/11, pergunta 12)* | Título: **"Cancelar o banho do {pet}?"** Corpo: "Você ainda não fez o Pix desta reserva. Cancelar não custa nada, mesmo com menos de 4 horas." Botões: **"Manter agendamento"** · "Cancelar agendamento". Embaixo: "Se você já fez o Pix e ele ainda não foi confirmado, o {pet shop} devolve o valor em até 24 horas." Sem valores (`tutor-agendamentos.html` C4) |
 | Contestar não comparecimento *(19/11)* | Começa pelo total: "Do total de R$ {total}, R$ {retido} ({percentual}%) ficam com o pet shop e o {pet shop} devolve R$ {estorno} pelo Pix." · aceita: "Se a contestação for aceita, o {pet shop} devolve também os outros R$ {retido} pelo Pix, no mesmo prazo." (`tutor-agendamentos.html` G) |
 | Total no detalhe *(19/11)* | **"Total da reserva"** — nunca *"Total pago"*: no MVP o Pix vai direto ao pet shop (`tutor-agendamentos.html` B, B2) |
@@ -357,7 +361,7 @@ Regra completa em `docs/arch/modelagem-dados.md` §3.8.6 e `docs/arch/telas.md` 
 | Ninguém na cidade | Título: "Ainda não há pet shops em {cidade}". Corpo: "Se você tiver outro endereço cadastrado, dá para buscar por ele." Botão: "Usar outro endereço" |
 | CEP fora das regiões | Título: "Ainda não chegamos a esse endereço". Corpo: "A {BRAND.name} está começando por algumas cidades, e esse CEP ainda não está entre elas." |
 | Erro | "**Não foi possível atualizar.** Confira sua conexão e tente de novo. A lista abaixo é a da última busca." Botão: "Tentar de novo" · *19/11: a lista não fica esmaecida (AAA)* |
-| Distância no cartão *(19/11 — `docs/mocks/telas.md`, pergunta 10)* | Pet Shop: "{bairro}, {cidade} · **~{n} km do seu bairro**" — km inteiro; abaixo de 1 km, "**menos de 1 km do seu bairro**". Pet Móvel: "Vai até você", sem km. Visitante só com a cidade: só o bairro |
+| Distância no cartão *(19/11 — `docs/telas.md`, pergunta 10)* | Pet Shop: "{bairro}, {cidade} · **~{n} km do seu bairro**" — km inteiro; abaixo de 1 km, "**menos de 1 km do seu bairro**". Pet Móvel: "Vai até você", sem km. Visitante só com a cidade: só o bairro |
 | Ordenar *(19/11)* | **"Ordenar por"** · **"Distância"** · **"Preço"** · **"Nota"**. Opção desativada com cadeado e o motivo embaixo: "Escolha os serviços para ordenar por preço." · "Escolha o pet e os serviços para ordenar por preço." · "Cadastre o pet para ordenar por preço." · visitante: "Distância" e "Preço" desativadas, "Nota" vem marcada |
 | Nota no cartão *(19/11)* | "{nota} · {n} avaliações" só com 10+; abaixo disso, "sem avaliações ainda" (`cancelamentos.md` §8.1) |
 | Origem da distância — tablet e desktop *(19/11)* | Cabeçalho só com a cidade; o endereço vai em **"Distância a partir de"** "{apelido} · {bairro}" + "Trocar" |
@@ -374,7 +378,7 @@ Regra completa em `docs/arch/telas.md` §17.11.2 e `catalogo-servicos.md` §6.2.
 | Situação | Texto |
 |---|---|
 | Observação repetida | **"↩ Repetido do último atendimento. Confira antes de seguir."** |
-| Serviço bloqueado ou indisponível | em cinza, no fim da lista, com o **motivo** — o da plataforma (`AplicabilidadeServico.motivo`) ou *"não faz para esse perfil"* |
+| Serviço bloqueado ou indisponível | ~~em cinza,~~ no fim da lista, com o **motivo** — o da plataforma (`AplicabilidadeServico.motivo`) ou *"não faz para esse perfil"* — *25/11: "em cinza" superado em 21/11 — texto, sem esmaecer; textos nas linhas "Serviço não disponível" e "Serviço não indicado" abaixo e em `catalogo-servicos.md` §5.7* |
 | Subtotal por pet | **"Subtotal · Mel"** (§5.2.1) |
 | Taxi dog incluso | **"Incluso"**, nunca "R$ 0,00" |
 | Taxi dog fora do bairro | *"Taxi dog fora do seu bairro"* |
@@ -387,8 +391,8 @@ cancelar sem custo até {data_limite}."*).
 | Momento | Texto |
 |---|---|
 | Seções | "Quem vai?" · "Algo para este atendimento?" (placeholder "Ex: tosa bem baixinha, deixar a orelha comprida") · "Ida e volta" · "Quando?" |
-| Pet não atendido | chip desativado "sem atendimento aqui" · "{Pet}: este pet shop não atende esse perfil." |
-| Serviço indisponível (cinza, com motivo) | plataforma: o `motivo` da tabela (ex.: "Não indicada para pelo duplo: danifica o pelo") · pet shop: "Este pet shop não faz para esse perfil" |
+| ~~Pet não atendido~~ | ~~chip desativado "sem atendimento aqui" · "{Pet}: este pet shop não atende esse perfil."~~ — *25/11: superado em 21/11 pela linha "Pet não atendido" abaixo (texto, não controle desativado)* |
+| ~~Serviço indisponível (cinza, com motivo)~~ | ~~plataforma: o `motivo` da tabela (ex.: "Não indicada para pelo duplo: danifica o pelo") · pet shop: "Este pet shop não faz para esse perfil"~~ — *25/11: superado em 21/11 pelas linhas "Serviço não disponível" e "Serviço não indicado" abaixo; o motivo do seed segue `catalogo-servicos.md` §5.7* |
 | Observação do perfil | "Do perfil {do pet}: {texto}" |
 | Pet sem serviço | "**Sem serviço.** Escolha ao menos um para {o pet}, ou tire do agendamento." · motivo do botão: "Falta escolher os serviços {do pet}." |
 | Ida e volta (Pet Shop) | "Eu levo até a loja" · "Taxi dog · busca e entrega" · fora da área: "O taxi dog deste pet shop não busca no {bairro}, onde fica o endereço {apelido}." |
@@ -399,11 +403,11 @@ cancelar sem custo até {data_limite}."*).
 | Recalculando | "Calculando…" (subtotal e total) |
 | Erro de conexão | "**Não foi possível atualizar o valor.** Confira sua conexão. Suas escolhas não se perderam." · "O total aparece quando o valor for atualizado." |
 | Horário ocupado | "**Esse horário acabou de ser ocupado.** Escolha outro. Os serviços e as observações continuam aqui." |
-| Endereço do atendimento *(19/11 — `docs/mocks/telas.md`, pendência 7)* | Só com Pet Móvel ou taxi dog. Pet Móvel: "A van vai até este endereço." · endereço salvo: "{apelido}" + "{rua}, {número} · {cidade}" + "Trocar" · **"Adicionar endereço"** *(nome único desde 21/11)* |
+| Endereço do atendimento *(19/11 — `docs/telas.md`, pendência 7)* | Só com Pet Móvel ou taxi dog. Pet Móvel: "A van vai até este endereço." · endereço salvo: "{apelido}" + "{rua}, {número} · {cidade}" + "Trocar" · **"Adicionar endereço"** *(nome único desde 21/11)* |
 | Adicionar endereço *(19/11; nome único desde 21/11)* | "CEP" → rua, bairro e cidade vêm do CEP · "Número" + "Sem número? Use S/N." · "Complemento (opcional)" · **"Salvar como"** "Casa · Trabalho · Outro" — "Outro" pede **"Nome do endereço"** · botão "Usar este endereço" |
 | ~~Endereço fora da área *(19/11)*~~ | ~~aparece **desativado, com o motivo** (fora da cidade do Pet Móvel ou dos bairros do taxi dog) — nunca some~~ — *substituído em 21/11 (linha "Endereço fora da área" abaixo): vira texto, não controle desativado (§7.5)* |
 | Sem endereço na primeira reserva *(19/11)* | botão desativado, com o motivo embaixo: "**Falta o endereço do atendimento.**" |
-| Serviço não disponível *(21/11 — `docs/mocks/telas.md`, pendência 13)* | **"Não disponível."** + "Esse lugar não faz para o perfil {do/da/de} {pet}." |
+| Serviço não disponível *(21/11 — `docs/telas.md`, pendência 13)* | **"Não disponível."** + "Esse lugar não faz para o perfil {do/da/de} {pet}." |
 | Serviço não indicado *(21/11 — pendência 13)* | **"Não indicado."** + `AplicabilidadeServico.motivo` (frase completa) |
 | Pet não atendido *(21/11 — pendência 20)* | **"Não disponível."** + "Esse lugar não atende o perfil {da/do/de} {pet}." |
 | Endereço fora da área *(21/11 — pendência 20)* | **"Fora da área."** + "Esse lugar não atende {região}." (no taxi dog, o texto da L21) |
@@ -445,7 +449,7 @@ Regra em `docs/arch/telas.md` §17.11.8.
 |---|---|
 | ~~Entrar~~ | ~~campo **"Celular ou e-mail"** + senha~~ — *substituído em 22/11 (linha "Entrar" abaixo)* |
 | ~~Erro de login~~ | ~~*"Celular, e-mail ou senha incorretos."*~~ — *substituído em 22/11* |
-| Entrar *(22/11 — `docs/mocks/telas.md`, pendência 29)* | campo **"Celular, e-mail ou usuário da equipe"** + senha · erro *"Celular, e-mail, usuário ou senha incorretos."* |
+| Entrar *(22/11 — `docs/telas.md`, pendência 29)* | campo **"Celular, e-mail ou usuário da equipe"** + senha · erro *"Celular, e-mail, usuário ou senha incorretos."* |
 | Muitas tentativas | *"Muitas tentativas. Tente de novo em {minutos} min."* |
 | Celular já cadastrado | *"Este celular já tem conta."* + **"Entrar com este celular"** |
 | Entrou no meio do agendamento | *"Seu carrinho no {pet shop} continua guardado."* |
@@ -457,10 +461,10 @@ provisórias antes do piloto (G60) — linha "Aceite e documentos" abaixo.*
 
 | Momento | Texto |
 |---|---|
-| Excluir conta *(21/11)* | ver `docs/mocks/telas.md`, pendência 17 |
-| Aceite e documentos *(22/11)* | "Ao continuar, você aceita os {termos} e a {política de privacidade}." acima do botão, sem caixa · faixa "Versão provisória do período de teste…" · "Versão de {data}" · novo aceite: ver `docs/mocks/telas.md`, pendência 32 |
+| Excluir conta *(21/11)* | ver `docs/telas.md`, pendência 17 |
+| Aceite e documentos *(22/11)* | "Ao continuar, você aceita os {termos} e a {política de privacidade}." acima do botão, sem caixa · faixa "Versão provisória do período de teste…" · "Versão de {data}" · novo aceite: ver `docs/telas.md`, pendência 32 |
 
-**Endereços** *(19/11/2026 — `docs/mocks/telas.md`, pergunta 11 e pendência 7 · `conta-tutor.html`
+**Endereços** *(19/11/2026 — `docs/telas.md`, pergunta 11 e pendência 7 · `conta-tutor.html`
 5–9, K3–K6 · regra em `docs/arch/telas.md` §17.11.8)*:
 
 | Momento | Texto |
@@ -538,8 +542,9 @@ Na tela da van (e, no fluxo do motorista do taxi dog — onda 1 desde 14/11/2026
 
 ### 7.2 Agenda do dia ✅ *14/11/2026*
 
-Regra completa em `docs/arch/telas.md` §17.11.5. Na E3.5 é **só leitura** e atualiza sozinha a
-cada 60 s.
+Regra completa em `docs/arch/telas.md` §17.11.5. Na E3.5 é ~~**só leitura**~~ *(corrigido em
+25/11/2026: desde 18/11 o dono tem **"Recebi o Pix"** e **"Cancelar por falta de pagamento"**,
+nas linhas abaixo; o resto é leitura)* e atualiza sozinha a cada 60 s.
 
 | O quê | Texto | Quando |
 |---|---|---|
@@ -549,7 +554,7 @@ cada 60 s.
 | Pagamento | **Pagamento pendente** | reserva ainda sem pagamento |
 | Pagamento — só o dono *(18/11)* | **"Recebi o Pix"** → confirmação **"Recebeu este Pix?"**, com o valor | sem desfazer; o `OPERADOR` vê só **Pagamento pendente** e **Ligar** (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Pagamento — só o dono *(18/11)* | **"Cancelar por falta de pagamento"** | desde a criação, ~~sem prazo~~ **até a reserva expirar** *(revisto em 19/11)*; pede para conferir o extrato e oferece **Ligar** |
-| Pagamento — só o dono *(19/11 — `docs/mocks/telas.md`, pergunta 12)* | **"Pix de R$ {valor} ainda não confirmado · expira às {hora}"** | o Pix tem 20 min; ao expirar, o cartão **sai da agenda** e o horário volta a **Livre** (`docs/arch/modelagem-dados.md` §3.7.3) |
+| Pagamento — só o dono *(19/11 — `docs/telas.md`, pergunta 12)* | **"Pix de R$ {valor} ainda não confirmado · expira às {hora}"** | o Pix tem 20 min; ao expirar, o cartão **sai da agenda** e o horário volta a **Livre** (`docs/arch/modelagem-dados.md` §3.7.3) |
 | Contato *(18/11)* | **"Ligar para {tutor}"** — ex.: *"Ligar para Tata"* | o nome do tutor vai **sem artigo**: o cadastro do tutor não tem sexo (§5.2.1) |
 | Bloco | **Livre** | horário sem agendamento |
 | Bloco | **↳ continua** | o atendimento do bloco anterior continua neste |
@@ -573,7 +578,7 @@ cada 60 s.
 | Cabeçalho | "{pet shop}" · **"Hoje"** · "{dia}, {data}" · setas de dia · "{n} agendamentos · {n} confirmados · {n} sem resposta" · "Atualizado às {hora}" |
 | Faixa de cidade (Pet Móvel) | "{cidade} · {hora} às {hora}" |
 | Dia sem agendamento | Título: "Nenhum agendamento hoje". Corpo: "Você tem {n} vagas abertas hoje em {cidades}." · sem vaga: "Você não abriu vagas para hoje." Botão: "Ver amanhã" |
-| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" · *18/11:* **"Atualizado às {hora}" em destaque dentro da faixa**, e o do cabeçalho sai enquanto a faixa está na tela. **A agenda não fica esmaecida** — esmaecer derrubava o contraste abaixo do AAA; só a faixa vermelha avisa (`docs/mocks/telas.md`, pergunta 8; mock `agenda-do-dia.html` E2) |
+| Sem conexão | "**Sem conexão desde {hora}.** A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar." Botão: "Atualizar" · *18/11:* **"Atualizado às {hora}" em destaque dentro da faixa**, e o do cabeçalho sai enquanto a faixa está na tela. **A agenda não fica esmaecida** — esmaecer derrubava o contraste abaixo do AAA; só a faixa vermelha avisa (`docs/telas.md`, pergunta 8; mock `agenda-do-dia.html` E2) |
 
 > ⚠️ **"Não confirmado", nunca "Aguardando"** — "Aguardando" é status do **atendimento** (o pet
 > ainda não chegou); a confirmação é do cliente. Rótulos fechados em 14/11 (tabela acima e
@@ -606,7 +611,7 @@ Regra em `docs/arch/telas.md` §17.11.12.
 - **"Não compareceu"** só aparece depois do fim do bloco + 15 min, até o fim do dia.
 - Remanejar pelo menu **"…"** — só recursos livres; registra *"Previsto · Foi"*.
 - Atraso no trajeto: §7.1.
-- ✅ ***19/11/2026 — sem "você"*** (`docs/mocks/telas.md`, pendência 6 · `fila-do-dia.html`): o
+- ✅ ***19/11/2026 — sem "você"*** (`docs/telas.md`, pendência 6 · `fila-do-dia.html`): o
   login é o `OPERADOR` da empresa, e o texto fala do **recurso**, nunca de quem está logado.
 
   | Onde | Texto |
@@ -621,7 +626,7 @@ Regra em `docs/arch/telas.md` §17.11.12.
 
 ### 7.5 Taxi dog ✅ *19/11/2026*
 
-Regra em `docs/arch/telas.md` §17.11.13 · `docs/mocks/telas.md`, pendência 6 · `taxi-dog.html`.
+Regra em `docs/arch/telas.md` §17.11.13 · `docs/telas.md`, pendência 6 · `taxi-dog.html`.
 
 | Onde | Texto |
 |---|---|
@@ -631,7 +636,7 @@ Regra em `docs/arch/telas.md` §17.11.13 · `docs/mocks/telas.md`, pendência 6 
 | Motorista — esperando o tutor | "A tolerância é de 15 min. Depois disso, siga a rota. Se o tutor pedir e o pet shop aceitar, **este carro recebe um chamado** para passar aqui de novo." — nunca *"você"* |
 | Painel do dono — tutor | nome **sem artigo e sem gênero**: *"Ligar para Carla"* · *"Aviso enviado a Carla"* · *"Tata escolheu"* (§7.2, regra de 18/11) |
 | "Problema nosso" | devolução **pelo pet shop, pelo Pix, em até 24 horas** (`cancelamentos.md`, topo) |
-| ~~Botão desabilitado~~ | ~~**cadeado e borda tracejada**, não só cinza (AAA, §4)~~ — *substituído em 21/11 pelas linhas abaixo (`docs/mocks/telas.md`, pendências 18 a 23); valem para o app inteiro* |
+| ~~Botão desabilitado~~ | ~~**cadeado e borda tracejada**, não só cinza (AAA, §4)~~ — *substituído em 21/11 pelas linhas abaixo (`docs/telas.md`, pendências 18 a 23); valem para o app inteiro* |
 | Não se pode colocar na reserva | **É texto, não controle desabilitado** (horário sem vaga, serviço não indicado ou não disponível, pet não atendido, endereço fora da área): sem caixa, sem botão, texto em `text-main` (7:1 ou mais), com o motivo quando houver. **Navegação continua tocável mesmo sem conteúdo** (ex.: dia sem vaga abre o dia e oferece o próximo com vaga) |
 | Ação desativada | **Só para ação que existe mas ainda não está liberada** ("Em breve", passo anterior pendente): **cadeado + borda tracejada de 2 px em `text-muted` + fundo `surface` + texto em `text-main`** (15,4:1). Embaixo, uma linha diz o que falta. Nunca `bg-border` nem `opacity`. Onde não há o que liberar, vai a saída, não o botão desativado |
 | Palavra | **"sem vaga"**, no dia e no horário; "Esgotado" não se usa |
@@ -645,10 +650,10 @@ Regra em `docs/arch/telas.md` §17.11.13 · `docs/mocks/telas.md`, pendência 6 
 
 | Momento | Texto |
 |---|---|
-| Cadastro do pet shop e back-office *(21/11)* | ver `docs/mocks/telas.md`, pendências 14 e 15 · CNPJ já cadastrado, no campo: *"Este CNPJ já está cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (revisão do arquiteto, 22/11 — `docs/arch/telas.md` §17.11.19 item 8) |
+| Cadastro do pet shop e back-office *(21/11)* | ver `docs/telas.md`, pendências 14 e 15 · CNPJ já cadastrado, no campo: *"Este CNPJ já está cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (revisão do arquiteto, 22/11 — `docs/arch/telas.md` §17.11.19 item 8) |
 | Erros *(21/11)* | 404: "Não encontramos essa página." · 500: "Algo deu errado do nosso lado. Tente de novo em instantes." (pendência 26) |
-| Custos *(21/11)* | ver `docs/mocks/telas.md`, pendências 27 e 28 |
-| Dados do pet shop, navegação e fechar o dia *(22/11)* | ver `docs/mocks/telas.md`, pendências 29 a 31 |
+| Custos *(21/11)* | ver `docs/telas.md`, pendências 27 e 28 |
+| Dados do pet shop, navegação e fechar o dia *(22/11)* | ver `docs/telas.md`, pendências 29 a 31 |
 
 ---
 

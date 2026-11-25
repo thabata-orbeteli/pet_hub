@@ -83,6 +83,14 @@ menos — ver §0.4.
  
 A pergunta certa não é *"quanto custa por mês"*, é *"a partir de quando"*. **O custo segue
 o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano gratuito.
+
+> ✅ **Revisto em 25/11/2026 — nada é pago antes do teste.** **O worker roda só local** até o
+> teste (T-021), sem Background Worker no Render; o `/health/` só confere o sinal de vida onde a
+> variável `PETHUB_WORKER_ATIVO` está ligada (`docs/arch/hospedagem.md` §13.5). **A decisão de
+> pagar fica para a T-043**, no início do teste: worker (máquina local apontada à demonstração ×
+> Render pago, G83), Render que não dorme (G30) e e-mail a terceiros (G82, opções sem custo). As
+> fases da tabela abaixo (E4 ~R$ 142, E5 ~R$ 569) são a estimativa antiga, mantida como
+> referência.
  
 | Fase | O que já está pago | R$/mês |
 |---|---|---|

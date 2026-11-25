@@ -1,5 +1,25 @@
 # Status — auditoria de 14/11/2026
 
+## Situação em 25/11/2026
+
+> Retrato curto, da fila (`docs/fila.md`) e do Git — **não é uma nova auditoria**: as medições dos
+> §1–§4 são de 14/11 e não foram refeitas.
+
+- **Feitas desde a auditoria** (conforme a fila): T-001 a T-009, T-044, T-046, T-052 a T-056,
+  T-058 a T-061 e T-068. Base e infra (pre-commit, hook de abertura, allowlist, branch remota
+  como "em andamento", fila sem supervisão), marca e tokens, seed e ambiente de demonstração,
+  grade do fixo (melhor distribuição de pets e profissionais), cartão do Pet Shop, uuid público
+  do `Fornecedor`, busca do visitante anônimo e bairros do ABC curados (G55, 24/11). **A T-057
+  continua `a fazer`.**
+- **E3.5 em andamento.** **O fixo agenda pela tela** desde a T-007: o Pet Shop entra na escolha
+  de horário, sem o antigo `MENSAGEM_FIXO` do §1. Checkout (T-013) e agenda do dia (T-017)
+  continuam por fazer.
+- **Próximas, na ordem física da fila:** T-010 → T-062 → T-011 → T-012 → T-057 → **T-069**
+  *(antes da T-013 desde 25/11)* → T-013 → T-080 → T-014 → T-015 → T-016 → T-017.
+- **25/11/2026:** o worker roda **só local** até o teste (T-021); nada é pago antes do teste — o
+  que liga no início dele se decide na T-043 (G82, G83). O arquivo das telas passou a ser
+  `docs/telas.md`.
+
 > **Foto do repositório em `09c35df`**, feita para alimentar a fila (`docs/fila.md`).
 > **Nada foi corrigido** — só medido. Classificação: **feito** · **parcial** · **só no doc** ·
 > **só no código**. Prova sempre em `[arquivo:linha]` ou commit. Os testes **não foram
@@ -10,7 +30,7 @@
 > ✅ **15/11/2026:** cada lacuna do §10 aponta a tarefa da fila (`L1 → T-007`); L14 e L15
 > resolvidas; seção nova **§11 "Antes do oficial (sem código)"**. As medições não foram refeitas.
 
-## 1. Resumo
+## 1. Resumo *(retrato de 14/11)*
 
 - **E0–E3: feitas.** E3 fechou como serviço; telas só no Admin nas E1/E2, por decisão.
 - **E3.5: parcial.** C1–C4 existem; **C5 (checkout) e C6 (agenda do dia) são placeholders**, mas
@@ -21,7 +41,7 @@
 - **Marca: nada implementado.** 91 cores cruas, 12 "Pet Hub" à mão, sem `@theme`, sem fonte.
 - **`deslocamento_medio_minutos` existe**, mas só o seed de lojas fixas o preenche.
 
-## 2. Etapas
+## 2. Etapas *(retrato de 14/11)*
 
 | Etapa | Classe | Prova | Observação |
 |---|---|---|---|
@@ -33,7 +53,7 @@
 | E4 vagas, fila, custos | só no doc | `PadraoParadaMovel` [agendamentos/models/parada_movel.py:73] | sem gerador de roteiro, `ordem_fila`, custos, alerta de horizonte |
 | E5–E7 | só no doc | `financeiro/` e `notificacoes/` vazios | fora do escopo desta foto |
 
-## 3. Telas da E3.5
+## 3. Telas da E3.5 *(retrato de 14/11)*
 
 | Tela | Rota · view | Teste | Estado |
 |---|---|---|---|
@@ -46,7 +66,7 @@
 > ⚠️ **C6 é a contrapartida obrigatória do N3** (o fornecedor não recebe WhatsApp). Continua
 > sem existir.
 
-## 4. O fixo de ponta a ponta
+## 4. O fixo de ponta a ponta *(retrato de 14/11)*
 
 **Funciona (domínio e seed):** `seed_demo` cria 6 lojas fixas com profissionais, regra de
 disponibilidade e catálogo [nucleo/management/commands/seed_demo.py:394-479], inclusive um
@@ -266,6 +286,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | 10 | **`WEB_CONCURRENCY` no painel do Render** | G52 | `architecture.md` §7 |
 | 11 | **Merge automático revisto** — o `ask` e o que deveria virar branch protection | G50 | `orquestracao` §10.5 |
 | 12 | **Frases de marca do "Criar conta"** — provisórias, melhorar com o branding *(19/11/2026)* | G70 | `marca-identidade.md` §6.9 · `architecture.md` §7 |
+| 13 | **Domínio de e-mail próprio da marca** — troca da solução provisória do teste (escolhida na T-043 entre as três sem custo, entre elas o subdomínio da Studio) *(25/11/2026)* | G82 | `architecture.md` §7 · `docs/fila.md` T-080, T-043 |
 
 > Os G com código (G36, G52) estão na fila: **T-040** e **T-041**. O G51 (Sentry sem CEP) foi
 > feito na e3.5 em 16/11 (§12). A **exclusão de conta** também é antes do oficial *(19/11/2026,
@@ -280,7 +301,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 |---|---|---|
 | 1 | **Validar as categorias de custo com o Studio Pet Móvel** — semente: Pessoal · Combustível · Veículo · Aluguel · Produtos · Taxas e impostos · Outro | G25 · `docs/arch/modelagem-dados.md` §3.9.4 |
 | 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão | `docs/arch/telas.md` §17.11.19 H |
-| 3 | **Domínio da marca com acesso ao DNS, verificado no Resend** *(22/11)* — pré-requisito da T-080 (e-mail em produção), que vem antes da T-014 | `docs/fila.md` T-080 · `docs/arch/hospedagem.md` §13.1 |
+| 3 | ~~**Domínio da marca com acesso ao DNS, verificado no Resend** *(22/11)* — pré-requisito da T-080 (e-mail em produção), que vem antes da T-014~~ — *25/11/2026: o domínio deixa de travar a T-080 (Resend sem domínio no desenvolvimento); como entregar e-mail a quem testa vai para a T-043 / G82* | `docs/fila.md` T-080, T-043 · `docs/arch/hospedagem.md` §13.1 · `architecture.md` §7 (G82) |
 
 ## 12. Achados da revisão da e3.5 (16/11)
 

@@ -19,7 +19,7 @@ Nesta ordem:
 | Onde | O que procurar |
 |---|---|
 | `docs/mocks/*.html` | quadros que mostram o comportamento afetado |
-| `docs/mocks/telas.md` | decisões de tela e perguntas abertas |
+| `docs/telas.md` | decisões de tela e perguntas abertas |
 | `docs/cancelamentos.md`, `docs/catalogo-servicos.md`, `docs/notificacoes.md`, `docs/multiplos-pets.md`, `docs/marca-identidade.md`, `docs/custos.md` | regra de negócio que a decisão contradiz ou completa |
 | `docs/architecture.md` e `docs/arch/*.md` | decisão técnica que precisa ser registrada ou revista |
 | `docs/status.md`, `docs/fila.md` | tarefa já na fila que a decisão muda ou torna obsoleta |
