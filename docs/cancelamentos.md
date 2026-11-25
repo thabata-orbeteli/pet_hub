@@ -19,7 +19,7 @@
 > devolve R$ X pelo Pix"*). O sistema continua gravando status, origem e antecedência. Taxa do
 > gateway (§3.0), comissão (§3.1) e repasse (§6) valem para o step 2.
 >
-> ✅ ***19/11/2026 — a devolução tem prazo: em até 24 horas*** (`docs/mocks/telas.md`, pendência 5
+> ✅ ***19/11/2026 — a devolução tem prazo: em até 24 horas*** (`docs/telas.md`, pendência 5
 > e pergunta 12). Quem devolve é o pet shop, **pelo Pix, em até 24 horas, fora da plataforma** —
 > na tela: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da {BRAND.name}. Se
 > não chegar, fale com o pet shop."* O prazo entra no termo de adesão do fornecedor
@@ -196,7 +196,7 @@ Valores **configuráveis**, nunca hardcoded.
 **A escada continua monótona** — remarcar (0% + consome limite) < cancelar (25%) <
 sumir (50%). É o que ensina o caminho certo.
 
-> ✅ ***19/11/2026 — duas exceções: sem retenção, mesmo com menos de 4h*** (`docs/mocks/telas.md`,
+> ✅ ***19/11/2026 — duas exceções: sem retenção, mesmo com menos de 4h*** (`docs/telas.md`,
 > perguntas 12 e 13; `docs/arch/modelagem-dados.md` 3.7.4, origem `CLIENTE` nas duas):
 >
 > 1. **O tutor cancela antes de fazer o Pix.** Nada foi pago, então não há o que reter: *"Você

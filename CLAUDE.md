@@ -201,7 +201,7 @@ Empresa (CNPJ)
   o Pix"* no prazo, a reserva **expira sozinha** (`EXPIRADO`, origem `SISTEMA`, T-067) e o horário
   fica livre; **não há confirmação depois do prazo**. O tutor vê *"Reserva expirada"*; o dono vê
   *"expira às {hora}"* na agenda. **Cancelar antes de fazer o Pix não custa nada**, mesmo com
-  menos de 4h. `docs/arch/modelagem-dados.md` §3.7.3 · `docs/mocks/telas.md`, pergunta 12.
+  menos de 4h. `docs/arch/modelagem-dados.md` §3.7.3 · `docs/telas.md`, pergunta 12.
 - **Sem comissão** — decidir antes do oficial (G64).
 - **Retenção e estorno continuam sendo a regra** (`cancelamentos.md`) e aparecem nas telas, mas
   **quem aplica é o fornecedor**, fora da plataforma (*"O {pet shop} devolve R$ X pelo Pix"*). O
@@ -312,7 +312,7 @@ conta só são exigidos no agendamento. O CEP vai no corpo de um POST, **nunca n
 persistido nem logado (`docs/arch/modelagem-dados.md` §3.8.7).
  
 **Ordenação (o cliente escolhe, estilo iFood) — ~~onda 2~~ MVP** *(revisto em 19/11/2026 —
-`docs/mocks/telas.md`, pergunta 10; `docs/arch/modelagem-dados.md` §3.8.6)*: **Distância · Preço · Nota.**
+`docs/telas.md`, pergunta 10; `docs/arch/modelagem-dados.md` §3.8.6)*: **Distância · Preço · Nota.**
  
 | Critério | Observação |
 |---|---|
@@ -1058,7 +1058,9 @@ sozinha** — sempre `★ 4,8 · 12 avaliações`.
  
 - **Agenda do dia como primeira tela**, com **agendamento novo destacado** — é a
   contrapartida de o fornecedor não receber WhatsApp (N3). **Entra na E3.5.**
-  *(14/11/2026)* **Na E3.5 o painel tem só a agenda, em modo leitura**, atualizando a cada
+  *(14/11/2026)* **Na E3.5 o painel tem só a agenda, ~~em modo leitura~~** *(corrigido em
+  25/11/2026: desde 18/11 o dono tem **"Recebi o Pix"** e **"Cancelar por falta de pagamento"**;
+  o resto da agenda é leitura)*, atualizando a cada
   60 s, com o aviso **"Sem conexão desde {hora}…"**. O destaque é o selo **"1ª vez"** (só
   cliente novo neste pet shop; G56).
   Layouts: tablet de 1024 px por van · celular de 390 px · Pet Shop por profissional.
@@ -1185,9 +1187,15 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 > São Paulo) seria pior: **cada consulta** cruzaria o equador. **G29 mede isso no celular
 > de um cliente real durante o piloto.**
  
-**O desenvolvimento é quase todo de graça:** ~R$ 103/mês (o Claude que você já paga) até a
+~~**O desenvolvimento é quase todo de graça:** ~R$ 103/mês (o Claude que você já paga) até a
 **E3.5**; **~R$ 142 na E4** (Render Starter + domínio); **~R$ 569 só na E5**, quando entra
-dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
+dinheiro de verdade — e aí já há receita do outro lado.~~ `custos.md` §0.4.
+
+> ✅ **Revisto em 25/11/2026 — nada é pago antes do teste.** Além do Claude que já existe, o
+> desenvolvimento roda todo em plano gratuito; **o worker roda só local** (T-021), sem Background
+> Worker no Render. **O que liga no início do teste** — worker (máquina local apontada à
+> demonstração × Render pago, G83), Render que não dorme, e-mail a terceiros (G82) — **se decide
+> na T-043**, na hora.
  
 ---
  
@@ -1315,7 +1323,7 @@ dinheiro de verdade — e aí já há receita do outro lado. `custos.md` §0.4.
 |---|---|---|
 | **G53 — serviço bloqueado ou indisponível com o motivo, sem esmaecer** *(22/11/2026; antes "em cinza")*: falta a leitura que devolve o bloqueado em vez de omitir | **E3.5**, antes da tela do carrinho | `architecture.md` §7 |
 | **G54 — `Pet.sexo` na tela e no texto** (cadastro, artigo nos templates, Meta) | antes da tela de cadastro do pet e antes de submeter os templates à Meta | `architecture.md` §7 |
-| **G55 — curar `Regiao` tipo `BAIRRO`** | **antes do piloto** | `architecture.md` §7 |
+| ✅ ~~**G55 — curar `Regiao` tipo `BAIRRO`**~~ — **feito em 24/11/2026** (T-009): bairros do ABC curados pelo nome, bairro do endereço pelo texto do ViaCEP | ~~**antes do piloto**~~ | `architecture.md` §7 · `docs/arch/modelagem-dados.md` §3.8.1 |
 | ⚠️ **G56 — agendamento novo passar despercebido** (o destaque virou o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
 | **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
 | **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mocks completos, inclusive o `carrinho.html` de celular) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |

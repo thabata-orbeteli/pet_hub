@@ -20,14 +20,14 @@ nem renumerados; cada seção diz o step no título ou no texto)*.
 ✅ *14/11/2026* — **o chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (`architecture.md` §6):
 sem login individual, não há do outro lado uma pessoa identificada com quem conversar.
 
-✅ *19/11/2026* — **até lá, nenhuma tela personaliza pela pessoa logada** (`docs/mocks/telas.md`,
+✅ *19/11/2026* — **até lá, nenhuma tela personaliza pela pessoa logada** (`docs/telas.md`,
 pendência 6): na agenda, na fila do dia e no taxi dog, **van, profissional e viagem são filtros
 guardados no aparelho**, e os textos falam da van ou do profissional, nunca *"você"* (`docs/arch/telas.md` §17.11.12,
 `docs/arch/telas.md` §17.11.13). Quando o login individual chegar, a personalização é ganho dele.
 
 ✅ *15/11/2026* — **no MVP, motorista e banhista entram como `OPERADOR` da empresa.** Este item
 segue no step 2. As telas da fila do dia e do motorista **não personalizam pela pessoa logada**
-(`docs/mocks/telas.md`, *Pendências para o designer* 6).
+(`docs/telas.md`, *Pendências para o designer* 6).
  
 ### 8.4 · 8.6 · 8.15 — os três que dependem de cobrança avulsa
  

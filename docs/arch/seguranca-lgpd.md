@@ -124,7 +124,7 @@ só para marketing** — e marketing não existe no MVP.
   = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão do Django. Link usado depois
   de 1 hora mostra *"link expirado"*; link já usado não troca a senha de novo. Conta do tutor
   em `docs/arch/telas.md` §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
-  (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/mocks/telas.md`,
+  (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/telas.md`,
   pendência 8).
 - **Login da equipe do pet shop** *(22/11/2026, `docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
   aceita **e-mail, celular ou usuário da equipe** (`{empresa}.{posto}`). O operador não recupera a

@@ -56,7 +56,7 @@ Depois do merge: `git switch main`, `git pull --ff-only` e `git branch -d` da
 branch da tarefa.
 
 Se a tarefa constrói tela, confira antes "Pendências para o designer" em
-docs/mocks/telas.md: pendência aberta para essa tela trava a tarefa (`parado`).
+docs/telas.md: pendência aberta para essa tela trava a tarefa (`parado`).
 
 Termine sempre, depois do commit e do PR, com o bloco "Atualizar no Project":
 a lista dos `.md` que mudaram na sessão, com o caminho completo. Se nenhum
