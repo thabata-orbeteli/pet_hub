@@ -413,6 +413,57 @@ def test_endereco_de_outra_cidade_nao_mostra_horario(horario, abertas):
 
 
 @pytest.mark.django_db
+def test_endereco_em_bairro_da_cidade_mostra_horario_e_bairro_de_outra_cidade_nao(horario, abertas):
+    """G47 (T-010) — a regra única: o bairro filho da cidade atendida tem a grade
+    dela; o bairro de outra cidade não, mesmo com o mesmo nome."""
+    no_bairro = endereco_em(
+        horario.cliente, Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=horario.regiao)
+    )
+    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    no_bairro_da_outra = endereco_em(
+        horario.cliente, Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=outra)
+    )
+    _pronto(horario, horario.pet)
+
+    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario, endereco=no_bairro.pk)
+
+    html = _pagina(horario, endereco=no_bairro_da_outra.pk)
+    assert "A Móvel não atende esse endereço." in _texto(html)
+    assert "data-parada" not in html
+
+
+@pytest.mark.django_db
+def test_outro_movel_cobrir_a_cidade_do_endereco_nao_abre_a_grade_deste(horario, abertas):
+    """A9 (T-010) — `_sem_grade` usa a cobertura da busca, mas só a DESTE
+    fornecedor: o B Móvel atender a cidade do tutor não faz o A Móvel atender."""
+    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    AtendimentoRegiao.objects.create(
+        fornecedor=horario.fornecedor_b_movel, regiao=outra, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+    longe = endereco_em(horario.cliente, outra)
+    _pronto(horario, horario.pet)
+
+    html = _pagina(horario, endereco=longe.pk)
+
+    assert "A Móvel não atende esse endereço." in _texto(html)
+    assert "data-parada" not in html
+
+
+@pytest.mark.django_db
+def test_cidade_desativada_nao_mostra_horario(horario, abertas):
+    """§3.8.2 — região desativada: a plataforma não sabe, então não promete.
+    `cidade_da_busca` devolve `None` e a tela recusa, como antes da T-010."""
+    _pronto(horario, horario.pet)
+    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle
+    Regiao.objects.filter(pk=horario.regiao.pk).update(ativa=False)
+
+    html = _pagina(horario)
+
+    assert "A Móvel não atende esse endereço." in _texto(html)
+    assert "data-parada" not in html
+
+
+@pytest.mark.django_db
 def test_endereco_sem_regiao_nao_mostra_horario(horario, abertas):
     sem_regiao = endereco_em(horario.cliente, None, cep="01001000")
     _pronto(horario, horario.pet)

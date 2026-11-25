@@ -1245,7 +1245,7 @@ saves do Admin do Fornecedor e da Empresa.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `feito` |
 | **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
 
 **Objetivo.** Um lugar só em `regioes`, com a forma Python e a forma `Q`, usado por
@@ -1260,6 +1260,25 @@ da regra única (A9, *16/11*).
 - tela: nenhuma — sem mudança visível.
 
 **Para se.** —
+
+**Feito** *(25/11/2026)*. A regra vive em `regioes/services.py`: `regiao_esta_em(regiao,
+alvo_id)` (Python) e `q_regiao_esta_em(campo, alvo)` (`Q`). A busca (`busca.cobre_a_cidade`,
+agora pública), a reserva (`_conferir_regiao_do_endereco`; o `_endereco_cai_na` saiu) e
+`views._sem_grade` usam a regra única. `_sem_grade` pega a cidade de `cidade_da_busca` e a
+cobertura de `cobre_a_cidade`, filtrada pelo fornecedor (A9).
+
+- **Decisão registrada:** `ativa` fica fora da regra única. Cada chamador mantém o seu: a busca
+  exige a região do endereço do fixo ativa (G79), `_sem_grade` exige a cidade ativa e a reserva
+  não confere. Descartado: pôr `ativa` dentro da regra, que mudaria quais endereços a reserva
+  aceita (regra de produto, fora do "sem mudança visível").
+- **Decisão registrada:** alvo nulo é `ValueError` nas duas formas. Sem isso, toda cidade
+  estaria "dentro" de `None`, porque o `pai_id` dela é nulo e o `Q` viraria `IS NULL`.
+- **Testes:** `tests/test_regiao_esta_em.py` passa uma tabela única pelas duas formas. Os casos
+  são cidade, bairro filho, bairro inativo, bairro de outra cidade, outra cidade, alvo bairro e
+  região nula, mais o alvo nulo. Em `tests/test_tela_horario.py` (pedido do revisor de testes):
+  `_sem_grade` com endereço em bairro filho (grade aparece) e em bairro de outra cidade
+  (recusa), outro móvel cobrindo a cidade do tutor (recusa) e cidade desativada (recusa).
+  Mutação conferida: tirar o `pk=fornecedor.pk` ou o `cidade_da_busca` derruba um teste cada.
 
 ### T-062 · endereços do tutor: vários salvos, com apelido
 

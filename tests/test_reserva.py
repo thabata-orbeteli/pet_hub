@@ -1663,7 +1663,7 @@ def test_endereco_fora_da_regiao_da_parada_e_recusado(movel, montar):
 
 @pytest.mark.django_db
 def test_endereco_em_bairro_filho_da_cidade_da_parada_e_aceito_e_guarda_o_bairro(movel):
-    """A mesma regra da busca (`busca._cobre_a_cidade`): a cidade, ou um bairro
+    """A mesma regra da busca (`regioes.services.regiao_esta_em`, G47): a cidade, ou um bairro
     filho dela. O snapshot guarda a região DO ENDEREÇO — o bairro —, não a da
     parada; e complemento e bairro digitado vão junto."""
     bairro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=movel.cidade)

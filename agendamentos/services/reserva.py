@@ -60,6 +60,7 @@ from fornecedores.models import Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
 from nucleo.services import ErroDeReserva, ReservaInvalida
 from nucleo.tempo import agora, fuso_parede, hora_parede
+from regioes.services import regiao_esta_em
 
 MENSAGEM_HORARIO_OCUPADO = "Esse horário acabou de ser ocupado."
 
@@ -338,21 +339,14 @@ def _validar_endereco(cliente, fornecedor, itens, endereco):
     _conferir_regiao_do_endereco(endereco, [(item.pet, item.parada) for item in itens])
 
 
-def _endereco_cai_na(endereco, regiao_id):
-    """O endereço está na região da parada: é ela, ou um bairro filho dela — a
-    mesma regra de `busca._cobre_a_cidade`, em Python (G47). Endereço sem região (CEP
-    fora das regiões curadas) não cai em lugar nenhum: a plataforma não sabe
-    onde é, então não promete (§3.8.2)."""
-    regiao = endereco.regiao
-    return regiao is not None and regiao_id in (regiao.pk, regiao.pai_id)
-
-
 def _conferir_regiao_do_endereco(endereco, pares):
-    """§3.6.10 — o endereço cai na região da parada de TODOS os pets. `pares`
-    é uma lista de `(pet, parada)`: a parada é a do chamador em
+    """§3.6.10 — o endereço cai na região da parada de TODOS os pets: é ela, ou
+    um bairro filho dela — a regra única `regiao_esta_em` (G47), a mesma da busca.
+    Endereço sem região (CEP fora das regiões curadas) não cai em lugar nenhum
+    (§3.8.2). `pares` é uma lista de `(pet, parada)`: a parada é a do chamador em
     `_validar_endereco` e a travada no passo 1b de `_agendar_movel`."""
     for pet, parada in pares:
-        if not _endereco_cai_na(endereco, parada.regiao_id):
+        if not regiao_esta_em(endereco.regiao, parada.regiao_id):
             raise ReservaInvalida(
                 f"A vaga de {pet.nome} é em {parada.regiao.nome}, e o endereço escolhido fica fora de lá."
             )
