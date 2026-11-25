@@ -178,7 +178,7 @@ Ordem de entrega: 7 → 8 → 9 → 10 → 5 → 6 → 11 → 12.
       duas. Artigo de cada pet pelo sexo (`marca-identidade.md` §5.2.1, G54); sem sexo, sem artigo
       (*"Agendar Lulu e Mel"*).
     - **(b) Taxi dog:** cada reserva tem o seu e cobra pela regra de sempre (*"Incluso"* continua
-      incluso), **sem desconto entre reservas**. No confirmar, com taxi dog, uma linha: *"O taxi
+      incluso), **sem desconto entre reservas** (observar no teste: G84). No confirmar, com taxi dog, uma linha: *"O taxi
       dog desta reserva leva só o Thor."* Pets de reservas diferentes podem cair na mesma viagem
       (quem monta é o dono; o sistema não impede). A pergunta P5 some na reserva de um pet só e
       volta na reserva seguinte se ela tiver 2+ pets.
@@ -202,9 +202,11 @@ Ordem de entrega: 7 → 8 → 9 → 10 → 5 → 6 → 11 → 12.
 34. **Bairro não reconhecido: o tutor escolhe na lista (T-062, T-030):** decisão de 25/11/2026
     (`docs/arch/modelagem-dados.md` §3.8.1). No *"Adicionar endereço"* — carrinho e Minha conta,
     **três tamanhos** —, o estado *"Não encontramos seu bairro. Escolha na lista:"* com os
-    **bairros ativos da cidade daquele CEP** (nunca de outra cidade). **Só aparece quando o ViaCEP
-    devolve um bairro que não está na lista curada**; bairro reconhecido continua automático, sem
-    escolha. Na **montagem das viagens do taxi dog** (`taxi-dog.html`), o dono vê o endereço
+    **bairros ativos da cidade daquele CEP** (nunca de outra cidade). **Aparece em três casos:**
+    o ViaCEP devolve um bairro que não está na lista curada, devolve **bairro vazio** ou está
+    **fora do ar**. **Com o ViaCEP fora do ar, o formulário também pede a rua à mão**, além da lista
+    de bairros. Bairro reconhecido continua automático, sem escolha. O tutor nunca digita bairro em
+    texto livre. Na **montagem das viagens do taxi dog** (`taxi-dog.html`), o dono vê o endereço
     completo com a marca *"bairro informado pelo cliente"*. Telas: `carrinho.html`,
     `carrinho-tablet-desktop.html`, `conta-tutor.html`, `conta-tutor-tablet-desktop.html`,
     `taxi-dog.html`. — **aberta** *(25/11/2026)*; trava a T-062 e a T-030 até ser resolvida.
