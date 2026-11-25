@@ -39,18 +39,17 @@ from agendamentos.horario import (
 )
 from agendamentos.models import ParadaMovel
 from agendamentos.regiao_da_busca import guardar_regiao, regiao_guardada
-from agendamentos.services.busca import buscar_fornecedores
+from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
 from agendamentos.services.reserva import cabe_na_vaga
 from catalogo.services import servicos_aplicaveis
 from contas.acesso import exige_cliente
 from contas.models import Endereco, PerfilCliente
-from fornecedores.models import AtendimentoRegiao, Fornecedor
+from fornecedores.models import Fornecedor
 from nucleo.marca import marca
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Pet
 from regioes import viacep
-from regioes.models import Regiao
 from regioes.services import (
     cep_valido,
     cidade_ativa_por_uuid,
@@ -383,24 +382,21 @@ def _sem_grade(fornecedor, endereco, carrinho_atual):
     """Só do MÓVEL. Por que NÃO há grade de horários para este fornecedor, endereço e carrinho:
     `(mensagem, None)`; ou `(None, cidade)` quando há — a cidade é a região das
     paradas, que `vagas_livres_movel` pede. Nenhuma regra nova (§17.3): é
-    leitura do que o domínio já declara — a cobertura (`AtendimentoRegiao`, a
-    mesma de `busca._cobre_a_cidade`) e a regra B (`cabe_na_vaga`, a mesma do
-    checkout). Em todos os casos a tela não mostra horário: a plataforma não sabe,
-    então não promete (§3.8.2)."""
+    leitura do que o domínio já declara — a cidade do endereço (`cidade_da_busca`),
+    a cobertura (`busca.cobre_a_cidade`, a mesma da busca — A9) e a regra B
+    (`cabe_na_vaga`, a mesma do checkout). Em todos os casos a tela não mostra
+    horário: a plataforma não sabe, então não promete (§3.8.2).
+
+    `cobre_a_cidade` não olha `Fornecedor.ativo` (a busca soma o filtro): aqui
+    quem garante é o chamador, que recebe o fornecedor de `_fornecedor_ativo`."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise ValueError("_sem_grade é do móvel; o Pet Shop tem a própria grade (T-007).")
     if endereco is None:
         return MENSAGEM_SEM_ENDERECO.format(**marca()), None
     if endereco.regiao is None:
         return MENSAGEM_SEM_REGIAO, None
-    cidade = endereco.regiao.pai if endereco.regiao.tipo == Regiao.Tipo.BAIRRO else endereco.regiao
-    cobre = (
-        cidade is not None
-        and cidade.ativa
-        and AtendimentoRegiao.objects.filter(
-            fornecedor=fornecedor, regiao=cidade, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
-        ).exists()
-    )
+    cidade = cidade_da_busca(endereco.regiao)
+    cobre = cidade is not None and Fornecedor.objects.filter(cobre_a_cidade(cidade), pk=fornecedor.pk).exists()
     if not cobre:
         return f"{fornecedor.nome} não atende esse endereço.", None
     if fornecedor.duracao_vaga_minutos is None:

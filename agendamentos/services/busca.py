@@ -32,6 +32,7 @@ from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede, hoje_parede
 from pets.services import condicoes_do_pet
 from regioes.models import Regiao
+from regioes.services import q_regiao_esta_em
 
 logger = logging.getLogger(__name__)
 
@@ -68,10 +69,12 @@ class ResultadoBusca:
     proxima_vaga: ProximaVaga | None
 
 
-def _cobre_a_cidade(regiao):
+def cobre_a_cidade(regiao):
     """§3.8.3 — o móvel declara as cidades (`AtendimentoRegiao`), o fixo tem
-    o endereço dentro dela (a própria cidade ou um bairro filho). Cobertura
-    não é agenda: `ParadaMovel` nem é lida aqui (§3.5.5.8)."""
+    o endereço dentro dela (a própria cidade ou um bairro filho — a regra única
+    `q_regiao_esta_em`, G47), numa região ativa. Cobertura não é agenda:
+    `ParadaMovel` nem é lida aqui (§3.5.5.8). `views._sem_grade` usa esta mesma
+    cobertura para um fornecedor só (A9)."""
     movel_cobre = Exists(
         AtendimentoRegiao.objects.filter(
             fornecedor=OuterRef("pk"),
@@ -79,9 +82,7 @@ def _cobre_a_cidade(regiao):
             tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
         )
     )
-    fixo_esta_na_cidade = (Q(endereco_regiao=regiao) | Q(endereco_regiao__pai=regiao)) & Q(
-        endereco_regiao__ativa=True
-    )
+    fixo_esta_na_cidade = q_regiao_esta_em("endereco_regiao", regiao) & Q(endereco_regiao__ativa=True)
     return (Q(tipo=Fornecedor.Tipo.MOVEL) & movel_cobre) | (Q(tipo=Fornecedor.Tipo.FIXO) & fixo_esta_na_cidade)
 
 
@@ -203,7 +204,7 @@ def buscar_fornecedores(regiao, pet=None, servicos=None):
 
     resultados = []
     if regiao.ativa:
-        candidatos = Fornecedor.objects.filter(_cobre_a_cidade(regiao), ativo=True)
+        candidatos = Fornecedor.objects.filter(cobre_a_cidade(regiao), ativo=True)
         data = None
         if pet is not None:
             data = hoje_parede()

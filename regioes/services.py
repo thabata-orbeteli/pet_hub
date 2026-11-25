@@ -1,6 +1,8 @@
 import re
 import uuid
 
+from django.db.models import Q
+
 from .models import Regiao, RegiaoFaixaCep
 
 _NAO_DIGITO = re.compile(r"\D")
@@ -43,6 +45,29 @@ def cidade_da_busca(regiao):
     if regiao is None or regiao.tipo != Regiao.Tipo.CIDADE or not regiao.ativa:
         return None
     return regiao
+
+
+def regiao_esta_em(regiao, alvo_id):
+    """G47 — a regra única "a região é ela ou um bairro filho dela", em Python.
+    A forma `Q` é `q_regiao_esta_em`: as duas passam pela mesma tabela de casos
+    (`tests/test_regiao_esta_em.py`). Região nula (CEP fora das regiões curadas)
+    não está em lugar nenhum: a plataforma não sabe onde é, então não promete
+    (§3.8.2). `ativa` não entra: é de quem chama.
+
+    `alvo_id` nulo é erro de programação: `None in (pk, pai_id)` seria verdade
+    para toda cidade, cujo `pai_id` é nulo."""
+    if alvo_id is None:
+        raise ValueError("regiao_esta_em precisa de uma região-alvo.")
+    return regiao is not None and alvo_id in (regiao.pk, regiao.pai_id)
+
+
+def q_regiao_esta_em(campo, alvo):
+    """G47 — a mesma regra de `regiao_esta_em`, como `Q` sobre o campo FK de
+    região `campo`: ele aponta para `alvo` ou para um bairro filho dele. `alvo`
+    nulo é erro de programação: viraria `IS NULL` — "toda cidade está dentro"."""
+    if alvo is None:
+        raise ValueError("q_regiao_esta_em precisa de uma região-alvo.")
+    return Q(**{campo: alvo}) | Q(**{f"{campo}__pai": alvo})
 
 
 def cidade_ativa_por_uuid(valor):
