@@ -317,6 +317,10 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   quer levar 2 de 3 tira um do carrinho e volta. Combinação na tela seria a busca do melhor
   arranjo (`docs/arch/roadmap.md` §8.9, step 2) entrando pela porta dos fundos. O arranjo sequencial entre paradas
   também é `docs/arch/roadmap.md` §8.9.
+  ✅ *25/11/2026:* o que acontece depois de um `[Só X]` — o pet que fica fora, o carrinho, o taxi
+  dog de cada reserva e o botão *"Agendar {o pet}"* na "Reserva criada" — está decidido em
+  `docs/telas.md`, **pendência 33** (itens a–g), no Pet Móvel e no Pet Shop. O "2 de 3" continua no
+  step 2.
 - **Endereço guardado na sessão junto do carrinho**, vindo do `?endereco=` do link da busca, e
   trocável por um seletor (GET, sem JS). Sempre do tutor (`docs/arch/seguranca-lgpd.md` §16.1): alheio ou não numérico é 404, e a
   leitura da sessão **re-filtra** — id adulterado cai no padrão do tutor. Sem região, fora da
@@ -339,7 +343,9 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
 - **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
   `HorarioOcupado`, que viram a mensagem da grade. O que acontece com o pet que ficou de fora num
-  `[Só Thor]` (continua no carrinho para outra reserva?) é decisão dela. E `IDOSO` é derivado na
+  `[Só Thor]` (continua no carrinho para outra reserva?) é decisão dela — ✅ **decidido em
+  25/11/2026:** continua no carrinho, e a "Reserva criada" oferece *"Agendar {o pet}"*
+  (`docs/telas.md`, pendência 33). E `IDOSO` é derivado na
   **data da parada** (R4): pode recusar no checkout o que o carrinho (que compõe em `hoje_parede()`)
   aceitou.
 

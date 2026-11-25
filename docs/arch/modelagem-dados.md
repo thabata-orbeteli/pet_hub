@@ -913,7 +913,8 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 > ⬜ **Adiado, registrado em 24/09/2026:** o ramo **taxi dog** do §3.6.10. A `Reserva` ainda
 > não tem o campo `taxi_dog` (onda 2 — **onda 1 desde 14/11/2026**, §3.5.4); quando ele entrar, o fixo com taxi dog passa a exigir
 > endereço pela mesma porta (`_validar_endereco`). Contra qual região o endereço confere ali —
-> a área do taxi dog (§3.8.3) — é decisão da sessão do taxi dog, não desta.
+> a área do taxi dog (§3.8.3) — é decisão da sessão do taxi dog, não desta. ✅ *Decidido em
+> 25/11/2026:* a área do taxi dog, **só com bairros ativos** — a mesma regra da busca (§3.6.10).
  
 ##### ✅ O que a E3.x4 construiu: a observação do atendimento e o que o carrinho vende — *29/09/2026*
 
@@ -1051,6 +1052,18 @@ endereço obrigatório  ⟺  reserva.taxi_dog = True
  
 E o snapshot vale nos dois casos (`architecture.md` §4.7). ⚠️ **E o endereço precisa cair na `regiao_id` da
 vaga escolhida** — com a vaga por cidade, é uma comparação de cidade.
+
+> ✅ **Decidido em 25/11/2026 — no ramo taxi dog, o endereço confere contra a área do taxi dog, e
+> ela considera só bairros ativos.** É a mesma regra da busca (a região do endereço é o bairro
+> declarado em `AtendimentoRegiao` `TAXI_DOG` ou está nele — regra única da T-010, `regioes/services.py`
+> — e o bairro tem de estar `ativa`). Com a G79 (§3.8.2), um bairro de área de taxi dog não pode
+> ser desativado; a regra fica escrita para a T-011 e a T-012 não terem de escolher. Fecha a
+> lacuna do *"⬜ Adiado"* do §3.6.2 (*"contra qual região o endereço confere"*, levantada de novo
+> na T-010).
+>
+> ✅ **E o bairro escolhido pelo tutor conta** *(25/11/2026, §3.8.1)*: quando o ViaCEP não dá um
+> bairro curado (fora da lista, vazio ou fora do ar) e o tutor escolhe na lista, o bairro
+> escolhido é a região do endereço — para a busca e para a área do taxi dog.
  
 ### 3.7 Estados, histórico e origem ✅ *fechado em 26/08/2026*
  
@@ -1247,13 +1260,42 @@ codificação por logradouro.
 > - **o bairro vem do texto do ViaCEP**, consultado **pelo servidor** e normalizado (sem
 >   acento, sem caixa, sem pontuação). Ele é comparado com os `BAIRRO` ativos filhos dessa
 >   cidade e com os apelidos deles (`regioes/bairros.py`, `resolver_regiao_do_endereco`);
-> - **bairro vazio ou desconhecido fica na cidade**, e o nome é contado em
->   `BairroNaoReconhecido`, **sem o CEP**, para a curadoria (§3.8.2);
-> - ViaCEP fora do ar também fica na cidade, com `logger.error` sem o CEP (§4.23). CEP fora das
+> - ~~**bairro vazio ou desconhecido fica na cidade**, e~~ o nome **desconhecido** é contado em
+>   `BairroNaoReconhecido`, **sem o CEP**, para a curadoria (§3.8.2) *(25/11: o tutor escolhe o
+>   bairro na lista — nota abaixo)*;
+> - ViaCEP fora do ar ~~também fica na cidade, com~~ gera `logger.error` sem o CEP (§4.23)
+>   *(25/11: o tutor escolhe o bairro na lista e digita a rua — nota abaixo)*. CEP fora das
 >   faixas não sai para o ViaCEP.
 >
 > O texto digitado pelo tutor (`bairro_texto`) **não decide a região**. Se decidisse, editar o
 > texto bastaria para cair num bairro coberto pelo taxi dog.
+
+> ✅ **Revisto em parte em 25/11/2026 — sem bairro reconhecido, o tutor escolhe na lista.** A
+> escolha do tutor passa a decidir a região **quando o ViaCEP não dá um bairro curado**, em três
+> casos: devolve um bairro **que não está na lista curada**, devolve **bairro vazio**, ou está
+> **fora do ar**.
+>
+> - O formulário de endereço (carrinho e Minha conta) mostra *"Não encontramos seu bairro. Escolha
+>   na lista:"* com os **bairros ativos da cidade daquele CEP** — a cidade continua pela
+>   `RegiaoFaixaCep`, **nunca bairro de outra cidade**. É escolha numa lista fechada: **o tutor
+>   nunca digita bairro em texto livre**, e o `bairro_texto` continua sem decidir nada.
+> - **ViaCEP fora do ar:** além da lista de bairros, o formulário **pede a rua à mão** (o
+>   logradouro não veio do ViaCEP).
+> - **Bairro reconhecido continua automático**, sem escolha.
+> - **Fica gravado que o bairro foi escolhido pelo tutor** — campo novo no `Endereco` e no snapshot
+>   da `Reserva` (§3.8.4), nos três casos.
+> - **Só o nome que o ViaCEP devolveu e não casou é contado em `BairroNaoReconhecido`** (§3.8.2).
+>   Bairro vazio e ViaCEP fora do ar não têm o que curar.
+> - O bairro escolhido **vale como bairro do endereço** para a busca e para a área do taxi dog
+>   (§3.6.10; T-011, T-012).
+> - Na montagem das viagens do taxi dog, o dono vê o endereço completo com a marca *"bairro
+>   informado pelo cliente"* (T-030).
+> - ⚠️ **Risco aceito:** o tutor pode escolher um bairro coberto sem morar nele. O motorista vai à
+>   rua real, e o dono vê a marca antes. É o mesmo risco do G74 (CEP de rua vizinha), agora também
+>   pela lista.
+>
+> Construção: **T-062** (formulário e campo) e **T-030** (a marca); telas em `docs/telas.md`,
+> pendência 34. `CLAUDE.md`, *"Como a região funciona"*, nota de 25/11.
  
 #### 3.8.2 `Regiao` — dois níveis, curada pela plataforma
  
@@ -1289,6 +1331,14 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 > da fila. Por enquanto, a leitura é no Django Admin. ⚠️ **Isso vale para os endereços gravados
 > dali em diante.** Os que já estão na cidade continuam lá, porque a região é classificada no
 > cadastro (§4.7). O endereço do fornecedor só é resolvido de novo quando o CEP muda.
+>
+> ✅ **Bairro em uso nunca é desativado** *(25/11/2026, G79)*. "Em uso" = algum endereço de
+> tutor, endereço de fornecedor ou área de taxi dog (`AtendimentoRegiao` `TAXI_DOG`) aponta para
+> ele; a desativação é **recusada com o motivo**. Nome errado, duplicado ou aposentado se corrige
+> por **apelido** (`RegiaoApelido`), nunca desativando. **Descartado:** reclassificar
+> automaticamente ao desativar — mexeria em endereço e reserva sem ninguém olhar (G78). Entra
+> junto da tela de curadoria (G73); o gatilho da G79 continua *"antes de a curadoria desativar o
+> primeiro bairro"*.
  
 #### 3.8.3 O que cada tipo de fornecedor declara
  
@@ -1330,6 +1380,13 @@ o primeiro endereço salvo vira o padrão; *"Usar como padrão"* troca; escolher
 sobrarem dois ou mais (regra completa em `docs/arch/telas.md` §17.11.8). **"No máximo um padrão por tutor" já é
 invariante no banco:** a constraint parcial `endereco_padrao_unico_por_cliente`
 (`contas/models.py`). O resto é regra de serviço da T-062.
+
+**Bairro escolhido pelo tutor** *(25/11/2026, §3.8.1 — T-062)*: campo novo no `Endereco` que
+marca que a `regiao_id` veio da escolha do tutor na lista, não do ViaCEP. **A `Reserva` copia a
+marca junto do snapshot do endereço** (§3.6.2), para a montagem do taxi dog (T-030) continuar
+verdadeira se o tutor editar o endereço depois. Nome do campo no plan mode da T-062; campo novo
+não para a fila. A T-062 confere o CHECK `reserva_endereco_inteiro_ou_nenhum` (sem endereço, sem
+marca) e a anonimização (`docs/arch/seguranca-lgpd.md` §16.4).
  
 #### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
  

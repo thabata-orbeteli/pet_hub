@@ -1328,12 +1328,29 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   `transaction.atomic`; teste que prova que a consulta não acontece com a transação aberta.
 - *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
+- *(25/11/2026 — sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1; revê em parte a
+  T-009)* quando o ViaCEP devolve um bairro que **não está na lista curada**, devolve **bairro
+  vazio** ou está **fora do ar**, o formulário de endereço (carrinho e Minha conta) mostra *"Não
+  encontramos seu bairro. Escolha na lista:"* com os **bairros ativos da cidade daquele CEP**
+  (cidade pela `RegiaoFaixaCep`) — nunca de outra cidade. **Com o ViaCEP fora do ar**, o formulário
+  também **pede a rua à mão**. Bairro reconhecido continua automático, sem escolha. **O tutor nunca
+  digita bairro em texto livre.** O bairro escolhido vira a região do endereço, e **fica gravado que
+  foi escolhido pelo tutor** — campo novo no `Endereco` **e no snapshot da `Reserva`** (nome no
+  plan mode; campo novo não para a fila). Conferir no plan mode o CHECK
+  `reserva_endereco_inteiro_ou_nenhum` e a anonimização (`docs/arch/seguranca-lgpd.md` §16.4).
+  **Só o nome que o ViaCEP devolveu e não casou vai para `BairroNaoReconhecido`**; vazio e ViaCEP
+  fora do ar não contam. Testes: os três casos mostram a lista (bairro fora da lista, vazio, ViaCEP
+  fora do ar — com o ViaCEP substituído no teste, nunca o de verdade); ViaCEP fora do ar pede a
+  rua; bairro de outra cidade nunca aparece na lista; bairro inativo não aparece; bairro
+  reconhecido não mostra a lista; bairro escolhido fora da lista oferecida é recusado; a escolha
+  grava a marca no `Endereco` e a reserva a copia no snapshot; só o nome não casado é contado na
+  fila (vazio e fora do ar não criam linha). Pendência **34**.
 - tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
   *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos (`carrinho.html` 12–17,
   `carrinho-tablet-desktop.html` C5–C8, `conta-tutor.html` 5–9, K3–K6).
 
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
-(`docs/telas.md`).
+(`docs/telas.md`) — **34** *(25/11)*.
 
 ### T-011 · taxi dog na `Reserva` e no carrinho
 
@@ -1361,6 +1378,13 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
 - *22/11/2026* (`docs/arch/telas.md` §17.11.2): com taxi dog, **o endereço fora da área do taxi
   dog vira linha de texto**, com o texto da L21, **sem controle tracejado**; *"Eu levo até a
   loja"* continua disponível. Pendência **20**.
+- *(25/11/2026)* **a área do taxi dog considera só bairros ativos** — a mesma regra da busca
+  (T-012). Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
+  para a sessão não ter de escolher. Fecha a lacuna *"contra qual região o endereço confere"*
+  (`docs/arch/modelagem-dados.md` §3.6.10, levantada na T-010). Teste: endereço num bairro inativo
+  da área não conta como coberto.
+- *(25/11/2026)* **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
+  bairro do endereço para a área do taxi dog (`docs/arch/modelagem-dados.md` §3.8.1).
 
 **Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
 
@@ -1384,6 +1408,13 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 - testes: quem oferece aparece no filtro mesmo sem cobrir o endereço, com *"Taxi dog fora do
   seu bairro"*; quem cobre traz *"busca no seu bairro"*; visitante só com a cidade não vê a
   linha.
+- *(25/11/2026)* **a área do taxi dog considera só bairros ativos** — a mesma regra da busca e da
+  T-011. Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
+  para a sessão não ter de escolher (`docs/arch/modelagem-dados.md` §3.6.10). Teste: bairro
+  inativo na área não faz *"busca no seu bairro"*.
+- *(25/11/2026)* **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
+  bairro do endereço para *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"*
+  (`docs/arch/modelagem-dados.md` §3.8.1).
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
 **Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
@@ -1526,14 +1557,52 @@ social).
   `nucleo/templatetags/apresentacao.py`); o total é só dos pets reservados; os outros pets
   **continuam no carrinho**, com serviços e observação; a *"Reserva criada"* oferece **"Agendar {o
   pet}"**, que volta ao carrinho só com os pets que ficaram de fora. Testes: o pet de fora segue no
-  carrinho; **nenhum `Agendamento` é criado para ele**.
+  carrinho; **nenhum `Agendamento` é criado para ele**. *(Revisto no critério seguinte, de 25/11:
+  a frase sai do confirmar e vai para a "Reserva criada".)*
+- *(25/11/2026 — pendência 33 decidida, `docs/telas.md` itens a–g)*
+  - **Confirmar:** o pet de fora aparece numa linha só, *"Lulu · fica fora desta reserva"*, sem
+    serviços, sem subtotal e fora do total (e). Com taxi dog, uma linha: *"O taxi dog desta
+    reserva leva só o Thor."* (b).
+  - **"Reserva criada"** (Aguardando Pix e Confirmado — **só nela**): *"A Lulu e a Mel ficam fora
+    desta reserva."* + **um botão só**, *"Agendar a Lulu e a Mel"*, que volta ao carrinho com os
+    pets de fora (a, d). Artigo de cada pet pelo sexo (`marca-identidade.md` §5.2.1, G54); sem
+    sexo, sem artigo (*"Agendar Lulu e Mel"*). O botão **não** aparece em Meus agendamentos nem na
+    reserva expirada ou cancelada — a reserva não guarda quem ficou de fora; o *"Agendar de novo"*
+    da expirada traz só os pets daquela reserva.
+  - **O "2 de 3" continua no step 2** (`docs/arch/roadmap.md` §8.9): com 3 pets, só `[Só X]`.
+  - **Carrinho depois da reserva** (c): o pet reservado sai; os de fora ficam, com serviços,
+    observação e o mesmo endereço, marcados em *"Quem vai?"* (e). *"Agendar {o pet}"* recoloca o
+    pet no carrinho **deste** pet shop; serviços e observação voltam se ainda estiverem guardados,
+    senão ele entra no estado *"Sem serviço"*. Pet falecido ou não agendável: sem botão. Carrinho
+    de outro pet shop não muda. Pet que já está no carrinho não duplica.
+  - **Taxi dog** (b): cada reserva tem o seu e cobra pela regra de sempre (*"Incluso"* continua
+    incluso), sem desconto entre reservas; pets de reservas diferentes podem cair na mesma viagem
+    (o sistema não impede). A pergunta P5 some na reserva de um pet só e volta na seguinte se ela
+    tiver 2+ pets.
+  - **Pet Móvel e Pet Shop** (f): no Pet Shop, os casos são fim de expediente e um profissional
+    livre só — o `[Só X]` só aparece quando cabem menos pets do que o carrinho tem
+    (`docs/arch/telas.md` §17.10).
+  - **A M1 é por reserva** e fala só dos pets dela; nada novo para o G2 (g).
+  - Testes: o pet reservado sai do carrinho e o de fora fica, com serviços e observação; o total
+    do confirmar não soma o pet de fora; o botão existe em Aguardando Pix e Confirmado e não existe
+    na expirada, na cancelada nem em Meus agendamentos; *"Agendar"* não duplica pet que já está no
+    carrinho e não mexe no carrinho de outro pet shop; pet falecido não ganha botão; serviço que
+    não está mais guardado → *"Sem serviço"*; com taxi dog, a linha do item (b) e a cobrança cheia
+    na segunda reserva.
+  - *(25/11/2026)* **O link "Agendar {o pet}" leva o `uuid` dos pets que ficaram de fora**
+    (regra da T-081: nunca a PK), e **o servidor confere de novo que eles são do tutor** — o link
+    funciona mesmo com a sessão do carrinho expirada. Testes: com a sessão expirada, o link
+    recoloca os pets; `uuid` de pet de outro tutor é 404 e nada entra no carrinho; pet falecido
+    pelo link não entra.
+  - *(25/11/2026)* taxi dog cobrado de novo quando o tutor divide os pets em duas reservas:
+    **G84** (`architecture.md` §7), observar no teste — sem mudança nesta tarefa.
 - *(25/11/2026)* o checkout mostra *"Confira se o recebedor é {razão social}"*
   (`Empresa.razao_social`, da T-069; `marca-identidade.md` §6.2).
 - *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(25/11)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(25/11; decidida no mesmo dia, segue travando até o mock)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 
@@ -2300,9 +2369,16 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 - *(19/11 — pendência 6, resolvida)* no painel do dono, o nome do tutor sem artigo e sem gênero
   (*"Ligar para Carla"*, *"Tata escolheu"*); botão desabilitado com cadeado e borda tracejada
   (`docs/arch/telas.md` §17.11.13; `marca-identidade.md` §7.5).
+- *(25/11/2026 — sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1)* na montagem das
+  viagens, o endereço de bairro escolhido pelo tutor (ViaCEP com bairro fora da lista, vazio ou
+  fora do ar) aparece **completo**, com a marca *"bairro
+  informado pelo cliente"*, lida do **snapshot da `Reserva`** (a marca da T-062). Risco aceito: o
+  tutor pode escolher um bairro coberto sem morar nele; o motorista vai à rua real e o dono vê a
+  marca antes. Teste: reserva com a marca mostra o aviso; sem a marca, não mostra; editar o
+  `Endereco` depois não muda a marca da reserva.
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
 
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`). *(coluna nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **34** *(25/11)*. *(coluna nova passa)*
 
 ### T-031 · tela do motorista
 

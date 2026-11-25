@@ -397,8 +397,17 @@ própria cidade** — no ABC as três cidades são vizinhas.
 >
 > ✅ **Curado em 24/11/2026 (T-009) — e o bairro não tem faixa de CEP.** No ABC o CEP é por
 > logradouro, e os bairros se intercalam. **A cidade sai da faixa de CEP; o bairro sai do texto
-> do ViaCEP** (consultado pelo servidor, nunca o digitado), casado com os nomes curados.
-> Desconhecido fica na cidade e é contado para curadoria, sem o CEP.
+> do ViaCEP** (consultado pelo servidor~~, nunca o digitado~~), casado com os nomes curados.
+> ~~Desconhecido fica na cidade e é contado para curadoria, sem o CEP.~~
+> `docs/arch/modelagem-dados.md` §3.8.1.
+>
+> ✅ **Revisto em 25/11/2026 — sem bairro reconhecido, o tutor escolhe na lista.** O bairro
+> continua vindo do texto do ViaCEP, consultado pelo servidor. Quando o ViaCEP devolve um bairro
+> **fora da lista**, vem **sem bairro** ou está **fora do ar**, o tutor escolhe na lista dos
+> bairros **ativos** da cidade (a cidade sai da nossa faixa de CEP). A escolha fica marcada no
+> `Endereco` e no snapshot da `Reserva` (*"bairro escolhido pelo tutor"*). **O tutor nunca digita
+> bairro em texto livre.** Só o nome que o ViaCEP devolveu e não casou é contado em
+> `BairroNaoReconhecido` — vazio e ViaCEP fora do ar não têm o que curar.
 > `docs/arch/modelagem-dados.md` §3.8.1.
  
 **Se o CEP do cliente não cai em nenhuma região curada, a opção não aparece.** A plataforma
