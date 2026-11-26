@@ -1,8 +1,8 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 15. Ponto 6 — Motor de notificações ✅ *fechado em 07/09/2026*
+## 15. Ponto 6 — Motor de notificações ✅
  
 > As **regras e os textos** estão em `docs/notificacoes.md`. Aqui está o **motor**.
  
@@ -59,9 +59,9 @@ cancelamento pelo fornecedor.
  
 | | Decisão |
 |---|---|
-| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida. *Revisto em 14/11/2026:* o destaque é o selo **"1ª vez"** (cliente novo neste pet shop), não mais "agendamento novo" — risco no **G56** |
+| **N3** | fornecedor **não** recebe WhatsApp — com a agenda do dia na primeira tela como contrapartida. O destaque é o selo **"1ª vez"** (cliente novo neste pet shop) — risco no **G56** |
 | **N5** | deslize da fila avisa a partir de **20 min**, e a cada **+30** |
 | **N7** | reconfirmação de peso é **tela, não mensagem** — e por isso não precisa de template |
 | **N8** | teto de tempo fora de casa em **minutos absolutos** |
 | **Textos** | os quatro que faltavam, escritos — `notificacoes.md` §10 |
-| **N10** *(14/11/2026)* | o artigo do pet vai **dentro** da variável do template: `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" — `notificacoes.md` §10 |
+| **N10** | o artigo do pet vai **dentro** da variável do template: `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" — `notificacoes.md` §10 |
