@@ -1259,6 +1259,12 @@ codificação por logradouro.
 >   (§3.6.10; T-011, T-012).
 > - Na montagem das viagens do taxi dog, o dono vê o endereço completo com a marca *"bairro
 >   informado pelo cliente"* (T-030).
+> - **Saída: *"Meu bairro não está na lista"*,** no fim da lista e no estado sem resultado. O
+>   endereço é salvo com a região = **a cidade do CEP**, sem bairro (a regra da T-009); **não grava
+>   a marca** de bairro escolhido e **não cria linha** em `BairroNaoReconhecido`. Efeito: o Pet
+>   Móvel que atende a cidade inteira atende; o Pet Móvel só com alguns bairros (3.8.3) e o taxi dog
+>   dizem *"Fora da área."* — no taxi dog, com *"Eu levo até a loja"*. Nada de *"escolha o mais
+>   próximo"* nem texto livre.
 > - ⚠️ **Risco aceito:** o tutor pode escolher um bairro coberto sem morar nele. O motorista vai à
 >   rua real, e o dono vê a marca antes. É o mesmo risco do G74 (CEP de rua vizinha), agora também
 >   pela lista.
@@ -1299,8 +1305,8 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 > cadastro (§4.7). O endereço do fornecedor só é resolvido de novo quando o CEP muda.
 >
 > ✅ **Bairro em uso nunca é desativado** *(G79)*. "Em uso" = algum endereço de
-> tutor, endereço de fornecedor ou área de taxi dog (`AtendimentoRegiao` `TAXI_DOG`) aponta para
-> ele; a desativação é **recusada com o motivo**. Nome errado, duplicado ou aposentado se corrige
+> tutor, endereço de fornecedor, área de taxi dog (`AtendimentoRegiao` `TAXI_DOG`) ou área de Pet
+> Móvel (`AtendimentoRegiao` `ATENDIMENTO_MOVEL`) aponta para ele; a desativação é **recusada com o motivo**. Nome errado, duplicado ou aposentado se corrige
 > por **apelido** (`RegiaoApelido`), nunca desativando. **Descartado:** reclassificar
 > automaticamente ao desativar — mexeria em endereço e reserva sem ninguém olhar (G78). Entra
 > junto da tela de curadoria (G73); o gatilho da G79 continua *"antes de a curadoria desativar o
@@ -1316,8 +1322,24 @@ AtendimentoRegiao   fornecedor_id, regiao_id,
 | Fornecedor | Declara |
 |---|---|
 | **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 1)* |
-| **Móvel** | **cidades** que atende |
+| **Móvel** | por cidade, **a cidade inteira** ou **só alguns bairros** |
  
+**Pet Móvel: a cidade inteira ou só alguns bairros.** O dono declara, por cidade, *"a cidade
+inteira"* (`ATENDIMENTO_MOVEL` com `regiao` `CIDADE`) ou *"só alguns bairros"* (uma linha
+`ATENDIMENTO_MOVEL` por bairro, `regiao` `BAIRRO`); o mesmo fornecedor pode misturar.
+
+- **A vaga continua por cidade.** `ParadaMovel` não muda: nada muda no padrão semanal, no gerador
+  nem em Vagas.
+- **Cobertura = `regiao_esta_em(região do endereço, área declarada)`**, a regra única da T-010
+  (`regioes/services.py`). Só bairros **ativos** contam.
+- **Busca com endereço:** cobre e aparece, ou não aparece. **Visitante só com a cidade:** o Pet
+  Móvel que atende só alguns bairros aparece com *"Atende alguns bairros de {cidade}"*.
+- **Reserva fora da área:** recusada com *"Fora da área. Esse lugar não atende {região}."* (o
+  texto da T-037).
+- **Endereço salvo só com a cidade** (*"Meu bairro não está na lista"*, 3.8.1): só o Pet Móvel que
+  declarou a cidade inteira atende.
+- **G79:** bairro de área de Pet Móvel conta como "em uso" (3.8.2).
+
 **⚠️ Cobertura ≠ agenda** (3.5.5.8).
  
 #### 3.8.4 Endereço é entidade própria, e a reserva guarda snapshot

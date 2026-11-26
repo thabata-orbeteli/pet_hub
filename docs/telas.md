@@ -7,22 +7,22 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 
 | Arquivo | Tela | Etapa | Situação |
 |---|---|---|---|
-| `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular, tablet e desktop validados · distância, "Ordenar por", nota com 10+ e limite de CEP (celular 1–17, tablet/desktop B1–B5) · pendências 18, 23 e 25 (ver lote de 21 e 22/11) |
-| `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho com seletor de pagamento (Pix direto ao pet shop) | E3.5 | ✅ validados — seletor de pagamento nos quadros com horário, linhas da marca §6.1, o Pix tem 20 min (pergunta 12; nota do quadro 5), escala AAA · endereço do atendimento (T-062, celular 12–17, tablet/desktop C5–C8) · pendências 13, 18, 20, 23 e 25 (ver lote de 21 e 22/11) · **pendência 34 aberta** (bairro não reconhecido, ver lote de 25/11) |
+| `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular, tablet e desktop validados · distância, "Ordenar por", nota com 10+ e limite de CEP (celular 1–17, tablet/desktop B1–B5) · pendências 18, 23 e 25 (ver lote de 21 e 22/11) · **pendência 35 aberta** (item b, "Atende alguns bairros de {cidade}", ver lote de 26/11) |
+| `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho com seletor de pagamento (Pix direto ao pet shop) | E3.5 | ✅ validados — seletor de pagamento nos quadros com horário, linhas da marca §6.1, o Pix tem 20 min (pergunta 12; nota do quadro 5), escala AAA · endereço do atendimento (T-062, celular 12–17, tablet/desktop C5–C8) · pendências 13, 18, 20, 23 e 25 (ver lote de 21 e 22/11) · **pendência 34 aberta** (bairro não reconhecido, ver lote de 25/11) · **resolvida no mock, validada** |
 | `checkout-pix.html` | Checkout (seletor) · Reserva criada: Aguardando confirmação do Pix / Confirmado / Reserva cancelada por falta de pagamento · espaço do QR (step 2) | E3.5 (T-013) | ✅ validada · Pix com prazo de 20 min ("Pague até as {hora}") e estado "Reserva expirada" (E1–E3) · pendências 18 e 24 (ver lote de 21 e 22/11) · **pendência 33** ("só um pet", ver lote de 25/11) · **decidida, mock pendente** |
 | `escolher-horario.html` · `escolher-horario-tablet-desktop.html` | Escolher horário | E3.5 | ✅ celular, tablet e desktop validados · pendências 18, 21 e 23 (ver lote de 21 e 22/11) |
 | `cadastro-pet.html` · `cadastro-pet-tablet-desktop.html` | Cadastro do pet | E3.5 | ✅ celular, tablet e desktop validados · pendência 23 (ver lote de 21 e 22/11) |
-| `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados · endereços e endereço padrão (T-062, quadros 5–9, K3–K6) · recuperação de senha (T-014, quadros 10–15, K7–K11) · tablet de Minha conta, endereços e senha nova (K12–K15) · assunto do e-mail "…na Auzza" (marca feminina) e exclusão de conta antes do oficial (T-042) · pet que faleceu (T-063, quadros 16–21, K16–K19) · pendências 17, 23, 29 e 32 (ver lote de 21 e 22/11) · **pendência 34 aberta** (bairro não reconhecido, ver lote de 25/11) |
+| `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados · endereços e endereço padrão (T-062, quadros 5–9, K3–K6) · recuperação de senha (T-014, quadros 10–15, K7–K11) · tablet de Minha conta, endereços e senha nova (K12–K15) · assunto do e-mail "…na Auzza" (marca feminina) e exclusão de conta antes do oficial (T-042) · pet que faleceu (T-063, quadros 16–21, K16–K19) · pendências 17, 23, 29 e 32 (ver lote de 21 e 22/11) · **pendência 34 aberta** (bairro não reconhecido, ver lote de 25/11) · **resolvida no mock, validada** |
 | `agenda-do-dia.html` | Agenda do dia (balcão) | E3.5 (T-017) | ✅ v3 validada — "Ligar" em todo cartão; "Pagamento pendente" com "Recebi o Pix" e "Cancelar por falta de pagamento" (só dono, com confirmação); dono × operador; E2 sem esmaecer; escala AAA · cartão pendente com "expira às {hora}" (Pix de 20 min) · pendência 23 (ver lote de 21 e 22/11) |
 | `vagas-e-horarios.html` | Vagas (Pet Móvel) · Horários (Pet Shop) · pedido de remarcação · página do tutor | E4 | ✅ 3 tamanhos · van opcional fechada com o arquiteto · pendência 23 (ver lote de 21 e 22/11) |
 | `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | ✅ validada · pendência 6 resolvida (operador sem nome, filtros no aparelho, sem esmaecer, "Ligar" em todo cartão) · pendência 23 (ver lote de 21 e 22/11) |
-| `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada · pendência 6 resolvida (motorista escolhe a viagem no aparelho, X13–X15; tutor sem artigo; sem esmaecer) · pendências 18 e 22 (ver lote de 21 e 22/11) · **pendência 34 aberta** (marca "bairro informado pelo cliente", ver lote de 25/11) |
-| `catalogo.html` | Catálogo em lote · tabela completa · o que atendo | antes do piloto aberto (G24) | ✅ validada · pendências 19 e 23 (ver lote de 21 e 22/11) |
+| `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada · pendência 6 resolvida (motorista escolhe a viagem no aparelho, X13–X15; tutor sem artigo; sem esmaecer) · pendências 18 e 22 (ver lote de 21 e 22/11) · **pendência 34 aberta** (marca "bairro informado pelo cliente", ver lote de 25/11) · **resolvida no mock, validada** |
+| `catalogo.html` | Catálogo em lote · tabela completa · o que atendo | antes do piloto aberto (G24) | ✅ validada · pendências 19 e 23 (ver lote de 21 e 22/11) · **pendência 35 aberta** (item a, "Onde atende", ver lote de 26/11) |
 | `resultado-do-mes.html` | Resultado do mês (margem por van / resultado da loja) | onda 1 | ✅ validada · pendência 27 ("Lançar custos", linha "Custos da empresa, sem dividir", R7) (ver lote de 21 e 22/11) |
 | `tutor-agendamentos.html` | Meus agendamentos · detalhe · cancelar · remarcar · consulta por atraso · avaliação · contestar não comparecimento · P5 no carrinho de celular · reserva cancelada por falta de pagamento | E4/E5 (cancelar e remarcar mexem em dinheiro) | ✅ validada — estado novo na lista (A) e no detalhe (K), status com ícone e palavra, escala AAA · quem devolve no MVP (T-033) em C, C2, C3, E, E2, G e no detalhe ("Total da reserva"); cabeçalho de tablet/desktop só com a cidade · devolução em até 24 h · C4 cancelar antes do Pix · pendências 23 e 25 (ver lote de 21 e 22/11) |
 | `painel-fechar-relatorio-confiabilidade.html` | Fechar o dia com clientes · relatório básico · minha confiabilidade | E4 | ✅ validada · pendências 23 e 31 (ver lote de 21 e 22/11) |
 | `painel-equipe.html` | Painel da equipe (interno, desktop): Hoje · Fornecedores · Clientes · Demanda · Mensagens simuladas · Saúde | pré-voo do MVP (T-065) | ✅ desktop P1–P6 (visão geral, "Ainda não disponível", Pix pendentes, fornecedores, clientes, mensagens simuladas) e tablet T1–T5 (tabelas viram fichas); sem celular · pendências 15, 23 e 28 — back-office com ações e custos da plataforma (ver lote de 21 e 22/11) · sem aviso de CNPJ repetido (revisão do arquiteto, §17.11.19 item 8) |
-| `cadastro-fornecedor.html` · `cadastro-fornecedor-tablet-desktop.html` | Cadastro do pet shop (autocadastro + estados) | antes do piloto (T-070) | ✅ pendência 14 · CNPJ já cadastrado recusado no campo (quadro 6b) |
+| `cadastro-fornecedor.html` · `cadastro-fornecedor-tablet-desktop.html` | Cadastro do pet shop (autocadastro + estados) | antes do piloto (T-070) | ✅ pendência 14 · CNPJ já cadastrado recusado no campo (quadro 6b) · **pendência 35 aberta** (item a, "Onde atende", ver lote de 26/11) |
 | `erros.html` | Páginas de erro 404 e 500 | antes do piloto (T-077) | ✅ pendência 26 |
 | `custos-pet-shop.html` | Custos do pet shop (lançar, editar, parar de repetir) | E4 (T-036) | ✅ pendência 27 |
 | `dados-do-pet-shop.html` | Dados do pet shop e logins da equipe | antes do piloto (T-076) | ✅ pendência 29 · CNPJ já cadastrado recusado no campo (quadro 3b) |
@@ -206,3 +206,46 @@ Ordem de entrega: 7 → 8 → 9 → 10 → 5 → 6 → 11 → 12.
     completo com a marca *"bairro informado pelo cliente"*. Telas: `carrinho.html`,
     `carrinho-tablet-desktop.html`, `conta-tutor.html`, `conta-tutor-tablet-desktop.html`,
     `taxi-dog.html`. — **aberta**; trava a T-062 e a T-030 até ser resolvida.
+    **A lista pode ter mais de 100 bairros** (Santo André tem 115): **busca dentro da
+    lista** (digitar parte do nome e filtrar), não só rolagem. O que o tutor digita só filtra; o
+    valor gravado é sempre um bairro da lista.
+    **Saída: *"Meu bairro não está na lista"*,** no fim da lista e no estado sem resultado. O
+    endereço é salvo com a região = a cidade do CEP, sem bairro (a regra da T-009); **não grava a
+    marca** *"bairro informado pelo cliente"* e **não cria linha** em `BairroNaoReconhecido`.
+    Efeito: Pet Móvel que atende a cidade inteira atende; Pet Móvel só com alguns bairros →
+    *"Fora da área."*; taxi dog → *"Fora da área."*, com *"Eu levo até a loja"*. Nada de *"escolha
+    o mais próximo"* nem texto livre.
+
+    ✅ **Resolvida em 26/11/2026 (mock) · validada:** `carrinho.html` (novos 22–24; notas de 13 e
+    15), `carrinho-tablet-desktop.html` (novos C13, C14; nota de C6), `conta-tutor.html` (novos 29,
+    30; nota de 9), `conta-tutor-tablet-desktop.html` (novos K22, K23) e `taxi-dog.html` (X1, X2,
+    X3 e a lista do X9). Bloco **"Bairro"** com *"Não encontramos seu bairro. Escolha na lista:"*,
+    campo de busca (*"Digite parte do nome"*, X para apagar) e a lista em grupo de `radio` nativo,
+    sem combobox, numa caixa que rola por dentro (seis linhas à vista). A busca filtra por qualquer
+    parte do nome, **sem diferença de acento e de maiúscula** (a mesma normalização de
+    `regioes/bairros.py`); a contagem (*"115 bairros de Santo André"*, *"5 bairros com “vila p”"*)
+    é anunciada ao leitor de tela. O escolhido fica marcado (bolinha e negrito) e repetido embaixo,
+    *"Bairro escolhido: {bairro}"*, e continua escolhido se sair do filtro. Sem resultado:
+    *"Nenhum bairro de {cidade} com “{texto}”."* + *"Confira o nome ou apague a busca para ver a
+    lista inteira."*. Nada vem marcado; sem escolha, o botão fica desativado com *"Falta escolher o
+    bairro."*. ViaCEP fora do ar: a cidade aparece com o ícone de certo, entra o campo **"Rua"** e
+    a tela **não fala de falha de sistema**. Na montagem do taxi dog, o pet com a marca mostra o
+    endereço completo e o selo **"Bairro informado pelo cliente"** (borda `text-text-muted`, texto
+    `text-text-main`, sem cor de alerta); os outros pets não mudam, e o motorista e o tutor não veem
+    a marca. CSS embutido dos cinco mocks recompilado (`max-h-72`, `overflow-y-auto`).
+    *"Meu bairro não está na lista"* é a última opção do mesmo grupo de `radio`, logo abaixo da
+    caixa da lista, em todos os blocos (22, 23, 24, C13, C14, 29, 30, K22, K23) e no estado sem
+    resultado do quadro 23; os efeitos estão nas notas dos quadros 22 e 24.
+
+## Pendências para o designer — 26/11/2026
+
+35. **Onde o Pet Móvel atende: a cidade inteira ou só alguns bairros (T-070, T-082):**
+    `docs/arch/modelagem-dados.md` §3.8.3. O Pet Móvel declara, **por cidade**, *"a cidade
+    inteira"* ou *"só alguns bairros"*; o mesmo fornecedor pode misturar. A vaga continua por
+    cidade: Vagas não muda.
+    - **(a) "Onde atende"** no cadastro do fornecedor e em *"O que atendo"*: por cidade, com
+      *"cidade inteira"* ou os bairros escolhidos.
+    - **(b) A linha *"Atende alguns bairros de {cidade}"*** no cartão do Pet Móvel na busca, para o
+      visitante que deu só a cidade.
+
+    O layout fica com o designer. — **aberta**; o item (a) trava a T-070 e o item (b), a T-082.
