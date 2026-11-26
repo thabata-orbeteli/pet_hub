@@ -1,10 +1,6 @@
 # Pet Hub — Ambiente de Desenvolvimento
 
-Última atualização: **25/11/2026** — token da fila sem supervisão (`claude setup-token`,
-feito em 23/11): onde fica, conferência, renovação e a lição do print. Antes: 22/11/2026
-(plugins *synced* no terminal, `pyright-lsp`, uso de plugins e skills, divisão do
-`architecture.md`, `ask` de `.claude/` × script, issue no `deny`, vencimento do PAT do GitHub)
-e 27/10/2026.
+Última atualização: **25/11/2026**.
 
 ---
 
@@ -16,18 +12,18 @@ e 27/10/2026.
 |---|---|
 | Claude Code | Instalação nativa no WSL, atualiza sozinho |
 | PATH | `~/.local/bin` adicionado ao `~/.bashrc` |
-| Plugins no Claude Code | 4 ativos no escopo `user` + `pyright-lsp` no escopo `project` *(22/11/2026)* (ver abaixo) |
+| Plugins no Claude Code | 4 ativos no escopo `user` + `pyright-lsp` no escopo `project` (ver abaixo) |
 | MCP do GitHub | Conectado via PAT fine-grained, 45 tools |
 | Repositório | Pasta `~/projetos/pet_hub` + repo no GitHub |
-| `docs/architecture.md` | Criado. **Ponto 1 (stack) fechado em 24/08/2026** · **dividido em 22/11/2026** (PR #47, merge `cb58ba9`): núcleo de 4.124 → 688 linhas + 8 arquivos em `docs/arch/`, numeração das seções preservada — ~62 mil tokens a menos por sessão |
+| `docs/architecture.md` | Criado. **Ponto 1 (stack) fechado** · **dividido**: núcleo de 688 linhas + 8 arquivos em `docs/arch/`, numeração das seções preservada — ~62 mil tokens a menos por sessão |
 | Docker Desktop | Com WSL2 |
 | Postgres | 16.15 validado, local via Docker Compose |
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
-| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de documento pula o pytest e confere a `docs/fila.md` *(16/11/2026; desde 20/11, documento = só `.md` em `docs/` ou `claude/`, `scripts/so_documento.py`)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos *(16/11/2026, T-046)* |
+| Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de documento pula o pytest e confere a `docs/fila.md` *(documento = só `.md` em `docs/` ou `claude/`, `scripts/so_documento.py`)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos |
 | Subagentes | 8 em `.claude/agents/`, versionados |
-| `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução *(27/10/2026)* — `claude/testar-telas.md` |
+| `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
 | Sentry | Projeto Django, região US, só Error Monitoring, plano Developer |
 | Render | Blueprint `pet-hub` → serviço `pethub-web`, plano Free, região Ohio |
@@ -37,7 +33,7 @@ e 27/10/2026.
 
 | Item | Onde está especificado |
 |---|---|
-| **`permissions.defaultMode: auto` + allowlist + `deny`** *(era `acceptEdits` até 14/11/2026)* | `orquestracao-e-modelos.md` §4.3 |
+| **`permissions.defaultMode: auto` + allowlist + `deny`** | `orquestracao-e-modelos.md` §4.3 |
 | **Hook de lembrete de etapa** (`.claude/hooks/lembrete-etapa.sh`) | `orquestracao-e-modelos.md` §4.2 — **entra antes ou junto** do item acima |
 
 ### ⏳ Ainda bloqueado
@@ -51,14 +47,14 @@ e 27/10/2026.
 
 ### ❌ Removido da lista
 
-- **`supabase`** — descartado como opção preferencial em 24/08/2026
+- **`supabase`** — descartado como opção preferencial
   (`docs/arch/roadmap.md` §9.6). Não instalar.
 - **`vercel`** — era pressuposto de stack JS. Com Django, não se aplica.
 - **Fluxo nativo do Neon** (`neon.ts`, `neon deploy`, driver serverless, MCP do Neon) —
   recusado por desenho, criaria caminho de deploy concorrente com o Render
   (`docs/arch/hospedagem.md` §13.8). Do Neon usa-se só a connection string direta.
 - **`typescript-lsp`** — não haverá frontend em TS.
-- **Os 3 plugins `voltagent` e o marketplace de terceiro** — removidos em 09/09/2026
+- **Os 3 plugins `voltagent` e o marketplace de terceiro** — removidos
   (`orquestracao-e-modelos.md` §0). Duplicavam `security-guidance` e `pr-review-toolkit`,
   descrevem outro stack, e começavam frios.
 
@@ -79,11 +75,11 @@ não vão pro Git.
 > ⚠️ **`pr-review-toolkit` a reavaliar na E2.** Com o `revisor-de-codigo` no ar, ele
 > provavelmente virou redundante (`orquestracao-e-modelos.md` §3.1).
 >
-> ⚠️ **22/11/2026: `commit-commands` e `pr-review-toolkit` com ZERO uso em 91 dias** (dado
+> ⚠️ **`commit-commands` e `pr-review-toolkit` com ZERO uso em 91 dias** (dado
 > do painel `/plugin`). Ficam ligados por ora; **reavaliar na E5**. O `pr-review-toolkit`
 > provavelmente perdeu a função para o `revisor-de-codigo`.
 
-### No escopo `project` *(22/11/2026)*
+### No escopo `project`
 
 | Plugin | Função |
 |---|---|
@@ -94,7 +90,7 @@ Fica em `enabledPlugins` do `.claude/settings.json` do projeto (vai pro Git).
 > ⏳ **Pendência:** avaliar o ruído do Pyright no ORM do Django depois de uma semana de uso.
 > Se incomodar, as saídas são `django-stubs` ou `typeCheckingMode: "basic"`.
 
-### Skills próprias são o que mais rende *(22/11/2026, painel `/plugin`)*
+### Skills próprias são o que mais rende *(painel `/plugin`)*
 
 | Skill | Custo no contexto | Uso |
 |---|---|---|
@@ -107,7 +103,7 @@ As skills sincronizadas da conta que **nunca foram usadas** somam **~2.558 token
 
 > **Nota sobre plugins:** o `superpowers` puxa subagente sozinho em boa parte dos
 > fluxos. Em tarefa pequena, o preâmbulo *"não abra subagentes nesta sessão"* resolve
-> sem precisar desativar o plugin — **mas desde 14/11/2026 ele não é mais o padrão**: no
+> sem precisar desativar o plugin — **mas não é o padrão**: no
 > regime Max valem os revisores do §3.1 e §3.1.1 da orquestração (§10).
 
 > ⚠️ Plugins executam código com os seus privilégios, e a Anthropic não verifica o que vem
@@ -120,20 +116,19 @@ As skills sincronizadas da conta que **nunca foram usadas** somam **~2.558 token
 | `engineering` | Arquitetura, code review, testing strategy, documentação |
 | `product-management` | Spec de feature, roadmap, priorização de escopo |
 
-> Os plugins `design`, `data`, `canva` e `figma` foram desligados no enxugamento de
-> 09/09/2026. **`design` religa quando as telas entrarem em ritmo** — cada plugin injeta as
+> Os plugins `design`, `data`, `canva` e `figma` foram desligados no enxugamento.
+> **`design` religa quando as telas entrarem em ritmo** — cada plugin injeta as
 > descrições das suas skills no contexto a cada turno.
 
 São coisas diferentes dos plugins do Claude Code: estes ficam na conta e são
 carregados como *synced plugins* em sessões do Cowork e da nuvem, somando
-contexto. ~~Não afetam sessões abertas no terminal.~~
+contexto.
 
-> ⚠️ **CORREÇÃO de 22/11/2026: a frase riscada acima estava ERRADA.** Plugins da conta
-> **carregam no terminal**, como *synced*. Em 22/11 o `/plugin` mostrava `engineering` e
-> `product-management` carregados no terminal, trazendo **19 skills** e **14 servidores MCP
-> não autenticados** (Slack, Jira, Monday, Amplitude, Datadog, Notion...).
+> ⚠️ Plugins da conta **carregam no terminal**, como *synced*. O `/plugin` mostrava
+> `engineering` e `product-management` carregados no terminal, trazendo **19 skills** e
+> **14 servidores MCP não autenticados** (Slack, Jira, Monday, Amplitude, Datadog, Notion...).
 >
-> **Corrigido no `enabledPlugins` do `.claude/settings.json` do projeto:**
+> **Desligados no `enabledPlugins` do `.claude/settings.json` do projeto:**
 >
 > ```json
 > "engineering@synced": false,
@@ -173,8 +168,7 @@ código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, c
 é passivo.
 
 - **Planejar no app, executar no Claude Code.**
-  ⚠️ **Correção de 09/09/2026:** este documento dizia que planejar no app *"não pesa na
-  janela do terminal"*. A **janela de contexto** não é compartilhada, mas o **teto do
+  ⚠️ A **janela de contexto** não é compartilhada, mas o **teto do
   plano é** — app e Claude Code usam o mesmo pool. O ganho de decidir aqui permanece
   (não sujar a janela do terminal, não virar migration errada); muda o **quando**.
   `orquestracao-e-modelos.md` §1.
@@ -190,8 +184,7 @@ código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, c
   (`architecture.md` §12.1). **E é o que liga o `opusplan`:** sem plan mode, a sessão
   fica em Sonnet o tempo todo, inclusive planejando.
 
-- **Modo de permissão: a sessão abre em `auto`** *(`acceptEdits` desde 27/10/2026; `auto`
-  desde 14/11/2026 — §4.3)*.
+- **Modo de permissão: a sessão abre em `auto`**.
   Decisão e justificativa completas em `orquestracao-e-modelos.md` §4.3. Em resumo:
   aprovação durante a execução é **repetição, não decisão** — a decisão foi aprovar o
   plano. E o prompt de permissão é uma versão pior de checagens que já rodam sozinhas
@@ -219,7 +212,7 @@ código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, c
 - Node via nvm (v24 na época do setup) — usado só para o build do Tailwind.
 - Nome do computador no app do Claude: **`jump`**.
 
-### ⚠️ A ponte da nuvem não alcança o WSL — *verificado em 27/10/2026*
+### ⚠️ A ponte da nuvem não alcança o WSL
 
 Sessões do Claude na nuvem (Cowork) conseguem ler e escrever arquivos da máquina, mas
 **só do lado Windows** — `Documents`, `Downloads`, `OneDrive`, `AppData`. O WSL é outro
@@ -296,8 +289,7 @@ unset TOKEN
   `.mcp.json` do repositório.
 - Token: fine-grained PAT, só no repositório `pet-hub`, com Issues (read/write),
   Pull requests (read/write), Contents (read-only).
-- **Expira em 21/02/2027** *(data conferida no GitHub em 22/11/2026; antes o doc dizia
-  "~21/11/2026", estimada)*. Quando o MCP começar a falhar por autenticação,
+- **Expira em 21/02/2027**. Quando o MCP começar a falhar por autenticação,
   é isso — refazer o bloco acima com um token novo.
 - 45 tools, mas o custo de contexto é baixo: o Claude Code usa *tool search* por
   padrão, carregando só os nomes e buscando a definição sob demanda.
@@ -312,7 +304,7 @@ unset TOKEN
 - Comandos que começam com `claude`, `git`, `read`, `npm` rodam no **terminal**.
   Comandos que começam com `/` rodam **dentro da sessão** do Claude Code.
 
-## Fila sem supervisão — `scripts/rodar-fila.sh` *(19/11/2026, T-061)*
+## Fila sem supervisão — `scripts/rodar-fila.sh`
 
 Roda a `docs/fila.md` com você fora do terminal: **uma sessão `claude -p` por vez**, cada uma
 num processo novo, e nunca espera resposta. Regras em `orquestracao-e-modelos.md` §10.4.1,
@@ -331,11 +323,11 @@ scripts/rodar-fila.sh -n 10    # até 10
   **cria só os que faltam**, sem mexer na cor e na descrição dos que você já criou. O nome
   tem de ser **exato**: o GitHub trata `decisao` e `decisão` como o mesmo rótulo na criação,
   mas o filtro do script não acha um pelo outro — com um parecido, o script para e pede
-  para renomear *(19/11/2026: a primeira rodada real parou assim, com um 404 do `gh`)*.
+  para renomear *(a primeira rodada real parou assim, com um 404 do `gh`)*.
 - **Login do Claude Code que não expira no meio da noite.** O `claude -p` avisa quando o
   login acaba (*"use claude setup-token for unattended jobs"*) — rode `claude setup-token` e
   ponha o token como variável de ambiente, nunca em arquivo do repositório.
-  ✅ **Feito em 23/11/2026.** Token gerado com `claude setup-token`, **válido por 1 ano:
+  ✅ **Feito.** Token gerado com `claude setup-token`, **válido por 1 ano:
   renovar antes de ~23/11/2027**.
   - **Onde fica:** `~/.claude-fila.env`, com permissão `600` e **fora do repositório**,
     carregado pelo `~/.bashrc` como `CLAUDE_CODE_OAUTH_TOKEN`. Conferência **só pelo tamanho**:
@@ -344,7 +336,7 @@ scripts/rodar-fila.sh -n 10    # até 10
     ser cobrada na API.
   - **Renovar:** `claude setup-token` de novo, reescrever o `~/.claude-fila.env` e **revogar o
     token antigo** em claude.ai/settings/claude-code.
-  - ⚠️ **Lição de 23/11:** o primeiro token apareceu num print enviado ao chat e foi revogado.
+  - ⚠️ **Lição:** o primeiro token apareceu num print enviado ao chat e foi revogado.
     **Print do terminal só depois do `clear`** (*"Segredo nunca passa por chat"*, `CLAUDE.md`).
 - **Apague a linha `mcp__github__merge_pull_request` do `.claude/settings.local.json`.** Não
   fura o portão (testado), mas é uma porta aberta à toa.
@@ -354,8 +346,8 @@ scripts/rodar-fila.sh -n 10    # até 10
 resposta e segue a tarefa; (2) issue `aplicar` que você abriu → sessão que aplica o pedido
 numa branch `aplicar/issue-N-…` e abre o PR; (3) a próxima tarefa `a fazer` da fila da
 `origin/main`, pulando a que tem branch remota (em andamento, PR aberto ou parada) e a que
-depende (*"depois da T-0xx"*) de uma que não terminou. **O modelo é o script que escolhe**
-*(20/11/2026, revisto em 21/11)*: Opus com Merge `manual`, revisor de agenda, financeiro,
+depende (*"depois da T-0xx"*) de uma que não terminou. **O modelo é o script que escolhe**:
+Opus com Merge `manual`, revisor de agenda, financeiro,
 notificações ou segurança, ou tarefa sem `Tipo` válido — e essas duas últimas nunca têm merge
 sem toque; o resto em Sonnet, e nunca `opusplan` (`orquestracao-e-modelos.md` §10.1,
 *"Modelo no `rodar-fila`"*). Na issue `aplicar`, a linha `Tipo:` no corpo diz o que é:
@@ -386,7 +378,7 @@ seguido**, ou se uma sessão terminar sem o arquivo de resultado (estado desconh
 à mão). No fim imprime o log com **feitas**, **paradas com a pergunta** e **PRs esperando
 merge**, e guarda em `.git/rodar-fila/` (fora do Git), junto com a saída de cada sessão.
 
-**Durante a rodada** *(20/11/2026)*, uma linha curta por etapa, com a hora. Exemplo:
+**Durante a rodada**, uma linha curta por etapa, com a hora. Exemplo:
 
 ```
 14:02:11 sessão 1/5: aplicar issue #31
@@ -408,7 +400,7 @@ não só no fim. Se a rodada for interrompida (Ctrl+C, `kill`, terminal fechado)
 processo órfão, e comenta a interrupção na issue `aplicar` em curso. `kill -9` não deixa a
 linha *"interrompida"*, mas as etapas anteriores ficam no log.
 
-**A sessão roda sem segundo plano** *(20/11/2026, issue #36)*. No `claude -p`, um `result`
+**A sessão roda sem segundo plano**. No `claude -p`, um `result`
 fecha **uma vez** da sessão, não a tarefa: se a sessão encerra a vez esperando algo em segundo
 plano, o claude fica vivo, abre outra vez quando aquilo termina — e, se nunca termina, desiste
 em 10 min e sai sem o arquivo de resultado. Foi o teste 2: o pytest passou dos 600 s do Bash e
@@ -451,7 +443,7 @@ tamanho sem imprimir o conteúdo.
 > **A trava por Bash é lombada, não muro:** variação de shell escapa do padrão. A proteção
 > de verdade continua sendo `.env` fora do Git mais o grep do pre-commit.
 
-### O `ask` de `.claude/` não protege contra script — *achado de 22/11/2026*
+### O `ask` de `.claude/` não protege contra script
 
 O `ask` de `Edit(./.claude/**)` e `Write(./.claude/**)` **não protege contra script**. No PR
 #47, as edições em `.claude/agents/`, `.claude/skills/` e no hook foram feitas por um script
@@ -459,7 +451,7 @@ Python rodado pelo Bash, e o `ask` **não disparou**. **A permissão é por ferr
 caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**. Registrado também em
 `orquestracao-e-modelos.md` §4.3.
 
-### Issue fica no `deny` — *decisão de 22/11/2026*
+### Issue fica no `deny`
 
 `gh issue*` e `mcp__github__issue_write` **ficam no `deny`**, de propósito. **Issue é como o
 trabalho entra na fila** do `rodar-fila.sh`: o agente **propõe no PR**, e **a Thábata decide
@@ -507,15 +499,15 @@ commitar os três arquivos juntos (`package.json`, `package-lock.json`,
 `static/css/input.css` — troca de major do Tailwind é o momento mais provável de a
 sintaxe de `@source` mudar.
 
-**O que o build varre** *(17/11/2026, T-003)*: só `templates/` e `nucleo/`. O
+**O que o build varre**: só `templates/` e `nucleo/`. O
 `@import "tailwindcss" source(none)` desliga a detecção automática do v4, que varria o
 repositório inteiro, inclusive `docs/mocks/`, e punha no `output.css` classe que nenhuma tela
 usa. Template em pasta nova precisa de um `@source` novo no `input.css`.
 
-### Barra de qualidade do frontend — *fechada em 27/10/2026*
+### Barra de qualidade do frontend
 
 > Estas regras valem para **tela nova**. As telas da E3/E3.5 se ajustam à identidade de
-> `docs/marca-identidade.md` (chegou em 14/11/2026, provisória) — a troca de tokens vai
+> `docs/marca-identidade.md` (provisória) — a troca de tokens vai
 > mexer nelas de qualquer jeito. **Não é sprint de retrabalho:** é tarefa da fila.
 
 **1. Token semântico, nunca valor cru.** `bg-surface`, `text-main`, `border-border`,
@@ -540,7 +532,7 @@ produto, porque os dois usuários são opostos:
 **3. Telas operacionais têm exigência maior de acessibilidade.** Contraste **AA em todo o
 produto e AAA no painel do fornecedor** — tela lida de longe, sob luz ruim. Alvo de toque
 mínimo de **48px no app do tutor e 56px no balcão do pet shop** (mão molhada, luva) —
-`docs/marca-identidade.md` §3.4, mais estrito que os 44px que valiam até 14/11/2026.
+`docs/marca-identidade.md` §3.4.
 **Status nunca comunicado só por cor** — sempre cor + texto ou ícone,
 porque `AGUARDANDO`/`CONFIRMADO`/`NÃO RESPONDEU` (`cancelamentos.md`) é informação
 operacional, não decoração.
@@ -571,7 +563,7 @@ junto ao nome do pet — se fica só salva no agendamento, o campo existe e não
 > mesma coisa.
 
 
-## Os nove apps de domínio — fechado em 10/09/2026
+## Os nove apps de domínio
 
 ```
 agendamentos   catalogo   contas   financeiro   fornecedores
@@ -601,13 +593,13 @@ repo** — cada pessoa roda uma vez:
 git config core.hooksPath .githooks
 ```
 
-**`pre-push`: nenhum push direto para a `main`** *(19/11/2026, T-061)*. Recusa todo push
+**`pre-push`: nenhum push direto para a `main`**. Recusa todo push
 cuja ref remota é `refs/heads/main`, em qualquer grafia (`git push` sem argumento na
 `main`, `HEAD:main`, `-f`, `--delete main`). A `main` só recebe código por merge de PR.
 Emergência consciente: `git push --no-verify`, no seu terminal — para o agente está em
 `deny`. Testes em `tests/test_pre_push.py`; regra em `orquestracao-e-modelos.md` §4.3.
 
-**A ordem é do mais barato ao mais caro** *(24/09/2026, E3.x2)*: grep de
+**A ordem é do mais barato ao mais caro**: grep de
 segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
 `ruff check .` antes do `pytest`.
 
@@ -618,7 +610,7 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
   `.venv/bin/pip install -r requirements-dev.txt` traz o ruff. Sem ele, o hook
   para com a mensagem de como instalar, em vez de pular a checagem.
 
-**Commit só de `docs/` pula o pytest** *(16/11/2026, T-001)*. Nenhum teste lê
+**Commit só de `docs/` pula o pytest**. Nenhum teste lê
 arquivo de `docs/`, e o commit de decisão é o mais frequente. **Grep de segredo
 e ruff continuam rodando sempre.** A decisão olha o **stage**
 (`git diff --cached --name-only --no-renames -z`) e, na dúvida, roda:
@@ -636,8 +628,7 @@ teste nenhum, e o CI segue rodando ruff + pytest em todo PR. ⚠️ **Se um test
 passar a ler arquivo de `docs/`, esta regra cai** — o hook teria que rodar o
 pytest também nesse caso.
 
-**O hook roda o pytest sem os testes `lento`; o CI roda todos** *(16/11/2026,
-T-046)*. A suíte inteira levava ~5 min no hook. Medido em 16/11, com 959 testes:
+**O hook roda o pytest sem os testes `lento`; o CI roda todos**. A suíte inteira levava ~5 min no hook. Medido em 16/11, com 959 testes:
 
 | | Tempo |
 |---|---|
@@ -690,11 +681,9 @@ hook passar de 2 min**. Ele é dependência nova e **exige aprovação** (lista 
   madrugada com trabalho pela metade, a saída mais fácil é desabilitar o
   hook de vez — melhor que a pessoa saiba que `--no-verify` já resolve o
   bloqueio pontual sem precisar tocar em configuração.
-  ⚠️ **Mas está no `deny` do Claude Code desde 27/10/2026** — continua sendo **sua** saída
+  ⚠️ **Mas está no `deny` do Claude Code** — continua sendo **sua** saída
   de emergência, não algo que o agente encontra sozinho quando um teste incomoda.
-- ~~**Quando a suíte passar de ~10s**, o hook deixa de ser barato e a regra
-  vira "hook roda subconjunto rápido, CI roda tudo". Não é agora.~~ **Feito em
-  16/11/2026 (T-046)**: os testes `lento` saíram do hook, ver acima. Se o hook passar de
+- Os testes `lento` saíram do hook, ver acima. Se o hook passar de
   2 min, a próxima alavanca é o `pytest-xdist`, com aprovação de dependência nova.
 
 ---
@@ -721,13 +710,12 @@ localmente.
 
 ---
 
-## Onde o projeto está — **E3.5** *(confirmado em 27/10/2026)*
+## Onde o projeto está — **E3.5**
 
-E3 (busca e reserva) foi aceita e corrigida — `architecture.md` registra E3.x1 (24/09),
+E3 (busca e reserva) foi aceita e corrigida — `architecture.md` registra E3.x1,
 E3.x2 e E3.x3. O `claude/testar-telas.md` tem o cenário do seed e a busca sem cadastro; o
 roteiro tela a tela de C2…C6 **ainda não foi escrito** (`docs/status.md` L6) — e C5 (checkout)
-e C6 (agenda do dia) ainda são placeholders (L5). *(Corrigido em 15/11/2026: esta frase dizia
-que o roteiro já testava C2…C6.)*
+e C6 (agenda do dia) ainda são placeholders (L5).
 
 > ⚠️ **O calendário do `orquestracao-e-modelos.md` §9 lista itens de E1 a E3 que podem ter
 > sido pulados** — as skills `nova-entidade` e `migration-segura`, o uso do
@@ -737,7 +725,7 @@ que o roteiro já testava C2…C6.)*
 ## Próximo passo
 
 1. **Aplicar o §4.3 e o §4.2 da orquestração** — modo de permissão e hook de lembrete.
-2. ~~**Corrigir o `seed_demo`**~~ ✅ *feito em 27/10/2026* — o seed agora tem fornecedores
+2. ✅ **`seed_demo` corrigido** — o seed agora tem fornecedores
    **fixos** (95–98% do mercado) e móveis; cenário em `claude/testar-telas.md`.
 3. **Olhar o G45 com o fixo no banco** — *"o fixo continua sem horário na busca"*. A
    pendência existe desde E3 mas nunca apareceu na tela, porque não havia fixo para

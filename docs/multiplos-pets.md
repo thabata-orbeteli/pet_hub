@@ -3,8 +3,7 @@
 > Requisito de produto e sua consequência de modelagem. Alimenta as sub-decisões
 > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/arch/modelagem-dados.md`.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 (§3.1, §4), **07/09/2026** (P1, P3, P4) e
-> **14/11/2026** (P5, P6) e **18/11/2026** (§3.1: sequencial na grade do fixo, T-058)
+> **Data:** 24/08/2026
 > **Origem:** requisito de produto (Thábata)
  
 ---
@@ -18,7 +17,7 @@ Um tutor pode ter **mais de um pet**, e precisa conseguir:
 É o caso comum, não exceção. Obrigar a fazer três agendamentos separados, com três
 pagamentos, é atrito o suficiente para a pessoa agendar por WhatsApp direto com o pet shop.
  
-### 1.1 ✅ P1 — "mais de um pet" é sempre do **mesmo tutor** — *fechado em 07/09/2026*
+### 1.1 ✅ P1 — "mais de um pet" é sempre do **mesmo tutor**
  
 **A `Reserva` é de um cliente só.** Pet de outro dono é outra reserva.
  
@@ -56,7 +55,7 @@ dinheiro) e o do agendamento (a execução).
  
 ## 3. O que isso muda em cada área
  
-### 3.1 Disponibilidade (3.5) — ✅ *fechado em 25/08/2026*
+### 3.1 Disponibilidade (3.5) — ✅ *fechado*
  
 Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranjos:
  
@@ -67,18 +66,14 @@ Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranj
  
 **Decisão: os dois arranjos valem no MVP.**
 
-> ✅ **No Pet Shop (fixo), a grade oferece os dois** *(G67, decidido em 16/11/2026; feito em
-> 18/11/2026, T-058)*: o paralelo, e o sequencial **na ordem do carrinho, a partir do início
-> escolhido** — *"14h Thor, 15h Mel"*. Sem procurar a melhor ordem (`docs/arch/roadmap.md` §8.9). No Pet Móvel o
-> sequencial entre paradas segue no `docs/arch/roadmap.md` §8.9 (`docs/arch/telas.md` §17.10).
->
-> ✅ ***Revisto em 18/11/2026 pela Thábata* (G66, G67 b):** no Pet Shop a ordem do carrinho
-> deixa de ser a regra — a grade procura a melhor distribuição de pets e profissionais, no
-> paralelo e na sequência, e o checkout confere o plano escolhido (**T-060**). Misto e "2 de 3"
-> seguem no `docs/arch/roadmap.md` §8.9. ✅ ***Feito em 24/11/2026 (T-060):*** a sequência tenta
-> primeiro a ordem do carrinho e, se ela não cabe, as outras; o paralelo procura o emparelhamento
-> de pets e profissionais que cabe. Se o plano escolhido não vale mais no checkout, *"Esse horário
-> acabou de ser ocupado"* — nunca outro profissional em silêncio.
+> ✅ **No Pet Shop (fixo), a grade oferece os dois** *(G66, G67, G67 b)*: o paralelo e o
+> sequencial, a partir do início escolhido — *"14h Thor, 15h Mel"*. A grade procura a melhor
+> distribuição de pets e profissionais, no paralelo e na sequência, e o checkout confere o plano
+> escolhido: a sequência tenta primeiro a ordem do carrinho e, se ela não cabe, as outras; o
+> paralelo procura o emparelhamento de pets e profissionais que cabe. Se o plano escolhido não vale
+> mais no checkout, *"Esse horário acabou de ser ocupado"* — nunca outro profissional em silêncio.
+> Misto e "2 de 3" seguem no `docs/arch/roadmap.md` §8.9. No Pet Móvel o sequencial entre paradas
+> segue no `docs/arch/roadmap.md` §8.9 (`docs/arch/telas.md` §17.10).
  
 **⚠️ E ficou mais simples do que se imaginava, porque no MVP o cliente escolhe o horário,
 não o recurso** (`docs/arch/modelagem-dados.md` §3.5.6). Com o horário dado pelo cliente, o sistema só
@@ -94,18 +89,17 @@ sobre um instante conhecido, não uma busca combinatória sobre a agenda inteira
 própria capacidade**.
  
 > A versão cara — **o sistema procurar sozinho o melhor arranjo** — fica para o step 2
-> (`docs/arch/roadmap.md` §8.9). *Desde 18/11/2026 (G66, G67 b; feito na T-060 em 24/11), no Pet
-> Shop a busca da melhor ordem e do melhor emparelhamento entrou no MVP; o misto e o "2 de 3"
-> seguem no step 2.*
+> (`docs/arch/roadmap.md` §8.9). *No Pet Shop, a busca da melhor ordem e do melhor emparelhamento
+> é MVP (G66, G67 b); o misto e o "2 de 3" seguem no step 2.*
  
 ### 3.2 Taxi dog — ⚠️ capacidade conta **pets**, não clientes
  
 Um tutor com três cachorros ocupa **três lugares** no veículo. Se a capacidade for contada
 por parada ou por cliente, o motorista chega e não cabe.
  
-#### 3.2.1 ✅ P3 — pets da mesma reserva **podem** ir em viagens diferentes, com alerta — *fechado em 07/09/2026*
+#### 3.2.1 ✅ P3 — pets da mesma reserva **podem** ir em viagens diferentes, com alerta
  
-**A regra anterior (nunca separar) foi revista.** Bloquear inviabiliza a montagem: se a van
+Bloquear inviabiliza a montagem: se a van
 comporta 4, já tem 3 pets, e a reserva tem 2, a proibição empurra a reserva inteira para
 outra viagem — mesmo quando um dos pets caberia sem prejuízo nenhum.
  
@@ -127,7 +121,7 @@ espera sozinho e o segundo atrasa.
 É o critério de `architecture.md` §4.19: o fornecedor decide, o sistema torna visível. Na
 prática será raro, porque pets da mesma reserva costumam ter horários iguais ou colados.
 
-#### 3.2.2 ✅ P5 — o tutor diz o que prefere se juntos estourar o teto — *fechado em 14/11/2026*
+#### 3.2.2 ✅ P5 — o tutor diz o que prefere se juntos estourar o teto
 
 **Por padrão, pets da mesma reserva voltam juntos.** O P3 (§3.2.1) deixa o fornecedor separar,
 com alerta. Mas há um caso em que juntos também dói: um pet fica pronto muito antes do outro, e
@@ -159,17 +153,17 @@ no **painel de montagem das viagens** e entra na condição dos dois alertas —
 > ⬜ **(a) Modelagem do campo na `Reserva`** — pendência da sessão do taxi dog,
 > `docs/arch/modelagem-dados.md` §3.5.4.2 e **G58**.
 >
-> ⬜ **(b) Notificação da volta separada** — conferido em `notificacoes.md` em 14/11: a
+> ⬜ **(b) Notificação da volta separada** — conferido em `notificacoes.md`: a
 > previsão de retorno é **uma por reserva** (M1, §5.7), e a mensagem de conclusão com taxi
 > dog diz *"já está a caminho de casa"* mesmo quando o pet vai esperar o outro. Registrado
 > como **N11** (`notificacoes.md` §11).
 >
-> ✅ **(c) Nos mocks** *(completo em 14/11)* — a pergunta em `docs/mocks/carrinho.html`
+> ✅ **(c) Nos mocks** — a pergunta em `docs/mocks/carrinho.html`
 > (celular, quadros 9 e 11), em `carrinho-tablet-desktop.html` e em `tutor-agendamentos.html`
 > (quadro H1); a preferência na montagem das viagens em `taxi-dog.html`. Índice em
 > `docs/telas.md`.
  
-### 3.3 ✅ A reserva é contígua — consecutivos **ou** simultâneos, nunca espalhados — *fechado em 23/09/2026 (G43)*
+### 3.3 ✅ A reserva é contígua — consecutivos **ou** simultâneos, nunca espalhados — *(G43)*
  
 Os pets da mesma reserva ficam **em sequência**, ou **em paralelo** (§3.1). O que não pode
 é ficarem espalhados pelo dia — o tutor precisaria estar disponível duas vezes.
@@ -244,12 +238,12 @@ comparecimento.
 > valor da reserva — `docs/arch/financeiro.md` §14.1. Numa reserva de dois pets em que um é
 > cancelado com antecedência, a taxa continua saindo do desfecho do outro.
 
-> *18/11/2026 — vale para esta seção e para o P6 (§3.5.1):* no MVP não há gateway nem taxa; o
+> *Vale para esta seção e para o P6 (§3.5.1):* no MVP não há gateway nem taxa; o
 > estorno e a retenção, por pet e do taxi dog, são **aplicados pelo pet shop, pelo Pix**
 > (`architecture.md` §6, `cancelamentos.md`, topo). As regras não mudam — muda quem move o
 > dinheiro. O recálculo do split e a soma zero (G62) são do step 2.
 
-#### 3.5.1 ✅ P6 — o taxi dog segue o último pet ativo da reserva — *fechado em 14/11/2026*
+#### 3.5.1 ✅ P6 — o taxi dog segue o último pet ativo da reserva
 
 O taxi dog é **cobrado por reserva, não por pet** (§3.2) — é uma ida só. Então ele não se divide
 quando um pet sai: **o taxi dog existe enquanto houver pet para buscar.** Só o desfecho do
@@ -271,7 +265,7 @@ sai, vai ao mesmo endereço e volta. Um pet a menos libera **um lugar** no veíc
 > ⬜ **Construção:** o estorno do último cancelamento inclui a linha do taxi dog no recálculo
 > do split e na invariante "soma zero" — `architecture.md` **G62**.
 
-> ✅ ***19/11/2026 — pet que faleceu*** (`docs/arch/modelagem-dados.md` 3.3, `cancelamentos.md` §3;
+> ✅ ***Pet que faleceu*** (`docs/arch/modelagem-dados.md` 3.3, `cancelamentos.md` §3;
 > `docs/telas.md`, pergunta 13): numa reserva com outros pets, **o tutor escolhe quais pets
 > cancelar** — o que faleceu sempre; os outros vêm desmarcados. **Sem retenção, mesmo com menos de
 > 4h.** Esta tabela continua valendo para o taxi dog: enquanto outro pet vai, o taxi dog continua;
@@ -287,12 +281,11 @@ Uma avaliação **por agendamento** (portanto por pet), não por reserva.
  
 | # | Pendência | Situação |
 |---|---|---|
-| ~~P1~~ | "Mais de um pet" = mesmo tutor | ✅ **Sim** — a reserva é de um cliente só (§1.1) *(07/09)* |
-| ~~P2~~ | Arranjo sequencial apenas, ou também paralelo? | ✅ **Os dois** — e o cliente escolhe o horário, não o recurso *(25/08)* |
-| ~~P3~~ | Pets da mesma reserva nunca separados entre viagens? | ✅ **Podem, com alerta** — e o alerta da volta é o que importa (§3.2.1) *(07/09)* |
-| ~~P4~~ | `Reserva` como entidade | ✅ Fechada em `docs/arch/modelagem-dados.md` **3.6.2** e **`docs/arch/financeiro.md` §14** |
-| ~~P5~~ | Volta com 2+ pets quando juntos estoura o teto de tempo fora | ✅ **O tutor diz no carrinho**; a preferência só vale se juntos estourar o teto, e nada é bloqueado (§3.2.2) *(14/11)* |
-| ~~P6~~ | O que acontece com o taxi dog quando pets da reserva são cancelados | ✅ **Segue o último pet ativo** — parcial não dá desconto; o último leva o taxi dog com o mesmo desfecho (§3.5.1) *(14/11)* |
+| P1 | "Mais de um pet" = mesmo tutor | ✅ **Sim** — a reserva é de um cliente só (§1.1) *(07/09)* |
+| P3 | Pets da mesma reserva nunca separados entre viagens? | ✅ **Podem, com alerta** — e o alerta da volta é o que importa (§3.2.1) *(07/09)* |
+| P4 | `Reserva` como entidade | ✅ Fechada em `docs/arch/modelagem-dados.md` **3.6.2** e **`docs/arch/financeiro.md` §14** |
+| P5 | Volta com 2+ pets quando juntos estoura o teto de tempo fora | ✅ **O tutor diz no carrinho**; a preferência só vale se juntos estourar o teto, e nada é bloqueado (§3.2.2) *(14/11)* |
+| P6 | O que acontece com o taxi dog quando pets da reserva são cancelados | ✅ **Segue o último pet ativo** — parcial não dá desconto; o último leva o taxi dog com o mesmo desfecho (§3.5.1) *(14/11)* |
  
 **Nenhuma decisão aberta neste documento.** O que resta do P5 é construção e tela: a
 modelagem (`architecture.md` G58), a notificação da volta separada (`notificacoes.md` N11) e

@@ -1,10 +1,10 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 14. Ponto 4 — Modelo financeiro ✅ *fechado em 07/09/2026*
+## 14. Ponto 4 — Modelo financeiro ✅
 
-> ✅ **Revisto em 15/11/2026 — este ponto inteiro vale para o step 2.** No MVP o tutor paga por
+> ✅ **Este ponto inteiro vale para o step 2.** No MVP o tutor paga por
 > **Pix direto ao fornecedor**; a plataforma não toca no dinheiro, **não há gateway** e **não há
 > comissão** (decisão antes do oficial, **G64**). Vão para o step 2: gateway, split, subconta,
 > escrow, cartão, carteiras, cartão salvo (§14.7), confirmação automática do Pix por webhook
@@ -15,7 +15,7 @@
  
 ### 14.1 ⚠️ Quem paga a taxa do gateway — **o fornecedor, e ela sai de quem retém**
  
-**Decisão de negócio, tomada em 07/09.** Numa reserva de R$ 290 no cartão (taxa R$ 9,16):
+**Decisão de negócio.** Numa reserva de R$ 290 no cartão (taxa R$ 9,16):
  
 | | Fornecedor recebe | Pet Hub fica com | Take líquido |
 |---|---|---|---|
@@ -169,7 +169,7 @@ dele nele.
  
 ### 14.7 Cartão tokenizado — com opt-in
 
-> ✅ **Revisto em 15/11/2026: step 2.** O MVP não tem cartão (o seletor mostra *"Em breve"*,
+> ✅ **Step 2.** O MVP não tem cartão (o seletor mostra *"Em breve"*,
 > `docs/arch/modelagem-dados.md` §3.6.5). A decisão abaixo — opt-in, token, nunca o número — vale quando o gateway entrar.
  
 **Guardamos o token do gateway, nunca o número** (`docs/arch/seguranca-lgpd.md` §16.3). É o que faz *"usar o cartão
@@ -177,7 +177,7 @@ salvo"* funcionar, e o token não vale nada fora da nossa conta no gateway.
  
 > *"Salvar este cartão para a próxima?"* — **opt-in explícito, removível.**
  
-**Entra no MVP, não na onda 2**, por motivo de produto: **banho e tosa é recorrente por
+Por motivo de produto: **banho e tosa é recorrente por
 natureza** — mensal, quinzenal. Se a segunda compra pedir o cartão de novo, o atrito cai em
 cima do cliente que mais vale. É uma coluna e um checkbox, e é o **precursor do agendamento
 recorrente** (`docs/arch/roadmap.md` §8.5).

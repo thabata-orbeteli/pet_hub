@@ -6,7 +6,6 @@
 > **O desenho do motor** (varredura, idempotência, status de entrega) está em
 > `docs/arch/motor-notificacoes.md` **§15**. Aqui ficam as regras e os textos.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08 e **07/09/2026** (N3, N5, N7, N8 fechadas) · **16/09/2026** — M1 usa o nome fechado do serviço · **14/11/2026** — N9, o motivo do atraso (§6.4) · **18/11/2026** — pagamento no MVP: quem devolve, "Pix confirmado" e "Reserva cancelada por falta de pagamento" (§10) · **22/11/2026** — endereço novo da loja, fechar o dia sem e com Pix, e os e-mails (§10, §10.1)
 > **Origem:** conhecimento de campo (Thábata) + desenho de régua
  
 > ⚠️ **Todos os parâmetros deste documento são configuráveis.**
@@ -61,12 +60,12 @@ ainda é tempo hábil para o pet shop encaixar outro cliente.
 `AGUARDANDO` · `CONFIRMADO` · `NÃO RESPONDEU`. Um slot **NÃO RESPONDEU** às 4h é o sinal
 para o pet shop ligar ou aceitar um encaixe.
 
-**Na tela** *(14/11/2026)*: `CONFIRMADO` → **"Confirmado"** (o cliente respondeu que vai) ·
+**Na tela**: `CONFIRMADO` → **"Confirmado"** (o cliente respondeu que vai) ·
 `AGUARDANDO` → **"Não confirmado"** (o lembrete foi enviado e o prazo para responder ainda não
 acabou) · `NÃO RESPONDEU` → **"Sem resposta"** (o prazo acabou e o cliente não respondeu). **O
 prazo e o envio do lembrete não mudam** — muda só o rótulo (`marca-identidade.md` §7.2).
  
-### 2.4 ✅ N7 — reconfirmação de peso do filhote **não é mensagem, é tela** — *fechado em 07/09/2026*
+### 2.4 ✅ N7 — reconfirmação de peso do filhote **não é mensagem, é tela**
  
 O filhote muda de porte entre um banho e o outro, e **o peso decide o preço**.
  
@@ -83,7 +82,7 @@ reserva já foi paga, e mudar o valor depois exigiria cobrança avulsa, que o MV
  
 ---
  
-## 3. Janela de silêncio — *fechada em 25/08/2026*
+## 3. Janela de silêncio
  
 **Janela permitida: 07:00 às 21:00.**
  
@@ -115,7 +114,7 @@ minuto exato e qualquer variação normal vira frustração.
  
 > ⚠️ **A faixa é apresentação, não armazenamento** (`architecture.md` §4.5).
  
-### 4.1 A grade da agenda é de 30 em 30 minutos — *fechado em 25/08/2026*
+### 4.1 A grade da agenda é de 30 em 30 minutos
  
 O fornecedor abre a agenda em **blocos de 30 minutos**; a duração é **arredondada para
 cima**.
@@ -130,9 +129,9 @@ cima**.
  
 > **Taxi dog = transporte.** O veículo busca o pet, leva ao pet shop fixo, e depois
 > devolve. O pet não é atendido dentro do carro. **É serviço de fornecedor FIXO**, e entra
-> na **onda 2** (`architecture.md`).
+> no piloto (**onda 1**, `architecture.md`).
 >
-> ✅ **Revisto em 14/11/2026: o taxi dog entra no piloto (onda 1).** O preço tem três estados,
+> ✅ O preço tem três estados,
 > por escolha do fornecedor — não oferece · oferece com taxa · oferece **incluso** (valor 0 no
 > `taxi_dog` da reserva; na mensagem e na tela, **"Incluso"**, nunca "R$ 0,00") —
 > `docs/arch/modelagem-dados.md` §3.5.4.
@@ -179,7 +178,7 @@ não aparecem para ninguém.
 Roteirização com janelas de tempo é NP-difícil e precisa de dado real para calibrar. E há
 um risco pior que o custo: **um otimizador mal calibrado promete horários que não cumpre.**
  
-### 5.5 O que o MVP constrói: a conta visível — *fechado em 25/08/2026*
+### 5.5 O que o MVP constrói: a conta visível
  
 **⚠️ O sistema calcula, não compõe.** A viagem tem **uma janela de busca só**, e quem
 monta é o **fornecedor**. Depois de montada, o sistema mostra a conta:
@@ -207,7 +206,7 @@ tempo fora de casa    = previsão de retorno − janela de busca
 `multiplos-pets.md` §3.2.1. Salvo quando juntos estoura o teto e o tutor preferiu a volta
 separada (P5, `multiplos-pets.md` §3.2.2).
  
-### 5.6 ✅ N8 — teto de tempo fora de casa: **minutos absolutos** — *fechado em 07/09/2026*
+### 5.6 ✅ N8 — teto de tempo fora de casa: **minutos absolutos**
  
 Cada fornecedor declara o próprio teto. Se a montagem da viagem estourar, o sistema
 **alerta — não bloqueia**.
@@ -228,13 +227,13 @@ régua.
 > É o padrão de `cancelamentos.md` §8: **medir → alertar → punir.** Aqui a gente para no
 > alerta.
  
-### 5.7 O tutor vê a previsão de retorno — *fechado em 25/08/2026*
+### 5.7 O tutor vê a previsão de retorno
  
 > Busca entre 13h30 e 13h40 · Previsão de retorno: **por volta das 16h30**
  
 Mesma filosofia da faixa de 10 minutos e da grade de 30: **a expectativa nasce certa**.
  
-### 5.8 Área de atendimento do taxi dog ≠ área de busca — *fechado em 25/08/2026*
+### 5.8 Área de atendimento do taxi dog ≠ área de busca
  
 | | Alcance |
 |---|---|
@@ -244,14 +243,13 @@ Mesma filosofia da faixa de 10 minutos e da grade de 30: **a expectativa nasce c
 **O pet shop continua aparecendo na busca para todo mundo** — o que some é o taxi dog.
  
 Reaproveita a entidade `Regiao`. ⚠️ **No taxi dog a unidade é o bairro**, e por isso a
-curadoria de bairro entra na onda 2 (`docs/arch/modelagem-dados.md` §3.8.2).
+curadoria de `BAIRRO` é **antes do piloto** (`architecture.md` G55, `docs/arch/modelagem-dados.md` §3.8.2).
 
-> ✅ **Revisto em 14/11/2026:** com o taxi dog na onda 1, **a curadoria de `BAIRRO` é antes do
-> piloto** (`architecture.md` G55). E para endereço fora do bairro atendido, **o carrinho
+> ✅ Para endereço fora do bairro atendido, **o carrinho
 > mostra o estado correspondente** (*"Taxi dog fora do seu bairro"*) em vez de esconder o
 > serviço (`docs/arch/modelagem-dados.md` §3.5.4.4).
  
-### 5.9 Deslocamento: um número, depois vários — *fechado em 25/08/2026*
+### 5.9 Deslocamento: um número, depois vários
  
 No MVP, **um tempo médio de deslocamento por fornecedor**. Refinado por região com dado
 real (G12).
@@ -268,7 +266,7 @@ ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   chegada_real, saida_real
 ```
  
-> ⚠️ **`funcao` é exclusiva** *(corrigido em 27/08)*. Não existe "ambas": quem dá banho não
+> ⚠️ **`funcao` é exclusiva**. Não existe "ambas": quem dá banho não
 > dirige o taxi dog. `docs/arch/modelagem-dados.md` §3.2.
  
 **O nome do motorista e a placa vão na mensagem de chamada** — é o que a pessoa confere na
@@ -282,7 +280,7 @@ terminou, saiu para entrega, entregou.
 Em três meses isso vira **tempo real de deslocamento por região e por horário**, e a
 otimização deixa de ser chute. **Step 2** (`docs/arch/roadmap.md` §8.10).
 
-### 5.12 ✅ N12 — o tutor não desceu, ou não há ninguém em casa — *fechado em 14/11/2026*
+### 5.12 ✅ N12 — o tutor não desceu, ou não há ninguém em casa
 
 Passada a tolerância de espera (**15 min**, §8), o motorista **não fica parado**: a rota dos
 outros pets da viagem não pode pagar pelo atraso de um.
@@ -293,7 +291,7 @@ outros pets da viagem não pode pagar pelo atraso de um.
 | **Entrega** — ninguém em casa | segue as próximas entregas e **volta depois** para tentar de novo | é avisado no painel para falar com o tutor | notificado em cada passo |
 
 > ⚠️ **O não comparecimento continua no prazo do `cancelamentos.md` §4.1** — fim do bloco +
-> 15 min, também no taxi dog *(decidido em 14/11/2026)*. A busca acontece antes do bloco, e o
+> 15 min, também no taxi dog. A busca acontece antes do bloco, e o
 > prazo dela **não antecipa** o do cliente: a âncora é o combinado (`architecture.md` §4.17).
 >
 > ✅ **O dinheiro da busca não realizada está fechado — G63** (`cancelamentos.md` §4.4): a reserva
@@ -329,17 +327,17 @@ ParadaMovel   fornecedor_id, regiao_id, data, horario_inicio, vagas
 Agendamento   + van_id     ← o recurso, atribuído pelo sistema
 ```
  
-> ⚠️ **Revisto em 30/08:** a vaga declara **quantos atendimentos simultâneos**, não qual
+> ⚠️ A vaga declara **quantos atendimentos simultâneos**, não qual
 > van. A van entra no `Agendamento`. `docs/arch/modelagem-dados.md` §3.5.5.
 >
-> ✅ **Revisto em 14/11/2026:** a vaga **pode** nomear vans, opcionalmente (`ParadaMovelVan`,
+> ✅ A vaga **pode** nomear vans, opcionalmente (`ParadaMovelVan`,
 > `docs/arch/modelagem-dados.md` §3.5.5.2 e §3.5.5.10) — é preferência de rota do dono. **A fila continua
 > sendo por van atribuída** (`Agendamento.van_id`), e **nenhuma mensagem ao tutor cita a van**.
  
 Estruturalmente diferente de `ViagemTaxiDog`: **cada van atende um pet por vez** e **não há
 deslocamento entre pets da mesma vaga que o sistema precise modelar**.
  
-### 6.3 ✅ N5 — o deslize da fila — *fechado em 07/09/2026*
+### 6.3 ✅ N5 — o deslize da fila
  
 | Deslize acumulado | O que acontece |
 |---|---|
@@ -358,9 +356,9 @@ deixa a pessoa esperando em casa sem saber.
 ⚠️ **O deslize escreve `inicio_previsto`, nunca `inicio`** — `docs/arch/modelagem-dados.md` §3.6.9. O
 aviso fala do previsto; o direito de recusa mede contra o combinado.
 
-### 6.4 ✅ N9 — o motivo do atraso — *fechado em 14/11/2026*
+### 6.4 ✅ N9 — o motivo do atraso
 
-O aviso do §6.3 e a consulta de 1h30 passam a dizer **por que**, quando o sistema sabe. O
+O aviso do §6.3 e a consulta de 1h30 dizem **por que**, quando o sistema sabe. O
 motivo **muda só o texto** — não o gatilho, não o direito de recusa, não o dinheiro.
 
 **O texto é escolhido pelo sistema, nesta ordem: trânsito confirmado → motivo deduzido →
@@ -389,7 +387,7 @@ texto antigo (*"A equipe está no trânsito…"*).
   consulta formal só em 1h30.
 - **O que fica registrado:** o evento `ATRASO_INFORMADO` (`{motivo, minutos}`) no agendamento
   e a variante em `MensagemEnviada.template` (`docs/arch/modelagem-dados.md` §3.7.5 e `docs/arch/motor-notificacoes.md` §15.2).
-- **Taxi dog (onda 1 desde 14/11/2026; antes, onda 2):** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
+- **Taxi dog (onda 1):** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
 - **Os textos de tela e de WhatsApp são os mesmos** — a fonte é
   `docs/marca-identidade.md` §6.4 (cliente) e §7.1 (controles do operador).
 - **Efeito sobre confiabilidade e dinheiro: nenhum** — `cancelamentos.md` §7.
@@ -415,9 +413,9 @@ A terceira condição é a de §5.2: raio sozinho notifica o prédio inteiro.
  
 ---
  
-## 8. Tolerância de espera do motorista — *fechada em 25/08/2026 · revista em 14/11/2026*
+## 8. Tolerância de espera do motorista
  
-**15 minutos**, configurável *(era 10 até 14/11/2026)*. Vale para o taxi dog **e** para a van do
+**15 minutos**, configurável. Vale para o taxi dog **e** para a van do
 fornecedor móvel — os dois iguais. Passou disso: §5.12 (N12).
 
 > ⚠️ **Mesmo número, regra diferente** do prazo de chegada do cliente (`cancelamentos.md` §4.1):
@@ -431,7 +429,7 @@ cliente descer antes, mais do que qualquer lembrete.
  
 ## 9. Canal e custo
  
-### 9.1 ✅ N3 — o fornecedor **não** recebe WhatsApp, nem fora do expediente — *fechado em 07/09/2026*
+### 9.1 ✅ N3 — o fornecedor **não** recebe WhatsApp, nem fora do expediente
  
 **O pet shop está logado no painel.** Para ele, in-app + push do navegador.
  
@@ -443,7 +441,7 @@ recusada**, por três motivos:
    canal de **notificação, não de atendimento** (`custos.md` §3.2). Uma mensagem nossa para
    ele convida a conversa que a gente não quer manter.
 
-   > **Conversa em tempo real é step 2, por chat in-app** *(14/11/2026)* — tutor ↔ pet shop,
+   > **Conversa em tempo real é step 2, por chat in-app** — tutor ↔ pet shop,
    > motorista ou equipe da van, só com a reserva em andamento e sem expor telefone; entra junto
    > com o login individual do profissional (`architecture.md` §6, `docs/arch/roadmap.md` §8.3). No MVP: botão
    > "Ligar" + as mensagens de passo daqui.
@@ -451,14 +449,13 @@ recusada**, por três motivos:
 > ⚠️ **Mas com contrapartida obrigatória, e ela não é opcional:**
 >
 > - a **agenda do dia é a primeira tela** do painel, não um menu;
-> - agendamento criado **nas últimas horas vem destacado como novo**.
+> - o destaque é o selo **"1ª vez"**, que marca só **cliente novo neste pet shop** — quem já foi
+>   atendido por ele não recebe selo, e o cartão não mostra a hora em que o agendamento foi feito
+>   (`docs/arch/telas.md` §17.11.5).
 >
 > Isso resolve o problema real — *"não vi que entrou"* — sem abrir o canal.
 
-> ⚠️ **Contrapartida revista em 14/11/2026:** o destaque agora é o selo **"1ª vez"**, que marca
-> só **cliente novo neste pet shop** — quem já foi atendido por ele não recebe selo, e o cartão não mostra a hora em
-> que o agendamento foi feito (`docs/arch/telas.md` §17.11.5). A agenda continua sendo a primeira
-> tela. **Risco registrado:** um agendamento novo de cliente antigo passar despercebido —
+> ⚠️ **Risco registrado:** um agendamento novo de cliente antigo passar despercebido —
 > exatamente o *"não vi que entrou"* acima (`architecture.md` **G56**).
  
 ### 9.2 Mensagem `utility` dentro de janela de atendimento aberta é gratuita
@@ -476,45 +473,43 @@ cedo é também a mais barata.**
  
 ---
  
-## 10. Templates ✅ *aprovados em 25/08 · completados em 07/09/2026*
+## 10. Templates ✅ *aprovados*
  
 > **Regras gerais:** prazo sempre com **data e hora explícitas**, e botão de saída em toda
 > mensagem.
 >
-> **O artigo vai dentro da variável** *(14/11/2026, N10)*: `{{1}}` = "do Thor" | "da Lulu" |
+> **O artigo vai dentro da variável** *(N10)*: `{{1}}` = "do Thor" | "da Lulu" |
 > "de Mel", nunca "do {{1}}". O texto fixo do template aprovado pela Meta não muda de pet para
 > pet, e o artigo depende do sexo — que é opcional (`marca-identidade.md` §5.2.1,
 > `docs/arch/modelagem-dados.md` §3.3, G54).
 >
-> ⚠️ **Antes de submeter — dinheiro no MVP** *(18/11/2026; `architecture.md` §6, G2)*. No MVP o
+> ⚠️ **Antes de submeter — dinheiro no MVP** *(`architecture.md` §6, G2)*. No MVP o
 > tutor paga por Pix direto ao pet shop, e **retenção e devolução são aplicadas pelo pet shop**,
 > fora da plataforma. Todo texto que fala em dinheiro precisa dizer **quem devolve**:
 >
 > | Template | Trecho a revisar |
 > |---|---|
-> | M1 — comprovante | ✅ *Decidido em 18/11:* **no MVP o M1 vira "Reserva criada"** — sai na criação e **pede o Pix**; *"Agendamento confirmado!"* e *"Total pago"* não valem no MVP. Quem diz "confirmado" passa a ser o *"Pix confirmado"*. *19/11:* leva o prazo, **"Pague até as {hora}"** — o Pix tem 20 min (`docs/arch/modelagem-dados.md` §3.7.3; `docs/telas.md`, pergunta 12). Falta o texto final |
-> | Reserva expirada *(19/11)* | **usa o template "Reserva cancelada por falta de pagamento"** (abaixo) — a reserva que expira sem *"Recebi o Pix"* em 20 min tem o mesmo desfecho para o tutor |
+> | M1 — comprovante | ✅ **No MVP o M1 vira "Reserva criada"** — sai na criação e **pede o Pix**; *"Agendamento confirmado!"* e *"Total pago"* não valem no MVP. Quem diz "confirmado" é o *"Pix confirmado"*. Leva o prazo, **"Pague até as {hora}"** — o Pix tem 20 min (`docs/arch/modelagem-dados.md` §3.7.3; `docs/telas.md`, pergunta 12). Falta o texto final |
+> | Reserva expirada | **usa o template "Reserva cancelada por falta de pagamento"** (abaixo) — a reserva que expira sem *"Recebi o Pix"* em 20 min tem o mesmo desfecho para o tutor |
 > | Atraso acima de 1h30 | *"Cancelar sem custo"* — estorno integral, devolvido pelo pet shop |
 > | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
 > | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
 > | Não comparecimento declarado | *"Os outros R$ 145,00 voltam para você"* |
-> | 🆕 Endereço novo da loja *(22/11)* | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
-> | 🆕 Fechar o dia, reserva que ainda não foi paga *(22/11)* | texto novo, abaixo — *"não há nada a pagar"* |
+> | 🆕 Endereço novo da loja | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
+> | 🆕 Fechar o dia, reserva que ainda não foi paga | texto novo, abaixo — *"não há nada a pagar"* |
 >
-> O modelo é o da tela: *"O {pet shop} devolve R$ X pelo Pix"*. No step 2, com o gateway, a
-> devolução volta a ser automática e o texto volta a ser o de hoje.
->
-> *19/11/2026 — a devolução tem prazo* (`docs/telas.md`, pendência 5; `cancelamentos.md`,
-> topo): **pelo Pix, em até 24 horas**. O modelo passa a ser *"O {pet shop} devolve pelo Pix ·
-> R$ X"* + *"Em até 24 horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop."* — vale
-> para todas as linhas acima, inclusive o *"Não comparecimento declarado"* (*"o {pet shop}
-> devolve os outros R$ 145,00 pelo Pix, em até 24 horas"*). *"Total pago"* vira *"Total da
-> reserva"* (`marca-identidade.md` §6.3).
+> O modelo é o da tela, e a devolução tem prazo (`docs/telas.md`, pendência 5; `cancelamentos.md`,
+> topo): **pelo Pix, em até 24 horas** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
+> horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop."* Vale para todas as linhas
+> acima, inclusive o *"Não comparecimento declarado"* (*"o {pet shop} devolve os outros R$ 145,00
+> pelo Pix, em até 24 horas"*). *"Total pago"* vira *"Total da reserva"* (`marca-identidade.md`
+> §6.3). No step 2, com o gateway, a devolução volta a ser automática e o texto volta a ser o de
+> hoje.
  
 ### M1 — comprovante · `utility` · janela: não se aplica
 
-> ⚠️ ***18/11/2026 — no MVP o M1 vira "Reserva criada"***: sai na criação e **pede o Pix**. O
+> ⚠️ ***No MVP o M1 vira "Reserva criada"***: sai na criação e **pede o Pix**. O
 > texto abaixo (*"Agendamento confirmado!"*, *"Total pago"*) é o do **step 2**, com o gateway; no
 > MVP quem diz "confirmado" é o *"Pix confirmado"* (abaixo). Texto final do MVP na revisão do **G2**.
  
@@ -573,7 +568,7 @@ cedo é também a mais barata.**
 
 *Disparo: §6.3 — a partir de 20 min de deslize, e a cada +30 min.*
 
-**Variantes com motivo** *(14/11/2026, §6.4)* — o corpo acima é a variante **genérica**; as
+**Variantes com motivo** *(§6.4)* — o corpo acima é a variante **genérica**; as
 outras três **trocam a frase de abertura** pelo texto de `docs/marca-identidade.md` §6.4,
 com a previsão em **faixa** (`{hora_inicio}`–`{hora_fim}`), nunca o minuto cravado:
 
@@ -593,7 +588,7 @@ qual saiu.*
 > Você consegue aguardar?
 > `[ Consigo aguardar ]` `[ Não consigo ]`
 
-**Variantes com motivo** *(14/11/2026, §6.4)*: a mesma regra do template acima — trânsito
+**Variantes com motivo** *(§6.4)*: a mesma regra do template acima — trânsito
 confirmado → motivo deduzido → genérico — troca a **frase que explica o atraso** pelo texto
 correspondente de `docs/marca-identidade.md` §6.4; a pergunta e os botões não mudam. Na
 tela, o equivalente é *"O atraso passou de {limite}. Você pode esperar ou cancelar sem
@@ -607,14 +602,14 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > Escolha outro horário ou receba o estorno integral.
 > `[ Ver horários ]` `[ Quero o estorno ]`
 
-> ✅ ***22/11/2026 — fechar o dia, reserva paga, no MVP*** (`cancelamentos.md` §5.3,
+> ✅ ***Fechar o dia, reserva paga, no MVP*** (`cancelamentos.md` §5.3,
 > `docs/arch/telas.md` §17.11.17). **A devolução é pelo pet shop, pelo Pix, em até 24 horas.** O
 > texto acima é o do step 2 (estorno automático); no MVP, *"receba o estorno integral"* e
-> *"Quero o estorno"* não valem sem dizer quem devolve — a linha passa a seguir o modelo do topo
+> *"Quero o estorno"* não valem sem dizer quem devolve — a linha segue o modelo do topo
 > do §10: *"O {pet shop} devolve o valor inteiro pelo Pix · R$ X"* + *"Em até 24 horas, fora da
 > {BRAND.name}. Se não chegar, fale com o pet shop."* O texto final fica para a submissão (**G2**).
 
-### 🆕 Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela — *22/11/2026*
+### 🆕 Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela
 
 Sai quando o dono fecha o dia e a reserva ainda está `AGUARDANDO_PAGAMENTO`: ela é cancelada **sem
 nada a devolver** (`cancelamentos.md` §5.3). Fura a janela pelo mesmo motivo do *"Fornecedor
@@ -624,7 +619,7 @@ cancelou"*. Simulada no MVP, aparece em *"Mensagens simuladas"* (`docs/arch/tela
 > desculpas. Como o Pix ainda não tinha sido feito, não há nada a pagar. Escolha outro
 > horário: {link}.
 
-### 🆕 Endereço novo da loja · `utility` · respeita janela — *22/11/2026*
+### 🆕 Endereço novo da loja · `utility` · respeita janela
 
 Sai quando a dona **aprova** a mudança de endereço da loja (`docs/arch/telas.md` §17.11.19 itens 16
 e 17), **uma por reserva futura** do pet shop. **Com vários pets, os nomes vão juntos, cada um com o
@@ -634,7 +629,7 @@ seu artigo.** Simulada no MVP, aparece em *"Mensagens simuladas"*.
 > {hora} e {hora + 10 min}, será em {endereço novo}.
 > Qualquer dúvida, fale com o pet shop: {telefone}.
 
-### 🆕 Busca não realizada — o tutor não desceu · `utility` · **não** respeita janela — *G63, 14/11/2026*
+### 🆕 Busca não realizada — o tutor não desceu · `utility` · **não** respeita janela — *G63*
 
 Operacional de atendimento em curso — por isso fura a janela de silêncio (§3). Sai **quando o pet
 shop marca "Busca não realizada"**, com a prova completa (`cancelamentos.md` §4.4). O que a
@@ -650,7 +645,7 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 > ⚠️ **Nunca oferecer "levar o pet até a loja".** E o artigo do pet vai dentro da variável (N10).
 > Com taxi dog **"Incluso"**, a mensagem não fala em valor retido.
 
-### 🆕 Pedido de remarcação (o dono mudou o horário ou o roteiro) · `utility` · respeita janela — *N13, 14/11/2026*
+### 🆕 Pedido de remarcação (o dono mudou o horário ou o roteiro) · `utility` · respeita janela — *N13*
 
 **Não é o "Fornecedor cancelou"** — o agendamento **continua valendo** (`cancelamentos.md` §5.5).
 O que a mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
@@ -694,7 +689,7 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
 > É a transparência que serve de dissuasão (`catalogo-servicos.md` §4.5), e por isso a
 > mensagem é informativa, nunca acusatória.
 
-### 🆕 Pix confirmado · `utility` · respeita janela — *18/11/2026*
+### 🆕 Pix confirmado · `utility` · respeita janela
 
 Sai quando o pet shop toca **"Recebi o Pix"** na agenda do dia (`AGUARDANDO_PAGAMENTO` →
 `AGENDADO`, `docs/arch/modelagem-dados.md` §3.7.3). É **informação nova**: a reserva está garantida. Não é
@@ -702,7 +697,7 @@ operacional de atendimento em curso, então respeita a janela de silêncio (§3)
 (§1.1), não por pet. O texto final fica para a submissão (**G2**), alinhado com a tela de
 confirmação (`marca-identidade.md` §6.2) e com o M1 (ver *"Antes de submeter"*, no topo do §10).
 
-### 🆕 Reserva cancelada por falta de pagamento · `utility` · **não** respeita janela — *18/11/2026*
+### 🆕 Reserva cancelada por falta de pagamento · `utility` · **não** respeita janela
 
 Sai quando o pet shop toca **"Cancelar por falta de pagamento"** (`docs/arch/modelagem-dados.md` §3.7.3). Fura
 a janela pelo mesmo motivo do *"Fornecedor cancelou"*: o tutor pode estar a caminho. O que a
@@ -715,7 +710,7 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 > ⚠️ **Nada de retenção, nem de "erro seu"**: não conta na confiabilidade de nenhum dos lados, e
 > o horário volta a ficar livre. Se o tutor tinha pago, quem devolve é o pet shop (G65).
 
-> ✅ ***19/11/2026 — sai também quando a reserva expira*** (`docs/arch/modelagem-dados.md` §3.7.3;
+> ✅ ***Sai também quando a reserva expira*** (`docs/arch/modelagem-dados.md` §3.7.3;
 > `docs/telas.md`, pergunta 12): sem *"Recebi o Pix"* em 20 min, a reserva vai a
 > `EXPIRADO` com origem `SISTEMA` (T-067), e o tutor recebe **esta mesma mensagem**. Na tela ele vê
 > *"Reserva expirada"*, com *"Se você já fez o Pix, fale com o {pet shop}."* (`marca-identidade.md`
@@ -724,7 +719,7 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 > **As duas saem pelo motor de notificações (T-022)**, só em log no MVP, como as outras; os
 > templates entram na fila da Meta junto com os demais (**G2**).
 
-### 10.1 E-mails — não são WhatsApp · *22/11/2026*
+### 10.1 E-mails — não são WhatsApp
 
 Saem **por e-mail de verdade** no MVP (o WhatsApp real é step 2), pelo provedor de e-mail do
 `docs/arch/hospedagem.md` §13.1 (**T-080**). Não passam pela Meta nem pela janela de silêncio.
@@ -745,23 +740,23 @@ finais dos três entram com as tarefas (T-070, T-042) e vão ao advogado junto c
  
 | # | Pendência | Situação |
 |---|---|---|
-| ~~N1~~ | Janela de silêncio | ✅ **07:00–21:00** *(25/08)* |
-| ~~N2~~ | Tolerância de espera do motorista / da fila | ✅ **15 minutos** (§8) *(revista em 14/11; era 10 desde 25/08)* |
-| ~~N3~~ | Fornecedor recebe WhatsApp fora do expediente? | ✅ **Não** — com contrapartida no painel (§9.1) *(07/09)* |
-| ~~N4~~ | Textos dos templates | ✅ **Completos** — §10 *(07/09)* |
-| ~~N5~~ | Deslize de fila abaixo de 1h30 | ✅ **≥ 20 min, e a cada +30** (§6.3) *(07/09)* |
-| ~~N6~~ | Modelagem de `ViagemTaxiDog` e `ParadaMovel` | ✅ `docs/arch/modelagem-dados.md` **3.5.4** e **3.5.5** |
-| ~~N7~~ | Onde a reconfirmação de peso de filhote encaixa | ✅ **Não é mensagem, é tela** (§2.4) *(07/09)* |
-| ~~N8~~ | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) *(07/09)* |
-| ~~N9~~ | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) *(14/11)* |
-| ~~N10~~ | Onde vai o artigo do pet nos templates? | ✅ **Dentro da variável** — `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" (§10) *(14/11)* |
-| N11 | ⬜ **Volta separada do taxi dog (P5, `multiplos-pets.md` §3.2.2): a previsão de retorno e o aviso de entrega saem por pet?** *(14/11)* Hoje não: **(a)** a previsão de retorno é uma por reserva (M1, §5.7) — com a volta separada são dois horários, e o tutor não é avisado quando a montagem separa; **(b)** *"Serviço concluído"* com taxi dog diz *"já está a caminho de casa"*, falso para o pet que espera o outro para voltar junto; **(c)** o *"motorista a caminho"* da entrega é por viagem (§5.2), mas não está dito se lista só os pets daquela viagem | Antes de submeter os templates à Meta |
- | ~~N12~~ | Taxi dog: tutor não desceu na busca / ninguém em casa na entrega | ✅ **O motorista segue a rota**; o pet shop é avisado no painel; o tutor, em cada passo; não comparecimento só pelo `cancelamentos.md` §4.1 (§5.12) *(14/11)* · o dinheiro da busca não realizada: **G63**, `cancelamentos.md` §4.4 |
-| ~~N13~~ | Mensagem quando o dono muda horário ou roteiro que atinge cliente | ✅ **Pedido de remarcação** — pontual ou de vez, 2 sugestões em botões, sem resposta o horário fica (§10) *(14/11)* |
+| N1 | Janela de silêncio | ✅ **07:00–21:00** |
+| N2 | Tolerância de espera do motorista / da fila | ✅ **15 minutos** (§8) |
+| N3 | Fornecedor recebe WhatsApp fora do expediente? | ✅ **Não** — com contrapartida no painel (§9.1) |
+| N4 | Textos dos templates | ✅ **Completos** — §10 |
+| N5 | Deslize de fila abaixo de 1h30 | ✅ **≥ 20 min, e a cada +30** (§6.3) |
+| N6 | Modelagem de `ViagemTaxiDog` e `ParadaMovel` | ✅ `docs/arch/modelagem-dados.md` **3.5.4** e **3.5.5** |
+| N7 | Onde a reconfirmação de peso de filhote encaixa | ✅ **Não é mensagem, é tela** (§2.4) |
+| N8 | Formato do teto de tempo fora de casa | ✅ **Minutos absolutos** (§5.6) |
+| N9 | O aviso de atraso diz o motivo? | ✅ **Sim, em quatro variantes**; trânsito só com declaração **e** medição (§6.4) |
+| N10 | Onde vai o artigo do pet nos templates? | ✅ **Dentro da variável** — `{{1}}` = "do Thor" \| "da Lulu" \| "de Mel" (§10) |
+| N11 | ⬜ **Volta separada do taxi dog (P5, `multiplos-pets.md` §3.2.2): a previsão de retorno e o aviso de entrega saem por pet?** Hoje não: **(a)** a previsão de retorno é uma por reserva (M1, §5.7) — com a volta separada são dois horários, e o tutor não é avisado quando a montagem separa; **(b)** *"Serviço concluído"* com taxi dog diz *"já está a caminho de casa"*, falso para o pet que espera o outro para voltar junto; **(c)** o *"motorista a caminho"* da entrega é por viagem (§5.2), mas não está dito se lista só os pets daquela viagem | Antes de submeter os templates à Meta |
+ | N12 | Taxi dog: tutor não desceu na busca / ninguém em casa na entrega | ✅ **O motorista segue a rota**; o pet shop é avisado no painel; o tutor, em cada passo; não comparecimento só pelo `cancelamentos.md` §4.1 (§5.12) · o dinheiro da busca não realizada: **G63**, `cancelamentos.md` §4.4 |
+| N13 | Mensagem quando o dono muda horário ou roteiro que atinge cliente | ✅ **Pedido de remarcação** — pontual ou de vez, 2 sugestões em botões, sem resposta o horário fica (§10) |
 
 **Uma pendência aberta neste documento: N11.** Os templates novos do N12 e do N13 vão com o
 **G2**, e também os dois de pagamento do MVP — *"Pix confirmado"* e *"Reserva cancelada por
-falta de pagamento"* (§10) *(18/11)*.
+falta de pagamento"* (§10).
  
 ---
  

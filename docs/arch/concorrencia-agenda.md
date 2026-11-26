@@ -1,8 +1,8 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 10. Ponto 3 — Concorrência e integridade da agenda ✅ *fechado em 27/08 · ampliado em 29 e 30/08* · decisões de abertura da E2 em 16/09 (§10.8) · E2.4 em 17/09 (§10.9) · E2.5 em 21/09 (§10.10)
+## 10. Ponto 3 — Concorrência e integridade da agenda ✅ · decisões de abertura da E2 (§10.8) · E2.4 (§10.9) · E2.5 (§10.10)
  
 ### 10.1 O critério
  
@@ -41,7 +41,7 @@ ALTER TABLE viagem_taxi_dog ADD CONSTRAINT veiculo_sem_sobreposicao
  
 **`AGUARDANDO_PAGAMENTO` entra na lista** — é o que trava o slot durante os 20 minutos.
  
-**E dois CHECKs que fecham o furo do nulo** — *16/09/2026, §10.8 D1.* `profissional_id WITH =`
+**E dois CHECKs que fecham o furo do nulo** — *§10.8 D1.* `profissional_id WITH =`
 não compara nulo com nada: sem eles, um agendamento sem recurso escaparia da trava.
  
 ```sql
@@ -88,7 +88,7 @@ partir de 1h30 ele é consultado** (`cancelamentos.md` §7).
  
 | Tarefa | Frequência | Onde a regra mora |
 |---|---|---|
-| Expirar `AGUARDANDO_PAGAMENTO` — *no MVP desde 19/11/2026: o Pix sem "Recebi o Pix" em 20 min (**T-067**)* | a cada minuto | `docs/arch/modelagem-dados.md` §3.7.3 |
+| Expirar `AGUARDANDO_PAGAMENTO` — *no MVP: o Pix sem "Recebi o Pix" em 20 min (**T-067**)* | a cada minuto | `docs/arch/modelagem-dados.md` §3.7.3 |
 | **Reconciliar pagamentos pendentes** | a cada N min | `docs/arch/financeiro.md` §14.5 |
 | **Varrer a régua de notificações** | a cada minuto | `docs/arch/motor-notificacoes.md` §15.1 |
 | Checar atraso de 1h e de 1h30 | contínua | `cancelamentos.md` §7 |
@@ -124,18 +124,18 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
 ### 10.7 Isolamento e ordem de lock
  
 **A constraint é o que permite ficar em `READ COMMITTED`.**
-**Ordem consistente de lock** — *revista em 16/09/2026, §10.8 D4:*
+**Ordem consistente de lock** — *§10.8 D4:*
  
 - **inserção:** `(inicio, recurso_id)` — o que duas transações concorrentes disputam é o par
   recurso × horário;
 - **linhas existentes** (`FOR UPDATE`): `(inicio, id)`;
 - **entre tabelas:** `Fornecedor` → `ParadaMovel` → `Agendamento` — cadeia completa em §10.9.
  
-### 10.8 Decisões de abertura da E2 ✅ *16/09/2026*
+### 10.8 Decisões de abertura da E2 ✅
  
 | # | Pergunta | Decisão |
 |---|---|---|
-| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ *Revisto em 14/11 para o móvel:* primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (`docs/arch/modelagem-dados.md` §3.5.5.10). Sem escolha, segue a ordem de cadastro |
+| D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ No móvel: primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (`docs/arch/modelagem-dados.md` §3.5.5.10). Sem escolha, segue a ordem de cadastro |
 | D2 | Capacidade do fixo | **Derivada** dos profissionais `ATENDE`. O cálculo respeita `RegraDisponibilidade.profissional_id` quando preenchido e desconta `Bloqueio`. **Sem tela nova** — regra por profissional via Admin |
 | D3 | Concorrência do teto Σ vagas ≤ vans | `SELECT FOR UPDATE` no `Fornecedor`, em todo caminho que altera o teto — **inclusive desativar `Van`** |
 | D3b | Agendamentos ativos ≤ `vagas` da parada | `SELECT FOR UPDATE` na `ParadaMovel` antes de contar. Multi-pet trava uma vez e conta +N |
@@ -149,13 +149,12 @@ entre transações concorrentes) · vagas declaradas no fixo (contra `architectu
 **Tradução de erro:** `ExclusionViolation` e `DeadlockDetected` viram a mensagem de §10.6 —
 nunca "erro interno".
  
-### 10.9 Decisões de construção da E2.4 — *17/09/2026*
+### 10.9 Decisões de construção da E2.4
  
 - **A** — No móvel o agendamento ocupa a vaga inteira: `fim = inicio + duracao_vaga` (a mesma janela
   do teto; o deslocamento é invisível, `architecture.md` §4.22).
 - **B** — Serviço com duração maior que a vaga → recusa.
-- **C** — ~~O serviço de criação recebe a duração já composta~~ — **substituída na E3.2a**:
-  `criar_reserva` agora COMPÕE o atendimento internamente, antes de qualquer lock (`docs/arch/modelagem-dados.md` §3.4.9).
+- **C** — `criar_reserva` COMPÕE o atendimento internamente, antes de qualquer lock (`docs/arch/modelagem-dados.md` §3.4.9).
 - **D** — Antecedência mínima e máxima (`docs/arch/modelagem-dados.md` §3.5.7) é conferida na criação, com parâmetros configuráveis
   (`architecture.md` §4.12): `ANTECEDENCIA_MINIMA_MINUTOS = 30` e `ANTECEDENCIA_MAXIMA_DIAS = 30` — "1 mês" vira 30 dias,
   o mesmo horizonte da remarcação.
@@ -166,19 +165,19 @@ nunca "erro interno".
   etapa. Bloqueio da **loja inteira** trava todos os `ATENDE` ativos, em ordem de id. **O Admin do
   `Bloqueio` passa pelo serviço**, como o da `ParadaMovel`.
 - **F** — Móvel sequencial: o pet seguinte vai numa parada posterior e tenta primeiro a van do pet
-  anterior (`multiplos-pets.md` §3.3). ✅ *14/11/2026:* **vale mesmo que a vaga seguinte tenha
+  anterior (`multiplos-pets.md` §3.3). ✅ **Vale mesmo que a vaga seguinte tenha
   outra van escolhida** — a van que já está no endereço ganha da escolha da vaga, se estiver
   livre (`docs/arch/modelagem-dados.md` §3.5.5.10).
 - **G** — Remanejo e `AgendamentoEvento` são E2.5.
 - **Ordem de lock completa:** `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
   recursos em ordem de `(inicio, id)`. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
   teto. No **móvel** o lock da van candidata vive num **savepoint**: desfeito, solta o lock e tenta
-  a próxima. No **fixo**, desde 24/11/2026 (T-060), não há candidato: o profissional é o do plano,
+  a próxima. No **fixo** não há candidato: o profissional é o do plano,
   travado com a query escopada no fornecedor, e plano que não vale mais derruba a reserva com a
   mensagem do §10.6. ⚠️ A sequência do plano pode travar profissionais em ordem decrescente de id
   (12h a Maria, 13h o João), enquanto o bloqueio da loja trava todos por id — um deadlock possível,
   traduzido do lado da reserva; do lado do Admin do bloqueio, ainda sem tradução (achado do
-  `revisor-de-agenda` na T-060, registrado como risco, sem mudança de lock). ⚠️ O
+  `revisor-de-agenda`, registrado como risco, sem mudança de lock). ⚠️ O
   lock é na linha do recurso, sem dimensão de horário — reserva multi-pet ainda pode cruzar com
   outra; `DeadlockDetected` é o que §10.6 já traduz.
 - ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de
@@ -195,7 +194,7 @@ nunca "erro interno".
   depois (G11) sem mexer em quem chama. Constante de **estrutura** (o passo de 30 min da grade) não é
   parâmetro e não mora lá.
  
-### 10.10 Decisões de construção da E2.5 — *21/09/2026*
+### 10.10 Decisões de construção da E2.5
  
 Eventos (`docs/arch/modelagem-dados.md` §3.7.5), máquina de estados (`docs/arch/modelagem-dados.md` §3.7.2) e remanejo — o que o §10.9 G deixou marcado.
  

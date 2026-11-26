@@ -1,8 +1,8 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 13. Ponto 7 — Hospedagem, ambientes e observabilidade ✅ *fechado em 31/08/2026*
+## 13. Ponto 7 — Hospedagem, ambientes e observabilidade ✅
  
 ### 13.1 A escolha
  
@@ -28,7 +28,7 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 ⚠️ **O worker importa os mesmos serviços que a view** (`architecture.md` §4.1).
  
-> ⚠️ **Nesta etapa (E0) sobe só o WEB — fechado em 10/09/2026.** O Background Worker não
+> ⚠️ **Nesta etapa (E0) sobe só o WEB.** O Background Worker não
 > tem plano gratuito, e ainda não haveria o que ele executasse: a tabela do `docs/arch/concorrencia-agenda.md` §10.4 (expirar
 > pagamento, varrer notificação, reconciliar, repasse) só existe a partir da E5. O worker
 > entra junto com a primeira tarefa agendada de verdade — G35.
@@ -40,11 +40,11 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
 > **Mesma lógica para o `pg_dump` semanal (§13.6):** é tarefa de worker, entra com ele.
 > Sem conta no R2 ainda.
 
-> ✅ **Revisto em 25/11/2026 — o worker roda só local até o teste, sem custo.** A T-021 sobe o
+> ✅ **O worker roda só local até o teste, sem custo.** A T-021 sobe o
 > `qcluster` na máquina local, **sem Background Worker no `render.yaml`**. Produção e
 > demonstração seguem só com o web. Pagar o worker no teste — ou rodar o da máquina da Thábata
 > apontado ao banco da demonstração — se decide na T-043 (G83). O `/health/` fica condicionado
-> por variável (§13.5, nota de 25/11).
+> por variável (§13.5).
  
 ### 13.3 ⚠️ Região — a armadilha e a escolha
  
@@ -59,8 +59,8 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 **O que precisa estar perto do banco é o app, não o usuário.**
  
-> ✅ **Corrigido em 11/09/2026: Virginia era o meio, não o fim.** O plano gratuito do Neon
-> não tem `us-east-1` (N. Virginia) — só `aws-us-east-2` (Ohio). A decisão original era
+> ✅ O plano gratuito do Neon
+> não tem `us-east-1` (N. Virginia) — só `aws-us-east-2` (Ohio). A decisão é
 > **app e banco na mesma região**; o Render acompanha o banco, não o contrário. Arranjo
 > final: **Render Ohio + Neon `aws-us-east-2`**.
  
@@ -78,13 +78,13 @@ webhook**, e testar webhook contra `localhost` exige túnel.
  
 **Até lá o branch do Neon cobre o caso perigoso.**
 
-> ✅ **Revisto em 15/11/2026 — ambiente de demonstração no MVP; staging vai para o step 2.**
+> ✅ **Ambiente de demonstração no MVP; staging vai para o step 2.**
 > O teste do MVP roda num **ambiente de demonstração**: **serviço Render separado + branch do
 > Neon**, com **dados fictícios**. O seed só roda ali, liberado por **variável explícita**, e
-> **nunca em produção**. Construção: **T-005** (e T-043). O staging com webhook era da E5, que
-> foi para o step 2.
+> **nunca em produção**. Construção: **T-005** (e T-043). O staging com webhook é da E5, que
+> é step 2.
 >
-> ✅ **Como ficou — 17/11/2026 (T-005):**
+> ✅ **Como ficou:**
 > - **`PETHUB_AMBIENTE`** (`desenvolvimento` · `demonstracao` · `producao`) é configuração.
 >   Se falta, vale `producao`, como o `DEBUG`. Valor inválido quebra o boot. Ele vira o
 >   `environment` do Sentry, que é o que separa os eventos da demonstração dos de produção no
@@ -97,17 +97,17 @@ webhook**, e testar webhook contra `localhost` exige túnel.
 >   branch, e não os dados copiados de produção.
 > - **O `admin` do seed tem senha própria**, fora da tabela entregue a quem testa (revisão de
 >   segurança). O superusuário vê todas as empresas, tutores e endereços.
-> - **`pethub-demo` no `render.yaml`**, plano **Free**, acompanhando a `main`. O plano foi
->   decidido com a Thábata em 17/11: sobe para Starter quando o teste começar (G30). O seed
+> - **`pethub-demo` no `render.yaml`**, plano **Free**, acompanhando a `main`. Sobe para
+>   Starter quando o teste começar (G30). O seed
 >   roda **da máquina local**, apontado para o branch `demonstracao` do Neon, e não no build:
 >   a senha sai no terminal de quem roda, e um deploy não troca as senhas. Passo a passo em
 >   `claude/testar-telas.md`.
 > - **Rota `/demonstracao/erro/`**, só em `demonstracao` e só para superusuário (404 fora
 >   disso, inclusive para anônimo). Serve para conferir o G51 num evento real. Não tem limite de
 >   chamadas, o que é aceito porque só a equipe chega até ela. O rate limit geral é o G52 (T-041).
-> - **Sem worker** no `pethub-demo`: ~~ele sobe com a T-021~~ *(25/11/2026: a T-021 roda o
+> - **Sem worker** no `pethub-demo`: a T-021 roda o
 >   worker só local; o worker do teste — máquina local apontada ao banco da demonstração ou
->   Render pago — se decide na T-043, G83)*.
+>   Render pago — se decide na T-043 (G83).
  
 ### 13.5 ⚠️ Observabilidade — o sinal de vida do worker é o item nº 1
  
@@ -122,16 +122,16 @@ um monitor de uptime bate no /health/ e avisa
 | **Sentry** — free, 5.000/mês | ✅ **E0** |
 | **`/health/`** — banco na E0, sinal de vida do worker na E5 (G35) | ✅ **E0** (parcial) |
 | **Monitor de uptime** | ⬜ **E0** — pendente |
-| **Alerta de `pg_dump` que falhou** | ~~**E5**, com o worker~~ → **antes do oficial, com o worker (T-021)** *(15/11/2026)* |
+| **Alerta de `pg_dump` que falhou** | **antes do oficial, com o worker (T-021)** |
 | **Alerta de horizonte de vagas curto** | **E4** |
-| **Alerta de reconciliação com divergência** | ~~**E5**~~ → **step 2** *(15/11/2026 — sem gateway no MVP)* |
+| **Alerta de reconciliação com divergência** | **step 2** *(sem gateway no MVP)* |
 | **Taxa de falha de entrega de mensagem** | **E6** |
  
 ⚠️ **O `/health/` não pode consultar só o banco.** Um 200 com o worker morto é pior que
 não ter health check. *(Vale a partir da E5 — antes disso não existe worker; G35.)*
 
-> ✅ **Revisto em 25/11/2026 — o sinal de vida é condicionado por variável.** Com o worker só
-> local até o teste (§13.2, nota de 25/11), **`PETHUB_WORKER_ATIVO`** (padrão desligado) diz se o
+> ✅ **O sinal de vida é condicionado por variável.** Com o worker só
+> local até o teste (§13.2), **`PETHUB_WORKER_ATIVO`** (padrão desligado) diz se o
 > ambiente tem worker. **Ligada**, o `/health/` responde 503 com sinal de vida de mais de 5 min.
 > **Desligada**, continua conferindo só o banco — produção e demonstração, sem worker, seguem 200.
 > A regra acima vale onde há worker. Construção: T-021.
@@ -151,7 +151,7 @@ quando falhar.**
 - **Segredo de produção nem é gerado dentro da sessão do Claude Code** — quando o provedor
   souber gerar (`generateValue` no Render), ele gera; o que ninguém viu não vaza.
 - **Toda conta no e-mail da empresa**, nunca pessoal (G22).
-- **Deploy automático do `main`, só depois do CI verde** — *25/09/2026*. **A porta do
+- **Deploy automático do `main`, só depois do CI verde**. **A porta do
   deploy é o CI, não o merge:** o `render.yaml` declara `autoDeployTrigger: checksPass` no
   `pethub-web`, e o Render só publica o commit da `main` cujos checks do GitHub passaram.
   **Branch protection do GitHub não se aplica** — repo privado no plano free não tem —,
@@ -180,7 +180,7 @@ quando falhar.**
 > statements — a combinação quebra de forma intermitente). O **branching** é o único
 > recurso deles que interessa, e é E5, pelo painel.
  
-### 13.9 `static/css/output.css` vai para o Git — *fechado em 10/09/2026*
+### 13.9 `static/css/output.css` vai para o Git
  
 **Motivo:** a imagem de produção do Render fica só Python, sem Node. Buildar o CSS no
 deploy para gerar um arquivo que só muda quando um template muda não paga a complexidade
@@ -201,7 +201,7 @@ falha silenciosa.
 template — pega tanto `@source` mal configurado quanto CSS desatualizado esquecido antes
 do commit.
  
-### 13.10 `settings.py` fail-closed — *fechado em 10/09/2026*
+### 13.10 `settings.py` fail-closed
  
 Arquivo único de settings, dirigido por variável de ambiente (`python-dotenv` +
 `dj-database-url`). Quebrar em `base`/`production` não paga a complexidade: o que muda

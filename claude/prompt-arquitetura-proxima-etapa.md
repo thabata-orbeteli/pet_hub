@@ -1,8 +1,7 @@
 # Kickoff — próximo chat de arquitetura
 
-> **Ponto de partida — 25/11/2026.** Reescrito curto: o retrato da hora fica no topo do
-> `docs/status.md` (*"Situação em 25/11/2026"*), não aqui. *(O kickoff de 16/11 — PRs #10–#14,
-> triagem A1–A21, decisões D1–D6 — está no histórico do Git.)*
+> **Ponto de partida — 25/11/2026.** O retrato da hora fica no topo do `docs/status.md`
+> (*"Situação em 25/11/2026"*), não aqui.
 >
 > Colar no início da próxima conversa de arquitetura. Substitui qualquer kickoff anterior. O
 > Git é a fonte da verdade (`orquestracao-e-modelos.md` §8): ler do repositório, não da memória

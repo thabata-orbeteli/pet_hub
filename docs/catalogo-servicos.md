@@ -2,11 +2,8 @@
  
 > Definição das **categorias padronizadas pela plataforma**. É o vocabulário fixo que
 > todo fornecedor usa — não é texto livre. Vira dado semente (seed) do banco.
-> Alimenta a sub-decisão **3.4** de `docs/arch/modelagem-dados.md`, **fechada em 25/08/2026**.
+> Alimenta a sub-decisão **3.4** de `docs/arch/modelagem-dados.md`, **fechada**.
 >
-> **Data:** 24/08/2026 · atualizado em 25/08/2026 (§1.6, §1.11, §1.12, §4.2, §4.5–§4.7,
-> §5, §6.2, §6.5) · **atualizado em 14/09/2026** — correção de pelo duplo: §1.1, §1.3,
-> §1.4, §1.7, §1.8, §1.12, §3.2, §3.5, **§5.7 (novo)**, K2 e K11
 > **Fontes:** referências de mercado 2026 + prática de campo + validação veterinária (Thábata)
  
 ---
@@ -23,13 +20,9 @@ Duração real varia de ~40 min (pelo curto, porte mini) a ~2h30 (pelo duplo, po
 grande). **A secagem, não a lavagem, é o gargalo** em pelo duplo e longo — é ela que
 explica as 2h30.
  
-> ⚠️ **Corrigido em 14/09/2026.** A versão anterior dizia que *"em pelo duplo a remoção do
-> subpelo acontece dentro do banho"*. **Não acontece.** O banho com soprador tira **pelo
+> ⚠️ **Em pelo duplo, a remoção do subpelo não acontece dentro do banho.** O banho com soprador tira **pelo
 > morto solto**; remover subpelo é trabalho próprio, com ferramenta própria e tempo
 > próprio — e no catálogo ele tem nome: **trimming** (§1.7) e **stripping** (§1.8).
->
-> A frase errada foi o que esvaziou a coluna do pelo duplo e o que sustentava o descarte do
-> K2 por motivo equivocado.
  
 ### 1.2 Tosa higiênica
  
@@ -49,7 +42,7 @@ Conhecida comercialmente por vários nomes — *tosa bebê*, *tosa verão*, *tos
 que **são a mesma coisa**. Padronizar o nome é justamente uma das razões de o catálogo
 ser fechado.
  
-⚠️ **`NAO_APLICAVEL` em três pelagens** — *fechado em 14/09/2026*:
+⚠️ **`NAO_APLICAVEL` em três pelagens**:
  
 | Pelagem | Por quê |
 |---|---|
@@ -57,11 +50,10 @@ ser fechado.
 | **`DUPLO`** | corta na raiz, atinge o subpelo e descaracteriza o pelo de cobertura — §3.2 |
 | `DURO` | amolece o pelo e desbota a cor, de forma permanente — §3.5 |
  
-> ⚠️ **Em pelo duplo isto é bloqueio, não aviso.** A versão anterior dizia
-> *"desaconselhada"*, o que não tinha tradução em sistema nenhuma. **É a única regra de
+> ⚠️ **Em pelo duplo isto é bloqueio, não aviso.** **É a única regra de
 > aplicabilidade que o pelo duplo impõe** — §5.7.
  
-### 1.4 Tosa na tesoura — *renomeada e alargada em 14/09/2026*
+### 1.4 Tosa na tesoura
  
 Corte executado majoritariamente **à tesoura**, preservando a estrutura do pelo. Cobre
 **tanto o padrão estético da raça** — Schnauzer, Poodle, Yorkshire, Shih Tzu, Westie —
@@ -104,7 +96,7 @@ depois que ele já começou**, com duas consequências ao mesmo tempo:
 (`docs/arch/roadmap.md` §8.6, step 2), e uma das duas origens da cascata de atraso
 (`cancelamentos.md` §7.4).
  
-### 1.7 Trimming — *alargado para pelo duplo em 14/09/2026*
+### 1.7 Trimming
  
 Aparo e **desbaste manual**, com tesoura de desbaste ou faca, afinando o volume **sem
 cortar o pelo na raiz**. Preserva a textura e a cor que a máquina destrói.
@@ -112,7 +104,7 @@ cortar o pelo na raiz**. Preserva a textura e a cor que a máquina destrói.
 **Existe em `DURO` e em `DUPLO`.** Em pelo duplo é um dos dois serviços que efetivamente
 **removem o subpelo** — o outro é o stripping (§1.8).
  
-### 1.8 Stripping (hand stripping) — *alargado para pelo duplo em 14/09/2026*
+### 1.8 Stripping (hand stripping)
  
 Arranca o pelo morto **pela raiz**, à mão ou com faca de stripping. É o método
 tecnicamente correto para raças de pelo duro: usar máquina nelas amolece o pelo e
@@ -140,7 +132,7 @@ unhas: nem todo estabelecimento faz os dois, e raças de orelha caída (Cocker, 
 Beagle) demandam muito mais essa limpeza que as de orelha em pé. **São itens separados
 do catálogo.**
  
-### 1.11 Escovação de dentes — *entra no catálogo, 25/08/2026*
+### 1.11 Escovação de dentes
  
 Escovação com creme dental próprio para pets, como **adicional cosmético** ao banho.
 Aplica-se a qualquer porte e pelagem.
@@ -155,20 +147,19 @@ responsabilidade legal. O nome no catálogo é **"escovação de dentes"**, e s�
  
 ### 1.12 Avaliados e descartados
  
-- **Tosa sanitária** — **fora** *(25/08/2026)*. Na prática é variação mais ampla da tosa
+- **Tosa sanitária** — **fora**. Na prática é variação mais ampla da tosa
   higiênica, e manter as duas cria sinônimos concorrentes — exatamente o problema que
   §1.3 descreve.
-- **Remoção de subpelo / deshedding** — **fora como item novo** *(revisto em 14/09/2026)*.
-  ⚠️ **A justificativa anterior estava errada** — não é que o subpelo saia dentro do banho.
-  É que **o serviço já existe no catálogo com outro nome**: quem remove subpelo é o
+- **Remoção de subpelo / deshedding** — **fora como item novo**, porque **o serviço já
+  existe no catálogo com outro nome**: quem remove subpelo é o
   **trimming** (§1.7) e o **stripping** (§1.8). Criar "deslanche" seria um terceiro nome
   para o que os dois já fazem.
 - **Taxa de manejo** — não é serviço. Virou **condição do pet** (§4.2 e §4.6).
 > ⚠️ **Risco de nomenclatura, aberto:** parte do mercado vende esse trabalho como
 > *"deslanche"*, e o tutor pode não reconhecer "trimming"/"stripping". O catálogo é fechado
 > para matar sinônimo, mas o nome escolhido precisa ser o que o cliente reconhece. **Levar
-> junto no K7**, ~~na validação com os 3–4 pet shops~~ observado no catálogo que o dono do Studio
-> lança no autocadastro do teste *(26/11/2026)*.
+> junto no K7**, observado no catálogo que o dono do Studio
+> lança no autocadastro do teste.
  
 ---
  
@@ -228,7 +219,7 @@ não há comprimento a cortar.
  
 Serviços aplicáveis: banho, tosa higiênica, hidratação, unhas, ouvido, dentes.
  
-### 3.2 `DUPLO` — *corrigido em 14/09/2026*
+### 3.2 `DUPLO`
  
 Camada externa mais um **subpelo denso**. Solta muito pelo em época de troca.
  
@@ -237,8 +228,7 @@ termorregulação — o subpelo isola tanto do frio quanto do calor. É a maior 
 conflito entre tutor e tosador: o tutor pede tosa "para o cachorro não sentir calor", e
 é justamente o oposto.
  
-> ⚠️ **A versão anterior dizia "não se tosa pelo duplo", e isso está errado.** Tosa
-> existe — **à tesoura** (§1.4). O que não existe é **máquina** (§1.3). O ursinho e o boo
+> ⚠️ **Tosa existe — à tesoura** (§1.4). O que não existe é **máquina** (§1.3). O ursinho e o boo
 > do Spitz são tosa na tesoura, e são dos cortes mais vendidos do Brasil.
  
 **O que essas raças precisam, além do banho bem feito:** **trimming** e **stripping**
@@ -268,9 +258,8 @@ a pelagem que mais gera desembolo. Exige tosa regular.
 Pelo áspero e quebradiço. **Máquina descaracteriza permanentemente** — por isso trimming
 e stripping são o método correto aqui.
  
-> ⚠️ **Corrigido em 14/09/2026:** a versão anterior dizia que o pelo duro era *"a única
-> pelagem onde trimming e stripping existem"*. **Não é** — eles existem também em pelo
-> duplo (§1.7, §1.8).
+> ⚠️ **O pelo duro não é a única pelagem onde trimming e stripping existem** — eles existem
+> também em pelo duplo (§1.7, §1.8).
  
 *Schnauzer, Fox Terrier, Airedale, West Highland White, Border Terrier.*
  
@@ -298,7 +287,7 @@ não consegue executar:
 > As três seguem o mesmo princípio, hoje boa prática em `architecture.md` §4.8:
 > **declaração de aptidão é filtro de busca, não descoberta.**
  
-### 4.2 Manejo — *resolvido em 25/08/2026*
+### 4.2 Manejo
  
 Manejo **não é serviço do catálogo nem eixo da matriz de preços** — é uma **condição do
 pet**, com política declarada por fornecedor. Ver §4.6.
@@ -317,9 +306,9 @@ Derivada da raça, com o tutor podendo corrigir, cobrindo SRD e mestiços.
  
 As pessoas erram ao escolher "médio", mas sabem que o cachorro tem uns 8 quilos. O
 sistema deriva o porte, e ainda se ganha o peso real para recalibrar as faixas depois.
-*Fechado em 25/08/2026 — `docs/arch/modelagem-dados.md` §3.3.*
+*`docs/arch/modelagem-dados.md` §3.3.*
  
-### 4.5 Peso aferido no atendimento — *fechado em 25/08/2026*
+### 4.5 Peso aferido no atendimento
  
 O que determina o custo real é o **tempo de atendimento**. Porte e pelagem são
 aproximações úteis, não a verdade — por isso vale cronometrar ~30 atendimentos por porte
@@ -354,7 +343,7 @@ próxima vez**. O pet shop preenche por interesse próprio, não por disciplina.
 > tutor **reverter** o peso depois de corrigido — não a divergência em si, que na maioria
 > das vezes é chute de boa-fé, inclusive de filhote que cresceu (§4.7).
  
-### 4.6 Condições do pet — *fechado em 25/08/2026*
+### 4.6 Condições do pet
  
 | Condição | Como é determinada |
 |---|---|
@@ -377,7 +366,7 @@ Os minutos não são funcionalidade de preço, são **correção de agenda** —
 30 min a mais sem esse tempo reservado faz o dia inteiro escorregar, e a duração alimenta
 também a fila da van e a capacidade da viagem de taxi dog.
  
-### 4.7 Filhote — não é condição, é deriva de peso — *fechado em 25/08/2026*
+### 4.7 Filhote — não é condição, é deriva de peso
  
 **Filhote não gera acréscimo de preço nem de tempo.** O problema dele é outro: ele **muda
 de porte entre um banho e o outro**. Um pet que começa a tomar banho com 3 meses estará
@@ -396,7 +385,7 @@ tiver menos de ~1 ano. **Step 2** — `docs/arch/roadmap.md` §8.8 e `notificaco
 |---|---|
 | `COBRADO` | Item próprio no carrinho, com preço. |
 | `INCLUSO` | Não cobra quando vem junto do serviço âncora (banho). |
-| `NAO_OFERECE` | Nem aparece para o cliente — **se não é oferecido em nenhum perfil**. Oferecido em outro perfil, aparece ~~em cinza~~ com *"Esse lugar não faz para o perfil {do/da/de} {pet}"*, sem esmaecer *(14/11/2026, §6.2; texto e "sem esmaecer" em 22/11/2026)*. |
+| `NAO_OFERECE` | Nem aparece para o cliente — **se não é oferecido em nenhum perfil**. Oferecido em outro perfil, aparece com *"Esse lugar não faz para o perfil {do/da/de} {pet}"*, sem esmaecer *(§6.2)*. |
  
 São **três estados, não dois** — "não oferece" é diferente de "oferece de graça", e
 tratar os dois como o mesmo faz o catálogo mentir para o cliente.
@@ -404,7 +393,7 @@ tratar os dois como o mesmo faz o catálogo mentir para o cliente.
 > Virou regra geral em `architecture.md` §4.9: **toda declaração do fornecedor tem três
 > estados, nunca dois.** Vale para serviços e para condições (§4.6).
  
-### 5.1 ⚠️ O modo varia por célula, não só por serviço — *corrigido em 25/08/2026*
+### 5.1 ⚠️ O modo varia por célula, não só por serviço
  
 **Corte de unhas pode ser incluso no banho de um porte e cobrado em outro.** O que é
 cortesia num cão pequeno é trabalho de verdade num grande — e o pet shop precifica isso.
@@ -473,22 +462,22 @@ promoção tem vigência. `ItemCatalogo` nasce com `vigencia_inicio` e `vigencia
  
 **Não construir gestão de promoção no MVP** — só reservar o espaço.
  
-### 5.6 ⚠️ O onboarding do fornecedor é o gargalo — *resolvido em 25/08/2026*
+### 5.6 ⚠️ O onboarding do fornecedor é o gargalo
  
 A matriz é ~10 serviços × 5 portes × 5 pelagens, agora carregando **modo, preço e
 duração** por célula. **Nenhum dono de pet shop preenche isso célula a célula — e sem
 oferta cadastrada não há produto.** É gargalo de negócio, não detalhe de UX.
  
 **Resolução do K6 — armazenar A, cadastrar com B:** o dado é a **matriz explícita**; a
-**tela** pede ~~preço e modo base por serviço, mais multiplicadores de porte e pelagem~~ o
+**tela** pede o
 **cadastro em lote abaixo**, gera a matriz, e deixa o dono ajustar as células fora da regra.
 
-> ✅ **K6 revisto em 14/11/2026 — o "B" deixou de ser multiplicador.** O dado continua sendo a
-> **matriz explícita** (A). O que mudou é **como o dono cadastra**: ele não pensa em *"o grande
+> ✅ **No K6, o "B" não é multiplicador.** O dado é a
+> **matriz explícita** (A). **Como o dono cadastra**: ele não pensa em *"o grande
 > custa 1,4× o pequeno"* — ele tem a tabela de balcão na cabeça, **um preço e um tempo por
 > porte** (`architecture.md` §4.21). **Sem multiplicadores.**
 
-✅ **O cadastro em lote** *(14/11/2026, `docs/arch/telas.md` §17.11.14, G24)*:
+✅ **O cadastro em lote** *(`docs/arch/telas.md` §17.11.14, G24)*:
 
 - **Por serviço, o modo** — **"Cobro · Incluso no banho · Não faço"** — e **preço e tempo POR
   PORTE**.
@@ -512,7 +501,7 @@ Reajuste em massa se resolve com uma ação direta sobre a matriz (*"aumentar tu
 **A aplicabilidade é regra da plataforma, não do fornecedor** — tabela semente
 `AplicabilidadeServico(servico, especie, pelagem)`. **E ela é curta** — §5.7.
  
-### 5.7 ⚠️ A aplicabilidade só bloqueia o que causa dano — *fechado em 14/09/2026*
+### 5.7 ⚠️ A aplicabilidade só bloqueia o que causa dano
  
 > **A plataforma bloqueia o que causa dano ao pet. Todo o resto é catálogo do fornecedor
 > mais observação do tutor.**
@@ -523,22 +512,20 @@ em manual clínico é assumir um papel que a Pet Hub não tem — ela não prest
  
 **A tabela semente inteira, e é só isto:**
  
-| Serviço | Bloqueado em | Motivo exibido ao tutor *(22/11/2026 — seed da T-037)* |
+| Serviço | Bloqueado em | Motivo exibido ao tutor *(seed da T-037)* |
 |---|---|---|
 | **Tosa na máquina** | `CURTO` | *"Pelo curto não tem comprimento para cortar na máquina."* |
 | **Tosa na máquina** | **`DUPLO`** | *"A máquina corta o subpelo e prejudica o pelo e a regulação de temperatura."* |
 | **Tosa na máquina** | `DURO` | *"A máquina amolece e desbota o pelo duro de forma permanente."* |
 | **Tosa na tesoura** | `CURTO` | *"Pelo curto não tem comprimento para modelar na tesoura."* |
 
-*Todo motivo começa com maiúscula e termina com ponto. Antes de 22/11 a coluna era só o porquê
-(nada a cortar · dano ao pelo e à termorregulação · descaracteriza · não há comprimento a
-modelar), e o seed (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) guarda frases
+*Todo motivo começa com maiúscula e termina com ponto. O seed
+(`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) guarda frases
 curtas em minúscula — a T-037 reescreve. Os textos valem para cão e gato: as duas linhas de
 gato do seed (`CURTO` na máquina e na tesoura) usam os mesmos textos de cão curto.*
 
-> ✅ **No carrinho, o bloqueado aparece ~~em cinza~~ com o `motivo`, sem esmaecer** da
-> `AplicabilidadeServico` *(decidido em 27/10 · registrado em 14/11/2026 · "sem esmaecer" em
-> 22/11/2026: ícone e texto, sem opacidade)* — não some. §6.2; `architecture.md` G53.
+> ✅ **No carrinho, o bloqueado aparece com o `motivo`, sem esmaecer** da
+> `AplicabilidadeServico` *(ícone e texto, sem opacidade)* — não some. §6.2; `architecture.md` G53.
 
 **Nada mais é bloqueado pela plataforma.** Trimming, stripping, desembolo, hidratação e os
 adicionais o fornecedor oferece ou não oferece — e quando não oferece, o modo da célula é
@@ -611,7 +598,7 @@ Taxi dog (busca e entrega)                      R$  40
 Total                                           R$ 620
 ```
  
-> ⚠️ **O bloco do pet não tem campo "Profissional"** — *25/08/2026*. No MVP o cliente
+> ⚠️ **O bloco do pet não tem campo "Profissional"**. No MVP o cliente
 > escolhe o **horário**; o sistema atribui o profissional e o fornecedor pode remanejar
 > (`CLAUDE.md` — Fluxo de agendamento, e `docs/arch/modelagem-dados.md` §3.5.6). O profissional
 > aparece **na confirmação**, como informação, não como escolha.
@@ -619,30 +606,29 @@ Total                                           R$ 620
 Três detalhes fazem a caixa funcionar:
  
 - **Vem pré-preenchida com o pedido da última vez.** Na maioria das visitas o tutor não
-  digita nada — só confere. *(14/11/2026)* Vem o **texto**, editável, **sem data**, com a linha
+  digita nada — só confere. Vem o **texto**, editável, **sem data**, com a linha
   *"Repetido do último atendimento. Confira antes de seguir."* — a data de uma reserva que pode
   nunca ter acontecido seria texto falso (`docs/arch/telas.md` §17.9, §17.11).
 - **O placeholder ensina pelo exemplo.** `Ex: tosa bem baixinha, deixar a orelha comprida`
   recebe resposta útil; "Observações" recebe resposta vazia.
 - **A observação permanente aparece ali, só para leitura.**
 
-**Serviços indisponíveis para o pet aparecem ~~em cinza~~, no fim da lista, com o motivo, sem
-esmaecer** *(decidido em 27/10/2026 · registrado em 14/11/2026 · "sem esmaecer" e a ordem
-abaixo em 22/11/2026, T-037)*. Ordem: **indisponível antes de bloqueado**, cada grupo na ordem
+**Serviços indisponíveis para o pet aparecem no fim da lista, com o motivo, sem
+esmaecer**. Ordem: **indisponível antes de bloqueado**, cada grupo na ordem
 do catálogo; `ativo=False` não aparece. O tutor vê que o serviço existe e por
 que não serve para este pet, em vez de achar que o pet shop não o tem:
 
 | Quem impede | Motivo exibido |
 |---|---|
 | **Plataforma** — bloqueio por dano (§5.7) | `AplicabilidadeServico.motivo` |
-| **Fornecedor** — oferece o serviço, mas não na célula do pet (`NAO_OFERECE` ou célula ausente, §5) | ~~*"não faz para esse perfil"*~~ *"Esse lugar não faz para o perfil {do/da/de} {pet}"* *(22/11/2026)* |
+| **Fornecedor** — oferece o serviço, mas não na célula do pet (`NAO_OFERECE` ou célula ausente, §5) | *"Esse lugar não faz para o perfil {do/da/de} {pet}"* |
 
 **"Nem aparece" vale só para o que o fornecedor não oferece em nenhum perfil** (§5).
 
 > ⬜ **Ainda não há leitura que devolva os indisponíveis com o motivo** —
 > `celulas_oferecidas` / `servicos_oferecidos` só trazem os oferecidos. `architecture.md` G53.
 
-### 6.2.1 ⚠️ Para o tutor é texto livre — nada de lista de pentes — *decidido em 24/08/2026*
+### 6.2.1 ⚠️ Para o tutor é texto livre — nada de lista de pentes
  
 **O tutor não sabe o que é pente 7.** Ele fala *"tosa bem baixinha"*, *"deixa a orelha
 comprida"*. Obrigá-lo a escolher numa lista técnica é pedir uma decisão que ele não tem
@@ -664,7 +650,7 @@ faz o *"repetir a última tosa do Thor"* (§6.5) funcionar de verdade.
 **Opcional por desenho.** Na prática é preenchido quando há divergência ou
 particularidade — corte fora do pedido, intercorrência.
  
-### 6.3.1 ⚠️ A tela de conclusão é orçamento fechado — *25/08/2026*
+### 6.3.1 ⚠️ A tela de conclusão é orçamento fechado
  
 Ela recebe dois campos, **ambos opcionais**: **peso aferido** (§4.5) e **registro
 técnico** (§6.3).
@@ -703,7 +689,7 @@ Pode dar o mesmo valor ou não — e é isso que tem que aparecer para o cliente
 ⚠️ **Degrada com elegância:** se o pet mudou de porte, ou se o fornecedor parou de
 oferecer um dos serviços, a tela mostra o que mudou em vez de falhar em silêncio.
  
-#### 6.5.1 ⚠️ Traz o profissional junto — é o mecanismo de preferência do MVP — *25/08/2026*
+#### 6.5.1 ⚠️ Traz o profissional junto — é o mecanismo de preferência do MVP
  
 Repetir o último atendimento **também traz de volta o profissional da última vez**, como
 preferência de atribuição: se a Amanda está livre no horário escolhido, o agendamento cai
@@ -726,23 +712,17 @@ as 15h* — e como oferecer as duas saídas ao cliente — está registrada em
  
 | # | Pendência | Situação |
 |---|---|---|
-| ~~K1~~ | Unha e ouvido `INCLUSO` por padrão? | ✅ **Não** — estado inicial `NAO_OFERECE`; o dono configura em lote. **E o modo varia por célula** (§5.1) |
-| ~~K2~~ | "Remoção de subpelo" entra como item novo? | ✅ **Não** — **mas por outro motivo**, corrigido em 14/09: quem faz isso é **trimming e stripping** (§1.7, §1.8), não o banho. A justificativa de 25/08 estava errada |
-| ~~K3~~ | Escovação de dentes e tosa sanitária entram? | ✅ **Dentes sim** (§1.11); **tosa sanitária não** (§1.12) |
-| ~~K4~~ | Taxa de manejo | ✅ Virou condição do pet (§4.2, §4.6) |
-| ~~K5~~ | Declaração de portes, espécies e condições | ✅ Resolvida pelo desenho (§4.1, §4.6) |
-| ~~K6~~ | Matriz completa (A) ou multiplicadores (B) | ✅ **Armazenar A, cadastrar com B** (§5.6) — ✅ **revisto em 14/11:** o cadastro é **preço e tempo por porte** + acréscimo por pelagem (tempo sempre, valor opcional), **sem multiplicadores**; regerar mantém os ajustes à mão (§5.6) |
-| **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** — *26/11/2026:* **observado no teste**, no catálogo que o dono do Studio lança no autocadastro, sem conversa prévia; não é mais decidido antes da T-019 |
-| ~~K8~~ | Registro técnico entra no MVP? | ✅ **Sim**, opcional por desenho (§6.3) |
-| ~~K9~~ | "Repetir último atendimento" entra no MVP? | ✅ **Sim**, com re-precificação (§6.5) e **trazendo o profissional** (§6.5.1) |
-| ~~K10~~ | Faixas de idade→`IDOSO` por porte | ✅ Fechado — tabela em `docs/arch/modelagem-dados.md` §3.3.2 *(07/09)* |
-| ~~K11~~ | Tosa em pelo duplo: o que bloqueia e o que não | ✅ **Só a máquina bloqueia** (§1.3, §5.7). Tosa na tesoura existe; o estilo vai na observação *(14/09)* |
+| K1 | Unha e ouvido `INCLUSO` por padrão? | ✅ **Não** — estado inicial `NAO_OFERECE`; o dono configura em lote. **E o modo varia por célula** (§5.1) |
+| K6 | Matriz completa (A) ou multiplicadores (B) | ✅ **Armazenar A, cadastrar com B** (§5.6): o cadastro é **preço e tempo por porte** + acréscimo por pelagem (tempo sempre, valor opcional), **sem multiplicadores**; regerar mantém os ajustes à mão (§5.6) |
+| **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** — **observado no teste**, no catálogo que o dono do Studio lança no autocadastro, sem conversa prévia; não é decidido antes da T-019 |
+| K8 | Registro técnico entra no MVP? | ✅ **Sim**, opcional por desenho (§6.3) |
+| K9 | "Repetir último atendimento" entra no MVP? | ✅ **Sim**, com re-precificação (§6.5) e **trazendo o profissional** (§6.5.1) |
  
 ---
  
 ## 8. Roadmap — step 2
  
-### 8.1 Catálogo de estilos de tosa por raça — *registrado em 24/08/2026*
+### 8.1 Catálogo de estilos de tosa por raça
  
 | Raça | Estilos nomeados |
 |---|---|
@@ -762,10 +742,6 @@ resolve o mesmo problema muito melhor — ele aponta a imagem em vez de descreve
  
 *Preparação:* o estilo é um valor a mais no item do carrinho. Nenhum campo hoje.
  
-> ✅ **Coerente com o §1.4 desde 14/09.** Antes desta correção esta tabela contradizia o
-> §3.2: listava estilos de tosa para o Spitz enquanto o documento dizia que pelo duplo não
-> se tosa. Com a tosa na tesoura existindo em pelo duplo, as duas seções concordam.
- 
 ### 8.2 Gestão de promoções
  
 Ver §5.5. `vigencia_inicio` / `vigencia_fim` já reservados em `ItemCatalogo`.
@@ -784,7 +760,7 @@ Ver §4.5 e §1.6. É o *ajuste de valor durante o atendimento* — `docs/arch/r
  
 ### 8.6 Reajuste de preço em massa
  
-Ação sobre a matriz (*"aumentar tudo em X%"*). Não exige multiplicadores — que, desde 14/11,
+Ação sobre a matriz (*"aumentar tudo em X%"*). Não exige multiplicadores — que
 nem existem no cadastro (§5.6).
  
 ### 8.7 Escolha explícita de profissional

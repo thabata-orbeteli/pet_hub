@@ -6,20 +6,17 @@
 > (agrupamento por reserva). Alimenta os pontos 2 e 4 da agenda de decisões em
 > `docs/architecture.md`.
 >
-> **Data:** 24/08/2026 · atualizado em 26/08 e **07/09/2026** (C5 a C10 fechadas) · **18/11/2026**
-> (notas de MVP em §1, §4.3, §4.4 e §9: quem move o dinheiro é o pet shop) · **19/11/2026**
-> (prazo de 24 h da devolução no topo; duas exceções sem retenção no §3) · **22/11/2026**
-> (§5.3: fechar o dia devolvido pelo pet shop; pausa e bloqueio não cancelam reservas)
+> **Data:** 24/08/2026
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
 >
-> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
+> ✅ **Ver `architecture.md` §6.** No MVP **não há gateway nem
 > comissão**: o tutor paga por Pix direto ao fornecedor. **As regras deste documento continuam
 > valendo** — retenção, estorno, prazos, origem — e aparecem nas telas; **no MVP quem aplica o
 > dinheiro é o fornecedor, fora da plataforma**, e o texto diz quem devolve (*"O {pet shop}
 > devolve R$ X pelo Pix"*). O sistema continua gravando status, origem e antecedência. Taxa do
 > gateway (§3.0), comissão (§3.1) e repasse (§6) valem para o step 2.
 >
-> ✅ ***19/11/2026 — a devolução tem prazo: em até 24 horas*** (`docs/telas.md`, pendência 5
+> ✅ ***A devolução tem prazo: em até 24 horas*** (`docs/telas.md`, pendência 5
 > e pergunta 12). Quem devolve é o pet shop, **pelo Pix, em até 24 horas, fora da plataforma** —
 > na tela: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da {BRAND.name}. Se
 > não chegar, fale com o pet shop."* O prazo entra no termo de adesão do fornecedor
@@ -41,7 +38,7 @@ Cliente e fornecedor não podem ser tratados com o mesmo instrumento:
 | Relação | pontual, substituível | recorrente, **escassa no início** |
 | Alavanca real | retenção do valor pago | **distribuição** (posição na busca, acesso a demanda) |
 
-> *18/11/2026 — a primeira linha vale para o step 2.* No MVP a plataforma **não tem o dinheiro de
+> *A primeira linha vale para o step 2.* No MVP a plataforma **não tem o dinheiro de
 > nenhum dos dois**: o Pix cai direto no pet shop, que aplica a retenção e devolve o resto pelo
 > Pix (topo). A assimetria continua — multa só do lado do cliente —, mas quem a executa é o
 > fornecedor. Com o gateway, o valor volta a ficar retido na subconta dele (§6.1).
@@ -85,7 +82,7 @@ pessoas desiste e simplesmente **não aparece** — convertendo um cancelamento 
 e recuperável em uma ausência. Dificultar o cancelamento produz exatamente o problema
 que todo este documento existe para reduzir.
 
-> ✅ **As telas** *(14/11/2026, `docs/arch/telas.md` §17.11.16, mock `tutor-agendamentos.html`)*: no
+> ✅ **As telas** *(`docs/arch/telas.md` §17.11.16, mock `tutor-agendamentos.html`)*: no
 > detalhe, **Remarcar vem antes de Cancelar**; na tela de cancelar, a ordem desta seção, a
 > retenção **por pet** com os valores que ficam e que voltam, e o botão principal **"Manter
 > agendamento"** — cancelar continua a um toque. Textos em `marca-identidade.md` §6.3.
@@ -114,7 +111,7 @@ comprado, só que noutro horário (`architecture.md` §4.7).
 mesmo fornecedor; só a data/hora muda). Qualquer mudança de preço vira cancelamento +
 novo agendamento pelo fluxo normal.
  
-### 2.4 ⚠️ Remarcação tardia: no MVP o limite substitui a multa — *revisto em 26/08/2026*
+### 2.4 ⚠️ Remarcação tardia: no MVP o limite substitui a multa
  
 **O princípio não mudou:** cancelamento e remarcação são o mesmo evento do ponto de
 vista do fornecedor — **o slot foi perdido igual**.
@@ -124,7 +121,7 @@ vista do fornecedor — **o slot foi perdido igual**.
 | **1 — MVP** | **livre**, sem retenção | **limite de quantidade** |
 | **2** | **retém 25%**, cobrado à parte (§2.5) | dinheiro |
  
-**Os dois limites do MVP** — *fechados em 24/08/2026, configuráveis*:
+**Os dois limites do MVP** — *configuráveis*:
  
 - **Máximo de 2 remarcações tardias por reserva.**
 - **Horizonte de remarcação: 30 dias** a partir da data original.
@@ -138,7 +135,7 @@ mesmo jeito.
  
 ### 2.5 A multa de remarcação tardia — *step 2*
  
-> **Adiado em 26/08/2026.** Exige **cobrança avulsa** que o MVP não tem (`architecture.md`
+> **Adiado.** Exige **cobrança avulsa** que o MVP não tem (`architecture.md`
 > §4.16), e o limite do §2.4 cobre o caso enquanto isso.
  
 **Por que ela não pode ser simplesmente retida da reserva:**
@@ -165,7 +162,7 @@ falta                           R$  72,50
 Três propriedades que a tornam barata quando chegar a hora: **não entra em custódia**;
 **vai 100% ao fornecedor**; **a reserva original fica intacta**.
  
-> *18/11/2026 — direção para as cobranças depois do serviço* (`docs/arch/roadmap.md` §8.4): o que só
+> *Direção para as cobranças depois do serviço* (`docs/arch/roadmap.md` §8.4): o que só
 > surge depois — a remarcação tardia entre eles — é registrado com prova, contestável em 24h
 > úteis e cobrado no **cartão salvo**; recusada, ou sem cartão, vira **"saldo pendente"**, que
 > bloqueia agendamento novo. O desenho acima é revisto com ela quando o step 2 começar.
@@ -187,7 +184,7 @@ Três propriedades que a tornam barata quando chegar a hora: **não entra em cus
  
 Valores **configuráveis**, nunca hardcoded.
 
-> ⚠️ **E o taxi dog segue o último pet ativo** *(P6, 14/11/2026 — `multiplos-pets.md` §3.5.1)*.
+> ⚠️ **E o taxi dog segue o último pet ativo** *(P6 — `multiplos-pets.md` §3.5.1)*.
 > Cancelar um pet de uma reserva com outros **não mexe no taxi dog** — nem desconto. Quando o
 > cancelado (ou o ausente) é o **último pet ativo**, o taxi dog sai junto e **recebe a mesma linha
 > desta escada**, aplicada sobre o valor dele. No cancelamento pelo fornecedor, estorno integral.
@@ -196,7 +193,7 @@ Valores **configuráveis**, nunca hardcoded.
 **A escada continua monótona** — remarcar (0% + consome limite) < cancelar (25%) <
 sumir (50%). É o que ensina o caminho certo.
 
-> ✅ ***19/11/2026 — duas exceções: sem retenção, mesmo com menos de 4h*** (`docs/telas.md`,
+> ✅ ***Duas exceções: sem retenção, mesmo com menos de 4h*** (`docs/telas.md`,
 > perguntas 12 e 13; `docs/arch/modelagem-dados.md` 3.7.4, origem `CLIENTE` nas duas):
 >
 > 1. **O tutor cancela antes de fazer o Pix.** Nada foi pago, então não há o que reter: *"Você
@@ -209,9 +206,9 @@ sumir (50%). É o que ensina o caminho certo.
 >    último pet ativo (P6, `multiplos-pets.md` §3.5.1). Pix já pago: o pet shop devolve em até
 >    24 horas, sem retenção. O pet shop vê *"Cancelada pelo tutor"*, sem o motivo.
  
-### 3.0 ⚠️ A taxa do gateway sai de quem retém — *fechado em 07/09/2026*
+### 3.0 ⚠️ A taxa do gateway sai de quem retém
 
-> *Revisto em 15/11/2026 — step 2: o MVP não tem gateway. Ver `architecture.md` §6.*
+> *Step 2: o MVP não tem gateway. Ver `architecture.md` §6.*
  
 O fornecedor absorve a taxa do meio de pagamento (`docs/arch/financeiro.md` §14.1). Mas a regra
 literal quebra num caso: **cancelamento com mais de 4h**, retenção 0%. A taxa já foi paga
@@ -224,9 +221,9 @@ existiu**.
 **O fornecedor nunca fica negativo** — no pior caso recebe zero. E isto **fecha o C5 pelo
 mesmo princípio**, em vez de ser exceção solta.
  
-### 3.1 A plataforma abre mão da comissão sobre valor retido — *fechado em 24/08/2026*
+### 3.1 A plataforma abre mão da comissão sobre valor retido
 
-> *Revisto em 15/11/2026 — o MVP não cobra comissão nenhuma (G64); a regra vale quando a
+> *O MVP não cobra comissão nenhuma (G64); a regra vale quando a
 > comissão entrar. Ver `architecture.md` §6.*
  
 **O valor retido vai integralmente para o fornecedor** (menos a taxa do gateway, §3.0).
@@ -248,7 +245,7 @@ cliente dele*, numa relação de anos. Marketplace administra duas reputações,
  
 A perda do fornecedor escala com a **duração do slot**.
  
-### 3.4 Restrição de conta por reincidência — *fechado em 25/08/2026*
+### 3.4 Restrição de conta por reincidência
  
 **Após 3 ocorrências em 90 dias**, a conta perde a capacidade de agendar até
 **liberação manual pelo admin**. O contador **zera na liberação**.
@@ -266,7 +263,7 @@ A perda do fornecedor escala com a **duração do slot**.
 Com múltiplos pets, a retenção incide sobre o valor do **pet cancelado**, não sobre a
 reserva inteira. ⚠️ **A taxa do gateway não se divide por pet** — `multiplos-pets.md` §3.5.
  
-### 3.6 ✅ C6 — a retenção **não** é devolvida se o slot for reocupado — *fechado em 07/09/2026*
+### 3.6 ✅ C6 — a retenção **não** é devolvida se o slot for reocupado
  
 **O cenário:** Maria cancela às 13h um banho das 15h, retenção de 25%. O pet shop então
 encaixa outro cliente às 15h e recebe duas vezes pelo mesmo horário. A Maria deveria
@@ -286,7 +283,7 @@ receber os R$ 72,50 de volta?
  
 ## 4. Não comparecimento — mecânica
  
-### 4.1 ⚠️ Quando o cliente está atrasado e quando ele faltou — *fechado em 26/08/2026*
+### 4.1 ⚠️ Quando o cliente está atrasado e quando ele faltou
  
 ```
 bloco da agenda:    15h00 ──────────── 15h30
@@ -310,11 +307,11 @@ Um princípio só: **a âncora é o que foi combinado, nunca o estado atual da o
 de `fim do bloco + tolerância`.
  
 > ⚠️ **Não confundir com a tolerância de espera do motorista e da fila do móvel**
-> (`notificacoes.md` §8) — **15 minutos** desde 14/11/2026 (era 10). O número coincide, a regra
+> (`notificacoes.md` §8) — **15 minutos**. O número coincide, a regra
 > não: lá o recurso está **parado na porta, esperando**; aqui é o prazo do cliente, contado do fim
 > do bloco.
 >
-> ⚠️ **No taxi dog vale este mesmo prazo** *(decidido em 14/11/2026)*. O tutor que não desce na
+> ⚠️ **No taxi dog vale este mesmo prazo**. O tutor que não desce na
 > busca (`notificacoes.md` §5.12, N12) só pode ser declarado **não compareceu** depois de `fim do
 > bloco + 15 min` — a busca acontece antes do bloco e não antecipa a âncora. O que acontece
 > entre a busca e esse prazo está na **§4.4 (G63)**.
@@ -333,10 +330,10 @@ Vetor de fraude clássico, agravado por §3.1. Exige:
  
 O repasse do valor retido só ocorre **depois de fechada a janela de contestação** — §6.3.
 
-> *18/11/2026 — step 2.* No MVP não há repasse: o valor já está com o fornecedor, e a retenção e a
+> *Step 2.* No MVP não há repasse: o valor já está com o fornecedor, e a retenção e a
 > devolução são aplicadas por ele, pelo Pix. A janela de contestação continua valendo (§6).
 
-### 4.4 ✅ G63 — busca do taxi dog não realizada: o tutor não desceu — *fechado em 14/11/2026*
+### 4.4 ✅ G63 — busca do taxi dog não realizada: o tutor não desceu
 
 A ida do taxi dog acontece **antes** do bloco. Se o tutor não desce, o motorista segue a rota
 (`notificacoes.md` §5.12) — e a pergunta é o que acontece com a reserva e com o dinheiro.
@@ -370,7 +367,7 @@ opção **não existe** na tela. O botão **exige motivo**.
 **4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
 remarcação tardia.
 
-> *18/11/2026 — no MVP, "retido" e "estornado" acima são aplicados pelo pet shop, pelo Pix* (topo):
+> *No MVP, "retido" e "estornado" acima são aplicados pelo pet shop, pelo Pix* (topo):
 > o taxi dog retido já está com ele, e os serviços estornados ele devolve. Com o gateway (step 2),
 > vira ordem de estorno sobre a subconta.
 
@@ -390,7 +387,7 @@ não aparecer nos outros seis.
  
 O painel precisa de **fechar agenda** (dia ou período), operando em lote.
 
-✅ **A tela** *(14/11/2026, `docs/arch/telas.md` §17.11.17)*: dia todo ou período, a lista de quem
+✅ **A tela** *(`docs/arch/telas.md` §17.11.17)*: dia todo ou período, a lista de quem
 é atingido, o motivo da lista fechada (§5.2), a prévia da mensagem — e entra **pela agenda do
 dia** e **por Próximas semanas** (Vagas/Horários).
  
@@ -398,7 +395,7 @@ dia** e **por Próximas semanas** (Vagas/Horários).
 > agenda comum — `docs/arch/modelagem-dados.md` §3.5.3 — e a invariante é que **a primeira nunca pode
 > apagar um horário reservado**.
  
-### 5.2 ✅ C7 — motivo obrigatório, lista fechada — *fechado em 07/09/2026*
+### 5.2 ✅ C7 — motivo obrigatório, lista fechada
  
 ```
 SAUDE
@@ -415,7 +412,7 @@ revisá-la com dado do piloto.
  
 ### 5.3 Consequências imediatas — MVP
 
-> *Revisto em 15/11/2026 — no MVP o estorno integral é devolvido **pelo pet shop, pelo Pix**,
+> *No MVP o estorno integral é devolvido **pelo pet shop, pelo Pix**,
 > fora da plataforma; o estorno automático e a taxa do gateway são step 2. Ver
 > `architecture.md` §6.*
  
@@ -423,16 +420,16 @@ revisá-la com dado do piloto.
 |---|---|
 | 1 | **Notificação imediata ao tutor** — WhatsApp, classificação `OPERACIONAL` |
 | 2 | **Oferta de remarcação** conforme §2. **Não consome o limite do §2.4**: a origem é o fornecedor |
-| 3 | **Estorno integral** se nada servir — sem o cliente precisar pedir. ~~Automático~~ **No MVP, o pet shop devolve o valor inteiro pelo Pix, em até 24 horas**, fora da plataforma; automático só no step 2 *(22/11/2026)* |
+| 3 | **Estorno integral** se nada servir — sem o cliente precisar pedir. **No MVP, o pet shop devolve o valor inteiro pelo Pix, em até 24 horas**, fora da plataforma; automático só no step 2 |
 | 4 | **Registro** — autor, motivo, antecedência, timestamp |
 
-> ✅ ***22/11/2026 — fechar o dia no MVP*** (`docs/arch/telas.md` §17.11.17; T-035). **Quem já
+> ✅ ***Fechar o dia no MVP*** (`docs/arch/telas.md` §17.11.17; T-035). **Quem já
 > pagou recebe o valor inteiro de volta: o pet shop devolve pelo Pix, em até 24 horas.** **Reservas
 > aguardando Pix no dia fechado são canceladas sem nada a devolver**, com mensagem própria
 > (`notificacoes.md` §10, *"Fechar o dia, reserva que ainda não foi paga"*). *"Fechar o dia"* é
 > **só do dono**.
 
-> ✅ ***22/11/2026 — pausa do fornecedor e bloqueio do tutor não cancelam reservas***
+> ✅ ***Pausa do fornecedor e bloqueio do tutor não cancelam reservas***
 > (`docs/arch/telas.md` §17.11.19 itens 18 e 19). **Pausar** só tira o fornecedor da busca e impede
 > reservas novas — o dono pausado continua atendendo o que já foi vendido; cancelamento pela
 > plataforma é step 2 (`docs/arch/roadmap.md` §8.25). **Bloquear o tutor** só impede reservas
@@ -445,7 +442,7 @@ valor — regra geral em §3.0.
  
 Por §1. A consequência dele é reputacional e de distribuição (§8), não financeira.
 
-### 5.5 ✅ Pedido de remarcação **não** é cancelamento do fornecedor — *fechado em 14/11/2026*
+### 5.5 ✅ Pedido de remarcação **não** é cancelamento do fornecedor
 
 Quando o dono **muda o padrão** — o horário da loja ou o roteiro da van — e a mudança atinge
 clientes agendados, ele não está fechando o dia: está **mudando a rotina**. Por isso o caminho é
@@ -461,7 +458,7 @@ outro (`docs/arch/telas.md` §17.11.11, `notificacoes.md` N13):
 - O dono escolhe **"Para sempre"** ou **"Só por um período"** (de/até), e a mensagem diz qual.
 - Na agenda, o selo **"Remarcação pedida"**.
 
-> ✅ **G61 — decidida em 14/11/2026.** O cancelamento e a remarcação feitos por esse caminho têm
+> ✅ **G61 — decidida.** O cancelamento e a remarcação feitos por esse caminho têm
 > **origem própria** — `MUDANCA_AGENDA_FORNECEDOR`, nem CLIENTE nem FORNECEDOR
 > (`docs/arch/modelagem-dados.md` §3.7.4): **estorno integral**, **não conta na confiabilidade do
 > fornecedor** (§8) e **aparece separada nos relatórios**. **Remarcar por esse pedido não consome
@@ -471,17 +468,17 @@ outro (`docs/arch/telas.md` §17.11.11, `notificacoes.md` N13):
  
 ## 6. Repasse ao fornecedor ✅ *fechado*
 
-> *Revisto em 15/11/2026 — step 2: no MVP não há repasse, o Pix já cai na conta do fornecedor.
+> *Step 2: no MVP não há repasse, o Pix já cai na conta do fornecedor.
 > A janela de contestação (§6.3) continua valendo para o não comparecimento. Ver
 > `architecture.md` §6.*
  
-### 6.1 Regra base — *fechada em 24/08/2026*
+### 6.1 Regra base
  
 **O repasse só é feito após a conclusão do atendimento.** Antes disso o valor fica
 retido na **subconta do fornecedor dentro do gateway**, nunca na conta da plataforma
 (`docs/arch/roadmap.md` §9.3).
  
-### 6.2 Ciclo: semanal, na segunda — *fechado em 25/08/2026*
+### 6.2 Ciclo: semanal, na segunda
  
 **Fechamento semanal fixo, toda segunda**, levando os atendimentos cuja **janela de
 contestação já fechou** (§6.3). Espera efetiva de 4 a 10 dias.
@@ -489,7 +486,7 @@ contestação já fechou** (§6.3). Espera efetiva de 4 a 10 dias.
 Para um negócio pequeno, **previsibilidade vale mais que velocidade** — e semanal já é
 vantagem competitiva real contra os 30 dias da maquininha.
  
-### 6.3 Janela de contestação: 24 horas úteis — *fechado em 25/08/2026*
+### 6.3 Janela de contestação: 24 horas úteis
  
 **24 horas úteis** — segunda a sexta, sem feriados nacionais. Quem resolve é o **admin
 do Pet Hub**.
@@ -518,7 +515,7 @@ Se recusar, aplica-se §2. Valor de 1h30 configurável.
 
 > ✅ **O motivo do atraso muda só o texto.** Não muda origem, o direito de recusa com estorno
 > integral a partir de 1h30, nem as métricas de confiabilidade do fornecedor — **trânsito é
-> risco de quem monta o roteiro**. *(14/11/2026 — `notificacoes.md` §6.4.)*
+> risco de quem monta o roteiro**. *(`notificacoes.md` §6.4.)*
  
 ### 7.2 Medir contra o horário **original**, nunca contra a última estimativa
  
@@ -552,7 +549,7 @@ e que segue em `AGENDADO` dispara a consulta.
 **Funciona mesmo quando o fornecedor não atualiza status** — exatamente o caso em que o
 cliente está mais desamparado.
  
-### 7.6 ✅ C8 — aviso prévio ao fornecedor: **sim, a 1h de atraso** — *fechado em 07/09/2026*
+### 7.6 ✅ C8 — aviso prévio ao fornecedor: **sim, a 1h de atraso**
  
 Trinta minutos antes de a plataforma consultar o cliente, o painel avisa:
  
@@ -576,7 +573,7 @@ Trinta minutos antes de a plataforma consultar o cliente, o painel avisa:
 | **2** | Alerta automático ao cruzar limiar · exibição pública da taxa no perfil | **volume** (§8.1) |
 | **3** | Degradação de posicionamento na busca · suspensão temporária | **densidade de oferta** (§1.1) |
  
-### 8.1 ✅ C10 — amostra mínima: **10 avaliações**, e a quantidade sempre visível — *fechado em 07/09/2026*
+### 8.1 ✅ C10 — amostra mínima: **10 avaliações**, e a quantidade sempre visível
  
 Com pouco volume, quem cancelou 1 de 3 agendamentos aparece com 33% — sem significado
 estatístico e injusto com quem teve um azar.
@@ -632,17 +629,12 @@ Cinco distinções que precisam existir no schema:
  
 | # | Pendência | Situação |
 |---|---|---|
-| ~~C1~~ | Escada de retenção | ✅ **0% / 25% / 50%** *(24/08)* |
-| ~~C2~~ | N ocorrências para restrição de conta | ✅ **3 em 90 dias** (§3.4) *(25/08)* |
-| ~~C3~~ | Janela de contestação | ✅ **24 horas úteis** (§6.3) *(25/08)* |
-| ~~C4~~ | Ciclo de repasse | ✅ **Semanal, na segunda** (§6.2) *(25/08)* |
-| ~~C5~~ | Taxa do gateway no estorno por cancelamento do fornecedor | ✅ **Plataforma** — regra geral em §3.0 *(07/09)* |
-| ~~C6~~ | Retenção devolvida se o slot for reocupado? | ✅ **Não** (§3.6) *(07/09)* |
-| ~~C7~~ | Lista de motivos de cancelamento do fornecedor | ✅ **Cinco, com `OUTRO` exigindo texto** (§5.2) *(07/09)* |
-| ~~C8~~ | Aviso prévio ao fornecedor antes de consultar o cliente | ✅ **Sim, a 1h de atraso** (§7.6) *(07/09)* |
-| ~~C9~~ | Antecipar a taxa por atraso do cliente | ✅ **Não — step 2**, com a multa e o ajuste (§7.4) *(07/09)* |
-| ~~C10~~ | Amostra mínima para exibir confiabilidade | ✅ **10 avaliações**, com a quantidade sempre visível (§8.1) *(07/09)* |
-| ~~C11~~ | Campos `motivo` / `origem` e custódia | ✅ Fechado em `docs/arch/modelagem-dados.md` **3.7** *(26/08)* |
+| C5 | Taxa do gateway no estorno por cancelamento do fornecedor | ✅ **Plataforma** — regra geral em §3.0 *(07/09)* |
+| C6 | Retenção devolvida se o slot for reocupado? | ✅ **Não** (§3.6) *(07/09)* |
+| C7 | Lista de motivos de cancelamento do fornecedor | ✅ **Cinco, com `OUTRO` exigindo texto** (§5.2) *(07/09)* |
+| C8 | Aviso prévio ao fornecedor antes de consultar o cliente | ✅ **Sim, a 1h de atraso** (§7.6) *(07/09)* |
+| C9 | Antecipar a taxa por atraso do cliente | ✅ **Não — step 2**, com a multa e o ajuste (§7.4) *(07/09)* |
+| C10 | Amostra mínima para exibir confiabilidade | ✅ **10 avaliações**, com a quantidade sempre visível (§8.1) *(07/09)* |
 | **C12** | **Medir no piloto a frequência de remarcação tardia** — decide se a multa do §2.5 sobe na fila | ⬜ **após o piloto** |
 | **C13** | Remarcação tardia repetida deve alimentar o contador de §3.4? | ⬜ **após o piloto** |
  

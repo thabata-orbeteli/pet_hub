@@ -1,11 +1,11 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
 ## 8. Roadmap (step 2 e step 3)
 
 **8.1 a 8.21 são step 2. O 8.22 é step 3** — o que depende de funcionalidade do step
-2 já em uso. **8.23 a 8.25 voltam a ser step 2** *(22/11/2026 — os ids não são reaproveitados
+2 já em uso. **8.23 a 8.25 são step 2** *(os ids não são reaproveitados
 nem renumerados; cada seção diz o step no título ou no texto)*.
  
 ### 8.1 Taxi dog com preço por distância · 8.2 Avaliação do profissional
@@ -17,15 +17,15 @@ nem renumerados; cada seção diz o step no título ou no texto)*.
 *Preparação:* `Profissional.user_id` já existe e fica nulo.
 > **A área de custos (`docs/arch/modelagem-dados.md` §3.9) é o outro candidato**, e provavelmente o mais forte.
 
-✅ *14/11/2026* — **o chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (`architecture.md` §6):
+✅ **O chat in-app tutor ↔ fornecedor/motorista entra junto com este item** (`architecture.md` §6):
 sem login individual, não há do outro lado uma pessoa identificada com quem conversar.
 
-✅ *19/11/2026* — **até lá, nenhuma tela personaliza pela pessoa logada** (`docs/telas.md`,
+✅ **Até lá, nenhuma tela personaliza pela pessoa logada** (`docs/telas.md`,
 pendência 6): na agenda, na fila do dia e no taxi dog, **van, profissional e viagem são filtros
 guardados no aparelho**, e os textos falam da van ou do profissional, nunca *"você"* (`docs/arch/telas.md` §17.11.12,
 `docs/arch/telas.md` §17.11.13). Quando o login individual chegar, a personalização é ganho dele.
 
-✅ *15/11/2026* — **no MVP, motorista e banhista entram como `OPERADOR` da empresa.** Este item
+✅ **No MVP, motorista e banhista entram como `OPERADOR` da empresa.** Este item
 segue no step 2. As telas da fila do dia e do motorista **não personalizam pela pessoa logada**
 (`docs/telas.md`, *Pendências para o designer* 6).
  
@@ -35,7 +35,7 @@ segue no step 2. As telas da fila do dia e do motorista **não personalizam pela
 remarcação tardia**. ⚠️ **Entram juntos**, porque compartilham o mesmo mecanismo, que o MVP
 não tem (`architecture.md` §4.16). Desenho em `cancelamentos.md` §2.5.
 
-> ✅ ***18/11/2026, Thábata — direção para as cobranças depois do serviço*** (detalhe no step 2):
+> ✅ ***Direção para as cobranças depois do serviço*** (detalhe no step 2):
 >
 > - **Ajuste visível na chegada** (peso, pelagem): o pet shop registra **antes de começar**, e o
 >   tutor **aprova o novo valor pelo app** antes do serviço.
@@ -63,9 +63,9 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
  
 ### 8.9 Busca automática do melhor arranjo para múltiplos pets
 
-> ✅ *18/11/2026, Thábata (G66, G67 b):* **no Pet Shop, a melhor distribuição entra no MVP** — a
+> ✅ *(G66, G67 b):* **no Pet Shop, a melhor distribuição está no MVP** — a
 > grade testa as ordens dos pets e as atribuições de profissional, no paralelo e na sequência, e
-> o checkout confere o plano escolhido (**T-060**, *feita em 24/11/2026*). Seguem aqui o arranjo misto, o "2 de 3" e o
+> o checkout confere o plano escolhido. Seguem aqui o arranjo misto, o "2 de 3" e o
 > sequencial entre paradas do Pet Móvel (`docs/arch/telas.md` §17.10).
  
 ### 8.10 Otimização e composição automática de viagem de taxi dog
@@ -75,14 +75,13 @@ Tabelas já existem. **8.8 é tela, não mensagem** (`notificacoes.md` §2.4).
  
 ### 8.11 Escolha e preferência de profissional · 8.12 Horário por profissional
  
-> ✅ **Confirmado como step 2 em 14/11/2026** — com o fixo na onda 1, a pergunta voltou e a
-> resposta foi a mesma de 25/08 (`docs/arch/modelagem-dados.md` §3.5.6).
+> ✅ **Step 2, também com o fixo no MVP** (`docs/arch/modelagem-dados.md` §3.5.6).
  
 **⚠️ O sistema mostra o trade-off, não escolhe por ele.** *Preparação:*
 `RegraDisponibilidade.profissional_id` já existe e o cálculo já o respeita (`docs/arch/concorrencia-agenda.md` §10.8 D2) —
 **falta a tela**.
 
-*18/11/2026, Thábata:* quando o profissional escolhido não pode no horário, a tela não recusa:
+Quando o profissional escolhido não pode no horário, a tela não recusa:
 sugere o mesmo horário com outro profissional e o próximo horário do escolhido, e o tutor
 decide. A busca da T-060 (plano com restrição de profissional) é a base disso.
  
@@ -102,12 +101,11 @@ decide. A busca da T-060 (plano com restrição de profissional) é a base disso
 - **Crédito no app em vez de devolução** *(19/11/2026)* — crédito com o pet shop ou saldo na
   plataforma; formato e exigências legais no **G69**. No MVP a devolução é só pelo Pix, feita pelo
   pet shop em até 24 horas.
-### ~~8.16 Ordenar a busca por preço~~ — ✅ *entrou no MVP em 19/11/2026 (T-039)* · 8.16 Ordenar por disponibilidade · 8.17 Busca por raio real
+### 8.16 Ordenar por disponibilidade · 8.17 Busca por raio real
 
-*19/11/2026:* ordenar por preço entrou no MVP — o preço é o **total da reserva** (pets, serviços e
-taxi dog), o que resolve *"qual preço compara"* (`docs/arch/modelagem-dados.md` §3.8.6). **Ordenar por disponibilidade** (quem
-tem o horário livre mais cedo) ficou fora da ordenação do MVP e vem para cá — *decidido pela
-Thábata em 20/11/2026*; *"Próxima vaga"* continua no cartão.
+**Ordenar por disponibilidade** (quem
+tem o horário livre mais cedo) fica fora da ordenação do MVP — *20/11/2026*; *"Próxima vaga"*
+continua no cartão.
 
  
 **⚠️ A fonte não pode ser o Google** — cláusula 6.3. *Preparação:* lat/long já existem e
@@ -135,16 +133,14 @@ Seletor de unidade · consolidado · catálogo herdado. **Zero migração.**
 **Sugere, nunca decide.** *Preparação no MVP:* registrar as buscas sem resultado. ✅
 **Feito na E3.3b**: `BuscaSemResultado` (`docs/arch/modelagem-dados.md` §3.8.8).
 
-✅ *14/11/2026* — **sugestão automática de van** pelo que já está declarado (*"a Van 2 já está em
+✅ **Sugestão automática de van** pelo que já está declarado (*"a Van 2 já está em
 Santo André às 15h; quer ela também às 17h?"*): **sugere, nunca decide**, sobre a escolha
 opcional do `docs/arch/modelagem-dados.md` §3.5.5.2. **Sugestão por GPS, só com app nativo** (`architecture.md` §5, §7 de `notificacoes.md`).
  
-### 8.21 ~~Escolher a van nominalmente ao abrir a vaga~~ — ✅ *entrou no MVP em 14/11/2026 (E4)*
- 
-~~*Preparação:* `Agendamento.van_id` já existe e já é editável. **Zero migração.**~~
+### 8.21 Escolher a van nominalmente ao abrir a vaga — ✅ *no MVP (E4)*
 
-Saiu do step 2: a escolha **opcional** da van na vaga está no `docs/arch/modelagem-dados.md` §3.5.5.2, com o desenho no
-`docs/arch/modelagem-dados.md` §3.5.5.10. **Exige migration** (as duas tabelas de ligação) — a preparação acima não bastava,
+A escolha **opcional** da van na vaga está no `docs/arch/modelagem-dados.md` §3.5.5.2, com o desenho no
+`docs/arch/modelagem-dados.md` §3.5.5.10. **Exige migration** (as duas tabelas de ligação) — `Agendamento.van_id` não basta,
 porque a escolha é da **vaga**, e `Agendamento.van_id` é do atendimento. O que fica no step 2 é a
 **sugestão automática** (§8.20).
 
@@ -156,7 +152,7 @@ agenda sozinho. **Objetivo:** reduzir o choque da migração — a oferta é o g
 e um dono que precisa convencer cada cliente a se cadastrar do zero não migra.
 
 > **Por que step 3, e não step 2:** os banhos fixos **são** o agendamento recorrente (8.5).
-> Sem ele em uso, não há o que programar. *(Cogitado como step 2 e corrigido no mesmo dia.)*
+> Sem ele em uso, não há o que programar.
 
 **Pré-requisitos registrados — nenhum decidido:**
 
@@ -169,7 +165,7 @@ e um dono que precisa convencer cada cliente a se cadastrar do zero não migra.
    **Decisão de negócio antes de construir.**
 4. **Depende do agendamento recorrente (8.5)** — desenhar junto.
 
-**Avaliação do espaço no modelo — *15/11/2026*: não reservar agora.** A regra *"nunca adiar o
+**Avaliação do espaço no modelo: não reservar agora.** A regra *"nunca adiar o
 espaço"* (`architecture.md` §1) protege contra migração destrutiva ou com preenchimento ambíguo. Aqui não há
 nenhum dos dois:
 
@@ -229,9 +225,9 @@ INPI, gateway) — e isso **continuar aberto é o desenho funcionando**, não um
  
 ### 9.3 Gateway (ponto 5) — critérios eliminatórios
 
-> ✅ **Revisto em 15/11/2026: a escolha do gateway é step 2.** O MVP não tem gateway (Pix direto
+> ✅ **A escolha do gateway é step 2.** O MVP não tem gateway (Pix direto
 > ao fornecedor, `architecture.md` §6). As 12 perguntas e os critérios eliminatórios continuam valendo para quando
-> a escolha voltar; **a tabela abaixo é lista de candidatos** — o Asaas deixa de ser "o primeiro".
+> a escolha voltar; **a tabela abaixo é lista de candidatos**, sem ordem de preferência.
  
 **A solução é sair do fluxo financeiro:** subconta do fornecedor dentro do gateway,
 retida, liberada sob comando via API.

@@ -1,8 +1,8 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 16. Ponto 8 — Segurança, isolamento e LGPD ✅ *fechado em 07/09/2026*
+## 16. Ponto 8 — Segurança, isolamento e LGPD ✅
  
 ### 16.1 Isolamento em dois níveis, numa camada só
  
@@ -27,12 +27,12 @@ não da view — se ficar na view, a próxima view esquece.
 Como o pagamento é **sempre antecipado** (`docs/arch/modelagem-dados.md` §3.6.5), ele não precisa do valor para operar — e
 essa é a razão de o recorte ser limpo em vez de negociado.
 
-> ✅ **Revisto em 15/11/2026 — o celular do tutor é visível ao dono e ao `OPERADOR`**, na agenda
+> ✅ **O celular do tutor é visível ao dono e ao `OPERADOR`**, na agenda
 > do dia, com o botão *"Ligar"*. Sem chat in-app (`docs/arch/roadmap.md` §8.3) e com motorista e banhista entrando como
 > `OPERADOR`, é por ele que o balcão fala com o tutor (`notificacoes.md` §9.1). **O resto do
 > recorte não muda:** o `OPERADOR` segue sem ver extrato, comissão, custos e valor. T-017.
 
-> ✅ ***22/11/2026 — o `OPERADOR` vê só agenda, fila e taxi dog*** (`docs/arch/telas.md`
+> ✅ ***O `OPERADOR` vê só agenda, fila e taxi dog*** (`docs/arch/telas.md`
 > §17.11.19 G; **T-075**). O resto do painel é só do dono — inclusive *"Fechar o dia"*, cujo
 > atalho na agenda **não existe** para o operador. Na equipe da plataforma, **"ver custos da
 > plataforma" é permissão própria, só da dona** (`docs/arch/modelagem-dados.md` §3.9.7).
@@ -63,12 +63,12 @@ dois se resolvem assim:
   e `endereco_regiao`, **os seis juntos**, porque o CHECK `reserva_endereco_inteiro_ou_nenhum`
   não aceita meio endereço. A cidade do atendimento continua em
   `Agendamento.parada_movel.regiao` (`docs/arch/modelagem-dados.md` §3.6.2, E3.x3);
-  *25/11/2026:* o snapshot ganha a **marca "bairro escolhido pelo tutor"**
+  o snapshot ganha a **marca "bairro escolhido pelo tutor"**
   (`docs/arch/modelagem-dados.md` §3.8.1, §3.8.4) — não é dado pessoal sozinha, mas descreve o
   endereço e é zerada **junto** com os seis; a T-062 ajusta a anonimização (e a T-042, que a executa);
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
-#### 16.4.1 O fluxo da exclusão — *22/11/2026* (pendência 17) → **T-042**
+#### 16.4.1 O fluxo da exclusão (pendência 17) → **T-042**
 
 1. **Botão no fim de Minha conta.** A confirmação diz:
    - os dados pessoais serão apagados (nome, celular, e-mail, endereços, pets, observações);
@@ -94,7 +94,7 @@ dois se resolvem assim:
 Mesmo dispensada de DPO por porte (Res. CD/ANPD 2/2022, art. 11 — `custos.md` §5.5), a
 plataforma **precisa** de:
  
-1. **Política de privacidade** — *22/11/2026:* **provisória antes do piloto, gerada do inventário
+1. **Política de privacidade** — **provisória antes do piloto, gerada do inventário
    deste §16; validada pelo advogado antes do oficial** (G60, `docs/arch/telas.md` §17.11.21,
    T-078, T-079)
 2. **Canal do titular** — `privacidade@`
@@ -109,7 +109,7 @@ só para marketing** — e marketing não existe no MVP.
 > Sentry estão nos EUA (`docs/arch/hospedagem.md` §13.1). A LGPD permite a transferência internacional (arts. 33–36),
 > mas ela tem que estar declarada — em português claro, como manda §16.4.
 
-> ⚠️ **O CEP do tutor vai ao ViaCEP** *(24/11/2026, T-009)*. Ao gravar um endereço, o servidor
+> ⚠️ **O CEP do tutor vai ao ViaCEP**. Ao gravar um endereço, o servidor
 > consulta o ViaCEP com o CEP para saber o bairro (`docs/arch/modelagem-dados.md` §3.8.1). Vai só
 > o CEP, sem nome nem identificação, e só quando ele cai numa cidade atendida. Antes disso, só o
 > CEP digitado na busca sem cadastro ia ao ViaCEP. **A política precisa listar o ViaCEP entre os
@@ -118,18 +118,18 @@ só para marketing** — e marketing não existe no MVP.
 ### 16.6 O básico que não se inventa
  
 - **Hashing padrão do Django** — nunca implementação própria.
-- **Rate limit no login.** *(14/11/2026)* O login aceita **celular ou e-mail** + senha, e o
+- **Rate limit no login.** O login aceita **celular ou e-mail** + senha, e o
   limite vale para os dois; a tela diz *"Muitas tentativas. Tente de novo em {minutos} min."*
   — e a recusa nunca diz qual dos dois errou (*"Celular, e-mail ou senha incorretos."*). Conta
   do tutor em `docs/arch/telas.md` §17.11.8; implementação em L24. **Código de acesso pelo WhatsApp é step 2.**
 - **Expiração de sessão.**
-- **Link de recuperação de senha: 1 hora, uso único** *(19/11/2026)*. `PASSWORD_RESET_TIMEOUT
+- **Link de recuperação de senha: 1 hora, uso único**. `PASSWORD_RESET_TIMEOUT
   = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão do Django. Link usado depois
   de 1 hora mostra *"link expirado"*; link já usado não troca a senha de novo. Conta do tutor
   em `docs/arch/telas.md` §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
   (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/telas.md`,
   pendência 8).
-- **Login da equipe do pet shop** *(22/11/2026, `docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
+- **Login da equipe do pet shop** *(`docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
   aceita **e-mail, celular ou usuário da equipe** (`{empresa}.{posto}`). O operador não recupera a
   senha sozinho (*"Peça ao responsável pelo pet shop"*), e **a recuperação responde só pelo
   formato do que foi digitado — nunca revela se o usuário existe**. Desativar ou trocar a senha
@@ -137,7 +137,7 @@ só para marketing** — e marketing não existe no MVP.
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em `docs/arch/hospedagem.md` §13.10.
 - **Segredo só em variável de ambiente** (`docs/arch/hospedagem.md` §13.7).
 
-### 16.7 Dado pessoal inserido por terceiro — *15/11/2026*
+### 16.7 Dado pessoal inserido por terceiro
 
 **No MVP todo dado do tutor é digitado pelo próprio tutor**, e a base é execução de contrato
 (§16.5). A **migração da carteira** (`docs/arch/roadmap.md` §8.22, step 3) quebra isso: o pet shop digita nome,
