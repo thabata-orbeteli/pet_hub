@@ -382,7 +382,7 @@ como chave de busca; **não** define área — CEP é rota de entrega, não pol�
 | Fornecedor | O que declara |
 |---|---|
 | **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 1 desde 14/11/2026)* |
-| **Móvel** | **cidades** que atende |
+| **Móvel** | por cidade, **a cidade inteira** ou **só alguns bairros** — a vaga continua por cidade (`docs/arch/modelagem-dados.md` §3.8.3) |
  
 Declarar a cidade = declarar todos os bairros dela. **E o fornecedor não fica preso à
 própria cidade** — no ABC as três cidades são vizinhas.
