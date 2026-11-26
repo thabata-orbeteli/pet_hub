@@ -2,7 +2,7 @@
 
 Última atualização: **16/11/2026**
 
-> **Dois cenários, dois usos** *(16/11/2026, T-004)*. O **cenário de dev** (`seed_demo`, sem
+> **Dois cenários, dois usos**. O **cenário de dev** (`seed_demo`, sem
 > flag) é o zoológico de casos de borda: vaga lotada, gigante sem fornecedor, unidade sem
 > catálogo. O **cenário do teste do MVP** (`seed_demo --teste`) é o que o Studio e os tutores do
 > teste veem, com o **roteiro por perfil e aparelho**. Ele está na seção *"O cenário do teste do
@@ -18,7 +18,7 @@ python manage.py seed_demo --fixo     # base + empresas com fornecedor FIXO
 python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 ```
 
-- **Só fora de produção e contra o banco liberado** *(T-005, 17/11/2026; antes, `DEBUG=True`)* — o
+- **Só fora de produção e contra o banco liberado** — o
   comando cria usuário com senha conhecida, então recusa antes de tocar o banco se
   `PETHUB_AMBIENTE` for `producao` (ou faltar) ou se `SEED_DEMO_BANCO` não nomear o banco
   conectado (`<host>/<banco>` do `DATABASE_URL`; em dev, `localhost/pethub` — `.env.example`). O
@@ -28,7 +28,7 @@ python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 - **Idempotente.** Rodar de novo não duplica nada; num dia seguinte só completa a janela de 7 dias de
   paradas e as reservas de "amanhã". Flag nunca apaga nada.
 - **Uma senha por execução, a mesma para todos os logins** — inclusive os que já existiam. Ela e a
-  tabela de logins saem no fim; a mais recente é a que vale. **O `admin` é a exceção** *(T-005)*:
+  tabela de logins saem no fim; a mais recente é a que vale. **O `admin` é a exceção**:
   ele tem senha própria, numa linha à parte, só para a equipe. A senha da tabela vai para quem
   testa, e o superusuário vê todas as empresas, tutores e endereços.
 - **Base** (sempre): admin, tutor, ocupante, pets, endereços. **Família Pet** entra inteira com
@@ -106,7 +106,7 @@ dos dois lados do corte.
 
 ### Logins
 
-Todos com a **mesma senha**, a impressa pelo comando, menos o `admin`, que tem a própria (T-005). Profissional (ATENDE/DIRIGE) não tem login.
+Todos com a **mesma senha**, a impressa pelo comando, menos o `admin`, que tem a própria. Profissional (ATENDE/DIRIGE) não tem login.
 
 | Login (`@pethub.test`) | Papel | Empresa · unidade | Cai em |
 |---|---|---|---|
@@ -138,7 +138,7 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 
 ---
 
-## A busca sem cadastro *(14/11/2026)*
+## A busca sem cadastro
 
 `/busca/` é **pública**: abra numa janela anônima, sem logar. É o que o visitante vê (`docs/arch/modelagem-dados.md` §3.8.7).
 
@@ -162,7 +162,7 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 
 ---
 
-## O cenário do teste do MVP — `--teste` *(16/11/2026, T-004)*
+## O cenário do teste do MVP — `--teste`
 
 ```bash
 python manage.py seed_demo --teste    # só o cenário do teste (+ o admin)
@@ -177,7 +177,7 @@ fixo inventado** com taxi dog e **12 tutores fictícios**, com reservas nos pró
 - **Não se combina** com `--fixo` nem `--movel`. Dá para rodar os dois cenários, um depois do
   outro, no mesmo banco.
 
-### No ambiente de demonstração *(T-005, 17/11/2026)*
+### No ambiente de demonstração
 
 O serviço `pethub-demo` do Render (`render.yaml`) usa o branch `demonstracao` do Neon. **O seed
 roda da sua máquina, apontado para o branch**, não no build do Render: assim a senha sai no seu
@@ -198,12 +198,11 @@ terminal e não no log de build, e um deploy não troca as senhas de quem está 
    - `PETHUB_AMBIENTE=demonstracao`;
    - `SEED_DEMO_BANCO=<host>/<banco>`, com o host e o banco dessa mesma string.
 
-   O banco que está no ar chama `peethub_demo`, com dois "e", e foi criado assim no Neon em
-   17/11.
+   O banco que está no ar chama `peethub_demo`, com dois "e", e foi criado assim no Neon.
 
    As aspas simples são necessárias porque a string do Neon tem `&`
    (`?sslmode=require&channel_binding=require`). Sem aspas, o shell corta a linha ali, e o
-   `DATABASE_URL` não chega inteiro *(corrigido em 17/11/2026)*.
+   `DATABASE_URL` não chega inteiro.
 2. **No seu terminal, não pelo `!` do Claude Code** (as senhas impressas entrariam no chat):
 
    ```bash
@@ -282,7 +281,7 @@ Pix"* vem na T-017.
 
 ### Logins
 
-Todos com a mesma senha, a que o comando imprime, menos o `admin` (senha própria, T-005). O **profissional não tem login** (step 2): quem dá
+Todos com a mesma senha, a que o comando imprime, menos o `admin` (senha própria). O **profissional não tem login** (step 2): quem dá
 banho e quem dirige entram como `OPERADOR` da unidade (`architecture.md` §6, 15/11).
 
 | Login (`@pethub.test`) | Papel | Unidade | Cai em |
