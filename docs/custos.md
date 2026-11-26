@@ -1,12 +1,9 @@
 # Pet Hub — Custo do app
  
-> **Data:** 26/08/2026 · **Revisado:** 31/08/2026 — worker separado, região, e a **linha do
-> tempo do custo** (§0.4) · **09/09/2026** — quem absorve a taxa do gateway deixou de ser
-> pendência (§0.3, §2.3, §6, Apêndice A) · **25/09/2026** — ⚠️ **correção: o worker entra na
-> E5, não na E4** (§0.4, §0.5, §1.1)
+> **Data:** 26/08/2026
 >
-> ✅ **Revisto em 15/11/2026 — ver `architecture.md` §6.** No MVP **não há gateway nem
-> comissão** (Pix direto ao fornecedor); a E5 foi para o **step 2**, e com ela o escrow, o Neon
+> ✅ **Ver `architecture.md` §6.** No MVP **não há gateway nem
+> comissão** (Pix direto ao fornecedor); a E5 é **step 2**, e com ela o escrow, o Neon
 > pago por dinheiro real e a taxa por transação. O worker sobe **com o motor de notificações**.
 > **Os números deste documento não foram refeitos** — ele está parado desde 25/09
 > (`docs/status.md` §11, item 7).
@@ -41,13 +38,13 @@ menos — ver §0.4.
 | Imagens — Cloudflare R2 | 0,00 | 15,42 |
 | E-mail — Resend | 0,00 | 102,80 |
 | Erros — Sentry | 0,00 | 133,64 |
-| **Gateway — mensalidade do escrow** ⚠️ *step 2 desde 15/11 — no MVP, 0* | **149,40** | **594,90** |
+| **Gateway — mensalidade do escrow** ⚠️ *step 2 — no MVP, 0* | **149,40** | **594,90** |
 | Contabilidade online | 180,00 | 225,00 |
 | Domínio `.com.br` | 3,33 | 3,33 |
 | Claude (Pro no step 1, Max 5x no step 2) | 102,80 | 514,00 |
 | **TOTAL** | **R$ 569,17** | **R$ 1.882,07** |
  
-> ⚠️ **O worker entrou em 31/08 e não estava na conta.** O motor de tempo
+> ⚠️ O motor de tempo
 > (`docs/arch/concorrencia-agenda.md` §10.4) — expirar pagamento, disparar a régua, fechar repasse — roda num
 > **processo separado do web**. No Render é um serviço à parte, e **Background Worker não
 > tem plano gratuito** (Web Service tem). São +US$ 7/mês.
@@ -71,9 +68,9 @@ menos — ver §0.4.
 |---|---|
 | **WhatsApp** | R$ 0,14 (sem taxi dog) a R$ 0,25 (com) |
 | **Simples Nacional** | 15,5% ⚠️ — mas sobre **qual base**? É a pendência **G13** (§5.1) |
-| Taxa do gateway (MDR) ⚠️ *step 2 desde 15/11 — no MVP o Pix vai direto ao pet shop, sem taxa* | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `docs/arch/financeiro.md` §14.1 |
+| Taxa do gateway (MDR) ⚠️ *step 2 — no MVP o Pix vai direto ao pet shop, sem taxa* | R$ 1,99 (Pix) a R$ 9,16 (cartão, ticket R$ 290) — ✅ **quem absorve está decidido**: o **fornecedor**, em linha separada do extrato; a **plataforma** só absorve quando ninguém retém valor da reserva. `docs/arch/financeiro.md` §14.1 |
  
-> ✅ **Fechado em 07/09/2026.** A taxa **só vira despesa da Pet Hub** nos desfechos em que
+> ✅ A taxa **só vira despesa da Pet Hub** nos desfechos em que
 > ninguém retém dinheiro: cancelamento ou remarcação com **mais de 4h**, cancelamento
 > **pelo fornecedor** e recusa por atraso. No atendimento normal e em todo desfecho com
 > retenção, quem absorve é o fornecedor. Tabela completa por desfecho em
@@ -84,7 +81,7 @@ menos — ver §0.4.
 A pergunta certa não é *"quanto custa por mês"*, é *"a partir de quando"*. **O custo segue
 o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano gratuito.
 
-> ✅ **Revisto em 25/11/2026 — nada é pago antes do teste.** **O worker roda só local** até o
+> ✅ **Nada é pago antes do teste.** **O worker roda só local** até o
 > teste (T-021), sem Background Worker no Render; o `/health/` só confere o sinal de vida onde a
 > variável `PETHUB_WORKER_ATIVO` está ligada (`docs/arch/hospedagem.md` §13.5). **A decisão de
 > pagar fica para a T-043**, no início do teste: worker (máquina local apontada à demonstração ×
@@ -96,23 +93,21 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
 |---|---|---|
 | **E0 → E3.5** — fundação, cadastros, agenda, busca, **telas** | Claude Pro *(já existe)* · Render Web **Free** · Neon **Free** · Sentry, R2, Resend **Free** · GitHub Actions **Free** | **~R$ 103** |
 | **E4** — o pai começa a operar de verdade | ⬆️ **Render Starter** (o Free hiberna) · domínio | **~R$ 142** |
-| **E5** — dinheiro *(step 2 desde 15/11/2026 — ver `architecture.md` §6; o worker sobe antes, com o motor de notificações, e o G1 fica antes do oficial)* | ⬆️ **worker** sobe · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
+| **E5** — dinheiro *(step 2 — ver `architecture.md` §6; o worker sobe antes, com o motor de notificações, e o G1 fica antes do oficial)* | ⬆️ **worker** sobe · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
 | **E6 → E7** | nada novo · WhatsApp entra como custo por mensagem | **~R$ 569** |
  
-> ⚠️ **Correção de 25/09/2026 — o worker saiu da E4.** Esta tabela dizia que o Background
-> Worker subia na E4, o que colocava a E4 em ~R$ 178. **A decisão de 10/09 mudou isso:**
+> ⚠️ **O worker não entra na E4:**
 > *"na E0 sobe só o WEB — worker entra na E5 com a primeira tarefa agendada"*
 > (`architecture.md` §7).
 >
-> **Consequência: a E4 custa ~R$ 142, não R$ 178.** Os R$ 36 do worker andaram uma etapa
-> para a frente, e a E3.5 (telas) não acrescenta custo nenhum — é template sobre serviço que
-> já existe, tudo em plano gratuito.
+> **Consequência: a E4 custa ~R$ 142**, e a E3.5 (telas) não acrescenta custo nenhum — é
+> template sobre serviço que já existe, tudo em plano gratuito.
  
 **O que dá para adiar, e até quando:**
  
 | Item | Grátis até | Por que aí não dá mais |
 |---|---|---|
-| **Ambiente de demonstração** *(17/11/2026, T-005)* | **o início do teste do MVP** | `pethub-demo` no Render **Free** + branch `demonstracao` do Neon (dentro do Free) = **R$ 0**. Quando o teste começar, sobe para **Starter (US$ 7)**, porque colega esperando ~50 s na primeira visita não é teste de produto (G30) |
+| **Ambiente de demonstração** | **o início do teste do MVP** | `pethub-demo` no Render **Free** + branch `demonstracao` do Neon (dentro do Free) = **R$ 0**. Quando o teste começar, sobe para **Starter (US$ 7)**, porque colega esperando ~50 s na primeira visita não é teste de produto (G30) |
 | **Render Web Service** | E3.5 | o plano Free **hiberna** — a primeira visita depois da inatividade demora. Aceitável enquanto só você usa; inaceitável com cliente do seu pai agendando |
 | **Worker** | **E4** | ⚠️ **não tem plano gratuito no Render.** Até a E4 ele roda **na sua máquina**; sobe na **E5**, com a primeira tarefa agendada de verdade — expirar pagamento |
 | **Neon** | E4 | **G1** — o Free guarda 6 h de histórico. Enquanto não há dinheiro real, perder o banco é irritante; com dinheiro real, é inaceitável |
@@ -186,7 +181,7 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
  
 > ⚠️ **Free tier existe para Web Service, não para Background Worker.** **Durante E0–E4 o
 > worker roda local**; em produção ele é serviço pago desde o primeiro dia em que estiver no
-> ar — o que acontece na **E5** (`architecture.md` §7, decisão de 10/09).
+> ar — o que acontece na **E5** (`architecture.md` §7).
  
 > ⚠️ **App e banco na mesma região, sempre.** O Render não tem região no Brasil; o Neon
 > tem. **Não colocar o banco em São Paulo com o app em Virginia** — cada query cruzaria o
@@ -228,8 +223,8 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
  
 > Critérios eliminatórios em `docs/arch/roadmap.md` §9.3. Aqui estão os **preços**.
 >
-> ✅ **Revisto em 15/11/2026 — o gateway é step 2.** O MVP não tem gateway (Pix direto ao
-> fornecedor); a pesquisa abaixo fica como **lista de candidatos**, e o Asaas deixa de ser "o
+> ✅ **O gateway é step 2.** O MVP não tem gateway (Pix direto ao
+> fornecedor); a pesquisa abaixo fica como **lista de candidatos**, e o Asaas não é "o
 > primeiro". Ver `architecture.md` §6 e `docs/arch/roadmap.md` §9.3.
  
 ### 2.1 ⚠️ O maior custo fixo do projeto é o escrow
@@ -266,7 +261,7 @@ primeira semana**. É o gatilho **G14** — confirmar com o comercial antes de c
  
 ### 2.3 Taxa por transação — o que é público
  
-✅ **Quem absorve a taxa está decidido** (07/09/2026): **o fornecedor**, em linha separada
+✅ **Quem absorve a taxa está decidido**: **o fornecedor**, em linha separada
 do extrato dele. A taxa **só é despesa da Pet Hub** nos desfechos em que ninguém retém
 valor da reserva — cancelamento ou remarcação com mais de 4h, cancelamento pelo fornecedor
 e recusa por atraso. Regra e justificativa em `docs/arch/financeiro.md` §14.1; tabela por desfecho
@@ -278,7 +273,7 @@ em `docs/arch/modelagem-dados.md` §3.6.7. Os preços de tabela:
 | **Mercado Pago** | **0,99%** | 3,03% (D+30) · 3,79% (D+14) · 4,98% (na hora) | R$ 0 | público (fonte terceira) |
 | **Stripe** | 1,19% | 3,99% + R$ 0,39 | Connect: US$ 2/conta ativa/mês | público |
 | Celcoin | QR dinâmico R$ 1,50 | 3,49% + R$ 0,69 | — | público |
-| ~~Efí~~ | ~~1,19%~~ | ~~3,49%~~ | ~~R$ 0~~ | **eliminado, ver 2.4** |
+| Efí | 1,19% | 3,49% | R$ 0 | **eliminado, ver 2.4** |
 | Pagar.me · Iugu · Zoop | — | — | — | sob consulta |
  
 > ⚠️ **Quase todos negociam.** O preço de tabela é o de balcão; com volume, cai.
@@ -577,8 +572,6 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | **G4** | Reconferir todos os preços deste documento | antes de contratar |
 | ⬜ | Confirmar comissão de loja para serviço físico (Apple/Google) | §4 |
 | ⬜ | Consulta a advogado de fintech sobre o enquadramento BACEN | §5.3 |
-| ~~⬜~~ | ~~Quem absorve a taxa do gateway~~ | ✅ **Fechado em 07/09/2026** — `docs/arch/financeiro.md` §14.1 · §0.3 e `architecture.md` §2.3 acima |
-| ~~⬜~~ | ~~Worker sobe na E4~~ | ✅ **Corrigido em 25/09/2026** — sobe na **E5** (§0.4, §1.1) |
  
 ---
  
@@ -594,8 +587,7 @@ comissão:
 - Absorvendo a taxa do gateway, **10% de comissão viram ~5,2% líquidos** num ticket de
   R$ 290 no cartão, e **~7,7%** no Pix.
 - **No ticket pequeno é pior:** banho de R$ 90 no cartão rende 4,6%.
-- ✅ **Quem absorve a taxa do gateway deixou de ser questão em aberto** — *fechado em
-  07/09/2026*. Das três formas levantadas aqui — plataforma (5,19%), rateio proporcional
+- ✅ **Quem absorve a taxa do gateway está decidido.** Das três formas levantadas aqui — plataforma (5,19%), rateio proporcional
   (8,04%) e fornecedor (8,35%) — foi escolhida a **do fornecedor**, com a ressalva de que
   **a plataforma absorve quando ninguém retém**. Justificativa em `docs/arch/financeiro.md` §14.1.
 - **O sistema continua suportando as três formas** — o rateio é parâmetro, não constante
