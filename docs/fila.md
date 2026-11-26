@@ -1,27 +1,6 @@
 # Fila de tarefas
 
 > Fonte das tarefas do **regime Max** (`claude/orquestracao-e-modelos.md` §10).
-> Criada em 14/11/2026 · **43 tarefas em 15/11/2026** (T-001 a T-043), da conversa de
-> arquitetura de 15/11 sobre o `docs/status.md` §10. **T-045** (fechar a E3.5) entrou depois, no
-> mesmo dia, logo após a T-017 — **descartada em 16/11**. Em 16/11 entraram **T-044 e T-046**
-> (infra, logo depois da T-001), **T-047 a T-051** (fechamento de etapa) e **T-052 e T-053**
-> (revisão da e3.5, `docs/status.md` §12). Em 16/11, da triagem da revisão da e3.5
-> (`docs/status.md` §12), entraram **T-054 a T-057**, e **T-058** do G67. Em 18/11 entrou a
-> **T-059** (infra, no fim da Base), da T-054 que virou dois PRs. Em 19/11, da sessão de fila
-> sem código, entraram **T-060 a T-065** (fila sem supervisão, melhor distribuição no Pet Shop,
-> endereços do tutor, pet que faleceu, Admin legível e Painel da equipe); T-022, T-038, T-039 e
-> T-042 mudaram, e a T-042 foi para a seção nova *"— Antes do oficial —"*. Em 20/11, das
-> decisões de design de 19/11 (`docs/telas.md`, perguntas 10–13 e pendências 5–12), entrou
-> a **T-067** (expirar o Pix em 20 min), e T-013, T-016, T-017, T-021, T-025, T-030, T-031, T-033,
-> T-039, T-041, T-062, T-063 e T-065 ganharam critérios. Em 22/11, das decisões de arquitetura de
-> 21 e 22/11, entraram **T-069 a T-080** (autocadastro do fornecedor, back-office da dona, custos
-> da plataforma, logins da equipe, páginas de erro, páginas legais e e-mail em produção), e T-011,
-> T-035, T-036, T-037, T-042 e T-065 ganharam critérios. Em 24/11, da revisão de segurança da
-> T-052 (PR #67), entrou a **T-081** (ids sequenciais que sobram no HTML), no fim da seção
-> *"— Antes do oficial —"*, depois da T-042. Em 25/11, dos ajustes decididos com a Thábata, a
-> **T-069** foi para logo depois da T-057; T-013, T-014, T-015, T-016, T-021 (reescrita), T-043,
-> T-062, T-067 e T-080 mudaram; e dez tarefas `auto` ganharam a nota de que tocam pastas do
-> `PARADA_POR_CAMINHO` (*"Regras do campo `Merge`"*).
 
 **A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
 *"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
@@ -40,61 +19,58 @@ executa → testes da mudança → revisores aplicáveis → commit → marca "f
 main → próxima
 ```
 
-**Em andamento é a branch remota, não o status** *(18/11/2026, T-059)*: a branch
+**Em andamento é a branch remota, não o status**: a branch
 `tarefa/T-0xx-…` é publicada **vazia, logo depois de criada** (`git push -u origin …`). Uma
 branch `origin/tarefa/T-0xx-*` diz a toda sessão que a tarefa já tem dona — ninguém escreve
 `em andamento` na `main`, porque o `feito` da branch só chega lá com o merge. O
 `/proxima-tarefa` e o hook de abertura pulam as tarefas `a fazer` com branch remota e dizem
 quais pularam; se a escolhida depender de uma pulada, a sessão para e avisa. Tarefa
 abandonada volta para a fila apagando a branch dela no origin. **O merge do PR apaga a branch**
-*(18/11/2026 — "Automatically delete head branches" ligado no GitHub)*: o `feito` chega à `main`
+*("Automatically delete head branches" ligado no GitHub)*: o `feito` chega à `main`
 no mesmo merge que tira a branch do origin, sem janela em que a tarefa pareça livre.
 
-**Troca de branch é sempre com `git switch`** *(17/11/2026, T-054)*: `git checkout` pede
+**Troca de branch é sempre com `git switch`**: `git checkout` pede
 confirmação, porque `git checkout <ref> <arquivo>` sobrescreve o arquivo
 (`claude/orquestracao-e-modelos.md` §4.3).
 
 `/clear` entre tarefas — uma tarefa, uma sessão, uma branch, um PR.
 
-**O prompt de abertura de cada sessão** *(15/11/2026)*: Abra cada sessão com /clear e depois
+**O prompt de abertura de cada sessão**: Abra cada sessão com /clear e depois
 /proxima-tarefa (o texto vive em .claude/commands/proxima-tarefa.md).
 
-**De onde a tarefa sai e para onde volta** *(16/11/2026; antes, tudo saía da `e3.5`)*: Cada
+**De onde a tarefa sai e para onde volta**: Cada
 tarefa sai da main atualizada (`git switch main` + `git pull --ff-only`), numa branch criada
 com `git switch -c tarefa/T-0xx-titulo-curto`, e volta por PR para a main
 (merge commit; o campo Merge diz se o agente pode pedir o merge ou se é manual). Merge na main é
 deploy.
 
-**Ordem de execução** *(16/11/2026)*: a ordem física da fila, com uma exceção na Base —
-**T-001 → T-046 → T-044 → T-054 → T-002…** (as feitas são puladas); a **T-059** *(18/11)* fica
+**Ordem de execução**: a ordem física da fila, com uma exceção na Base —
+**T-001 → T-046 → T-044 → T-054 → T-002…** (as feitas são puladas); a **T-059** fica
 no fim da Base, antes da T-055. As tarefas *"fechar …"*
-(T-047 a T-051) ficam no ponto em que a etapa delas termina. Da triagem de 16/11: **T-055 e
+(T-047 a T-051) ficam no ponto em que a etapa delas termina. **T-055 e
 T-058** ficam logo depois da T-006 e antes da T-007, nessa ordem; **T-056** fica logo depois da
-T-053; **T-057** fica logo depois da T-012; **T-037** [D5] sai de *"Telas finais"* e vai para
+T-053; **T-057** fica logo depois da T-012; **T-037** [D5] fica
 logo antes da T-047. Cada uma já está nessa posição física na fila — é ela que o hook de
 abertura lê.
 
-**Ordem de 19/11/2026:** **T-061 primeiro** (no fim da Base, a primeira `a fazer` da ordem
+**T-061 primeiro** (no fim da Base, a primeira `a fazer` da ordem
 física); depois **T-060 → T-007 → …** na ordem física, com **T-062** logo antes da T-011,
 **T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
-**T-066** *(19/11, da revisão de segurança da T-061)* fica no fim do *"— Endurecimento —"*,
-logo antes da T-051 — antes do piloto (T-043). **T-067** *(20/11, das decisões de design de
-19/11)* fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
+**T-066** fica no fim do *"— Endurecimento —"*,
+logo antes da T-051 — antes do piloto (T-043). **T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
 lê o `EXPIRADO` que ela grava.
 
-**Ordem de 22/11/2026:** **T-068** *(sobra do recorte do `architecture.md`, PR #47)* fica no
+**T-068** *(sobra do recorte do `architecture.md`)* fica no
 fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os documentos que ela
-corrige. **T-069 a T-080** *(decisões de arquitetura de 21 e 22/11)* ficam na seção nova
+corrige. **T-070 a T-079** ficam na seção
 *"— Cadastro do fornecedor, back-office e páginas legais —"*, logo antes do *"— Endurecimento
-—"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem ~~**T-080 →**~~ ~~**T-069 →**~~ *(25/11: a T-069 foi para logo depois da T-057 —
-Ordem de 25/11 abaixo)* **T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 →
-T-079**. T-011, T-035,
-T-036, T-037, T-042 e T-065 ganharam critérios; a T-042 passa a depender da T-080 (e-mail).
-*Ajuste de 22/11 (respostas do item 0 do PR #50):* **a T-080 fica logo antes da T-014**, na E3.5,
+—"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem **T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 →
+T-079**. A T-042 depende da T-080 (e-mail).
+**A T-080 fica logo antes da T-014**, na E3.5,
 e a T-014 depende dela — a recuperação de senha manda e-mail.
 
-**Ordem de 25/11/2026:** **a T-069 vai para logo depois da T-057, antes da T-013.** A T-013 mostra
+**A T-069 fica logo depois da T-057, antes da T-013.** A T-013 mostra
 a razão social no checkout (*"Confira se o recebedor é {razão social}"*), e a razão social nasce
 na T-069; além disso, cada tarefa que roda antes dela espalha mais leitura de `Fornecedor.ativo`,
 que a T-069 substitui pelo status. **A T-070 continua depois da T-069 e da T-080**, na seção
@@ -105,12 +81,12 @@ física.
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
 não dependa dela.
 
-**Pendência de design para a tela** *(16/11/2026)*: toda tarefa que constrói tela para se
+**Pendência de design para a tela**: toda tarefa que constrói tela para se
 houver pendência aberta para essa tela em *"Pendências para o designer"*
 (`docs/telas.md`). Quando o designer resolve uma pendência, a linha dela é marcada como
 resolvida naquela seção, e a tarefa volta a andar.
 
-**"Atualizar no Project"** *(16/11/2026)*: toda sessão que mexe em documentação, seja tarefa,
+**"Atualizar no Project"**: toda sessão que mexe em documentação, seja tarefa,
 fechamento de etapa ou outra, termina com esse bloco. Ele lista o caminho completo de cada
 `.md` que mudou na sessão. Se nenhum mudou, o bloco diz *"Nada para atualizar no Project"*.
 
@@ -153,42 +129,38 @@ motivo.
   nunca squash nem force. Depois do merge: `git switch main`, `git pull --ff-only` e
   `git branch -d` da branch da tarefa.
 - **`auto` por padrão; `manual` quando a tarefa tem revisor de agenda, financeiro ou
-  notificações, porque ali o CI verde não prova o comportamento** *(18/11/2026; antes, o padrão
-  era `manual`)*. Conta o que está no campo **Revisores**: `revisor-de-agenda`,
+  notificações, porque ali o CI verde não prova o comportamento**. Conta o que está no campo
+  **Revisores**: `revisor-de-agenda`,
   `revisor-financeiro` ou `revisor-de-notificacoes`. Fora isso, `manual` é exceção marcada pela
-  Thábata — nunca pelo agente. Motivo de o padrão virar `auto`: PR esperando merge à mão deixa
-  a `main` dizendo `a fazer` (o caso do #16, na T-059).
+  Thábata — nunca pelo agente. Motivo do padrão `auto`: PR esperando merge à mão deixa
+  a `main` dizendo `a fazer`.
 - **Tarefas *"fechar …"* (T-047 a T-051) são sempre `manual`: o PR do fechamento leva os achados
-  da revisão, e eles precisam ser lidos antes de a etapa ser dada como fechada** *(18/11/2026)*.
+  da revisão, e eles precisam ser lidos antes de a etapa ser dada como fechada**.
   Vale independentemente dos Revisores da tarefa.
-- **O campo diz o que acontece de fato** *(23/11/2026)*: o `rodar-fila` roda em Opus toda tarefa
+- **O campo diz o que acontece de fato**: o `rodar-fila` roda em Opus toda tarefa
   com revisor de segurança ou com `opus` no campo **Modelo / esforço**, e sessão em Opus tem
-  sempre merge manual (`scripts/rodar_fila.py`, `escolher_modelo`). Por isso T-014, T-016,
-  T-038, T-040, T-041, T-042, T-052, T-062, T-065, T-068 e T-078 passaram de `auto` para
-  `manual` (issue #60).
-  Merge `auto` decide o modelo; quem decide o toque no merge é o portão, pelos caminhos do PR
-  (25/11).
+  sempre merge manual (`scripts/rodar_fila.py`, `escolher_modelo`).
+  Merge `auto` decide o modelo; quem decide o toque no merge é o portão, pelos caminhos do PR.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
-**Regras do campo `Tipo`** *(20/11/2026 — orquestração §10.1, "Modelo no `rodar-fila`")*:
+**Regras do campo `Tipo`** *(orquestração §10.1, "Modelo no `rodar-fila`")*:
 
 - Quem escreve a tarefa preenche: **`documento`** (só `.md` em `docs/` ou `claude/`) ou
-  **`código`**. ~~Sem o campo, a tarefa conta como código.~~ **Sem o campo, ou com um valor
+  **`código`**. **Sem o campo, ou com um valor
   fora da lista (ou sem crase), a tarefa roda em Opus e nunca tem merge sem toque** — o
-  `rodar-fila.sh` escolhe o Opus, e o portão do merge lê o `Tipo` na fila da `main` e pergunta
-  *(21/11/2026: antes, sem `Tipo` valia código e Sonnet; `Tipo` inválido valia documento)*.
+  `rodar-fila.sh` escolhe o Opus, e o portão do merge lê o `Tipo` na fila da `main` e pergunta.
 - **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*): Opus `high` com Merge
   `manual`, revisor de agenda, financeiro, notificações ou segurança, `opus` no campo
-  **Modelo / esforço** *(22/11/2026)*, ou sem `Tipo` válido; o resto em Sonnet — `documento`
+  **Modelo / esforço**, ou sem `Tipo` válido; o resto em Sonnet — `documento`
   em `medium`, `código` em `medium`, ou `high` se o campo **Modelo / esforço** pedir `high` ou
-  mais *(21/11/2026: antes, o esforço do campo valia inteiro)*. O campo só sobe o modelo,
+  mais. O campo só sobe o modelo,
   nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus, e `opusplan` não
   conta como `opus`. O script nunca passa `opusplan`.
 - **O `Tipo` liga a trava:** tarefa `documento` cujo PR traga código não tem merge sem toque —
   o portão deixa para o merge manual.
 - **PR que muda `Tipo`, `Revisores`, `Merge` ou `Modelo / esforço` de qualquer tarefa da fila
-  nunca tem merge sem toque** — o portão compara os quatro com a fila da `main` *(21/11/2026,
-  T-066 regra 10; `Modelo / esforço` desde 22/11/2026)*.
+  nunca tem merge sem toque** — o portão compara os quatro com a fila da `main` *(T-066
+  regra 10)*.
 - A fila é conferida a cada commit só de documento (`python3 scripts/fila.py --conferir -`,
   com a fila do stage): Status, Merge, Modelo / esforço e `Tipo` fora do formato barram o
   commit.
@@ -197,7 +169,7 @@ motivo.
 
 ## Tarefas
 
-> **Ordem de 15/11/2026.** Os grupos seguem a dependência técnica; dentro de cada um, a ordem
+> **Ordem.** Os grupos seguem a dependência técnica; dentro de cada um, a ordem
 > é a dos ids. **Para se** foi conferido contra a lista de parada (orquestração §10.4): o item
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. Migration de **tabela ou coluna nova passa** (§10.4 item 1).
@@ -242,9 +214,9 @@ outros; o CI continua rodando a suíte inteira. Hoje a suíte leva ~6 min no hoo
 
 **Referência.** `claude/ambiente-desenvolvimento.md` (hook de pre-commit) · T-001.
 
-**Pronto quando.** *(ajustado em 16/11/2026: era "menos de 1 min". Com marcador, menos de 1
-min só sairia tirando do hook testes de domínio. Decisão da Thábata: marcar o seed e os
-transacionais, e deixar o `pytest-xdist` registrado como a próxima alavanca)*
+**Pronto quando.** *(Com marcador, menos de 1 min só sairia tirando do hook testes de domínio.
+Decisão da Thábata: marcar o seed e os transacionais, e deixar o `pytest-xdist` registrado como
+a próxima alavanca)*
 - testes: o hook fica abaixo de ~90 s (medido: 69–87 s, varia entre execuções); o CI roda tudo; nenhum teste fica sem
   rodar no CI.
 - tela: não tem — infra.
@@ -418,7 +390,7 @@ testar-telas por perfil e aparelho.
 > - o portão do seed olha o banco conectado, não o `DEBUG`, e recusa banco com conta fora de
 >   `@pethub.test`;
 > - o `admin` do seed tem senha própria;
-> - `pethub-demo` no `render.yaml`, plano Free (decidido em 17/11);
+> - `pethub-demo` no `render.yaml`, plano Free;
 > - a rota `/demonstracao/erro/`.
 >
 > **Fica com a Thábata**, e o passo a passo está em `claude/testar-telas.md`:
@@ -441,13 +413,13 @@ testar-telas por perfil e aparelho.
 **Objetivo.** Serviço Render separado + branch do Neon para o teste do MVP; o seed só roda ali,
 liberado por variável explícita, **nunca em produção**.
 
-**Referência.** `docs/arch/hospedagem.md` §13.4 (nota de 15/11) · `architecture.md` §6 (linhas de 15/11).
+**Referência.** `docs/arch/hospedagem.md` §13.4 · `architecture.md` §6 (linhas de 15/11).
 
 **Pronto quando.**
 - testes: o seed recusa rodar sem a variável e em produção; roda com ela (controle positivo).
-- G51 *(16/11)*: provocar um erro controlado no ambiente de demonstração e conferir no Sentry
+- G51: provocar um erro controlado no ambiente de demonstração e conferir no Sentry
   que o evento não traz CEP, corpo da requisição nem variáveis locais.
-- testes *(16/11)*: `DEBUG=True` sozinho não libera o seed; só a variável explícita (A11).
+- testes: `DEBUG=True` sozinho não libera o seed; só a variável explícita (A11).
 - tela: a URL de demonstração no ar, com o seed e `/health/` 200.
 
 **Para se.** `config/settings.py` e `render.yaml` (item 4).
@@ -462,7 +434,7 @@ liberado por variável explícita, **nunca em produção**.
 | **Status** | `feito` |
 | **Merge** | `manual` |
 
-> *18/11/2026:* entrou no topo da ordem de execução, antes da T-055. A T-054 virou dois PRs
+> A T-054 virou dois PRs
 > (#16 e #18): o `feito` só chega à `main` com o merge, e o #16 ficou ~7 h aberto com
 > `Merge: manual` — nesse tempo, a `main` dizia `a fazer` e outra sessão refez a tarefa.
 
@@ -487,7 +459,7 @@ fetch que falha ou passa do prazo vira aviso e a checagem usa as refs que já te
 que a sessão está não conta (retomar ou `/clear` na própria tarefa), e repositório sem `origin`
 fica quieto. Só entram na lista tarefas
 `a fazer`/`em andamento`: branch de tarefa terminada pode sobrar no origin — PR fechado sem
-merge (a `T-054-allowlist-ask`) ou branch de antes de o merge passar a apagá-la *(18/11)*.
+merge (a `T-054-allowlist-ask`) ou branch de antes de o merge passar a apagá-la.
 Testes em `tests/test_lembrete_etapa.py`, com origin bare e dois
 clones — sem rede, sem `gh`.
 
@@ -500,8 +472,6 @@ clones — sem rede, sem `gh`.
 | **Revisores** | `revisor-de-seguranca` |
 | **Status** | `feito` |
 | **Merge** | `manual` |
-
-> *19/11/2026:* entrou no topo da ordem de execução, antes da T-060.
 
 **Objetivo.** A fila anda sem a Thábata na frente do terminal: as tarefas `auto` fazem merge
 sem toque, um script roda uma tarefa depois da outra, e o que precisa de decisão dela vira issue
@@ -534,9 +504,9 @@ no GitHub em vez de sessão esperando resposta.
    `a fazer`, comenta *"aplicado em {commit}"* e fecha. Resposta ambígua: pergunta na issue e a
    deixa aberta.
 5. **Issues `aplicar`.** O corpo é um prompt da Thábata; o script aplica numa branch própria,
-   abre o PR (`manual` se tocar a lista de parada, `auto` se não), comenta o link e fecha a
-   issue. Prompt ambíguo ou que contradiz um documento: pergunta na issue e a deixa aberta.
-   *(20/11/2026: a issue não fecha mais quando o PR abre. O PR leva `Closes #N`, e ela fecha
+   abre o PR (`manual` se tocar a lista de parada, `auto` se não) e comenta o link. Prompt
+   ambíguo ou que contradiz um documento: pergunta na issue e a deixa aberta.
+   *(A issue não fecha quando o PR abre. O PR leva `Closes #N`, e ela fecha
    no merge, automático ou manual. O script comenta na issue no início e no fim da sessão.
    `orquestracao-e-modelos.md` §10.4.2.)*
 
@@ -603,7 +573,7 @@ sessão, push na `main`). Fica com a Thábata: apagar a linha do merge no
 
 ### T-068 · referências ao `architecture.md` que o recorte deixou apontando errado
 
-> *22/11/2026:* sobra do recorte do `architecture.md` em núcleo + `docs/arch/` (PR #47, merge
+> Sobra do recorte do `architecture.md` em núcleo + `docs/arch/` (PR #47, merge
 > `cb58ba9`). As referências com `§` foram corrigidas lá; estas não usam `§` e ficaram de fora.
 > **Elas não quebram:** continuam abrindo o `architecture.md`, que foi de 4.124 para 688 linhas,
 > e passam a apontar para conteúdo diferente e errado. A lista completa está aqui embaixo, para
@@ -918,9 +888,9 @@ e os dois profissionais em turnos.
 | **Status** | `feito` |
 | **Merge** | `manual` |
 
-> *19/11/2026:* G66 e G67 (b) decididos pela Thábata em 18/11 — *"a grade procura a melhor
+> G66 e G67 (b), decididos pela Thábata — *"a grade procura a melhor
 > distribuição; o checkout confere o plano escolhido"*. Mudar a atribuição de `criar_reserva` é
-> o objetivo desta tarefa, não parada (era o *para se* da T-058); parada é mudar constraint ou
+> o objetivo desta tarefa, não parada; parada é mudar constraint ou
 > lock. Roda logo depois da T-058 e antes da T-007.
 
 **Objetivo.** `horarios_reservaveis_fixo` testa as ordens dos pets e as atribuições de
@@ -970,9 +940,9 @@ profissional do último atendimento no código — nenhum desempate novo.
 | **Status** | `feito` |
 | **Merge** | `manual` |
 
-> *22/11/2026:* + `revisor-de-agenda`: agenda (revisão da Tipo/caminhos).
+> `revisor-de-agenda`: agenda.
 
-> *22/11/2026:* Merge manual: revisor sensível.
+> Merge manual: revisor sensível.
 
 **Objetivo.** O fixo agenda pela tela de horário — grade da T-006, `Escolha` e `confirmar` sem
 parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
@@ -991,7 +961,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 
 **Feito** *(24/11/2026)*. O Pet Shop agenda pela tela de horário, e `MENSAGEM_FIXO` saiu.
 
-- **Decisões da Thábata (24/11):**
+- **Decisões da Thábata:**
   - A tela mostra **um dia por vez**. A faixa de dias não traz o rótulo com/sem vaga, porque
     isso exigiria calcular o mês inteiro a cada abertura. A tela abre no dia da escolha ou no
     primeiro dia com vaga.
@@ -1045,7 +1015,7 @@ parada, *"Onde"* = endereço da loja — e `MENSAGEM_FIXO` sai.
 **Feito** *(24/11/2026)*. O cartão do Pet Shop mostra *"{bairro}, {cidade}"*, e o filtro
 *Todos · Pet Shop · Pet Móvel* aparece só com 2+ tipos.
 
-- **Decisões da Thábata (24/11):**
+- **Decisões da Thábata:**
   - O bairro é o `endereco_bairro_texto` da loja, não a `Regiao` `BAIRRO` da T-009. A tarefa
     não depende mais da T-009. Bairro vazio mostra só a cidade.
   - O cartão leva só bairro e cidade, sem rua, como no `marca-identidade.md` §6.6 e nos
@@ -1180,20 +1150,18 @@ do botão *"Entrar"*.
 | **Status** | `feito` |
 | **Merge** | `manual` *(24/11, decisão do arquiteto; antes `auto`)* |
 
-> *24/11/2026 — decisão do arquiteto, que revê o §3.8.1:* nessas três cidades o CEP é por
+> *Decisão do arquiteto (§3.8.1):* nessas três cidades o CEP é por
 > logradouro e os bairros se intercalam, então **não há faixa de CEP por bairro**. A cidade
 > continua pela `RegiaoFaixaCep`. O bairro vem do texto do ViaCEP, comparado com os nomes
 > curados e os apelidos. Vazio ou desconhecido fica na cidade e é contado, sem o CEP. Os
 > bairros são semeados **só pelo nome**, e o centroide foi para a T-039.
 
-**Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados, ~~com faixas de
-CEP~~ **pelo nome, com o bairro do endereço resolvido pelo texto do ViaCEP** *(24/11)*.
+**Objetivo.** Os bairros de São Bernardo, Santo André e São Caetano curados **pelo nome, com o bairro do endereço resolvido pelo texto do ViaCEP**.
 
 **Referência.** G55 · `docs/status.md` L20 · `docs/arch/modelagem-dados.md` §3.8.1, §3.8.2.
 
 **Pronto quando.**
-- testes: ~~CEP de bairro conhecido resolve para o bairro e a cidade-mãe; faixas de bairro não
-  se sobrepõem e caem dentro da faixa da cidade~~ *(24/11)* bairro conhecido no ViaCEP resolve
+- testes: bairro conhecido no ViaCEP resolve
   para o bairro filho da cidade da faixa (caixa, acento e apelido inclusos); desconhecido ou
   vazio fica na cidade e é contado sem o CEP; ViaCEP fora fica na cidade, com log sem o CEP;
   CEP fora da faixa não sai para o ViaCEP; cada porta (endereço do tutor, do fornecedor, Admin);
@@ -1250,7 +1218,7 @@ saves do Admin do Fornecedor e da Empresa.
 
 **Objetivo.** Um lugar só em `regioes`, com a forma Python e a forma `Q`, usado por
 `busca._cobre_a_cidade` e `reserva._endereco_cai_na`. `views._sem_grade` é o terceiro chamador
-da regra única (A9, *16/11*).
+da regra única (A9).
 
 **Referência.** G47 · `docs/status.md` L12 · `docs/arch/modelagem-dados.md` §3.8.3.
 
@@ -1291,19 +1259,18 @@ cobertura de `cobre_a_cidade`, filtrada pelo fornecedor (A9).
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou ~~*"Novo
-endereço"*~~ *"Adicionar endereço"* *(25/11: nome único desde 21/11, `docs/marca-identidade.md`
-§7.5)* por CEP (ViaCEP), com *"Salvar como: Casa · Trabalho · Outro"*; Minha conta ganha a
+**Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou *"Adicionar endereço"* (`docs/marca-identidade.md`
+§7.5) por CEP (ViaCEP), com *"Salvar como: Casa · Trabalho · Outro"*; Minha conta ganha a
 lista de endereços (editar, apagar). O endereço só é pedido quando o atendimento precisa (Pet
 Móvel ou taxi dog). O modelo já aceita vários endereços por tutor; a reserva continua guardando
 o snapshot. **A coordenada do tutor nunca é guardada** (`docs/arch/seguranca-lgpd.md` §16.3).
 
-*19/11/2026:* Minha conta tem *"Adicionar endereço"* (o mesmo formulário do carrinho) e *"Usar
+Minha conta tem *"Adicionar endereço"* (o mesmo formulário do carrinho) e *"Usar
 como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apagar o padrão: se
 sobra um, ele vira o padrão; se sobram dois ou mais, fica sem padrão, e o carrinho pede para
 escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/telas.md` §17.11.8).
 
-**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 (19/11) · CLAUDE.md,
+**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 · CLAUDE.md,
 *"Endereço"*.
 
 **Pronto quando.**
@@ -1312,27 +1279,27 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   endereço (controle); o primeiro endereço salvo vira o padrão; os três casos de apagar o padrão
   — era o único (fica sem endereço), sobra um (ele vira o padrão), sobram dois ou mais (fica sem
   padrão e o carrinho pede para escolher); escolher outro endereço no carrinho não muda o padrão.
-- *(19/11 — `docs/telas.md`, pendência 7 e pergunta 11, resolvidas)* número com *"Sem
-  número? Use S/N."*; *"Outro"* pede *"Nome do endereço"*; ~~endereço fora da cidade do Pet Móvel ou
-  dos bairros do taxi dog aparece **desativado, com o motivo**~~ *(25/11: vira texto **"Fora da
+- *(`docs/telas.md`, pendência 7 e pergunta 11)* número com *"Sem
+  número? Use S/N."*; *"Outro"* pede *"Nome do endereço"*; endereço fora da cidade do Pet Móvel ou
+  dos bairros do taxi dog vira texto **"Fora da
   área."** + *"Esse lugar não atende {região}."*, fora do grupo de escolha, sem controle
-  desativado — `docs/telas.md`, pendência 20, `docs/marca-identidade.md` §7.5; no taxi dog, o
-  texto da L21)*; primeira reserva sem endereço: o
+  desativado (`docs/telas.md`, pendência 20, `docs/marca-identidade.md` §7.5; no taxi dog, o
+  texto da L21); primeira reserva sem endereço: o
   botão desativado com *"Falta o endereço do atendimento."*; sem padrão, o carrinho não
   pré-seleciona nenhum. **"No máximo um padrão por tutor" já é a constraint
   `endereco_padrao_unico_por_cliente`** (`contas/models.py`, `docs/arch/modelagem-dados.md` §3.8.4): o resto
   é regra de serviço, sem constraint nova — se o plan mode concluir que precisa de outra, é
   lista de parada.
-- *(24/11, revisão de segurança da T-009)* gravar endereço consulta o ViaCEP pelo servidor
+- gravar endereço consulta o ViaCEP pelo servidor
   (`regioes.bairros`). O endpoint que cria endereço precisa de **limite por tutor**: cadastrar
   e apagar em laço sai do IP do servidor, e o ViaCEP bloqueia o IP, levando junto a busca por
   CEP dos anônimos. CEP inválido é recusado com mensagem aqui; o serviço só devolve região
   `None`.
-- *(25/11/2026 — G80)* a região do endereço (ViaCEP) é resolvida **antes** de abrir qualquer
+- *(G80)* a região do endereço (ViaCEP) é resolvida **antes** de abrir qualquer
   `transaction.atomic`; teste que prova que a consulta não acontece com a transação aberta.
-- *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
+- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
-- *(25/11/2026 — sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1; revê em parte a
+- *(sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1; revê em parte a
   T-009)* quando o ViaCEP devolve um bairro que **não está na lista curada**, devolve **bairro
   vazio** ou está **fora do ar**, o formulário de endereço (carrinho e Minha conta) mostra *"Não
   encontramos seu bairro. Escolha na lista:"* com os **bairros ativos da cidade daquele CEP**
@@ -1354,7 +1321,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   `carrinho-tablet-desktop.html` C5–C8, `conta-tutor.html` 5–9, K3–K6).
 
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
-(`docs/telas.md`) — **34** *(25/11)*.
+(`docs/telas.md`) — **34**.
 
 ### T-011 · taxi dog na `Reserva` e no carrinho
 
@@ -1379,15 +1346,15 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   endereço fora dos bairros → "fora do seu bairro"; a antecedência soma o deslocamento (dentro
   dela recusa, logo depois aceita); "não oferece" não mostra a opção.
 - tela: `carrinho.html` e `-tablet-desktop`, Pet Shop com e sem taxi dog.
-- *22/11/2026* (`docs/arch/telas.md` §17.11.2): com taxi dog, **o endereço fora da área do taxi
+- (`docs/arch/telas.md` §17.11.2) com taxi dog, **o endereço fora da área do taxi
   dog vira linha de texto**, com o texto da L21, **sem controle tracejado**; *"Eu levo até a
   loja"* continua disponível. Pendência **20**.
-- *(25/11/2026)* **a área do taxi dog considera só bairros ativos** — a mesma regra da busca
+- **a área do taxi dog considera só bairros ativos** — a mesma regra da busca
   (T-012). Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
   para a sessão não ter de escolher. Fecha a lacuna *"contra qual região o endereço confere"*
-  (`docs/arch/modelagem-dados.md` §3.6.10, levantada na T-010). Teste: endereço num bairro inativo
+  (`docs/arch/modelagem-dados.md` §3.6.10). Teste: endereço num bairro inativo
   da área não conta como coberto.
-- *(25/11/2026)* **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
+- **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
   bairro do endereço para a área do taxi dog (`docs/arch/modelagem-dados.md` §3.8.1).
 
 **Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
@@ -1412,11 +1379,11 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 - testes: quem oferece aparece no filtro mesmo sem cobrir o endereço, com *"Taxi dog fora do
   seu bairro"*; quem cobre traz *"busca no seu bairro"*; visitante só com a cidade não vê a
   linha.
-- *(25/11/2026)* **a área do taxi dog considera só bairros ativos** — a mesma regra da busca e da
+- **a área do taxi dog considera só bairros ativos** — a mesma regra da busca e da
   T-011. Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
   para a sessão não ter de escolher (`docs/arch/modelagem-dados.md` §3.6.10). Teste: bairro
   inativo na área não faz *"busca no seu bairro"*.
-- *(25/11/2026)* **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
+- **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
   bairro do endereço para *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"*
   (`docs/arch/modelagem-dados.md` §3.8.1).
 - tela: `busca.html` e `busca-tablet-desktop.html`.
@@ -1450,16 +1417,14 @@ sessão"* (A8).
 
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
 
-> *25/11/2026:* saiu da seção *"— Cadastro do fornecedor, back-office e páginas legais —"* e veio
-> para **logo depois da T-057, antes da T-013** (Ordem de 25/11 em *"Como usar"*): a T-013 mostra a
+> Fica **logo depois da T-057, antes da T-013** (*"Como usar"*): a T-013 mostra a
 > razão social, que nasce aqui, e cada tarefa antes desta espalha mais leitura de
-> `Fornecedor.ativo`. A T-070 continua depois desta e da T-080. Tipo, Revisores e Merge não
-> mudaram.
+> `Fornecedor.ativo`. A T-070 continua depois desta e da T-080.
 
-> *22/11/2026 (ajustes do arquiteto a partir das respostas do item 0 do PR #50):* **o status
+> **O status
 > substitui `Fornecedor.ativo`** — os dois não convivem —, com a regra da migration decidida, e
 > fica registrado onde mora cada campo (`docs/arch/modelagem-dados.md` §3.9.1, `docs/arch/telas.md`
-> §17.11.19 item 5a). Tipo, Revisores e Merge não mudaram.
+> §17.11.19 item 5a).
 
 | | |
 |---|---|
@@ -1474,9 +1439,9 @@ sessão"* (A8).
 APROVADO | RECUSADO`, `APROVADO ↔ PAUSADO`), **CNPJ** com dígitos verificadores e **razão
 social** obrigatórios, **mudanças pendentes** (CNPJ, chave Pix, endereço da loja) e o
 **histórico de ações administrativas**, só de inserção. A busca e a reserva passam a exigir
-`APROVADO` + catálogo + vaga. **O status substitui `Fornecedor.ativo`** *(22/11)*.
+`APROVADO` + catálogo + vaga. **O status substitui `Fornecedor.ativo`**.
 
-**Onde mora cada coisa** *(22/11)*: **status de aprovação no `Fornecedor`**; **CNPJ, razão social
+**Onde mora cada coisa**: **status de aprovação no `Fornecedor`**; **CNPJ, razão social
 e chave Pix na `Empresa`** (o titular da chave é o CNPJ); **endereço e coordenada no
 `Fornecedor`**. **Cada mudança pendente fica junto do campo que ela muda** — CNPJ novo e chave
 nova na `Empresa`, endereço novo no `Fornecedor`.
@@ -1486,13 +1451,13 @@ nova na `Empresa`, endereço novo no `Fornecedor`.
 
 **Pronto quando.**
 - migration: status, CNPJ, razão social, mudanças pendentes, histórico.
-- migration *(22/11)*: **`Fornecedor.ativo` sai**, substituído pelo status. Dados:
+- migration: **`Fornecedor.ativo` sai**, substituído pelo status. Dados:
   `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`. **Todo código que lê `ativo` passa a ler
   o status** — hoje: `agendamentos/views.py:208` (`_fornecedor_ativo`, usado em seis views),
   `agendamentos/services/busca.py:206`, `agendamentos/services/horarios_fixo.py:103`,
   `agendamentos/services/reserva.py:262`, o Admin (`fornecedores/admin.py:58`, `:145`, `:146`) e
   o seed. *(`Profissional.ativo`, `fornecedores/models.py:168`, não muda.)*
-- testes *(22/11)*:
+- testes:
   - **nenhuma consulta de busca ou de reserva usa mais `ativo`**;
   - a migration de dados leva `ativo=True` a `APROVADO` e `ativo=False` a `PAUSADO`.
 - testes:
@@ -1502,15 +1467,14 @@ nova na `Empresa`, endereço novo no `Fornecedor`.
   - CNPJ com dígito inválido é recusado;
   - **CNPJ repetido → recusa**, no cadastro e na troca de CNPJ, com *"Este CNPJ já está
     cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* — e um CNPJ
-    novo passa (controle); `Empresa.cnpj` continua único *(revisto no PR, 22/11/2026)*;
+    novo passa (controle); `Empresa.cnpj` continua único;
   - o histórico não pode ser editado nem apagado pela aplicação.
 - tela: não tem — modelo e serviço; as telas são da T-070 e da T-072.
 
 **Para se.** Migration que altera coluna ou dado existente (§10.4 item 1): `Fornecedor.ativo`
-(`fornecedores/models.py:52`) sai e vira status. ~~precisam de regra para os fornecedores que já
-existem (seed)~~ *(22/11: a regra está decidida — `ativo=True` → `APROVADO`, `ativo=False` →
-`PAUSADO`; a parada continua, para mostrar a migration antes de aplicar.)* *(22/11: a unicidade
-do CNPJ não é mais motivo de parada — `Empresa.cnpj` fica como está.)*
+(`fornecedores/models.py:52`) sai e vira status. A regra está decidida — `ativo=True` → `APROVADO`, `ativo=False` →
+`PAUSADO`; a parada continua, para mostrar a migration antes de aplicar. A unicidade
+do CNPJ não é motivo de parada — `Empresa.cnpj` fica como está.
 
 **— Fluxo do tutor —**
 
@@ -1525,45 +1489,44 @@ do CNPJ não é mais motivo de parada — `Empresa.cnpj` fica como está.)*
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *22/11/2026:* + `revisor-financeiro` · `revisor-de-seguranca`: financeiro (chave Pix e
-> seletor de pagamento) e segurança (a chave Pix é só da `Empresa` daquele fornecedor)
-> (revisão da Tipo/caminhos).
+> `revisor-financeiro` · `revisor-de-seguranca`: financeiro (chave Pix e
+> seletor de pagamento) e segurança (a chave Pix é só da `Empresa` daquele fornecedor).
 
 **Objetivo.** `POST` que chama `criar_reserva`; seletor de pagamento (Pix ativo; cartão, Apple
 Pay e Google Pay desabilitados, *"Em breve"*); chave Pix do fornecedor nos dados de recebimento
 da `Empresa`; tela *"Reserva criada"* com *"Aguardando confirmação do Pix"* / *"Confirmado"*;
 *"Esse horário acabou de ser ocupado"*; `[Só o Thor]`.
 
-**Referência.** `docs/status.md` L3 · `docs/arch/modelagem-dados.md` §3.6.5 e §3.9.1 (notas de 15/11), `architecture.md` §6
+**Referência.** `docs/status.md` L3 · `docs/arch/modelagem-dados.md` §3.6.5 e §3.9.1, `architecture.md` §6
 (15/11), `docs/arch/concorrencia-agenda.md` §10.5, `docs/arch/telas.md` §17.11.2 · `docs/telas.md`, *Pendências para o designer* 1–3 e **33**
-*(25/11)* · `marca-identidade.md` §6.2 (*"Confira se o recebedor é {razão social}"*) · T-069 (razão
+· `marca-identidade.md` §6.2 (*"Confira se o recebedor é {razão social}"*) · T-069 (razão
 social).
 
 **Pronto quando.**
 - testes: o `POST` cria a reserva em `AGUARDANDO_PAGAMENTO`; corrida perdida devolve a grade
   recarregada com a mensagem, nunca 500; dois pets são tudo ou nada, com a oferta `[14h só o
   Thor]`; cartão e carteiras não submetem; a chave Pix é só da `Empresa` daquele fornecedor.
-- testes *(16/11)*: o preview compõe na data da parada — pet que vira IDOSO entre hoje e o dia
+- testes: o preview compõe na data da parada — pet que vira IDOSO entre hoje e o dia
   não muda o tempo entre a grade e o checkout (A7).
-- testes *(16/11)*: corrida em HTTP — duas sessões na mesma parada de 1 vaga, a segunda recebe
+- testes: corrida em HTTP — duas sessões na mesma parada de 1 vaga, a segunda recebe
   *"Esse horário acabou de ser ocupado"* (A17).
-- *(18/11)* campo de telefone de contato no `Fornecedor`, preenchido pelo seed para todo
-  fornecedor, mostrado no botão de contato do estado cancelado (`docs/arch/modelagem-dados.md` §3.9.1, nota
-  de 18/11). Coluna nova: não para a fila.
-- *(19/11 — `docs/telas.md`, pergunta 12)* a *"Reserva criada"* mostra **"Pague até as
+- campo de telefone de contato no `Fornecedor`, preenchido pelo seed para todo
+  fornecedor, mostrado no botão de contato do estado cancelado (`docs/arch/modelagem-dados.md` §3.9.1).
+  Coluna nova: não para a fila.
+- *(`docs/telas.md`, pergunta 12)* a *"Reserva criada"* mostra **"Pague até as
   {hora}"** (criação + 20 min, parâmetro; sem contagem regressiva) e o texto do
-  `marca-identidade.md` §6.2 de 19/11; o estado **"Reserva expirada"** (`checkout-pix.html`
+  `marca-identidade.md` §6.2; o estado **"Reserva expirada"** (`checkout-pix.html`
   E1–E3), com *"Agendar de novo"* e *"Se você já fez o Pix, fale com o {pet shop}."*. Quem expira
   é a T-067; esta tarefa só lê o `EXPIRADO`. Testes: a hora-limite sai do `criado_em` da reserva
   com o relógio congelado; reserva `EXPIRADO` mostra o estado expirado.
-- *(25/11/2026 — "só um pet", pendência 33)* com *"{hora} só {o pet}"* num carrinho de 2+ pets, o
-  confirmar diz *"{O pet} fica fora desta reserva."* (artigo pelo sexo — `com_artigo`,
-  `nucleo/templatetags/apresentacao.py`); o total é só dos pets reservados; os outros pets
-  **continuam no carrinho**, com serviços e observação; a *"Reserva criada"* oferece **"Agendar {o
+- *("só um pet", pendência 33)* com *"{hora} só {o pet}"* num carrinho de 2+ pets, o total é só
+  dos pets reservados; os outros pets
+  **continuam no carrinho**, com serviços e observação; a *"Reserva criada"* diz *"{O pet} fica
+  fora desta reserva."* (artigo pelo sexo — `com_artigo`,
+  `nucleo/templatetags/apresentacao.py`) e oferece **"Agendar {o
   pet}"**, que volta ao carrinho só com os pets que ficaram de fora. Testes: o pet de fora segue no
-  carrinho; **nenhum `Agendamento` é criado para ele**. *(Revisto no critério seguinte, de 25/11:
-  a frase sai do confirmar e vai para a "Reserva criada".)*
-- *(25/11/2026 — pendência 33 decidida, `docs/telas.md` itens a–g)*
+  carrinho; **nenhum `Agendamento` é criado para ele**.
+- *(pendência 33, `docs/telas.md` itens a–g)*
   - **Confirmar:** o pet de fora aparece numa linha só, *"Lulu · fica fora desta reserva"*, sem
     serviços, sem subtotal e fora do total (e). Com taxi dog, uma linha: *"O taxi dog desta
     reserva leva só o Thor."* (b).
@@ -1593,28 +1556,26 @@ social).
     carrinho e não mexe no carrinho de outro pet shop; pet falecido não ganha botão; serviço que
     não está mais guardado → *"Sem serviço"*; com taxi dog, a linha do item (b) e a cobrança cheia
     na segunda reserva.
-  - *(25/11/2026)* **O link "Agendar {o pet}" leva o `uuid` dos pets que ficaram de fora**
+  - **O link "Agendar {o pet}" leva o `uuid` dos pets que ficaram de fora**
     (regra da T-081: nunca a PK), e **o servidor confere de novo que eles são do tutor** — o link
     funciona mesmo com a sessão do carrinho expirada. Testes: com a sessão expirada, o link
     recoloca os pets; `uuid` de pet de outro tutor é 404 e nada entra no carrinho; pet falecido
     pelo link não entra.
-  - *(25/11/2026)* taxi dog cobrado de novo quando o tutor divide os pets em duas reservas:
+  - taxi dog cobrado de novo quando o tutor divide os pets em duas reservas:
     **G84** (`architecture.md` §7), observar no teste — sem mudança nesta tarefa.
-- *(25/11/2026)* o checkout mostra *"Confira se o recebedor é {razão social}"*
+- o checkout mostra *"Confira se o recebedor é {razão social}"*
   (`Empresa.razao_social`, da T-069; `marca-identidade.md` §6.2).
-- *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
+- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(25/11; decidida no mesmo dia, segue travando até o mock)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(decidida; segue travando até o mock)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 
-> *22/11/2026 (ajustes do arquiteto a partir das respostas do item 0 do PR #50):* saiu da seção
-> *"— Cadastro do fornecedor, back-office e páginas legais —"* e veio para **logo antes da
-> T-014**, que depende dela: a recuperação de senha manda e-mail, e hoje não há envio. Ganhou no
-> *Para se* o domínio de envio. Tipo, Revisores e Merge não mudaram. **Etapa: E3.5** *(era antes
-> do piloto até 22/11)* — assim a T-047 (fechar a E3.5) revisa o e-mail junto com a T-014.
+> Fica **logo antes da
+> T-014**, que depende dela: a recuperação de senha manda e-mail, e hoje não há envio.
+> **Etapa: E3.5** — assim a T-047 (fechar a E3.5) revisa o e-mail junto com a T-014.
 
 | | |
 |---|---|
@@ -1637,7 +1598,7 @@ que gere custo antes do teste.
 - testes: em teste e em dev o backend é o de memória/console (nenhum e-mail sai); em produção o
   backend lê a chave de variável de ambiente, e **sem a chave o `settings.py` falha fechado**
   (`docs/arch/hospedagem.md` §13.10); o remetente vem de configuração.
-- *(25/11/2026)* **sem domínio verificado:** no desenvolvimento e na conferência desta tarefa, o
+- **sem domínio verificado:** no desenvolvimento e na conferência desta tarefa, o
   envio usa o **Resend Free sem domínio** — remetente `onboarding@resend.dev`, que só entrega ao
   e-mail da conta da Thábata. Basta para provar o envio real e a recuperação de senha.
   **Remetente e chave vêm de configuração, nunca do código.** Como entregar e-mail a terceiros no
@@ -1647,10 +1608,7 @@ que gere custo antes do teste.
 - tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração.
 
 **Para se.** Mudança em `settings.py` e `render.yaml` (§10.4 item 4) · dependência nova (item 3),
-se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`)
-· ~~*(22/11)* domínio de envio não verificado no Resend (DNS) — pendência da Thábata
-(`docs/status.md` §11.1)~~ *(25/11: deixa de travar — o desenvolvimento e a conferência usam o
-Resend sem domínio; a entrega a terceiros é da T-043, G82)*.
+se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`).
 
 ### T-014 · conta do tutor
 
@@ -1672,24 +1630,24 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 **Pronto quando.**
 - testes: entra com celular e com e-mail; celular e e-mail duplicados recusados no form e no
   banco; a recuperação manda o e-mail; busca e carrinho sobrevivem ao login.
-- testes *(16/11)*: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
+- testes: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
   celular ou e-mail para o Sentry nem para a tela.
-- testes *(16/11)*: `SESSION_COOKIE_AGE` explícito em 14 dias [D3] (A14).
-- testes *(19/11)*: o link de recuperação vale 1 hora e funciona uma vez só:
+- testes: `SESSION_COOKIE_AGE` explícito em 14 dias [D3] (A14).
+- testes: o link de recuperação vale 1 hora e funciona uma vez só:
   `PASSWORD_RESET_TIMEOUT = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão.
   Link usado depois de 1 hora mostra *"link expirado"*; link já usado não troca a senha de
   novo; dentro da hora funciona (controle). Regra em `docs/arch/telas.md` §17.11.8 e `docs/arch/seguranca-lgpd.md` §16.6.
-- testes *(19/11 — `docs/telas.md`, pendência 8, resolvida)*: a tela de *"e-mail
+- testes *(`docs/telas.md`, pendência 8, resolvida)*: a tela de *"e-mail
   enviado"* é **a mesma** para e-mail com e sem conta (nenhuma tela revela quem é cliente);
   depois de salvar a senha nova o tutor **entra de novo**; o e-mail tem o assunto *"Crie uma
   senha nova na {BRAND.name}"* e o botão *"Criar senha nova"* (`marca-identidade.md` §6.9).
-- testes *(22/11 — `docs/arch/telas.md` §17.11.19 item 27, `docs/arch/seguranca-lgpd.md` §16.6)*:
+- testes *(`docs/arch/telas.md` §17.11.19 item 27, `docs/arch/seguranca-lgpd.md` §16.6)*:
   *"Entrar"* aceita **e-mail, celular ou usuário da equipe (`OPERADOR`)**; a recuperação de
   senha **responde pelo formato do que foi digitado e nunca revela se o usuário existe**; usuário
   da equipe recebe *"Peça ao responsável pelo pet shop"*.
-- *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
+- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
-- tela *(25/11/2026 — a sobra da T-056)*: *"Entrar"* no canto do cabeçalho do visitante
+- tela: *"Entrar"* no canto do cabeçalho do visitante
   (`marca-identidade.md` §6.6, mock `busca.html`).
 - tela: `conta-tutor.html` e `-tablet-desktop` (recuperação: 10–15, K7–K11).
 
@@ -1717,8 +1675,8 @@ aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 - testes: bravo e necessidades sem resposta → *"Faltam {n} respostas."*; mês/ano grava o dia
   1; porte nas bordas (9,99 kg `PEQUENO`, 10,00 kg `MEDIO`); pelagem sugerida pela raça, SRD sem
   sugestão, gato só Curto e Longo; sexo opcional.
-- testes *(16/11)*: `criar_pet` com sexo fora das opções é recusado na porta do serviço (A12).
-- *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
+- testes: `criar_pet` com sexo fora das opções é recusado na porta do serviço (A12).
+- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: `cadastro-pet.html` e `-tablet-desktop`.
 
@@ -1735,8 +1693,8 @@ aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *22/11/2026:* + `revisor-de-seguranca`: segurança (reserva de outro tutor e o endereço
-> guardado nela) (revisão da Tipo/caminhos).
+> `revisor-de-seguranca`: segurança (reserva de outro tutor e o endereço
+> guardado nela).
 
 **Objetivo.** O tutor vê os próximos e os anteriores, e o detalhe de cada um, só leitura.
 
@@ -1745,13 +1703,13 @@ aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 **Pronto quando.**
 - testes: o tutor só vê as próprias reservas (a de outro → 404); próximos × anteriores pela
   data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
-- testes *(18/11)*: reserva cancelada fica em "Próximos" com o selo **"Cancelada"** até a data
+- testes: reserva cancelada fica em "Próximos" com o selo **"Cancelada"** até a data
   passar, e depois vai para "Anteriores" — para todo cancelamento, de quem quer que seja
-  (`docs/arch/telas.md` §17.11.16, nota de 18/11).
-- *(19/11 — pergunta 12 e pendência 5)* reserva `EXPIRADO` aparece como **"Reserva expirada"**,
+  (`docs/arch/telas.md` §17.11.16).
+- *(pergunta 12 e pendência 5)* reserva `EXPIRADO` aparece como **"Reserva expirada"**,
   com o selo **"Cancelada"**, pela mesma regra; o detalhe diz **"Total da reserva"**, nunca
   *"Total pago"* (`tutor-agendamentos.html` B, B2).
-- *(25/11/2026 — regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
+- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
 
@@ -1775,13 +1733,13 @@ selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"
 Pix"* e *"Cancelar por falta de pagamento"*.
 
 **Referência.** `docs/status.md` L4 · `docs/arch/telas.md` §17.11.5, §17.11.12, `architecture.md` §4.23.1 caso 8,
-`docs/arch/modelagem-dados.md` §3.7.3 e `docs/arch/seguranca-lgpd.md` §16.2 (notas de 15/11) · N3 (G56).
+`docs/arch/modelagem-dados.md` §3.7.3 e `docs/arch/seguranca-lgpd.md` §16.2 · N3 (G56).
 
 **Pronto quando.**
 - testes: o `OPERADOR` vê o celular e não vê valor; a empresa A não vê a agenda da B; *"Recebi o
   Pix"* leva `AGUARDANDO_PAGAMENTO` → `AGENDADO` com evento (ator e origem); "1ª vez" só para
   cliente novo neste pet shop; rótulos de confirmação pela tabela do `docs/arch/telas.md` §17.11.5.
-- testes *(19/11 — `docs/telas.md`, pergunta 12; `docs/arch/modelagem-dados.md` §3.7.3)*: o cartão
+- testes *(`docs/telas.md`, pergunta 12; `docs/arch/modelagem-dados.md` §3.7.3)*: o cartão
   pendente do **dono** mostra *"Pix de R$ X ainda não confirmado · expira às {hora}"*, e o
   `OPERADOR` não vê nem o valor (controle); *"Recebi o Pix"* e *"Cancelar por falta de
   pagamento"* **depois dos 20 min são recusados**, conferindo o prazo no ato, com o relógio
@@ -1818,12 +1776,8 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 
 ### T-037 · serviço bloqueado ou indisponível, com o motivo + `Pet.sexo` nos textos
 
-> *16/11/2026 [D5]:* saiu de *"Telas finais"* e veio para logo antes da T-047 — o "o Mel" (A4) é
+> [D5] Fica logo antes da T-047 — o "o Mel" (A4) é
 > texto de tela da E3.5.
-
-> *22/11/2026:* título, objetivo e testes revistos — *"em cinza"* virou *"sem esmaecer"* (G53),
-> com os textos e o seed do motivo (`docs/arch/telas.md` §17.11.2, `catalogo-servicos.md` §5.7).
-> Tipo, Revisores e Merge não mudaram.
 
 | | |
 |---|---|
@@ -1838,12 +1792,12 @@ próximo bloco a partir da `main` e trocar a linha "Branch aberta:".
 opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
 
 **Referência.** G53 · G54 · `docs/status.md` L18, L19 · `catalogo-servicos.md` §5.7, §6.2 ·
-`docs/arch/telas.md` §17.11.2 (22/11) · `marca-identidade.md` §5.2.1 · `docs/status.md` §12 A4.
+`docs/arch/telas.md` §17.11.2 · `marca-identidade.md` §5.2.1 · `docs/status.md` §12 A4.
 
 **Pronto quando.**
 - testes: `servicos_oferecidos` não muda; sem sexo, sem artigo; *"Subtotal · Mel"*.
-- testes *(16/11)*: sexo fora das opções → sem artigo, nunca 500 (A12).
-- testes *(22/11)*:
+- testes: sexo fora das opções → sem artigo, nunca 500 (A12).
+- testes:
   - a leitura nova devolve `tipo` (`bloqueado` | `indisponível`) e o texto pronto;
   - bloqueado = `AplicabilidadeServico.motivo`;
   - indisponível (`NAO_OFERECE`) = *"Esse lugar não faz para o perfil {do/da/de} {pet}"*;
@@ -1864,10 +1818,10 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
   - Tosa na tesoura·`CURTO`: *"Pelo curto não tem comprimento para modelar na tesoura."*
   - o seed atual (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) tem **seis**
     linhas: as quatro de cão e mais **gato·`CURTO`** em máquina e em tesoura. **As duas de gato
-    usam os mesmos textos de cão curto** — máquina e tesoura *(decidido no PR, 22/11/2026)*.
+    usam os mesmos textos de cão curto** — máquina e tesoura.
 - tela: `carrinho.html` (quadros 1, 2, 18; pet e endereço em 19 e 20) e
   `carrinho-tablet-desktop.html` (C1–C9; C10 e C11) — ícone e texto com o motivo, sem esmaecer —
-  e os textos da busca — pendências **13, 20 e 23** *(resolvidas em 21/11)*.
+  e os textos da busca — pendências **13, 20 e 23** *(resolvidas)*.
 
 **Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **13, 20 e 23**.
 
@@ -1933,7 +1887,7 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
 | **Status** | `a fazer` |
 | **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
 
-> *26/11/2026:* não espera o **G5** nem o **K7** — os dois passam a ser observados no teste, no
+> Não espera o **G5** nem o **K7** — os dois são observados no teste, no
 > catálogo que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
 
 **Objetivo.** Preço e tempo **por porte** + acréscimo por pelagem (tempo sempre, valor só com
@@ -2011,21 +1965,21 @@ eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, *
 | **Merge** | `manual` |
 
 **Objetivo.** Uma tela só para a equipe (superusuário), somente leitura, com: **Hoje**
-(reservas, ~~Pix pendentes há mais de {parâmetro} horas~~ *Pix aguardando confirmação pela hora
-em que expiram e "Expiradas sem Pix" — 19/11*, cancelamentos por quem cancelou, não
+(reservas, *Pix aguardando confirmação pela hora
+em que expiram e "Expiradas sem Pix"*, cancelamentos por quem cancelou, não
 comparecimentos);
 **Fornecedores** (vagas abertas até quando, alerta de horizonte curto, confiabilidade);
 **Clientes** (novos e recorrentes); **Demanda** (buscas sem resultado por região); **Mensagens
 simuladas** (o que o motor teria enviado, por reserva); **Saúde** (sinal de vida do worker,
 erros recentes). Cada bloco leva ao Admin filtrado.
 
-*19/11/2026* (`docs/telas.md`, pergunta 10 e pendência 9, resolvidas): regra completa em
-`docs/arch/telas.md` **§17.11.18**. Desktop e tablet, sem celular; a equipe só olha e liga.
+Regra completa em
+`docs/arch/telas.md` **§17.11.18** (`docs/telas.md`, pergunta 10 e pendência 9, resolvidas). Desktop e tablet, sem celular; a equipe só olha e liga.
 
-*22/11/2026:* **ampliada pelo back-office da dona** (`docs/arch/telas.md` §17.11.19 E). Esta
-tarefa continua sendo o bloco **"Hoje"**; as ações e o resto do back-office são das tarefas
-novas: **T-072** (aprovações e ações), **T-073** (fichas, clientes e movimentado) e **T-074**
-(custos da plataforma). O Django Admin passa a ser só para emergência.
+**Back-office da dona** (`docs/arch/telas.md` §17.11.19 E): esta
+tarefa é o bloco **"Hoje"**; as ações e o resto do back-office são das tarefas
+**T-072** (aprovações e ações), **T-073** (fichas, clientes e movimentado) e **T-074**
+(custos da plataforma). O Django Admin é só para emergência.
 
 **Referência.** T-064 · T-018 (horizonte) · T-021 (sinal de vida) · T-022 (mensagens simuladas)
 · T-035 (confiabilidade) · T-057 (demanda) · T-067 (expiração) · `docs/arch/seguranca-lgpd.md` §16,
@@ -2034,7 +1988,7 @@ novas: **T-072** (aprovações e ações), **T-073** (fichas, clientes e movimen
 **Pronto quando.**
 - testes: tutor e fornecedor recebem 403; cada número bate com a consulta no banco; blocos que
   dependem de tarefa ainda não feita aparecem como *"ainda não disponível"*, sem erro.
-- testes *(19/11)*: Pix aguardando ordenados pela hora em que expiram, com o selo a 5 min ou
+- testes: Pix aguardando ordenados pela hora em que expiram, com o selo a 5 min ou
   menos (relógio congelado); *"Expiradas sem Pix"* conta só `EXPIRADO`; **recorrente** = 2+
   atendimentos concluídos no mesmo pet shop **por reserva** (dois pets na mesma reserva = 1;
   cancelado e não comparecimento não contam — controle); selo *"Cliente do app"* só com
@@ -2048,12 +2002,10 @@ novas: **T-072** (aprovações e ações), **T-073** (fichas, clientes e movimen
 
 ### T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado
 
-> *25/11/2026 — reescrita (decisão com a Thábata):* **o worker roda só local até o teste, sem
-> custo.** Título até 25/11: *"worker do Render + sinal de vida no `/health/` + gerador agendado"*.
-> Saíram ~~*"O Background Worker sobe"*~~ (no Render) do objetivo e ~~*"`render.yaml` (item 4)"*~~
-> do *Para se*: o `render.yaml` **não** ganha Background Worker. Pagar o worker no teste se decide na T-043
-> (G83). Merge continua `auto`: toca `settings.py` e `requirements.txt`, e o portão pergunta
-> no merge (regra de 25/11 em *"Regras do campo `Merge`"*).
+> **O worker roda só local até o teste, sem
+> custo** (decisão com a Thábata): o `render.yaml` **não** ganha Background Worker. Pagar o worker no teste se decide na T-043
+> (G83). Merge `auto`: toca `settings.py` e `requirements.txt`, e o portão pergunta
+> no merge (*"Regras do campo `Merge`"*).
 
 | | |
 |---|---|
@@ -2068,10 +2020,10 @@ novas: **T-072** (aprovações e ações), **T-073** (fichas, clientes e movimen
 e o `/health/` passa a checá-lo **só onde a variável de ambiente `PETHUB_WORKER_ATIVO` está
 ligada** (`"True"`, como o `DJANGO_DEBUG`; **padrão desligado**). Desligada — produção e
 demonstração, que não têm worker —, o `/health/` continua checando só o banco e segue 200. O
-gerador do horizonte (T-018) e o `clearsessions` diário (A14, *16/11*) rodam agendados **no worker
+gerador do horizonte (T-018) e o `clearsessions` diário (A14) rodam agendados **no worker
 local**. **Nada no `render.yaml`.**
 
-**Referência.** G35 · G83 · `docs/arch/hospedagem.md` §13.2, §13.5 (nota de 25/11),
+**Referência.** G35 · G83 · `docs/arch/hospedagem.md` §13.2, §13.5,
 `docs/arch/concorrencia-agenda.md` §10.4.
 
 **Pronto quando.**
@@ -2085,7 +2037,7 @@ local**. **Nada no `render.yaml`.**
 
 **Para se.** `settings.py` (item 4) · dependência nova `django-q2` (item 3).
 
-> *20/11/2026:* a **T-067** (expirar o Pix em 20 min) vem logo depois desta e usa o worker que
+> A **T-067** (expirar o Pix em 20 min) vem logo depois desta e usa o worker que
 > ela sobe.
 
 ### T-067 · expirar o Pix em 20 min
@@ -2099,10 +2051,9 @@ local**. **Nada no `render.yaml`.**
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *20/11/2026:* nasceu das decisões de design de 19/11 (`docs/telas.md`, pergunta 12):
-> o Pix do MVP tem 20 min, o mesmo prazo do gateway no step 2.
+> O Pix do MVP tem 20 min, o mesmo prazo do gateway no step 2 (`docs/telas.md`, pergunta 12).
 >
-> *25/11/2026:* **sem worker no Render até o teste** — a T-021 sobe o worker só local, e pagar o
+> **Sem worker no Render até o teste** — a T-021 sobe o worker só local, e pagar o
 > worker no teste se decide na T-043 (G83). **A correção não depende dele:** *"Recebi o Pix"* e
 > *"Cancelar por falta de pagamento"* conferem o prazo **no ato** (T-017).
 
@@ -2111,7 +2062,7 @@ local**. **Nada no `render.yaml`.**
 `ator` e `origem` **`SISTEMA`**, e o horário volta a ficar livre. A transição já existe em
 `TRANSICOES` (`agendamentos/services/eventos.py`) — não há enum novo.
 
-**Referência.** `docs/arch/modelagem-dados.md` §3.7.3 (nota de 19/11), §3.7.4, `docs/arch/concorrencia-agenda.md` §10.4, `architecture.md` §4.23.1 caso 2 ·
+**Referência.** `docs/arch/modelagem-dados.md` §3.7.3, §3.7.4, `docs/arch/concorrencia-agenda.md` §10.4, `architecture.md` §4.23.1 caso 2 ·
 `notificacoes.md` §10 (*"Reserva cancelada por falta de pagamento"* também na expiração) ·
 G71.
 
@@ -2123,7 +2074,7 @@ G71.
   `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
 - tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
 
-**Para se.** ~~Worker ainda não no ar (T-021)~~ worker local ainda não construído (T-021) *(25/11)* · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
+**Para se.** Worker local ainda não construído (T-021) · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
 
 ### T-022 · motor de notificações por varredura, envio só em log
 
@@ -2138,7 +2089,7 @@ G71.
 
 **Objetivo.** O motor varre o estado atual e registra cada mensagem em `MensagemEnviada` (`UNIQUE`,
 `SUPRIMIDA` com motivo, `status_entrega`), com a janela de silêncio — **sem chamar a Meta**.
-~~O envio real liga quando os templates forem aprovados (G2).~~ *(19/11/2026)* **O motor roda de
+**O motor roda de
 verdade e simula o envio:** cada mensagem fica em `MensagemEnviada` com status de simulada, e o
 Painel da equipe (T-065) mostra por reserva. **O envio real pelo WhatsApp é step 2**, porque é
 pago por mensagem.
@@ -2245,7 +2196,7 @@ compareceu no prazo e remanejo na tela.
 - testes: *"Não compareceu"* só depois do fim do bloco + 15 min e até o fim do dia; remanejo só
   para recurso livre e registra *"Previsto · Foi"*; a conclusão grava os horários reais e o peso
   como medição.
-- *(19/11 — `docs/telas.md`, pendência 6, resolvida)* **sem personalizar pela pessoa
+- *(`docs/telas.md`, pendência 6, resolvida)* **sem personalizar pela pessoa
   logada** (`docs/arch/telas.md` §17.11.12): van e profissional são filtros guardados no aparelho;
   resumo *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van; *"o valor
   que fica com o pet shop"*; *"Ligar"* em todo cartão; nada esmaecido. Teste: a tela é a mesma
@@ -2373,10 +2324,10 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 
 **Pronto quando.**
 - testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
-- *(19/11 — pendência 6, resolvida)* no painel do dono, o nome do tutor sem artigo e sem gênero
+- *(pendência 6, resolvida)* no painel do dono, o nome do tutor sem artigo e sem gênero
   (*"Ligar para Carla"*, *"Tata escolheu"*); botão desabilitado com cadeado e borda tracejada
   (`docs/arch/telas.md` §17.11.13; `marca-identidade.md` §7.5).
-- *(25/11/2026 — sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1)* na montagem das
+- *(sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1)* na montagem das
   viagens, o endereço de bairro escolhido pelo tutor (ViaCEP com bairro fora da lista, vazio ou
   fora do ar) aparece **completo**, com a marca *"bairro
   informado pelo cliente"*, lida do **snapshot da `Reserva`** (a marca da T-062). Risco aceito: o
@@ -2385,7 +2336,7 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
   `Endereco` depois não muda a marca da reserva.
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
 
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **34** *(25/11)*. *(coluna nova passa)*
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **34**. *(coluna nova passa)*
 
 ### T-031 · tela do motorista
 
@@ -2398,22 +2349,21 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *22/11/2026:* + `revisor-de-notificacoes` · `revisor-de-seguranca`: notificações (o
-> *"desça"* só para os pets da viagem) e segurança (login `OPERADOR`, empresa A não vê a B)
-> (revisão da Tipo/caminhos).
+> `revisor-de-notificacoes` · `revisor-de-seguranca`: notificações (o
+> *"desça"* só para os pets da viagem) e segurança (login `OPERADOR`, empresa A não vê a B).
 
-> *22/11/2026:* Merge manual: revisor sensível.
+> Merge manual: revisor sensível.
 
 **Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
 horários reais.
 
-**Referência.** `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.7.7, `docs/arch/roadmap.md` §8.3 (nota de 15/11) ·
+**Referência.** `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.7.7, `docs/arch/roadmap.md` §8.3 ·
 `notificacoes.md` §5.2.
 
 **Pronto quando.**
 - testes: *"A caminho"* dispara o *"desça"* só para os pets daquela viagem; cada passo grava o
   horário real; a empresa A não vê viagem da B.
-- *(19/11 — pendência 6, resolvida; `docs/arch/telas.md` §17.11.13)* a tela abre na **lista das
+- *(pendência 6, resolvida; `docs/arch/telas.md` §17.11.13)* a tela abre na **lista das
   viagens do dia** (carro, placa, motorista escalado); quem está com o aparelho escolhe, o
   aparelho guarda a escolha, e há *"Trocar viagem"*; sem viagem: *"Nenhuma viagem montada para
   hoje"* com *"Atualizar"*; *"este carro recebe um chamado"*, nunca *"você"*
@@ -2470,7 +2420,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 **Pronto quando.**
 - testes: a escada (0% · 25%) contra o horário combinado; o texto começa pelo total; recusa por
   atraso tem origem `FORNECEDOR` e nenhuma retenção; remarcar vem antes de cancelar.
-- *(19/11 — `docs/telas.md`, pendência 5, resolvida, e pergunta 12)* o texto diz quem
+- *(`docs/telas.md`, pendência 5, resolvida, e pergunta 12)* o texto diz quem
   devolve e o prazo: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da
   {BRAND.name}…"* (`marca-identidade.md` §6.3); **cancelar antes do Pix** (C4): sem custo e sem
   valores, mesmo com menos de 4h, origem `CLIENTE` (`docs/arch/modelagem-dados.md` §3.7.4); teste: reserva
@@ -2507,7 +2457,7 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
 - testes: marcar cancela as reservas futuras desse pet sem retenção, e as de outro pet da mesma
   reserva seguem (controle); o pet não aparece para agendar; o histórico continua; o motor não
   gera mensagem para ele.
-- *(19/11 — `docs/telas.md`, pergunta 13 e pendência 11, resolvidas; `docs/arch/modelagem-dados.md`
+- *(`docs/telas.md`, pergunta 13 e pendência 11, resolvidas; `docs/arch/modelagem-dados.md`
   §3.3)*: a opção fica no fim de *"Editar pet"*; o pet vai para **"Histórico"**, com
   **"Desfazer"** — desfazer devolve o pet com o mesmo cadastro e **não** restaura as reservas
   canceladas; numa reserva com outros pets, **o tutor escolhe quais cancelar** (o que faleceu
@@ -2534,10 +2484,10 @@ decidir no plan mode · houver pendência aberta para esta tela em *"Pendências
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *22/11/2026:* + `revisor-de-agenda`: agenda (contestação do `NAO_COMPARECEU` e o prazo de
-> 24 horas úteis) (revisão da Tipo/caminhos).
+> `revisor-de-agenda`: agenda (contestação do `NAO_COMPARECEU` e o prazo de
+> 24 horas úteis).
 
-> *22/11/2026:* Merge manual: revisor sensível.
+> Merge manual: revisor sensível.
 
 **Objetivo.** Avaliação coletada desde já (uma por pet; nota só com 10+, sempre com a
 quantidade) e contestação em 24 horas úteis.
@@ -2569,7 +2519,7 @@ quantidade) e contestação em 24 horas úteis.
 **Pronto quando.**
 - testes: `OUTRO` exige texto; horário reservado só fecha pelo fluxo com cliente; relatório por
   van ou por profissional; confiabilidade só para o dono (`OPERADOR` → 403).
-- *22/11/2026* (`docs/arch/telas.md` §17.11.17, `cancelamentos.md` §5.3):
+- (`docs/arch/telas.md` §17.11.17, `cancelamentos.md` §5.3):
   - devolução **pelo pet shop, pelo Pix, em até 24 horas** — nenhum texto diz "automaticamente";
   - reservas aguardando Pix no dia fechado são canceladas **sem devolução**, com mensagem própria
     (`notificacoes.md` §10);
@@ -2590,20 +2540,16 @@ quantidade) e contestação em 24 horas úteis.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *22/11/2026:* + `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
-> e segurança (`OPERADOR` não vê dinheiro, `docs/arch/seguranca-lgpd.md` §16.2) (revisão da Tipo/caminhos).
+> `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
+> e segurança (`OPERADOR` não vê dinheiro, `docs/arch/seguranca-lgpd.md` §16.2).
 
-> *22/11/2026:* Merge manual: revisor sensível.
+> Merge manual: revisor sensível.
 
-> *22/11/2026 (decisões de 21–22/11):* passa a **"resultado do mês + custos lançados pelo dono"**
-> — sai o lançamento pelo Admin (`docs/arch/modelagem-dados.md` §3.9.4, itens 1 a 9; §3.9.5).
-> `revisor-financeiro` e Merge `manual` já estavam.
-
-> *26/11/2026:* não espera o **G25** — a semente de categorias é observada no teste, nos custos
+> Não espera o **G25** — a semente de categorias é observada no teste, nos custos
 > que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
 
 **Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
-~~custos lançados pelo Admin~~ **custos lançados pelo dono, numa tela própria, nos três
+**custos lançados pelo dono, numa tela própria, nos três
 tamanhos** — categoria opcional, *"De qual van?"* / *"Da empresa"* com **Não dividir** ou
 **Dividir entre** as vans escolhidas, **trechos de valor**, regra do passado e a linha **"Custos
 sem divisão"**.
@@ -2613,10 +2559,10 @@ sem divisão"**.
 **Pronto quando.**
 - testes: a margem usa a van que atendeu; o rateio nos três estados fecha com o total; custo
   recorrente repete no mês; `OPERADOR` não vê.
-- migration *(22/11)*: o model de custo **ainda não existe no código** — nasce com a **relação
+- migration: o model de custo **ainda não existe no código** — nasce com a **relação
   custo ↔ vans** (as unidades que dividem) e os **trechos de valor** (mês de início + mês de
   encerramento).
-- testes *(22/11)*:
+- testes:
   - rateio só entre as vans escolhidas (Igual e Pelo faturamento);
   - *"Não dividir"* fica fora da margem das vans;
   - soma dos resultados com rateio das vans − custos sem divisão = resultado da empresa
@@ -2628,7 +2574,7 @@ sem divisão"**.
   - mudança no passado pede confirmação listando os meses afetados;
   - o operador não vê (403).
 - tela: `custos-pet-shop.html` (lançamento, nos três tamanhos) e `resultado-do-mes.html` —
-  pendência **27** *(resolvida em 21/11)*.
+  pendência **27** *(resolvida)*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **27**.
 
@@ -2667,10 +2613,10 @@ processo.
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-> *19/11/2026:* era *"geocodificar o endereço do fornecedor"* (Mapbox Permanent). Geocodificação
+> Geocodificação
 > é step 2 — sem custo novo antes do teste (`architecture.md` §6, linha de 19/11).
 
-> *22/11/2026:* ~~"coordenada do fornecedor digitada no Admin"~~ → **digitada pela dona na
+> Coordenada **digitada pela dona na
 > aprovação, no back-office, só para Pet Shop** (`docs/arch/telas.md` §17.11.19 item 9). Pet
 > Móvel não tem coordenada. O Django Admin fica só para emergência.
 
@@ -2701,10 +2647,10 @@ T-072**, que chama esse serviço. Até lá, o seed preenche a coordenada dos Pet
 | **Status** | `a fazer` |
 | **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
 
-> *19/11/2026:* a geolocalização (*"usar minha localização"*) saiu — vai para o step 2 (serviço
+> A geolocalização (*"usar minha localização"*) é step 2 (serviço
 > pago, `architecture.md` §6, linha de 19/11). Ficam a distância, a ordenação e a nota.
 >
-> *24/11/2026 (T-009, decisão do arquiteto):* **o centroide de cada bairro entra no escopo
+> *Decisão do arquiteto:* **o centroide de cada bairro entra no escopo
 > desta tarefa.** A T-009 curou os bairros das três cidades só pelo nome: `latitude` e
 > `longitude` estão nulos, e sem elas o km do tutor não tem de onde partir (§3.8.6). Fonte
 > pública a decidir aqui (IBGE ou OSM). ⚠️ **Os nomes curados (dos Correios) podem não bater
@@ -2712,18 +2658,17 @@ T-072**, que chama esse serviço. Até lá, o seed preenche a coordenada dos Pet
 > antes de gravar o centroide, e o resultado fica registrado.
 
 **Objetivo.** A antiga onda 2 da busca, agora no MVP, menos a geolocalização: distância em km a
-partir da coordenada do Pet Shop digitada pela dona na aprovação (T-038; *até 22/11, "no
-Admin"*), ordenação e nota.
+partir da coordenada do Pet Shop digitada pela dona na aprovação (T-038), ordenação e nota.
 
-**Referência.** `docs/arch/modelagem-dados.md` §3.8.6, §3.8.7, `docs/arch/telas.md` §17.11.4 (15/11), `docs/arch/telas.md` §17.11.7, `architecture.md` §6 (19/11) ·
+**Referência.** `docs/arch/modelagem-dados.md` §3.8.6, §3.8.7, `docs/arch/telas.md` §17.11.4, `docs/arch/telas.md` §17.11.7, `architecture.md` §6 (19/11) ·
 `cancelamentos.md` §8.1.
 
 **Pronto quando.**
-- dado *(24/11)*: centroide de cada `BAIRRO` das três cidades preenchido, com a fonte e a
+- dado: centroide de cada `BAIRRO` das três cidades preenchido, com a fonte e a
   conferência dos nomes registradas.
 - testes: a distância sai do centroide da região do cliente até a coordenada do fornecedor
   (T-038); o móvel não tem km (*"vai até você"*); avaliação só ordena quem tem 10+.
-- testes *(19/11 — `docs/telas.md`, pergunta 10 e pendência 10; `docs/arch/modelagem-dados.md`
+- testes *(`docs/telas.md`, pergunta 10 e pendência 10; `docs/arch/modelagem-dados.md`
   §3.8.6)*: **`Distância · Preço · Nota`**; por distância, **Pet Móveis no topo** pela próxima
   vaga, depois os Pet Shops pelo km; por preço, o **total da reserva** (pets, serviços e taxi
   dog), e sem pet e serviço a opção vem desativada com o motivo; por nota, 10+ primeiro e o
@@ -2731,7 +2676,7 @@ Admin"*), ordenação e nota.
   de borda em 0,99 e 1,0); visitante só com a cidade: sem km, Distância e Preço desativadas,
   Nota marcada. **Ordenar por disponibilidade não entra** (step 2, 8.16).
 - tela: `busca.html` (1–3, 10, 11, 14–16) e `busca-tablet-desktop.html` (B1–B4) com km e
-  ordenação — ~~o mock atual é sem km~~ *mock novo de 19/11*; no tablet e no desktop, cabeçalho
+  ordenação — *mock novo de 19/11*; no tablet e no desktop, cabeçalho
   só com a cidade e *"Distância a partir de"*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
@@ -2760,13 +2705,12 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-> *22/11/2026 — das decisões de arquitetura de 21 e 22/11* (`docs/arch/telas.md` §17.11.19–21,
+> Decisões de arquitetura (`docs/arch/telas.md` §17.11.19–21,
 > `docs/arch/modelagem-dados.md` §3.9.7, `architecture.md` §6). Ficam antes do *"—
 > Endurecimento —"*, para a revisão da T-051 alcançá-las, e antes do piloto (T-043). A ordem física
-> é a de dependência: ~~**T-080 →**~~ ~~**T-069 →**~~ **T-070 → T-071 → T-072 → T-073 → T-074 →
-> T-076 → T-075 → T-077 → T-078 → T-079**. *(22/11: a T-080 subiu para logo antes da T-014, na
-> E3.5.)* *(25/11: a T-069 foi para logo depois da T-057, antes da T-013 — Ordem de 25/11 em
-> "Como usar".)*
+> é a de dependência: **T-070 → T-071 → T-072 → T-073 → T-074 →
+> T-076 → T-075 → T-077 → T-078 → T-079**. *(A T-080 fica logo antes da T-014, na
+> E3.5.)* *(A T-069 fica logo depois da T-057, antes da T-013 — "Como usar".)*
 
 ### T-070 · cadastro do fornecedor
 
@@ -3005,7 +2949,7 @@ com *"Voltar ao início"* e o contato da equipe. Hoje só existe `templates/403.
   - 404 por papel;
   - a 500 renderiza sem banco;
   - nenhum detalhe técnico com `DEBUG` desligado.
-- tela: `erros.html` (404 e 500, E1–E7) — pendência **26** *(resolvida em 21/11)*.
+- tela: `erros.html` (404 e 500, E1–E7) — pendência **26** *(resolvida)*.
 
 **Para se.** depois da T-072 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **26**.
@@ -3033,7 +2977,7 @@ G60 · G65.
   publicada antes do lançamento."* no topo e *"Versão de {data}"* embaixo do título;
 - nada promete o que não sabemos cumprir (prazos de retenção: *"será detalhado na versão
   oficial"*); o processamento fora do Brasil está declarado (§16.5); a retenção e os backups
-  seguem o §16.4.1; *(24/11, T-009)* o ViaCEP está entre os terceiros, porque o CEP do
+  seguem o §16.4.1; o ViaCEP está entre os terceiros, porque o CEP do
   endereço vai a ele (§16.5).
 - tela: não tem — documento.
 
@@ -3072,10 +3016,9 @@ tutor**.
 
 ### T-040 · HSTS de 1 ano (G36)
 
-> *16/11/2026:* **parte do Sentry (G51) feita na e3.5 em 16/11** — `max_request_body_size="never"`,
+> **A parte do Sentry (G51) está feita** — `max_request_body_size="never"`,
 > `include_local_variables=False` e `before_breadcrumb` sem o ViaCEP, com os testes em
-> `tests/test_settings.py` (seção "O CEP não chega ao Sentry"). Era bloqueante da revisão da
-> e3.5: o merge levava a busca sem cadastro para produção. A tarefa ficou só com o HSTS.
+> `tests/test_settings.py` (seção "O CEP não chega ao Sentry"). A tarefa fica só com o HSTS.
 
 | | |
 |---|---|
@@ -3093,9 +3036,9 @@ tutor**.
 **Pronto quando.**
 - testes: `SECURE_HSTS_SECONDS = 31536000` com `DEBUG=False`; `includeSubDomains`/`preload`
   avaliados e a decisão registrada no G36.
-- testes *(16/11)*: teste que falha se `traces_sample_rate` for ligado sem um
+- testes: teste que falha se `traces_sample_rate` for ligado sem um
   `before_send_transaction` que tire o path do ViaCEP (A20).
-- testes *(17/11)*: os cabeçalhos `Cf-Connecting-Ip`, `True-Client-Ip` e `X-Forwarded-For` não
+- testes: os cabeçalhos `Cf-Connecting-Ip`, `True-Client-Ip` e `X-Forwarded-For` não
   chegam ao Sentry (A22), com teste que trave isso.
 - tela: nenhuma.
 
@@ -3121,7 +3064,7 @@ na consulta ao ViaCEP.
 - testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
   com mensagem, não 500; na tela, um 400 do ViaCEP não dispara o alarme; um 404 conta como fora
   do ar (observações do revisor na T-055).
-- tela: a mensagem de limite na conta e na busca. *(19/11 — pendência 12, resolvida)* na busca
+- tela: a mensagem de limite na conta e na busca. *(pendência 12, resolvida)* na busca
   por CEP, uma linha: *"Muitas tentativas. Tente de novo em {minutos} min."* (`busca.html` 17,
   `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é
   só da busca por CEP (teste: depois do 429 no CEP, a busca por cidade responde 200).
@@ -3130,7 +3073,7 @@ na consulta ao ViaCEP.
 
 ### T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado
 
-> *19/11/2026:* nasceu da revisão de segurança da T-061 — os riscos aceitos até o piloto.
+> Os riscos aceitos até o piloto (revisão de segurança da T-061).
 > Fica antes do fechamento da E7 e do teste (T-043).
 
 | | |
@@ -3153,7 +3096,7 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
    A alternativa gratuita: antes de rodar, o `rodar-fila.sh` confere que todo commit da `main`
    desde a última conferência veio de PR mergeado. Se não veio, para e avisa.
 
-> *20/11/2026: registrado, só documentado (da rodada da issue #30). Entra no plano da T-066:*
+> *Registrado, só documentado. Entra no plano da T-066:*
 >
 > 3. **O `rodar-fila` trabalha numa pasta separada** (`git worktree`), para não disputar a
 >    cópia de trabalho com a sessão interativa. Hoje as duas usam o mesmo clone. A trava
@@ -3161,9 +3104,7 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 > 4. **Trava nos testes que fazem push:** garantir que o `origin` dos testes é sempre local
 >    (um repositório bare no `tmp_path`), nunca o GitHub. Um teste que errasse a pasta faria
 >    push na conta real.
-> 5. ~~**Melhoria futura:** tarefa só de documento roda só os testes ligados ao que mudou, e a
->    suíte completa fica para o CI. Hoje a sessão roda a suíte inteira até para uma linha de
->    `.md`.~~ ✅ *Feito em 20/11/2026 fora da T-066:* `scripts/testes-da-mudanca.sh`
+> 5. ✅ *Feito fora da T-066:* `scripts/testes-da-mudanca.sh`
 >    (`orquestracao-e-modelos.md` §10.1.1).
 > 6. **O stream completo da sessão (`.git/rodar-fila/{início}-sessao-N.jsonl`) pode guardar
 >    segredo.** Ele tem a saída de todo comando que a sessão rodou. Um token ou uma linha do
@@ -3173,7 +3114,7 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >    Decidir prazo de retenção (apagar depois de N dias ou N rodadas) e se vale mascarar
 >    padrões de segredo antes de gravar.
 
-> *20/11/2026: registrado, só documentado (da revisão de segurança do PR de modelo por
+> *Registrado, só documentado (da revisão de segurança do PR de modelo por
 > tarefa e testes da mudança). Riscos **anteriores** àquele PR, que ele não piora — o portão
 > do merge segura erro da sessão, não uma sessão que tente contorná-lo:*
 >
@@ -3183,7 +3124,7 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >    portão. O mesmo vale para `python3 manage.py check*`, `npm run build` e
 >    `scripts/testes-da-mudanca.sh`. Fechar exige sandbox de Bash ou tirar essas regras do
 >    `allow` — e, se um dia fechar, o `scripts/testes-da-mudanca.sh` vai junto.
-> 8. ✅ *Feito em 21/11/2026 (nota abaixo).* **`git switch` para uma branch antiga troca a
+> 8. ✅ *Feito (nota abaixo).* **`git switch` para uma branch antiga troca a
 >    versão do portão que roda.** O hook é o
 >    `.claude/hooks/portao-merge.py` da árvore de trabalho no momento do merge; `git switch
 >    <branch antiga>` (liberado) põe ali uma versão sem as travas novas, e a tool do MCP faz o
@@ -3193,24 +3134,21 @@ na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornáv
 >    `scripts/fila.py`, `.githooks/pre-commit`), editável sem pergunta; e `git commit
 >    --no-verify` não está no `deny`. Segura hoje porque `scripts/` e `.githooks/` estão na
 >    lista de parada e o CI roda a suíte inteira sem usar o critério.
-> 10. ~~**PR que altera `Tipo`, `Revisores` ou `Merge` de tarefas no `docs/fila.md` nunca recebe
->     merge automático.** Hoje o portão só compara o `Merge`: um PR só de documento pode trocar
->     o `Tipo` ou tirar um revisor de outra tarefa e mudar o modelo e a trava da rodada
->     seguinte.~~ ✅ *Feito em 21/11/2026 fora da T-066:* o portão compara `Tipo`, `Revisores`
+> 10. ✅ *Feito fora da T-066:* o portão compara `Tipo`, `Revisores`
 >     e `Merge` de toda tarefa com a fila da `main` (`tests/test_portao_merge.py`).
 >
-> *21/11/2026:* ✅ **item 8 feito fora da T-066** — o comando do portão no `settings.json`
+> ✅ **Item 8 feito fora da T-066** — o comando do portão no `settings.json`
 > executa `git show origin/main:.claude/hooks/portao-merge.py` (com `python3 -I`, sob
 > `timeout 30`; `git show` que falha, ou saída sem a decisão em JSON, bloqueia).
 >
-> *21/11/2026, decisão da Thábata:* ✅ **resolvido o ponto da `origin/main` ser ref local** —
+> *Decisão da Thábata:* ✅ **resolvido o ponto da `origin/main` ser ref local** —
 > antes de ler, o comando faz `git fetch origin +refs/heads/main:refs/remotes/origin/main`
 > (forçado: desfaz uma ref apontada para um portão afrouxado, e traz o portão recém-mergeado
 > sem esperar o próximo `fetch`); `fetch` que falha bloqueia; e `git update-ref` entrou no
 > `deny`. Resta, registrado: o próprio comando mora no `.claude/settings.json` da árvore de
 > trabalho. *(O `fetch origin` foi trocado pela URL fixa — nota abaixo.)*
 >
-> *21/11/2026:* URL do origin — o hook baixa a main por URL fixa (`git fetch
+> URL do origin — o hook baixa a main por URL fixa (`git fetch
 > https://github.com/thabata-orbeteli/pet_hub.git main`; `git show FETCH_HEAD:…`), sem confiar
 > no remote configurado. Fecha o risco de `git remote set-url`. *(O `fetch` vai para um
 > repositório descartável, então também não lê a `origin/main` nem a configuração do clone.)*
@@ -3266,17 +3204,17 @@ processo.
 **Objetivo.** Seed definitivo no ambiente de demonstração, logins por aparelho e roteiro de teste
 por perfil.
 
-**Referência.** `docs/arch/hospedagem.md` §13.4 (15/11) · T-004 · T-005 · `claude/testar-telas.md`.
+**Referência.** `docs/arch/hospedagem.md` §13.4 · T-004 · T-005 · `claude/testar-telas.md`.
 
 **Pronto quando.**
 - testes: o seed do ambiente de demonstração roda limpo.
 - tela: cada perfil percorre o roteiro no aparelho dele, no ambiente de demonstração.
 
-**O Studio entra pelo autocadastro, sem conversa prévia** *(26/11/2026)*: o dono se cadastra e
+**O Studio entra pelo autocadastro, sem conversa prévia**: o dono se cadastra e
 lança catálogo e custos sozinho; o roteiro de teste observa **G5**, **G25** e **K7** no que ele
 lançar (`docs/status.md` §11.1, item 1).
 
-**Ligar no início do teste — decidir na hora, nada pago antes** *(25/11/2026)*:
+**Ligar no início do teste — decidir na hora, nada pago antes**:
 - **worker do teste** (G83): o computador da Thábata rodando o worker apontado para o banco da
   demonstração, nos horários do teste (grátis), **ou** Render pago;
 - **o Render Free dorme** (~50 s na primeira visita): monitor de uptime grátis × limite de horas
@@ -3296,9 +3234,8 @@ lançar (`docs/status.md` §11.1, item 1).
 
 ### T-042 · exclusão de conta + teste de isolamento entre empresas + G39(b)
 
-> *19/11/2026:* saiu da E7 e foi para depois da T-043 — a exclusão de conta é *antes do
-> oficial* (`architecture.md` §6, linha de 19/11). Ganhou a regra *"só exclui conta sem reserva
-> futura ativa"*.
+> Fica depois da T-043 — a exclusão de conta é *antes do
+> oficial* (`architecture.md` §6, linha de 19/11).
 
 | | |
 |---|---|
@@ -3318,15 +3255,15 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
 - testes: excluir anonimiza e mantém reservas e eventos; conta com reserva futura ativa não é
   excluída, e sem ela é (controle); teste parametrizado por modelo com dono (a empresa A não lê
   a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
-- testes *(16/11)*: `Agendamento.observacao_atendimento` anonimizado, e o campo na lista do
+- testes: `Agendamento.observacao_atendimento` anonimizado, e o campo na lista do
   `docs/arch/seguranca-lgpd.md` §16.4 (A13).
-- *22/11/2026* — o fluxo completo do `docs/arch/seguranca-lgpd.md` §16.4.1: senha para confirmar
+- o fluxo completo do `docs/arch/seguranca-lgpd.md` §16.4.1: senha para confirmar
   e saída da conta na hora; e-mail *"Sua conta foi excluída"*; **aguardando Pix conta como
   reserva futura ativa**, e a recusa lista as saídas; **o tutor bloqueado pode excluir**.
   - testes: excluir exige a senha; aguardando Pix impede a exclusão; o e-mail sai antes da
     anonimização.
 - tela: `conta-tutor.html` (22–28) e `conta-tutor-tablet-desktop.html` (K20, K21) — pendência
-  **17** *(resolvida em 21/11)*.
+  **17** *(resolvida)*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **17** · e-mail em produção ainda não feito: depois da T-080.
 
