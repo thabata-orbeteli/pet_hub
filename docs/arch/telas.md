@@ -1,8 +1,8 @@
-> Recortado de `docs/architecture.md` em 22/11/2026. A numeração da seção é a
+> Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 17. E3.5 — as telas que a E3 deixou para trás · *decisões fechadas em 25/09 · implementação incompleta — C5 (checkout) e C6 (agenda do dia) ainda são placeholders (status.md L5)*
+## 17. E3.5 — as telas que a E3 deixou para trás · *implementação incompleta — C5 (checkout) e C6 (agenda do dia) ainda são placeholders (status.md L5)*
 
 A E3 fechou busca e reserva **como serviço**. O registro de aceite dela lista `views`
 entre o que ficou fora do recorte. Se a E4 seguir o mesmo padrão, o projeto chega ao
@@ -46,7 +46,7 @@ guardião no repositório.**
 
 **2. Fornecedor: agenda do dia**
 
-- **primeira tela do painel**, com agendamento novo destacado *(revisto em 14/11/2026: o
+- **primeira tela do painel**, com agendamento novo destacado *(o
   destaque é o selo "1ª vez" — §17.11.5, G56)*
 - blocos de 30 min, com o status de confirmação do cliente visível
 
@@ -58,18 +58,13 @@ guardião no repositório.**
 ### 17.3 Fora do recorte
 
 Pagamento (**E5**) · roteiro semanal de vagas e fila do dia (**E4**) · ordenação,
-distância, avaliação como filtro ~~e taxi dog~~ (**onda 2**) · catálogo de estilos de tosa com
+distância, avaliação como filtro (**onda 2**) · catálogo de estilos de tosa com
 foto (**step 2** — no MVP o estilo vai na observação).
 
-> ⚠️ **Corrigido em 14/11/2026:** esta lista trazia também *"fornecedor fixo (onda 2)"*. O
-> fixo **entrou na onda 1** e, com ele, a busca → carrinho → checkout do fixo passa a ser
-> escopo da E3.5 (G45 — gatilho agora é a E3.5).
->
-> ⚠️ **Corrigido de novo em 14/11/2026 (telas da E3.5):** o **taxi dog também saiu desta lista**
-> — entrou na onda 1 (§17.11.4). Seguem fora: ordenação, distância em km e avaliação (onda 2).
-> O gatilho do G45 passou a ser **antes do piloto**.
+> ⚠️ O **fornecedor fixo** e o **taxi dog** não estão nesta lista: são onda 1 (§17.11.4), e a
+> busca → carrinho → checkout do fixo é escopo da E3.5. O gatilho do G45 é **antes do piloto**.
 
-> ⚠️ **14/11/2026 — as telas validadas dependem de leitura nova na camada de serviço:** os
+> ⚠️ **As telas validadas dependem de leitura nova na camada de serviço:** os
 > bloqueados com motivo (**G53**) e o taxi dog no resultado da busca (**G57**). Pela regra
 > abaixo, cada uma para e pergunta antes de ser construída.
 
@@ -85,7 +80,7 @@ Dívida de interface acumulada não se paga em prestações — estoura toda jun
 em cima do piloto. A **E4** fecha com o roteiro semanal e a fila do dia, que é
 exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem.
 
-> ✅ **E toda tela nasce em três tamanhos** *(regra de trabalho, 14/11/2026)*: **celular, tablet
+> ✅ **E toda tela nasce em três tamanhos** *(regra de trabalho)*: **celular, tablet
 > e desktop**, nas versões **Pet Móvel** e **Pet Shop** (com e sem taxi dog). Os mocks ficam em
 > `docs/mocks/`, com a situação de cada tela e as perguntas abertas em `docs/telas.md`
 > (§17.11.6). **Exceção: a tela do motorista do taxi dog é celular e tablet, sem desktop** —
@@ -96,7 +91,7 @@ exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem
 **Zero.** Django templates + HTMX sobre serviço que já existe, tudo em plano gratuito
 (`custos.md` §0.4). Modelo: **Sonnet 5, `high`** — não é etapa de Opus.
 
-### 17.6 Decisões de construção da C1 (infraestrutura das telas) — *29/09/2026*
+### 17.6 Decisões de construção da C1 (infraestrutura das telas)
 
 Base, login e filtros de apresentação. Nenhuma função nova na camada de serviço (§17.3).
 
@@ -117,7 +112,7 @@ Base, login e filtros de apresentação. Nenhuma função nova na camada de serv
 - **Adiado, com o espaço reservado:** rate limit do login → **E7**; cadastro de cliente →
   fora da E3.5 (cliente, pet e endereço nascem no Admin).
 
-### 17.7 Decisões de construção da C2 (tela de busca) — *29/09/2026*
+### 17.7 Decisões de construção da C2 (tela de busca)
 
 A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada de serviço
 (§17.3). Filtros por GET (`endereco`, `pet`, `servico` repetível), URL compartilhável.
@@ -140,12 +135,12 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
   fragmento, então a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` (o
   "voltar" do navegador) recebe a página inteira.
 - **Link do card** vai para `/fornecedores/<uuid>/carrinho/` (placeholder da C3) levando a query
-  efetiva. *24/11/2026 (T-052): o `uuid` público do `Fornecedor` (`architecture.md` §4.2), nunca a
+  efetiva. *O `uuid` público do `Fornecedor` (`architecture.md` §4.2), nunca a
   PK sequencial — a rota com a PK dá 404.*
 - **Adiado:** o "último pet pré-selecionado" de quem já é cliente (CLAUDE.md) — precisa da
   última reserva, e reserva paga é E5.
 
-### 17.8 E3.x6 — dados de demonstração (`seed_demo`) — *29/09/2026*
+### 17.8 E3.x6 — dados de demonstração (`seed_demo`)
 
 `python manage.py seed_demo` monta o cenário para olhar as telas no navegador. Ferramenta de
 desenvolvimento: nenhuma função nova na camada de serviço (§17.3), nenhuma migration. Tudo
@@ -162,7 +157,7 @@ passa por `full_clean()`.
   já existe **troca** de senha — a do banco não é recuperável, e assim o que está no terminal
   sempre entra. Nenhuma senha no código. E-mails em `@pethub.test` (TLD reservado); CNPJs dos
   dois móveis originais `9999999900010x`, com dígito verificador inválido — nunca colidem com
-  empresa real. *(Desde 27/10/2026 a senha é uma só para todos os logins, e as empresas novas
+  empresa real. *(A senha é uma só para todos os logins, e as empresas novas
   usam CNPJ com dígito válido — ver abaixo.)*
 - **O cenário:** móvel 1 (duas vans, vaga de 120 min, São Bernardo) com banho, tosa higiênica
   e corte de unhas — **incluso no banho** só no pequeno/longo (Shih Tzu), cobrado no médio/duplo
@@ -176,7 +171,7 @@ passa por `full_clean()`.
   As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem worker de expiração
   (E5) não sai sozinha; é dado de demonstração, não de produção.
 
-**Cenário ampliado — fixo e móvel — *27/10/2026*.** O seed só criava móveis, e fixo é 95–98% do
+**Cenário ampliado — fixo e móvel.** O seed só criava móveis, e fixo é 95–98% do
 mercado: todo teste manual passava pela exceção. Agora são **8 empresas e 11 fornecedores**, e o
 cenário completo (fornecedores, pets, flags, logins) está em `claude/testar-telas.md`. Nenhuma
 regra de domínio, campo ou migration nova. O que muda no comando:
@@ -211,15 +206,15 @@ regra de domínio, campo ou migration nova. O que muda no comando:
   nunca colidir com empresa real passa a ser só *improvável* (raízes `999999xx`), o que é aceitável
   num banco de desenvolvimento que o comando recusa tocar fora de `DEBUG`.
 - **Taxi dog em nível de cidade.** `criar_atendimento_regiao` aceita a cidade, então o Banho & Cia
-  declara `TAXI_DOG` em Santo André. O `docs/arch/modelagem-dados.md` §3.8.3 prevê **bairros** (onda 2 — **antes do piloto
-  desde 14/11/2026**, G55) — a linha é uma
+  declara `TAXI_DOG` em Santo André. O `docs/arch/modelagem-dados.md` §3.8.3 prevê **bairros** (**antes do piloto**,
+  G55) — a linha é uma
   extrapolação do seed, não decisão de modelo. As duas lojas com veículo ganham
   `deslocamento_medio_minutos` e `teto_tempo_fora_minutos` (`docs/arch/modelagem-dados.md` §3.5.4), sem os quais a antecedência
   mínima do taxi dog fica indefinida.
 - **Raça ausente.** "São Bernardo" não está na tabela fechada de raças (`docs/arch/modelagem-dados.md` §3.3); o pet gigante do
   cenário é SRD de pelagem dupla declarada. Nenhuma raça foi criada.
 
-**Cenário do teste do MVP — `--teste` — *16/11/2026 (T-004)*.** O teste não oficial (`architecture.md` §6, 15/11)
+**Cenário do teste do MVP — `--teste`.** O teste não oficial (`architecture.md` §6, 15/11)
 ganha um cenário próprio, separado do de dev. Os dois convivem no mesmo banco. Detalhe e roteiro
 por perfil e aparelho em `claude/testar-telas.md`. Continua sem função nova na camada de serviço,
 sem migration e sem campo novo.
@@ -227,7 +222,7 @@ sem migration e sem campo novo.
 - **Flag própria, sozinha.** `--teste` cria só o Studio, o fixo inventado, os tutores e o admin.
   Com `--fixo` ou `--movel` dá `CommandError`. O ambiente de demonstração (T-005/T-043) roda só
   esse cenário, sem os casos de borda do cenário de dev na busca de Santo André.
-- **Studio Pet Móvel: vaga de 60 min** *(decidido com a Thábata em 16/11)*.
+- **Studio Pet Móvel: vaga de 60 min**.
   - **Paradas:** 3 vans, 3 vagas por parada, só em Santo André; seg–sex das 8h às 16h, sáb das 8h
     às 14h. Uma parada termina quando a próxima começa, então o teto nunca estoura.
   - **Tabela de preço e duração própria,** com multiplicadores mais suaves que os do cenário de
@@ -248,21 +243,20 @@ sem migration e sem campo novo.
   - A carga também pula a parada sem vaga para todos: alguém pode ter reservado pela tela.
   - Os pets do Studio e os do fixo são grupos separados, então nenhum pet fica em dois lugares.
   - Tudo fica em `AGUARDANDO_PAGAMENTO`: o "Recebi o Pix" é da T-017.
-- **`deslocamento_medio_minutos` em todo móvel** (L10, decisão de 14/11).
+- **`deslocamento_medio_minutos` em todo móvel** (L10).
   - Cada carga, nos dois cenários, preenche o campo **no banco inteiro**, só onde está nulo.
   - Valor declarado não é tocado.
   - O motivo apareceu ao rodar no banco de dev: os móveis do cenário de dev, de antes, ficariam sem
     o campo.
   - O comentário e o `clean` do model continuam com a T-026 (`docs/arch/modelagem-dados.md` §3.5.4.5).
 
-### 17.9 Decisões de construção da C3 (carrinho) — *11/10/2026*
+### 17.9 Decisões de construção da C3 (carrinho)
 
 `/fornecedores/<uuid>/carrinho/` troca o placeholder da C2: um bloco por pet, preço de
 `compor_atendimento`, caixa de observação (`catalogo-servicos.md` §6.2). Nenhuma função nova na
 camada de serviço (§17.3), nenhum model, nenhuma migration.
 
-- **Estado na sessão do Django, chave por fornecedor** (`carrinho:<uuid>` — o `uuid` público
-  desde 24/11/2026, T-052; antes, a PK), em
+- **Estado na sessão do Django, chave por fornecedor** (`carrinho:<uuid>` — o `uuid` público), em
   `agendamentos/carrinho.py` — camada HTTP, como `contas/acesso.py`. Guarda **ids** (pet, serviços)
   e a observação. **Toda leitura re-filtra:** pet que não é do tutor some (`docs/arch/seguranca-lgpd.md` §16.1, mesmo com sessão
   adulterada) e serviço que o fornecedor deixou de oferecer também. Rascunho do tutor, não dado:
@@ -270,7 +264,7 @@ camada de serviço (§17.3), nenhum model, nenhuma migration.
 - **Busca → carrinho por redirect.** O link do card (`?pet=…&servico=…`) põe o pet no carrinho com
   os serviços do filtro e **redireciona para a URL limpa** — senão recarregar reaplicaria o filtro
   por cima do que o tutor mudou. Link sem serviço **não apaga** o que já estava marcado. O
-  `endereco` da busca **não** entrava no carrinho na C3; desde a C4 ele fica guardado na sessão
+  `endereco` da busca fica guardado na sessão
   (§17.10) — quem escolhe onde continua sendo a tela de horário, que o confere contra a cidade.
 - **Pet alheio é 404 em toda porta** (adicionar, atualizar, remover, `?pet=`); pet do tutor que não
   está no carrinho também é 404 no POST do bloco.
@@ -287,16 +281,14 @@ camada de serviço (§17.3), nenhum model, nenhuma migration.
   depois vale o que o tutor deixou, inclusive vazio. `maxlength` = `OBSERVACAO_MAX_CARACTERES`; no
   servidor a quebra de linha vira `\n` antes de contar (o navegador conta 1 e envia `\r\n`, 2),
   e texto acima do limite **não é gravado** e avisa no bloco.
-- **Adiado, com o espaço reservado:** a linha *"↩ repetido do atendimento de DD/MM"* (§6.2).
+- ✅ **A linha *"↩ repetido do atendimento"* (§6.2) sai sem data** — §17.11.
   `ultima_observacao` devolve só o texto e vale **qualquer status, inclusive `EXPIRADO`** —
-  "atendimento de 02/08" de uma reserva que nunca aconteceu seria texto falso. Antes de mostrar
-  data é preciso fechar **de qual status** ela vem; mudar a assinatura do serviço é decisão de
-  outra etapa (§17.3). A caixa já vem preenchida, que é o que importa ao tutor.
-  ✅ *Resolvido em 14/11/2026: a linha sai **sem data** — §17.11.*
+  "atendimento de 02/08" de uma reserva que nunca aconteceu seria texto falso. A caixa já vem
+  preenchida, que é o que importa ao tutor.
 - **Fora do recorte:** a escolha de horário é a C4 (§17.10) — `/fornecedores/<uuid>/horario/` só
   abre com o carrinho pronto.
 
-### 17.10 Decisões de construção da C4 (escolha de horário) — *11/10/2026*
+### 17.10 Decisões de construção da C4 (escolha de horário)
 
 `/fornecedores/<uuid>/horario/` troca o placeholder: as vagas do móvel por dia, em faixa, com o
 multi-pet tudo-ou-nada (`docs/arch/concorrencia-agenda.md` §10.5). Só **lê** `vagas_livres_movel`, `janela_de_antecedencia` e
@@ -310,14 +302,13 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   `datetime`), horário sempre na faixa (`faixa_horario`). **Sem van, sem profissional.**
 - **Multi-pet em paralelo, na mesma parada.** `disponiveis >= N` → um botão "para os N";
   `0 < disponiveis < N` → *"Cabe 1 dos 2 pets"* e um **`[Só Thor]`** por pet. Nunca agenda
-  metade em silêncio. Botão **sem artigo** ("Só Thor", "Só Mel"): o `Pet` não tem sexo, e o artigo
-  seria chute. ⚠️ **Superado:** o `Pet.sexo` entrou na E3.x7 (`docs/arch/modelagem-dados.md` §3.3) e, desde 14/11/2026, o botão
-  segue a tabela do `marca-identidade.md` §5.2.1 — "Só o Thor", "Só a Lulu"; sem sexo, "Só Mel"
-  (G54). ✅ *Decidido com a Thábata:* com 3 pets e 2 lugares **também** só `[Só X]` — quem
+  metade em silêncio. O botão
+  segue a tabela do `marca-identidade.md` §5.2.1, pelo `Pet.sexo` (`docs/arch/modelagem-dados.md` §3.3) — "Só o Thor", "Só a Lulu"; sem sexo, "Só Mel"
+  (G54). ✅ Com 3 pets e 2 lugares **também** só `[Só X]` — quem
   quer levar 2 de 3 tira um do carrinho e volta. Combinação na tela seria a busca do melhor
   arranjo (`docs/arch/roadmap.md` §8.9, step 2) entrando pela porta dos fundos. O arranjo sequencial entre paradas
   também é `docs/arch/roadmap.md` §8.9.
-  ✅ *25/11/2026:* o que acontece depois de um `[Só X]` — o pet que fica fora, o carrinho, o taxi
+  ✅ O que acontece depois de um `[Só X]` — o pet que fica fora, o carrinho, o taxi
   dog de cada reserva e o botão *"Agendar {o pet}"* na "Reserva criada" — está decidido em
   `docs/telas.md`, **pendência 33** (itens a–g), no Pet Móvel e no Pet Shop. O "2 de 3" continua no
   step 2.
@@ -334,22 +325,19 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   está mais disponível — escolha outro."*. POST → redirect (recarregar não reenvia).
 - **"Revisar e confirmar"** leva a `/fornecedores/<uuid>/confirmar/`, **placeholder da C5**: só abre
   com carrinho pronto e escolha vigente.
-- **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — fixo, distância e taxi
-  dog são onda 2. ⚠️ **Superado em 14/11/2026:** o fixo entrou na onda 1; a mensagem é uma
-  **dívida da E3.5** (G45), não uma decisão de produto. Distância e taxi dog seguem onda 2.
-  ⚠️ **E, depois, nas telas da E3.5 (14/11/2026):** o taxi dog também entrou na onda 1; só a
+- **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — a mensagem é uma
+  **dívida da E3.5** (G45), não uma decisão de produto: o fixo e o taxi dog são onda 1; só a
   distância em km segue onda 2 (§17.11.4).
 - **A constraint do banco manda na grade de teste:** `parada_movel_na_grade` só aceita horário em
   múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
 - **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
   `HorarioOcupado`, que viram a mensagem da grade. O que acontece com o pet que ficou de fora num
-  `[Só Thor]` (continua no carrinho para outra reserva?) é decisão dela — ✅ **decidido em
-  25/11/2026:** continua no carrinho, e a "Reserva criada" oferece *"Agendar {o pet}"*
+  `[Só Thor]`: ✅ continua no carrinho, e a "Reserva criada" oferece *"Agendar {o pet}"*
   (`docs/telas.md`, pendência 33). E `IDOSO` é derivado na
   **data da parada** (R4): pode recusar no checkout o que o carrinho (que compõe em `hoje_parede()`)
   aceitou.
 
-### 17.11 Telas validadas — *14/11/2026*
+### 17.11 Telas validadas
 
 O fluxo do tutor, validado tela a tela:
 
@@ -374,17 +362,17 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   botões das cidades ativas + CEP; sem pet, sem preço.
 - **Filtro de tipo** `Todos · Pet Shop · Pet Móvel · Oferece taxi dog`, só quando a região tem
   2 ou mais tipos. Nomes sempre "Pet Shop" e "Pet Móvel", nunca "loja".
-- ~~**Sem km no piloto**~~ — o cartão mostra o bairro. Preço só com pet **e** serviços.
+- O cartão mostra o bairro. Preço só com pet **e** serviços.
 - **Sem resultado, não afirmar o motivo.**
 - Regra completa: `docs/arch/modelagem-dados.md` §3.8.6. Dado de taxi dog no resultado: **G57**.
-- ✅ **Revisto em 19/11/2026** (`docs/telas.md`, pergunta 10 e pendências 10 e 12 ·
-  `busca.html` 1–3, 10, 11, 14–17 · `busca-tablet-desktop.html` B1–B5): **"Ordenar por"
-  `Distância · Preço · Nota`** e **"~N km do seu bairro"** no cartão do Pet Shop (regras em
-  `docs/arch/modelagem-dados.md` §3.8.6, **T-039**). No tablet e no desktop o **cabeçalho mostra só a cidade**, e a origem da
+- ✅ **"Ordenar por"
+  `Distância · Preço · Nota`** e **"~N km do seu bairro"** no cartão do Pet Shop (`docs/telas.md`,
+  pergunta 10 e pendências 10 e 12 · `busca.html` 1–3, 10, 11, 14–17 · `busca-tablet-desktop.html`
+  B1–B5; regras em `docs/arch/modelagem-dados.md` §3.8.6, **T-039**). No tablet e no desktop o **cabeçalho mostra só a cidade**, e a origem da
   distância fica em **"Distância a partir de"** (o endereço do tutor, com *"Trocar"*). **Limite na
   busca por CEP (T-041):** uma linha, *"Muitas tentativas. Tente de novo em {minutos} min."*, no
-  padrão do login; **os botões das cidades continuam funcionando**. O quadro de erro deixa de
-  esmaecer a lista (AAA).
+  padrão do login; **os botões das cidades continuam funcionando**. O quadro de erro não
+  esmaece a lista (AAA).
 
 #### 17.11.2 Carrinho
 
@@ -395,13 +383,12 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   (capacidade física não é modelada, `docs/arch/modelagem-dados.md` §3.5.2). No **Pet Móvel**, só com **duas vans do mesmo
   fornecedor** livres no horário (duas vagas, `docs/arch/concorrencia-agenda.md` §10.5) — a reserva é de um fornecedor só, então
   nunca mistura vans de duas unidades da mesma empresa.
-- **Serviço bloqueado ou indisponível aparece com o `motivo`, sem esmaecer** *(decisão de
-  27/10/2026; ~~"em cinza"~~ revisto em 22/11/2026 — pendências 13 e 20)*: ícone e texto, sem
+- **Serviço bloqueado ou indisponível aparece com o `motivo`, sem esmaecer** *(pendências 13 e 20)*: ícone e texto, sem
   opacidade. Motivo da plataforma: `AplicabilidadeServico.motivo`; do fornecedor: *"Esse lugar não
   faz para o perfil {do/da/de} {pet}"*. **"Nem aparece" vale só para o que não é oferecido em
   nenhum perfil** (`catalogo-servicos.md` §5, §5.7, §6.2). Não há leitura que devolva isso —
   **G53**, **T-037**.
-- **O que não se pode colocar na reserva é texto, não controle desabilitado** *(22/11/2026)*. A
+- **O que não se pode colocar na reserva é texto, não controle desabilitado**. A
   navegação continua tocável mesmo sem conteúdo (ex.: dia sem vaga abre o dia e oferece o próximo
   com vaga). **O controle desativado fica só para ação que existe mas ainda não está liberada.**
 - **"Repetir o último atendimento" sempre mostra o texto da última observação** para o tutor
@@ -414,18 +401,18 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
 - **Taxi dog em linha própria na soma do total** — por reserva, não por pet; incluso aparece
   *"Incluso"* (`docs/arch/modelagem-dados.md` §3.5.4). **Endereço fora do bairro atendido:** o carrinho mostra o estado
   correspondente (`docs/arch/modelagem-dados.md` §3.5.4.4).
-- **Endereço do atendimento** *(19/11/2026)* — só quando o atendimento precisa (Pet Móvel ou
+- **Endereço do atendimento** — só quando o atendimento precisa (Pet Móvel ou
   taxi dog): escolhe um endereço salvo ou *"Adicionar endereço"* por CEP (ViaCEP), com *"Salvar como:
   Casa · Trabalho · Outro"*. **Vários endereços salvos já no MVP** — o modelo já aceita vários
   por tutor, e a reserva continua guardando o snapshot (`docs/arch/modelagem-dados.md` §3.6.10). *"Usar minha localização"*
   para sugerir o endereço é **step 2** (serviço pago de geocodificação reversa), e mesmo lá **a
   coordenada só preenche o formulário e é descartada** (`docs/arch/seguranca-lgpd.md` §16.3). → **T-062**.
-  - *Telas de 19/11/2026* (`docs/telas.md`, pendência 7 e pergunta 11 · `carrinho.html`
+  - *Telas* (`docs/telas.md`, pendência 7 e pergunta 11 · `carrinho.html`
     12–17, `carrinho-tablet-desktop.html` C5–C8): o bloco escolhe um endereço salvo ou usa
-    *"Adicionar endereço"* pelo CEP *(nome único desde 21/11, `marca-identidade.md` §7.5)* — número com *"Sem número? Use S/N."* (`docs/arch/modelagem-dados.md` §3.8.4), complemento
+    *"Adicionar endereço"* pelo CEP *(nome único, `marca-identidade.md` §7.5)* — número com *"Sem número? Use S/N."* (`docs/arch/modelagem-dados.md` §3.8.4), complemento
     opcional, *"Salvar como: Casa · Trabalho · Outro"*, e *"Outro"* pede *"Nome do endereço"*.
-  - **Endereço fora da cidade do Pet Móvel ou dos bairros do taxi dog aparece ~~desativado~~ como
-    linha de texto, com o motivo** — nunca some *(revisto em 22/11/2026, regra acima)*: *"Fora da
+  - **Endereço fora da cidade do Pet Móvel ou dos bairros do taxi dog aparece como
+    linha de texto, com o motivo** — nunca some *(regra acima)*: *"Fora da
     área. Esse lugar não atende {região}."* ({região} no nível declarado, §17.11.19 item 10). Com
     taxi dog, o texto é o da L21 e *"Eu levo até a loja"* continua disponível (T-011, T-037).
   - **Primeira reserva sem endereço:** o botão fica desativado, com *"Falta o endereço do
@@ -446,34 +433,33 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
 
 #### 17.11.4 O que mudou com as ondas
 
-| | Antes de 14/11 (telas) | Agora |
-|---|---|---|
-| **Onda 1 (piloto)** | Pet Móvel + Pet Shop | **Pet Móvel, Pet Shop e taxi dog** |
-| **Onda 2** | taxi dog, distância, ordenação, curadoria de bairro | **distância em km, ordenação, geolocalização e avaliação na busca** |
-| **Curadoria de bairro** | onda 2 | **antes do piloto** (G55) |
+| | |
+|---|---|
+| **Onda 1 (piloto)** | **Pet Móvel, Pet Shop e taxi dog** |
+| **Onda 2** | **distância em km, ordenação, geolocalização e avaliação na busca** |
+| **Curadoria de bairro** | **antes do piloto** (G55) |
 
 Consequências: o taxi dog (`docs/arch/modelagem-dados.md` §3.5.4) e a área por bairro (`docs/arch/modelagem-dados.md` §3.8.3, `notificacoes.md` §5.8) passam
 a valer no piloto; G45, G47 e G50 ganham o gatilho **antes do piloto**; o G49 foi revisto
 (fixo e móvel juntos já põem mais de um fornecedor na mesma cidade); o `guarda-de-escopo`
 foi atualizado com a definição nova (`architecture.md` §12.2).
 
-✅ **Revisto em 15/11/2026 — as ondas deixam de organizar o trabalho.**
+✅ **As ondas não organizam o trabalho.**
 
-| | Até 14/11 | Desde 15/11 |
-|---|---|---|
-| **O que vai ao ar primeiro** | onda 1, piloto fechado | **o MVP inteiro**, como **teste não oficial** (Studio Pet Móvel + Pet Shop fixo de colegas + demo fictícia) |
-| **Distância em km, ordenação, geolocalização, nota na busca, G21** | onda 2 | **MVP** — T-038, T-039 |
-| **Curadoria de bairro (G55) · taxi dog por bairro** | antes do piloto | **MVP** — T-009, T-011, T-012 |
-| **Lançamento oficial** | — | depois da lista *"Antes do oficial"* (`docs/status.md` §11) |
+| | |
+|---|---|
+| **O que vai ao ar primeiro** | **o MVP inteiro**, como **teste não oficial** (Studio Pet Móvel + Pet Shop fixo de colegas + demo fictícia) |
+| **Distância em km, ordenação, geolocalização, nota na busca, G21** | **MVP** — T-038, T-039 |
+| **Curadoria de bairro (G55) · taxi dog por bairro** | **MVP** — T-009, T-011, T-012 |
+| **Lançamento oficial** | depois da lista *"Antes do oficial"* (`docs/status.md` §11) |
 
 O texto acima e as menções a "onda 1" e "onda 2" no resto do documento ficam como histórico.
 Onde dizem "onda 2", hoje leia "MVP".
 
 #### 17.11.5 Agenda do dia do pet shop
 
-- **Na E3.5 o painel tem só a agenda, ~~em modo leitura~~.** *(Corrigido em 25/11/2026: desde
-  18/11 o dono tem **"Recebi o Pix"** e **"Cancelar por falta de pagamento"**; o resto da agenda é
-  leitura.)*
+- **Na E3.5 o painel tem só a agenda.** O dono tem **"Recebi o Pix"** e **"Cancelar por falta
+  de pagamento"**; o resto da agenda é leitura.
 - **Atualiza sozinha a cada 60 s.** Se a atualização falhar, a agenda mostra o aviso **"Sem
   conexão desde {hora}…"** — nunca a agenda velha como se fosse a atual (`architecture.md` §4.23.1, caso 8).
   Texto completo em `marca-identidade.md` §7.2.
@@ -488,7 +474,7 @@ Onde dizem "onda 2", hoje leia "MVP".
 
   Outros: **Pagamento pendente** · **Livre** · **↳ continua**. Todos seguem a regra de uma ou
   duas palavras do balcão, **sem exceção** (`marca-identidade.md` §5.2).
-- **Pix com prazo** *(19/11/2026 — `docs/telas.md`, pergunta 12 · `agenda-do-dia.html`)*:
+- **Pix com prazo** *(`docs/telas.md`, pergunta 12 · `agenda-do-dia.html`)*:
   o cartão pendente do **dono** mostra *"Pix de R$ X ainda não confirmado · expira às {hora}"*,
   com *"Recebi o Pix"* e *"Cancelar por falta de pagamento"*; **ao expirar, o cartão sai da
   agenda** e o horário volta a *"Livre"* (`docs/arch/modelagem-dados.md` §3.7.3). O `OPERADOR` segue vendo só o selo e *"Ligar"*
@@ -503,11 +489,11 @@ Onde dizem "onda 2", hoje leia "MVP".
 #### 17.11.6 Mocks e regra de trabalho das telas
 
 - **Mocks em `docs/mocks/`**, um HTML por tela. Referência, não código (topo da §17.11).
-- ✅ **Todas as telas de `docs/mocks/` foram validadas em 14/11/2026.** A lista, com a etapa de
+- ✅ **Todas as telas de `docs/mocks/` foram validadas.** A lista, com a etapa de
   cada tela, está em `docs/telas.md`.
 - **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi
-  dog) — §17.4. **Exceção: a tela do motorista do taxi dog, só celular e tablet.** *19/11/2026:*
-  e o **Painel da equipe**, só desktop e tablet, porque é interno (§17.11.18).
+  dog) — §17.4. **Exceção: a tela do motorista do taxi dog, só celular e tablet.** E o
+  **Painel da equipe**, só desktop e tablet, porque é interno (§17.11.18).
 - **Fora dos mocks por enquanto:** pagamento, confirmação pós-pagamento, cartão salvo e extrato
   (dependem do gateway, `docs/arch/roadmap.md` §9.3); lançamento de custos (Admin no piloto, `docs/arch/modelagem-dados.md` §3.9.6).
 
@@ -530,10 +516,10 @@ Onde dizem "onda 2", hoje leia "MVP".
   motor de notificação (`PerfilCliente.telefone`, `docs/arch/modelagem-dados.md` §3.1).
 - **Entrar:** *"Celular ou e-mail"* + senha. **Recuperação por e-mail.** Código pelo WhatsApp é
   **step 2**. Rate limit no `docs/arch/seguranca-lgpd.md` §16.6.
-- **O link de recuperação vale 1 hora e funciona uma vez só** *(19/11/2026)* —
+- **O link de recuperação vale 1 hora e funciona uma vez só** —
   `PASSWORD_RESET_TIMEOUT = 3600`, no lugar dos 3 dias do padrão. Depois de 1 hora, a tela diz
   *"link expirado"*; link já usado não troca a senha de novo (`docs/arch/seguranca-lgpd.md` §16.6). → **T-014**.
-- **Recuperação de senha — telas** *(19/11/2026 — `docs/telas.md`, pendência 8 ·
+- **Recuperação de senha — telas** *(`docs/telas.md`, pendência 8 ·
   `conta-tutor.html` 10–15, `conta-tutor-tablet-desktop.html` K7–K11)*: pedir o link (e-mail) ·
   *"Confira seu e-mail"* · senha nova (um campo, com *"mostrar"*) · *"Este link não vale mais"*
   (vencido, já usado ou adulterado: a mesma saída) · o e-mail. **Nenhuma tela revela se o e-mail
@@ -546,30 +532,28 @@ Onde dizem "onda 2", hoje leia "MVP".
   a conta e segue para o cadastro do pet, com *"Seu carrinho no {pet shop} continua guardado."*
   — **a sessão preserva busca e carrinho**.
 - **Minha conta:** dados editáveis, lista de pets, *"Cadastrar pet"*, *"Sair"*. **Exclusão**
-  (anonimiza, `docs/arch/seguranca-lgpd.md` §16.4) ~~**na E7**~~ **antes do oficial** *(19/11/2026, `architecture.md` §6 — T-042)*.
-- **Endereços** *(19/11/2026)*: Minha conta lista os endereços salvos, com apelido (*Casa ·
+  (anonimiza, `docs/arch/seguranca-lgpd.md` §16.4) **antes do oficial** *(`architecture.md` §6 — T-042)*.
+- **Endereços**: Minha conta lista os endereços salvos, com apelido (*Casa ·
   Trabalho · Outro*), para editar e apagar — apagar não mexe em reserva passada (snapshot,
   `docs/arch/modelagem-dados.md` §3.6.10). **Vários salvos já no MVP**; *"usar minha localização"* é step 2 (§17.11.2). →
   **T-062**.
-  - **Adicionar e padrão** *(19/11/2026)*: Minha conta tem *"Adicionar endereço"* — o **mesmo
+  - **Adicionar e padrão**: Minha conta tem *"Adicionar endereço"* — o **mesmo
     formulário do carrinho** — e *"Usar como padrão"* em cada endereço. **O primeiro endereço
     salvo vira o padrão.**
   - **Apagar o padrão:** se sobra **um** endereço, ele vira o padrão; se sobram **dois ou
     mais**, fica **sem padrão**, e o carrinho pede para escolher.
   - **Escolher outro endereço no carrinho não muda o padrão** — vale só para aquela reserva.
-  - *Telas de 19/11/2026* (`docs/telas.md`, pendência 7 e pergunta 11 · `conta-tutor.html`
+  - *Telas* (`docs/telas.md`, pendência 7 e pergunta 11 · `conta-tutor.html`
     5–9, `conta-tutor-tablet-desktop.html` K3–K6): editar e adicionar usam o **mesmo formulário
     do carrinho** (§17.11.2); com dois ou mais restantes depois de apagar o padrão, **o próximo
     carrinho que precisar de endereço não pré-seleciona nenhum** — endereço errado leva a van ou
-    o motorista à casa errada, e o sistema não palpita. **Sai a nota "endereço não aparece aqui
-    no piloto".**
-- **Pet que faleceu** *(19/11/2026 — pergunta 13, pendência 11 · `conta-tutor.html` 16–21,
+    o motorista à casa errada, e o sistema não palpita.
+- **Pet que faleceu** *(pergunta 13, pendência 11 · `conta-tutor.html` 16–21,
   `conta-tutor-tablet-desktop.html` K16–K19)*: a opção fica no **fim de "Editar pet"**
   (*"Informar que o {pet} faleceu"*); confirmado, o pet vai para **"Histórico"**, no fim de Minha
   conta, com **"Desfazer"**. Regra em `docs/arch/modelagem-dados.md` §3.3; textos em `marca-identidade.md` §6.9. → **T-063**.
-- **Política de privacidade e termos de uso:** ~~antes do piloto (G60); até lá, os links ficam
-  fora da tela~~ **páginas provisórias antes do piloto; validação jurídica antes do oficial (G60)**
-  *(revisto em 22/11/2026 — §17.11.21)*.
+- **Política de privacidade e termos de uso:** **páginas provisórias antes do piloto; validação
+  jurídica antes do oficial (G60)** *(§17.11.21)*.
 - Textos em `marca-identidade.md` §6.9. **Impacto no código** — auth por celular ou e-mail,
   unicidade, rate limit, reset por e-mail, sessão que preserva busca e carrinho: **L24**
   (`docs/status.md` §10).
@@ -628,10 +612,10 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   mesmo preço"* (sem pagar de novo), cancelar em segundo plano, *"Se não fizer nada, seu horário
   de {data} continua valendo."* (`marca-identidade.md` §6.11).
 - **Não conta como cancelamento do fornecedor** (`cancelamentos.md` §5.5) — o agendamento continua
-  de pé. Selo novo na agenda: **"Remarcação pedida"**. Template com botões → **G2**. ✅ **G61
-  decidida (14/11):** origem própria `MUDANCA_AGENDA_FORNECEDOR` (`docs/arch/modelagem-dados.md` §3.7.4) — estorno integral, fora da
+  de pé. Selo novo na agenda: **"Remarcação pedida"**. Template com botões → **G2**. ✅ **G61:**
+  origem própria `MUDANCA_AGENDA_FORNECEDOR` (`docs/arch/modelagem-dados.md` §3.7.4) — estorno integral, fora da
   confiabilidade do fornecedor, separada nos relatórios; remarcar **não consome** as 2 remarcações
-  tardias. **As telas não mudam.**
+  tardias.
 
 #### 17.11.12 Agenda do dia v2 e fila do dia — E3.5 (leitura) · E4 (ações)
 
@@ -651,7 +635,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   `architecture.md` §4.2); **remanejar** van ou profissional pelo menu *"…"* (só os livres; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
   `notificacoes.md` §6.4).
-- ✅ **Sem personalizar pela pessoa logada** *(19/11/2026 — `docs/telas.md`, pendência 6 ·
+- ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
   `fila-do-dia.html` F1, F3, F4, F7, F9, F11)*: o login é o `OPERADOR` da empresa (`architecture.md` §6, linha de
   15/11; `docs/arch/roadmap.md` §8.3). **Van e profissional são filtros guardados no aparelho**, como na agenda v3; o
   resumo diz *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van (*"A Van
@@ -671,33 +655,32 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   da viagem**, `notificacoes.md` §5.2) → *"Cheguei"* → *"Com o pet"* (ida) / *"Entregue"* (volta);
   **horários reais gravados** (`docs/arch/modelagem-dados.md` §3.7.7); *"Vai atrasar no trajeto?"*. **Celular e tablet, sem
   desktop** — exceção à regra de três tamanhos (§17.4).
-- **Tolerância de espera: 15 min** (era 10) — vale também para a van do Pet Móvel
+- **Tolerância de espera: 15 min** — vale também para a van do Pet Móvel
   (`notificacoes.md` §8, N2).
 - **Tutor não desceu na busca / ninguém em casa na entrega** (`notificacoes.md` §5.12, N12): o
   motorista segue a rota, o pet shop é avisado para falar com o tutor, e o tutor é notificado em
   cada passo. Na entrega, o motorista **volta depois**. ⚠️ **O não comparecimento continua no
-  prazo do `cancelamentos.md` §4.1** — fim do bloco + 15 min —, também no taxi dog *(decidido em
-  14/11/2026)*.
+  prazo do `cancelamentos.md` §4.1** — fim do bloco + 15 min —, também no taxi dog.
 - **Busca não realizada — G63** (`cancelamentos.md` §4.4): o pet shop só marca com prova
   (`CHEGOU`, *"desça"* enviada, tentativa de contato registrada, tolerância vencida) e com motivo;
   **a reserva não é cancelada na hora** — o tutor tem 15 min para responder e escolhe entre
   remarcar sem taxi dog, remarcar com taxi dog (reserva nova) ou não comparecer pela regra de
   sempre. Voltar é opção do pet shop; levar à loja não é oferecido.
-  ✅ **Telas validadas em 14/11:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
+  ✅ **Telas validadas:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
   estados, as 4 provas, *"Problema nosso"* separado, **sem "Remarcar"/"Cancelar" do pet shop** — e
   `tutor-agendamentos.html` **I1–I3** — as opções do tutor; *"Pode voltar"* é **pedido**, e o pet
   shop pode não conseguir voltar.
 - **P5:** a pergunta da volta aparece no carrinho e a preferência na montagem das viagens (G58).
 - Templates novos desses avisos → **G2**.
-- ✅ **Sem personalizar pela pessoa logada** *(19/11/2026 — `docs/telas.md`, pendência 6 ·
+- ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
   `taxi-dog.html` X4, X5, X10, X13–X15)*:
   - **Motorista:** a tela abre na **lista das viagens do dia** (carro, placa, motorista escalado)
     e **quem está com o aparelho escolhe a viagem**; o aparelho guarda a escolha, e o cabeçalho da
     viagem em curso tem **"Trocar viagem"**. Sem viagem montada: *"Nenhuma viagem montada para
     hoje"*, com *"Atualizar"*. O aviso diz *"este carro recebe um chamado"*, nunca *"você"*.
   - **Painel do dono:** o nome do tutor **sem artigo e sem gênero** (*"Ligar para Carla"*,
-    *"Aviso enviado a Carla"*, *"Tata escolheu"*), pela regra de 18/11 (`marca-identidade.md`
-    §7.2); a devolução do *"Problema nosso"* é **pelo pet shop, pelo Pix, em até 24 horas**;
+    *"Aviso enviado a Carla"*, *"Tata escolheu"*), pela regra do `marca-identidade.md`
+    §7.2; a devolução do *"Problema nosso"* é **pelo pet shop, pelo Pix, em até 24 horas**;
     botão desabilitado com **cadeado e borda tracejada**, não só cinza.
   - Textos em `marca-identidade.md` §7.5.
 
@@ -721,8 +704,8 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **"Resultado com rateio"** (só fecha o total), + lucro do mês (`docs/arch/modelagem-dados.md` §3.9.5, `architecture.md` §4.20).
 - **Pet Shop:** resultado da **loja inteira**; taxi dog em linha própria se houver custo lançado,
   sem corte próprio. **Corte por funcionário: step 2** (`docs/arch/modelagem-dados.md` §3.9.6).
-- **Só o dono vê** (`docs/arch/seguranca-lgpd.md` §16.2). Custos lançados ~~**pelo Admin** no
-  piloto~~ **pelo dono, numa tela própria, nos três tamanhos** *(revisto em 22/11/2026 — `docs/arch/modelagem-dados.md` §3.9.4,
+- **Só o dono vê** (`docs/arch/seguranca-lgpd.md` §16.2). Custos lançados
+  **pelo dono, numa tela própria, nos três tamanhos** *(`docs/arch/modelagem-dados.md` §3.9.4,
   §3.9.6; pendência 27)*; linha própria **"Custos sem divisão"** (`docs/arch/modelagem-dados.md` §3.9.5). → **T-036**.
 
 #### 17.11.16 Telas finais do tutor
@@ -731,7 +714,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 
 - **Meus agendamentos** (próximos / anteriores, *"Avaliar"*) e **detalhe** (*"Você pode cancelar
   sem custo até {data}"*, **Remarcar antes de Cancelar**).
-  - ✅ ***18/11/2026 — reserva cancelada fica em "Próximos"*** **com o selo "Cancelada" até a
+  - ✅ ***Reserva cancelada fica em "Próximos"*** **com o selo "Cancelada" até a
     data passar**, e só então vai para "Anteriores". **Vale para todo cancelamento, de quem quer
     que seja** — tutor, fornecedor, falta de pagamento, pedido de remarcação —, para não criar
     dois comportamentos. Motivo: o tutor que lembra *"tenho banho no sábado"* procura em
@@ -741,19 +724,18 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   **"Manter agendamento"**.
 - **Remarcar:** mesmo serviço e preço; com menos de 4h avisa *"1ª de 2"* e o limite de 30 dias
   (`architecture.md` §2.4); os pets da reserva continuam juntos (`multiplos-pets.md` §3.3). **Onda 1** — depende do
-  **G44** (reconferir a contiguidade com os outros pets da reserva) *(decidido em 14/11 ·
-  registrado em 15/11/2026)*.
+  **G44** (reconferir a contiguidade com os outros pets da reserva).
 - **Consulta por atraso** (1h30 do combinado, `architecture.md` §7): *"Consigo aguardar"* / *"Não consigo"* →
   remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).
 - **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas úteis** (§6.3),
   o admin resolve, o repasse espera a janela.
-- ✅ **Quem devolve, no MVP** *(19/11/2026 — `docs/telas.md`, pendência 5 e pergunta 12 ·
+- ✅ **Quem devolve, no MVP** *(`docs/telas.md`, pendência 5 e pergunta 12 ·
   `tutor-agendamentos.html` B, B2, C, C2, C3, C4, E, E2, G)*: cancelar, remarcar e contestar dizem
   **quem devolve e em quanto tempo** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
   horas, fora da {BRAND.name}. Se não chegar, fale com o pet shop."*; na contestação aceita, o
-  pet shop *"devolve também os outros R$ X pelo Pix, no mesmo prazo"*. Saem *"voltam para você"*
-  e *"Total pago"* (→ **"Total da reserva"**). **Cancelar antes do Pix (C4):** sem custo e sem
+  pet shop *"devolve também os outros R$ X pelo Pix, no mesmo prazo"*. Sem *"voltam para você"*;
+  **"Total da reserva"**, não *"Total pago"*. **Cancelar antes do Pix (C4):** sem custo e sem
   valores, mesmo com menos de 4h (`docs/arch/modelagem-dados.md` §3.7.4). **Reserva expirada:** selo *"Cancelada"*, *"Agendar de
   novo"* e *"Se você já fez o Pix, fale com o {pet shop}."* (`checkout-pix.html` E1–E3, `docs/arch/modelagem-dados.md` §3.7.3).
   Textos em `marca-identidade.md` §6.2 e §6.3.
@@ -762,23 +744,23 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 
 - **Fechar o dia com clientes** (`cancelamentos.md` §5): dia todo ou período, lista dos atingidos,
   motivo da **lista fechada** (*"Outro"* exige texto, C7), prévia da mensagem, remarcação que **não
-  consome o limite do cliente**, estorno integral, feito pelo pet shop fora da plataforma no MVP
-  *(15/11/2026; antes: "automático")*, sem multa. Entra pela **agenda do
+  consome o limite do cliente**, estorno integral, feito pelo pet shop fora da plataforma no MVP,
+  sem multa. Entra pela **agenda do
   dia** e por **Próximas semanas**.
-  - ✅ *22/11/2026 (pendência 31):* no MVP, **quem já pagou recebe o valor inteiro de volta: o pet
+  - ✅ *(pendência 31):* no MVP, **quem já pagou recebe o valor inteiro de volta: o pet
     shop devolve pelo Pix, em até 24 horas**. **Reservas aguardando Pix no dia fechado são
     canceladas sem nada a devolver**, com mensagem própria (`notificacoes.md` §10). **"Fechar o
     dia" é só do dono:** mora em Vagas/Horários, com o atalho *"Fechar este dia"* na agenda do
     dia só para o dono (§17.11.19 item 31). → **T-035**.
-- **Relatório básico:** atendimentos concluídos, **vendas (no MVP não há comissão nem taxa)** *(15/11/2026)* e clientes
+- **Relatório básico:** atendimentos concluídos, **vendas (no MVP não há comissão nem taxa)** e clientes
   novos; **por profissional** (Pet Shop) ou **por van** (Pet Móvel); mais vendidos.
 - **Minha confiabilidade** (estágio 1, `cancelamentos.md` §8): **só o dono vê**; cancelados por
   ele, recusas por atraso, atrasos ≥ 20 min, lista de cancelamentos com motivo, **avaliações
   sempre com a quantidade** (C10).
 
-#### 17.11.18 Painel da equipe — interno · *19/11/2026*
+#### 17.11.18 Painel da equipe — interno
 
-> ✅ ***Ampliado em 22/11/2026 — vira o back-office da dona, com ações*** (§17.11.19 E). O que
+> ✅ ***É o back-office da dona, com ações*** (§17.11.19 E). O que
 > está abaixo continua valendo como o bloco **"Hoje"** do back-office; o *"somente leitura"* e o
 > *"leva ao Admin filtrado"* valem só para esse bloco, e o **Django Admin fica só para
 > emergência**. Aprovar, recusar, pausar e bloquear são do back-office (T-072, T-073).
@@ -807,9 +789,9 @@ quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é 
 - **Bloco sem dado:** **"Ainda não disponível"**, dizendo o que falta — nunca zero, porque zero
   quer dizer *"não aconteceu"*. Cada bloco leva ao Admin filtrado (T-064).
 
-#### 17.11.19 Autocadastro do fornecedor e back-office da dona · *21 e 22/11/2026*
+#### 17.11.19 Autocadastro do fornecedor e back-office da dona
 
-Conversa de arquitetura de 21 e 22/11/2026 (`architecture.md` §6, linhas de 21–22/11). Tudo
+`architecture.md` §6, linhas de 21–22/11. Tudo
 aqui **fica no MVP**, salvo o bloco I (step 2). As telas são as pendências de design **14, 15,
 24, 25, 29 e 30** (`docs/telas.md`). **A dona** é a dona da plataforma; **a equipe** é toda
 pessoa da plataforma com acesso ao back-office.
@@ -832,7 +814,7 @@ pessoa da plataforma com acesso ao back-office.
    - `APROVADO ↔ PAUSADO`.
    - Em análise, o cadastro é **só leitura**. *"Cancelar envio e editar"* volta a `RASCUNHO`.
 
-   5a. *(22/11/2026, ajustes do arquiteto a partir das respostas do item 0 do PR #50)* **O status
+   5a. **O status
    mora no `Fornecedor` e substitui `Fornecedor.ativo`** — os dois não convivem. Migration:
    `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`; todo código que lê `ativo` passa a ler o
    status. **CNPJ, razão social e chave Pix moram na `Empresa`** (o titular da chave é o CNPJ);
@@ -843,15 +825,13 @@ pessoa da plataforma com acesso ao back-office.
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
    Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
    `notificacoes.md` §10.1), e o estado aparece no painel.
-8. ~~**CNPJ repetido não bloqueia**~~ **CNPJ já cadastrado é recusado** *(revisto pelo arquiteto
-   em 22/11/2026, no PR)* — **no cadastro e na troca de CNPJ**, com a mensagem *"Este CNPJ já está
+8. **CNPJ já cadastrado é recusado** — **no cadastro e na troca de CNPJ**, com a mensagem *"Este CNPJ já está
    cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (`{BRAND.name}` =
-   *Auzza* hoje). **`Empresa.cnpj` continua único.** Sai o aviso *"CNPJ já cadastrado em
-   {fornecedor}"* da aprovação. **Por quê:** na multi-unidade (`docs/arch/roadmap.md` §8.19) as
+   *Auzza* hoje). **`Empresa.cnpj` é único.** **Por quê:** na multi-unidade (`docs/arch/roadmap.md` §8.19) as
    lojas são `Fornecedor` da **mesma** `Empresa`, com o mesmo CNPJ — o CNPJ nunca precisa
    repetir entre empresas (`docs/arch/modelagem-dados.md` §3.9.1).
 9. **A coordenada é digitada pela dona na aprovação, só para Pet Shop** (endereço da loja). Pet
-   Móvel não tem coordenada. **Mantém a decisão de 19/11** (sem geocodificador, `architecture.md`
+   Móvel não tem coordenada. **Sem geocodificador** (`architecture.md`
    §6); a fonte **não pode ser o Google** (cláusula 6.3, `docs/arch/roadmap.md` §8.17).
 10. **Pet Móvel declara só cidades.** Bairro, só depois do teste. Nos textos, **`{região}` é o
     nível que o fornecedor declarou** (cidade no Pet Móvel).
@@ -874,8 +854,7 @@ pessoa da plataforma com acesso ao back-office.
 16. **Toda mudança que exige análise fica pendente. Até a dona aprovar, vale o que já estava
     aprovado.** O pet shop continua na busca e recebendo reservas, e as reservas marcadas não
     mudam. Se a mudança for recusada, o dono vê o motivo e os dados antigos continuam. Valem por
-    essa regra: **CNPJ novo, chave Pix nova e endereço da loja.** *Substitui a ideia de que mudar
-    o CNPJ volta o cadastro todo para análise.*
+    essa regra: **CNPJ novo, chave Pix nova e endereço da loja.**
 17. **Endereço da loja aprovado** → as reservas futuras mostram o endereço novo, e cada tutor com
     reserva recebe o aviso de endereço novo (`notificacoes.md` §10, *"Endereço novo da loja"*).
 
@@ -966,7 +945,7 @@ pessoa da plataforma com acesso ao back-office.
     gateway — a plataforma não guarda conta bancária (§8.24, G6).
 36. **Pausa com cancelamento pela plataforma** (§8.25).
 
-#### 17.11.20 Páginas de erro · *22/11/2026* (pendência 26) → **T-077**
+#### 17.11.20 Páginas de erro (pendência 26) → **T-077**
 
 1. **404, conforme quem está logado:** dono ou operador → *"Ir para a agenda do dia"*; tutor ou
    visitante → *"Ir para a busca"*; equipe → *"Ir para o back-office"*.
@@ -974,10 +953,9 @@ pessoa da plataforma com acesso ao back-office.
    (§17.11.19 H). **Nenhum detalhe técnico na tela**; o erro vai para o Sentry
    (`docs/arch/hospedagem.md` §13.5).
 
-#### 17.11.21 Política de privacidade, termos de uso e rodapé · *22/11/2026* (G60; pendência 32) → **T-078, T-079**
+#### 17.11.21 Política de privacidade, termos de uso e rodapé (G60; pendência 32) → **T-078, T-079**
 
-1. **Páginas provisórias antes do piloto. Validação jurídica antes do oficial** (G60). *Corrige o
-   §17.11.8, que dizia "antes do piloto" para o texto final.*
+1. **Páginas provisórias antes do piloto. Validação jurídica antes do oficial** (G60).
 2. **Três documentos:** **Termos de uso** (tutor) · **Termos para pet shops** (no oficial, viram o
    termo de adesão, G65) · **uma Política de privacidade**.
 3. **Texto provisório genérico, mas verdadeiro**, gerado a partir do inventário de dados do
@@ -991,7 +969,7 @@ pessoa da plataforma com acesso ao back-office.
    documento que mudou.
 6. **Quem aceita:** o tutor aceita os termos de uso; **o dono aceita os termos para pet shops pela
    empresa** — um aceite por empresa: se outro dono já aceitou a versão vigente, não aparece de
-   novo *(23/11/2026 — `docs/arch/modelagem-dados.md` §3.1.1)*; quem tem os dois papéis aceita os
+   novo *(`docs/arch/modelagem-dados.md` §3.1.1)*; quem tem os dois papéis aceita os
    dois. **O operador nunca vê o aceite.**
 7. **Sem o novo aceite, a pessoa só cumpre o que já foi combinado.**
    - **Tutor:** Meus agendamentos (ver, cancelar, pagar o Pix pendente), ler os documentos, sair,
