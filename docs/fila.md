@@ -49,7 +49,7 @@ deploy.
 no fim da Base, antes da T-055. As tarefas *"fechar …"*
 (T-047 a T-051) ficam no ponto em que a etapa delas termina. **T-055 e
 T-058** ficam logo depois da T-006 e antes da T-007, nessa ordem; **T-056** fica logo depois da
-T-053; **T-057** fica logo depois da T-012; **T-037** [D5] fica
+T-053; **T-082** fica logo depois da T-012, e a **T-057** logo depois dela; **T-037** [D5] fica
 logo antes da T-047. Cada uma já está nessa posição física na fila — é ela que o hook de
 abertura lê.
 
@@ -1316,9 +1316,16 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   reconhecido não mostra a lista; bairro escolhido fora da lista oferecida é recusado; a escolha
   grava a marca no `Endereco` e a reserva a copia no snapshot; só o nome não casado é contado na
   fila (vazio e fora do ar não criam linha). Pendência **34**.
+- **saída *"Meu bairro não está na lista"*** (`docs/arch/modelagem-dados.md` §3.8.1), no fim da
+  lista e no estado sem resultado: o endereço é salvo com a região = a cidade do CEP, sem bairro
+  (a regra da T-009). Testes: a opção salva o endereço com a região = a cidade, **sem a marca** e
+  **sem linha** em `BairroNaoReconhecido`; com esse endereço, o Pet Móvel que atende a cidade
+  inteira atende, o Pet Móvel só com alguns bairros e o taxi dog dizem *"Fora da área."* (no taxi
+  dog, *"Eu levo até a loja"* continua).
 - tela: *"Endereço do atendimento"* no carrinho e a lista de endereços em Minha conta, com
   *"Adicionar endereço"* e *"Usar como padrão"*, três tamanhos (`carrinho.html` 12–17,
-  `carrinho-tablet-desktop.html` C5–C8, `conta-tutor.html` 5–9, K3–K6).
+  `carrinho-tablet-desktop.html` C5–C8, `conta-tutor.html` 5–9, K3–K6). Bairro não reconhecido
+  (pendência 34): `carrinho.html` 22–24, C13–C14, `conta-tutor.html` 29–30, K22–K23.
 
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
 (`docs/telas.md`) — **34**.
@@ -1356,6 +1363,9 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   da área não conta como coberto.
 - **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
   bairro do endereço para a área do taxi dog (`docs/arch/modelagem-dados.md` §3.8.1).
+- **endereço salvo com *"Meu bairro não está na lista"*** (região = a cidade do CEP, T-062): fica
+  fora da área do taxi dog. Teste: o carrinho mostra *"Fora da área."* e *"Eu levo até a loja"*
+  continua disponível.
 
 **Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
 
@@ -1386,9 +1396,49 @@ endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
 - **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
   bairro do endereço para *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"*
   (`docs/arch/modelagem-dados.md` §3.8.1).
+- **endereço salvo com *"Meu bairro não está na lista"*** (região = a cidade do CEP, T-062): não
+  cobre bairro de taxi dog. Teste: não faz *"busca no seu bairro"*; quem oferece aparece com
+  *"Taxi dog fora do seu bairro"*.
 - tela: `busca.html` e `busca-tablet-desktop.html`.
 
 **Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+
+### T-082 · Pet Móvel por bairro na busca e na reserva
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O Pet Móvel declara, por cidade, *"a cidade inteira"* ou *"só alguns bairros"*
+(`AtendimentoRegiao` `ATENDIMENTO_MOVEL` com `regiao` `CIDADE` ou `BAIRRO`; o mesmo fornecedor
+pode misturar), e a busca e a reserva conferem a cobertura com `regiao_esta_em(região do
+endereço, área declarada)`, a regra da T-010 — só bairros ativos contam. A vaga (`ParadaMovel`)
+continua por cidade: nada muda no padrão semanal, no gerador nem em Vagas. Busca com endereço:
+cobre e aparece, ou não aparece. Visitante só com a cidade: o Pet Móvel que atende só alguns
+bairros aparece com *"Atende alguns bairros de {cidade}"*. Reserva fora da área: recusada com
+*"Fora da área. Esse lugar não atende {região}."* (o texto da T-037). Na G79, bairro de área de
+Pet Móvel conta como "em uso".
+
+**Referência.** `architecture.md` §6 (linha de 26/11), G79 · `docs/arch/modelagem-dados.md`
+§3.8.2, §3.8.3 · `docs/telas.md`, pendência 35.
+
+**Pronto quando.**
+- testes: endereço em bairro declarado aparece na busca e reserva; endereço em outro bairro da
+  mesma cidade não aparece e a reserva é recusada com *"Fora da área. Esse lugar não atende
+  {região}."*; Pet Móvel que declarou a cidade inteira segue igual (controle); endereço só com a
+  cidade (*"Meu bairro não está na lista"*) só é atendido por quem declarou a cidade inteira;
+  visitante só com a cidade vê *"Atende alguns bairros de {cidade}"*; bairro inativo na área não
+  conta; G79 — bairro de área de Pet Móvel conta como "em uso".
+- tela: `busca.html` e `busca-tablet-desktop.html` — a linha *"Atende alguns bairros de
+  {cidade}"* no cartão do Pet Móvel.
+
+**Para se.** depois da T-012 · houver pendência aberta para esta tela em *"Pendências para o
+designer"* (`docs/telas.md`) — **35**, item (b).
 
 ### T-057 · busca sem resultado conta demanda, não requisição
 
@@ -2334,7 +2384,8 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
   tutor pode escolher um bairro coberto sem morar nele; o motorista vai à rua real e o dono vê a
   marca antes. Teste: reserva com a marca mostra o aviso; sem a marca, não mostra; editar o
   `Endereco` depois não muda a marca da reserva.
-- tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`.
+- tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`. Pendência 34: selo
+  *"Bairro informado pelo cliente"* com o endereço completo: X1, X2, X3 e a lista do X9.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **34**. *(coluna nova passa)*
 
@@ -2734,12 +2785,13 @@ empresa → onde atende → equipe e vans → catálogo → vagas → chave Pix 
 **Pronto quando.**
 - testes: enviar exige empresa, onde atende, equipe e vans e chave Pix (catálogo e vagas não);
   em análise o cadastro é só leitura; *"Cancelar envio e editar"* volta a `RASCUNHO`; `RECUSADO`
-  corrige e volta a `EM_ANALISE`; Pet Móvel declara só cidades; a mesma conta pode ser tutor e
+  corrige e volta a `EM_ANALISE`; Pet Móvel declara, por cidade, a cidade inteira ou bairros
+  (`docs/arch/modelagem-dados.md` §3.8.3); a mesma conta pode ser tutor e
   dono; os e-mails de aprovação e recusa saem (backend de teste).
 - tela: `/para-pet-shops` e as etapas, nos três tamanhos — pendência **14**.
 
 **Para se.** depois da T-069 e da T-080 · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **14**.
+*"Pendências para o designer"* (`docs/telas.md`) — **14** e **35**, item (a).
 
 ### T-071 · chave Pix e mudanças pendentes
 
@@ -2877,7 +2929,7 @@ esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**.
 | **Merge** | `manual` |
 
 **Objetivo.** **"Dados do pet shop"** (só o dono), reaproveitando os formulários do cadastro —
-taxi dog e cidades só em "O que atendo", com resumo e link; **logins da equipe** (`OPERADOR`)
+taxi dog, cidades e bairros só em "O que atendo", com resumo e link; **logins da equipe** (`OPERADOR`)
 com usuário `{empresa}.{posto}`, senha do dono, sem limite; *"Entrar"* aceitando e-mail,
 celular ou usuário; e as **mudanças que atingem reservas marcadas** (vale para reservas novas;
 van ou profissional com reserva futura não sai; endereço pela mudança pendente).
