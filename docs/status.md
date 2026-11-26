@@ -5,16 +5,17 @@
 > Retrato curto, da fila (`docs/fila.md`) e do Git — **não é uma nova auditoria**: as medições dos
 > §1–§4 são de 14/11 e não foram refeitas.
 
-- **Feitas desde a auditoria** (conforme a fila): T-001 a T-009, T-044, T-046, T-052 a T-056,
+- **Feitas desde a auditoria** (conforme a fila): T-001 a T-010, T-044, T-046, T-052 a T-056,
   T-058 a T-061 e T-068. Base e infra (pre-commit, hook de abertura, allowlist, branch remota
   como "em andamento", fila sem supervisão), marca e tokens, seed e ambiente de demonstração,
   grade do fixo (melhor distribuição de pets e profissionais), cartão do Pet Shop, uuid público
-  do `Fornecedor`, busca do visitante anônimo e bairros do ABC curados (G55, 24/11). **A T-057
+  do `Fornecedor`, busca do visitante anônimo, bairros do ABC curados (G55, 24/11) e a regra única
+  "a região é ela ou um bairro filho" em `regioes/services.py` (T-010, G47, 25/11). **A T-057
   continua `a fazer`.**
 - **E3.5 em andamento.** **O fixo agenda pela tela** desde a T-007: o Pet Shop entra na escolha
   de horário, sem o antigo `MENSAGEM_FIXO` do §1. Checkout (T-013) e agenda do dia (T-017)
   continuam por fazer.
-- **Próximas, na ordem física da fila:** T-010 → T-062 → T-011 → T-012 → T-057 → **T-069**
+- **Próximas, na ordem física da fila:** T-062 → T-011 → T-012 → T-057 → **T-069**
   *(antes da T-013 desde 25/11)* → T-013 → T-080 → T-014 → T-015 → T-016 → T-017.
 - **25/11/2026:** o worker roda **só local** até o teste (T-021); nada é pago antes do teste — o
   que liga no início dele se decide na T-043 (G82, G83). O arquivo das telas passou a ser
