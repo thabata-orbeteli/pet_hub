@@ -1703,8 +1703,9 @@ receita por van   =   GROUP BY agendamento.van_id
 >    *"lançamento pelo Django Admin no MVP"* e *"tela própria na onda 2"* (3.9.6). **Só o dono vê**
 >    (`docs/arch/seguranca-lgpd.md` §16.2).
 > 2. **Categoria é um campo opcional.** Semente do **G25**: Pessoal · Combustível · Veículo ·
->    Aluguel · Produtos · Taxas e impostos · Outro. **Sem escolha, grava `OUTRO`.** A lista ainda
->    vai ser validada com o Studio Pet Móvel (`docs/status.md` §11.1).
+>    Aluguel · Produtos · Taxas e impostos · Outro. **Sem escolha, grava `OUTRO`.** A lista ~~ainda
+>    vai ser validada com o Studio Pet Móvel~~ é **observada no autocadastro do teste** — o que o
+>    dono do Studio escolhe e o que cai em `OUTRO` *(26/11/2026; `docs/status.md` §11.1)*.
 > 3. **Pet Móvel:** *"De qual van?"* Van 1 · Van 2 · … · Da empresa.
 >    - Com **"Da empresa"**: **Não dividir** (entra só no resultado da empresa, fora da margem das
 >      vans) ou **Dividir entre** as vans escolhidas (2 ou mais), **Igual** ou **Pelo
@@ -1757,7 +1758,7 @@ CustoFornecedor
  
 **⚠️ Custo recorrente não é refinamento** — sem ele o relatório vira ficção.
  
-**Categorias:** semente + `OUTRO`. ⬜ **G25**.
+**Categorias:** semente + `OUTRO`. ⬜ **G25** — observado no teste *(26/11/2026)*.
  
 #### 3.9.5 ⚠️ Rateio — três estados, e a armadilha
  

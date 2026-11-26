@@ -300,7 +300,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 
 | # | Item | Onde |
 |---|---|---|
-| 1 | **Validar as categorias de custo com o Studio Pet Móvel** — semente: Pessoal · Combustível · Veículo · Aluguel · Produtos · Taxas e impostos · Outro | G25 · `docs/arch/modelagem-dados.md` §3.9.4 |
+| 1 | ~~**Validar as categorias de custo com o Studio Pet Móvel**~~ **Observar no autocadastro do teste** *(26/11/2026)* — o dono do Studio se cadastra sem conversa prévia; observar as categorias de custo que ele usa e o que cai em `OUTRO` (semente: Pessoal · Combustível · Veículo · Aluguel · Produtos · Taxas e impostos · Outro) e, no catálogo que ele lança, o que faz o preço mudar e o nome *trimming/stripping* × *deslanche* | G25 · G5 · `catalogo-servicos.md` K7 · `docs/arch/modelagem-dados.md` §3.9.4 |
 | 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão | `docs/arch/telas.md` §17.11.19 H |
 | 3 | ~~**Domínio da marca com acesso ao DNS, verificado no Resend** *(22/11)* — pré-requisito da T-080 (e-mail em produção), que vem antes da T-014~~ — *25/11/2026: o domínio deixa de travar a T-080 (Resend sem domínio no desenvolvimento); como entregar e-mail a quem testa vai para a T-043 / G82* | `docs/fila.md` T-080, T-043 · `docs/arch/hospedagem.md` §13.1 · `architecture.md` §7 (G82) |
 
