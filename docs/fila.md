@@ -1933,6 +1933,9 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
 | **Status** | `a fazer` |
 | **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
 
+> *26/11/2026:* não espera o **G5** nem o **K7** — os dois passam a ser observados no teste, no
+> catálogo que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
+
 **Objetivo.** Preço e tempo **por porte** + acréscimo por pelagem (tempo sempre, valor só com
 *"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*.
 
@@ -2595,6 +2598,9 @@ quantidade) e contestação em 24 horas úteis.
 > *22/11/2026 (decisões de 21–22/11):* passa a **"resultado do mês + custos lançados pelo dono"**
 > — sai o lançamento pelo Admin (`docs/arch/modelagem-dados.md` §3.9.4, itens 1 a 9; §3.9.5).
 > `revisor-financeiro` e Merge `manual` já estavam.
+
+> *26/11/2026:* não espera o **G25** — a semente de categorias é observada no teste, nos custos
+> que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
 
 **Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
 ~~custos lançados pelo Admin~~ **custos lançados pelo dono, numa tela própria, nos três
@@ -3265,6 +3271,10 @@ por perfil.
 **Pronto quando.**
 - testes: o seed do ambiente de demonstração roda limpo.
 - tela: cada perfil percorre o roteiro no aparelho dele, no ambiente de demonstração.
+
+**O Studio entra pelo autocadastro, sem conversa prévia** *(26/11/2026)*: o dono se cadastra e
+lança catálogo e custos sozinho; o roteiro de teste observa **G5**, **G25** e **K7** no que ele
+lançar (`docs/status.md` §11.1, item 1).
 
 **Ligar no início do teste — decidir na hora, nada pago antes** *(25/11/2026)*:
 - **worker do teste** (G83): o computador da Thábata rodando o worker apontado para o banco da

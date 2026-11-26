@@ -1160,7 +1160,7 @@ LUCRO DO MÊS                                        R$ 7.500
 **Recorte:** ~~no MVP o lançamento pode ser feito **pelo Django Admin** (concierge)~~ **no MVP o
 dono lança os próprios custos numa tela própria, nos três tamanhos** *(revisto em 22/11/2026 —
 antes, Admin no MVP e tela própria na onda 2)*, e a **tela de resultado é dele** — olhar o
-número no lugar dele não testa nada. Categoria opcional, com semente a validar no Studio (G25);
+número no lugar dele não testa nada. Categoria opcional, com semente ~~a validar no Studio~~ observada no autocadastro do teste (G25, *26/11*);
 *"Da empresa"* pode **não ser dividido** (linha *"Custos sem divisão"*) ou **dividido entre as
 vans escolhidas**; custo mensal em **trechos de valor**. `docs/arch/modelagem-dados.md` §3.9.4.
 Categorias configuráveis e consolidado entre unidades ficam para depois; comparativo entre
@@ -1306,7 +1306,6 @@ dinheiro de verdade — e aí já há receita do outro lado.~~ `custos.md` §0.4
 | ⚠️ **Rate card oficial da Meta** — o preço muda em **01/10/2026** | `custos.md` G15 — **agora** |
 | **Busca de anterioridade gratuita no INPI** — uma hora, agora | `custos.md` §5.4 |
 | **Depositar a marca no INPI** — leva 18 a 34 meses | `custos.md` G16 |
-| **Nome de "trimming/stripping" é o que o cliente reconhece, ou o mercado vende como *deslanche*?** | `catalogo-servicos.md` K7 |
  
 ### Aguardando dado do piloto
  
@@ -1318,8 +1317,9 @@ dinheiro de verdade — e aí já há receita do outro lado.~~ `custos.md` §0.4
 | **Latência real de Ohio no celular de um cliente** | `architecture.md` G29 |
 | **Frequência de remarcação tardia** — decide se a multa sobe na fila | `cancelamentos.md` C12 · `architecture.md` G18 |
 | Remarcação tardia repetida alimenta o contador de restrição de conta? | `cancelamentos.md` C13 |
-| **Validar em campo o que faz o preço mudar** | `architecture.md` G5 |
-| **Validar as categorias de custo com um operador real** | `architecture.md` G25 |
+| **O que faz o preço mudar** — observado no catálogo que o dono do Studio lança no autocadastro, sem conversa prévia *(26/11; antes, validar em campo antes do catálogo)* | `architecture.md` G5 |
+| **Nome de "trimming/stripping" é o que o cliente reconhece, ou o mercado vende como *deslanche*?** — observado junto do G5 *(26/11; antes, aguardando terceiro)* | `catalogo-servicos.md` K7 |
+| **As categorias de custo** — observadas nos custos que o dono do Studio lança no autocadastro *(26/11; antes, validar com ele antes do piloto)* | `architecture.md` G25 |
 | **Faixas de peso→porte e de idade→`IDOSO`** — semente definida, aferida no uso | `architecture.md` G8 · `docs/arch/modelagem-dados.md` §3.3.2 |
  
 > ⚠️ **Três dessas não são "depois do piloto" — são campo a construir antes dele.** G27 e

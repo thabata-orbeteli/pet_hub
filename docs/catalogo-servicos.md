@@ -167,7 +167,8 @@ responsabilidade legal. O nome no catálogo é **"escovação de dentes"**, e s�
 > ⚠️ **Risco de nomenclatura, aberto:** parte do mercado vende esse trabalho como
 > *"deslanche"*, e o tutor pode não reconhecer "trimming"/"stripping". O catálogo é fechado
 > para matar sinônimo, mas o nome escolhido precisa ser o que o cliente reconhece. **Levar
-> junto no K7**, na validação com os 3–4 pet shops.
+> junto no K7**, ~~na validação com os 3–4 pet shops~~ observado no catálogo que o dono do Studio
+> lança no autocadastro do teste *(26/11/2026)*.
  
 ---
  
@@ -731,7 +732,7 @@ as 15h* — e como oferecer as duas saídas ao cliente — está registrada em
 | ~~K4~~ | Taxa de manejo | ✅ Virou condição do pet (§4.2, §4.6) |
 | ~~K5~~ | Declaração de portes, espécies e condições | ✅ Resolvida pelo desenho (§4.1, §4.6) |
 | ~~K6~~ | Matriz completa (A) ou multiplicadores (B) | ✅ **Armazenar A, cadastrar com B** (§5.6) — ✅ **revisto em 14/11:** o cadastro é **preço e tempo por porte** + acréscimo por pelagem (tempo sempre, valor opcional), **sem multiplicadores**; regerar mantém os ajustes à mão (§5.6) |
-| **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** |
+| **K7** | Validar em campo com 3–4 pet shops o que faz o preço mudar — **quanto/como cobram por pet bravo e idoso**, e **se "trimming/stripping" é o nome que o cliente reconhece** ou se o mercado vende como *deslanche* (§1.12) | ⬜ `architecture.md` **G5** — *26/11/2026:* **observado no teste**, no catálogo que o dono do Studio lança no autocadastro, sem conversa prévia; não é mais decidido antes da T-019 |
 | ~~K8~~ | Registro técnico entra no MVP? | ✅ **Sim**, opcional por desenho (§6.3) |
 | ~~K9~~ | "Repetir último atendimento" entra no MVP? | ✅ **Sim**, com re-precificação (§6.5) e **trazendo o profissional** (§6.5.1) |
 | ~~K10~~ | Faixas de idade→`IDOSO` por porte | ✅ Fechado — tabela em `docs/arch/modelagem-dados.md` §3.3.2 *(07/09)* |
