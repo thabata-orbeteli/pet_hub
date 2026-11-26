@@ -1,11 +1,8 @@
 # Pet Hub — Orquestração: hooks, skills, subagentes, MCPs e modelos
 
 > Fecha o **ponto 10** da agenda de decisões (`architecture.md` §11).
-> Escrito em 08/09/2026 · **executado e revisado em 09/09/2026**
-> · **modo de permissão e hook de lembrete fechados em 27/10/2026**
-> · **regime Max em 14/11/2026 (§10)**.
 
-> ⚠️ **Desde 14/11/2026 vale o regime Max (§10)**: modelo padrão `opus` · `high`, tarefas na
+> ⚠️ **Vale o regime Max (§10)**: modelo padrão `opus` · `high`, tarefas na
 > fila (`docs/fila.md`), lista de parada e merge automático restrito. **Onde este documento
 > falar em `opusplan` como padrão (§6.1, §7), leia como o *fallback* do §10.**
 
@@ -17,21 +14,15 @@
 |---|---|
 | 3 plugins `voltagent` + marketplace de terceiro | ✅ removidos |
 | Plugins do app enxugados para `engineering` + `product-management` | ✅ feito |
-| `~/.claude/settings.json` com `opusplan` + `effortLevel` | ✅ aplicado — **trocado em 14/11/2026 por `opus` + `high`** (§10) |
-| **Regime Max** — fila, lista de parada, merge automático restrito | ✅ **§10** (14/11/2026) |
+| `~/.claude/settings.json` com `opus` + `high` | ✅ aplicado (§10) — `opusplan` + `effortLevel` é o fallback (§6.1) |
+| **Regime Max** — fila, lista de parada, merge automático restrito | ✅ **§10** |
 | **Os 9 documentos no repositório e no GitHub** | ✅ `thabata-orbeteli/pet_hub` |
 | `.gitignore` antes do primeiro código | ✅ feito |
 | **Os 8 subagentes em `.claude/agents/`** | ✅ criados e commitados |
 | **Hook de pre-commit** (grep de segredo → ruff → pytest) | ✅ `.githooks/pre-commit` |
-| **Modo de permissão `auto` + allowlist + `deny`** | ✅ aplicado — projeto desde `7ae627b` (então em `acceptEdits`); **`auto` desde 14/11/2026** (§4.3) |
-| **Hook de lembrete de etapa** | ✅ aplicado — `7ae627b`; reescrito para o regime Max em 14/11/2026 (§4.2, §10); lê a fila desde 16/11/2026 (T-044) |
+| **Modo de permissão `auto` + allowlist + `deny`** | ✅ aplicado — **`auto`** (§4.3) |
+| **Hook de lembrete de etapa** | ✅ aplicado — lê a fila (§4.2, §10) |
 | As 3 skills (E1/E4) | ⬜ dependem de existir código |
-
-> ⚠️ **Correção de 27/10/2026.** Este §0 dizia *"falta: os 3 hooks (E0)"*, mas o
-> `ambiente-desenvolvimento.md` — mais novo — já descreve o pre-commit funcionando em
-> `.githooks/pre-commit`, e **ele já inclui o grep de segredo**. Então dos três hooks de E0,
-> **dois existem dentro de um** e falta apenas o **lembrete de etapa** — que ganhou função
-> nova e virou pré-requisito do modo de permissão — então `acceptEdits`, hoje `auto` (§4.2, §4.3).
 
 ---
 
@@ -70,7 +61,7 @@ sobre o `docs/arch/financeiro.md` §14, mas não sei que o `services.py` já tem
 
 ⚠️ **E é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
 
-### 1.2 Os dois eixos são independentes — e confundi-los custa caro *(27/10/2026)*
+### 1.2 Os dois eixos são independentes — e confundi-los custa caro
 
 Plan mode e modo de permissão são **momentos diferentes da mesma tarefa**, não alternativas:
 
@@ -114,14 +105,14 @@ HOOK      age NA PORTA           →  "não passa"
 | **PM / Produto** | app (`product-management`) + o `CLAUDE.md`, que é o PRD. Braço no repo: `guarda-de-escopo` |
 | **Arquiteto** | as conversas aqui — e o resultado são as 1.919 linhas do `architecture.md` |
 | **Backend** | **a sessão principal**, com os docs e as skills. É quem constrói |
-| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem dos mocks validados (`docs/mocks/`) + `docs/marca-identidade.md` *(15/11/2026 — antes, de um plugin de design que não foi religado)* |
+| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem dos mocks validados (`docs/mocks/`) + `docs/marca-identidade.md` |
 | **QA** | hooks + skills + os revisores + TDD do `superpowers`. **Não é uma pessoa, é a rede** |
 | **Segurança** | `security-guidance` (OWASP genérico) + `revisor-de-seguranca` (o que só este projeto tem) |
 | **DevOps** | `docs/arch/hospedagem.md` §13 fechado; deploy automático do `main` |
 
 ---
 
-## 3. Os 8 subagentes ✅ *fechados em 09/09/2026*
+## 3. Os 8 subagentes ✅
 
 Em `.claude/agents/`, escopo do repositório — versionados, revisáveis, e o Carlos e o
 Rafael ganham os mesmos revisores.
@@ -159,7 +150,7 @@ commit de duas linhas**.
 
 **Nunca todos.** Dois é o normal; quatro é o pico numa mudança de E5.
 
-### 3.1.1 ⚠️ Quando NÃO chamar revisor — *acrescentado em 27/10/2026*
+### 3.1.1 ⚠️ Quando NÃO chamar revisor
 
 **Esta é a maior alavanca de tempo e de teto do projeto, maior que o modo de permissão.**
 Dois revisores por commit são duas janelas a mais por commit, e o teto é compartilhado com
@@ -195,18 +186,16 @@ banco, qualquer coisa que envolva concorrência.
 | Hook | Faz | Status |
 |---|---|---|
 | **pre-commit** | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita | ✅ `.githooks/pre-commit` |
-| **lembrete de etapa** | imprime a próxima tarefa da fila, com modelo/esforço, e a lista de parada na abertura da sessão | ✅ §4.2 · reescrito para o regime Max em 14/11/2026 (§10) · **lê a `docs/fila.md` desde 16/11/2026 (T-044)** |
+| **lembrete de etapa** | imprime a próxima tarefa da fila, com modelo/esforço, e a lista de parada na abertura da sessão | ✅ §4.2 · **lê a `docs/fila.md`** (§10) |
 
 > O grep de segredo **não é um hook separado** — vive dentro do pre-commit, como primeiro
 > passo, porque a ordem é do mais barato ao mais caro (`ambiente-desenvolvimento.md`).
 
-### 4.2 Hook de lembrete de etapa — *fechado em 27/10/2026*
+### 4.2 Hook de lembrete de etapa
 
-Era o terceiro hook de E0 e ganhou uma segunda função que o tornou **pré-requisito** do
-§4.3, não mais um conforto.
+É **pré-requisito** do §4.3, não um conforto.
 
-**O problema que ele resolve:** com `defaultMode` em `auto` *(era `acceptEdits` até
-14/11/2026 — o argumento é o mesmo)*, a sessão **abre pronta
+**O problema que ele resolve:** com `defaultMode` em `auto`, a sessão **abre pronta
 para escrever**. Nada mais obriga a passar por plan mode — e sem plan mode o `opusplan` não
 liga, ou seja, **o Sonnet planeja e escreve sem ninguém perceber** (§1.1). A chuva de
 aprovações estava funcionando acidentalmente como lombada; tirando ela, precisa de outra.
@@ -217,12 +206,11 @@ aprovações estava funcionando acidentalmente como lombada; tirando ela, precis
 docs/fila.md                        a fonte: próxima tarefa, etapa, modelo e esforço
 ```
 
-**O que ele imprime** *(reescrito em 16/11/2026, T-044 — antes lia a etapa de
-`.claude/etapa`, um arquivo de uma linha trocado à mão, que foi apagado)*:
+**O que ele imprime:**
 
 1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, com id, título, etapa e
    "Modelo / esforço" — **pulando a que já tem branch `origin/tarefa/T-0xx-*`**, e com a linha
-   *"Em PR / em andamento"* listando as puladas *(18/11/2026, T-059 — §10.3)*. O hook faz
+   *"Em PR / em andamento"* listando as puladas (§10.3). O hook faz
    `git fetch --prune` com prazo de 10 s; fetch que falha vira aviso e a checagem usa as refs
    que já tem. A branch em que a sessão está não conta — é a da própria tarefa;
 2. se o modelo da tarefa for **`opus`**: *"Rode /model opus e /effort {esforço} antes do
@@ -240,32 +228,22 @@ na abertura da sessão. Sem `docs/fila.md` (sessão fora do repositório), sai q
 > ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
 > Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).
 
-### 4.3 Modo de permissão — `auto` + allowlist ✅ *fechado em 27/10/2026 · `auto` em 14/11/2026*
+### 4.3 Modo de permissão — `auto` + allowlist ✅
 
-> ✅ **Em 14/11/2026 o modo padrão passou de `acceptEdits` para `auto`** — decisão que
-> **substitui** a de 27/10. **O que segura agora é o que já segurava:** o `deny` (abaixo), o
-> pre-commit e o CI. O modo `auto` deixa um classificador decidir o que pedir; ele **não
-> substitui** o `deny`, que vale antes dele. **`bypassPermissions` continua descartado**
-> (último parágrafo desta seção).
+> ✅ **O modo padrão é `auto`.** **O que segura é** o `deny` (abaixo), o pre-commit e o CI. O
+> modo `auto` deixa um classificador decidir o que pedir; ele **não substitui** o `deny`, que
+> vale antes dele. **`bypassPermissions` está descartado** (último parágrafo desta seção).
 >
-> ⚠️ **Duas regras de projeto acompanham a mudança:** (1) o `deny` do §4.3 tem de valer **em
+> ⚠️ **Duas regras de projeto acompanham o `auto`:** (1) o `deny` do §4.3 tem de valer **em
 > `auto`** — conferido com `/permissions`, e se não valer a decisão cai; (2) **o merge de PR
-> do MCP do GitHub fica numa regra `ask`** em `.claude/settings.json` (§10.5): pergunta
-> **em qualquer modo**.
->
-> ✅ **19/11/2026 (T-061): o item (2) mudou.** O merge saiu do `ask` e passou para o **portão
-> do merge** — um hook `PreToolUse` (`.claude/hooks/portao-merge.py`) que libera sem toque só
-> tarefa `auto` e pergunta no resto (§10.5). Regra de permissão não separa `auto` de `manual`
-> (casa o nome da tool, não o PR), e **um hook que responde `allow` não vence uma regra
-> `ask`** — testado em `claude -p` no mesmo dia. Também testado: o `ask` do hook vence um
-> `allow` de regra (o `allow` do `settings.local.json` não fura o portão).
+> do MCP do GitHub passa pelo portão do merge** — um hook `PreToolUse`
+> (`.claude/hooks/portao-merge.py`) que libera sem toque só tarefa `auto` e pergunta no resto
+> (§10.5). Não é regra `ask`: regra de permissão não separa `auto` de `manual` (casa o nome
+> da tool, não o PR), e **um hook que responde `allow` não vence uma regra `ask`** — testado
+> em `claude -p`. Também testado: o `ask` do hook vence um `allow` de regra (o `allow` do
+> `settings.local.json` não fura o portão).
 
-> **Decisão original (27/10/2026): a sessão abre em `acceptEdits`. O que é irreversível vai
-> para `deny`. O que é repetitivo vai para `allow`.** *(O texto abaixo, até "Sequenciamento",
-> foi escrito para o `acceptEdits`; o argumento vale igual para o `auto`.)*
-
-**Nenhum documento tratava disso até aqui** — os dois falavam de plan mode e silenciavam
-sobre a execução, que é justamente onde moram as trinta aprovações por tarefa.
+> **O que é irreversível vai para `deny`. O que é repetitivo vai para `allow`.**
 
 **Por que dá para desligar com segurança, e o argumento é específico deste repo:** o
 pre-commit já barra segredo, erro de lint e teste vermelho; o CI já barra a `main`
@@ -296,20 +274,16 @@ Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, check,
 collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
 (`status`, `diff`, `log`, `add`, `commit`, `push`, `switch`).
 
-> *(17/11/2026, T-054 — antes, `migrate`, `makemigrations`, `seed_demo` e `git checkout`
-> também estavam aqui.)*
-
-#### O que pergunta (`ask`) *(17/11/2026, T-054)*
+#### O que pergunta (`ask`)
 
 | Item | Motivo |
 |---|---|
-| ~~merge de PR do MCP do GitHub~~ | ~~§10.5 — a Thábata aprova com um toque~~ *(19/11/2026, T-061: saiu do `ask`; quem decide é o portão do merge, §10.5)* |
 | `manage.py migrate`, `makemigrations`, `seed_demo` — com `python`, `python3`, `.venv/bin/python`, `.venv/bin/python3` e `./manage.py` | **[D4]** rodam contra o banco que estiver no `.env`; com o `DATABASE_URL` do Neon, o seed cria superusuário em produção (`docs/status.md` §12 A10/A11) |
 | **`git checkout` inteiro** | `git checkout <ref> <arquivo>` (e `git checkout <arquivo>`) sobrescreve o arquivo sem `--` |
 | **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
-| **Edit e Write em `.claude/**`** *(19/11/2026, T-061)* | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
+| **Edit e Write em `.claude/**`** | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
 
-> ⚠️ **Achado de 22/11/2026: o `ask` de `Edit(./.claude/**)` não protege contra script.** No
+> ⚠️ **O `ask` de `Edit(./.claude/**)` não protege contra script.** No
 > PR #47, as edições em `.claude/agents/`, `.claude/skills/` e no hook foram feitas por um
 > script Python rodado pelo Bash, e o `ask` **não disparou**. **A permissão é por ferramenta,
 > não por caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**.
@@ -319,16 +293,16 @@ collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · 
 tarefa/T-0xx-…`. O `switch` não aceita caminho, e as formas que descartam trabalho (`-f`,
 `--force`, `-C`, `--discard-changes`) estão em `deny` **nas duas posições** — o git aceita a
 opção depois do argumento (`git switch main -f`), e só a regra `git switch -f*` deixaria essa
-forma cair no `allow`. **A opção longa abreviada também** *(17/11/2026)*: o git aceita prefixo
+forma cair no `allow`. **A opção longa abreviada também**: o git aceita prefixo
 sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `--di*`, que pega
 `--di`. `--detach` começa com `--de` e continua liberado. O `flush`/`sqlflush` do grupo
 **Banco** cobre as mesmas cinco formas do `manage.py`.
 
-> **Ficam fora, de propósito** *(revisão de segurança da T-054)*: `git switch -m`, opções
+> **Ficam fora, de propósito**: `git switch -m`, opções
 > curtas agrupadas (`-df`); `git -C <dir> …`; caminho absoluto do interpretador,
 > `python -m django`, `django-admin` e prefixo de variável (`DATABASE_URL=… python3 …`). Nenhum
-> está em `allow` — caem no classificador do modo `auto`, como antes. E o `allow` do
-> `.claude/settings.local.json` para `makemigrations --check --dry-run` perdeu efeito: o `ask`
+> está em `allow` — caem no classificador do modo `auto`. E o `allow` do
+> `.claude/settings.local.json` para `makemigrations --check --dry-run` não tem efeito: o `ask`
 > do projeto vence.
 
 > ⚠️ **Por que o `checkout` inteiro, e não só a forma perigosa.** O Claude Code avalia
@@ -346,10 +320,10 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 | **Irreversível** | `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fd`, `git rebase`, `sudo` | perda sem recuperação |
 | **Banco** | `manage.py flush`, `sqlflush`, `docker compose down -v`, `docker volume rm`, `psql` | apaga dado de desenvolvimento, e `psql` escapa do ORM |
 | **Burla a rede** | `git commit --no-verify` | ver abaixo |
-| **Merge por fora do portão** *(19/11/2026, T-061)* | `gh pr merge`, **`gh api` inteiro**, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5) — `gh api -X PATCH …/git/refs/heads/main` move a `main` sem push. Escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
-| **Escrever nas issues como a Thábata** *(19/11/2026, T-061)* | `gh issue*`, `gh label*` e as tools do MCP `issue_write`, `add_issue_comment`, `update_issue_comment`, `sub_issue_write` | as sessões rodam na conta dela, e o `rodar-fila.sh` trata como dela o texto dessa conta: uma sessão que abrisse uma issue `aplicar` ou respondesse uma `decisão` estaria dando ordem a si mesma. **Ler continua liberado** (`issue_read` do MCP); nenhuma sessão lê issue pelo `gh` — o script entrega a resposta e o pedido no prompt. Quem abre, comenta e fecha issue é o script, que roda fora do Claude Code |
+| **Merge por fora do portão** | `gh pr merge`, **`gh api` inteiro**, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5) — `gh api -X PATCH …/git/refs/heads/main` move a `main` sem push. Escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
+| **Escrever nas issues como a Thábata** | `gh issue*`, `gh label*` e as tools do MCP `issue_write`, `add_issue_comment`, `update_issue_comment`, `sub_issue_write` | as sessões rodam na conta dela, e o `rodar-fila.sh` trata como dela o texto dessa conta: uma sessão que abrisse uma issue `aplicar` ou respondesse uma `decisão` estaria dando ordem a si mesma. **Ler continua liberado** (`issue_read` do MCP); nenhuma sessão lê issue pelo `gh` — o script entrega a resposta e o pedido no prompt. Quem abre, comenta e fecha issue é o script, que roda fora do Claude Code |
 
-> ✅ **Push direto na `main`: fechado pelo `.githooks/pre-push`** *(19/11/2026, T-061)*. O
+> ✅ **Push direto na `main`: fechado pelo `.githooks/pre-push`**. O
 > hook recusa todo push cuja ref remota é `refs/heads/main` — qualquer grafia do comando,
 > inclusive `git push` sem argumento estando na `main` e apagar a `main`. A `main` só
 > recebe código pelo merge de PR, que passa pelo portão do merge (§10.5). Saída de
@@ -358,7 +332,7 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > *"Git hooks"*). Testes em `tests/test_pre_push.py` (push para a `main` recusado; push de
 > branch de tarefa passa, como controle).
 
-> ⚠️ **Riscos aceitos até o piloto** *(19/11/2026, T-061 — revisão de segurança; G50)*. O
+> ⚠️ **Riscos aceitos até o piloto** *(G50)*. O
 > portão roda com `python3 -I` (nada da pasta do repositório entra no `sys.path`), mas tudo
 > isto é trava **do lado do cliente**, na mesma máquina e na mesma conta do GitHub da sessão
 > vigiada:
@@ -374,14 +348,14 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > Tarefa: **T-066**, antes do piloto. A versão "mais forte" (portão em `~/.claude/`) **não**
 > foi feita: o terminal do agente alcança o arquivo do mesmo jeito.
 
-> ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(19/11/2026, testado em `claude -p`)*.
+> ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(testado em `claude -p`)*.
 > Com um hook dormindo além do `timeout`, o Claude Code seguiu o fluxo normal: **uma regra
 > `allow` liberou** a ferramenta, e **no modo `auto`, sem regra, o classificador liberou**.
 > Por isso o portão tem **prazo total próprio de 30 s** (`signal.alarm`), bem abaixo dos
 > 180 s do `timeout` registrado, e ao estourar sai com `exit 2`. A variável
 > `PORTAO_PRAZO_TOTAL` só encurta esse prazo (os testes usam), nunca o estica.
 
-> ⚠️ **A conferência real da tool de merge do MCP em modo `auto`** *(19/11/2026)*. O que foi
+> ⚠️ **A conferência real da tool de merge do MCP em modo `auto`**. O que foi
 > testado em `claude -p` usou a ferramenta `Bash` no modo padrão: hook `allow` sem regra
 > libera; hook `ask` vence uma regra `allow`; regra `ask` vence hook `allow`. **O primeiro
 > merge `auto` real depois do PR #29 — já sem a linha `mcp__github__merge_pull_request` no
@@ -389,18 +363,16 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > modo `auto`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a
 > Thábata. Não espera a T-066.
 >
-> ⚠️ **20/11/2026: conferência do merge `auto` pelo portão ainda pendente — refazer após o PR
-> de progresso do rodar-fila.** A primeira tentativa (issue #30) não chegou ao portão. A sessão
-> abriu o PR #33 com o CI verde, e a rodada foi interrompida antes do pedido de merge, sem
-> deixar log. O merge do #33 foi manual, e a #30 foi fechada à mão. O PR de progresso (linhas
-> por etapa, log gravado na hora, `Closes #N`) vem antes, para a próxima tentativa mostrar
-> **o que o portão decidiu**.
+> ⚠️ **Conferência do merge `auto` pelo portão ainda pendente — refazer após o PR de progresso
+> do rodar-fila.** A primeira tentativa (issue #30) não chegou ao portão, sem deixar log. O PR
+> de progresso (linhas por etapa, log gravado na hora, `Closes #N`) vem antes, para a próxima
+> tentativa mostrar **o que o portão decidiu**.
 
 > ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
 > faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
 > ninguém está olhando.
 
-> ⚠️ **`--no-verify` no `deny` é decisão nova de 27/10/2026.** O
+> ⚠️ **`--no-verify` está no `deny`.** O
 > `ambiente-desenvolvimento.md` o documenta como saída de emergência consciente numa
 > madrugada com trabalho pela metade — e deve continuar sendo **sua** saída, não algo que o
 > agente encontra sozinho quando um teste incomoda.
@@ -425,11 +397,11 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 | **`migration-segura`** | migration nasce com índice parcial, `DEFERRABLE`, sem operação destrutiva | **E1** |
 | **`tarefa-do-worker`** | tarefa do motor nasce idempotente, com sinal de vida e alerta (§4.23) | **E4** |
 
-> ⚠️ **`revisor-de-migration` foi renomeada para `migration-segura`** — ela não revisa, ela
-> molda. **Prefixo `revisor-` fica só para agente.**
+> ⚠️ **`migration-segura` não revisa, ela molda** — por isso não leva o prefixo `revisor-`.
+> **Prefixo `revisor-` fica só para agente.**
 >
-> ⚠️ **`checklist-lgpd` deixou de existir** — foi absorvida pelo `revisor-de-seguranca`.
-> LGPD é julgamento sobre o que já existe, não instrução de escrita.
+> ⚠️ **LGPD não tem skill — fica com o `revisor-de-seguranca`.** LGPD é julgamento sobre o
+> que já existe, não instrução de escrita.
 
 ---
 
@@ -438,7 +410,7 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 | MCP | Etapa | Decisão |
 |---|---|---|
 | **GitHub** | já | ✅ ⚠️ o PAT expira **12/02/2027** (gerado em 14/11/2026, 90 dias) — renovar na semana anterior e refazer o MCP |
-| **Asaas** (`https://docs.asaas.com/mcp`) | **E5** → **step 2** *(15/11/2026: gateway saiu do MVP; o Asaas é candidato, não escolhido — `docs/arch/roadmap.md` §9.3)* | ✅ MCP de **documentação** — endpoints e schemas de split e subconta. Antídoto contra API inventada. Desinstalar depois. ⚠️ Sandbox só |
+| **Asaas** (`https://docs.asaas.com/mcp`) | **E5** (step 2) *(o Asaas é candidato, não escolhido — `docs/arch/roadmap.md` §9.3)* | ✅ MCP de **documentação** — endpoints e schemas de split e subconta. Antídoto contra API inventada. Desinstalar depois. ⚠️ Sandbox só |
 | **Sentry** | **E6** | ✅ quando houver erro real para triar |
 | **Neon** | E1/E5 | ⚠️ prefira a **CLI** — mesma capacidade de branch, sem custo de contexto |
 | **Browser** | E3 | ⚠️ teste Playwright **no repositório**, não MCP |
@@ -448,7 +420,7 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 
 ## 6. Modelos e intensidade
 
-### 6.1 `opusplan` é o padrão ✅ aplicado — **substituído em 14/11/2026 (§10)**
+### 6.1 `opusplan` é o padrão ✅ aplicado — **substituído (§10)**
 
 > ⚠️ **Com o regime Max o padrão é `opus` · `high`, não `opusplan`** (§10.1). Esta seção
 > fica como o **fallback**: se o Max não renovar, volta o `opusplan` abaixo e **nada mais
@@ -466,7 +438,7 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 Opus planeja, troca sozinho para Sonnet ao executar. **Não é inteligência — é uma regra
 mecânica ligada ao plan mode.** Quem sabe o que é difícil é você.
 
-**Por que essa divisão vale a pena** *(explicitado em 27/10/2026)*: planejar é uma resposta,
+**Por que essa divisão vale a pena**: planejar é uma resposta,
 executar são dezenas de escritas e rodadas de teste. Com teto compartilhado (§1), Opus na
 parte longa queima rápido. E os erros têm visibilidade diferente: **erro de plano passa no
 teste, erro de implementação quebra.** Por isso o Opus vale onde o teste não salva.
@@ -516,7 +488,7 @@ Pro exige créditos; sessão que precisa de 1M devia ter sido três).
 
 ## 7. Pro → Max
 
-> ✅ **Virou realidade em 14/11/2026: o projeto passou ao regime Max** (§10). A tabela abaixo
+> ✅ **O projeto está no regime Max** (§10). A tabela abaixo
 > é o raciocínio original e serve de régua se o Max não renovar — não de plano.
 
 | | Recomendação |
@@ -543,7 +515,7 @@ excedente dizem com número se o Max se paga — decisão barata de reverter (§
 > custo e modelo de receita da Pet Hub lá embaralham a fronteira entre o CLT e a startup.
 > ⬜ **Pendente: esvaziar aquela pasta** depois de confirmar que nada exclusivo mora nela.
 
-> ⚠️ **Consequência prática, verificada em 27/10/2026:** a ponte de arquivos do app do
+> ⚠️ **Consequência prática:** a ponte de arquivos do app do
 > Claude (sessão na nuvem → máquina) alcança apenas o lado **Windows** do computador
 > `jump` — `Documents`, `Downloads`, `OneDrive`, `AppData`. O WSL é outro filesystem e **não
 > aparece**. Portanto **nenhuma sessão da nuvem escreve no repositório nem no
@@ -602,7 +574,7 @@ E7            `docs/arch/seguranca-lgpd.md` §16 revisado pelo revisor-de-segura
 
 ---
 
-## 10. Regime Max ✅ *fechado em 14/11/2026*
+## 10. Regime Max ✅
 
 > **A Thábata aprova o plano e o PR, não cada ação.** Dentro de uma tarefa o agente executa
 > sem pedir licença; nas bordas — o plano antes, o PR depois, e a lista de parada (§10.4) no
@@ -625,29 +597,28 @@ trabalho passa a vir de uma fila (§10.3), e há uma lista do que **para e pergu
 > ⚠️ **Fallback:** se o Max não renovar, volta o `opusplan` do §6.1 e **nada mais muda** —
 > fila, lista de parada e revisores valem igual. É por isso que o §6.1 não foi apagado.
 
-#### Modelo no `rodar-fila` — o mais econômico que for seguro *(20/11/2026)*
+#### Modelo no `rodar-fila` — o mais econômico que for seguro
 
 > ✅ **Princípio:** o padrão é sempre o **mais econômico que for seguro**, decidido pelo
 > **script**, sem depender de a Thábata marcar cada tarefa. **Opus só quando a classificação
 > da tarefa exigir.** Quem garante o "seguro" é o portão, não a escolha do modelo.
 
-*Por quê:* em 20/11 uma linha em `docs/status.md` (issue #36) rodou em `claude-opus-5-5` — a
+*Por quê:* uma linha em `docs/status.md` (issue #36) rodou em `claude-opus-5-5` — a
 `aplicar` não passava modelo, e valia o padrão do `claude`.
 
 O `scripts/rodar_fila.py` (`escolher_modelo`) decide, e o log e o comentário *"rodando"* da
 issue dizem o modelo, o motivo e se a trava está ligada. **O script nunca passa `opusplan`**:
 no `claude -p` não há plan mode (§1.1), e `opusplan` seria Sonnet sem ninguém saber.
 
-> ✅ **Revisto em 21/11/2026 — na dúvida, o mais restritivo.** Tarefa sem `Tipo` (ou com um
-> que não existe) deixou de valer código em Sonnet e passou a rodar em **Opus, sem merge sem
-> toque**; a `aplicar` ganhou os `Tipo:` de **área**; o Sonnet de código caiu para `medium`, e
-> o Opus ficou sempre em `high`. A tabela de antes está no histórico do Git.
+> ✅ **Na dúvida, o mais restritivo.** Tarefa sem `Tipo` (ou com um que não existe) roda em
+> **Opus, sem merge sem toque**; a `aplicar` tem os `Tipo:` de **área**; o Sonnet de código
+> fica em `medium`, e o Opus sempre em `high`.
 
 | Trabalho | Modelo | Esforço |
 |---|---|---|
 | Tarefa **sem `Tipo`**, ou com `Tipo` que não existe (ou sem crase) — **merge manual** | **`opus`** | `high` |
 | Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | `high` |
-| `opus` no campo *Modelo / esforço* *(22/11/2026)* — o campo só sobe, nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus; `opusplan` não conta | **`opus`** | `high` |
+| `opus` no campo *Modelo / esforço* — o campo só sobe, nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus; `opusplan` não conta | **`opus`** | `high` |
 | Código `auto` (`Tipo` `código`) | **`sonnet`** | `medium`; `high` se o campo *Modelo / esforço* pedir `high` ou mais |
 | Documento (`Tipo` `documento`) | **`sonnet`** | `medium` |
 | Issue `aplicar` sem linha `Tipo:`, ou `Tipo: documento` | **`sonnet`** | `medium` |
@@ -664,8 +635,7 @@ o texto da issue mudar durante a sessão. Na `aplicar`, a linha mais restritiva 
 `código` > `documento`; a linha vale com marcação de markdown na frente (`- Tipo: agenda`,
 `## Tipo — agenda`, `| Tipo | agenda |`), e **leva exatamente um valor aceito** — texto a
 mais no valor (`Tipo: código — agendamento`, `Tipo: documento e financeiro`) é `Tipo` que não
-existe: o script para e comenta, e o portão pergunta *(21/11/2026; antes, uma área citada em
-qualquer ponto da linha contava)*.
+existe: o script para e comenta, e o portão pergunta.
 
 **O `Tipo` liga a trava.** O campo (`documento` · `código`) é preenchido por quem escreve a
 tarefa (`docs/fila.md`, *Formato*); na `aplicar` é uma linha `Tipo:` no corpo, **sem label** (o
@@ -678,9 +648,9 @@ corpo passa pela conferência de edição, a label não), e **sem a linha vale `
 - **Sonnet que para ou falha não é repetida em Opus.** A rodada para e registra no log e na
   issue *"rodou em sonnet · … — não repete em Opus"*.
 - **Riscos que a trava não cobre** (o portão segura erro, não uma sessão que tente
-  contorná-lo): T-066, itens 7 e 9 (o 8 e o 10 foram feitos em 21/11/2026).
+  contorná-lo): T-066, itens 7 e 9.
 
-#### 10.1.1 Testes só do que mudou *(20/11/2026)*
+#### 10.1.1 Testes só do que mudou
 
 A sessão roda **`scripts/testes-da-mudanca.sh`**, nunca o pytest direto. Quem decide é o diff
 (`scripts/so_documento.py`), não a sessão: se **todo** arquivo alterado na branch (mais o que
@@ -691,14 +661,14 @@ verificações de documento — hoje, a conferência da `docs/fila.md` (`python3
 — roda a **suíte completa**. O pre-commit usa o mesmo critério sobre o stage.
 
 > ✅ **O CI não muda:** roda a suíte completa em todo PR e todo push na `main`, sem filtro de
-> caminho, e o portão continua exigindo o check `test` verde. *Por quê:* em 20/11 a mesma
+> caminho, e o portão continua exigindo o check `test` verde. *Por quê:* uma
 > linha de `docs/status.md` rodou a suíte inteira na sessão — 10 min — para nada.
 
 ### 10.2 Revisores
 
 Valem o **§3.1** e o **§3.1.1**, sem mudança: dois é o normal, quatro é o pico, e se o teste
 pegaria o erro o revisor é redundante. **O preâmbulo *"não abra subagentes nesta sessão"*
-deixa de ser o padrão** — continua existindo para tarefa pequena, como escolha explícita.
+não é o padrão** — existe para tarefa pequena, como escolha explícita.
 
 ### 10.3 A fila — `docs/fila.md`
 
@@ -727,10 +697,9 @@ executa → testes da mudança → revisores aplicáveis → commit → marca "f
 main → próxima
 ```
 
-*(17/11/2026, T-054: o ciclo ganhou a branch e o PR, como já está na `docs/fila.md`; troca de
-branch é sempre com `git switch` — §4.3.)*
+Troca de branch é sempre com `git switch` (§4.3).
 
-**Push imediato: a branch remota é o "em andamento"** *(18/11/2026, T-059)*. A branch da tarefa
+**Push imediato: a branch remota é o "em andamento"**. A branch da tarefa
 é publicada **vazia, logo depois de criada**. O status da fila não serve para isso: o `feito`
 escrito na branch só chega à `main` com o merge, e escrever `em andamento` na `main` quebraria
 o fluxo de uma branch por tarefa (merge na `main` é deploy). Foi o que fez a T-054 virar dois
@@ -742,10 +711,9 @@ pulada. Só `git fetch` e as branches remotas, sem `gh`. Só contam tarefas `a f
 sem merge (a `T-054-allowlist-ask`) ou branch de antes de 18/11. Tarefa abandonada volta para a
 fila apagando a branch dela no origin.
 
-**O merge do PR apaga a branch** *(18/11/2026)*: "Automatically delete head branches" ligado no
+**O merge do PR apaga a branch**: "Automatically delete head branches" ligado no
 GitHub. O `feito` chega à `main` no mesmo merge que tira a branch do origin — sem janela em que
-a tarefa pareça livre sem estar. As branches mergeadas antes disso foram apagadas à mão no mesmo
-dia.
+a tarefa pareça livre sem estar.
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
 as tarefas vêm da seção *"Lacunas para a fila"* do `docs/status.md`, depois que a Thábata
@@ -756,8 +724,7 @@ a ordenar. Prioridade de produto é dela, não do agente.
 1. **Migration que remove ou altera** coluna, constraint ou dado existente. *Campo novo
    passa.*
 2. **Qualquer coisa de dinheiro** — qualquer código que calcula ou exibe valor de dinheiro
-   (total, retenção, estorno, resultado) — e, no step 2, o gateway. *(Revisto em 15/11/2026;
-   antes: "a E5 inteira", que saiu do MVP.)*
+   (total, retenção, estorno, resultado) — e, no step 2, o gateway.
 3. **Dependência nova.**
 4. **Mudança em** `settings.py`, `.claude/`, `.githooks/`, `.github/` ou `render.yaml`.
 5. **Tarefa que contradiz um documento** — o documento vence, e a contradição é decisão dela.
@@ -767,7 +734,7 @@ a ordenar. Prioridade de produto é dela, não do agente.
 > sessão passa à próxima tarefa que não dependa dela. Perguntar e ficar esperando bloqueia a
 > fila inteira.
 
-#### 10.4.1 Decida e registre, com limite *(19/11/2026, T-061)*
+#### 10.4.1 Decida e registre, com limite
 
 O outro lado da lista de parada: o que **não** está nela o agente decide sozinho, e deixa
 escrito.
@@ -780,7 +747,7 @@ escrito.
 
 O texto vive também no `.claude/commands/proxima-tarefa.md`.
 
-#### 10.4.2 Sem supervisão — `scripts/rodar-fila.sh` *(19/11/2026, T-061)*
+#### 10.4.2 Sem supervisão — `scripts/rodar-fila.sh`
 
 O script roda a fila com a Thábata fora do terminal, **uma sessão `claude -p` por vez, nunca
 duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse modo:
@@ -795,7 +762,7 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
   fecha. Resposta ambígua: o script pergunta na issue e a deixa aberta;
 - **issue `aplicar`** — o corpo é um pedido da Thábata; o script aplica numa branch
   `aplicar/issue-N-…` e abre o PR (`manual` se tocar a lista de parada, `auto` se não).
-  *(20/11/2026)* **O PR leva `Closes #N`, e quem fecha a issue é o merge**, automático pelo
+  **O PR leva `Closes #N`, e quem fecha a issue é o merge**, automático pelo
   portão ou manual. A sessão é avisada no prompt. Se o corpo vier sem a linha, o script a
   acrescenta. Se o merge sair e a issue não fechar, o script fecha e diz por quê. O script
   comenta na issue no **início** (*"rodando"*) e no **fim** (merge, PR esperando, parada ou
@@ -815,20 +782,19 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
   comenta na issue e segue. O `gh` tem de estar autenticado nessa conta, senão o script não
   roda. Os comentários do próprio script levam a marca `<!-- rodar-fila -->`.
 
-### 10.5 Merge com um toque — restrito *(ajustado em 14/11/2026)*
+### 10.5 Merge com um toque — restrito
 
-> ✅ **19/11/2026 (T-061) — merge sem toque nas tarefas `auto`, até o oficial (G50).** Revê
-> a nota de 18/11 abaixo (*"o `ask` continua"*): a tool de merge saiu do `ask`, e quem decide
-> é o **portão do merge**, um hook `PreToolUse` registrado no `.claude/settings.json`
+> ✅ **Merge sem toque nas tarefas `auto`, até o oficial (G50).** A tool de merge não está no
+> `ask`: quem decide é o **portão do merge**, um hook `PreToolUse` registrado no `.claude/settings.json`
 > (`.claude/hooks/portao-merge.py`). Ele **libera sem perguntar** só quando tudo vale:
 >
 > - a branch é `tarefa/T-0xx-*` com **Merge `auto`, `Tipo` `documento` ou `código` e sem
 >   revisor de agenda, financeiro, notificações ou segurança na fila da `main` lida no
->   GitHub** (sem `Tipo` válido ou com revisor sensível, pergunta — 21/11/2026) — nunca a do clone
+>   GitHub** (sem `Tipo` válido ou com revisor sensível, pergunta) — nunca a do clone
 >   (nem a da branch, nem a `origin/main` local, que a sessão poderia mexer) — ou
 >   `aplicar/issue-N-*` **com a issue N aberta, rotulada `aplicar` e aberta pela mesma conta**
 >   (§10.4.2), **sem `Tipo:` de área nem de valor que não existe** no corpo ou em qualquer
->   comentário (21/11/2026) — o nome da branch sozinho não autoriza. Sob o `rodar-fila.sh`, a
+>   comentário — o nome da branch sozinho não autoriza. Sob o `rodar-fila.sh`, a
 >   branch ainda tem de ser **a da tarefa da sessão** (`RODAR_FILA_ALVO`);
 > - PR aberto, base `main`, **não vem de fork**, **aberto pela conta autenticada no `gh`**,
 >   origin no GitHub, `merge_method` `merge`, e **`expectedHeadSha` igual ao head
@@ -838,31 +804,30 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 >   movido): `settings.py`, `.claude/`, `.githooks/`, `.github/`, `render.yaml`,
 >   `migrations/`, `requirements*.txt`, `package*.json` — o que muda as regras do agente ou o
 >   que o CI roda: `scripts/`, `claude/`, `CLAUDE.md` **em qualquer pasta** (e
->   `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json` — 21/11/2026), `pyproject.toml`, `conftest.py`,
->   `.python-version` — e, **desde 21/11/2026, os módulos de agenda, dinheiro, notificações e
+>   `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`), `pyproject.toml`, `conftest.py`,
+>   `.python-version` — e **os módulos de agenda, dinheiro, notificações e
 >   contas**, qualquer que seja o `Tipo`: `agendamentos/`, `fornecedores/views*`,
 >   `templates/painel/`, `templates/carrinho/`, `financeiro/`, `notificacoes/`, `contas/`,
 >   `nucleo/managers.py`, `templates/registration/`, `config/urls.py`, `catalogo/services*`,
 >   `regioes/`, `fornecedores/models*`, `fornecedores/services*`, `nucleo/tempo*`,
->   `nucleo/parametros*`, todo `admin.py` e — revisada pela Thábata em 21/11 — porte,
->   IDOSO e preço: `pets/models*`, `pets/services*`, `catalogo/models*`,
->   `nucleo/services*`. O `*` é prefixo *(22/11/2026)*: cobre o `.py`, a pasta de mesmo nome
+>   `nucleo/parametros*`, todo `admin.py` e — porte,
+>   IDOSO e preço — `pets/models*`, `pets/services*`, `catalogo/models*`,
+>   `nucleo/services*`. O `*` é prefixo: cobre o `.py`, a pasta de mesmo nome
 >   e o irmão `*_x.py` — o módulo que vira pasta não escapa. **A lista vive num lugar só, o
 >   `PARADA_POR_CAMINHO` do portão**, com a origem de cada item; aqui é reflexo;
 > - **tarefa documento só com documento** — pelo `Tipo` que o portão lê (fila da `main`, ou a
 >   `aplicar` sem linha `Tipo` / só `Tipo: documento`) ou pela `RODAR_FILA_SO_DOCUMENTO=1`:
->   arquivo fora de `.md` em `docs/` ou `claude/` pergunta (21/11/2026);
+>   arquivo fora de `.md` em `docs/` ou `claude/` pergunta;
 > - **o PR não muda `Tipo`, `Revisores`, `Merge` nem `Modelo / esforço` de nenhuma tarefa, nem
->   cria ou tira tarefa na fila** (até 21/11/2026, só o `Merge`; o `Modelo / esforço` desde
->   22/11/2026, quando `opus` no campo passou a levar a tarefa a Opus) — marcar `feito` passa; afrouxar o modelo, a trava
+>   cria ou tira tarefa na fila** (o `Modelo / esforço` porque `opus` no campo leva a tarefa a
+>   Opus) — marcar `feito` passa; afrouxar o modelo, a trava
 >   ou o portão dos merges seguintes não.
 >
 > O portão é **autocontido** (não importa nada do repositório) e o `.claude/` inteiro está
 > sob `ask` de Edit e Write — a sessão que ele vigia não o edita sem toque (testado em
-> `claude -p`: recusa). **E roda a versão da `main` no GitHub, nunca a da pasta** (21/11/2026,
-> T-066 item 8): o comando do `settings.json` cria um repositório descartável, faz `git fetch
+> `claude -p`: recusa). **E roda a versão da `main` no GitHub, nunca a da pasta**: o comando do `settings.json` cria um repositório descartável, faz `git fetch
 > --depth=1 https://github.com/thabata-orbeteli/pet_hub.git main` — **URL fixa**, sem ler o
-> remote, a `origin/main` nem a configuração do clone (21/11/2026) —, depois `git show
+> remote, a `origin/main` nem a configuração do clone —, depois `git show
 > FETCH_HEAD:.claude/hooks/portao-merge.py`, executa com `python3 -I` sob `timeout 30`, e
 > `fetch` ou `git show` que falha bloqueia — uma branch que afrouxe o portão, um `git
 > update-ref` (que também está no `deny`) ou um `git remote set-url` não mudam o que roda. E
@@ -880,17 +845,10 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 > ⚠️ **O toque volta antes do oficial** (G50) — o lançamento com tutor real. Testes:
 > `tests/test_portao_merge.py`.
 
-> ✅ **Não é mais "merge automático": é merge com um toque.** A tool de merge do MCP do
-> GitHub está numa regra **`ask`** em `.claude/settings.json` — **pergunta sempre, em
-> qualquer modo**. Quando as condições abaixo valem, o agente **pede** o merge e a Thábata
-> **aprova com um toque**; ele nunca faz sozinho.
->
-> ✅ **18/11/2026 — o agente faz os merges.** Decisão da Thábata: **`auto` por padrão;
-> `manual` quando a tarefa tem revisor de agenda, financeiro ou notificações, porque ali o CI
-> verde não prova o comportamento.** Conta o campo **Revisores** da tarefa na fila
-> (`revisor-de-agenda`, `revisor-financeiro`, `revisor-de-notificacoes`); as tarefas `a fazer`
-> foram marcadas junto. O `ask` **continua** — o toque de aprovação é o que sobra de olhar
-> humano antes do deploy (G50). As condições abaixo também continuam: faltando uma, o agente
+> ✅ **O agente faz os merges: `auto` por padrão; `manual` quando a tarefa tem revisor de
+> agenda, financeiro ou notificações, porque ali o CI verde não prova o comportamento.** Conta
+> o campo **Revisores** da tarefa na fila (`revisor-de-agenda`, `revisor-financeiro`,
+> `revisor-de-notificacoes`). Faltando uma das condições abaixo, o agente
 > para no PR e passa o link com o motivo. Fora a regra dos revisores, `manual` é exceção
 > marcada pela Thábata tarefa a tarefa. **Tarefas *"fechar …"* (T-047 a T-051) são sempre
 > `manual`: o PR do fechamento leva os achados da revisão, e eles precisam ser lidos antes de a
@@ -903,27 +861,23 @@ O agente só faz o merge de um PR na `main` quando **todas** as condições vale
 - **CI verde**;
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
-- a tarefa marcada **`merge: auto`** na fila — o padrão desde 18/11/2026, menos nas tarefas
+- a tarefa marcada **`merge: auto`** na fila — o padrão, menos nas tarefas
   com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` nos Revisores e
   nas tarefas *"fechar …"* (T-047 a T-051), que são sempre `manual`.
 
 **Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
-passariam por fora do `ask`.
+passariam por fora do portão do merge.
 
 **Merge commit** — nunca squash, nunca force.
 
 > ⚠️ **Merge na `main` é deploy.** O `render.yaml` declara `autoDeployTrigger: checksPass`
 > (`docs/arch/hospedagem.md` §13.7): o que passa no CI sobe. E **não há branch protection** — o
 > repositório é privado no plano gratuito, que não oferece. Portanto **a regra do agente não
-> é trava da plataforma; quem segura é o CI — e agora também o `ask`**, que devolve a decisão
-> à Thábata a cada merge. Um CI com teste fraco ainda vira deploy, mas não mais *sem ninguém
-> olhando*. ~~O merge é `manual` por padrão e `auto` (= "pode pedir") por escolha, tarefa a
-> tarefa.~~ *(18/11/2026: o padrão é `auto`; `manual` é a exceção — nota no topo da seção.)*
+> é trava da plataforma; quem segura é o CI — e o portão do merge** (acima). Um CI com teste
+> fraco ainda vira deploy.
 >
-> **Este próprio PR (`chore/regime-max`) não tem merge automático** — ele mexe na rede de
-> segurança. **G50** (`architecture.md` §7) segue de pé: rever o merge — agora, o portão do
-> merge e o que deveria virar branch protection — ~~**antes do piloto com tutor real**~~
-> **antes do oficial** *(gatilho do G50 desde 15/11; texto corrigido em 19/11, T-061)*.
+> **G50** (`architecture.md` §7): rever o merge — o portão do merge e o que deveria virar
+> branch protection — **antes do oficial**.
 
 ### 10.6 `/ultrareview`
 
