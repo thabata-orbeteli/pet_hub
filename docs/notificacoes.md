@@ -238,9 +238,9 @@ Mesma filosofia da faixa de 10 minutos e da grade de 30: **a expectativa nasce c
 | | Alcance |
 |---|---|
 | **Buscar pet shop** | O cliente procura onde quiser, inclusive em outra região |
-| **Taxi dog** | O fornecedor atende **até uma determinada região**. Fora dela, o serviço não é oferecido |
+| **Taxi dog** | O fornecedor atende **até uma determinada região**. Fora dela, o carrinho mostra *"Taxi dog fora do seu bairro"* |
  
-**O pet shop continua aparecendo na busca para todo mundo** — o que some é o taxi dog.
+**O pet shop continua aparecendo na busca para todo mundo** — fora da área, o carrinho mostra *"Taxi dog fora do seu bairro"*.
  
 Reaproveita a entidade `Regiao`. ⚠️ **No taxi dog a unidade é o bairro**, e por isso a
 curadoria de `BAIRRO` é **antes do piloto** (`architecture.md` G55, `docs/arch/modelagem-dados.md` §3.8.2).
