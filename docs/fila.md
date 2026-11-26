@@ -1291,8 +1291,9 @@ cobertura de `cobre_a_cidade`, filtrada pelo fornecedor (A9).
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
-**Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou *"Novo
-endereço"* por CEP (ViaCEP), com *"Salvar como: Casa · Trabalho · Outro"*; Minha conta ganha a
+**Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou ~~*"Novo
+endereço"*~~ *"Adicionar endereço"* *(25/11: nome único desde 21/11, `docs/marca-identidade.md`
+§7.5)* por CEP (ViaCEP), com *"Salvar como: Casa · Trabalho · Outro"*; Minha conta ganha a
 lista de endereços (editar, apagar). O endereço só é pedido quando o atendimento precisa (Pet
 Móvel ou taxi dog). O modelo já aceita vários endereços por tutor; a reserva continua guardando
 o snapshot. **A coordenada do tutor nunca é guardada** (`docs/arch/seguranca-lgpd.md` §16.3).
@@ -1312,8 +1313,11 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   — era o único (fica sem endereço), sobra um (ele vira o padrão), sobram dois ou mais (fica sem
   padrão e o carrinho pede para escolher); escolher outro endereço no carrinho não muda o padrão.
 - *(19/11 — `docs/telas.md`, pendência 7 e pergunta 11, resolvidas)* número com *"Sem
-  número? Use S/N."*; *"Outro"* pede *"Nome do endereço"*; endereço fora da cidade do Pet Móvel ou
-  dos bairros do taxi dog aparece **desativado, com o motivo**; primeira reserva sem endereço: o
+  número? Use S/N."*; *"Outro"* pede *"Nome do endereço"*; ~~endereço fora da cidade do Pet Móvel ou
+  dos bairros do taxi dog aparece **desativado, com o motivo**~~ *(25/11: vira texto **"Fora da
+  área."** + *"Esse lugar não atende {região}."*, fora do grupo de escolha, sem controle
+  desativado — `docs/telas.md`, pendência 20, `docs/marca-identidade.md` §7.5; no taxi dog, o
+  texto da L21)*; primeira reserva sem endereço: o
   botão desativado com *"Falta o endereço do atendimento."*; sem padrão, o carrinho não
   pré-seleciona nenhum. **"No máximo um padrão por tutor" já é a constraint
   `endereco_padrao_unico_por_cliente`** (`contas/models.py`, `docs/arch/modelagem-dados.md` §3.8.4): o resto
