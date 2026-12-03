@@ -46,17 +46,44 @@ MANAGE = [
 COMANDOS_DE_BANCO = [
     "migrate",
     "migrate pets 0003",
-    "makemigrations",
-    "makemigrations --check --dry-run",
     "seed_demo",
     "seed_demo --teste",
 ]
 
 
 @pytest.mark.parametrize("manage", MANAGE)
+@pytest.mark.parametrize(
+    "comando",
+    ["makemigrations", "makemigrations pets", "makemigrations --check --dry-run"],
+)
+def test_makemigrations_liberado(manage, comando):
+    """D1 (orquestracao-e-modelos.md §10.4 item 1) — gera arquivo novo e só lê o
+    histórico do banco; a revisão da migration é no PR, com o `sqlmigrate` no corpo e
+    merge manual."""
+    assert decisao(f"{manage} {comando}") == "allow"
+
+
+@pytest.mark.parametrize("manage", MANAGE)
+@pytest.mark.parametrize(
+    "comando",
+    [
+        "makemigrations --update",
+        "makemigrations pets --update",
+        "makemigrations --upd",  # o argparse aceita a opção abreviada
+        "makemigrations --u pets",
+    ],
+)
+def test_makemigrations_update_continua_pedindo(manage, comando):
+    """`--update` reescreve a última migration do app — inclusive uma que já está na
+    `main` e aplicada fora dali, e o PR só mostra o `sqlmigrate` das novas."""
+    assert decisao(f"{manage} {comando}") == "ask"
+
+
+@pytest.mark.parametrize("manage", MANAGE)
 @pytest.mark.parametrize("comando", COMANDOS_DE_BANCO)
-def test_migration_e_seed_pedem_confirmacao(manage, comando):
-    """[D4] — rodam contra o banco que estiver no `.env`."""
+def test_migrate_e_seed_pedem_confirmacao(manage, comando):
+    """[D4] — rodam contra o banco que estiver no `.env`. É o controle do teste
+    acima: liberar o `makemigrations` não levou o `migrate` junto."""
     assert decisao(f"{manage} {comando}") == "ask"
 
 

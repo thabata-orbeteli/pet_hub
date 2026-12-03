@@ -418,6 +418,46 @@ a volta da mesma sessão aparece como *"sessão retomada"*, e a parada diz o que
 
 ---
 
+## Sessões na nuvem
+
+**Para que servem:** rodar tarefas da fila em sessões do Claude Code na nuvem
+(claude.ai/code), de dia e de noite, sem você no terminal. Elas desenvolvem e **param no PR**;
+o merge é sempre seu.
+
+**A VM clona o repositório limpo** — sem `.env`, `.venv`, `core.hooksPath`, Postgres ou
+segredo. O `scripts/preparar-nuvem.sh` resolve isso, e roda de novo sem estrago: liga os hooks
+(`.githooks`), cria o `.venv` com o `requirements-dev.txt` se faltar, gera um `.env` de
+desenvolvimento **só se não existir** (senha e chave aleatórias, descartáveis; `SEED_DEMO_BANCO`
+vazio), sobe o Postgres (`docker compose up -d db` quando há Docker; senão o `postgresql` do
+apt, com o usuário e o banco do `docker-compose.yml`), espera o banco e termina com `manage.py
+check`. **Nenhuma variável é cadastrada no ambiente da nuvem**: o `settings.py` lê o `.env`, e
+uma variável cadastrada lá venceria a do `.env` — por isso o script **para** se houver
+`DATABASE_URL` no ambiente ou se a do `.env` não for `localhost`. O apt (com `sudo -n`) só
+roda na nuvem (`CLAUDE_CODE_REMOTE=true`); na sua máquina, sem o Docker de pé, o script para e
+pede para subir o Docker Desktop.
+
+**Disparar:** nova sessão em claude.ai/code no `pet_hub`, a partir da `main`, com
+`/tarefa-nuvem T-0xx`. O comando (`.claude/commands/tarefa-nuvem.md`) roda o
+`preparar-nuvem.sh` e segue o `/proxima-tarefa`, sem merge e sem esperar resposta: o plano vai
+na seção "Plano" do PR, o `sqlmigrate` em "Migrations", e o que mandaria parar vira pergunta
+em "Dúvidas", com a tarefa `parado` na branch.
+
+> ⚠️ **A nuvem não tem o `deny` do escopo user** (`~/.claude/settings.json`: leitura do
+> `.env`, `rm -rf`, `git push --force`, `git reset --hard`, `sudo`…). Valem só o
+> `allow`/`ask`/`deny` do `.claude/settings.json` do projeto, o pre-commit e o `pre-push`
+> (depois do `preparar-nuvem.sh`). **E não tem segredo:** nada de chave, token ou
+> `DATABASE_URL` real no ambiente da nuvem — o `.env` de lá é descartável.
+
+**A rotina:**
+
+1. **Disparar** — uma sessão por tarefa; a branch remota marca a tarefa em andamento, como no
+   terminal.
+2. **Revisar** — o PR (rascunho, se deu): Plano, Migrations, Dúvidas, Decisões tomadas, CI.
+3. **Mergear** — você, merge commit. PR com migration, `settings.py`, `render.yaml` ou
+   dependência nova é sempre manual (`orquestracao-e-modelos.md` §10.4).
+
+---
+
 ## Regra de segurança do projeto
 
 Credencial nunca passa por chat — nem com o Claude, nem com ninguém.

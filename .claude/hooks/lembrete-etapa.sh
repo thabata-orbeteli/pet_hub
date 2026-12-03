@@ -199,10 +199,11 @@ linhas += [
     "renomeação e texto; chame sempre em agenda, dinheiro, notificação, "
     "permissão, dado pessoal, constraint e concorrência. "
     "Critério: o teste pegaria esse erro?",
-    "PARE e pergunte (§10.4): migration que remove/altera coluna, constraint "
-    "ou dado · dinheiro · dependência nova · settings.py, .claude/, "
-    ".githooks/, .github/, render.yaml · tarefa que contradiz documento · "
-    "mesmo teste falhando 2x.",
+    "PARE e pergunte (§10.4): dinheiro sem regra escrita nos docs · "
+    "dependência nova que a tarefa não nomeia · .claude/, .githooks/, "
+    ".github/ · settings.py ou render.yaml que a tarefa não nomeia · "
+    "tarefa que contradiz documento · mesmo teste falhando 2x. "
+    "Migration não para: sqlmigrate no corpo do PR e merge manual.",
 ]
 
 print(json.dumps({"systemMessage": "\n".join(linhas)}))

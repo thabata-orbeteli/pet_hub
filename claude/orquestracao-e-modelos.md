@@ -271,14 +271,18 @@ Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
 #### O que fica liberado
 
 Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, check,
-collectstatic) · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
+collectstatic) · **`manage.py makemigrations`**, nas cinco formas do `manage.py` — gera
+arquivo e só **lê** o histórico de migrations do banco do `.env`, sem escrever; a revisão da
+migration é no PR (§10.4 item 1). **`makemigrations --update` fica em `ask`**: reescreve a
+última migration do app, inclusive uma que já está na `main` · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
 (`status`, `diff`, `log`, `add`, `commit`, `push`, `switch`).
 
 #### O que pergunta (`ask`)
 
 | Item | Motivo |
 |---|---|
-| `manage.py migrate`, `makemigrations`, `seed_demo` — com `python`, `python3`, `.venv/bin/python`, `.venv/bin/python3` e `./manage.py` | **[D4]** rodam contra o banco que estiver no `.env`; com o `DATABASE_URL` do Neon, o seed cria superusuário em produção (`docs/status.md` §12 A10/A11) |
+| `manage.py migrate` e `seed_demo` — com `python`, `python3`, `.venv/bin/python`, `.venv/bin/python3` e `./manage.py` | **[D4]** rodam contra o banco que estiver no `.env`; com o `DATABASE_URL` do Neon, o seed cria superusuário em produção (`docs/status.md` §12 A10/A11) |
+| `manage.py makemigrations --update` (e a forma abreviada, `--u…`) | reescreve a última migration do app, que pode já estar na `main` e aplicada; o PR só mostra o `sqlmigrate` das novas |
 | **`git checkout` inteiro** | `git checkout <ref> <arquivo>` (e `git checkout <arquivo>`) sobrescreve o arquivo sem `--` |
 | **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
 | **Edit e Write em `.claude/**`** | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
@@ -301,9 +305,7 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > **Ficam fora, de propósito**: `git switch -m`, opções
 > curtas agrupadas (`-df`); `git -C <dir> …`; caminho absoluto do interpretador,
 > `python -m django`, `django-admin` e prefixo de variável (`DATABASE_URL=… python3 …`). Nenhum
-> está em `allow` — caem no classificador do modo `auto`. E o `allow` do
-> `.claude/settings.local.json` para `makemigrations --check --dry-run` não tem efeito: o `ask`
-> do projeto vence.
+> está em `allow` — caem no classificador do modo `auto`.
 
 > ⚠️ **Por que o `checkout` inteiro, e não só a forma perigosa.** O Claude Code avalia
 > **deny → ask → allow**, e a primeira regra que casa vence; o coringa é só `*`. Nenhuma regra
@@ -721,12 +723,19 @@ a ordenar. Prioridade de produto é dela, não do agente.
 
 ### 10.4 Lista de parada — para e pergunta, não decide sozinho
 
-1. **Migration que remove ou altera** coluna, constraint ou dado existente. *Campo novo
-   passa.*
-2. **Qualquer coisa de dinheiro** — qualquer código que calcula ou exibe valor de dinheiro
-   (total, retenção, estorno, resultado) — e, no step 2, o gateway.
-3. **Dependência nova.**
-4. **Mudança em** `settings.py`, `.claude/`, `.githooks/`, `.github/` ou `render.yaml`.
+1. **Migration — não para.** `makemigrations` está liberado (§4.3): gera arquivo e só lê o
+   banco; `makemigrations --update`, `migrate` e `seed_demo` continuam em `ask`. A revisão é no PR: o corpo leva o `sqlmigrate`
+   de cada migration nova, na seção "Migrations", e **todo PR com migration é merge manual** —
+   o portão pergunta por `migrations/` (§10.5).
+2. **Dinheiro** — código que calcula ou exibe valor de dinheiro (total, retenção, estorno,
+   resultado) e, no step 2, o gateway. **Para quando os documentos não decidem a regra** (o
+   *"decida e registre"*, item c, §10.4.1). Com a regra escrita nos documentos, segue, com
+   `revisor-financeiro` e merge manual.
+3. **Dependência nova** — para, **salvo quando a própria tarefa a nomeia** (ex.: `django-q2`
+   na T-021). Nomeada, segue, e o PR é merge manual — o portão pergunta por
+   `requirements*.txt`.
+4. **Mudança em `.claude/`, `.githooks/` ou `.github/`** — para sempre. **`settings.py` e
+   `render.yaml`** — para, salvo quando a tarefa os nomeia; nomeados, segue com merge manual.
 5. **Tarefa que contradiz um documento** — o documento vence, e a contradição é decisão dela.
 6. **O mesmo teste falhando depois de duas tentativas de correção.**
 
@@ -773,8 +782,9 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
   issue também fica aberta. PR de tarefa da fila não leva `Closes`, porque não tem issue de
   origem;
 - **sem plan mode interativo:** o guarda-de-escopo continua antes, e o plano vai no corpo do
-  PR, na seção "Plano". **Migration sempre para** — `makemigrations` é `ask` (§4.3), e em
-  `claude -p` `ask` é recusa;
+  PR, na seção "Plano". **Migration não para** (§10.4 item 1): `makemigrations` está liberado,
+  o `sqlmigrate` de cada migration nova vai no corpo do PR e o merge é manual. O `migrate`
+  continua `ask` — em `claude -p`, recusa —, e o pytest cria o banco de teste sozinho;
 - **só vira prompt texto escrito pela conta `thabata-orbeteli`** — a resposta da issue
   `decisão` e o corpo da issue `aplicar` — **e não editado por nenhuma outra conta**
   (conferido pelo GraphQL do GitHub, `editor` e `userContentEdits`, na mesma leitura de que
