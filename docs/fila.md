@@ -1628,7 +1628,7 @@ social).
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(decidida; segue travando até o mock)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 
@@ -1948,7 +1948,11 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
 > catálogo que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
 
 **Objetivo.** Preço e tempo **por porte** + acréscimo por pelagem (tempo sempre, valor só com
-*"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*.
+*"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*, com o
+bloco **"Onde atende"** do Pet Móvel (`catalogo.html` G9, G12–G14): o mesmo formulário do
+cadastro, por cidade *"Cidade inteira"* ou *"Só alguns bairros"*; tirar bairro ou cidade vale para
+reservas novas — *"As {N} reservas já marcadas em {bairro} continuam valendo."* (regra da
+pendência 29).
 
 **Referência.** `docs/status.md` L25 · G24 · `catalogo-servicos.md` §5.6, §5.7 ·
 `docs/arch/modelagem-dados.md` §3.4.4, `docs/arch/telas.md` §17.11.14.
@@ -1957,9 +1961,11 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
 - testes: gerar → ajustar uma célula → gerar de novo mantém o ajuste e avisa; *"Recalcular esses
   também"* sobrescreve; bloqueio da plataforma não é editável; sem *"Cobro a mais"* a pelagem
   soma só tempo; o teste existente do gerador segue a regra nova (revê o K6).
+- testes: tirar um bairro de *"Onde atende"* não altera reserva marcada nele.
 - tela: `catalogo.html`.
 
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** depois da T-082 · houver pendência aberta para esta tela em *"Pendências para o
+designer"* (`docs/telas.md`) — **35 (a)**.
 
 ### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
 
@@ -2860,7 +2866,8 @@ configuração** (§17.11.19 H).
   - o tutor bloqueado cancela e paga o que já tinha;
   - toda ação gera uma linha no histórico.
 - tela: back-office (em análise, mudanças pendentes, ações) e as telas de pausado e bloqueado —
-  pendências **15 e 25**.
+  pendências **15 e 25**; e a **35 (c)**: na ficha de aprovação, *"Onde atende"* por cidade, com
+  *"Ver os {N} bairros"* (`painel-equipe.html` P8, P12, P13).
 
 **Para se.** depois da T-071 e da T-065 e da T-038 · houver pendência aberta para esta tela em
 *"Pendências para o designer"* (`docs/telas.md`) — **15 e 25**.
@@ -2953,7 +2960,8 @@ van ou profissional com reserva futura não sai; endereço pela mudança pendent
   - tirar uma cidade não altera reservas marcadas;
   - endereço aprovado gera o aviso a cada tutor com reserva futura (simulado);
   - a recuperação de senha com formato de usuário nunca revela se ele existe.
-- tela: "Dados do pet shop" e "Equipe" — pendência **29**.
+- tela: "Dados do pet shop" e "Equipe" — pendência **29**; e a **35 (c)**: *"Onde atende"* com
+  uma linha por cidade, *"Cidade inteira"* ou *"{N} bairros"* (`dados-do-pet-shop.html` 2, T1).
 
 **Para se.** depois da T-070 e da T-071 e da T-022 · houver pendência aberta para esta tela em
 *"Pendências para o designer"* (`docs/telas.md`) — **29**.
