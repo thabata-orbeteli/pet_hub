@@ -24,7 +24,10 @@ que marca a tarefa como em andamento para as outras sessões; ninguém escreve
 Troca de branch é sempre com `git switch` — `git checkout` pede confirmação.
 
 Plan mode, guarda-de-escopo antes. Não abra subagentes além dos revisores da
-tarefa. Migration para no sqlmigrate e me mostra. Ao terminar: testes,
+tarefa. Migration: gere com `makemigrations` e nunca rode `migrate` (o pytest
+cria o banco de teste sozinho); cole o `sqlmigrate` de cada migration nova no
+corpo do PR, na seção "Migrations". PR com migration é merge manual — o portão
+pergunta por `migrations/`. Ao terminar: testes,
 revisores, commit, marque `feito`. Depois, push da branch e PR para a `main`
 (merge commit).
 
@@ -90,8 +93,7 @@ esperar aprovação de plano:
 - guarda-de-escopo continua antes; o plano vai no corpo do PR, na seção
   "Plano", em vez de esperar aprovação;
 - o que o "decida e registre" manda parar, a lista de parada (§10.4), o
-  "Para se" da tarefa, conflito em código e migration (que precisa de você no
-  `sqlmigrate`) viram **parada**: status `parado` com o motivo em uma linha na
+  "Para se" da tarefa e conflito em código viram **parada**: status `parado` com o motivo em uma linha na
   entrada da tarefa, commit e push na branch da tarefa — a branch fica no
   origin, e as tarefas que dependem desta são puladas;
 - o resto segue o ciclo normal até o PR, e o merge segue a regra acima.

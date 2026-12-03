@@ -81,6 +81,13 @@ física.
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
 não dependa dela.
 
+**Migration não para** (orquestração §10.4 item 1): a sessão gera com `makemigrations` e nunca
+roda `migrate`; o corpo do PR leva o `sqlmigrate` de cada migration nova, na seção
+"Migrations", e o PR é merge manual — o portão pergunta por `migrations/`. **Dinheiro** para só
+quando os documentos não decidem a regra; **dependência nova**, `settings.py` e `render.yaml`
+param só quando a tarefa não os nomeia. Nos três casos que seguem, o merge é manual.
+`.claude/`, `.githooks/` e `.github/` param sempre.
+
 **Pendência de design para a tela**: toda tarefa que constrói tela para se
 houver pendência aberta para essa tela em *"Pendências para o designer"*
 (`docs/telas.md`). Quando o designer resolve uma pendência, a linha dela é marcada como
@@ -141,6 +148,10 @@ motivo.
   com revisor de segurança ou com `opus` no campo **Modelo / esforço**, e sessão em Opus tem
   sempre merge manual (`scripts/rodar_fila.py`, `escolher_modelo`).
   Merge `auto` decide o modelo; quem decide o toque no merge é o portão, pelos caminhos do PR.
+- **PR com migration, dependência nova nomeada na tarefa, `settings.py` ou `render.yaml` é
+  merge manual**, qualquer que seja o campo — o portão pergunta por esses caminhos
+  (orquestração §10.4 e §10.5). Dinheiro com a regra escrita nos documentos segue com
+  `revisor-financeiro` e merge manual.
 - Merge na `main` **é deploy** (`autoDeployTrigger: checksPass`) e não há branch protection.
 
 **Regras do campo `Tipo`** *(orquestração §10.1, "Modelo no `rodar-fila`")*:
@@ -172,7 +183,7 @@ motivo.
 > **Ordem.** Os grupos seguem a dependência técnica; dentro de cada um, a ordem
 > é a dos ids. **Para se** foi conferido contra a lista de parada (orquestração §10.4): o item
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
-> §10.4. Migration de **tabela ou coluna nova passa** (§10.4 item 1).
+> §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
 **— Base —**
 
@@ -1367,7 +1378,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   fora da área do taxi dog. Teste: o carrinho mostra *"Fora da área."* e *"Eu levo até a loja"*
   continua disponível.
 
-**Para se.** Dinheiro — o valor do taxi dog na reserva (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
+**Para se.** Dinheiro sem regra escrita nos docs — o valor do taxi dog na reserva (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
 
 ### T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog"
 
@@ -1463,7 +1474,7 @@ sessão"* (A8).
   (controle); GET de `carrinho` e `escolher_horario` não cria linha no banco.
 - tela: nenhuma.
 
-**Para se.** Migration que altere coluna existente (item 1); coluna nova passa.
+**Para se.** Nenhuma além da lista de parada.
 
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
 
@@ -1521,10 +1532,8 @@ nova na `Empresa`, endereço novo no `Fornecedor`.
   - o histórico não pode ser editado nem apagado pela aplicação.
 - tela: não tem — modelo e serviço; as telas são da T-070 e da T-072.
 
-**Para se.** Migration que altera coluna ou dado existente (§10.4 item 1): `Fornecedor.ativo`
-(`fornecedores/models.py:52`) sai e vira status. A regra está decidida — `ativo=True` → `APROVADO`, `ativo=False` →
-`PAUSADO`; a parada continua, para mostrar a migration antes de aplicar. A unicidade
-do CNPJ não é motivo de parada — `Empresa.cnpj` fica como está.
+**Para se.** Nenhuma além da lista de parada. A unicidade do CNPJ não é motivo de parada —
+`Empresa.cnpj` fica como está.
 
 **— Fluxo do tutor —**
 
@@ -1619,7 +1628,7 @@ social).
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro — chave Pix e seletor de pagamento (item 2). A coluna nova em si passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(decidida; segue travando até o mock)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** *(decidida; segue travando até o mock)* · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 
@@ -1657,8 +1666,7 @@ que gere custo antes do teste.
   Resend. Nenhuma opção tem custo.
 - tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração.
 
-**Para se.** Mudança em `settings.py` e `render.yaml` (§10.4 item 4) · dependência nova (item 3),
-se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`).
+**Para se.** Dependência nova (item 3), se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`).
 
 ### T-014 · conta do tutor
 
@@ -1701,8 +1709,7 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
   (`marca-identidade.md` §6.6, mock `busca.html`).
 - tela: `conta-tutor.html` e `-tablet-desktop` (recuperação: 10–15, K7–K11).
 
-**Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · Migration de constraint —
-`UNIQUE` em `PerfilCliente.telefone` (item 1) · `config/settings.py` (item 4) · houver pendência
+**Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · houver pendência
 aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-015 · tela de cadastro do pet
@@ -1798,7 +1805,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 - tela: `agenda-do-dia.html` nos três tamanhos, Pet Móvel e Pet Shop com e sem taxi dog, com o
   estado sem conexão.
 
-**Para se.** A transição exigir valor novo de enum (item 1). Status e origem de *"Cancelar por
+**Para se.** Status e origem de *"Cancelar por
 falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-045 · fechar a E3.5
@@ -1952,8 +1959,7 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
   soma só tempo; o teste existente do gerador segue a regra nova (revê o K6).
 - tela: `catalogo.html`.
 
-**Para se.** Migration que altere coluna existente (item 1). A marca de célula ajustada, como
-campo novo, passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
 
@@ -2085,7 +2091,7 @@ local**. **Nada no `render.yaml`.**
   como conferir o sinal de vida).
 - tela: nenhuma — o `/health/` local com a variável ligada.
 
-**Para se.** `settings.py` (item 4) · dependência nova `django-q2` (item 3).
+**Para se.** Nenhuma além da lista de parada.
 
 > A **T-067** (expirar o Pix em 20 min) vem logo depois desta e usa o worker que
 > ela sobe.
@@ -2224,7 +2230,7 @@ origem própria.
 - tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
   agenda.
 
-**Para se.** Migration de choices — valor novo em `Origem` (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-025 · fila do dia
 
@@ -2277,7 +2283,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
   20; "trânsito" só com declaração **e** medição; móvel sem deslocamento recusado no `clean`.
 - tela: `fila-do-dia.html` — *"Previsto · combinado"* e *"Trânsito pesado hoje"*.
 
-**Para se.** Valor novo em `TipoEvento` — `ATRASO_INFORMADO` (item 1). A tabela nova passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-027 · remarcação que reconfere a contiguidade da reserva
 
@@ -2447,7 +2453,7 @@ plataforma — status, origem e antecedência são gravados.
   o leva com o mesmo desfecho.
 - tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
 
-**Para se.** Dinheiro (item 2). A coluna `originada_de` passa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** Dinheiro sem regra escrita nos docs (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 **— Telas finais —**
 
@@ -2479,10 +2485,10 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
   retém 25% (controle).
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
 
-**Para se.** Dinheiro — o valor retido e devolvido é calculado e exibido (item 2) · transição
-nova `AGUARDANDO_PAGAMENTO → CANCELADO` para o cancelamento antes do Pix — hoje só existe
-`→ EXPIRADO` e `→ AGENDADO` em `TRANSICOES`; é a mesma que a T-017 decide para *"Cancelar por
-falta de pagamento"* (item 1) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
+exibido (item 2) · transição nova `AGUARDANDO_PAGAMENTO → CANCELADO` para o cancelamento antes
+do Pix — hoje só existe `→ EXPIRADO` e `→ AGENDADO` em `TRANSICOES`; é a mesma que a T-017
+decide para *"Cancelar por falta de pagamento"* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-063 · pet que faleceu
 
@@ -2519,8 +2525,8 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
 - tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos
   (`conta-tutor.html` 16–21, `conta-tutor-tablet-desktop.html` K16–K19).
 
-**Para se.** Status ou origem novos no enum (item 1) — decidir no plan mode · **coluna nova no
-`Pet`** para o estado e a data (migration), e como marcar *"sem retenção mesmo com −4h"* —
+**Para se.** Status ou origem novos no enum — decidir no plan mode · **coluna nova no
+`Pet`** para o estado e a data, e como marcar *"sem retenção mesmo com −4h"* —
 decidir no plan mode · houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`).
 
@@ -2822,8 +2828,8 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
 - tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
   painel do dono — pendências **14, 15 e 24**.
 
-**Para se.** depois da T-069 e da T-013 · Dinheiro — o que o checkout mostra para o tutor pagar
-(§10.4 item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"*
+**Para se.** depois da T-069 e da T-013 · Dinheiro sem regra escrita nos docs — o que o checkout
+mostra para o tutor pagar (§10.4 item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`) — **14, 15 e 24**.
 
 ### T-072 · back-office: aprovações e ações
@@ -2883,7 +2889,8 @@ devoluções, com reservas, pets atendidos e ticket médio, em 7 dias, 30 dias e
   - a ficha do cliente → 403 para quem não é da equipe.
 - tela: fichas e lista de clientes — pendência **15**.
 
-**Para se.** depois da T-072 · Dinheiro — o movimentado exibe valor (§10.4 item 2) · houver
+**Para se.** depois da T-072 · Dinheiro sem regra escrita nos docs — o movimentado exibe valor
+(§10.4 item 2) · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
 **15**.
 
@@ -2914,7 +2921,7 @@ step 2; permissão **"ver custos da plataforma"**, só da dona.
     anteriores; encerrar remove as mudanças posteriores).
 - tela: custos da plataforma no back-office — pendência **28**.
 
-**Para se.** depois da T-072 e da T-036 · Dinheiro (§10.4 item 2) · houver pendência aberta para
+**Para se.** depois da T-072 e da T-036 · Dinheiro sem regra escrita nos docs (§10.4 item 2) · houver pendência aberta para
 esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**.
 
 ### T-076 · dados do pet shop e logins da equipe
@@ -3094,7 +3101,7 @@ tutor**.
   chegam ao Sentry (A22), com teste que trave isso.
 - tela: nenhuma.
 
-**Para se.** `config/settings.py` (item 4).
+**Para se.** Nenhuma além da lista de parada.
 
 ### T-041 · rate limit no login e em `/busca/regiao/` + prazo total do ViaCEP
 
@@ -3121,7 +3128,7 @@ na consulta ao ViaCEP.
   `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é
   só da busca por CEP (teste: depois do 429 no CEP, a busca por cidade responde 200).
 
-**Para se.** Dependência nova (item 3) · `settings.py` (item 4) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** Dependência nova (item 3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado
 
