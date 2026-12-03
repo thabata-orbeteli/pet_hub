@@ -1,7 +1,5 @@
 # Pet Hub — Testar as telas no navegador
 
-Última atualização: **16/11/2026**
-
 > **Dois cenários, dois usos**. O **cenário de dev** (`seed_demo`, sem
 > flag) é o zoológico de casos de borda: vaga lotada, gigante sem fornecedor, unidade sem
 > catálogo. O **cenário do teste do MVP** (`seed_demo --teste`) é o que o Studio e os tutores do
@@ -343,9 +341,3 @@ celular)
 **Admin** (desktop)
 1. `/admin/` mostra o Studio com as 3 vans e as paradas só em Santo André, e o Bom Pelo com o
    veículo e o motorista.
-
-> **Percorrido em 16/11/2026, por HTTP, contra o `runserver` local, depois de duas cargas
-> `--teste`.** Todos os logins caíram na tela certa. O visitante viu os dois fornecedores em SA. Os
-> 12 tutores viram o preço do primeiro pet. Studio: carrinho → horário (51 vagas na janela) →
-> Confirmar, tudo em 200. Bom Pelo: ainda a mensagem do fixo (T-007). O **visual nos três
-> tamanhos** ainda precisa ser conferido no navegador.

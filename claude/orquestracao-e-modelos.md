@@ -1,44 +1,26 @@
 # Pet Hub — Orquestração: hooks, skills, subagentes, MCPs e modelos
 
-> Fecha o **ponto 10** da agenda de decisões (`architecture.md` §11).
+> A estratégia de uso do Claude Code (`architecture.md` §12).
 
 > ⚠️ **Vale o regime Max (§10)**: modelo padrão `opus` · `high`, tarefas na
-> fila (`docs/fila.md`), lista de parada e merge automático restrito. **Onde este documento
-> falar em `opusplan` como padrão (§6.1, §7), leia como o *fallback* do §10.**
+> fila (`docs/fila.md`), lista de parada e merge automático restrito. O `opusplan` (§1.1, §6.1,
+> §7) é o **fallback** se o Max não renovar.
 
 ---
 
-## 0. Status — o que já está feito
+## 1. Onde decidir × onde construir — e o teto
 
-| | Situação |
-|---|---|
-| 3 plugins `voltagent` + marketplace de terceiro | ✅ removidos |
-| Plugins do app enxugados para `engineering` + `product-management` | ✅ feito |
-| `~/.claude/settings.json` com `opus` + `high` | ✅ aplicado (§10) — `opusplan` + `effortLevel` é o fallback (§6.1) |
-| **Regime Max** — fila, lista de parada, merge automático restrito | ✅ **§10** |
-| **Os 9 documentos no repositório e no GitHub** | ✅ `thabata-orbeteli/pet_hub` |
-| `.gitignore` antes do primeiro código | ✅ feito |
-| **Os 8 subagentes em `.claude/agents/`** | ✅ criados e commitados |
-| **Hook de pre-commit** (grep de segredo → ruff → pytest) | ✅ `.githooks/pre-commit` |
-| **Modo de permissão `auto` + allowlist + `deny`** | ✅ aplicado — **`auto`** (§4.3) |
-| **Hook de lembrete de etapa** | ✅ aplicado — lê a fila (§4.2, §10) |
-| As 3 skills (E1/E4) | ⬜ dependem de existir código |
+**A regra do `architecture.md` §12: planejar aqui, construir no Claude Code.**
 
----
-
-## 1. Onde decidir × onde construir — e a correção do teto
-
-**A regra do §12 continua: planejar aqui, construir no Claude Code.**
-
-⚠️ **Mas o `ambiente-desenvolvimento.md` erra num ponto.** Lá está escrito que planejar no
-app "não pesa na janela do terminal". São duas coisas diferentes:
+⚠️ **Planejar no app não pesa na janela do terminal, mas pesa no teto do plano.** São duas
+coisas diferentes:
 
 | | O que é | Compartilhado? |
 |---|---|---|
 | **Janela de contexto** | o que a sessão enxerga agora | **não** — cada sessão tem a sua |
 | **Teto do plano** | o limite de 5h e o semanal | ⚠️ **sim** — app e Claude Code, mesmo pool |
 
-O ganho de decidir aqui permanece: não sujar a janela do terminal, e não transformar
+O ganho de decidir aqui: não sujar a janela do terminal, e não transformar
 discussão em migration errada. Muda só o **quando** — conversa longa de manhã reduz o que
 sobra para o Claude Code à noite.
 
@@ -59,7 +41,7 @@ CLAUDE CODE
 **Plan mode é o único lugar onde o plano encontra o código que existe.** Daqui eu raciocino
 sobre o `docs/arch/financeiro.md` §14, mas não sei que o `services.py` já tem uma função de recomposição.
 
-⚠️ **E é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
+⚠️ **No fallback (§6.1), é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
 
 ### 1.2 Os dois eixos são independentes — e confundi-los custa caro
 
@@ -112,7 +94,7 @@ HOOK      age NA PORTA           →  "não passa"
 
 ---
 
-## 3. Os 8 subagentes ✅
+## 3. Os 8 subagentes
 
 Em `.claude/agents/`, escopo do repositório — versionados, revisáveis, e o Carlos e o
 Rafael ganham os mesmos revisores.
@@ -228,7 +210,7 @@ na abertura da sessão. Sem `docs/fila.md` (sessão fora do repositório), sai q
 > ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
 > Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).
 
-### 4.3 Modo de permissão — `auto` + allowlist ✅
+### 4.3 Modo de permissão — `auto` + allowlist
 
 > ✅ **O modo padrão é `auto`.** **O que segura é** o `deny` (abaixo), o pre-commit e o CI. O
 > modo `auto` deixa um classificador decidir o que pedir; ele **não substitui** o `deny`, que
@@ -287,9 +269,8 @@ migration é no PR (§10.4 item 1). **`makemigrations --update` fica em `ask`**:
 | **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
 | **Edit e Write em `.claude/**`** | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
 
-> ⚠️ **O `ask` de `Edit(./.claude/**)` não protege contra script.** No
-> PR #47, as edições em `.claude/agents/`, `.claude/skills/` e no hook foram feitas por um
-> script Python rodado pelo Bash, e o `ask` **não disparou**. **A permissão é por ferramenta,
+> ⚠️ **O `ask` de `Edit(./.claude/**)` não protege contra script.** Edição em `.claude/`
+> feita por um script Python rodado pelo Bash **não dispara** o `ask`. **A permissão é por ferramenta,
 > não por caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**.
 > `ambiente-desenvolvimento.md`, *"Regra de segurança do projeto"*.
 
@@ -422,11 +403,10 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 
 ## 6. Modelos e intensidade
 
-### 6.1 `opusplan` é o padrão ✅ aplicado — **substituído (§10)**
+### 6.1 `opusplan` — o fallback se o Max não renovar
 
-> ⚠️ **Com o regime Max o padrão é `opus` · `high`, não `opusplan`** (§10.1). Esta seção
-> fica como o **fallback**: se o Max não renovar, volta o `opusplan` abaixo e **nada mais
-> muda** — fila, lista de parada e revisores continuam valendo.
+> ⚠️ **No regime Max o padrão é `opus` · `high`** (§10.1). Se o Max não renovar, volta o
+> `opusplan` abaixo e **nada mais muda** — fila, lista de parada e revisores continuam valendo.
 
 ```json
 // ~/.claude/settings.json — ver §4.3 para o bloco permissions
@@ -490,8 +470,7 @@ Pro exige créditos; sessão que precisa de 1M devia ter sido três).
 
 ## 7. Pro → Max
 
-> ✅ **O projeto está no regime Max** (§10). A tabela abaixo
-> é o raciocínio original e serve de régua se o Max não renovar — não de plano.
+> **O projeto está no regime Max** (§10). A tabela abaixo é a régua se o Max não renovar.
 
 | | Recomendação |
 |---|---|
@@ -532,51 +511,12 @@ isso é falha silenciosa da família do §4.23: ele não erra, ele acerta a cois
 
 ## 9. O calendário
 
-```
-✅ FEITO      voltagent fora · plugins do app enxugados · opusplan + effort
-              9 documentos no GitHub · .gitignore · 8 subagentes
-              hook de pre-commit (grep de segredo + ruff + pytest)
-              E0 fundação, deploy, CI
-              E1 cadastros e catálogo
-              E2 agenda e concorrência
-              E3 busca e reserva · aceita e corrigida (E3.x1, x2, x3)
-
-              ⚠️ CONFERIR contra o código: itens de E1–E3 que podem ter sido pulados
-                 — skills nova-entidade e migration-segura (§4.4)
-                 — revisor-de-agenda em uso (§3) → ✅ 15/11: o registro de uso é o
-                   campo "Revisores" de cada tarefa da fila (status.md L14)
-                 — ✅ 15/11: UX vem dos mocks validados + marca-identidade.md
-                   (status.md L15)
-
-◀ VOCÊ ESTÁ AQUI — E3.5
-
-✅ FEITO      modo auto + allowlist + deny (§4.3, 14/11) · hook de lembrete de etapa (§4.2)
-              seed_demo com fornecedor FIXO e móvel (27/10)
-              regime Max (§10, 14/11) — fila em docs/fila.md
-
-AGORA         disciplina de revisores do §3.1.1 valendo
-              docs/status.md (auditoria de 14/11) → as tarefas viram a fila
-              G45 — o fixo sem horário na busca: agora é E3.5, o fixo entrou na onda 1
-              conferir premissa de móvel nos templates de E3
-
-E4            vagas, fila e custos · skill tarefa-do-worker
-              ⚠️ o rateio é Opus (§6.2)
-E5            ⚠️ step 2 desde 15/11/2026 — o MVP não tem gateway (architecture.md §6)
-              revisor-financeiro em uso · MCP do Asaas · Opus xhigh
-              ⚠️ /model opus na sessão inteira
-              ↳ ponto de virada para o Max 5x
-E6            revisor-de-notificacoes em uso · MCP do Sentry
-              ⚠️ /model opus na sessão inteira
-E7            `docs/arch/seguranca-lgpd.md` §16 revisado pelo revisor-de-seguranca
-
-⚠️ 12/02/2027    o PAT do GitHub expira (gerado em 14/11/2026, 90 dias);
-                 renovar na semana anterior e refazer o MCP
-⬜ pendente      esvaziar a pasta do OneDrive corporativo
-```
+O andamento está em `docs/status.md`; a próxima tarefa, em `docs/fila.md`. O modelo por etapa
+está no §6.2 e os MCPs por etapa, no §5.
 
 ---
 
-## 10. Regime Max ✅
+## 10. Regime Max
 
 > **A Thábata aprova o plano e o PR, não cada ação.** Dentro de uma tarefa o agente executa
 > sem pedir licença; nas bordas — o plano antes, o PR depois, e a lista de parada (§10.4) no
@@ -597,7 +537,7 @@ trabalho passa a vir de uma fila (§10.3), e há uma lista do que **para e pergu
 | `max` | uma sessão só, quando `xhigh` já falhou |
 
 > ⚠️ **Fallback:** se o Max não renovar, volta o `opusplan` do §6.1 e **nada mais muda** —
-> fila, lista de parada e revisores valem igual. É por isso que o §6.1 não foi apagado.
+> fila, lista de parada e revisores valem igual.
 
 #### Modelo no `rodar-fila` — o mais econômico que for seguro
 
@@ -704,13 +644,13 @@ Troca de branch é sempre com `git switch` (§4.3).
 **Push imediato: a branch remota é o "em andamento"**. A branch da tarefa
 é publicada **vazia, logo depois de criada**. O status da fila não serve para isso: o `feito`
 escrito na branch só chega à `main` com o merge, e escrever `em andamento` na `main` quebraria
-o fluxo de uma branch por tarefa (merge na `main` é deploy). Foi o que fez a T-054 virar dois
-PRs (#16 e #18) — o #16 ficou ~7 h aberto, a `main` dizia `a fazer`, e outra sessão refez a
-tarefa. Por isso `origin/tarefa/T-0xx-*` = tarefa com dona: o `/proxima-tarefa` e o hook do
+o fluxo de uma branch por tarefa (merge na `main` é deploy). Sem a branch remota, uma tarefa com
+PR aberto continua `a fazer` na `main`, e outra sessão a refaz. Por isso
+`origin/tarefa/T-0xx-*` = tarefa com dona: o `/proxima-tarefa` e o hook do
 §4.2 pulam essas tarefas e dizem quais pularam, e a sessão para se a escolhida depender de uma
 pulada. Só `git fetch` e as branches remotas, sem `gh`. Só contam tarefas `a fazer` /
 `em andamento` na fila, porque branch de tarefa terminada pode sobrar no origin — PR fechado
-sem merge (a `T-054-allowlist-ask`) ou branch de antes de 18/11. Tarefa abandonada volta para a
+sem merge (a `T-054-allowlist-ask`) ou branch antiga. Tarefa abandonada volta para a
 fila apagando a branch dela no origin.
 
 **O merge do PR apaga a branch**: "Automatically delete head branches" ligado no

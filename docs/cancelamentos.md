@@ -6,7 +6,6 @@
 > (agrupamento por reserva). Alimenta os pontos 2 e 4 da agenda de decisões em
 > `docs/architecture.md`.
 >
-> **Data:** 24/08/2026
 > **Origem:** conhecimento de campo (Thábata) + desenho de regras
 >
 > ✅ **Ver `architecture.md` §6.** No MVP **não há gateway nem

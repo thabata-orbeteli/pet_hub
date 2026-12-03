@@ -128,8 +128,8 @@ cima**.
 ## 5. Taxi dog
  
 > **Taxi dog = transporte.** O veículo busca o pet, leva ao pet shop fixo, e depois
-> devolve. O pet não é atendido dentro do carro. **É serviço de fornecedor FIXO**, e entra
-> no piloto (**onda 1**, `architecture.md`).
+> devolve. O pet não é atendido dentro do carro. **É serviço de fornecedor FIXO**, e é
+> MVP (`architecture.md` §6).
 >
 > ✅ O preço tem três estados,
 > por escolha do fornecedor — não oferece · oferece com taxa · oferece **incluso** (valor 0 no
@@ -387,7 +387,7 @@ texto antigo (*"A equipe está no trânsito…"*).
   consulta formal só em 1h30.
 - **O que fica registrado:** o evento `ATRASO_INFORMADO` (`{motivo, minutos}`) no agendamento
   e a variante em `MensagemEnviada.template` (`docs/arch/modelagem-dados.md` §3.7.5 e `docs/arch/motor-notificacoes.md` §15.2).
-- **Taxi dog (onda 1):** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
+- **Taxi dog:** mesma regra, no fluxo do motorista, ao lado de "A caminho" (§5.1).
 - **Os textos de tela e de WhatsApp são os mesmos** — a fonte é
   `docs/marca-identidade.md` §6.4 (cliente) e §7.1 (controles do operador).
 - **Efeito sobre confiabilidade e dinheiro: nenhum** — `cancelamentos.md` §7.
@@ -496,8 +496,8 @@ cedo é também a mais barata.**
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
 > | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
 > | Não comparecimento declarado | *"Os outros R$ 145,00 voltam para você"* |
-> | 🆕 Endereço novo da loja | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
-> | 🆕 Fechar o dia, reserva que ainda não foi paga | texto novo, abaixo — *"não há nada a pagar"* |
+> | Endereço novo da loja | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
+> | Fechar o dia, reserva que ainda não foi paga | texto novo, abaixo — *"não há nada a pagar"* |
 >
 > O modelo é o da tela, e a devolução tem prazo (`docs/telas.md`, pendência 5; `cancelamentos.md`,
 > topo): **pelo Pix, em até 24 horas** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
@@ -561,7 +561,7 @@ cedo é também a mais barata.**
 > 🚐 É a vez do **Thor**! A van está no local e pode recebê-lo agora.
 > Aguardamos até **15 minutos**.
  
-### 🆕 Móvel — a fila atrasou · `utility` · **não** respeita janela
+### Móvel — a fila atrasou · `utility` · **não** respeita janela
  
 > 🚐 A fila atrasou um pouco. O **Thor** deve ser atendido por volta das **15h20**, em vez
 > de 14h50. Avisamos de novo se mudar.
@@ -609,7 +609,7 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > do §10: *"O {pet shop} devolve o valor inteiro pelo Pix · R$ X"* + *"Em até 24 horas, fora da
 > {BRAND.name}. Se não chegar, fale com o pet shop."* O texto final fica para a submissão (**G2**).
 
-### 🆕 Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela
+### Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela
 
 Sai quando o dono fecha o dia e a reserva ainda está `AGUARDANDO_PAGAMENTO`: ela é cancelada **sem
 nada a devolver** (`cancelamentos.md` §5.3). Fura a janela pelo mesmo motivo do *"Fornecedor
@@ -619,7 +619,7 @@ cancelou"*. Simulada no MVP, aparece em *"Mensagens simuladas"* (`docs/arch/tela
 > desculpas. Como o Pix ainda não tinha sido feito, não há nada a pagar. Escolha outro
 > horário: {link}.
 
-### 🆕 Endereço novo da loja · `utility` · respeita janela
+### Endereço novo da loja · `utility` · respeita janela
 
 Sai quando a dona **aprova** a mudança de endereço da loja (`docs/arch/telas.md` §17.11.19 itens 16
 e 17), **uma por reserva futura** do pet shop. **Com vários pets, os nomes vão juntos, cada um com o
@@ -629,7 +629,7 @@ seu artigo.** Simulada no MVP, aparece em *"Mensagens simuladas"*.
 > {hora} e {hora + 10 min}, será em {endereço novo}.
 > Qualquer dúvida, fale com o pet shop: {telefone}.
 
-### 🆕 Busca não realizada — o tutor não desceu · `utility` · **não** respeita janela — *G63*
+### Busca não realizada — o tutor não desceu · `utility` · **não** respeita janela — *G63*
 
 Operacional de atendimento em curso — por isso fura a janela de silêncio (§3). Sai **quando o pet
 shop marca "Busca não realizada"**, com a prova completa (`cancelamentos.md` §4.4). O que a
@@ -645,7 +645,7 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 > ⚠️ **Nunca oferecer "levar o pet até a loja".** E o artigo do pet vai dentro da variável (N10).
 > Com taxi dog **"Incluso"**, a mensagem não fala em valor retido.
 
-### 🆕 Pedido de remarcação (o dono mudou o horário ou o roteiro) · `utility` · respeita janela — *N13*
+### Pedido de remarcação (o dono mudou o horário ou o roteiro) · `utility` · respeita janela — *N13*
 
 **Não é o "Fornecedor cancelou"** — o agendamento **continua valendo** (`cancelamentos.md` §5.5).
 O que a mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
@@ -660,7 +660,7 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
 
 > ⚠️ **Template com botões** (quick reply / URL) — conferir os limites da Meta no **G2**.
  
-### 🆕 Serviço concluído · `utility` · respeita janela
+### Serviço concluído · `utility` · respeita janela
  
 > ✅ O **Thor** está pronto! Atendimento concluído no Pet Shop Bicho Feliz.
 > Como foi?
@@ -668,7 +668,7 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
  
 *Com taxi dog, trocar por: "…e já está a caminho de casa."*
  
-### 🆕 Não comparecimento declarado · `utility` · respeita janela
+### Não comparecimento declarado · `utility` · respeita janela
  
 > O Pet Shop Bicho Feliz registrou que o **Thor** não compareceu sábado, 30/08, entre
 > 14h00 e 14h10.
@@ -681,7 +681,7 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
 > iguais — sem a referência do total, a mensagem parece erro de cálculo.
 > `architecture.md` §4.20.
  
-### 🆕 Peso corrigido pelo pet shop · `utility` · respeita janela
+### Peso corrigido pelo pet shop · `utility` · respeita janela
  
 > O Pet Shop Bicho Feliz pesou o **Thor**: **12 kg** (o cadastro dizia 8 kg).
 > Atualizamos o perfil — o preço dos próximos banhos já sai certo, em qualquer pet shop.
@@ -689,7 +689,7 @@ acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md
 > É a transparência que serve de dissuasão (`catalogo-servicos.md` §4.5), e por isso a
 > mensagem é informativa, nunca acusatória.
 
-### 🆕 Pix confirmado · `utility` · respeita janela
+### Pix confirmado · `utility` · respeita janela
 
 Sai quando o pet shop toca **"Recebi o Pix"** na agenda do dia (`AGUARDANDO_PAGAMENTO` →
 `AGENDADO`, `docs/arch/modelagem-dados.md` §3.7.3). É **informação nova**: a reserva está garantida. Não é
@@ -697,7 +697,7 @@ operacional de atendimento em curso, então respeita a janela de silêncio (§3)
 (§1.1), não por pet. O texto final fica para a submissão (**G2**), alinhado com a tela de
 confirmação (`marca-identidade.md` §6.2) e com o M1 (ver *"Antes de submeter"*, no topo do §10).
 
-### 🆕 Reserva cancelada por falta de pagamento · `utility` · **não** respeita janela
+### Reserva cancelada por falta de pagamento · `utility` · **não** respeita janela
 
 Sai quando o pet shop toca **"Cancelar por falta de pagamento"** (`docs/arch/modelagem-dados.md` §3.7.3). Fura
 a janela pelo mesmo motivo do *"Fornecedor cancelou"*: o tutor pode estar a caminho. O que a

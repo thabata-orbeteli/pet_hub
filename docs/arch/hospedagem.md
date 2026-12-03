@@ -84,14 +84,14 @@ webhook**, e testar webhook contra `localhost` exige túnel.
 > **nunca em produção**. Construção: **T-005** (e T-043). O staging com webhook é da E5, que
 > é step 2.
 >
-> ✅ **Como ficou:**
+> ✅ **Como funciona:**
 > - **`PETHUB_AMBIENTE`** (`desenvolvimento` · `demonstracao` · `producao`) é configuração.
 >   Se falta, vale `producao`, como o `DEBUG`. Valor inválido quebra o boot. Ele vira o
 >   `environment` do Sentry, que é o que separa os eventos da demonstração dos de produção no
 >   mesmo projeto.
 > - **A trava do seed olha o banco, não o `DEBUG`** (A11). O seed recusa em três casos: em
 >   `producao`; quando `SEED_DEMO_BANCO` não nomeia o `<host>/<banco>` conectado; e quando o
->   banco tem qualquer conta fora de `@pethub.test`. Esse último veio da revisão de segurança:
+>   banco tem qualquer conta fora de `@pethub.test`. Por quê do último:
 >   a variável sozinha não pega quem copia a string do branch errado para as duas variáveis.
 >   Por isso **o banco da demonstração nasce vazio**: um banco `pethub_demo` novo dentro do
 >   branch, e não os dados copiados de produção.
@@ -119,9 +119,9 @@ um monitor de uptime bate no /health/ e avisa
  
 | O quê | Quando |
 |---|---|
-| **Sentry** — free, 5.000/mês | ✅ **E0** |
-| **`/health/`** — banco na E0, sinal de vida do worker na E5 (G35) | ✅ **E0** (parcial) |
-| **Monitor de uptime** | ⬜ **E0** — pendente |
+| **Sentry** — free, 5.000/mês | **E0** |
+| **`/health/`** — banco na E0, sinal de vida do worker na E5 (G35) | **E0** (banco) |
+| **Monitor de uptime** | **antes do oficial** (`docs/status.md` §11) |
 | **Alerta de `pg_dump` que falhou** | **antes do oficial, com o worker (T-021)** |
 | **Alerta de horizonte de vagas curto** | **E4** |
 | **Alerta de reconciliação com divergência** | **step 2** *(sem gateway no MVP)* |
