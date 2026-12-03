@@ -154,7 +154,7 @@ responsabilidade legal. O nome no catálogo é **"escovação de dentes"**, e s�
   existe no catálogo com outro nome**: quem remove subpelo é o
   **trimming** (§1.7) e o **stripping** (§1.8). Criar "deslanche" seria um terceiro nome
   para o que os dois já fazem.
-- **Taxa de manejo** — não é serviço. Virou **condição do pet** (§4.2 e §4.6).
+- **Taxa de manejo** — não é serviço. É **condição do pet** (§4.2 e §4.6).
 > ⚠️ **Risco de nomenclatura, aberto:** parte do mercado vende esse trabalho como
 > *"deslanche"*, e o tutor pode não reconhecer "trimming"/"stripping". O catálogo é fechado
 > para matar sinônimo, mas o nome escolhido precisa ser o que o cliente reconhece. **Levar
@@ -390,7 +390,7 @@ tiver menos de ~1 ano. **Step 2** — `docs/arch/roadmap.md` §8.8 e `notificaco
 São **três estados, não dois** — "não oferece" é diferente de "oferece de graça", e
 tratar os dois como o mesmo faz o catálogo mentir para o cliente.
  
-> Virou regra geral em `architecture.md` §4.9: **toda declaração do fornecedor tem três
+> É regra geral em `architecture.md` §4.9: **toda declaração do fornecedor tem três
 > estados, nunca dois.** Vale para serviços e para condições (§4.6).
  
 ### 5.1 ⚠️ O modo varia por célula, não só por serviço
@@ -535,9 +535,8 @@ adicionais o fornecedor oferece ou não oferece — e quando não oferece, o mod
 > `Spitz + tosa na tesoura + obs: "tosa ursinho"` resolve sem nenhuma categoria nova.
 > §6.2, e §8.1 como evolução no step 2.
  
-**Por que isto está escrito como princípio, e não só como tabela:** a discussão que gerou
-esta seção começou com uma pelagem e quase virou uma matriz clínica de cinco colunas.
-Escrever a regra evita repetir a conversa na próxima raça.
+**Por quê, como princípio e não só como tabela:** sem a regra, cada raça nova puxa o catálogo
+para uma matriz clínica.
  
 ---
  

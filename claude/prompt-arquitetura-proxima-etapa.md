@@ -1,20 +1,18 @@
 # Kickoff — próximo chat de arquitetura
 
-> **Ponto de partida — 25/11/2026.** O retrato da hora fica no topo do `docs/status.md`
-> (*"Situação em 25/11/2026"*), não aqui.
+> O retrato da hora fica no topo do `docs/status.md` (*"Situação em …"*), não aqui.
 >
-> Colar no início da próxima conversa de arquitetura. Substitui qualquer kickoff anterior. O
-> Git é a fonte da verdade (`orquestracao-e-modelos.md` §8): ler do repositório, não da memória
-> da conversa passada.
+> Colar no início da próxima conversa de arquitetura. O Git é a fonte da verdade
+> (`orquestracao-e-modelos.md` §8): ler do repositório, não da memória da conversa passada.
 
 ```
 Antes de propor qualquer coisa, leia:
 
 1. docs/fila.md — a próxima tarefa `a fazer` (na ordem física, com as ordens de "Como usar")
    e TODAS as `parado`, com o motivo de cada uma.
-2. docs/status.md — o topo, "Situação em 25/11/2026" (ou o mais recente), e o §11
+2. docs/status.md — o topo, "Situação em …" (o mais recente), e o §11
    "Antes do oficial (sem código)".
-3. docs/architecture.md §6 — as linhas mais recentes (25/11/2026 em diante) e §7, os G com
+3. docs/architecture.md §6 — as linhas mais recentes e §7, os G com
    gatilho na próxima tarefa.
 
 Depois me traga, nesta ordem:

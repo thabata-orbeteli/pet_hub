@@ -3,7 +3,6 @@
 > Requisito de produto e sua consequência de modelagem. Alimenta as sub-decisões
 > **3.5** (disponibilidade) e **3.6** (agendamento e itens) de `docs/arch/modelagem-dados.md`.
 >
-> **Data:** 24/08/2026
 > **Origem:** requisito de produto (Thábata)
  
 ---

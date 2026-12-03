@@ -363,7 +363,7 @@ carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, lo
   (`ErroDeReserva` → `ReservaInvalida`), sem classe nova (G39 continua valendo).
   `agendamentos.services.reserva` reexporta os dois nomes.
 - **A grade de 30 é `fornecedores.models.MINUTOS_DA_GRADE`**, a mesma constante do CHECK de
-  `duracao_vaga_minutos` e do passo da disponibilidade — o único nome da grade. Não virou parâmetro em `nucleo/parametros.py`: o passo da grade é **estrutura**,
+  `duracao_vaga_minutos` e do passo da disponibilidade — o único nome da grade. Não é parâmetro em `nucleo/parametros.py`: o passo da grade é **estrutura**,
   não regra de negócio (`architecture.md` §4.12).
 - **A linha grava o modo EFETIVO, não o cadastrado.** `INCLUSO` só quando o preço realmente
   zerou (âncora no carrinho); item incluso sem âncora vira `COBRADO` com o preço avulso —
@@ -385,8 +385,7 @@ carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, lo
 - **A recusa "duração maior que a vaga" (`docs/arch/concorrencia-agenda.md` §10.9-B) não mudou de lugar** — a composição não
   conhece `Fornecedor.duracao_vaga_minutos` nem `Reserva`; essa conferência continua em
   `criar_reserva`.
-- **`criar_reserva` compõe; preço e duração nunca vêm do chamador (E3.2a, `docs/arch/concorrencia-agenda.md` §10.9-C
-  substituída).** `ItemFixo`/`ItemMovel` trocam `duracao_minutos` pelo carrinho (`servicos`);
+- **`criar_reserva` compõe; preço e duração nunca vêm do chamador (E3.2a, `docs/arch/concorrencia-agenda.md` §10.9-C).** `ItemFixo`/`ItemMovel` trocam `duracao_minutos` pelo carrinho (`servicos`);
   a composição de TODOS os itens roda inteira antes do primeiro `SELECT … FOR UPDATE`
   (`docs/arch/concorrencia-agenda.md` §10.7) — leitura de catálogo não entra na janela do lock. `Composicao` passa a carregar o
   snapshot do pet (`especie`/`porte`/`pelagem`/`peso_kg`) no momento em que a célula foi
@@ -473,7 +472,7 @@ atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
  
 ⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — `docs/arch/roadmap.md` §8.18.
 
-✅ **O taxi dog entra no piloto (onda 1)**, e o preço é escolha do fornecedor, em
+✅ **O taxi dog é MVP**, e o preço é escolha do fornecedor, em
 **três estados** (`architecture.md` §4.9): **não oferece** · **oferece com taxa** · **oferece incluso**. No
 snapshot `taxi_dog` da `Reserva` (§3.6.2), **valor 0 significa incluso**; na tela aparece
 **"Incluso"**, nunca "R$ 0,00" (`architecture.md` §4.18). Continua **cobrado por reserva, não por pet**. A
@@ -894,7 +893,7 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 > de três meses atrás continua verdadeira.
 
 > ⬜ **Adiado:** o ramo **taxi dog** do §3.6.10. A `Reserva` ainda
-> não tem o campo `taxi_dog` (**onda 1**, §3.5.4); quando ele entrar, o fixo com taxi dog passa a exigir
+> não tem o campo `taxi_dog` (MVP, §3.5.4); quando ele entrar, o fixo com taxi dog passa a exigir
 > endereço pela mesma porta (`_validar_endereco`). O endereço confere contra a área do taxi dog
 > (§3.8.3), **só com bairros ativos** — a mesma regra da busca (§3.6.10).
  
@@ -925,7 +924,7 @@ consulta, e o carrinho não tinha a lista do que o fornecedor oferece para aquel
 - **`catalogo.services.celulas_oferecidas(pet)` e `servicos_oferecidos(fornecedor, pet)`** — a
   regra do que se pode vender a um pet num lugar só: célula do porte e da pelagem dele, de
   item **ativo**, em modo `COBRADO`/`INCLUSO`, de serviço **ativo e não bloqueado** (§5.7).
-  **A busca passou a ler a mesma regra** (`busca._tem_celula_para`): o pet shop só aparece
+  **A busca lê a mesma regra** (`busca._tem_celula_para`): o pet shop só aparece
   na lista se o carrinho tem o que vender nele.
 - **Admin:** o campo entra em `CAMPOS_DO_AGENDAMENTO` e fica **readonly**. Como `save_model`
   só chama `remanejar`, um campo editável ali seria edição que some em silêncio (`architecture.md` §4.23).
@@ -1285,7 +1284,7 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 **Piloto: São Bernardo do Campo, Santo André e São Caetano do Sul (SP).** ✅ Semeadas pela
 `regioes` 0002 (G19, fechado).
  
-> ✅ **`BAIRRO` é curado antes do piloto (G55)** — taxi dog na onda 1 (§3.5.4) e bairro no
+> ✅ **`BAIRRO` é curado antes do piloto (G55)** — taxi dog no MVP (§3.5.4) e bairro no
 > cartão da busca (§3.8.6).
 >
 > ✅ **Curado (`regioes` 0004)**: os bairros das três cidades, **só o
@@ -1321,7 +1320,7 @@ AtendimentoRegiao   fornecedor_id, regiao_id,
  
 | Fornecedor | Declara |
 |---|---|
-| **Fixo** | endereço completo + **bairros** onde faz taxi dog *(onda 1)* |
+| **Fixo** | endereço completo + **bairros** onde faz taxi dog |
 | **Móvel** | por cidade, **a cidade inteira** ou **só alguns bairros** |
  
 **Pet Móvel: a cidade inteira ou só alguns bairros.** O dono declara, por cidade, *"a cidade
@@ -1384,7 +1383,7 @@ marca) e a anonimização (`docs/arch/seguranca-lgpd.md` §16.4).
 > ⚠️ **Por que não Google.** Cláusula 6.3 dos Maps Service Terms proíbe cache de lat/lng
 > por mais de 30 dias fora do escopo do próprio usuário.
 >
-> ⚠️ **Nada disso é onda 1.**
+> ⚠️ **A distância entra com a T-039** (§3.8.6).
  
 #### 3.8.6 Busca e ordenação
  
@@ -1461,7 +1460,7 @@ preço** (`architecture.md` §4.18): o filtro de pet é só de quem está logado
 **A região vem de dois lugares:**
 
 - **(a) botões** com as cidades **curadas e ativas** (`Regiao` tipo `CIDADE`) — `BAIRRO` não
-  entra, na onda 1 tudo é por cidade (§3.8.2). **Cada botão é um POST com o `uuid` da região**
+  entra: os botões são por cidade (§3.8.2). **Cada botão é um POST com o `uuid` da região**
   (`architecture.md` §4.2), não um link com a PK;
 - **(b) CEP digitado**, mapeado pela `RegiaoFaixaCep` (§3.8.1) e **consultado no ViaCEP pelo
   servidor**. **A nossa faixa decide primeiro** — é ela que diz se **atendemos** — e **só o CEP
@@ -1498,7 +1497,7 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
 > breadcrumb da chamada ao ViaCEP (o CEP é o path da URL) e variáveis locais — e a correção
 > mexe em `config/settings.py`: **G51**. Abuso do endpoint anônimo: **G52**.
 
-**Geolocalização do navegador: onda 2**, junto com a distância e a geocodificação (G21).
+**Geolocalização do navegador: step 2** (§3.8.6); a distância e a geocodificação são da T-039 (G21).
 
 #### 3.8.8 Decisões de construção da E3.3a e da E3.3b
 
@@ -1513,7 +1512,7 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
 - **Cobertura:** o móvel entra por `AtendimentoRegiao` (`ATENDIMENTO_MOVEL`) na cidade,
   **sem olhar `ParadaMovel`** (§3.5.5.8). O fixo entra pela região do endereço, que pode
   ser a cidade ou um bairro filho dela (`pai`). Só entram fornecedor ativo e região ativa.
-- **Região que não é `CIDADE` é recusada** com `ValueError` até a onda 2 (§3.5.5.7). Sem
+- **Região que não é `CIDADE` é recusada** com `ValueError`: no MVP a busca é por cidade (§3.5.5.7). Sem
   isso, um bairro devolveria lista vazia em silêncio (`architecture.md` §4.23).
 - **Aptidão por `Exists` correlacionado por fornecedor**, sobre a matriz (célula
   `COBRADO`/`INCLUSO` de item ativo, §3.4.7) e sobre a `PoliticaCondicao` (`atende=True`,
@@ -1522,8 +1521,8 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
   para a composição. A reserva reconfere na data real do atendimento (R4).
 - **Uma composição por candidato**, sem otimizar. No volume do piloto (poucos fornecedores
   por cidade) isso custa algumas queries por linha. O que dispara a revisão é o volume.
-- **Ordem `(nome, id)`**: determinística e provisória. A ordenação de verdade é onda 2
-  (§3.8.6).
+- **Ordem `(nome, id)`**: determinística e provisória. A ordenação de verdade é a do §3.8.6
+  (T-039).
 
 **E3.3b.** O `ResultadoBusca` ganhou `proxima_vaga`, e a busca passou a registrar quando
 volta vazia.
@@ -1560,7 +1559,7 @@ volta vazia.
   próxima vaga, que dependem dela. **`criar_reserva` continua levantando**: no checkout
   não há lista a proteger.
 - **Ficou fora:** relatório e tela das buscas sem resultado (`docs/arch/roadmap.md` §8.20, step 2), próxima vaga
-  do fixo, distância, avaliação, ordenação (onda 2) e views.
+  do fixo, distância, avaliação, ordenação (T-038, T-039) e views.
 
 **E3.x1.** Atrito do aceite da E3: a busca devolvia o **instante** da próxima
 vaga, e `criar_reserva` pede a **`ParadaMovel`**. A E4 teria de reler `vagas_livres_movel` e
@@ -1671,7 +1670,7 @@ Van       fornecedor_id, apelido, placa, ativa              ← É o pet shop ·
 receita por van   =   GROUP BY agendamento.van_id
 ```
  
-> ⚠️ **O dado precisa nascer na onda 1**, mesmo com o relatório na onda 2 — `architecture.md` §4.13.
+> ⚠️ **O dado precisa nascer com o agendamento**, antes de qualquer relatório — `architecture.md` §4.13.
 >
 > ⚠️ **E a atribuição precisa refletir a realidade** — se o sistema atribuiu a van 1 e foi a
 > van 2, o custo por van mente. Por isso o remanejo no painel do dia tem que ser **fácil e
@@ -1770,15 +1769,15 @@ LUCRO DO MÊS                                        R$ 7.500
  
 #### 3.9.6 Recorte
  
-| | Onda 1 | Onda 2 | Step 2 |
-|---|---|---|---|
-| `Empresa`, `Van`, `CustoFornecedor` no modelo | ✅ | | |
-| **Tela de resultado** — margem por van e lucro, com **"Custos sem divisão"** | ✅ | | |
-| Custo recorrente (trechos de valor) e rateio entre as vans escolhidas *(3.9.4)* | ✅ | | |
-| Tela própria de lançamento, nos três tamanhos | ✅ | | |
-| Seletor de unidade e consolidado | | ✅ | |
-| Comparativo entre meses · ponto de equilíbrio | | | ✅ **candidato a pago** |
-| **Resultado por funcionário** (Pet Shop) — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (`docs/arch/telas.md` §17.11.15) | | | ✅ |
+| | MVP | Step 2 |
+|---|---|---|
+| `Empresa`, `Van`, `CustoFornecedor` no modelo | ✅ | |
+| **Tela de resultado** — margem por van e lucro, com **"Custos sem divisão"** | ✅ | |
+| Custo recorrente (trechos de valor) e rateio entre as vans escolhidas *(3.9.4)* | ✅ | |
+| Tela própria de lançamento, nos três tamanhos | ✅ | |
+| Seletor de unidade e consolidado (telas de multi-unidade, `CLAUDE.md`) | | ✅ |
+| Comparativo entre meses · ponto de equilíbrio | | ✅ **candidato a pago** |
+| **Resultado por funcionário** (Pet Shop) — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (`docs/arch/telas.md` §17.11.15) | | ✅ |
  
 > ⚠️ **A tela de resultado tem que ser dele** — olhar o número no lugar dele não testa nada. O
 > lançamento também é dele (3.9.4).

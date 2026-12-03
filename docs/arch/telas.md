@@ -2,7 +2,9 @@
 > original e **não muda**.
 > Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
 
-## 17. E3.5 — as telas que a E3 deixou para trás · *implementação incompleta — C5 (checkout) e C6 (agenda do dia) ainda são placeholders (status.md L5)*
+## 17. E3.5 — as telas que a E3 deixou para trás
+
+> O andamento da implementação está em `docs/status.md` e `docs/fila.md`.
 
 A E3 fechou busca e reserva **como serviço**. O registro de aceite dela lista `views`
 entre o que ficou fora do recorte. Se a E4 seguir o mesmo padrão, o projeto chega ao
@@ -58,10 +60,10 @@ guardião no repositório.**
 ### 17.3 Fora do recorte
 
 Pagamento (**E5**) · roteiro semanal de vagas e fila do dia (**E4**) · ordenação,
-distância, avaliação como filtro (**onda 2**) · catálogo de estilos de tosa com
+distância, avaliação como filtro (**T-038, T-039**) · catálogo de estilos de tosa com
 foto (**step 2** — no MVP o estilo vai na observação).
 
-> ⚠️ O **fornecedor fixo** e o **taxi dog** não estão nesta lista: são onda 1 (§17.11.4), e a
+> ⚠️ O **fornecedor fixo** e o **taxi dog** não estão nesta lista: são MVP (§17.11.4), e a
 > busca → carrinho → checkout do fixo é escopo da E3.5. O gatilho do G45 é **antes do piloto**.
 
 > ⚠️ **As telas validadas dependem de leitura nova na camada de serviço:** os
@@ -129,7 +131,7 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
   fixa de dias (sem locale). Sem vaga: **"sem vaga aberta ainda"** — o móvel não sai da lista
   (`docs/arch/modelagem-dados.md` §3.5.5.8).
 - **Preço só com pet e serviços**, direto do `preco_centavos` da composição; sem
-  estrelas/avaliação (onda 2).
+  estrelas/avaliação (entram com a T-039, §17.11.4).
 - **HTMX:** o formulário troca só `#resultados`; as caixas de serviço acompanham o pet por
   *out-of-band swap* (`hx-swap-oob`, atributo, sem JS). A mesma URL devolve página ou
   fragmento, então a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` (o
@@ -246,8 +248,7 @@ sem migration e sem campo novo.
 - **`deslocamento_medio_minutos` em todo móvel** (L10).
   - Cada carga, nos dois cenários, preenche o campo **no banco inteiro**, só onde está nulo.
   - Valor declarado não é tocado.
-  - O motivo apareceu ao rodar no banco de dev: os móveis do cenário de dev, de antes, ficariam sem
-    o campo.
+  - Por quê: os móveis de um banco de dev carregado antes do campo ficariam sem ele.
   - O comentário e o `clean` do model continuam com a T-026 (`docs/arch/modelagem-dados.md` §3.5.4.5).
 
 ### 17.9 Decisões de construção da C3 (carrinho)
@@ -326,8 +327,8 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
 - **"Revisar e confirmar"** leva a `/fornecedores/<uuid>/confirmar/`, **placeholder da C5**: só abre
   com carrinho pronto e escolha vigente.
 - **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — a mensagem é uma
-  **dívida da E3.5** (G45), não uma decisão de produto: o fixo e o taxi dog são onda 1; só a
-  distância em km segue onda 2 (§17.11.4).
+  **dívida da E3.5** (G45), não uma decisão de produto: o fixo, o taxi dog e a
+  distância em km são MVP (§17.11.4).
 - **A constraint do banco manda na grade de teste:** `parada_movel_na_grade` só aceita horário em
   múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
 - **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
@@ -431,30 +432,20 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   quando há dois recursos no horário — duas vans no Pet Móvel, dois profissionais no Pet Shop
   (§17.11.2).
 
-#### 17.11.4 O que mudou com as ondas
+#### 17.11.4 O que vai ao ar
 
-| | |
-|---|---|
-| **Onda 1 (piloto)** | **Pet Móvel, Pet Shop e taxi dog** |
-| **Onda 2** | **distância em km, ordenação, geolocalização e avaliação na busca** |
-| **Curadoria de bairro** | **antes do piloto** (G55) |
-
-Consequências: o taxi dog (`docs/arch/modelagem-dados.md` §3.5.4) e a área por bairro (`docs/arch/modelagem-dados.md` §3.8.3, `notificacoes.md` §5.8) passam
-a valer no piloto; G45, G47 e G50 ganham o gatilho **antes do piloto**; o G49 foi revisto
-(fixo e móvel juntos já põem mais de um fornecedor na mesma cidade); o `guarda-de-escopo`
-foi atualizado com a definição nova (`architecture.md` §12.2).
-
-✅ **As ondas não organizam o trabalho.**
+**Não há ondas: tudo abaixo é MVP.**
 
 | | |
 |---|---|
 | **O que vai ao ar primeiro** | **o MVP inteiro**, como **teste não oficial** (Studio Pet Móvel + Pet Shop fixo de colegas + demo fictícia) |
-| **Distância em km, ordenação, geolocalização, nota na busca, G21** | **MVP** — T-038, T-039 |
-| **Curadoria de bairro (G55) · taxi dog por bairro** | **MVP** — T-009, T-011, T-012 |
+| **Pet Móvel, Pet Shop e taxi dog** | **MVP** — o taxi dog em `docs/arch/modelagem-dados.md` §3.5.4 |
+| **Distância em km, ordenação, nota na busca, G21** | **MVP** — T-038, T-039 · geolocalização do navegador é **step 2** (`docs/arch/modelagem-dados.md` §3.8.6) |
+| **Curadoria de bairro (G55) · taxi dog por bairro** | **MVP** — T-009, T-011, T-012 · área por bairro em `docs/arch/modelagem-dados.md` §3.8.3, `notificacoes.md` §5.8 |
 | **Lançamento oficial** | depois da lista *"Antes do oficial"* (`docs/status.md` §11) |
 
-O texto acima e as menções a "onda 1" e "onda 2" no resto do documento ficam como histórico.
-Onde dizem "onda 2", hoje leia "MVP".
+G45, G47 e G50 têm o gatilho **antes do piloto**. O `guarda-de-escopo` lê esta seção
+(`architecture.md` §12.2).
 
 #### 17.11.5 Agenda do dia do pet shop
 
@@ -481,30 +472,29 @@ Onde dizem "onda 2", hoje leia "MVP".
   (`docs/arch/seguranca-lgpd.md` §16.2).
 - **Selo "1ª vez" só para cliente novo _neste pet shop_.** Quem já foi atendido **por este pet
   shop** não recebe selo; atendimento em outro pet shop da plataforma não conta. **O cartão não
-  mostra o horário em que o agendamento foi feito.** É a contrapartida do N3 revista
+  mostra o horário em que o agendamento foi feito.** É a contrapartida do N3
   (`notificacoes.md` §9.1) — risco no **G56**.
 - **Layouts:** tablet de 1024 px **organizado por van** (Pet Móvel) · celular de 390 px · Pet
-  Shop **organizado por profissional**. Versão revista em §17.11.12.
+  Shop **organizado por profissional**. Detalhe em §17.11.12.
 
 #### 17.11.6 Mocks e regra de trabalho das telas
 
 - **Mocks em `docs/mocks/`**, um HTML por tela. Referência, não código (topo da §17.11).
-- ✅ **Todas as telas de `docs/mocks/` foram validadas.** A lista, com a etapa de
-  cada tela, está em `docs/telas.md`.
+- **A lista das telas, com a etapa e a situação de cada uma, está em `docs/telas.md`.**
 - **Toda tela em celular, tablet e desktop**, nas versões Pet Móvel e Pet Shop (com e sem taxi
   dog) — §17.4. **Exceção: a tela do motorista do taxi dog, só celular e tablet.** E o
   **Painel da equipe**, só desktop e tablet, porque é interno (§17.11.18).
 - **Fora dos mocks por enquanto:** pagamento, confirmação pós-pagamento, cartão salvo e extrato
-  (dependem do gateway, `docs/arch/roadmap.md` §9.3); lançamento de custos (Admin no piloto, `docs/arch/modelagem-dados.md` §3.9.6).
+  (dependem do gateway, `docs/arch/roadmap.md` §9.3).
 
 #### 17.11.7 Página do pet shop e avaliação
 
 - **Não há página própria do pet shop.** Da busca o tutor vai direto ao **carrinho**, que traz no
   topo o **nome, o tipo** ("Pet Shop" · "Pet Móvel") **e o endereço** — no Pet Móvel, a cidade
   atendida, porque ele não tem endereço para o cliente ir.
-- **A avaliação do pet shop é coletada desde a onda 1** (*"Avaliar"* em Meus agendamentos,
+- **A avaliação do pet shop é coletada no MVP** (*"Avaliar"* em Meus agendamentos,
   §17.11.16). **A nota só aparece com 10 ou mais avaliações, sempre com a quantidade**
-  (`cancelamentos.md` §8.1, C10); a nota **na busca** e a ordenação por ela seguem na onda 2
+  (`cancelamentos.md` §8.1, C10); a nota **na busca** e a ordenação por ela entram com a T-039
   (§17.11.4). É o *"coletar agora, exibir depois"*.
 
 #### 17.11.8 Conta do tutor
@@ -617,7 +607,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   confiabilidade do fornecedor, separada nos relatórios; remarcar **não consome** as 2 remarcações
   tardias.
 
-#### 17.11.12 Agenda do dia v2 e fila do dia — E3.5 (leitura) · E4 (ações)
+#### 17.11.12 Agenda do dia e fila do dia — E3.5 (leitura) · E4 (ações)
 
 - **Três tamanhos.** **Pet Móvel:** *"Todas · Van 1 · …"* — colunas por van no tablet e no desktop;
   no celular, lista única pela hora com a van em cada cartão; a van isolada vira coluna larga
@@ -666,7 +656,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **a reserva não é cancelada na hora** — o tutor tem 15 min para responder e escolhe entre
   remarcar sem taxi dog, remarcar com taxi dog (reserva nova) ou não comparecer pela regra de
   sempre. Voltar é opção do pet shop; levar à loja não é oferecido.
-  ✅ **Telas validadas:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
+  **Telas:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
   estados, as 4 provas, *"Problema nosso"* separado, **sem "Remarcar"/"Cancelar" do pet shop** — e
   `tutor-agendamentos.html` **I1–I3** — as opções do tutor; *"Pode voltar"* é **pedido**, e o pet
   shop pode não conseguir voltar.
@@ -698,7 +688,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **taxi dog em três estados com os bairros** (`docs/arch/modelagem-dados.md` §3.5.4, §3.8.3), **teto de tempo fora** (min, N8) e
   **deslocamento médio** (`docs/arch/modelagem-dados.md` §3.5.4.5).
 
-#### 17.11.15 Resultado do mês — onda 1
+#### 17.11.15 Resultado do mês — MVP
 
 - **Pet Móvel:** por van, **"Margem da van"** (decide se a van se paga) **separada** do
   **"Resultado com rateio"** (só fecha o total), + lucro do mês (`docs/arch/modelagem-dados.md` §3.9.5, `architecture.md` §4.20).
@@ -723,7 +713,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   cancelar); retenção **por pet**, com os valores que ficam e que voltam; botão principal
   **"Manter agendamento"**.
 - **Remarcar:** mesmo serviço e preço; com menos de 4h avisa *"1ª de 2"* e o limite de 30 dias
-  (`architecture.md` §2.4); os pets da reserva continuam juntos (`multiplos-pets.md` §3.3). **Onda 1** — depende do
+  (`architecture.md` §2.4); os pets da reserva continuam juntos (`multiplos-pets.md` §3.3). **MVP** — depende do
   **G44** (reconferir a contiguidade com os outros pets da reserva).
 - **Consulta por atraso** (1h30 do combinado, `architecture.md` §7): *"Consigo aguardar"* / *"Não consigo"* →
   remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).

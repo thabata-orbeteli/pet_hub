@@ -1,12 +1,10 @@
 # Pet Hub — Ambiente de Desenvolvimento
 
-Última atualização: **25/11/2026**.
-
 ---
 
-## Status atual
+## O ambiente
 
-### ✅ Pronto
+### O que está instalado
 
 | Item | Detalhe |
 |---|---|
@@ -15,7 +13,7 @@
 | Plugins no Claude Code | 4 ativos no escopo `user` + `pyright-lsp` no escopo `project` (ver abaixo) |
 | MCP do GitHub | Conectado via PAT fine-grained, 45 tools |
 | Repositório | Pasta `~/projetos/pet_hub` + repo no GitHub |
-| `docs/architecture.md` | Criado. **Ponto 1 (stack) fechado** · **dividido**: núcleo de 688 linhas + 8 arquivos em `docs/arch/`, numeração das seções preservada — ~62 mil tokens a menos por sessão |
+| `docs/architecture.md` | Núcleo + 8 arquivos em `docs/arch/`, numeração das seções preservada. Por quê: ~62 mil tokens a menos por sessão |
 | Docker Desktop | Com WSL2 |
 | Postgres | 16.15 validado, local via Docker Compose |
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
@@ -29,34 +27,27 @@
 | Render | Blueprint `pet-hub` → serviço `pethub-web`, plano Free, região Ohio |
 | No ar | `/health/` responde 200 contra o Neon |
 
-### ⬜ A aplicar agora
+### Ainda não existe
 
-| Item | Onde está especificado |
+| Item | Quando |
 |---|---|
-| **`permissions.defaultMode: auto` + allowlist + `deny`** | `orquestracao-e-modelos.md` §4.3 |
-| **Hook de lembrete de etapa** (`.claude/hooks/lembrete-etapa.sh`) | `orquestracao-e-modelos.md` §4.2 — **entra antes ou junto** do item acima |
-
-### ⏳ Ainda bloqueado
-
-| Item | Bloqueado por |
-|---|---|
-| Background Worker | **G35** — entra na E5, com a primeira tarefa agendada |
+| Background Worker | **G35** — o worker roda só local (T-021); o que liga no teste se decide na T-043 (`CLAUDE.md`, Infraestrutura) |
 | Cloudflare R2 | vai junto com o worker |
-| Monitor de uptime | — |
-| Gateway de pagamento | Ponto 5 — critérios eliminatórios em `docs/arch/roadmap.md` §9.3 |
+| Monitor de uptime | antes do oficial (`docs/status.md` §11) |
+| Gateway de pagamento | **step 2** — critérios eliminatórios em `docs/arch/roadmap.md` §9.3 |
 
-### ❌ Removido da lista
+### Fora do ambiente, de propósito
 
-- **`supabase`** — descartado como opção preferencial
+- **`supabase`** — não é a opção preferencial
   (`docs/arch/roadmap.md` §9.6). Não instalar.
-- **`vercel`** — era pressuposto de stack JS. Com Django, não se aplica.
+- **`vercel`** — pressupõe stack JS. Com Django, não se aplica.
 - **Fluxo nativo do Neon** (`neon.ts`, `neon deploy`, driver serverless, MCP do Neon) —
   recusado por desenho, criaria caminho de deploy concorrente com o Render
   (`docs/arch/hospedagem.md` §13.8). Do Neon usa-se só a connection string direta.
 - **`typescript-lsp`** — não haverá frontend em TS.
-- **Os 3 plugins `voltagent` e o marketplace de terceiro** — removidos
-  (`orquestracao-e-modelos.md` §0). Duplicavam `security-guidance` e `pr-review-toolkit`,
-  descrevem outro stack, e começavam frios.
+- **Os 3 plugins `voltagent` e o marketplace de terceiro**
+  — duplicam `security-guidance` e `pr-review-toolkit`,
+  descrevem outro stack e começam frios.
 
 ---
 
@@ -72,12 +63,9 @@ não vão pro Git.
 | `pr-review-toolkit` | Agentes de review de pull request |
 | `superpowers` | Pacote de skills de desenvolvimento |
 
-> ⚠️ **`pr-review-toolkit` a reavaliar na E2.** Com o `revisor-de-codigo` no ar, ele
-> provavelmente virou redundante (`orquestracao-e-modelos.md` §3.1).
->
-> ⚠️ **`commit-commands` e `pr-review-toolkit` com ZERO uso em 91 dias** (dado
-> do painel `/plugin`). Ficam ligados por ora; **reavaliar na E5**. O `pr-review-toolkit`
-> provavelmente perdeu a função para o `revisor-de-codigo`.
+> ⚠️ **`commit-commands` e `pr-review-toolkit`: reavaliar na E5.** Zero uso em 91 dias (painel
+> `/plugin`), e o `pr-review-toolkit` provavelmente é redundante com o `revisor-de-codigo`
+> (`orquestracao-e-modelos.md` §3.1).
 
 ### No escopo `project`
 
@@ -478,7 +466,7 @@ tamanho sem imprimir o conteúdo.
 - **Chave que apareceu em qualquer output é chave queimada** — rotaciona,
   não avalia o risco.
 
-> ⚠️ **As duas regras acima agora também estão no `deny` do Claude Code**
+> ⚠️ **As duas regras acima também estão no `deny` do Claude Code**
 > (`orquestracao-e-modelos.md` §4.3) — `.env` barrado pelo Read e pelas vias de Bash.
 > **A trava por Bash é lombada, não muro:** variação de shell escapa do padrão. A proteção
 > de verdade continua sendo `.env` fora do Git mais o grep do pre-commit.
@@ -495,8 +483,8 @@ caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**. Regi
 
 `gh issue*` e `mcp__github__issue_write` **ficam no `deny`**, de propósito. **Issue é como o
 trabalho entra na fila** do `rodar-fila.sh`: o agente **propõe no PR**, e **a Thábata decide
-o que vira tarefa**. É deliberado, não esquecimento. No PR #47 a issue das referências por
-número de linha e por prosa ficou escrita na descrição, para ela abrir.
+o que vira tarefa**. É deliberado, não esquecimento: a issue proposta vai escrita na descrição do PR, para
+ela abrir.
 
 ### Variáveis de produção (Render)
 
@@ -646,7 +634,7 @@ segredo no diff em stage → `ruff check .` → `pytest`. O CI roda o mesmo
 - **O ruff é só erro real:** `select = ["E9", "F"]` no `pyproject.toml` —
   sintaxe, import morto, variável sem uso, nome indefinido. **Sem isort e sem
   formatter, de propósito:** estilo não barra commit.
-- **Clone de antes de 24/09 precisa reinstalar** —
+- **Clone sem o ruff precisa reinstalar** —
   `.venv/bin/pip install -r requirements-dev.txt` traz o ruff. Sem ele, o hook
   para com a mensagem de como instalar, em vez de pular a checagem.
 
@@ -668,7 +656,7 @@ teste nenhum, e o CI segue rodando ruff + pytest em todo PR. ⚠️ **Se um test
 passar a ler arquivo de `docs/`, esta regra cai** — o hook teria que rodar o
 pytest também nesse caso.
 
-**O hook roda o pytest sem os testes `lento`; o CI roda todos**. A suíte inteira levava ~5 min no hook. Medido em 16/11, com 959 testes:
+**O hook roda o pytest sem os testes `lento`; o CI roda todos**. Por quê: a suíte inteira leva ~5 min. Medido com 959 testes:
 
 | | Tempo |
 |---|---|
@@ -750,28 +738,7 @@ localmente.
 
 ---
 
-## Onde o projeto está — **E3.5**
+## Onde o projeto está
 
-E3 (busca e reserva) foi aceita e corrigida — `architecture.md` registra E3.x1,
-E3.x2 e E3.x3. O `claude/testar-telas.md` tem o cenário do seed e a busca sem cadastro; o
-roteiro tela a tela de C2…C6 **ainda não foi escrito** (`docs/status.md` L6) — e C5 (checkout)
-e C6 (agenda do dia) ainda são placeholders (L5).
-
-> ⚠️ **O calendário do `orquestracao-e-modelos.md` §9 lista itens de E1 a E3 que podem ter
-> sido pulados** — as skills `nova-entidade` e `migration-segura`, o uso do
-> `revisor-de-agenda`, o religamento do plugin `design`. Conferir contra o código antes de
-> considerar aquelas etapas fechadas.
-
-## Próximo passo
-
-1. **Aplicar o §4.3 e o §4.2 da orquestração** — modo de permissão e hook de lembrete.
-2. ✅ **`seed_demo` corrigido** — o seed agora tem fornecedores
-   **fixos** (95–98% do mercado) e móveis; cenário em `claude/testar-telas.md`.
-3. **Olhar o G45 com o fixo no banco** — *"o fixo continua sem horário na busca"*. A
-   pendência existe desde E3 mas nunca apareceu na tela, porque não havia fixo para
-   renderizar. **Agora há:** `seed_demo --fixo` e a busca em Santo André.
-4. **Conferir se os templates de E3 têm premissa de móvel** — vocabulário de *parada* e
-   *vaga* onde o fixo precisa de *slot de agenda*. Eles foram escritos quando o seed só
-   tinha van.
-5. Seguir para **E4 — vagas, fila e custos**. ⚠️ O **rateio** de E4 é Opus (§6.2).
+O andamento está em `docs/status.md` e a próxima tarefa em `docs/fila.md`.
 

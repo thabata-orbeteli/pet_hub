@@ -94,7 +94,7 @@ usuários reais depois do MVP.
   --color-text-main: #17201F;
   --color-text-muted: #4C5654;
 
-  /* Status: uma escala só, tutor e balcão — todos ≥ 7:1 (AAA) · 14/11/2026 */
+  /* Status: uma escala só, tutor e balcão — todos ≥ 7:1 (AAA) */
   --color-success: #165D3A;  --color-success-bg: #E9F4EE;
   --color-warning: #774700;  --color-warning-bg: #FDF1DD;
   --color-danger:  #992019;  --color-danger-bg:  #FCEBEA;
@@ -103,11 +103,11 @@ usuários reais depois do MVP.
   --font-display: "Manrope", sans-serif;
   --font-body: "Inter", sans-serif;
 
-  /* Tamanhos do tutor que o Tailwind não tem (§3.3) — T-002, 16/11/2026 */
+  /* Tamanhos do tutor que o Tailwind não tem (§3.3) — T-002 */
   --text-titulo: 1.375rem;          /* 22px → classe text-titulo */
   --text-titulo-pagina: 1.75rem;    /* 28px → classe text-titulo-pagina */
 
-  /* Alvo de toque (§3.4) — T-003, 17/11/2026 */
+  /* Alvo de toque (§3.4) — T-003 */
   --spacing-toque: 3rem;            /* 48px → classe min-h-toque / min-w-toque */
   --spacing-toque-balcao: 3.5rem;   /* 56px — vale sob data-registro="balcao" */
 }
@@ -286,7 +286,7 @@ genérico.** Ninguém escolhe o texto à mão.
 |---|---|---|
 | Atendimento anterior demorou | **deduzido:** o atendimento anterior da mesma van ainda está em andamento além do previsto | "O atendimento anterior levou mais tempo que o previsto. Nova previsão para o {pet}: entre {hora_inicio} e {hora_fim}. Avisamos de novo se mudar." |
 | Trânsito — van | **declarado + medido:** o operador ligou "Trânsito pesado hoje" **e** o tempo desde a conclusão do cliente anterior passou do deslocamento médio do fornecedor | "A equipe pegou trânsito a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
-| Trânsito — motorista do taxi dog (onda 1) | mesma regra da van | "{motorista} pegou trânsito no caminho. Nova previsão de busca: entre {hora_inicio} e {hora_fim}." |
+| Trânsito — motorista do taxi dog | mesma regra da van | "{motorista} pegou trânsito no caminho. Nova previsão de busca: entre {hora_inicio} e {hora_fim}." |
 | A caminho | **deduzido:** o anterior já foi concluído e a van não chegou — sem trânsito declarado, ou com trânsito declarado que a medição não confirmou | "A equipe já está a caminho de vocês. Nova previsão: entre {hora_inicio} e {hora_fim}." |
 | Sem motivo (**padrão**) | nenhum dos casos acima — ex.: o primeiro cliente do dia, que não tem medição | "A equipe está um pouco atrasada. Nova previsão: entre {hora_inicio} e {hora_fim}." |
 | Atraso longo | passou de {limite} | "O atraso passou de {limite}. Você pode esperar ou cancelar sem custo." Botões: "Vou esperar" · "Cancelar sem custo" |
@@ -513,7 +513,7 @@ Não compareceu**.
 
 ### 7.1 Atraso no trajeto ✅
 
-Na tela da van (e, no fluxo do motorista do taxi dog — onda 1 —, ao lado de "A caminho"):
+Na tela da van (e, no fluxo do motorista do taxi dog, ao lado de "A caminho"):
 
 | Controle | Texto | Observação |
 |---|---|---|
