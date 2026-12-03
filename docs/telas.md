@@ -277,4 +277,4 @@ Ordem de entrega: 7 → 8 → 9 → 10 → 5 → 6 → 11 → 12.
       bairro.
     - **(c)** `dados-do-pet-shop.html` (2, T1) e `painel-equipe.html` (P8, P12, P13): uma linha por
       cidade; no back-office, *"Ver os {N} bairros"* abre a lista (`details` nativo), para quem aprova
-      ver que a área é parcial. → levar ao arquiteto: T-076 e T-065 também mostram o resumo.
+      ver que a área é parcial. → levar ao arquiteto: T-076 e T-072 também mostram o resumo.
