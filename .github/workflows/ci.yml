@@ -49,7 +49,8 @@ jobs:
   # mesmo usuário, lendo o ambiente dos seguintes (G95).
   test-local:
     name: test
-    if: vars.CI_RUNNER == 'self-hosted'
+    # PR de fork nunca chega ao runner da máquina dela.
+    if: vars.CI_RUNNER == 'self-hosted' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, pethub-ci]
     env:
       DJANGO_SECRET_KEY: chave-somente-para-ci-nao-e-segredo-real
@@ -69,12 +70,14 @@ jobs:
           PGBIN=/usr/lib/postgresql/16/bin
           PGDATA="$RUNNER_TEMP/pg"
           "$PGBIN/initdb" -D "$PGDATA" -U pethub_ci --auth=trust > /dev/null
-          PORTA=$(python3.12 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+          # Só socket, sem porta: o serviço do runner bloqueia localhost (IPAddressDeny).
+          SOCK="$RUNNER_TEMP/pgsock"
+          mkdir -p "$SOCK"
           "$PGBIN/pg_ctl" -D "$PGDATA" -l "$RUNNER_TEMP/pg.log" -w start \
-            -o "-p $PORTA -k $RUNNER_TEMP -c listen_addresses=127.0.0.1"
-          "$PGBIN/createdb" -h 127.0.0.1 -p "$PORTA" -U pethub_ci pethub_ci
+            -o "-k $SOCK -c listen_addresses=''"
+          "$PGBIN/createdb" -h "$SOCK" -U pethub_ci pethub_ci
           echo "PGDATA_DO_JOB=$PGDATA" >> "$GITHUB_ENV"
-          echo "DATABASE_URL=postgresql://pethub_ci@127.0.0.1:$PORTA/pethub_ci" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgresql://pethub_ci@$(python3.12 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SOCK")/pethub_ci" >> "$GITHUB_ENV"
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest

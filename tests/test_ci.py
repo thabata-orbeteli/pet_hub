@@ -56,6 +56,29 @@ def test_nenhum_segredo_chega_ao_job_local():
     assert "secrets: inherit" not in LOCAL
 
 
+def test_pr_de_fork_nunca_chega_ao_runner_local():
+    # O script recusa repositório público, mas a trava não pode depender só dele.
+    assert (
+        "if: vars.CI_RUNNER == 'self-hosted' && (github.event_name == 'push' || "
+        "github.event.pull_request.head.repo.full_name == github.repository)"
+    ) in LOCAL
+
+
+def test_o_postgres_do_job_local_so_atende_por_socket():
+    # O serviço bloqueia localhost e rede local (IPAddressDeny): o job não alcança o
+    # Postgres de desenvolvimento, e o dele não abre porta.
+    assert "listen_addresses=''" in LOCAL
+    assert "127.0.0.1" not in LOCAL
+    assert "DATABASE_URL=postgresql://pethub_ci@$(" in LOCAL
+
+
+def test_o_servico_do_runner_nao_alcanca_a_rede_local():
+    script = (RAIZ / "scripts" / "runner-local.sh").read_text(encoding="utf-8")
+    assert "IPAddressDeny=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16" in script
+    # Só o DNS do WSL passa.
+    assert "IPAddressAllow=$DNS/32" in script
+
+
 def test_os_dois_jobs_rodam_o_ruff_e_a_suite_inteira():
     for job in (HOSPEDADO, LOCAL):
         assert "- run: ruff check .\n" in job

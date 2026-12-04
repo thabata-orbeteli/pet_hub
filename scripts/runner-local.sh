@@ -105,7 +105,13 @@ export ACTIONS_RUNNER_INPUT_TOKEN
     --url "https://github.com/$REPO" --name "$NOME" --labels "$USUARIO" --work _work)
 unset ACTIONS_RUNNER_INPUT_TOKEN
 
-# 5. Serviço com sandbox.
+# 5. Serviço com sandbox. O DNS do WSL (10.255.255.254 com o túnel de DNS) é a única
+#    exceção ao bloqueio de rede local.
+DNS=$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)
+case "$DNS" in
+    *.*.*.*) ;;
+    *) echo "Não achei o DNS IPv4 em /etc/resolv.conf — parei." >&2; exit 1 ;;
+esac
 sudo tee "/etc/systemd/system/$UNIDADE.service" >/dev/null <<EOF
 [Unit]
 Description=Runner local do GitHub Actions - pet_hub (G95, temporario)
@@ -131,6 +137,10 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 InaccessiblePaths=/mnt -/run/WSL
+# Sem localhost nem rede local (o Postgres de desenvolvimento, o Windows, o roteador):
+# o job só sai para a internet, e o DNS do WSL passa.
+IPAddressDeny=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+IPAddressAllow=$DNS/32
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
