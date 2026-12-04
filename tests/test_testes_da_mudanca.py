@@ -217,7 +217,8 @@ def test_vermelho_da_suite_sai_vermelho(repo):
 
 def test_a_fila_real_passa_na_conferencia():
     texto = (RAIZ / "docs" / "fila.md").read_text(encoding="utf-8")
-    assert modulo_fila.conferir(texto) == []
+    feitas = (RAIZ / "docs" / "fila-feitas.md").read_text(encoding="utf-8")
+    assert modulo_fila.conferir(texto, feitas) == []
 
 
 @pytest.mark.parametrize("tarefas, trecho", [

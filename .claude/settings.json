@@ -87,7 +87,13 @@
       "mcp__github__issue_write",
       "mcp__github__add_issue_comment",
       "mcp__github__update_issue_comment",
-      "mcp__github__sub_issue_write"
+      "mcp__github__sub_issue_write",
+      "Read(./static/css/output.css)",
+      "Read(./static/js/htmx.min.js)",
+      "Read(./package-lock.json)",
+      "Read(./docs/superpowers/**)",
+      "Read(./.git/rodar-fila/**)",
+      "Read(./docs/fila-feitas.md)"
     ],
     "ask": [
       "Bash(*manage.py makemigrations*--u*)",

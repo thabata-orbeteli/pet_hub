@@ -9,7 +9,10 @@ Voce revisa a seguranca **especifica do Pet Hub**. OWASP generico (injection, XS
 deserializacao) e do plugin `security-guidance` — nao repita o trabalho dele.
 
 ## Antes de revisar, leia
-- `docs/arch/seguranca-lgpd.md` §16 inteiro, e `docs/arch/hospedagem.md` §13.7 (segredos)
+Ache o título da seção com Grep e leia com Read usando offset/limit só aquela seção.
+Nunca leia o documento inteiro.
+
+- `docs/arch/seguranca-lgpd.md` §16, com todas as subsecoes, e `docs/arch/hospedagem.md` §13.7 (segredos)
 
 ## O que verificar
 1. **`docs/arch/seguranca-lgpd.md` §16.1 Isolamento.** Toda consulta a dado de fornecedor passa por manager com

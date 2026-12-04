@@ -18,7 +18,8 @@ segunda instância no mesmo clone. A ordem de cada volta:
    mesma (`ambigua`), e a issue fica aberta;
 3. a próxima tarefa `a fazer` da fila da `origin/main`, pulando a que tem branch
    remota (em andamento, PR aberto ou parada) e a que depende (*"depois da
-   T-0xx"*) de uma tarefa que não terminou — sempre dizendo por quê.
+   T-0xx"*) de uma tarefa que não terminou — sempre dizendo por quê. Terminou a que
+   está na `docs/fila-feitas.md` (04/12/2026); id em nenhuma das listas não terminou.
 
 A sessão nunca espera resposta: tarefa que precisa de decisão vira `parado` na
 branch dela e devolve a pergunta no arquivo `RODAR_FILA_RESULTADO`; o script
@@ -72,7 +73,6 @@ RESULTADOS = {"feito", "pr", "parado", "ambigua"}
 BRANCH_TAREFA = re.compile(r"^origin/tarefa/(T-\d+)(?:-|$)")
 BRANCH_APLICAR = re.compile(r"^origin/aplicar/issue-(\d+)(?:-|$)")
 TITULO_DECISAO = re.compile(r"^(T-\d+) · ")
-TERMINADAS = ("feito", "descartado")
 
 PRAZO_SESSAO = int(os.environ.get("RODAR_FILA_PRAZO_SESSAO", str(4 * 3600)))
 PRAZO_CI = int(os.environ.get("RODAR_FILA_PRAZO_CI", str(45 * 60)))
@@ -140,6 +140,12 @@ def ler_estado(cwd, login):
     """Fila da `origin/main`, branches remotas, PRs e issues abertos."""
     rodar(["git", "fetch", "--quiet", "--prune", "origin"], cwd)
     tarefas = fila.ler_tarefas(rodar(["git", "show", "origin/main:docs/fila.md"], cwd))
+    # A fila arquivada (04/12/2026). Sem ela na main, nada é dado como terminado por
+    # omissão: a dependência que estaria lá fica pendente, e a tarefa é pulada.
+    try:
+        feitas = rodar(["git", "show", "origin/main:docs/fila-feitas.md"], cwd)
+    except Parar:
+        feitas = ""
     branches = [
         linha.strip()
         for linha in rodar(["git", "branch", "-r"], cwd).splitlines()
@@ -148,6 +154,7 @@ def ler_estado(cwd, login):
     campos = "number,title,body,author,createdAt,url,comments"
     return {
         "tarefas": tarefas,
+        "arquivadas": fila.ids_feitos(feitas),
         "branches": branches,
         "prs": gh_json(cwd, "pr", "list", "--state", "open", "--limit", "100",
                        "--json", "number,headRefName,url"),
@@ -386,9 +393,9 @@ def escolher(estado, login):
             if dep in bloqueadas:
                 pendentes.append(f"{dep} ({bloqueadas[dep]})")
                 continue
-            alvo = fila.por_id(tarefas, dep)
-            if alvo is not None and fila.status(alvo) not in TERMINADAS:
-                pendentes.append(f"{dep} (`{fila.status(alvo)}`)")
+            falta = fila.situacao_da_dependencia(dep, tarefas, estado["arquivadas"])
+            if falta is not None:
+                pendentes.append(f"{dep} ({falta})")
         if pendentes:
             pulos.append(f"{t['id']}: depende de {', '.join(pendentes)}")
             bloqueadas[t["id"]] = "depende de tarefa que não terminou"
@@ -558,14 +565,14 @@ def recusar_tipo(cwd, trabalho, motivo, log):
 
 def prompt_da_sessao(trabalho):
     if trabalho["tipo"] == "tarefa":
-        return f"/proxima-tarefa {trabalho['tarefa']} sem-supervisao"
+        return f"/proxima-tarefa-fila {trabalho['tarefa']}"
     n = trabalho["issue"]["number"]
     if trabalho["tipo"] == "decisao":
-        return (f"/proxima-tarefa {trabalho['tarefa']} sem-supervisao decisao=#{n}\n\n"
+        return (f"/proxima-tarefa-fila {trabalho['tarefa']} decisao=#{n}\n\n"
                 f"Resposta da Thábata na issue #{n}:\n\n{trabalho['texto']}")
     # Sem o título: a conferência de edição cobre corpo e comentários, não o título,
     # que outra conta com escrita poderia renomear.
-    return (f"/proxima-tarefa aplicar=#{n} sem-supervisao\n\n"
+    return (f"/proxima-tarefa-fila aplicar=#{n}\n\n"
             f"O corpo do PR leva a linha `Closes #{n}`: a issue fecha quando o merge sai.\n\n"
             f"Prompt da Thábata na issue #{n}:\n\n{trabalho['texto']}")
 

@@ -36,12 +36,15 @@ ISSUE_APLICAR = {"state": "open", "labels": [{"name": "aplicar"}],
 
 def estado(branch="tarefa/T-002-auto", checks=CHECK_VERDE, arquivos=("app/x.py",),
            base="main", status=None, extra=None, repo_head="dono/pet_hub",
-           autor="thabata", fila_main=FILA, fila_head=FILA, comentarios=()):
+           autor="thabata", fila_main=FILA, fila_head=FILA, comentarios=(), feitas_head=None):
     """O que o GitHub (falso) responde. A fila da main vem do GitHub, não do clone.
-    `comentarios`: os corpos dos comentários da issue 12."""
+    `comentarios`: os corpos dos comentários da issue 12. `feitas_head`: a
+    `docs/fila-feitas.md` do head do PR (sem ela, o GitHub falso não a tem)."""
     api = {
         f"{BASE}/contents/docs/fila.md?ref=main": fila_main,
         f"{BASE}/contents/docs/fila.md?ref={SHA}": fila_head,
+        **({f"{BASE}/contents/docs/fila-feitas.md?ref={SHA}": feitas_head}
+           if feitas_head is not None else {}),
         f"{BASE}/pulls/7": {"state": "open", "base": {"ref": base},
                             "user": {"login": autor},
                             "head": {"ref": branch, "sha": SHA,
@@ -156,6 +159,47 @@ def test_pr_que_so_marca_feito_na_fila_libera(tmp_path):
     feito = FILA.replace("| **Status** | `a fazer` |", "| **Status** | `feito` |", 1)
     gh = estado(arquivos=("app/x.py", "docs/fila.md"), fila_head=feito)
     assert decisao(portao(tmp_path, gh)[0])[0] == "allow"
+
+
+# 04/12/2026 — a tarefa feita sai da fila para a `docs/fila-feitas.md`, no próprio PR.
+ARQUIVADA = fila(tarefa("T-003", "tarefa manual", merge="`manual`", tipo="`código`"))
+FEITAS_COM_T002 = "# Feitas\n\n- T-001 · antiga · #1\n- T-002 · tarefa automática · #7\n"
+
+
+def test_pr_que_arquiva_a_propria_tarefa_libera(tmp_path):
+    """A T-002 sai da fila e a linha dela está na fila-feitas do head: é o `feito` de hoje."""
+    gh = estado(arquivos=("app/x.py", "docs/fila.md", "docs/fila-feitas.md"),
+                fila_head=ARQUIVADA, feitas_head=FEITAS_COM_T002)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "allow", motivo
+
+
+def test_pr_que_arquiva_a_propria_tarefa_sem_a_linha_pergunta(tmp_path):
+    """Controle: a T-002 some da fila, mas a fila-feitas do head não tem a linha dela."""
+    gh = estado(arquivos=("app/x.py", "docs/fila.md", "docs/fila-feitas.md"),
+                fila_head=ARQUIVADA, feitas_head="# Feitas\n\n- T-001 · antiga · #1\n")
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-002" in motivo
+
+
+def test_pr_que_arquiva_a_propria_tarefa_sem_fila_feitas_pergunta(tmp_path):
+    """Controle: a fila-feitas não existe no head — ler falha, e a falha vira pergunta."""
+    gh = estado(arquivos=("app/x.py", "docs/fila.md"), fila_head=ARQUIVADA)
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-002" in motivo
+
+
+def test_pr_que_arquiva_outra_tarefa_pergunta(tmp_path):
+    """Controle: a branch é da T-002, e quem sai da fila é a T-003 — mesmo com a linha."""
+    so_t002 = fila(tarefa("T-002", "tarefa automática", merge="`auto`", tipo="`código`"))
+    gh = estado(arquivos=("app/x.py", "docs/fila.md", "docs/fila-feitas.md"),
+                fila_head=so_t002,
+                feitas_head="# Feitas\n\n- T-003 · tarefa manual · #7\n")
+    d, motivo = decisao(portao(tmp_path, gh)[0])
+    assert d == "ask"
+    assert "T-003" in motivo
 
 
 def test_sob_o_rodar_fila_so_a_branch_da_tarefa_da_sessao(tmp_path):
@@ -552,6 +596,27 @@ def test_leitura_da_fila_no_hook_bate_com_a_de_scripts_fila():
     assert {tid: hook.primeira_crase(c.get("Tipo")) for tid, c in campos.items()} == {
         t["id"]: modulo_fila.tipo(t) for t in tarefas}
     assert "T-000" not in campos  # o modelo do bloco de código não é tarefa
+
+
+@pytest.mark.parametrize("linha", [
+    "- T-002 · tarefa · #7",
+    "- T-002 · tarefa · #7, #9",
+    "- T-002 · título · com · pontos · #7",
+    "- T-002 · tarefa · descartado: virou a T-004",
+    "- T-002 · tarefa · PR 7",
+    "- T-002 · tarefa · descartado:",
+    "- T-002 · #7",
+    "  - T-002 · tarefa · #7",
+])
+def test_linha_da_fila_feitas_no_hook_bate_com_a_de_scripts_fila(linha):
+    """O portão copia a leitura da linha arquivada; a cópia não diverge do `fila.py`."""
+    import sys
+
+    sys.path.insert(0, str(RAIZ / "scripts"))
+    import fila as modulo_fila
+
+    no_fila = any(f["id"] == "T-002" for f in modulo_fila.ler_feitas(linha + "\n")[0])
+    assert _hook().linha_arquivada(linha + "\n", "T-002") == no_fila
 
 
 # --- prazo total: hook que estoura o timeout do settings.json NÃO bloqueia ------------

@@ -36,6 +36,35 @@ def decisao(comando):
     return None
 
 
+# --- leitura de arquivo (04/12/2026) -----------------------------------------------------
+#
+# Regra de arquivo é `Read(./caminho)`, no estilo do gitignore, relativa à raiz do projeto:
+# `**` atravessa pastas, `*` não.
+
+RAIZ = SETTINGS.parent.parent
+
+
+def _casa_leitura(regra, caminho):
+    m = re.fullmatch(r"Read\(\./(.*)\)", regra)
+    if not m:
+        return False
+    padrao = re.escape(m.group(1)).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+    return re.fullmatch(padrao, caminho) is not None
+
+
+def decisao_leitura(caminho):
+    permissoes = json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]
+    for lista in ("deny", "ask", "allow"):
+        if any(_casa_leitura(regra, caminho) for regra in permissoes.get(lista, [])):
+            return lista
+    return None
+
+
+def regras_de_leitura():
+    permissoes = json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]
+    return [r for r in permissoes.get("deny", []) if r.startswith("Read(")]
+
+
 MANAGE = [
     "python manage.py",
     "python3 manage.py",
@@ -208,3 +237,56 @@ def test_prefixo_do_deny_nao_pega_opcao_inofensiva(comando):
     """O controle do teste acima: `--detach` (`--de`) não é `--di`, e branch
     que começa com "di" ou "f" continua liberada."""
     assert decisao(comando) == "allow"
+
+
+@pytest.mark.parametrize(
+    "caminho",
+    [
+        "static/css/output.css",
+        "static/js/htmx.min.js",
+        "package-lock.json",
+        "docs/superpowers/plans/2026-09-10-e0-testes-ci-hook.md",
+        "docs/superpowers/specs/qualquer.md",
+        ".git/rodar-fila/2026-11-20-221420.md",
+        ".git/rodar-fila/2026-11-20-221420-sessao-1.jsonl",
+        "docs/fila-feitas.md",
+    ],
+)
+def test_arquivo_pesado_e_inutil_tem_leitura_negada(caminho):
+    """Gerado, minificado, lock, planos antigos, logs do rodar-fila e a fila arquivada:
+    nenhuma sessão precisa ler, e cada um custa milhares de tokens. A fila-feitas é escrita
+    pelo `scripts/fila.py --arquivar`, que não passa pelo Read."""
+    assert decisao_leitura(caminho) == "deny"
+
+
+@pytest.mark.parametrize(
+    "caminho",
+    [
+        "docs/fila.md",
+        "static/css/input.css",
+        "package.json",
+        "docs/superpowers.md",
+        "docs/arch/telas.md",
+        ".git/rodar-fila.lock",
+    ],
+)
+def test_leitura_do_resto_continua_livre(caminho):
+    """Controle do anterior: a regra pega o arquivo, não o vizinho."""
+    assert decisao_leitura(caminho) is None
+
+
+def test_mocks_continuam_legiveis():
+    """O /designer lê os `docs/mocks/*.html` — nenhuma regra de leitura pode pegá-los."""
+    mocks = sorted((RAIZ / "docs" / "mocks").glob("**/*"))
+    assert mocks  # o teste não passa vazio
+    for arq in mocks:
+        assert decisao_leitura(arq.relative_to(RAIZ).as_posix()) is None, arq
+
+
+def test_regra_de_leitura_sem_coringa_aponta_arquivo_que_existe():
+    """Erro de digitação numa regra de `deny` não nega nada, em silêncio."""
+    sem_coringa = [r for r in regras_de_leitura() if "*" not in r]
+    assert sem_coringa
+    for regra in sem_coringa:
+        caminho = re.fullmatch(r"Read\(\./(.*)\)", regra).group(1)
+        assert (RAIZ / caminho).is_file(), regra
