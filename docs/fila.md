@@ -520,7 +520,7 @@ social).
   `nucleo/templatetags/apresentacao.py`) e oferece **"Agendar {o
   pet}"**, que volta ao carrinho só com os pets que ficaram de fora. Testes: o pet de fora segue no
   carrinho; **nenhum `Agendamento` é criado para ele**.
-- *(pendência 33, `docs/telas.md` itens a–g)*
+- *(pendência 33; itens a–g em `docs/arch/telas.md` §17.10)*
   - **Confirmar:** o pet de fora aparece numa linha só, *"Lulu · fica fora desta reserva"*, sem
     serviços, sem subtotal e fora do total (e). Com taxi dog, uma linha: *"O taxi dog desta
     reserva leva só o Thor."* (b).

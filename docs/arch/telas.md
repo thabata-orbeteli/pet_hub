@@ -309,10 +309,34 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   quer levar 2 de 3 tira um do carrinho e volta. Combinação na tela seria a busca do melhor
   arranjo (`docs/arch/roadmap.md` §8.9, step 2) entrando pela porta dos fundos. O arranjo sequencial entre paradas
   também é `docs/arch/roadmap.md` §8.9.
-  ✅ O que acontece depois de um `[Só X]` — o pet que fica fora, o carrinho, o taxi
-  dog de cada reserva e o botão *"Agendar {o pet}"* na "Reserva criada" — está decidido em
-  `docs/telas.md`, **pendência 33** (itens a–g), no Pet Móvel e no Pet Shop. O "2 de 3" continua no
-  step 2.
+  ✅ **O que acontece depois de um `[Só X]`** (pendência 33 do `docs/telas.md`; mock
+  `checkout-pix.html` S1–S11). O total é só dos pets reservados; os de fora **continuam no
+  carrinho**, com serviços e observação.
+  - **(a) "2 de 3" continua no step 2** (`docs/arch/roadmap.md` §8.9). Com 3 pets e um
+    *"{hora} só {o pet}"*, a "Reserva criada" diz *"A Lulu e a Mel ficam fora desta reserva."* e
+    tem **um botão só**, *"Agendar a Lulu e a Mel"*, que volta ao carrinho com as duas. Artigo de
+    cada pet pelo sexo (`marca-identidade.md` §5.2.1, G54); sem sexo, sem artigo (*"Agendar Lulu
+    e Mel"*).
+  - **(b) Taxi dog:** cada reserva tem o seu e cobra pela regra de sempre (*"Incluso"* continua
+    incluso), **sem desconto entre reservas** (observar no teste: G84). No confirmar, com taxi
+    dog, uma linha: *"O taxi dog desta reserva leva só o Thor."* Pets de reservas diferentes podem
+    cair na mesma viagem (quem monta é o dono; o sistema não impede). A pergunta P5 some na
+    reserva de um pet só e volta na reserva seguinte se ela tiver 2+ pets.
+  - **(c) Carrinho depois da reserva:** o pet reservado sai; os de fora ficam, com serviços,
+    observação e o mesmo endereço. *"Agendar a Lulu"* recoloca a Lulu no carrinho **deste** pet
+    shop; serviços e observação voltam se ainda estiverem guardados, senão ela entra no estado
+    *"Sem serviço"*. Pet falecido ou não agendável: o botão não aparece. Carrinho de outro pet
+    shop não é afetado. Pet que já está no carrinho não duplica.
+  - **(d) O botão aparece só na "Reserva criada"** (Aguardando Pix e Confirmado). Não aparece em
+    Meus agendamentos nem na reserva expirada ou cancelada: **a reserva não guarda quem ficou de
+    fora**. O *"Agendar de novo"* da expirada traz só os pets daquela reserva.
+  - **(e) No confirmar**, o pet de fora aparece numa linha só, *"Lulu · fica fora desta
+    reserva"*, sem serviços, sem subtotal e fora do total. De volta ao carrinho, vem marcado em
+    *"Quem vai?"*.
+  - **(f) Existe no Pet Móvel e no Pet Shop.** No Pet Shop, os casos são fim de expediente e um
+    profissional livre só (o *"{hora} só {o pet}"* só aparece quando cabem menos pets do que o
+    carrinho tem).
+  - **(g) A M1 é por reserva** e fala só dos pets dela. Nada novo para o G2.
 - **Endereço guardado na sessão junto do carrinho**, vindo do `?endereco=` do link da busca, e
   trocável por um seletor (GET, sem JS). Sempre do tutor (`docs/arch/seguranca-lgpd.md` §16.1): alheio ou não numérico é 404, e a
   leitura da sessão **re-filtra** — id adulterado cai no padrão do tutor. Sem região, fora da
@@ -334,7 +358,7 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
 - **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
   `HorarioOcupado`, que viram a mensagem da grade. O que acontece com o pet que ficou de fora num
   `[Só Thor]`: ✅ continua no carrinho, e a "Reserva criada" oferece *"Agendar {o pet}"*
-  (`docs/telas.md`, pendência 33). E `IDOSO` é derivado na
+  (acima, itens a–g). E `IDOSO` é derivado na
   **data da parada** (R4): pode recusar no checkout o que o carrinho (que compõe em `hoje_parede()`)
   aceitou.
 

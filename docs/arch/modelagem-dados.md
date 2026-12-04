@@ -1250,6 +1250,10 @@ codificação por logradouro.
 > - **ViaCEP fora do ar:** além da lista de bairros, o formulário **pede a rua à mão** (o
 >   logradouro não veio do ViaCEP).
 > - **Bairro reconhecido continua automático**, sem escolha.
+> - **A lista pode ter mais de 100 bairros** (Santo André tem 115): tem **busca dentro da lista**,
+>   por qualquer parte do nome, sem diferença de acento e de maiúscula (a normalização de
+>   `regioes/bairros.py`). O que o tutor digita só filtra; o valor gravado é sempre um bairro da
+>   lista, e nada vem marcado.
 > - **Fica gravado que o bairro foi escolhido pelo tutor** — campo novo no `Endereco` e no snapshot
 >   da `Reserva` (§3.8.4), nos três casos.
 > - **Só o nome que o ViaCEP devolveu e não casou é contado em `BairroNaoReconhecido`** (§3.8.2).
@@ -1337,6 +1341,15 @@ inteira"* (`ATENDIMENTO_MOVEL` com `regiao` `CIDADE`) ou *"só alguns bairros"* 
   texto da T-037).
 - **Endereço salvo só com a cidade** (*"Meu bairro não está na lista"*, 3.8.1): só o Pet Móvel que
   declarou a cidade inteira atende.
+- **As telas** (pendência 35 do `docs/telas.md`). **"Onde atende"**, no cadastro do fornecedor e em
+  *"O que atendo"*: cada cidade marcada pergunta *"Em {cidade}, a van atende"* — *"Cidade
+  inteira"* · *"Só alguns bairros"* —, **sem nada pré-marcado**; *"Só alguns bairros"* abre os
+  bairros ativos da cidade, com a busca dentro da lista da 3.8.1, e **sem** *"meu bairro não está
+  na lista"* (a lista é curada, G55). Sem a escolha, o botão fica desativado com a linha do que
+  falta, por cidade. Tirar bairro ou cidade vale para reservas novas (`docs/arch/telas.md`
+  §17.11.19, item 28). **Resumo** em *"Dados do pet shop"* e na ficha do back-office: uma linha
+  por cidade, *"Cidade inteira"* ou *"{N} bairros"*; no back-office, *"Ver os {N} bairros"* abre a
+  lista (T-072, T-076).
 - **G79:** bairro de área de Pet Móvel conta como "em uso" (3.8.2).
 
 **⚠️ Cobertura ≠ agenda** (3.5.5.8).
