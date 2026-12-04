@@ -810,7 +810,8 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
 2. Revisão local sobre o recorte **da última tag `etapa/*` até a `main` atual**, com os
    revisores do projeto aplicáveis ao que a etapa tocou: agenda, financeiro, notificações ou
    segurança, além de `revisor-de-codigo` e `revisor-de-testes`.
-3. Perguntar à Thábata se ela quer rodar também o `/code-review ultra`. É opcional.
+3. Pedir à Thábata o `/code-review` local sobre o mesmo recorte e esperar o resultado — quem
+   roda é ela; é obrigatório, no lugar do ultrareview (`claude/orquestracao-e-modelos.md` §10.6).
 4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e arquivar a tarefa.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
@@ -1084,14 +1085,14 @@ pago por mensagem.
 |---|---|
 | **Etapa** | E6 |
 | **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-notificacoes` |
+| **Revisores** | os do projeto aplicáveis à etapa — obrigatório `revisor-de-notificacoes` (`claude/orquestracao-e-modelos.md` §10.6) |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
-`etapa/E6-fechada` e arquivar a tarefa.
+`etapa/*` até a `main`; `/code-review` local com esforço **alto**, rodado pela Thábata
+(obrigatório); sem bloqueante, tag `etapa/E6-fechada` e arquivar a tarefa.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
@@ -1559,14 +1560,14 @@ sem divisão"**.
 |---|---|
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-agenda` |
+| **Revisores** | os do projeto aplicáveis à etapa — obrigatório `revisor-de-agenda` (`claude/orquestracao-e-modelos.md` §10.6) |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
-`etapa/E4-fechada` e arquivar a tarefa.
+`etapa/*` até a `main`; `/code-review` local com esforço **alto**, rodado pela Thábata
+(obrigatório); sem bloqueante, tag `etapa/E4-fechada` e arquivar a tarefa.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
@@ -1668,8 +1669,8 @@ partir da coordenada do Pet Shop digitada pela dona na aprovação (T-038), orde
 | **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
-`etapa/busca-completa-fechada` e arquivar a tarefa.
+`etapa/*` até a `main`; `/code-review` local, rodado pela Thábata (obrigatório); sem
+bloqueante, tag `etapa/busca-completa-fechada` e arquivar a tarefa.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
@@ -2157,8 +2158,8 @@ GitHub · dependência nova.
 | **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; perguntar se quer o `/code-review ultra` (opcional); sem bloqueante, tag
-`etapa/E7-fechada` e arquivar a tarefa.
+`etapa/*` até a `main`; `/code-review` local, rodado pela Thábata (obrigatório); sem
+bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 

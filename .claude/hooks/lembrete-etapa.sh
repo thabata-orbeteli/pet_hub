@@ -174,7 +174,9 @@ def cabecalho(caminho, remotas):
             linhas.append(f"Rode /model opus e /effort {esforco} antes do /proxima-tarefa")
     if proxima["titulo"].lower().startswith("fechar"):
         linhas.append(
-            "⚠️ Fechamento de etapa: revisão com os revisores do projeto"
+            "⚠️ Fechamento de etapa: /code-review (a Thábata roda) + revisores do projeto "
+            "— E4: esforço alto + revisor-de-agenda · "
+            "E6: esforço alto + revisor-de-notificacoes (§10.6)"
         )
     return linhas
 
