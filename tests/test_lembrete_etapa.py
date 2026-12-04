@@ -135,8 +135,8 @@ def test_modelo_e_o_do_escolher_modelo(tmp_path, campos):
 
 
 def test_hook_sem_scripts_avisa_sem_traceback(tmp_path):
-    """Hook copiado para fora do repositório: sem o `scripts/rodar_fila.py` não há modelo,
-    e a abertura da sessão continua — com aviso, nunca com traceback."""
+    """Hook copiado para fora do repositório: sem o `scripts/fila.py` não há leitura da
+    fila nem modelo, e a abertura da sessão continua — com aviso, nunca com traceback."""
     hooks = tmp_path / ".claude" / "hooks"
     hooks.mkdir(parents=True)
     shutil.copy2(SCRIPT, hooks / SCRIPT.name)
@@ -148,8 +148,8 @@ def test_hook_sem_scripts_avisa_sem_traceback(tmp_path):
                                capture_output=True, text=True, env=ENV_SEM_GIT)
     msg = mensagem(resultado)
 
-    assert "Próxima tarefa: T-002 · marca" in msg
-    assert "⚠️ Não consegui decidir o modelo" in msg
+    assert "⚠️ Não consegui ler docs/fila.md" in msg
+    assert "scripts/fila.py" in msg
     assert "Traceback" not in msg + resultado.stderr
     assert REGRAS in msg
 
@@ -161,6 +161,19 @@ def test_o_hook_nao_define_a_regra_do_modelo():
     assert "from rodar_fila import escolher_modelo" in texto
     assert "ESFORCO_" not in texto
     assert "def escolher_modelo" not in texto
+
+
+def test_o_hook_le_a_fila_pelo_fila_py():
+    """04/12/2026: o hook, o `/proxima-tarefa` e o `--proxima` leem a fila e as branches
+    remotas pelo mesmo código — o `scripts/fila.py`. Sem cópia do leitor no hook."""
+    texto = SCRIPT.read_text(encoding="utf-8")
+
+    assert "import fila" in texto
+    assert "fila.proxima(" in texto
+    assert "fila.branches_remotas(" in texto
+    for copia in ("def ler_tarefas", "TAREFA = re.compile", "def branches_remotas",
+                  "def status("):
+        assert copia not in texto, copia
 
 
 def test_tarefa_de_fechar_ganha_destaque(tmp_path):

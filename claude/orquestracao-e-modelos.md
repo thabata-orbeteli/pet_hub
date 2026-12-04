@@ -188,6 +188,7 @@ aprovações estava funcionando acidentalmente como lombada; tirando ela, precis
 .claude/hooks/lembrete-etapa.sh     o script, versionado
 .claude/settings.json               registra o hook em SessionStart
 docs/fila.md                        a fonte: próxima tarefa, etapa, campos da tarefa
+scripts/fila.py                     leitura da fila e das branches remotas (a do --proxima)
 scripts/rodar_fila.py               escolher_modelo — a regra do modelo, importada pelo hook
 ```
 
@@ -460,6 +461,7 @@ O que entra em **toda** sessão é pago em toda requisição — por isso fica c
   `scripts/testes-da-mudanca.sh` e no pre-commit (o CI segue com a saída inteira);
 - **leitura negada** para gerado, lock, planos antigos e a fila arquivada (§4.3); **revisores**
   leem só a seção citada (Grep + Read com offset/limit); varredura é com o Explore nativo (§3);
+- **a fila** é lida uma tarefa por vez — `scripts/fila.py --proxima` / `--tarefa T-0xx` (§10.3);
 - **`/auditar-tokens`** (`scripts/uso_tokens.py --auditoria`): uso por dia × modelo × origem e
   o tamanho do que entra em toda sessão, comparado com a medição anterior.
 
@@ -612,11 +614,20 @@ Cada tarefa tem:
 **O ciclo de cada tarefa:**
 
 ```
-git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
-tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
-executa → testes da mudança → revisores aplicáveis → commit → marca "feito" na fila → push e PR para a
-main → próxima
+git switch main → git pull --ff-only → pega a próxima: scripts/fila.py --proxima (só ela,
+pulando a que tem branch remota) → git switch -c tarefa/T-0xx-… → push da branch vazia →
+plan mode da tarefa (guarda-de-escopo antes) → executa → testes da mudança → revisores
+aplicáveis → commit → push e PR para a main → arquiva a tarefa (scripts/fila.py --arquivar
+T-0xx '#N') → commit e push → próxima
 ```
+
+**A sessão não lê a `docs/fila.md` inteira** *(04/12/2026)* — ~18 mil palavras, contra ~900 do
+bloco de uma tarefa. `python3 scripts/fila.py --proxima` faz o `git fetch`, pega a primeira
+`a fazer` na ordem física sem branch remota e imprime só o bloco dela, com a linha das puladas e
+o aviso de dependência pulada (*"não comece"*); `--tarefa T-0xx` imprime só aquela, com os
+mesmos avisos — é o que o `/proxima-tarefa T-0xx` e o `/proxima-tarefa-fila` usam. O hook do
+§4.2 lê pelo mesmo código. Editar a entrada da tarefa é ler só o trecho dela (Grep + Read com
+offset/limit).
 
 Troca de branch é sempre com `git switch` (§4.3).
 

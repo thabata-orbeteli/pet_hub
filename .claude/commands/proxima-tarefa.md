@@ -8,14 +8,17 @@ Antes de tudo, a branch: `git fetch`, entre na `main` com `git switch main` e
 atualize com `git pull --ff-only`. Se a árvore não estiver limpa ou o pull não
 for fast-forward, pare e me avise.
 
-Pegue a próxima tarefa `a fazer` em docs/fila.md, na ordem de execução de
-"Como usar". Antes, liste as branches remotas com
-`git branch -r --list 'origin/tarefa/T-*'`: tarefa que já tem branch
-`origin/tarefa/T-0xx-*` está em andamento noutra sessão. Pule toda tarefa assim
-e me diga qual pulou e por quê (a branch que encontrou). Se a tarefa escolhida
-depender de uma pulada ("depois da T-0xx" no Objetivo ou no Para se), não
-comece: pare e me avise. Dependência que não está mais na fila foi para a
-`docs/fila-feitas.md`: já terminou.
+A tarefa: rode `python3 scripts/fila.py --proxima` —
+**não leia a `docs/fila.md` inteira**. Ele faz o `git fetch`, pega a primeira
+`a fazer` na ordem física, pula
+a que tem branch `origin/tarefa/T-0xx-*` (em andamento noutra sessão) e imprime
+só o bloco completo da tarefa da vez. Diga qual pulou e por quê (a linha
+"Pulada" traz a branch). Se ele avisar que a tarefa depende de uma pulada
+("não comece"), pare e me avise. Dependência que não está mais na fila foi para
+a `docs/fila-feitas.md`: já terminou. Sem tarefa livre ele sai com 1 e diz as
+paradas. Precisa de outra tarefa (uma dependência, a ordem)? `python3
+scripts/fila.py --tarefa T-0xx` imprime só ela. Para editar a entrada da tarefa
+na fila, leia só esse trecho (Grep pelo `### T-0xx` + Read com offset/limit).
 
 Crie a branch a partir da `main` atualizada com
 `git switch -c tarefa/T-0xx-titulo-curto` e, logo em seguida, publique-a ainda
@@ -71,8 +74,9 @@ fechamentos de etapa e para qualquer sessão que mexa em documentação.
 
 ## Argumento (no terminal, em geral nenhum)
 
-- **`T-0xx`** — a tarefa já foi escolhida: pegue essa, sem procurar outra. As
-  checagens de branch remota e de dependência continuam valendo.
+- **`T-0xx`** — a tarefa já foi escolhida: pegue essa, sem procurar outra, com
+  `python3 scripts/fila.py --tarefa T-0xx`. As checagens de branch remota e de
+  dependência continuam valendo — ele avisa as duas.
 
 Sem ninguém no terminal, o `scripts/rodar-fila.sh` chama o `/proxima-tarefa-fila`,
 que segue este comando e acrescenta o modo sem supervisão.

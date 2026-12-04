@@ -13,7 +13,8 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
+git switch main → git pull --ff-only → pega a próxima: scripts/fila.py --proxima (só ela,
+pulando a que tem branch remota) → git switch -c
 tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
 executa → testes da mudança → revisores aplicáveis → commit → push e PR para a main → arquiva a
 tarefa (scripts/fila.py --arquivar T-0xx '#N') → commit e push → próxima
@@ -102,6 +103,10 @@ fechamento de etapa ou outra, termina com esse bloco. Ele lista o caminho comple
 `python3 scripts/fila.py --arquivar T-0xx '#N'` (ou `'descartado: motivo'`). Nenhuma sessão
 precisa ler aquele arquivo. *"Depois da T-0xx"* apontando para tarefa arquivada conta como
 terminada.
+
+**A sessão não lê este arquivo inteiro** *(04/12/2026)*: `python3 scripts/fila.py --proxima`
+imprime só a próxima tarefa, com o bloco completo; `--tarefa T-0xx`, só aquela
+(orquestração §10.3).
 
 **Ids nunca são reaproveitados.** O próximo sai de `python3 scripts/fila.py --proximo-id`, que
 lê as duas listas.
