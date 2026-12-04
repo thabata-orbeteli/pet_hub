@@ -197,8 +197,8 @@ docs/fila.md                        a fonte: próxima tarefa, etapa, modelo e es
    que já tem. A branch em que a sessão está não conta — é a da própria tarefa;
 2. se o modelo da tarefa for **`opus`**: *"Rode /model opus e /effort {esforço} antes do
    /proxima-tarefa"* — o esforço por etapa do §6.2 já vem escrito na tarefa (§10.1);
-3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: revisão com os revisores do
-   projeto"**;
+3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: /code-review (a Thábata roda) +
+   revisores do projeto"**, com o esforço alto e os revisores de domínio da E4 e da E6 (§10.6);
 4. plan mode (Shift+Tab), `guarda-de-escopo` antes e `/clear` entre tarefas;
 5. a disciplina de revisores do §3.1.1 e a lista de parada do §10.4.
 
@@ -829,6 +829,22 @@ passariam por fora do portão do merge.
 > **G50** (`architecture.md` §7): rever o merge — o portão do merge e o que deveria virar
 > branch protection — **antes do oficial**.
 
-### 10.6 `/ultrareview`
+### 10.6 Revisão de fechamento de etapa — `/code-review` local
 
-Continua **no fim de cada etapa**, e é rodado pela **Thábata** — o agente não o dispara.
+**O fechamento de etapa não usa `/ultrareview` (`/code-review ultra`).** Os 3 ultrareviews
+grátis da conta acabaram, e a Thábata não paga créditos (04/12/2026). No lugar dele, toda
+tarefa *"fechar …"* tem duas revisões, e as duas são obrigatórias:
+
+1. **`/code-review` local**, sobre o recorte da última tag `etapa/*` até a `main`. Quem roda é
+   a **Thábata**: o agente pede e espera o resultado, sem disparar a revisão;
+2. **os revisores do projeto aplicáveis** ao que a etapa tocou, além de `revisor-de-codigo` e
+   `revisor-de-testes` (§10.2).
+
+| Fechamento | `/code-review` | Revisores de domínio obrigatórios |
+|---|---|---|
+| **E4** (rateio) — T-049 | esforço **alto** (`high`) | `revisor-de-agenda` **e** `revisor-de-notificacoes` |
+| **E6** (notificações) — T-048 | esforço **alto** (`high`) | `revisor-de-agenda` **e** `revisor-de-notificacoes` |
+| as outras etapas | esforço padrão | os aplicáveis, no mínimo o do campo **Revisores** da tarefa |
+
+Achado bloqueante de qualquer das duas revisões impede a tag `etapa/*-fechada`. O aviso
+*"Fechamento de etapa"* do `lembrete-etapa` (acima) repete esta regra.

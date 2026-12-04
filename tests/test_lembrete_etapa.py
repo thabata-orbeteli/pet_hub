@@ -99,7 +99,8 @@ def test_tarefa_de_fechar_ganha_destaque(tmp_path):
 
     msg = mensagem(rodar(tmp_path, fila))
 
-    assert "Fechamento de etapa: revisão com os revisores do projeto" in msg
+    assert "Fechamento de etapa: /code-review (a Thábata roda) + revisores do projeto" in msg
+    assert "ultra" not in msg
 
 
 def test_tarefa_comum_nao_ganha_destaque_de_fechamento(tmp_path):
