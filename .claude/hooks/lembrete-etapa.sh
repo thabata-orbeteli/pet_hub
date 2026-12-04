@@ -1,9 +1,11 @@
 #!/bin/sh
 # T-044 · §4.2 e §10 do orquestracao-e-modelos.md — na abertura da sessão,
 # imprime a próxima tarefa `a fazer` da docs/fila.md com o modelo e o esforço
-# dela, os lembretes de plan mode e /clear, a disciplina de revisores (§3.1.1)
-# e a lista de parada (§10.4). A fila é a fonte: nada de etapa em arquivo
-# separado. Sem docs/fila.md (sessão fora do repositório), sai quieto.
+# que o scripts/rodar_fila.py (`escolher_modelo`) decide para ela, e UMA linha
+# de regras com o ponteiro para o documento (04/12/2026: a saída entra em toda
+# sessão; o texto das regras mora no documento). A regra do modelo é a mesma do
+# rodar-fila — o hook importa, não copia. A fila é a fonte: nada de etapa em
+# arquivo separado. Sem docs/fila.md (sessão fora do repositório), sai quieto.
 #
 # T-059 · tarefa com branch remota `origin/tarefa/T-0xx-*` está em andamento
 # noutra sessão: o hook faz `git fetch --prune`, pula essas tarefas e lista
@@ -18,7 +20,10 @@ set -e
 ARQ_FILA="docs/fila.md"
 [ -f "$ARQ_FILA" ] || exit 0
 
-python3 - "$ARQ_FILA" <<'PY'
+# A pasta scripts/ do repositório do hook — não a do diretório da sessão.
+PASTA_SCRIPTS="$(dirname "$0")/../../scripts"
+
+python3 - "$ARQ_FILA" "$PASTA_SCRIPTS" <<'PY'
 import json
 import os
 import re
@@ -127,6 +132,17 @@ def modelo_esforco(tarefa):
     return valores[0].strip(), valores[1].strip()
 
 
+def modelo_da_tarefa(tid, tarefas):
+    """(modelo, esforço, documento, motivo): a regra do rodar-fila, importada — as tarefas
+    daqui têm as chaves que ela lê (`id`, `campos`)."""
+    sys.path.insert(0, sys.argv[2])
+    try:
+        from rodar_fila import escolher_modelo
+    finally:
+        sys.path.pop(0)
+    return escolher_modelo({"tipo": "tarefa", "tarefa": tid}, tarefas)
+
+
 def em_andamento(tarefas, remotas):
     """Linha com as tarefas abertas na fila que já têm branch remota, ou None."""
     itens = [
@@ -160,18 +176,22 @@ def cabecalho(caminho, remotas):
     if andamento:
         linhas.append(andamento)
     etapa = proxima["campos"].get("Etapa", "?")
-    me = modelo_esforco(proxima)
-    if me is None:
+    try:
+        modelo, esforco, _, motivo = modelo_da_tarefa(proxima["id"], tarefas)
+    except Exception as erro:  # o hook avisa, nunca derruba a abertura da sessão
         linhas.append(f"Etapa {etapa}")
+        linhas.append(
+            f"⚠️ Não consegui decidir o modelo (scripts/rodar_fila.py, escolher_modelo): "
+            f"{type(erro).__name__}: {erro}"
+        )
+    else:
+        linhas.append(f"Etapa {etapa} · Modelo / esforço: {modelo} · {esforco} ({motivo})")
+        linhas.append(f"Rode /model {modelo} e /effort {esforco} antes do /proxima-tarefa")
+    if modelo_esforco(proxima) is None:
         linhas.append(
             f"⚠️ {proxima['id']}: campo Modelo / esforço ausente ou fora do formato "
             "(`modelo` · `esforço`) — confira na fila."
         )
-    else:
-        modelo, esforco = me
-        linhas.append(f"Etapa {etapa} · Modelo / esforço: {modelo} · {esforco}")
-        if modelo == "opus":
-            linhas.append(f"Rode /model opus e /effort {esforco} antes do /proxima-tarefa")
     if proxima["titulo"].lower().startswith("fechar"):
         linhas.append(
             "⚠️ Fechamento de etapa: /code-review (a Thábata roda) + revisores do projeto "
@@ -195,18 +215,10 @@ except Exception as erro:  # o hook avisa, nunca derruba a abertura da sessão
 if aviso_git:
     linhas.insert(1, aviso_git)
 
-linhas += [
-    "Plan mode por tarefa (Shift+Tab) · guarda-de-escopo antes · /clear entre tarefas.",
-    "Revisores (§3.1.1): pule em template, CSS, migration de um campo, "
-    "renomeação e texto; chame sempre em agenda, dinheiro, notificação, "
-    "permissão, dado pessoal, constraint e concorrência. "
-    "Critério: o teste pegaria esse erro?",
-    "PARE e pergunte (§10.4): dinheiro sem regra escrita nos docs · "
-    "dependência nova que a tarefa não nomeia · .claude/, .githooks/, "
-    ".github/ · settings.py ou render.yaml que a tarefa não nomeia · "
-    "tarefa que contradiz documento · mesmo teste falhando 2x. "
-    "Migration não para: sqlmigrate no corpo do PR e merge manual.",
-]
+linhas.append(
+    "Regras: plan mode · /clear entre tarefas · revisores §3.1.1 · parada §10.4 — "
+    "claude/orquestracao-e-modelos.md"
+)
 
 print(json.dumps({"systemMessage": "\n".join(linhas)}))
 PY

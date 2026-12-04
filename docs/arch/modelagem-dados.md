@@ -305,7 +305,9 @@ economia de onboarding (§5.6), não afirmação de que os dois andam sempre jun
 célula gerada, e ela é editável depois, campo a campo. Preço arredonda **para cima na dezena
 de centavos**; duração arredonda para o **múltiplo de 5 minutos mais próximo** (empate sobe),
 com piso de 5 min — 87 min gravado numa célula é ilegível na tela do dono, e a grade de
-30 min (§3.5.1) arredonda de novo depois, na composição do agendamento.
+30 min (§3.5.1) arredonda de novo depois, na composição do agendamento. **Esse arredondamento
+é estrutura (legibilidade), não regra de negócio:** fica em código, fora de `parametro()`
+(`architecture.md` §4.12).
  
 #### 3.4.5 Decisões de escopo derivadas
  

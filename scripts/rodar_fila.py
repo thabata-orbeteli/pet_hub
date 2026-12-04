@@ -413,10 +413,12 @@ def escolher(estado, login):
 #
 # | Trabalho                                              | Modelo | Esforço         | Trava |
 # |-------------------------------------------------------|--------|-----------------|-------|
-# | tarefa sem Tipo, ou com Tipo que não existe           | opus   | high            | não   |
-# | tarefa com Merge `manual`, ou revisor de agenda,      | opus   | high            | se    |
+# | tarefa sem Tipo, ou com Tipo que não existe           | opus   | high; `xhigh`/  | não   |
+# |                                                       |        | `max` se o campo|       |
+# |                                                       |        | pede (04/12)    |       |
+# | tarefa com Merge `manual`, ou revisor de agenda,      | opus   | idem            | se    |
 # |   financeiro, notificações ou segurança               |        |                 | doc.  |
-# | tarefa com `opus` no campo *Modelo / esforço* (22/11) | opus   | high            | se    |
+# | tarefa com `opus` no campo *Modelo / esforço* (22/11) | opus   | idem            | se    |
 # |                                                       |        |                 | doc.  |
 # | tarefa `auto` · Tipo `documento`                      | sonnet | medium          | sim   |
 # | tarefa `auto` · Tipo `código`                         | sonnet | medium; `high`  | não   |
@@ -438,7 +440,10 @@ def escolher(estado, login):
 # Sessão em Sonnet que para ou falha não é repetida em Opus: a rodada para e registra.
 #
 # O campo *Modelo / esforço* só sobe, nunca desce (22/11/2026): `opus` leva a tarefa para
-# Opus · high; `sonnet` declarado onde a regra manda Opus continua Opus. `opusplan` não é
+# Opus; `sonnet` declarado onde a regra manda Opus continua Opus. Desde 04/12 ele sobe também
+# o esforço do Opus: `xhigh` ou `max` no campo valem (E2, E5, E6, `orquestracao-e-modelos.md`
+# §6.2); abaixo disso, `high`. O hook de abertura de sessão (`.claude/hooks/lembrete-etapa.sh`)
+# imprime o que esta função decide: a regra é uma só, interativa e sem supervisão. `opusplan` não é
 # `opus` — no `claude -p` ele seria Sonnet, e é o valor comum da fila. Como toda sessão
 # Opus, abre com RODAR_FILA_MERGE_MANUAL=1: `opus` no campo implica merge manual, que aqui
 # só a env garante (o portão não lê o campo).
@@ -447,6 +452,8 @@ ESFORCO_SONNET = "medium"
 ESFORCO_OPUS = "high"
 # O campo *Modelo / esforço* só sobe o Sonnet — até `high`, nunca acima nem abaixo.
 CAMPO_QUE_SOBE = {"high", "xhigh", "max"}
+# ...e o Opus — até o que o campo pedir, nunca abaixo de `high` (04/12/2026).
+CAMPO_QUE_SOBE_O_OPUS = {"xhigh", "max"}
 # O modelo do campo que leva a tarefa para Opus (22/11/2026): o valor inteiro, sem
 # diferença de maiúscula — `opusplan` não casa.
 MODELO_QUE_SOBE = "opus"
@@ -476,6 +483,11 @@ TIPOS_DA_ISSUE_TEXTO = "`documento` · `código` · `agenda` · `financeiro` · 
 def _esforco_sonnet(t):
     campo = fila.modelo_esforco(t)
     return "high" if campo and campo[1] in CAMPO_QUE_SOBE else ESFORCO_SONNET
+
+
+def _esforco_opus(t):
+    campo = fila.modelo_esforco(t)
+    return campo[1] if campo and campo[1] in CAMPO_QUE_SOBE_O_OPUS else ESFORCO_OPUS
 
 
 def tipo_na_fila(t):
@@ -521,16 +533,16 @@ def escolher_modelo(trabalho, tarefas):
         return "opus", ESFORCO_OPUS, False, f"{trabalho['tarefa']} não está na fila da main"
     tipo, motivo_tipo = tipo_na_fila(t)
     if tipo is None:
-        return "opus", ESFORCO_OPUS, False, motivo_tipo
+        return "opus", _esforco_opus(t), False, motivo_tipo
     documento = tipo == "documento"
     if fila.merge(t) != "auto":
-        return "opus", ESFORCO_OPUS, documento, f"Merge `manual` · {motivo_tipo}"
+        return "opus", _esforco_opus(t), documento, f"Merge `manual` · {motivo_tipo}"
     sensiveis = [r for r in REVISORES_SENSIVEIS if r in t["campos"].get("Revisores", "")]
     if sensiveis:
-        return "opus", ESFORCO_OPUS, documento, f"{', '.join(sensiveis)} · {motivo_tipo}"
+        return "opus", _esforco_opus(t), documento, f"{', '.join(sensiveis)} · {motivo_tipo}"
     campo = fila.modelo_esforco(t)
     if campo and campo[0].lower() == MODELO_QUE_SOBE:
-        return "opus", ESFORCO_OPUS, documento, f"`opus` no campo · {motivo_tipo}"
+        return "opus", _esforco_opus(t), documento, f"`opus` no campo · {motivo_tipo}"
     if documento:
         return "sonnet", ESFORCO_SONNET, True, f"`auto` · {motivo_tipo}"
     return "sonnet", _esforco_sonnet(t), False, f"`auto` · {motivo_tipo}"

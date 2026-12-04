@@ -144,6 +144,8 @@ def test_commit_com_py_roda_o_pytest_sem_os_lentos(repo):
     argumentos = repo.argumentos("pytest")
     assert "-m" in argumentos, argumentos
     assert argumentos[argumentos.index("-m") + 1 :][:2] == ["not", "lento"], argumentos
+    # 04/12/2026: saída curta — o traceback e o cabeçalho entram no contexto da sessão.
+    assert {"-q", "--tb=short", "--no-header"} <= set(argumentos), argumentos
 
 
 def test_commit_misto_docs_e_py_chama_o_pytest(repo):

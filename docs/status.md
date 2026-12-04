@@ -280,7 +280,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | 4 | **Contador** — base do Simples: comissão ou total | G13 | `custos.md` §5.1 |
 | 5 | **Decisão de comissão** — o MVP não cobra | G64 | `architecture.md` §6, §7 |
 | 6 | **Busca e depósito do nome no INPI** | G16 | `custos.md` §5.4 |
-| 7 | **Conta na Meta, verificação do negócio e templates** — `custos.md` parado desde 25/09 | G2 · G7 · G15 | `notificacoes.md` §10 · `custos.md` §3 |
+| 7 | **Conta na Meta, verificação do negócio e templates** — `custos.md` parado desde 25/09 | G2 · G15 | `notificacoes.md` §10 · `custos.md` §3 |
 | 8 | **Backup pago** (banco com PITR) — o MVP não tem dado real | G1 | `docs/arch/hospedagem.md` §13.6 |
 | 9 | **Monitor de uptime** batendo no `/health/` | — | `docs/arch/hospedagem.md` §13.5 |
 | 10 | **`WEB_CONCURRENCY` no painel do Render** | G52 | `architecture.md` §7 |

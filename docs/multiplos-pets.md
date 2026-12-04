@@ -60,7 +60,7 @@ Agendar dois pets exige encontrar **dois slots compatíveis**, e há dois arranj
  
 | Arranjo | Descrição |
 |---|---|
-| **Sequencial** | Mesmo recurso atende os dois em sequência. O tutor espera o dobro do tempo |
+| **Sequencial** | Um pet logo depois do outro. O tutor espera o dobro do tempo. No Pet Shop de um profissional só é o mesmo recurso; **com mais de um, "mesmo recurso" não é exigido** — cada pet fica com o primeiro profissional livre no início dele, que pode não ser o mesmo, e o tutor não vê o profissional (`docs/arch/modelagem-dados.md` §3.5.6) |
 | **Paralelo** | Dois recursos ao mesmo tempo. Depende de o fornecedor ter dois disponíveis |
  
 **Decisão: os dois arranjos valem no MVP.**

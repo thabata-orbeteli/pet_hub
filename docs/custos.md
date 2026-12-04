@@ -317,8 +317,7 @@ destinatário**.
 | **Service** (resposta livre na janela de 24h) | **cobrada desde 01/10/2026** — valor a conferir no rate card oficial (G15) | estimativa a conferir (G15) |
  
 > ⚠️ Os números vêm de **fontes secundárias** — o **CSV oficial da Meta** não abriu (o CDN
-> bloqueou). **Conferir no rate card oficial antes de ligar o envio real de WhatsApp** (G15,
-> G7).
+> bloqueou). **Conferir no rate card oficial antes de ligar o envio real de WhatsApp** (G15).
  
 **Custo por reserva:**
  

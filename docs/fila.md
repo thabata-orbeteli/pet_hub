@@ -166,9 +166,11 @@ lê as duas listas.
   **`código`**. **Sem o campo, ou com um valor
   fora da lista (ou sem crase), a tarefa roda em Opus e nunca tem merge sem toque** — o
   `rodar-fila.sh` escolhe o Opus, e o portão do merge lê o `Tipo` na fila da `main` e pergunta.
-- **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*): Opus `high` com Merge
+- **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*; vale também na sessão
+  interativa, pelo hook de abertura): Opus com Merge
   `manual`, revisor de agenda, financeiro, notificações ou segurança, `opus` no campo
-  **Modelo / esforço**, ou sem `Tipo` válido; o resto em Sonnet — `documento`
+  **Modelo / esforço**, ou sem `Tipo` válido — em `high`, ou `xhigh`/`max` se o campo
+  **Modelo / esforço** pedir; o resto em Sonnet — `documento`
   em `medium`, `código` em `medium`, ou `high` se o campo **Modelo / esforço** pedir `high` ou
   mais. O campo só sobe o modelo,
   nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus, e `opusplan` não

@@ -21,7 +21,7 @@
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
 | Runner local do Actions *(temporário, G95 — só com o repositório privado; hoje público, não instalado)* | `/opt/pethub-ci-runner`, usuário `pethub-ci`, serviço `pethub-ci-runner` do systemd com sandbox, instalado por `sh scripts/runner-local.sh` (pede sudo); a variável `CI_RUNNER=self-hosted` do repositório liga o job `test-local`; desligar é `sh scripts/runner-local.sh remover` — apagar só a variável não basta |
 | Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de documento pula o pytest e confere a `docs/fila.md` *(documento = só `.md` em `docs/` ou `claude/`, `scripts/so_documento.py`)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos |
-| Subagentes | 8 em `.claude/agents/`, versionados |
+| Subagentes | 7 em `.claude/agents/`, versionados; a varredura do repositório é com o Explore nativo |
 | `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução — `claude/testar-telas.md` |
 | Neon | Projeto `pet-hub`, `aws-us-east-2`, plano Free |
 | Sentry | Projeto Django, região US, só Error Monitoring, plano Developer |
@@ -141,9 +141,12 @@ contexto.
 ```
 .claude/
   settings.json          allowlist do projeto + registro do hook
-  agents/                os 8 subagentes (§3 da orquestração)
+  agents/                os 7 subagentes (§3 da orquestração)
+  commands/
+    auditar-tokens.md    /auditar-tokens — scripts/uso_tokens.py --auditoria (orquestração §6.5)
   hooks/
-    lembrete-etapa.sh    imprime a próxima tarefa da docs/fila.md, com modelo e esforço
+    lembrete-etapa.sh    imprime a próxima tarefa da docs/fila.md, com o modelo e o esforço
+                         do escolher_modelo (scripts/rodar_fila.py)
 ```
 
 ---
@@ -656,6 +659,10 @@ Testes em `tests/test_pre_commit.py`, com repo git de verdade em `tmp_path`.
 teste nenhum, e o CI segue rodando ruff + pytest em todo PR. ⚠️ **Se um teste
 passar a ler arquivo de `docs/`, esta regra cai** — o hook teria que rodar o
 pytest também nesse caso.
+
+**A saída do pytest é curta** — `-q --tb=short --no-header`, no hook e no
+`scripts/testes-da-mudanca.sh`: ela entra no contexto da sessão (`orquestracao-e-modelos.md`
+§6.5). O CI segue com a saída inteira.
 
 **O hook roda o pytest sem os testes `lento`; o CI roda todos**. Por quê: a suíte inteira leva ~5 min. Medido com 959 testes:
 
