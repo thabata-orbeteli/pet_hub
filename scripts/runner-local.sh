@@ -57,6 +57,12 @@ fi
 
 gh auth status >/dev/null
 
+# Runner próprio em repositório público roda PR de fork de qualquer pessoa.
+if [ "$(gh repo view "$REPO" --json visibility -q .visibility)" != "PRIVATE" ]; then
+    echo "O $REPO não está privado — runner na sua máquina só com o repositório privado." >&2
+    exit 1
+fi
+
 # 1. Postgres 16 só como programa: sem o cluster padrão, que brigaria com o Postgres do
 #    docker compose pela porta 5432.
 sudo apt-get install -y postgresql-common python3.12-venv
