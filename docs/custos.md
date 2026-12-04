@@ -58,7 +58,7 @@ menos — ver §0.4.
 |---|---|---|
 | Abertura de ME (Junta + alvará + certificado digital) | 400 – 2.500 | **⚠️ evitável no início** — §5.2.1 |
 | **Registro de marca no INPI** (taxa oficial, ME, 1 classe) | **555** | assim que o nome fechar — leva 18 a 34 meses (§5.4) |
-| Busca de anterioridade no INPI | **0** | **agora** |
+| Busca de anterioridade no INPI, para "Auzza" | **0** | antes de produzir material de marca com o nome (§5.4) |
 | Apple Developer Program | ~509/ano (US$ 99) | step 2 |
 | Google Play Developer | ~129 (US$ 25, taxa única) | step 2 |
  
@@ -311,13 +311,14 @@ destinatário**.
  
 | Categoria | Preço Brasil | Confiança |
 |---|---|---|
-| **Utility** (a régua M1–M4) | **US$ 0,0068** ≈ R$ 0,035 | média-alta — 3 fontes secundárias |
-| Authentication | US$ 0,0068 a 0,0315 | **conflito entre fontes** |
-| Marketing | US$ 0,0625 ≈ R$ 0,32 | alta — 4 fontes |
-| **Service** (resposta livre na janela de 24h) | **grátis até 30/09/2026** | alta |
+| **Utility** (a régua M1–M4) | **US$ 0,0068** ≈ R$ 0,035 | estimativa a conferir (G15) — 3 fontes secundárias |
+| Authentication | US$ 0,0068 a 0,0315 | estimativa a conferir (G15) — **conflito entre fontes** |
+| Marketing | US$ 0,0625 ≈ R$ 0,32 | estimativa a conferir (G15) — 4 fontes |
+| **Service** (resposta livre na janela de 24h) | **cobrada desde 01/10/2026** — valor a conferir no rate card oficial (G15) | estimativa a conferir (G15) |
  
-> ⚠️ Não consegui abrir o **CSV oficial da Meta** — o CDN bloqueou. Os números vêm de
-> fontes secundárias. **Conferir no rate card oficial antes de fechar orçamento** (G7).
+> ⚠️ Os números vêm de **fontes secundárias** — o **CSV oficial da Meta** não abriu (o CDN
+> bloqueou). **Conferir no rate card oficial antes de ligar o envio real de WhatsApp** (G15,
+> G7).
  
 **Custo por reserva:**
  
@@ -329,16 +330,17 @@ com taxi dog:  7 × R$ 0,035  ≈  R$ 0,25
 > **Durante o desenvolvimento isso é irrelevante** — algumas dezenas de mensagens de teste
 > custam centavos. A conta da WhatsApp Business em si é gratuita.
  
-### 3.2 ⚠️ 1º de outubro de 2026 — o preço sobe
+### 3.2 ⚠️ Desde 1º de outubro de 2026 — serviço e utility na janela são cobrados
  
-Duas gratuidades acabam nessa data:
+Desde **01/10/2026** a Meta cobra:
  
-1. **Mensagens de serviço deixam de ser gratuitas** — toda resposta livre dentro da janela
-   de 24h passa a ser cobrada, **sem franquia e sem desconto por volume**.
-2. **Templates de utilidade dentro da janela de atendimento voltam a ser cobrados.**
-A estimativa citada para o Brasil é **~US$ 0,0268 por mensagem de serviço** — quase 4× o
-utility de hoje. **A Meta prometeu publicar os preços por país até 01/09/2026** —
-gatilho **G15**.
+1. **Mensagens de serviço** — toda resposta livre dentro da janela de 24h, **sem franquia e
+   sem desconto por volume**.
+2. **Templates de utilidade dentro da janela de atendimento.**
+Os valores por país ficam **a conferir no rate card oficial** (G15). A estimativa citada para o
+Brasil é **~US$ 0,0268 por mensagem de serviço** — quase 4× o utility da tabela do §3.1.
+**Gatilho do G15: antes de ligar o envio real de WhatsApp (step 2)** — no MVP o motor simula o
+envio e nenhuma mensagem é paga (`architecture.md` §6).
  
 **Impacto no Pet Hub:** a régua atual é toda de **template utility**, que já é pago — o
 impacto direto é pequeno. O risco é o produto passar a **conversar** com o cliente pelo
@@ -516,11 +518,14 @@ de 10 meses para 2026), e **34,4 meses** com oposição.
 é exatamente quando alguém tem interesse em se opor ou registrar antes. Taxa oficial:
 **R$ 555**. É barato e é longo — as duas razões para fazer cedo. **Gatilho G16.**
  
-> **E antes de depositar, uma hora de graça:** a **busca de anterioridade** no INPI (Busca
-> Web, base pública) é **gratuita**. Fazer agora, para "Pet Hub". Não é para depositar — é
-> para descobrir, **antes de montar material de marca em cima do nome**, se ele sequer está
-> livre. "Pet Hub" são dois termos de uso comum no ramo: é exatamente o perfil que o INPI
-> indefere por falta de distintividade, ou que já tem registro anterior.
+> **E antes de depositar, a busca de graça:** a **busca de anterioridade** no INPI (Busca
+> Web, base pública) é **gratuita**, e é para o nome provisório **"Auzza"**
+> (`marca-identidade.md`) — "Pet Hub" é só nome interno. **Responsável: Thábata. Gatilho:
+> antes de produzir material de marca com o nome.** Não é para depositar — é para descobrir
+> se o nome sequer está livre antes de montar alguma coisa em cima dele. São as duas
+> razões de o INPI indeferir: **falta de distintividade** — "Auzza" é inventado, mas carrega o
+> "au" do ramo — e **registro anterior** igual ou parecido, na grafia ou no som, nas classes
+> 44, 35, 42 e 9 (`marca-identidade.md`).
  
 ### 5.5 LGPD — o que a norma realmente exige
  
@@ -548,7 +553,7 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | Certificado digital e-CNPJ A1 | R$ 179 – 275/ano | anual | estimativa |
 | **Simples Nacional, Anexo V faixa 1** | **15,5%** ⚠️ base pendente (§5.1) | mensal | oficial (LC 123) |
 | **Marca no INPI** — taxa reduzida (ME), 1 classe | **R$ 555** *(180 + 375)* | uma vez | **oficial** |
-| Busca de anterioridade no INPI | **R$ 0** | agora | **oficial** |
+| Busca de anterioridade no INPI, para "Auzza" | **R$ 0** | antes de produzir material de marca com o nome | **oficial** |
 | Assessoria de marca (opcional) | R$ 1.800 – 3.500 | uma vez | estimativa |
 | Autorização BACEN | **R$ 0** se usar gateway licenciado | — | interpretação |
 | LGPD — DPO | **R$ 0** (dispensado) | — | **oficial** |
@@ -563,9 +568,9 @@ e **não é exigido**. ⚠️ Reavaliar quando o volume crescer.
 | ⚠️ | **Efeito da receita de comissão no Fator R da consultoria** | §5.2.1 — **mandar junto com a G13** |
 | ⬜ | **Incluir o CNAE de intermediação no CNPJ atual** | §5.2.1 — antes do KYC do gateway |
 | **G14** | Limite inicial de subcontas e volume por subconta | §2.2 — antes de contratar o gateway |
-| **G15** | Rate card oficial da Meta + mudança de 01/10/2026 | §3.2 — **setembro/2026, ou seja: agora** |
+| **G15** | Rate card oficial da Meta — serviço e utility na janela, cobrados desde 01/10/2026 | §3.2 — **antes de ligar o envio real de WhatsApp (step 2)** |
 | **G16** | Depositar a marca no INPI | §5.4 — assim que o nome estiver definido |
-| ⬜ | **Busca de anterioridade gratuita no INPI** | §5.4 — **uma hora, agora** |
+| ⬜ | **Busca de anterioridade gratuita no INPI**, para "Auzza" — Thábata | §5.4 — **antes de produzir material de marca com o nome** |
 | **G17** | Gateway retém por ≥45 dias e faz estorno parcial de split? | §2 e `docs/arch/roadmap.md` §9.3 |
 | **G22** | Migrar para CNPJ próprio | §5.2.1 — no primeiro fornecedor fora da família |
 | **G30** | Reavaliar o plano do Render — 512 MB e hibernação | `architecture.md` §7 — antes do piloto aberto |
