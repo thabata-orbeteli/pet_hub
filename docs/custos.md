@@ -382,7 +382,7 @@ ao criar a conta (G2).
 | Apple Developer Program | — | **US$ 99/ano** |
 | Google Play Developer | — | **US$ 25**, taxa única |
 | Firebase Cloud Messaging | — | **grátis** |
-| GitHub + Actions (repositório privado) | **grátis** | grátis |
+| GitHub + Actions (repositório privado) | **grátis** — os minutos do mês **acabaram** em 04/12/2026; repositório público por enquanto, e runner local quando voltar a privado (`architecture.md` G95) | grátis |
 | Docker + Postgres local | **grátis** | grátis |
  
 **Sobre o plano:** o Pro dá uma janela móvel de 5 horas mais um limite semanal,

@@ -19,6 +19,7 @@
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
+| Runner local do Actions *(temporário, G95 — só com o repositório privado; hoje público, não instalado)* | `/opt/pethub-ci-runner`, usuário `pethub-ci`, serviço `pethub-ci-runner` do systemd com sandbox, instalado por `sh scripts/runner-local.sh` (pede sudo); a variável `CI_RUNNER=self-hosted` do repositório liga o job `test-local`; desligar é `sh scripts/runner-local.sh remover` — apagar só a variável não basta |
 | Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de documento pula o pytest e confere a `docs/fila.md` *(documento = só `.md` em `docs/` ou `claude/`, `scripts/so_documento.py`)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos |
 | Subagentes | 8 em `.claude/agents/`, versionados |
 | `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução — `claude/testar-telas.md` |

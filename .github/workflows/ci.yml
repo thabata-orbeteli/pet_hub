@@ -5,8 +5,12 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    if: vars.CI_RUNNER != 'self-hosted'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -35,3 +39,48 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest
+
+  # G95 — temporário: os minutos grátis do Actions acabaram. Com a variável de repositório
+  # CI_RUNNER=self-hosted, roda no runner isolado da máquina da Thábata
+  # (scripts/runner-local.sh): usuário pethub-ci, sem Docker, sem /home e sem /mnt.
+  # Tudo que o job cria fica em $RUNNER_TEMP, que o runner apaga entre um job e outro.
+  # ⚠️ Apagar a variável não desliga o runner: desligar é `runner-local.sh remover`.
+  # ⚠️ Nenhum secrets.* neste job: um job anterior pode ter deixado processo vivo, com o
+  # mesmo usuário, lendo o ambiente dos seguintes (G95).
+  test-local:
+    name: test
+    # PR de fork nunca chega ao runner da máquina dela.
+    if: vars.CI_RUNNER == 'self-hosted' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, pethub-ci]
+    env:
+      DJANGO_SECRET_KEY: chave-somente-para-ci-nao-e-segredo-real
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost
+      PIP_NO_CACHE_DIR: "1"
+      PIP_CONFIG_FILE: /dev/null
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python e Postgres só deste job
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/home"
+          echo "HOME=$RUNNER_TEMP/home" >> "$GITHUB_ENV"
+          python3.12 -m venv "$RUNNER_TEMP/venv"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          PGBIN=/usr/lib/postgresql/16/bin
+          PGDATA="$RUNNER_TEMP/pg"
+          "$PGBIN/initdb" -D "$PGDATA" -U pethub_ci --auth=trust > /dev/null
+          # Só socket, sem porta: o serviço do runner bloqueia localhost (IPAddressDeny).
+          SOCK="$RUNNER_TEMP/pgsock"
+          mkdir -p "$SOCK"
+          "$PGBIN/pg_ctl" -D "$PGDATA" -l "$RUNNER_TEMP/pg.log" -w start \
+            -o "-k $SOCK -c listen_addresses=''"
+          "$PGBIN/createdb" -h "$SOCK" -U pethub_ci pethub_ci
+          echo "PGDATA_DO_JOB=$PGDATA" >> "$GITHUB_ENV"
+          echo "DATABASE_URL=postgresql://pethub_ci@$(python3.12 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$SOCK")/pethub_ci" >> "$GITHUB_ENV"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest
+      - name: Para o Postgres do job
+        if: always()
+        run: /usr/lib/postgresql/16/bin/pg_ctl -D "$PGDATA_DO_JOB" -m fast stop || true
