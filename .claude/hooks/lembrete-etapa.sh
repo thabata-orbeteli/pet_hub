@@ -175,7 +175,8 @@ def cabecalho(caminho, remotas):
     if proxima["titulo"].lower().startswith("fechar"):
         linhas.append(
             "⚠️ Fechamento de etapa: /code-review (a Thábata roda) + revisores do projeto "
-            "— E4 e E6: esforço alto, revisor-de-agenda e revisor-de-notificacoes (§10.6)"
+            "— E4: esforço alto + revisor-de-agenda · "
+            "E6: esforço alto + revisor-de-notificacoes (§10.6)"
         )
     return linhas
 

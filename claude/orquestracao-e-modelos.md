@@ -198,7 +198,8 @@ docs/fila.md                        a fonte: próxima tarefa, etapa, modelo e es
 2. se o modelo da tarefa for **`opus`**: *"Rode /model opus e /effort {esforço} antes do
    /proxima-tarefa"* — o esforço por etapa do §6.2 já vem escrito na tarefa (§10.1);
 3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: /code-review (a Thábata roda) +
-   revisores do projeto"**, com o esforço alto e os revisores de domínio da E4 e da E6 (§10.6);
+   revisores do projeto"**, com o esforço alto e o revisor de domínio da E4 (`revisor-de-agenda`) e
+   da E6 (`revisor-de-notificacoes`) (§10.6);
 4. plan mode (Shift+Tab), `guarda-de-escopo` antes e `/clear` entre tarefas;
 5. a disciplina de revisores do §3.1.1 e a lista de parada do §10.4.
 
@@ -842,8 +843,8 @@ tarefa *"fechar …"* tem duas revisões, e as duas são obrigatórias:
 
 | Fechamento | `/code-review` | Revisores de domínio obrigatórios |
 |---|---|---|
-| **E4** (rateio) — T-049 | esforço **alto** (`high`) | `revisor-de-agenda` **e** `revisor-de-notificacoes` |
-| **E6** (notificações) — T-048 | esforço **alto** (`high`) | `revisor-de-agenda` **e** `revisor-de-notificacoes` |
+| **E4** (rateio) — T-049 | esforço **alto** (`high`) | `revisor-de-agenda` |
+| **E6** (notificações) — T-048 | esforço **alto** (`high`) | `revisor-de-notificacoes` |
 | as outras etapas | esforço padrão | os aplicáveis, no mínimo o do campo **Revisores** da tarefa |
 
 Achado bloqueante de qualquer das duas revisões impede a tag `etapa/*-fechada`. O aviso

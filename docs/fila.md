@@ -1085,7 +1085,7 @@ pago por mensagem.
 |---|---|
 | **Etapa** | E6 |
 | **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — obrigatórios `revisor-de-agenda` e `revisor-de-notificacoes` (`claude/orquestracao-e-modelos.md` §10.6) |
+| **Revisores** | os do projeto aplicáveis à etapa — obrigatório `revisor-de-notificacoes` (`claude/orquestracao-e-modelos.md` §10.6) |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
@@ -1560,7 +1560,7 @@ sem divisão"**.
 |---|---|
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — obrigatórios `revisor-de-agenda` e `revisor-de-notificacoes` (`claude/orquestracao-e-modelos.md` §10.6) |
+| **Revisores** | os do projeto aplicáveis à etapa — obrigatório `revisor-de-agenda` (`claude/orquestracao-e-modelos.md` §10.6) |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `manual` |
