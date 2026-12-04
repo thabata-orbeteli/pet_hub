@@ -351,7 +351,7 @@ WhatsApp.
  
 ### 3.3 BSP: precisa?
  
-`CLAUDE.md` diz **Cloud API da Meta direto, sem BSP no MVP**. A pesquisa sustenta:
+`docs/produto.md` diz **Cloud API da Meta direto, sem BSP no MVP**. A pesquisa sustenta:
  
 | Opção | Custo |
 |---|---|

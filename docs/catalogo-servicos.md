@@ -599,7 +599,7 @@ Total                                           R$ 620
  
 > ⚠️ **O bloco do pet não tem campo "Profissional"**. No MVP o cliente
 > escolhe o **horário**; o sistema atribui o profissional e o fornecedor pode remanejar
-> (`CLAUDE.md` — Fluxo de agendamento, e `docs/arch/modelagem-dados.md` §3.5.6). O profissional
+> (`docs/produto.md` — Fluxo de agendamento, e `docs/arch/modelagem-dados.md` §3.5.6). O profissional
 > aparece **na confirmação**, como informação, não como escolha.
  
 Três detalhes fazem a caixa funcionar:

@@ -1,6 +1,6 @@
 > Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
-> Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
+> Negócio e produto: `docs/produto.md`. Núcleo técnico: `docs/architecture.md`.
 
 ## 3. Ponto 2 — Modelagem de dados ✅
  
@@ -339,7 +339,7 @@ Não existe tabela própria de "espécies/portes atendidos" no MVP. **Não atend
 tem célula ativa de gigante.** A busca (§3.8.7) filtra por **existência de célula `COBRADO`
 ou `INCLUSO`** para a espécie/porte/pelagem do pet — nunca por uma segunda fonte da verdade
 que pudesse divergir da matriz (`architecture.md` §4.8: declaração de aptidão é filtro, não descoberta). A
-"declaração de aptidão" que aparece no painel (escopo mínimo do MVP, `CLAUDE.md`) é **leitura**
+"declaração de aptidão" que aparece no painel (escopo mínimo do MVP, `docs/produto.md`) é **leitura**
 da matriz, não um cadastro à parte.
  
 #### 3.4.8 O isolamento de `PrecoServico` é por join
@@ -505,7 +505,7 @@ estourar o teto de algum pet** — e entra na condição dos dois alertas da mon
 não do pet) e aparece no painel de montagem das viagens.
 
 > ⬜ **Pendência de modelagem — G58.** O campo não existe na `Reserva` (§3.6.2); entra na
-> sessão do taxi dog (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog").
+> sessão do taxi dog (`multiplos-pets.md` §3.2 · `docs/produto.md`, "Taxi dog").
  
 ##### 3.5.4.3 O tutor vê a previsão de retorno
  
@@ -1269,7 +1269,7 @@ codificação por logradouro.
 >   pela lista.
 >
 > Construção: **T-062** (formulário e campo) e **T-030** (a marca); telas em `docs/telas.md`,
-> pendência 34. `CLAUDE.md`, *"Como a região funciona"*.
+> pendência 34. `docs/produto.md`, *"Como a região funciona"*.
  
 #### 3.8.2 `Regiao` — dois níveis, curada pela plataforma
  
@@ -1775,7 +1775,7 @@ LUCRO DO MÊS                                        R$ 7.500
 | **Tela de resultado** — margem por van e lucro, com **"Custos sem divisão"** | ✅ | |
 | Custo recorrente (trechos de valor) e rateio entre as vans escolhidas *(3.9.4)* | ✅ | |
 | Tela própria de lançamento, nos três tamanhos | ✅ | |
-| Seletor de unidade e consolidado (telas de multi-unidade, `CLAUDE.md`) | | ✅ |
+| Seletor de unidade e consolidado (telas de multi-unidade, `docs/produto.md`) | | ✅ |
 | Comparativo entre meses · ponto de equilíbrio | | ✅ **candidato a pago** |
 | **Resultado por funcionário** (Pet Shop) — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (`docs/arch/telas.md` §17.11.15) | | ✅ |
  

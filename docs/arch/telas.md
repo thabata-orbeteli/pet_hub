@@ -1,6 +1,6 @@
 > Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
-> Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
+> Negócio e produto: `docs/produto.md`. Núcleo técnico: `docs/architecture.md`.
 
 ## 17. E3.5 — as telas que a E3 deixou para trás
 
@@ -139,7 +139,7 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
 - **Link do card** vai para `/fornecedores/<uuid>/carrinho/` (placeholder da C3) levando a query
   efetiva. *O `uuid` público do `Fornecedor` (`architecture.md` §4.2), nunca a
   PK sequencial — a rota com a PK dá 404.*
-- **Adiado:** o "último pet pré-selecionado" de quem já é cliente (CLAUDE.md) — precisa da
+- **Adiado:** o "último pet pré-selecionado" de quem já é cliente (`docs/produto.md`) — precisa da
   última reserva, e reserva paga é E5.
 
 ### 17.8 E3.x6 — dados de demonstração (`seed_demo`)
@@ -560,7 +560,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   "Não" que o tutor não escolheu. **Opcionais:** sexo, castrado, acostumado, saúde, observações.
 - **Nascimento por mês e ano**, aceitando aproximação; grava o **dia 1** em `data_nascimento`.
 - **Porte calculado embaixo do peso**, com a faixa, e o aviso de que o pet shop confere o peso
-  (`CLAUDE.md`, "O peso é conferido no atendimento").
+  (`docs/produto.md`, "O peso é conferido no atendimento").
 - **Pelagem sugerida pela raça** (selo *"Pela raça"*), corrigível; **SRD sem sugestão**; exemplos
   de raças em cada opção; **gato só Curto e Longo** (`catalogo-servicos.md`).
 - **Erro:** botão sempre ativo; *"Faltam {n} respostas."*, campo a campo. **Salvo:** volta à busca

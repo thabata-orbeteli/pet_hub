@@ -47,9 +47,10 @@ Se a árvore não estiver limpa, pare e avise.
    `python3 scripts/mock_css.py docs/mocks/{arquivo}.html` (precisa de `npm ci`).
 2. Confira na tela os quadros novos (Playwright, se houver; senão, abra no navegador) em celular,
    tablet e desktop: nada cortado, nada sobreposto, botão com rótulo inteiro.
-3. No `docs/telas.md`: na pendência, **"✅ Resolvida em {data} (mock):"** + arquivos e quadros + o que
-   ficou decidido no desenho; tire o "aberta"/"mock pendente"; atualize a linha do arquivo na tabela
-   do topo. Só o que está decidido, sem riscado nem histórico.
+3. No `docs/telas.md`: a pendência sai da seção aberta e vira **uma linha** na lista de
+   resolvidas — `{n}. ✅ **{título}** — {decisão} — {mock e quadros}`. **Sem data e sem detalhe do
+   desenho:** o detalhe fica na nota do quadro e no PR. Atualize a linha do arquivo na tabela do
+   topo. Só o que está decidido, sem riscado nem histórico.
 4. Commit só dos arquivos tocados (`git add` por nome), push, PR para a `main` (merge commit).
 5. Mande os `.html` alterados para a Thábata revisar e diga, em poucas linhas, o que decidiu no desenho
    e o que precisa do ok dela.

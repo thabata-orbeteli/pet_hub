@@ -216,7 +216,7 @@ como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apa
 sobra um, ele vira o padrão; se sobram dois ou mais, fica sem padrão, e o carrinho pede para
 escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/telas.md` §17.11.8).
 
-**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 · CLAUDE.md,
+**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 · `docs/produto.md`,
 *"Endereço"*.
 
 **Pronto quando.**

@@ -30,7 +30,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | `termos-e-privacidade.html` | Termos de uso, termos para pet shops, política de privacidade e novo aceite | antes do piloto (G60; T-078, T-079) | ✅ pendência 32 |
 
 **Fora dos mocks (ainda não dá para desenhar):** extrato e cartão — step 2, com o gateway.
-> O pagamento do MVP é Pix direto ao pet shop, sem gateway (`CLAUDE.md`, *Modelo de receita*).
+> O pagamento do MVP é Pix direto ao pet shop, sem gateway (`docs/produto.md`, *Modelo de receita*).
 
 ## Perguntas que vieram das telas — resolvidas
 
@@ -55,8 +55,9 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 ## Pendências para o designer
 
 > **Pendência aberta trava a tarefa da tela** (`docs/fila.md`, "Para se" de toda
-> tarefa que constrói tela). Quando o designer resolve uma pendência, a linha dela é marcada aqui
-> como resolvida: **✅ resolvida em {data}** e o mock que a resolve.
+> tarefa que constrói tela). Quando o designer resolve uma pendência, ela sai da lista aberta e
+> vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
+> detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
 
 ### Resolvidas
 

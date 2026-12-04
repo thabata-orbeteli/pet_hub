@@ -1,6 +1,6 @@
 > Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
-> Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
+> Negócio e produto: `docs/produto.md`. Núcleo técnico: `docs/architecture.md`.
 
 ## 13. Ponto 7 — Hospedagem, ambientes e observabilidade ✅
  
