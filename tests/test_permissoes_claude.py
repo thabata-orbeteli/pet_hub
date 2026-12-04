@@ -317,10 +317,27 @@ def test_regra_de_leitura_sem_coringa_aponta_arquivo_que_existe():
         "git -C . config core.hooksPath x",
         "git -C /home/x/pet_hub config --unset core.hookspath",
         "git -C . config core.HooksPath x",
+        # 04/12, revisão de segurança do PR #90: maiúsculas misturadas sem -C, e opção global
+        # antes do `config`
+        "git config core.HooksPath x",
+        "git config --unset core.Hookspath",
+        "git --git-dir=.git config core.hooksPath x",
+        "git --git-dir=/tmp/x/.git config --unset core.hookspath",
+        "git --work-tree=. config core.hooksPath x",
+        "git --git-dir=.git --work-tree=. config core.HooksPath x",
     ],
 )
 def test_desligar_os_git_hooks_e_negado(comando):
+    """Uma regra só, `git *config *ooks*ath*`: o `*` depois do `git` pega qualquer opção
+    global antes do `config`, e `ooks*ath` pega a chave com qualquer maiúscula no `H` e no
+    `P`. Chave inteira em maiúsculas (`HOOKSPATH`) escapa — G96."""
     assert decisao(comando) == "deny"
+
+
+def test_uma_regra_so_para_o_hookspath():
+    permissoes = json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]
+    regras = [r for r in permissoes["deny"] if "ath*" in r and r.startswith("Bash(git")]
+    assert regras == ["Bash(git *config *ooks*ath*)"]
 
 
 @pytest.mark.parametrize(
