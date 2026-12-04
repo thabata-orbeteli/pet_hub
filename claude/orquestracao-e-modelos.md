@@ -84,7 +84,7 @@ HOOK      age NA PORTA           →  "não passa"
 
 | Papel | Onde existe |
 |---|---|
-| **PM / Produto** | app (`product-management`) + o `CLAUDE.md`, que é o PRD. Braço no repo: `guarda-de-escopo` |
+| **PM / Produto** | app (`product-management`) + o `docs/produto.md`, que é o PRD. Braço no repo: `guarda-de-escopo` |
 | **Arquiteto** | as conversas aqui — e o resultado são as 1.919 linhas do `architecture.md` |
 | **Backend** | **a sessão principal**, com os docs e as skills. É quem constrói |
 | **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem dos mocks validados (`docs/mocks/`) + `docs/marca-identidade.md` |
@@ -104,7 +104,7 @@ Rafael ganham os mesmos revisores.
 | **`revisor-de-codigo`** | **§4** (23 práticas) + convenções Django | sonnet | **E1** |
 | **`revisor-de-testes`** | `docs/arch/financeiro.md` §14.2, `docs/arch/seguranca-lgpd.md` §16.1, `docs/arch/concorrencia-agenda.md` §10.6, `architecture.md` §4.23 | sonnet | **E1** |
 | **`revisor-de-seguranca`** | **`docs/arch/seguranca-lgpd.md` §16** + `docs/arch/hospedagem.md` §13.7 | opus | **E1** |
-| **`guarda-de-escopo`** | escopo, ondas, step 2 | sonnet | **E1** |
+| **`guarda-de-escopo`** | escopo: MVP, step 2, step 3 | sonnet | **E1** |
 | **`explorador`** | — *(isolamento de contexto)* | sonnet | sempre |
 | **`revisor-de-agenda`** | `docs/arch/concorrencia-agenda.md` §10, `docs/arch/modelagem-dados.md` §3.5, `architecture.md` §4.19, §4.22 | opus | **E2** |
 | **`revisor-financeiro`** | `docs/arch/financeiro.md` §14, `docs/arch/modelagem-dados.md` §3.6.7, `cancelamentos.md` §3 | opus | **E5** |
@@ -755,7 +755,7 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 >   movido): `settings.py`, `.claude/`, `.githooks/`, `.github/`, `render.yaml`,
 >   `migrations/`, `requirements*.txt`, `package*.json` — o que muda as regras do agente ou o
 >   que o CI roda: `scripts/`, `claude/`, `CLAUDE.md` **em qualquer pasta** (e
->   `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`), `pyproject.toml`, `conftest.py`,
+>   `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`), o PRD (`docs/produto.md`), `pyproject.toml`, `conftest.py`,
 >   `.python-version` — e **os módulos de agenda, dinheiro, notificações e
 >   contas**, qualquer que seja o `Tipo`: `agendamentos/`, `fornecedores/views*`,
 >   `templates/painel/`, `templates/carrinho/`, `financeiro/`, `notificacoes/`, `contas/`,

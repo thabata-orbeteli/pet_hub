@@ -1,8 +1,8 @@
-# Pet Hub — Contexto do Projeto
+# Pet Hub — Produto (PRD)
  
-Este arquivo é lido automaticamente pelo Claude Code (e por qualquer subagente) no início
-de cada sessão. Contém o contexto de **negócio e produto**, em nível suficiente para
-trabalhar sem abrir mais nada.
+O documento de **negócio e produto** — o PRD —, em nível suficiente para trabalhar sem abrir
+mais nada. As regras do agente e o mapa dos documentos ficam no `CLAUDE.md` da raiz, que o
+Claude Code lê no início de cada sessão; este arquivo é lido quando o assunto é o produto.
  
 Decisões técnicas (stack, arquitetura, banco) ficam em `docs/architecture.md`.
  
