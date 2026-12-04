@@ -32,7 +32,7 @@
 
 | Item | Quando |
 |---|---|
-| Background Worker | **G35** — o worker roda só local (T-021); o que liga no teste se decide na T-043 (`CLAUDE.md`, Infraestrutura) |
+| Background Worker | **G35** — o worker roda só local (T-021); o que liga no teste se decide na T-043 (`docs/produto.md`, Infraestrutura) |
 | Cloudflare R2 | vai junto com o worker |
 | Monitor de uptime | antes do oficial (`docs/status.md` §11) |
 | Gateway de pagamento | **step 2** — critérios eliminatórios em `docs/arch/roadmap.md` §9.3 |
@@ -556,7 +556,7 @@ produto, porque os dois usuários são opostos:
 | Distância | perto | **de longe, com a mão suja** |
 | Emoção | está entregando um **ser vivo** a um estranho — confiança, não encantamento | ferramenta de trabalho |
 | Otimizar para | clareza e tranquilidade | **densidade, contraste e velocidade** |
-| Pressupõe | nada | **nunca usou sistema de gestão** (`CLAUDE.md`) |
+| Pressupõe | nada | **nunca usou sistema de gestão** (`docs/produto.md`) |
 
 **3. Telas operacionais têm exigência maior de acessibilidade.** Contraste **AA em todo o
 produto e AAA no painel do fornecedor** — tela lida de longe, sob luz ruim. Alvo de toque

@@ -216,7 +216,7 @@ como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apa
 sobra um, ele vira o padrão; se sobram dois ou mais, fica sem padrão, e o carrinho pede para
 escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/telas.md` §17.11.8).
 
-**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 · CLAUDE.md,
+**Referência.** `docs/arch/modelagem-dados.md` §3.6.10, `docs/arch/seguranca-lgpd.md` §16.3, `docs/arch/telas.md` §17.11.2, §17.11.8 · `docs/produto.md`,
 *"Endereço"*.
 
 **Pronto quando.**
@@ -520,7 +520,7 @@ social).
   `nucleo/templatetags/apresentacao.py`) e oferece **"Agendar {o
   pet}"**, que volta ao carrinho só com os pets que ficaram de fora. Testes: o pet de fora segue no
   carrinho; **nenhum `Agendamento` é criado para ele**.
-- *(pendência 33, `docs/telas.md` itens a–g)*
+- *(pendência 33; itens a–g em `docs/arch/telas.md` §17.10)*
   - **Confirmar:** o pet de fora aparece numa linha só, *"Lulu · fica fora desta reserva"*, sem
     serviços, sem subtotal e fora do total (e). Com taxi dog, uma linha: *"O taxi dog desta
     reserva leva só o Thor."* (b).

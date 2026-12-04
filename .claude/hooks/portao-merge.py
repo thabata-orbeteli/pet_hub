@@ -96,6 +96,8 @@ PARADA_POR_CAMINHO = (
     # Instrução do agente em qualquer pasta — `CLAUDE.md` de subpasta também é carregado, e
     # em `docs/` passaria pela trava de documento (revisão de 21/11/2026).
     re.compile(r"(^|/)CLAUDE(\.local)?\.md$"),
+    # O PRD, que saiu do `CLAUDE.md` em 04/12/2026: mudar o produto pede toque, como antes.
+    re.compile(r"^docs/produto\.md$"),
     re.compile(r"(^|/)AGENTS\.md$"),
     re.compile(r"^\.mcp\.json$"),
     re.compile(r"(^|/)pyproject\.toml$"),

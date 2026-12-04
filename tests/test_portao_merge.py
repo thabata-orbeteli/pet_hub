@@ -921,6 +921,20 @@ def test_instrucao_do_agente_em_qualquer_pasta_pergunta(tmp_path, arquivo):
         assert arquivo in motivo
 
 
+def test_prd_pergunta(tmp_path):
+    """O `docs/produto.md` é o PRD, que saiu do `CLAUDE.md` (04/12/2026): mudar o produto
+    pede toque, mesmo numa tarefa `auto` só de documento. Controle: o `docs/status.md`
+    sozinho libera."""
+    for branch in ("tarefa/T-002-auto", "aplicar/issue-12-ajuste"):
+        base = tmp_path / branch.replace("/", "-")
+        controle = estado(branch=branch, arquivos=("docs/status.md",))
+        assert decisao(portao(base / "controle", controle)[0])[0] == "allow", branch
+        gh = estado(branch=branch, arquivos=("docs/status.md", "docs/produto.md"))
+        d, motivo = decisao(portao(base / "prd", gh)[0])
+        assert d == "ask", branch
+        assert "docs/produto.md" in motivo
+
+
 @pytest.mark.parametrize("arquivo", [
     "pets/views.py", "catalogo/views.py", "nucleo/marca.py", "fornecedores/tests.py",
     "templates/busca/busca.html", "tests/test_busca.py", "tests/test_admin.py",

@@ -30,7 +30,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | `termos-e-privacidade.html` | Termos de uso, termos para pet shops, política de privacidade e novo aceite | antes do piloto (G60; T-078, T-079) | ✅ pendência 32 |
 
 **Fora dos mocks (ainda não dá para desenhar):** extrato e cartão — step 2, com o gateway.
-> O pagamento do MVP é Pix direto ao pet shop, sem gateway (`CLAUDE.md`, *Modelo de receita*).
+> O pagamento do MVP é Pix direto ao pet shop, sem gateway (`docs/produto.md`, *Modelo de receita*).
 
 ## Perguntas que vieram das telas — resolvidas
 
@@ -55,8 +55,9 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 ## Pendências para o designer
 
 > **Pendência aberta trava a tarefa da tela** (`docs/fila.md`, "Para se" de toda
-> tarefa que constrói tela). Quando o designer resolve uma pendência, a linha dela é marcada aqui
-> como resolvida: **✅ resolvida em {data}** e o mock que a resolve.
+> tarefa que constrói tela). Quando o designer resolve uma pendência, ela sai da lista aberta e
+> vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
+> detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
 
 ### Resolvidas
 
@@ -92,124 +93,6 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 30. ✅ **Navegação do painel** — `docs/arch/telas.md` §17.11.19 G · `painel-navegacao.html` N1–N10.
 31. ✅ **Fechar o dia com a devolução do MVP** — `docs/arch/telas.md` §17.11.17 · `painel-fechar-relatorio-confiabilidade.html` Qa–Qc, Q2a–Q2c.
 32. ✅ **Política de privacidade, termos de uso e termos para pet shops** — `docs/arch/telas.md` §17.11.21 · `termos-e-privacidade.html` L1–L6, A1–A8, e o aceite em `conta-tutor*`, `cadastro-fornecedor.html`, `painel-navegacao.html`, `dados-do-pet-shop.html`.
-
-## Pendências para o designer — 25/11/2026
-
-33. **Só um pet no checkout (T-013):** com *"{hora} só {o pet}"* num carrinho de 2 ou mais pets, a
-    *"Reserva criada"* diz que o outro pet fica fora: *"{O pet} fica fora desta reserva."* — artigo
-    pelo sexo (`marca-identidade.md` §5.2.1; sem sexo, sem artigo); plural com 3+ pets no item a.
-    O total é só dos pets reservados. O pet de fora **continua no carrinho**, com serviços e
-    observação. Na *"Reserva criada"*, **"Agendar {o pet}"** volta ao carrinho só com os pets que
-    ficaram de fora. Telas: `checkout-pix.html` R1–R5 e Confirmado, três tamanhos.
-
-    ✅ **Decidida · resolvida em 03/12/2026 (mock):** `checkout-pix.html`, seção 4, quadros S1–S11 —
-    Pet Móvel completo (confirmar S1–S3, Aguardando Pix S4–S6, Confirmado S7–S9, pet sem sexo S10) e
-    Pet Shop com taxi dog (S11). No confirmar, o pet de fora é uma linha com ícone de pata, em
-    `text-main` (sem cor de alerta, sem esmaecer), no resumo de preços. Na *"Reserva criada"*, o bloco
-    do pet de fora fica embaixo do resumo da reserva, com o botão de contorno *"Agendar {o pet}"*; o Pix
-    continua primeiro. Meus agendamentos, E1–E3 e X1–X3 não mudam. Junto: o selo *"Em breve"* do
-    seletor de pagamento não quebra mais a linha no tablet (K2).
-    - **(a) "2 de 3" continua no step 2** (`docs/arch/roadmap.md` §8.9). Com 3 pets e um
-      *"{hora} só {o pet}"*, a **"Reserva criada"** diz *"A Lulu e a Mel ficam fora desta
-      reserva."* e tem **um botão só**, *"Agendar a Lulu e a Mel"*, que volta ao carrinho com as
-      duas. Artigo de cada pet pelo sexo (`marca-identidade.md` §5.2.1, G54); sem sexo, sem artigo
-      (*"Agendar Lulu e Mel"*).
-    - **(b) Taxi dog:** cada reserva tem o seu e cobra pela regra de sempre (*"Incluso"* continua
-      incluso), **sem desconto entre reservas** (observar no teste: G84). No confirmar, com taxi dog, uma linha: *"O taxi
-      dog desta reserva leva só o Thor."* Pets de reservas diferentes podem cair na mesma viagem
-      (quem monta é o dono; o sistema não impede). A pergunta P5 some na reserva de um pet só e
-      volta na reserva seguinte se ela tiver 2+ pets.
-    - **(c) Carrinho depois da reserva:** o pet reservado sai; os de fora ficam, com serviços,
-      observação e o mesmo endereço. *"Agendar a Lulu"* recoloca a Lulu no carrinho **deste** pet
-      shop; serviços e observação voltam se ainda estiverem guardados, senão ela entra no estado
-      *"Sem serviço"*. Pet falecido ou não agendável: o botão não aparece. Carrinho de outro pet
-      shop não é afetado. Pet que já está no carrinho não duplica.
-    - **(d) O botão aparece só na "Reserva criada"** (Aguardando Pix e Confirmado). Não aparece em
-      Meus agendamentos nem na reserva expirada ou cancelada: **a reserva não guarda quem ficou de
-      fora**. O *"Agendar de novo"* da expirada traz só os pets daquela reserva.
-    - **(e) No confirmar**, o pet de fora aparece numa linha só, *"Lulu · fica fora desta
-      reserva"*, sem serviços, sem subtotal e fora do total. De volta ao carrinho, vem marcado em
-      *"Quem vai?"*.
-    - **(f) Existe no Pet Móvel e no Pet Shop.** No Pet Shop, os casos são fim de expediente e um
-      profissional livre só (o *"{hora} só {o pet}"* só aparece quando cabem menos pets do que o
-      carrinho tem — `docs/arch/telas.md` §17.10). **Mock:** Pet Móvel completo + um quadro do Pet
-      Shop **com taxi dog** (é ele que mostra a linha do item b).
-    - **(g) A M1 é por reserva** e fala só dos pets dela. Nada novo para o G2.
-
-34. **Bairro não reconhecido: o tutor escolhe na lista (T-062, T-030):**
-    `docs/arch/modelagem-dados.md` §3.8.1. No *"Adicionar endereço"* — carrinho e Minha conta,
-    **três tamanhos** —, o estado *"Não encontramos seu bairro. Escolha na lista:"* com os
-    **bairros ativos da cidade daquele CEP** (nunca de outra cidade). **Aparece em três casos:**
-    o ViaCEP devolve um bairro que não está na lista curada, devolve **bairro vazio** ou está
-    **fora do ar**. **Com o ViaCEP fora do ar, o formulário também pede a rua à mão**, além da lista
-    de bairros. Bairro reconhecido continua automático, sem escolha. O tutor nunca digita bairro em
-    texto livre. Na **montagem das viagens do taxi dog** (`taxi-dog.html`), o dono vê o endereço
-    completo com a marca *"bairro informado pelo cliente"*. Telas: `carrinho.html`,
-    `carrinho-tablet-desktop.html`, `conta-tutor.html`, `conta-tutor-tablet-desktop.html`,
-    `taxi-dog.html`.
-    **A lista pode ter mais de 100 bairros** (Santo André tem 115): **busca dentro da
-    lista** (digitar parte do nome e filtrar), não só rolagem. O que o tutor digita só filtra; o
-    valor gravado é sempre um bairro da lista.
-    **Saída: *"Meu bairro não está na lista"*,** no fim da lista e no estado sem resultado. O
-    endereço é salvo com a região = a cidade do CEP, sem bairro (a regra da T-009); **não grava a
-    marca** *"bairro informado pelo cliente"* e **não cria linha** em `BairroNaoReconhecido`.
-    Efeito: Pet Móvel que atende a cidade inteira atende; Pet Móvel só com alguns bairros →
-    *"Fora da área."*; taxi dog → *"Fora da área."*, com *"Eu levo até a loja"*. Nada de *"escolha
-    o mais próximo"* nem texto livre.
-
-    ✅ **Resolvida em 26/11/2026 (mock) · validada:** `carrinho.html` (novos 22–24; notas de 13 e
-    15), `carrinho-tablet-desktop.html` (novos C13, C14; nota de C6), `conta-tutor.html` (novos 29,
-    30; nota de 9), `conta-tutor-tablet-desktop.html` (novos K22, K23) e `taxi-dog.html` (X1, X2,
-    X3 e a lista do X9). Bloco **"Bairro"** com *"Não encontramos seu bairro. Escolha na lista:"*,
-    campo de busca (*"Digite parte do nome"*, X para apagar) e a lista em grupo de `radio` nativo,
-    sem combobox, numa caixa que rola por dentro (seis linhas à vista). A busca filtra por qualquer
-    parte do nome, **sem diferença de acento e de maiúscula** (a mesma normalização de
-    `regioes/bairros.py`); a contagem (*"115 bairros de Santo André"*, *"5 bairros com “vila p”"*)
-    é anunciada ao leitor de tela. O escolhido fica marcado (bolinha e negrito) e repetido embaixo,
-    *"Bairro escolhido: {bairro}"*, e continua escolhido se sair do filtro. Sem resultado:
-    *"Nenhum bairro de {cidade} com “{texto}”."* + *"Confira o nome ou apague a busca para ver a
-    lista inteira."*. Nada vem marcado; sem escolha, o botão fica desativado com *"Falta escolher o
-    bairro."*. ViaCEP fora do ar: a cidade aparece com o ícone de certo, entra o campo **"Rua"** e
-    a tela **não fala de falha de sistema**. Na montagem do taxi dog, o pet com a marca mostra o
-    endereço completo e o selo **"Bairro informado pelo cliente"** (borda `text-text-muted`, texto
-    `text-text-main`, sem cor de alerta); os outros pets não mudam, e o motorista e o tutor não veem
-    a marca. CSS embutido dos cinco mocks recompilado (`max-h-72`, `overflow-y-auto`).
-    *"Meu bairro não está na lista"* é a última opção do mesmo grupo de `radio`, logo abaixo da
-    caixa da lista, em todos os blocos (22, 23, 24, C13, C14, 29, 30, K22, K23) e no estado sem
-    resultado do quadro 23; os efeitos estão nas notas dos quadros 22 e 24.
-
-## Pendências para o designer — 26/11/2026
-
-35. **Onde o Pet Móvel atende: a cidade inteira ou só alguns bairros (T-070, T-082):**
-    `docs/arch/modelagem-dados.md` §3.8.3. O Pet Móvel declara, **por cidade**, *"a cidade
-    inteira"* ou *"só alguns bairros"*; o mesmo fornecedor pode misturar. A vaga continua por
-    cidade: Vagas não muda.
-    - **(a) "Onde atende"** no cadastro do fornecedor e em *"O que atendo"*: por cidade, com
-      *"cidade inteira"* ou os bairros escolhidos.
-    - **(b) A linha *"Atende alguns bairros de {cidade}"*** no cartão do Pet Móvel na busca, para o
-      visitante que deu só a cidade.
-
-    - **(c) O resumo das cidades** em *"Dados do pet shop"* e na ficha do back-office: uma linha por
-      cidade, com *"Cidade inteira"* ou *"{N} bairros"* (03/12, junto com a 35).
-
-    ✅ **Resolvida em 03/12/2026 (mock):**
-    - **(a)** `cadastro-fornecedor.html` (8, novos 8b e 8c), `cadastro-fornecedor-tablet-desktop.html`
-      (novos CT6, CD7) e `catalogo.html` (G9; novos G12–G14). Cada cidade marcada pergunta *"Em
-      {cidade}, a van atende"* — *"Cidade inteira"* · *"Só alguns bairros"* —, **sem nada pré-marcado**
-      (03/12). *"Só alguns bairros"* abre a lista dos bairros ativos da cidade, com busca no padrão da
-      pendência 34 (filtra por qualquer parte do nome, sem diferença de acento e de maiúscula; contagem
-      anunciada), em caixas de marcar, numa caixa que rola por dentro; no desktop, em duas colunas.
-      Embaixo, *"{N} bairros escolhidos: …"*; o bairro marcado continua escolhido fora do filtro. Sem
-      resultado: *"Nenhum bairro de {cidade} com “{texto}”."*. Sem *"meu bairro não está na lista"*: a
-      lista é curada (G55). O *"Continuar"* (e o *"Salvar"* do catálogo) fica desativado, com uma linha
-      por cidade: *"Falta dizer se a van atende {cidade} inteira ou só alguns bairros."* · *"Falta
-      escolher os bairros de {cidade}."*. No catálogo, *"Regiões de atendimento"* do Pet Móvel vira
-      **"Onde atende"**; tirar bairro ou cidade vale para reservas novas, com a linha *"As {N} reservas
-      já marcadas em {bairro} continuam valendo."* (regra da pendência 29).
-    - **(b)** `busca.html` (novo 19) e `busca-tablet-desktop.html` (novos B7, B8): embaixo de *"Vai até
-      você"*, *"Atende alguns bairros de {cidade}"*, com ícone de lugar, em `text-main`. Pet Móvel da
-      cidade inteira não tem linha. Com CEP, a linha não aparece: o Pet Móvel aparece só se atende o
-      bairro.
-    - **(c)** `dados-do-pet-shop.html` (2, T1) e `painel-equipe.html` (P8, P12, P13): uma linha por
-      cidade; no back-office, *"Ver os {N} bairros"* abre a lista (`details` nativo), para quem aprova
-      ver que a área é parcial. → levar ao arquiteto: T-076 e T-072 também mostram o resumo.
+33. ✅ **Só um pet no checkout (T-013):** o pet de fora continua no carrinho e a *"Reserva criada"* oferece *"Agendar {o pet}"* — `docs/arch/telas.md` §17.10, itens a–g · `checkout-pix.html` S1–S11.
+34. ✅ **Bairro não reconhecido: o tutor escolhe na lista (T-062, T-030)**, com busca e a saída *"Meu bairro não está na lista"* — `docs/arch/modelagem-dados.md` §3.8.1 · `carrinho.html` 22–24, `carrinho-tablet-desktop.html` C13, C14, `conta-tutor.html` 29, 30, `conta-tutor-tablet-desktop.html` K22, K23, `taxi-dog.html` X1–X3, X9.
+35. ✅ **Onde o Pet Móvel atende: a cidade inteira ou só alguns bairros (T-070, T-082)** — `docs/arch/modelagem-dados.md` §3.8.3 · `cadastro-fornecedor.html` 8, 8b, 8c, `cadastro-fornecedor-tablet-desktop.html` CT6, CD7, `catalogo.html` G9, G12–G14, `busca.html` 19, `busca-tablet-desktop.html` B7, B8, `dados-do-pet-shop.html` 2, T1, `painel-equipe.html` P8, P12, P13.

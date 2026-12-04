@@ -1,6 +1,6 @@
 > Recortado de `docs/architecture.md`. A numeração da seção é a
 > original e **não muda**.
-> Negócio e produto: `CLAUDE.md`. Núcleo técnico: `docs/architecture.md`.
+> Negócio e produto: `docs/produto.md`. Núcleo técnico: `docs/architecture.md`.
 
 ## 3. Ponto 2 — Modelagem de dados ✅
  
@@ -339,7 +339,7 @@ Não existe tabela própria de "espécies/portes atendidos" no MVP. **Não atend
 tem célula ativa de gigante.** A busca (§3.8.7) filtra por **existência de célula `COBRADO`
 ou `INCLUSO`** para a espécie/porte/pelagem do pet — nunca por uma segunda fonte da verdade
 que pudesse divergir da matriz (`architecture.md` §4.8: declaração de aptidão é filtro, não descoberta). A
-"declaração de aptidão" que aparece no painel (escopo mínimo do MVP, `CLAUDE.md`) é **leitura**
+"declaração de aptidão" que aparece no painel (escopo mínimo do MVP, `docs/produto.md`) é **leitura**
 da matriz, não um cadastro à parte.
  
 #### 3.4.8 O isolamento de `PrecoServico` é por join
@@ -505,7 +505,7 @@ estourar o teto de algum pet** — e entra na condição dos dois alertas da mon
 não do pet) e aparece no painel de montagem das viagens.
 
 > ⬜ **Pendência de modelagem — G58.** O campo não existe na `Reserva` (§3.6.2); entra na
-> sessão do taxi dog (`multiplos-pets.md` §3.2 · `CLAUDE.md`, "Taxi dog").
+> sessão do taxi dog (`multiplos-pets.md` §3.2 · `docs/produto.md`, "Taxi dog").
  
 ##### 3.5.4.3 O tutor vê a previsão de retorno
  
@@ -1250,6 +1250,10 @@ codificação por logradouro.
 > - **ViaCEP fora do ar:** além da lista de bairros, o formulário **pede a rua à mão** (o
 >   logradouro não veio do ViaCEP).
 > - **Bairro reconhecido continua automático**, sem escolha.
+> - **A lista pode ter mais de 100 bairros** (Santo André tem 115): tem **busca dentro da lista**,
+>   por qualquer parte do nome, sem diferença de acento e de maiúscula (a normalização de
+>   `regioes/bairros.py`). O que o tutor digita só filtra; o valor gravado é sempre um bairro da
+>   lista, e nada vem marcado.
 > - **Fica gravado que o bairro foi escolhido pelo tutor** — campo novo no `Endereco` e no snapshot
 >   da `Reserva` (§3.8.4), nos três casos.
 > - **Só o nome que o ViaCEP devolveu e não casou é contado em `BairroNaoReconhecido`** (§3.8.2).
@@ -1269,7 +1273,7 @@ codificação por logradouro.
 >   pela lista.
 >
 > Construção: **T-062** (formulário e campo) e **T-030** (a marca); telas em `docs/telas.md`,
-> pendência 34. `CLAUDE.md`, *"Como a região funciona"*.
+> pendência 34. `docs/produto.md`, *"Como a região funciona"*.
  
 #### 3.8.2 `Regiao` — dois níveis, curada pela plataforma
  
@@ -1337,6 +1341,15 @@ inteira"* (`ATENDIMENTO_MOVEL` com `regiao` `CIDADE`) ou *"só alguns bairros"* 
   texto da T-037).
 - **Endereço salvo só com a cidade** (*"Meu bairro não está na lista"*, 3.8.1): só o Pet Móvel que
   declarou a cidade inteira atende.
+- **As telas** (pendência 35 do `docs/telas.md`). **"Onde atende"**, no cadastro do fornecedor e em
+  *"O que atendo"*: cada cidade marcada pergunta *"Em {cidade}, a van atende"* — *"Cidade
+  inteira"* · *"Só alguns bairros"* —, **sem nada pré-marcado**; *"Só alguns bairros"* abre os
+  bairros ativos da cidade, com a busca dentro da lista da 3.8.1, e **sem** *"meu bairro não está
+  na lista"* (a lista é curada, G55). Sem a escolha, o botão fica desativado com a linha do que
+  falta, por cidade. Tirar bairro ou cidade vale para reservas novas (`docs/arch/telas.md`
+  §17.11.19, item 28). **Resumo** em *"Dados do pet shop"* e na ficha do back-office: uma linha
+  por cidade, *"Cidade inteira"* ou *"{N} bairros"*; no back-office, *"Ver os {N} bairros"* abre a
+  lista (T-072, T-076).
 - **G79:** bairro de área de Pet Móvel conta como "em uso" (3.8.2).
 
 **⚠️ Cobertura ≠ agenda** (3.5.5.8).
@@ -1775,7 +1788,7 @@ LUCRO DO MÊS                                        R$ 7.500
 | **Tela de resultado** — margem por van e lucro, com **"Custos sem divisão"** | ✅ | |
 | Custo recorrente (trechos de valor) e rateio entre as vans escolhidas *(3.9.4)* | ✅ | |
 | Tela própria de lançamento, nos três tamanhos | ✅ | |
-| Seletor de unidade e consolidado (telas de multi-unidade, `CLAUDE.md`) | | ✅ |
+| Seletor de unidade e consolidado (telas de multi-unidade, `docs/produto.md`) | | ✅ |
 | Comparativo entre meses · ponto de equilíbrio | | ✅ **candidato a pago** |
 | **Resultado por funcionário** (Pet Shop) — no piloto o Pet Shop vê a **loja inteira**; taxi dog em linha própria se houver custo lançado, sem corte próprio (`docs/arch/telas.md` §17.11.15) | | ✅ |
  

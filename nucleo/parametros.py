@@ -1,6 +1,6 @@
 """Parâmetros de regra de negócio — §4.12, §10.9 (E2.4).
 
-Registro ÚNICO dos valores que o CLAUDE.md chama de "ponto de partida do MVP,
+Registro ÚNICO dos valores que o docs/produto.md chama de "ponto de partida do MVP,
 não constante", cada um com a seção do documento que o fecha. Quem usa lê por
 `parametro("NOME")` — nunca importa o valor — para que trocar a fonte por uma
 tabela editável no Admin (G11) não mexa em quem chama.
