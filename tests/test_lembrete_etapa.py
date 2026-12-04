@@ -1,18 +1,23 @@
 """T-044 · orquestracao-e-modelos.md §4.2 — o hook de SessionStart lê a
 `docs/fila.md` e imprime a próxima tarefa `a fazer`, com o modelo e o esforço
-dela. Os testes rodam o script com `sh` num diretório temporário com uma fila
-fabricada — o hook lê caminhos relativos, como roda na raiz do repositório."""
+que o `scripts/rodar_fila.py` (`escolher_modelo`) decide para ela (04/12/2026: uma
+regra só, nas sessões interativas e no rodar-fila). Os testes rodam o script com `sh`
+num diretório temporário com uma fila fabricada — o hook lê caminhos relativos, como
+roda na raiz do repositório."""
 
 import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
 SCRIPT = RAIZ / ".claude" / "hooks" / "lembrete-etapa.sh"
+REGRAS = ("Regras: plan mode · /clear entre tarefas · revisores §3.1.1 · parada §10.4 — "
+          "claude/orquestracao-e-modelos.md")
 
 CABECALHO = """# Fila
 
@@ -35,14 +40,17 @@ CABECALHO = """# Fila
 """
 
 
-def tarefa(tid, titulo, status, modelo="`opusplan` · `medium`", etapa="infra"):
+def tarefa(tid, titulo, status, modelo="`opusplan` · `medium`", etapa="infra", tipo=None,
+           merge="`manual`"):
     linhas = [f"### {tid} · {titulo}", "", "| | |", "|---|---|", f"| **Etapa** | {etapa} |"]
     if modelo is not None:
         linhas.append(f"| **Modelo / esforço** | {modelo} |")
+    if tipo is not None:
+        linhas.append(f"| **Tipo** | {tipo} |")
     linhas += [
         "| **Revisores** | *nenhum (§3.1.1)* |",
         f"| **Status** | {status} |",
-        "| **Merge** | `manual` |",
+        f"| **Merge** | {merge} |",
         "",
         "**Objetivo.** Uma frase.",
         "",
@@ -72,7 +80,7 @@ def test_mostra_a_primeira_a_fazer_na_ordem_fisica(tmp_path):
     msg = mensagem(rodar(tmp_path, fila))
 
     assert "T-046 · pre-commit rápido" in msg
-    assert "opusplan · medium" in msg
+    assert "Modelo / esforço: opus · high (sem Tipo — merge manual)" in msg
     assert "T-044" not in msg
     assert "T-001" not in msg
 
@@ -85,13 +93,87 @@ def test_modelo_opus_pede_model_e_effort(tmp_path):
     assert "Rode /model opus e /effort xhigh antes do /proxima-tarefa" in msg
 
 
-def test_modelo_opusplan_nao_pede_model(tmp_path):
-    fila = CABECALHO + tarefa("T-002", "marca", "`a fazer`", modelo="`opusplan` · `high`")
+def test_sempre_pede_model_com_o_que_o_escolher_modelo_decide(tmp_path):
+    """Antes de 04/12 o `opusplan` do campo não pedia /model, e a sessão ficava no modelo
+    padrão do usuário. Agora a sessão interativa segue a mesma regra do rodar-fila."""
+    fila = CABECALHO + tarefa("T-002", "marca", "`a fazer`", modelo="`opusplan` · `high`",
+                              tipo="`código`", merge="`auto`")
 
     msg = mensagem(rodar(tmp_path, fila))
 
     assert "T-002 · marca" in msg
-    assert "Rode /model" not in msg
+    assert "Rode /model sonnet e /effort high antes do /proxima-tarefa" in msg
+    assert "opusplan" not in msg
+
+
+def _escolher_modelo_de_verdade(texto, tid):
+    """O que o `scripts/rodar_fila.py` decide para a tarefa — a régua do hook."""
+    sys.path.insert(0, str(RAIZ / "scripts"))
+    try:
+        import fila as fila_py
+        import rodar_fila
+    finally:
+        sys.path.pop(0)
+    return rodar_fila.escolher_modelo({"tipo": "tarefa", "tarefa": tid},
+                                      fila_py.ler_tarefas(texto))
+
+
+@pytest.mark.parametrize("campos", [
+    {"tipo": "`código`", "merge": "`auto`", "modelo": "`opusplan` · `medium`"},
+    {"tipo": "`código`", "merge": "`auto`", "modelo": "`opusplan` · `high`"},
+    {"tipo": "`código`", "merge": "`manual`", "modelo": "`opus` · `xhigh`"},
+    {"merge": "`auto`", "modelo": "`opusplan` · `low`"},  # sem Tipo
+])
+def test_modelo_e_o_do_escolher_modelo(tmp_path, campos):
+    fila = CABECALHO + tarefa("T-070", "x", "`a fazer`", **campos)
+    modelo, esforco, _, motivo = _escolher_modelo_de_verdade(fila, "T-070")
+
+    msg = mensagem(rodar(tmp_path, fila))
+
+    assert f"Modelo / esforço: {modelo} · {esforco} ({motivo})" in msg
+    assert f"Rode /model {modelo} e /effort {esforco} antes do /proxima-tarefa" in msg
+
+
+def test_hook_sem_scripts_avisa_sem_traceback(tmp_path):
+    """Hook copiado para fora do repositório: sem o `scripts/fila.py` não há leitura da
+    fila nem modelo, e a abertura da sessão continua — com aviso, nunca com traceback."""
+    hooks = tmp_path / ".claude" / "hooks"
+    hooks.mkdir(parents=True)
+    shutil.copy2(SCRIPT, hooks / SCRIPT.name)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "fila.md").write_text(
+        CABECALHO + tarefa("T-002", "marca", "`a fazer`"), encoding="utf-8")
+
+    resultado = subprocess.run(["sh", ".claude/hooks/lembrete-etapa.sh"], cwd=tmp_path,
+                               capture_output=True, text=True, env=ENV_SEM_GIT)
+    msg = mensagem(resultado)
+
+    assert "⚠️ Não consegui ler docs/fila.md" in msg
+    assert "scripts/fila.py" in msg
+    assert "Traceback" not in msg + resultado.stderr
+    assert REGRAS in msg
+
+
+def test_o_hook_nao_define_a_regra_do_modelo():
+    """Uma regra só: o hook importa o `escolher_modelo`, não tem cópia dele."""
+    texto = SCRIPT.read_text(encoding="utf-8")
+
+    assert "from rodar_fila import escolher_modelo" in texto
+    assert "ESFORCO_" not in texto
+    assert "def escolher_modelo" not in texto
+
+
+def test_o_hook_le_a_fila_pelo_fila_py():
+    """04/12/2026: o hook, o `/proxima-tarefa` e o `--proxima` leem a fila e as branches
+    remotas pelo mesmo código — o `scripts/fila.py`. Sem cópia do leitor no hook."""
+    texto = SCRIPT.read_text(encoding="utf-8")
+
+    assert "import fila" in texto
+    assert "fila.proxima(" in texto
+    assert "fila.branches_remotas(" in texto
+    for copia in ("def ler_tarefas", "TAREFA = re.compile", "def branches_remotas",
+                  "def status("):
+        assert copia not in texto, copia
 
 
 def test_tarefa_de_fechar_ganha_destaque(tmp_path):
@@ -162,10 +244,16 @@ def test_lembretes_fixos_sempre_presentes(tmp_path):
     for fila in (CABECALHO, CABECALHO + tarefa("T-002", "marca", "`a fazer`")):
         msg = mensagem(rodar(tmp_path, fila))
 
-        assert "plan mode" in msg.lower()
-        assert "/clear" in msg
-        assert "§3.1.1" in msg
-        assert "§10.4" in msg
+        assert msg.splitlines()[-1] == REGRAS
+
+
+def test_saida_curta(tmp_path):
+    """04/12/2026: a saída entra em toda sessão — próxima tarefa, modelo, /model e a linha
+    das regras; o texto das regras mora no documento, não no hook."""
+    msg = mensagem(rodar(tmp_path, CABECALHO + tarefa("T-002", "marca", "`a fazer`")))
+
+    assert len(msg.splitlines()) == 4, msg
+    assert "PARE e pergunte" not in msg
 
 
 def test_fila_real_do_repositorio(tmp_path):

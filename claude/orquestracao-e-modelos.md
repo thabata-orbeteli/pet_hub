@@ -2,9 +2,9 @@
 
 > A estratégia de uso do Claude Code (`architecture.md` §12).
 
-> ⚠️ **Vale o regime Max (§10)**: modelo padrão `opus` · `high`, tarefas na
-> fila (`docs/fila.md`), lista de parada e merge automático restrito. O `opusplan` (§1.1, §6.1,
-> §7) é o **fallback** se o Max não renovar.
+> ⚠️ **Vale o regime Max (§10)**: modelo de cada tarefa pelo `escolher_modelo` (§10.1), tarefas
+> na fila (`docs/fila.md`), lista de parada e merge automático restrito. O `opusplan` (§1.1,
+> §10.1) é o **fallback** se o Max não renovar.
 
 ---
 
@@ -41,7 +41,7 @@ CLAUDE CODE
 **Plan mode é o único lugar onde o plano encontra o código que existe.** Daqui eu raciocino
 sobre o `docs/arch/financeiro.md` §14, mas não sei que o `services.py` já tem uma função de recomposição.
 
-⚠️ **No fallback (§6.1), é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
+⚠️ **No fallback (§10.1), é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
 
 ### 1.2 Os dois eixos são independentes — e confundi-los custa caro
 
@@ -94,7 +94,7 @@ HOOK      age NA PORTA           →  "não passa"
 
 ---
 
-## 3. Os 8 subagentes
+## 3. Os 7 subagentes
 
 Em `.claude/agents/`, escopo do repositório — versionados, revisáveis, e o Carlos e o
 Rafael ganham os mesmos revisores.
@@ -105,7 +105,6 @@ Rafael ganham os mesmos revisores.
 | **`revisor-de-testes`** | `docs/arch/financeiro.md` §14.2, `docs/arch/seguranca-lgpd.md` §16.1, `docs/arch/concorrencia-agenda.md` §10.6, `architecture.md` §4.23 | sonnet | **E1** |
 | **`revisor-de-seguranca`** | **`docs/arch/seguranca-lgpd.md` §16** + `docs/arch/hospedagem.md` §13.7 | opus | **E1** |
 | **`guarda-de-escopo`** | escopo: MVP, step 2, step 3 | sonnet | **E1** |
-| **`explorador`** | — *(isolamento de contexto)* | sonnet | sempre |
 | **`revisor-de-agenda`** | `docs/arch/concorrencia-agenda.md` §10, `docs/arch/modelagem-dados.md` §3.5, `architecture.md` §4.19, §4.22 | opus | **E2** |
 | **`revisor-financeiro`** | `docs/arch/financeiro.md` §14, `docs/arch/modelagem-dados.md` §3.6.7, `cancelamentos.md` §3 | opus | **E5** |
 | **`revisor-de-notificacoes`** | `docs/arch/motor-notificacoes.md` §15, `notificacoes.md` | sonnet | **E6** |
@@ -114,13 +113,16 @@ Rafael ganham os mesmos revisores.
 revisor que esconde o próprio achado. Todos mandam **ler o documento** em vez de repetir a
 regra: repetir criaria uma segunda fonte da verdade, que envelhece em silêncio.
 
+**Isolamento de contexto é o Explore nativo** do Claude Code — ele não carrega o `CLAUDE.md`,
+e por isso sai mais barato que um agente do projeto para varrer o repositório.
+
 **Formato de resposta fixo:** veredicto · achados com `[arquivo:linha]`, seção violada e
 **falha concreta** · e um bloco **NÃO VERIFICADO**. *"Pode ter problema de arredondamento"*
 não é achado; *"reserva de R$ 290 com 3 pets deixa 1 centavo órfão"* é.
 
 ### 3.1 ⚠️ A disciplina de uso importa mais que a lista
 
-Com oito, o risco deixa de ser falta de cobertura e passa a ser **gastar oito janelas num
+Com sete, o risco deixa de ser falta de cobertura e passa a ser **gastar sete janelas num
 commit de duas linhas**.
 
 | Situação | Quem chamar |
@@ -168,7 +170,7 @@ banco, qualquer coisa que envolva concorrência.
 | Hook | Faz | Status |
 |---|---|---|
 | **pre-commit** | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita | ✅ `.githooks/pre-commit` |
-| **lembrete de etapa** | imprime a próxima tarefa da fila, com modelo/esforço, e a lista de parada na abertura da sessão | ✅ §4.2 · **lê a `docs/fila.md`** (§10) |
+| **lembrete de etapa** | imprime a próxima tarefa da fila, com o modelo/esforço do `escolher_modelo`, e uma linha de regras na abertura da sessão | ✅ §4.2 · **lê a `docs/fila.md`** (§10) |
 
 > O grep de segredo **não é um hook separado** — vive dentro do pre-commit, como primeiro
 > passo, porque a ordem é do mais barato ao mais caro (`ambiente-desenvolvimento.md`).
@@ -185,28 +187,31 @@ aprovações estava funcionando acidentalmente como lombada; tirando ela, precis
 ```
 .claude/hooks/lembrete-etapa.sh     o script, versionado
 .claude/settings.json               registra o hook em SessionStart
-docs/fila.md                        a fonte: próxima tarefa, etapa, modelo e esforço
+docs/fila.md                        a fonte: próxima tarefa, etapa, campos da tarefa
+scripts/fila.py                     leitura da fila e das branches remotas (a do --proxima)
+scripts/rodar_fila.py               escolher_modelo — a regra do modelo, importada pelo hook
 ```
 
-**O que ele imprime:**
+**O que ele imprime** — curto, porque entra em toda sessão; o texto das regras mora aqui:
 
-1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, com id, título, etapa e
-   "Modelo / esforço" — **pulando a que já tem branch `origin/tarefa/T-0xx-*`**, e com a linha
+1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, com id, título e etapa
+   — **pulando a que já tem branch `origin/tarefa/T-0xx-*`**, e com a linha
    *"Em PR / em andamento"* listando as puladas (§10.3). O hook faz
    `git fetch --prune` com prazo de 10 s; fetch que falha vira aviso e a checagem usa as refs
    que já tem. A branch em que a sessão está não conta — é a da própria tarefa;
-2. se o modelo da tarefa for **`opus`**: *"Rode /model opus e /effort {esforço} antes do
-   /proxima-tarefa"* — o esforço por etapa do §6.2 já vem escrito na tarefa (§10.1);
+2. o **modelo e o esforço que o `escolher_modelo` decide** para a tarefa, com o motivo, e
+   sempre *"Rode /model {modelo} e /effort {esforço} antes do /proxima-tarefa"* — a mesma
+   regra do `rodar-fila` (§10.1); o hook importa a função, não a copia;
 3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: /code-review (a Thábata roda) +
    revisores do projeto"**, com o esforço alto e o revisor de domínio da E4 (`revisor-de-agenda`) e
    da E6 (`revisor-de-notificacoes`) (§10.6);
-4. plan mode (Shift+Tab), `guarda-de-escopo` antes e `/clear` entre tarefas;
-5. a disciplina de revisores do §3.1.1 e a lista de parada do §10.4.
+4. uma linha: *"Regras: plan mode · /clear entre tarefas · revisores §3.1.1 · parada §10.4 —
+   claude/orquestracao-e-modelos.md"*.
 
 Sem tarefa `a fazer` (fila vazia ou só `parado`), **avisa** e lista as paradas; tarefa sem
-"Modelo / esforço" legível vira aviso de formato; erro de leitura vira aviso, nunca traceback
-na abertura da sessão. Sem `docs/fila.md` (sessão fora do repositório), sai quieto. Testes em
-`tests/test_lembrete_etapa.py`.
+"Modelo / esforço" legível vira aviso de formato; erro de leitura, ou o `escolher_modelo` que
+não importa, vira aviso, nunca traceback na abertura da sessão. Sem `docs/fila.md` (sessão
+fora do repositório), sai quieto. Testes em `tests/test_lembrete_etapa.py`.
 
 > ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
 > Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).
@@ -248,8 +253,8 @@ Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
 > Git: o time herda a mesma trava. Em escopo user ela protegeria só a máquina de quem a
 > configurou. Segredo, irreversível e `--no-verify` ficam no escopo user.
 
-> ⚠️ **Mesclar, nunca substituir, o `~/.claude/settings.json`** — ele já tem `opusplan`,
-> `effortLevel` e `modelSettings` (§6.1).
+> ⚠️ **Mesclar, nunca substituir, o `~/.claude/settings.json`** — ele já tem `model`,
+> `effortLevel` e `modelSettings` (§10.1).
 
 #### O que fica liberado
 
@@ -269,6 +274,7 @@ migration é no PR (§10.4 item 1). **`makemigrations --update` fica em `ask`**:
 | **`git checkout` inteiro** | `git checkout <ref> <arquivo>` (e `git checkout <arquivo>`) sobrescreve o arquivo sem `--` |
 | **`git restore` inteiro** | é o par do `switch` para arquivo — sobrescreve o working tree |
 | **Edit e Write em `.claude/**`** | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
+| **Edit e Write em `.githooks/**`** | o `pre-push` que recusa push na `main` e o `pre-commit` moram ali; mesmo motivo do `.claude/` (G85) |
 
 > ⚠️ **O `ask` de `Edit(./.claude/**)` não protege contra script.** Edição em `.claude/`
 > feita por um script Python rodado pelo Bash **não dispara** o `ask`. **A permissão é por ferramenta,
@@ -304,6 +310,7 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 | **Irreversível** | `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fd`, `git rebase`, `sudo` | perda sem recuperação |
 | **Banco** | `manage.py flush`, `sqlflush`, `docker compose down -v`, `docker volume rm`, `psql` | apaga dado de desenvolvimento, e `psql` escapa do ORM |
 | **Burla a rede** | `git commit --no-verify` | ver abaixo |
+| **Desliga os git hooks** | `git *config *ooks*ath*` — uma regra só: o `*` depois do `git` pega opção global antes do `config` (`-C`, `--git-dir=`, `--work-tree=`), e `ooks*ath` pega a chave com maiúscula misturada (a chave do git não diferencia maiúscula) —, e **Edit e Write em `.git/**`** (o `.git/config` guarda o `core.hooksPath`) | sem o `.githooks/` ligado o `pre-push` não recusa push na `main` — e na nuvem não há o `deny` do escopo user (G85). Custo aceito: nega também comando inofensivo com essas palavras (`git log --grep "config hooksPath"`). O que ainda escapa é o G96 |
 | **Merge por fora do portão** | `gh pr merge`, **`gh api` inteiro**, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5) — `gh api -X PATCH …/git/refs/heads/main` move a `main` sem push. Escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
 | **Escrever nas issues como a Thábata** | `gh issue*`, `gh label*` e as tools do MCP `issue_write`, `add_issue_comment`, `update_issue_comment`, `sub_issue_write` | as sessões rodam na conta dela, e o `rodar-fila.sh` trata como dela o texto dessa conta: uma sessão que abrisse uma issue `aplicar` ou respondesse uma `decisão` estaria dando ordem a si mesma. **Ler continua liberado** (`issue_read` do MCP); nenhuma sessão lê issue pelo `gh` — o script entrega a resposta e o pedido no prompt. Quem abre, comenta e fecha issue é o script, que roda fora do Claude Code |
 
@@ -404,42 +411,18 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 
 ## 6. Modelos e intensidade
 
-### 6.1 `opusplan` — o fallback se o Max não renovar
-
-> ⚠️ **No regime Max o padrão é `opus` · `high`** (§10.1). Se o Max não renovar, volta o
-> `opusplan` abaixo e **nada mais muda** — fila, lista de parada e revisores continuam valendo.
-
-```json
-// ~/.claude/settings.json — ver §4.3 para o bloco permissions
-{
-  "model": "opusplan",
-  "effortLevel": "high",
-  "modelSettings": { "claude-opus-5": { "effortLevel": "xhigh" } }
-}
-```
-
-Opus planeja, troca sozinho para Sonnet ao executar. **Não é inteligência — é uma regra
-mecânica ligada ao plan mode.** Quem sabe o que é difícil é você.
-
-**Por que essa divisão vale a pena**: planejar é uma resposta,
-executar são dezenas de escritas e rodadas de teste. Com teto compartilhado (§1), Opus na
-parte longa queima rápido. E os erros têm visibilidade diferente: **erro de plano passa no
-teste, erro de implementação quebra.** Por isso o Opus vale onde o teste não salva.
-
-> ⚠️ **E é exatamente esse argumento que deixa de valer em E2, E5 e E6** — ver §6.2.
-
 ### 6.2 Por etapa
 
 | Etapa / trabalho | Modelo | `/effort` |
 |---|---|---|
 | App do Claude — arquitetura, trade-off, doc | Opus | alto |
-| **E0** fundação, deploy, CI | Sonnet 5 | `medium` |
-| **E1** cadastros e catálogo | Sonnet 5 | `high` |
-| ⚠️ **E2** agenda e concorrência | **Opus 5** | `xhigh` |
-| **E3** busca e reserva, telas | Sonnet 5 | `high` |
+| **E0** fundação, deploy, CI | Sonnet | `medium` |
+| **E1** cadastros e catálogo | Sonnet | `high` |
+| ⚠️ **E2** agenda e concorrência | **Opus** | `xhigh` |
+| **E3** busca e reserva, telas | Sonnet | `high` |
 | **E4** vagas, fila e custos | Sonnet · Opus no rateio | `high` |
-| ⚠️⚠️ **E5** dinheiro | **Opus 5** | `xhigh` |
-| ⚠️ **E6** motor de notificações | **Opus 5** | `xhigh` |
+| ⚠️⚠️ **E5** dinheiro | **Opus** | `xhigh` |
+| ⚠️ **E6** motor de notificações | **Opus** | `xhigh` |
 | **E7** endurecimento e LGPD | Opus no isolamento, Sonnet no resto | `high` |
 | Bug que já resistiu a uma tentativa | Opus | `xhigh` |
 
@@ -449,8 +432,9 @@ no plano. É `/model opus` explícito, sessão inteira.
 **Por que essas três:** têm a mesma assinatura — **erro que não aparece na tela**.
 Constraint mal escrita agenda dois banhos na mesma van; split mal recomposto some com
 dinheiro de terceiro; varredura não idempotente manda a mesma mensagem quinze vezes.
-**Nenhum deles quebra teste** — então o argumento de §6.1 ("Sonnet executa porque o teste
-pega") não se aplica, e o hook do §4.2 avisa isso na abertura da sessão.
+**Nenhum deles quebra teste** — então o argumento do `opusplan` ("erro de plano passa no
+teste, erro de implementação quebra: o Sonnet executa porque o teste pega") não se aplica, e o
+hook do §4.2 avisa isso na abertura da sessão.
 
 ### 6.3 Intensidade
 
@@ -464,27 +448,22 @@ pega") não se aplica, e o hook do §4.2 avisa isso na abertura da sessão.
 
 ### 6.4 O que não usar
 
-**Fable 5.1** (o gargalo é revisão, não raciocínio de fronteira) e **contexto de 1M** (no
+**Fable** (o gargalo é revisão, não raciocínio de fronteira) e **contexto de 1M** (no
 Pro exige créditos; sessão que precisa de 1M devia ter sido três).
 
----
+### 6.5 Orçamento de tokens
 
-## 7. Pro → Max
+O que entra em **toda** sessão é pago em toda requisição — por isso fica curto:
 
-> **O projeto está no regime Max** (§10). A tabela abaixo é a régua se o Max não renovar.
-
-| | Recomendação |
-|---|---|
-| **E0 → E4** | **Pro aguenta**, com `opusplan`, Sonnet no grosso, `/clear` entre tarefas |
-| ⚠️ **E5 em diante** | **Max 5x** — Opus vira o padrão da etapa e as sessões são longas |
-| **Max 20x** | ❌ é para 6+ h/dia. Com 10–15 h/semana, é capacidade que não cabe na agenda |
-
-**Válvula intermediária:** antes de assinar, ligar **créditos de uso**. Dois meses de
-excedente dizem com número se o Max se paga — decisão barata de reverter (§1.1).
-
-> ⚠️ **A disciplina de revisores (§3.1.1) muda essa conta.** Pular revisor em template e CSS
-> devolve mais teto que qualquer ajuste de modelo. Rever este §7 depois de duas semanas com
-> a regra valendo.
+- **`CLAUDE.md`** só com as regras do agente e o mapa dos documentos; o produto mora em
+  `docs/produto.md`, lido sob demanda;
+- **hook de abertura** com 4 linhas (§4.2); **pytest** com `-q --tb=short --no-header` no
+  `scripts/testes-da-mudanca.sh` e no pre-commit (o CI segue com a saída inteira);
+- **leitura negada** para gerado, lock, planos antigos e a fila arquivada (§4.3); **revisores**
+  leem só a seção citada (Grep + Read com offset/limit); varredura é com o Explore nativo (§3);
+- **a fila** é lida uma tarefa por vez — `scripts/fila.py --proxima` / `--tarefa T-0xx` (§10.3);
+- **`/auditar-tokens`** (`scripts/uso_tokens.py --auditoria`): uso por dia × modelo × origem e
+  o tamanho do que entra em toda sessão, comparado com a medição anterior.
 
 ---
 
@@ -532,13 +511,14 @@ trabalho passa a vir de uma fila (§10.3), e há uma lista do que **para e pergu
 
 | | Padrão |
 |---|---|
-| Sessão comum | `opus` · `high` |
-| **E2, E5, E6** e o **rateio da E4** | `opus` · **`xhigh`, a sessão inteira** (§6.2) |
+| Sessão comum | o que o **`escolher_modelo`** (`scripts/rodar_fila.py`) decidir para a tarefa — a mesma regra do `rodar-fila` (tabela abaixo); o hook do §4.2 imprime o `/model` e o `/effort` |
+| **E2, E5, E6** e o **rateio da E4** | `opus` · **`xhigh`, a sessão inteira** (§6.2) — vem do campo *Modelo / esforço*, que sobe o Opus |
 | Bug que já resistiu a uma tentativa | `opus` · `xhigh` |
 | `max` | uma sessão só, quando `xhigh` já falhou |
 
-> ⚠️ **Fallback:** se o Max não renovar, volta o `opusplan` do §6.1 e **nada mais muda** —
-> fila, lista de parada e revisores valem igual.
+> ⚠️ **Fallback, se o Max não renovar:** `"model": "opusplan"` e `"effortLevel": "high"` no
+> `~/.claude/settings.json` — o Opus planeja (plan mode) e o Sonnet executa; **não cobre E2, E5
+> e E6** (`/model opus` a sessão inteira, §6.2). Fila, lista de parada e revisores valem igual.
 
 #### Modelo no `rodar-fila` — o mais econômico que for seguro
 
@@ -555,13 +535,13 @@ no `claude -p` não há plan mode (§1.1), e `opusplan` seria Sonnet sem ningué
 
 > ✅ **Na dúvida, o mais restritivo.** Tarefa sem `Tipo` (ou com um que não existe) roda em
 > **Opus, sem merge sem toque**; a `aplicar` tem os `Tipo:` de **área**; o Sonnet de código
-> fica em `medium`, e o Opus sempre em `high`.
+> fica em `medium`, e o Opus em `high` — salvo quando o campo da tarefa pede mais.
 
 | Trabalho | Modelo | Esforço |
 |---|---|---|
-| Tarefa **sem `Tipo`**, ou com `Tipo` que não existe (ou sem crase) — **merge manual** | **`opus`** | `high` |
-| Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | `high` |
-| `opus` no campo *Modelo / esforço* — o campo só sobe, nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus; `opusplan` não conta | **`opus`** | `high` |
+| Tarefa **sem `Tipo`**, ou com `Tipo` que não existe (ou sem crase) — **merge manual** | **`opus`** | `high`; `xhigh`/`max` se o campo *Modelo / esforço* pedir |
+| Merge `manual` · revisor de agenda, financeiro, notificações ou segurança | **`opus`** | `high`; `xhigh`/`max` se o campo pedir |
+| `opus` no campo *Modelo / esforço* — o campo só sobe, nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus; `opusplan` não conta | **`opus`** | `high`; `xhigh`/`max` se o campo pedir |
 | Código `auto` (`Tipo` `código`) | **`sonnet`** | `medium`; `high` se o campo *Modelo / esforço* pedir `high` ou mais |
 | Documento (`Tipo` `documento`) | **`sonnet`** | `medium` |
 | Issue `aplicar` sem linha `Tipo:`, ou `Tipo: documento` | **`sonnet`** | `medium` |
@@ -634,11 +614,20 @@ Cada tarefa tem:
 **O ciclo de cada tarefa:**
 
 ```
-git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
-tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
-executa → testes da mudança → revisores aplicáveis → commit → marca "feito" na fila → push e PR para a
-main → próxima
+git switch main → git pull --ff-only → pega a próxima: scripts/fila.py --proxima (só ela,
+pulando a que tem branch remota) → git switch -c tarefa/T-0xx-… → push da branch vazia →
+plan mode da tarefa (guarda-de-escopo antes) → executa → testes da mudança → revisores
+aplicáveis → commit → push e PR para a main → arquiva a tarefa (scripts/fila.py --arquivar
+T-0xx '#N') → commit e push → próxima
 ```
+
+**A sessão não lê a `docs/fila.md` inteira** *(04/12/2026)* — ~18 mil palavras, contra ~900 do
+bloco de uma tarefa. `python3 scripts/fila.py --proxima` faz o `git fetch`, pega a primeira
+`a fazer` na ordem física sem branch remota e imprime só o bloco dela, com a linha das puladas e
+o aviso de dependência pulada (*"não comece"*); `--tarefa T-0xx` imprime só aquela, com os
+mesmos avisos — é o que o `/proxima-tarefa T-0xx` e o `/proxima-tarefa-fila` usam. O hook do
+§4.2 lê pelo mesmo código. Editar a entrada da tarefa é ler só o trecho dela (Grep + Read com
+offset/limit).
 
 Troca de branch é sempre com `git switch` (§4.3).
 

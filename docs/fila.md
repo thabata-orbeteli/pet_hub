@@ -13,7 +13,8 @@ produto é dela, não do agente.
 **O ciclo de cada tarefa:**
 
 ```
-git switch main → git pull --ff-only → pula a tarefa com branch remota → git switch -c
+git switch main → git pull --ff-only → pega a próxima: scripts/fila.py --proxima (só ela,
+pulando a que tem branch remota) → git switch -c
 tarefa/T-0xx-… → push da branch vazia → plan mode da tarefa (guarda-de-escopo antes) →
 executa → testes da mudança → revisores aplicáveis → commit → push e PR para a main → arquiva a
 tarefa (scripts/fila.py --arquivar T-0xx '#N') → commit e push → próxima
@@ -103,6 +104,10 @@ fechamento de etapa ou outra, termina com esse bloco. Ele lista o caminho comple
 precisa ler aquele arquivo. *"Depois da T-0xx"* apontando para tarefa arquivada conta como
 terminada.
 
+**A sessão não lê este arquivo inteiro** *(04/12/2026)*: `python3 scripts/fila.py --proxima`
+imprime só a próxima tarefa, com o bloco completo; `--tarefa T-0xx`, só aquela
+(orquestração §10.3).
+
 **Ids nunca são reaproveitados.** O próximo sai de `python3 scripts/fila.py --proximo-id`, que
 lê as duas listas.
 
@@ -166,9 +171,11 @@ lê as duas listas.
   **`código`**. **Sem o campo, ou com um valor
   fora da lista (ou sem crase), a tarefa roda em Opus e nunca tem merge sem toque** — o
   `rodar-fila.sh` escolhe o Opus, e o portão do merge lê o `Tipo` na fila da `main` e pergunta.
-- **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*): Opus `high` com Merge
+- **O modelo** (orquestração §10.1, *"Modelo no `rodar-fila`"*; vale também na sessão
+  interativa, pelo hook de abertura): Opus com Merge
   `manual`, revisor de agenda, financeiro, notificações ou segurança, `opus` no campo
-  **Modelo / esforço**, ou sem `Tipo` válido; o resto em Sonnet — `documento`
+  **Modelo / esforço**, ou sem `Tipo` válido — em `high`, ou `xhigh`/`max` se o campo
+  **Modelo / esforço** pedir; o resto em Sonnet — `documento`
   em `medium`, `código` em `medium`, ou `high` se o campo **Modelo / esforço** pedir `high` ou
   mais. O campo só sobe o modelo,
   nunca desce: `sonnet` declarado onde a regra manda Opus continua Opus, e `opusplan` não

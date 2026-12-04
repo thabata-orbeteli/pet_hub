@@ -469,7 +469,7 @@ cedo é também a mais barata.**
  
 ### 9.4 Sem BSP no MVP
  
-**Cloud API da Meta diretamente.** ⚠️ Tarifas mudam (G7, G15).
+**Cloud API da Meta diretamente.** ⚠️ Tarifas mudam (G15).
  
 ---
  

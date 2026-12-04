@@ -198,15 +198,15 @@ def test_o_modo_sem_supervisao_mora_so_no_comando_da_fila():
 
 
 def test_modelo_e_esforco_da_tarefa_vao_para_a_sessao(tmp_path):
-    """Tarefa que pede Opus (aqui, Merge `manual`) roda em `high`, qualquer que seja o
-    campo (21/11/2026)."""
+    """Tarefa que pede Opus (aqui, Merge `manual`) roda no esforço do campo quando ele pede
+    `xhigh` ou `max` — o campo sobe o Opus também (04/12/2026)."""
     texto = fila(tarefa("T-002", "x", modelo="`opus` · `xhigh`", merge="`manual`",
                         tipo="`código`"))
     clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
     rodar(clone, env, "-n", "1")
     chamada = sessoes_abertas(tmp_path)[0]
     assert chamada[chamada.index("--model") + 1] == "opus"
-    assert chamada[chamada.index("--effort") + 1] == "high"
+    assert chamada[chamada.index("--effort") + 1] == "xhigh"
     assert "--bare" not in chamada  # --bare pula os hooks — e o portão do merge
 
 
@@ -1297,17 +1297,20 @@ def trava(tmp_path, n=0):
     ({"merge": "`manual`", "tipo": "`código`", "modelo": "`opusplan` · `low`"},
      ("opus", "high"), False),
     ({"merge": "`manual`", "tipo": "`documento`"}, ("opus", "high"), True),
+    ({"merge": "`manual`", "tipo": "`código`", "modelo": "`opusplan` · `xhigh`"},
+     ("opus", "xhigh"), False),  # 04/12: o esforço do campo vale em todo ramo Opus
     ({"revisores": "`revisor-de-agenda`", "tipo": "`código`", "modelo": "`opus` · `xhigh`"},
-     ("opus", "high"), False),
+     ("opus", "xhigh"), False),
     ({"revisores": "`revisor-financeiro`", "tipo": "`documento`"}, ("opus", "high"), True),
     ({"revisores": "`revisor-de-notificacoes`", "tipo": "`código`"}, ("opus", "high"), False),
     ({"revisores": "`revisor-de-seguranca`", "tipo": "`código`",
       "modelo": "`opusplan` · `medium`"}, ("opus", "high"), False),
     ({"merge": "—", "tipo": "`código`"}, ("opus", "high"), False),  # Merge ilegível: o seguro
-    # 22/11: `opus` declarado no campo sobe para opus · high, mesmo sem revisor sensível —
-    # o esforço do Opus é sempre `high`; a trava de documento continua valendo
-    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, ("opus", "high"), False),
-    ({"tipo": "`código`", "modelo": "`opus` · `max`"}, ("opus", "high"), False),
+    # 22/11: `opus` declarado no campo sobe para opus, mesmo sem revisor sensível; 04/12: o
+    # campo sobe o esforço do Opus também — `xhigh` e `max` valem, abaixo disso é `high`; a
+    # trava de documento continua valendo
+    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, ("opus", "xhigh"), False),
+    ({"tipo": "`código`", "modelo": "`opus` · `max`"}, ("opus", "max"), False),
     ({"tipo": "`código`", "modelo": "`opus` · `medium`"}, ("opus", "high"), False),
     ({"tipo": "`código`", "modelo": "`opus` · `low`"}, ("opus", "high"), False),
     ({"tipo": "`código`", "modelo": "`Opus` · `high`"}, ("opus", "high"), False),  # maiúscula
@@ -1514,7 +1517,7 @@ def test_tipo_no_titulo_da_aplicar_nao_conta(tmp_path):
 
 
 @pytest.mark.parametrize("campos, esperado, com_trava", [
-    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "high"),
+    ({"revisores": "`revisor-de-agenda`", "modelo": "`opus` · `xhigh`"}, ("opus", "xhigh"),
      False),
     ({"tipo": "`documento`"}, ("sonnet", "medium"), True),
     # 22/11: `opus` no campo, sem revisor sensível — a decisão também sobe

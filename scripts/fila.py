@@ -1,10 +1,14 @@
 """T-061 · leitura da `docs/fila.md` para o portão de merge e o `rodar-fila.sh`.
 
-Só biblioteca padrão. As regras de leitura são as do hook de abertura
-(`.claude/hooks/lembrete-etapa.sh`, T-044/T-059), que tem a cópia dele: tarefa
-é `### T-0xx · título` depois de `## Tarefas`, fora de bloco de código; campo é
-a linha `| **Nome** | valor |`; o valor de Status e de Merge é o primeiro trecho
-entre crases.
+Só biblioteca padrão. Tarefa é `### T-0xx · título` depois de `## Tarefas`, fora de
+bloco de código; campo é a linha `| **Nome** | valor |`; o valor de Status e de Merge é
+o primeiro trecho entre crases. O hook de abertura (`.claude/hooks/lembrete-etapa.sh`,
+T-044/T-059) lê a fila e as branches remotas por aqui (04/12/2026) — sem cópia.
+
+**A tarefa da vez (04/12/2026).** `python3 scripts/fila.py --proxima` imprime só a próxima
+`a fazer`, pulando a que tem branch `origin/tarefa/T-0xx-*`, com o bloco completo dela;
+`--tarefa T-0xx`, só aquela. O `/proxima-tarefa` e o `/proxima-tarefa-fila` usam isso no
+lugar de ler a `docs/fila.md` inteira.
 
 Dependência é o que a fila escreve em português: *"depois da T-0xx"* (e
 *"e da T-0yy"* na mesma frase), no **Objetivo** ou no **Para se** — o mesmo
@@ -173,6 +177,146 @@ def proximo_id(texto_fila, texto_feitas):
     return f"T-{max(numeros, default=0) + 1:03d}"
 
 
+def _limites_do_bloco(linhas, tid):
+    """`(início, fim)` do bloco da tarefa em `linhas` — do `### T-0xx` até a próxima tarefa,
+    o divisor de grupo, a seção ou a régua —, ou None."""
+    em_tarefas = em_codigo = False
+    inicio = None
+    for i, linha in enumerate(linhas):
+        if linha.startswith("```"):
+            em_codigo = not em_codigo
+            continue
+        if em_codigo:
+            continue
+        if linha.startswith("## "):
+            em_tarefas = linha.strip() == "## Tarefas"
+        if inicio is not None and FIM_DE_BLOCO.match(linha):
+            return inicio, i
+        if em_tarefas and inicio is None and (m := TAREFA.match(linha)) and m.group(1) == tid:
+            inicio = i
+    return None if inicio is None else (inicio, len(linhas))
+
+
+def bloco(texto_fila, tid):
+    """O texto inteiro da tarefa, sem as linhas em branco do fim — ou None."""
+    linhas = texto_fila.split("\n")
+    limites = _limites_do_bloco(linhas, tid)
+    if limites is None:
+        return None
+    return "\n".join(linhas[limites[0]:limites[1]]).rstrip() + "\n"
+
+
+# ── a tarefa da vez: só ela, não a fila inteira (04/12/2026) ─────────────────────────
+#
+# `--proxima` e `--tarefa T-0xx` são o que o `/proxima-tarefa`, o `/proxima-tarefa-fila` e o
+# hook de abertura (`.claude/hooks/lembrete-etapa.sh`) usam no lugar de ler a `docs/fila.md`
+# inteira. Branch `origin/tarefa/T-0xx-*` = tarefa em andamento noutra sessão (T-059): só
+# conta para tarefa `a fazer` ou `em andamento` — branch de tarefa terminada pode sobrar.
+
+BRANCH_TAREFA = re.compile(r"^origin/tarefa/(T-\d+)(?:-|$)")
+BRANCH_ATUAL = re.compile(r"^tarefa/(T-\d+)(?:-|$)")
+ABERTAS = ("a fazer", "em andamento")
+
+
+def branches_remotas(prazo=10):
+    """`({id: [branches]}, aviso)` das `origin/tarefa/T-0xx-*` de OUTRAS sessões, depois de
+    um `git fetch --prune` com `prazo` segundos. Fetch que falha vira aviso, e a lista usa as
+    refs que já tem. Fora de repositório git, ou sem `origin`: nada, e sem aviso. A branch em
+    que a sessão está não conta — é a da própria tarefa (retomar, /clear)."""
+    import os
+    import subprocess
+
+    def git(*args):
+        # GIT_TERMINAL_PROMPT=0: credencial faltando falha em vez de esperar senha.
+        return subprocess.run(["git", *args], capture_output=True, text=True, timeout=prazo,
+                              env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+
+    try:
+        if git("rev-parse", "--is-inside-work-tree").returncode != 0:
+            return {}, None
+        if git("remote", "get-url", "origin").returncode != 0:
+            return {}, None
+    except (OSError, subprocess.TimeoutExpired):
+        return {}, None
+
+    aviso = None
+    try:
+        fetch = git("fetch", "--quiet", "--prune", "origin")
+        if fetch.returncode != 0:
+            erro = (fetch.stderr.strip().splitlines() or ["sem mensagem"])[-1]
+            aviso = f"⚠️ git fetch falhou ({erro}): a lista de em andamento pode estar velha."
+    except subprocess.TimeoutExpired:
+        aviso = (f"⚠️ git fetch falhou (passou de {prazo} s): "
+                 "a lista de em andamento pode estar velha.")
+
+    m = BRANCH_ATUAL.match(git("branch", "--show-current").stdout.strip())
+    propria = m.group(1) if m else None
+    por_tarefa = {}
+    for linha in git("branch", "-r", "--list", "origin/tarefa/T-*").stdout.splitlines():
+        nome = linha.strip()
+        m = BRANCH_TAREFA.match(nome)
+        if m and m.group(1) != propria:
+            por_tarefa.setdefault(m.group(1), []).append(nome)
+    return por_tarefa, aviso
+
+
+def proxima(tarefas, remotas):
+    """A primeira `a fazer` na ordem física sem branch remota, ou None."""
+    return next((t for t in tarefas if status(t) == "a fazer" and t["id"] not in remotas),
+                None)
+
+
+def em_andamento(tarefas, remotas):
+    """`[(id, [branches])]` das tarefas abertas na fila que já têm branch remota."""
+    return [(t["id"], remotas[t["id"]]) for t in tarefas
+            if status(t) in ABERTAS and t["id"] in remotas]
+
+
+def dependencias_puladas(tarefa, remotas):
+    return [d for d in dependencias(tarefa) if d in remotas]
+
+
+def _avisos_da_tarefa(t, remotas):
+    linhas = []
+    if t["id"] in remotas:
+        linhas.append(f"⚠️ {t['id']} já tem branch remota ({', '.join(remotas[t['id']])}): "
+                      "em andamento noutra sessão.")
+    for dep in dependencias_puladas(t, remotas):
+        linhas.append(f"⚠️ {t['id']} depende da {dep}, pulada (branch remota): não comece.")
+    return linhas
+
+
+def _imprimir_proxima(texto, remotas, aviso, caminho=None):
+    """(saída, código): 0 com a tarefa; 1 sem tarefa livre."""
+    caminho = caminho or FILA
+    tarefas = ler_tarefas(texto)
+    linhas = [aviso] if aviso else []
+    puladas = [f"{tid} ({', '.join(nomes)})" for tid, nomes in em_andamento(tarefas, remotas)]
+    if puladas:
+        linhas.append("Pulada (branch remota, em andamento noutra sessão): "
+                      + " · ".join(puladas))
+    t = proxima(tarefas, remotas)
+    if t is None:
+        linhas.append(f"Nenhuma tarefa `a fazer` sem branch remota em {caminho}.")
+        parados = [x["id"] for x in tarefas if status(x) == "parado"]
+        if parados:
+            linhas.append(f"Paradas, esperando decisão: {', '.join(parados)}.")
+        return "\n".join(linhas) + "\n", 1
+    linhas += _avisos_da_tarefa(t, remotas)
+    cabeca = "\n".join(linhas) + "\n\n" if linhas else ""
+    return cabeca + bloco(texto, t["id"]), 0
+
+
+def _imprimir_tarefa(texto, tid, remotas, aviso):
+    """(saída, código): 0 com a tarefa; 1 se ela não está na fila."""
+    t = por_id(ler_tarefas(texto), tid)
+    if t is None:
+        return None, 1
+    linhas = ([aviso] if aviso else []) + _avisos_da_tarefa(t, remotas)
+    cabeca = "\n".join(linhas) + "\n\n" if linhas else ""
+    return cabeca + bloco(texto, tid), 0
+
+
 def arquivar(texto_fila, texto_feitas, tid, destino):
     """(fila nova, fila-feitas nova): o bloco da tarefa sai da fila — e o divisor de grupo
     que ficar vazio sai junto —, e a linha dela entra no fim da fila-feitas."""
@@ -185,25 +329,10 @@ def arquivar(texto_fila, texto_feitas, tid, destino):
         raise ValueError(f"{tid} não está na docs/fila.md")
 
     linhas = texto_fila.split("\n")
-    em_tarefas = em_codigo = False
-    inicio = fim = None
-    for i, linha in enumerate(linhas):
-        if linha.startswith("```"):
-            em_codigo = not em_codigo
-            continue
-        if em_codigo:
-            continue
-        if linha.startswith("## "):
-            em_tarefas = linha.strip() == "## Tarefas"
-        if inicio is not None and FIM_DE_BLOCO.match(linha):
-            fim = i
-            break
-        if em_tarefas and inicio is None and (m := TAREFA.match(linha)) and m.group(1) == tid:
-            inicio = i
-    if inicio is None:  # o `ler_tarefas` achou e esta leitura não: mesma regra, não acontece
+    limites = _limites_do_bloco(linhas, tid)
+    if limites is None:  # o `ler_tarefas` achou e esta leitura não: mesma regra, não acontece
         raise ValueError(f"{tid}: bloco não encontrado na docs/fila.md")
-    if fim is None:
-        fim = len(linhas)
+    inicio, fim = limites
     del linhas[inicio:fim]
 
     # O divisor que ficou sem tarefa: só linhas em branco entre ele e o próximo fim de bloco.
@@ -304,14 +433,28 @@ def _ler_feitas_do_stage():
 
 FILA = "docs/fila.md"
 FEITAS = "docs/fila-feitas.md"
-USO = ("uso: fila.py --conferir docs/fila.md | --conferir - | --proximo-id"
-       " | --arquivar T-0xx '#N' | --arquivar T-0xx 'descartado: motivo'")
+USO = ("uso: fila.py --proxima | --tarefa T-0xx | --conferir docs/fila.md | --conferir -"
+       " | --proximo-id | --arquivar T-0xx '#N' | --arquivar T-0xx 'descartado: motivo'")
 
 
 def _principal(argv):
+    import os
     import sys
     from pathlib import Path
 
+    if argv == ["--proxima"] or (len(argv) == 2 and argv[0] == "--tarefa"):
+        texto = Path(FILA).read_text(encoding="utf-8")
+        remotas, aviso = branches_remotas(int(os.environ.get("FILA_PRAZO_FETCH", "10")))
+        if argv[0] == "--proxima":
+            saida, codigo = _imprimir_proxima(texto, remotas, aviso)
+        else:
+            saida, codigo = _imprimir_tarefa(texto, argv[1], remotas, aviso)
+            if saida is None:
+                print(f"{argv[1]} não está na {FILA} — terminada vai para a {FEITAS}",
+                      file=sys.stderr)
+                return codigo
+        print(saida, end="")
+        return codigo
     if argv == ["--proximo-id"]:
         feitas = Path(FEITAS)
         print(proximo_id(Path(FILA).read_text(encoding="utf-8"),

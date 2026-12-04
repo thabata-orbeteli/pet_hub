@@ -44,20 +44,25 @@ def decisao(comando):
 RAIZ = SETTINGS.parent.parent
 
 
-def _casa_leitura(regra, caminho):
-    m = re.fullmatch(r"Read\(\./(.*)\)", regra)
+def _casa_arquivo(ferramenta, regra, caminho):
+    m = re.fullmatch(rf"{ferramenta}\(\./(.*)\)", regra)
     if not m:
         return False
     padrao = re.escape(m.group(1)).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
     return re.fullmatch(padrao, caminho) is not None
 
 
-def decisao_leitura(caminho):
+def decisao_arquivo(ferramenta, caminho):
     permissoes = json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]
     for lista in ("deny", "ask", "allow"):
-        if any(_casa_leitura(regra, caminho) for regra in permissoes.get(lista, [])):
+        if any(_casa_arquivo(ferramenta, regra, caminho)
+               for regra in permissoes.get(lista, [])):
             return lista
     return None
+
+
+def decisao_leitura(caminho):
+    return decisao_arquivo("Read", caminho)
 
 
 def regras_de_leitura():
@@ -290,3 +295,83 @@ def test_regra_de_leitura_sem_coringa_aponta_arquivo_que_existe():
     for regra in sem_coringa:
         caminho = re.fullmatch(r"Read\(\./(.*)\)", regra).group(1)
         assert (RAIZ / caminho).is_file(), regra
+
+
+# --- G85 · a trava dos git hooks (04/12/2026) --------------------------------------------
+#
+# O `.githooks/pre-push` recusa push na `main`, mas só vale com `core.hooksPath` = `.githooks`.
+# Na nuvem não há o `deny` do escopo user: desligar o hook (ou reescrevê-lo) não pode ser
+# sem toque. A chave do git não diferencia maiúscula, e `git -C <dir>` põe o diretório antes
+# do subcomando — as duas formas precisam de regra própria.
+
+
+@pytest.mark.parametrize(
+    "comando",
+    [
+        "git config core.hooksPath /tmp/vazio",
+        "git config --unset core.hooksPath",
+        "git config --local core.hooksPath x",
+        "git config set core.hooksPath x",
+        "git config core.hookspath /tmp/vazio",
+        "git config --unset core.hookspath",
+        "git -C . config core.hooksPath x",
+        "git -C /home/x/pet_hub config --unset core.hookspath",
+        "git -C . config core.HooksPath x",
+        # 04/12, revisão de segurança do PR #90: maiúsculas misturadas sem -C, e opção global
+        # antes do `config`
+        "git config core.HooksPath x",
+        "git config --unset core.Hookspath",
+        "git --git-dir=.git config core.hooksPath x",
+        "git --git-dir=/tmp/x/.git config --unset core.hookspath",
+        "git --work-tree=. config core.hooksPath x",
+        "git --git-dir=.git --work-tree=. config core.HooksPath x",
+    ],
+)
+def test_desligar_os_git_hooks_e_negado(comando):
+    """Uma regra só, `git *config *ooks*ath*`: o `*` depois do `git` pega qualquer opção
+    global antes do `config`, e `ooks*ath` pega a chave com qualquer maiúscula no `H` e no
+    `P`. Chave inteira em maiúsculas (`HOOKSPATH`) escapa — G96."""
+    assert decisao(comando) == "deny"
+
+
+def test_uma_regra_so_para_o_hookspath():
+    permissoes = json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]
+    regras = [r for r in permissoes["deny"] if "ath*" in r and r.startswith("Bash(git")]
+    assert regras == ["Bash(git *config *ooks*ath*)"]
+
+
+@pytest.mark.parametrize(
+    "comando",
+    [
+        "git config user.name teste",
+        "git config --get core.editor",
+        "git config --list",
+    ],
+)
+def test_resto_do_git_config_nao_cai_no_deny(comando):
+    """Controle do anterior: a regra pega o `hooksPath`, não o `git config` inteiro."""
+    assert decisao(comando) != "deny"
+
+
+@pytest.mark.parametrize("ferramenta", ["Edit", "Write"])
+@pytest.mark.parametrize("caminho", [".git/config", ".git/hooks/pre-push", ".git/info/exclude"])
+def test_editar_a_pasta_git_e_negado(ferramenta, caminho):
+    """O `.git/config` guarda o `core.hooksPath`: editá-lo pela ferramenta seria o mesmo que
+    o `git config` negado acima."""
+    assert decisao_arquivo(ferramenta, caminho) == "deny"
+
+
+@pytest.mark.parametrize("ferramenta", ["Edit", "Write"])
+@pytest.mark.parametrize("caminho", [".githooks/pre-push", ".githooks/pre-commit",
+                                     ".githooks/grep-segredo.py"])
+def test_editar_os_git_hooks_pergunta(ferramenta, caminho):
+    """`.githooks/` é lista de parada (§10.4): a sessão pode propor, não mudar sem toque. O
+    `deny` de `.git/**` não pega `.githooks/` — senão nem com toque daria."""
+    assert decisao_arquivo(ferramenta, caminho) == "ask"
+
+
+@pytest.mark.parametrize("ferramenta", ["Edit", "Write"])
+@pytest.mark.parametrize("caminho", ["scripts/fila.py", ".gitignore", "docs/fila.md"])
+def test_editar_o_resto_continua_sem_regra(ferramenta, caminho):
+    """Controle: as regras novas pegam `.git/` e `.githooks/`, não o vizinho."""
+    assert decisao_arquivo(ferramenta, caminho) is None

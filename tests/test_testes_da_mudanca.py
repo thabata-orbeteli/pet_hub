@@ -122,6 +122,8 @@ def test_md_e_codigo_roda_a_suite_completa(repo):
     assert r.returncode == 0, r.stdout + r.stderr
     marca = (repo / "chamou-pytest").read_text().split()
     assert "-m" not in marca  # a suíte completa, com os `lento`
+    # 04/12/2026: saída curta — o traceback e o cabeçalho entram no contexto da sessão.
+    assert {"-q", "--tb=short", "--no-header"} <= set(marca), marca
     assert "suíte completa" in r.stdout
 
 

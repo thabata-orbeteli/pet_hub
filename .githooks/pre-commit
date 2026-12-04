@@ -48,4 +48,5 @@ fi
 # Sem os testes marcados `lento` (T-046): o seed_demo e os transacionais
 # custam ~4 dos 5 min da suíte. O CI roda TODOS — é ele a porta do deploy.
 echo "pre-commit: pytest sem os testes lentos (-m 'not lento') — o CI roda todos."
-exec "$PYTEST" -q -m "not lento"
+# Saída curta (04/12/2026): ela entra no contexto da sessão que commita.
+exec "$PYTEST" -q --tb=short --no-header -m "not lento"

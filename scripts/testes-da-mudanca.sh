@@ -27,4 +27,5 @@ if [ "$CRITERIO" -eq 1 ]; then
 else
     echo "testes-da-mudanca: não deu para ler o diff — suíte completa, na dúvida."
 fi
-exec "$PYTEST" -q "$@"
+# Saída curta (04/12/2026): ela entra no contexto da sessão. O CI segue com a saída inteira.
+exec "$PYTEST" -q --tb=short --no-header "$@"
