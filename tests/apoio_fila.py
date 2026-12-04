@@ -76,9 +76,10 @@ def git(cwd, *args):
     ).stdout
 
 
-def repositorio(tmp_path, texto_fila, dono="dono", nome="pet_hub"):
+def repositorio(tmp_path, texto_fila, dono="dono", nome="pet_hub", feitas=None):
     """Origin bare em `github.com/{dono}/{nome}.git` (o portão confere o GitHub e
-    owner/repo pela URL) e um clone em `clone/`, com a fila na main publicada."""
+    owner/repo pela URL) e um clone em `clone/`, com a fila na main publicada — e a
+    `docs/fila-feitas.md`, quando `feitas` é dada."""
     origin = tmp_path / "github.com" / dono / f"{nome}.git"
     origin.parent.mkdir(parents=True, exist_ok=True)
     git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
@@ -87,6 +88,9 @@ def repositorio(tmp_path, texto_fila, dono="dono", nome="pet_hub"):
     (clone / "docs").mkdir()
     (clone / "docs" / "fila.md").write_text(texto_fila, encoding="utf-8")
     git(clone, "add", "docs/fila.md")
+    if feitas is not None:
+        (clone / "docs" / "fila-feitas.md").write_text(feitas, encoding="utf-8")
+        git(clone, "add", "docs/fila-feitas.md")
     git(clone, "commit", "-q", "-m", "fila")
     git(clone, "push", "-q", "-u", "origin", "HEAD:main")
     return clone

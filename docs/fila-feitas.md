@@ -1,0 +1,30 @@
+# Fila — tarefas feitas e descartadas
+
+> Saíram da `docs/fila.md`, uma linha cada: id · título · PR, ou `descartado: motivo`.
+> Quem escreve é o `python3 scripts/fila.py --arquivar T-0xx '#N'`; nenhuma sessão precisa
+> ler este arquivo. Ids nunca são reaproveitados: `python3 scripts/fila.py --proximo-id`
+> lê as duas listas.
+
+- T-001 · pre-commit pula o pytest se o commit só tem `docs/` · #8
+- T-046 · pre-commit rápido: marcar os testes lentos e o hook rodar só os outros · #10
+- T-044 · hook de abertura de sessão (lembrete de etapa) · #11
+- T-054 · allowlist do Claude Code: migration e seed pedem confirmação; `git checkout` restrito · #16
+- T-002 · marca: `BRAND`, context processor, `@theme`, fonte, logo e os 12 "Pet Hub" · #12
+- T-003 · toque 48 px (tutor) / 56 px (balcão) + 91 cores cruas → tokens · #17
+- T-004 · seed de desenvolvimento do teste do MVP · #13
+- T-005 · ambiente de demonstração · #19
+- T-059 · branch remota marca a tarefa em andamento · #21
+- T-061 · fila sem supervisão: merge sem toque nas `auto`, `rodar-fila.sh`, "decida e registre" e issues · #29, #31, #32, #34
+- T-068 · referências ao `architecture.md` que o recorte deixou apontando errado · #62
+- T-006 · serviço único "horários reserváveis do fixo" · #14
+- T-055 · testes de borda da grade, da janela e do ViaCEP · #23
+- T-058 · fixo: a grade oferece os pets em sequência (G67) [D6] · #25
+- T-060 · Pet Shop: a grade procura a melhor distribuição de pets e profissionais (G66, G67 b) · #63
+- T-007 · fixo na tela de horário · #64
+- T-008 · cartão do Pet Shop com bairro e endereço + filtro de tipo · #65
+- T-052 · URLs públicas com `uuid` em vez da PK sequencial do `Fornecedor` · #67
+- T-053 · validar os parâmetros numéricos da busca · #68
+- T-056 · visitante anônimo chega à busca · #70
+- T-009 · curar `Regiao` `BAIRRO` das três cidades · #71
+- T-010 · regra única "a região é ela ou um bairro filho" · #73
+- T-045 · fechar a E3.5 · descartado: branch fechada em 16/11; fluxo virou branch por tarefa

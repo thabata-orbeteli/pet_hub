@@ -43,10 +43,11 @@ PERGUNTA = {"titulo": "qual formato do dado?", "contexto": "Dois formatos servem
 
 
 def preparar(tmp_path, sessoes=(), texto_fila=FILA, issues=(), prs=(), checks=None,
-             login=DONA, labels=(), label_falha=()):
+             login=DONA, labels=(), label_falha=(), feitas=None):
     """`labels`: as que já existem no repositório (o gh falso imita o GitHub: criar uma
-    que colide sem acento/maiúscula dá 422; `--force` tenta o PATCH pelo nome exato)."""
-    clone = repositorio(tmp_path, texto_fila)
+    que colide sem acento/maiúscula dá 422; `--force` tenta o PATCH pelo nome exato).
+    `feitas`: a `docs/fila-feitas.md` publicada na main (sem ela, o arquivo não existe)."""
+    clone = repositorio(tmp_path, texto_fila, feitas=feitas)
     env = instalar_falsos(tmp_path, {
         "login": login, "api": {}, "arquivos": {}, "sessoes": list(sessoes),
         "issues": list(issues), "prs": list(prs), "checks": checks or {},
@@ -112,7 +113,7 @@ def test_parada_abre_issue_decisao_e_segue_para_a_proxima_independente(tmp_path)
 
     assert r.returncode == 0, r.stdout + r.stderr
     assert [prompt(c) for c in sessoes_abertas(tmp_path)] == [
-        "/proxima-tarefa T-002 sem-supervisao", "/proxima-tarefa T-004 sem-supervisao"]
+        "/proxima-tarefa-fila T-002", "/proxima-tarefa-fila T-004"]
     nova = next(i for i in ler_estado(tmp_path)["issues"] if i["title"].startswith("T-002"))
     assert nova["title"] == "T-002 · qual formato do dado?"
     assert nova["labels"] == ["decisão"]
@@ -134,7 +135,7 @@ def test_pula_a_dependente_de_pr_aberto_dizendo_por_que(tmp_path):
     assert r.returncode == 0, r.stderr
     assert "T-002: branch remota origin/tarefa/T-002-x (PR #5 aberto)" in r.stdout
     assert "T-003: depende de T-002" in r.stdout
-    assert "faria: /proxima-tarefa T-004 sem-supervisao" in r.stdout
+    assert "faria: /proxima-tarefa-fila T-004" in r.stdout
     assert sessoes_abertas(tmp_path) == []
 
 
@@ -142,8 +143,58 @@ def test_sem_bloqueio_a_primeira_a_fazer_e_a_escolhida(tmp_path):
     """Controle dos pulos: sem branch remota, a T-002 vem antes da T-004."""
     clone, env = preparar(tmp_path)
     r = rodar(clone, env, "--seco")
-    assert "faria: /proxima-tarefa T-002 sem-supervisao" in r.stdout
+    assert "faria: /proxima-tarefa-fila T-002" in r.stdout
     assert "pulada" not in r.stdout
+
+
+# 04/12/2026 — tarefa feita sai da fila para a `docs/fila-feitas.md`.
+SO_A_DEPENDENTE = fila(tarefa("T-011", "depende da arquivada",
+                              objetivo="Roda depois da T-009, com o dado dela."))
+
+
+def test_dependencia_arquivada_conta_como_terminada(tmp_path):
+    feitas = "# Feitas\n\n- T-009 · bairros · #71\n"
+    clone, env = preparar(tmp_path, texto_fila=SO_A_DEPENDENTE, feitas=feitas)
+    r = rodar(clone, env, "--seco")
+    assert r.returncode == 0, r.stderr
+    assert "faria: /proxima-tarefa-fila T-011" in r.stdout
+    assert "pulada" not in r.stdout
+
+
+def test_dependencia_de_id_em_nenhuma_lista_e_pulada(tmp_path):
+    """Controle do anterior: a T-009 não está na fila nem na fila-feitas — antes, passava
+    calada; agora a tarefa é pulada, dizendo por quê."""
+    clone, env = preparar(tmp_path, texto_fila=SO_A_DEPENDENTE,
+                          feitas="# Feitas\n\n- T-001 · outra · #1\n")
+    r = rodar(clone, env, "--seco")
+    assert r.returncode == 0, r.stderr
+    assert "T-011: depende de T-009 (não está na fila nem na fila-feitas)" in r.stdout
+    assert "faria:" not in r.stdout
+
+
+def test_sem_fila_feitas_na_main_a_dependencia_e_pulada(tmp_path):
+    """Controle: sem o arquivo, nada é dado como terminado por omissão."""
+    clone, env = preparar(tmp_path, texto_fila=SO_A_DEPENDENTE)
+    r = rodar(clone, env, "--seco")
+    assert "T-011: depende de T-009" in r.stdout
+
+
+# --- o comando da fila (04/12/2026) ----------------------------------------------------
+
+COMANDOS = RAIZ / ".claude" / "commands"
+
+
+def test_o_modo_sem_supervisao_mora_so_no_comando_da_fila():
+    """A sessão interativa não carrega o modo sem supervisão nem o JSON de resultado; o
+    comando da fila manda seguir o interativo e acrescenta só o que é dele."""
+    interativo = (COMANDOS / "proxima-tarefa.md").read_text(encoding="utf-8")
+    da_fila = (COMANDOS / "proxima-tarefa-fila.md").read_text(encoding="utf-8")
+    for trecho in ("RODAR_FILA_RESULTADO", "## Sem supervisão", '"commit_decisao"',
+                   "decisao=#N", "aplicar=#N"):
+        assert trecho not in interativo, trecho
+        assert trecho in da_fila, trecho
+    assert "Siga o `.claude/commands/proxima-tarefa.md`" in da_fila
+    assert "/proxima-tarefa-fila" in interativo  # quem lê o interativo sabe que o outro existe
 
 
 def test_modelo_e_esforco_da_tarefa_vao_para_a_sessao(tmp_path):
@@ -243,7 +294,7 @@ def test_casca_sh_roda_na_raiz_e_repassa_os_argumentos(tmp_path):
     r = subprocess.run([str(CASCA), "--seco"], cwd=clone / "docs" / "sub", env=env,
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
-    assert "faria: /proxima-tarefa T-002 sem-supervisao" in r.stdout
+    assert "faria: /proxima-tarefa-fila T-002" in r.stdout
 
 
 # --- issues `decisão` ---------------------------------------------------------------
@@ -266,7 +317,7 @@ def test_decisao_respondida_e_aplicada_e_fechada(tmp_path):
 
     assert r.returncode == 0, r.stdout + r.stderr
     p = prompt(sessoes_abertas(tmp_path)[0])
-    assert p.startswith("/proxima-tarefa T-002 sem-supervisao decisao=#101")
+    assert p.startswith("/proxima-tarefa-fila T-002 decisao=#101")
     assert "2 — tabela" in p
     fechada = next(i for i in ler_estado(tmp_path)["issues"] if i["number"] == 101)
     assert fechada["state"] == "closed"
@@ -294,7 +345,7 @@ def test_decisao_sem_resposta_nao_abre_sessao(tmp_path):
     clone, env = com_decisao_aberta(tmp_path, [])
     r = rodar(clone, env, "--seco")
     assert "decisao=" not in r.stdout
-    assert "faria: /proxima-tarefa T-004" in r.stdout
+    assert "faria: /proxima-tarefa-fila T-004" in r.stdout
 
 
 def test_comentario_de_outro_login_nao_conta_como_decisao(tmp_path):
@@ -336,7 +387,7 @@ def test_aplicar_com_merge_pelo_portao_fecha_a_issue_pelo_closes(tmp_path):
 
     assert r.returncode == 0, r.stdout + r.stderr
     p = prompt(sessoes_abertas(tmp_path)[0])
-    assert p.startswith("/proxima-tarefa aplicar=#120 sem-supervisao")
+    assert p.startswith("/proxima-tarefa-fila aplicar=#120")
     assert "Troque Salvar por Gravar." in p
     assert "`Closes #120`" in p  # a sessão é avisada antes de abrir o PR
     fechada = issue_do_estado(tmp_path, 120)
@@ -493,7 +544,7 @@ def test_aplicar_que_para_com_erro_fica_aberta_com_o_motivo(tmp_path):
     assert fim.startswith(ANDAMENTO) and "parada" in fim and "devia ser `ambigua`" in fim
     assert not any(i["labels"] == ["decisão"] for i in ler_estado(tmp_path)["issues"])
     seco = rodar(clone, env, "--seco")
-    assert "faria: /proxima-tarefa aplicar=#120 sem-supervisao" in seco.stdout
+    assert "faria: /proxima-tarefa-fila aplicar=#120" in seco.stdout
 
 
 def test_issue_aplicar_de_outro_autor_e_ignorada(tmp_path):
@@ -501,7 +552,7 @@ def test_issue_aplicar_de_outro_autor_e_ignorada(tmp_path):
     clone, env = preparar(tmp_path, issues=[pedido])
     r = rodar(clone, env, "--seco")
     assert "aplicar=" not in r.stdout
-    assert "faria: /proxima-tarefa T-002" in r.stdout
+    assert "faria: /proxima-tarefa-fila T-002" in r.stdout
 
 
 def test_issue_aplicar_ambigua_comenta_e_fica_aberta(tmp_path):
@@ -597,7 +648,7 @@ def test_resposta_editada_so_pela_dona_e_aplicada(tmp_path):
     rodar(clone, env, "-n", "1")
 
     p = prompt(sessoes_abertas(tmp_path)[0])
-    assert p.startswith("/proxima-tarefa T-002 sem-supervisao decisao=#101")
+    assert p.startswith("/proxima-tarefa-fila T-002 decisao=#101")
     assert "2 — tabela" in p
 
 
@@ -614,7 +665,7 @@ def test_depois_da_recusa_a_resposta_nova_e_aplicada(tmp_path):
 
     r = rodar(clone, env, "--seco")
 
-    assert "faria: /proxima-tarefa T-002 sem-supervisao decisao=#101" in r.stdout
+    assert "faria: /proxima-tarefa-fila T-002 decisao=#101" in r.stdout
 
 
 def test_corpo_de_aplicar_editado_por_outra_conta_e_recusado(tmp_path):
@@ -632,7 +683,7 @@ def test_corpo_de_aplicar_editado_por_outra_conta_e_recusado(tmp_path):
     assert "recusada — issue #120: editada por rafael" in r.stdout
     # A recusa não gasta sessão: com -n 1, a única sessão foi a da T-002.
     assert [prompt(c) for c in sessoes_abertas(tmp_path)] == [
-        "/proxima-tarefa T-002 sem-supervisao"]
+        "/proxima-tarefa-fila T-002"]
 
 
 def test_edicao_por_conta_apagada_e_recusada(tmp_path):
@@ -1125,7 +1176,7 @@ def test_sessao_roda_sem_segundo_plano_e_com_prazo_que_cabe_a_suite(tmp_path):
     aviso = chamada[chamada.index("--append-system-prompt") + 1]
     assert "não passe `timeout`" in aviso and "40 min" in aviso
     assert "--watch" in aviso
-    assert prompt(chamada) == "/proxima-tarefa T-002 sem-supervisao"
+    assert prompt(chamada) == "/proxima-tarefa-fila T-002"
 
 
 def test_prazo_do_comando_muda_pela_variavel(tmp_path):
@@ -1352,7 +1403,7 @@ def test_issue_aplicar_com_tipo_invalido_para_e_pede_correcao(tmp_path, corpo, v
     assert rodar_fila_mod().valores_de_tipo(pedido_de_correcao) == []
     assert f"recusada — issue #120: Tipo `{valor}`" in r.stdout
     assert [prompt(c) for c in sessoes_abertas(tmp_path)] == [
-        "/proxima-tarefa T-002 sem-supervisao"]
+        "/proxima-tarefa-fila T-002"]
 
 
 def test_seco_diz_que_recusaria_issue_com_tipo_invalido(tmp_path):
@@ -1448,7 +1499,7 @@ def test_issue_aplicar_corrigida_depois_da_recusa_roda(tmp_path):
     (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
 
     r = rodar(clone, env, "--seco")
-    assert "faria: /proxima-tarefa aplicar=#120 sem-supervisao" in r.stdout
+    assert "faria: /proxima-tarefa-fila aplicar=#120" in r.stdout
     assert "modelo: sonnet · medium" in r.stdout
 
 

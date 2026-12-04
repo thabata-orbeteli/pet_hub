@@ -13,7 +13,8 @@ Por isso a tool saiu do `ask` e este hook decide:
   rodando; nenhum arquivo (nem o nome antigo de um arquivo movido) cai na lista
   de parada por caminho — que inclui os módulos de agenda, dinheiro, notificações
   e contas (21/11/2026); o PR não muda Tipo, Revisores, Merge nem Modelo / esforço
-  (22/11/2026) de nenhuma tarefa da fila; e a branch é `tarefa/T-0xx-*` com Merge `auto`, Tipo `documento` ou
+  (22/11/2026) de nenhuma tarefa da fila, nem cria ou tira tarefa — salvo a da própria
+  branch, que sai com a linha dela na `docs/fila-feitas.md` do head (04/12/2026); e a branch é `tarefa/T-0xx-*` com Merge `auto`, Tipo `documento` ou
   `código` e sem revisor de agenda, financeiro, notificações ou segurança na fila da
   `main` **lida no GitHub** — nunca a do clone, que a sessão
   poderia mexer — ou `aplicar/issue-N-*` com a issue N aberta, rotulada
@@ -152,6 +153,8 @@ DOCUMENTO = re.compile(r"^(?:docs|claude)/.+\.md$")
 CHECK_OBRIGATORIO = "test"  # o job do .github/workflows/ci.yml
 CHECK_OK = {"success", "skipped", "neutral"}
 FILA = "docs/fila.md"
+# A fila arquivada (04/12/2026): a tarefa feita sai da fila para cá, no PR dela.
+FEITAS = "docs/fila-feitas.md"
 
 # Leitura mínima da fila — a mesma regra de scripts/fila.py, copiada (ver docstring).
 TAREFA = re.compile(r"^### (T-\d+) · (.+?)\s*$")
@@ -266,15 +269,39 @@ def gh_json(rota, cwd):
         raise Falha(f"gh api {rota}: resposta não é JSON") from erro
 
 
-_filas = {}
+_arquivos = {}
+
+
+def arquivo_no_github(base_repo, caminho, ref, cwd):
+    """Um arquivo do repositório no GitHub, na ref pedida — uma chamada por (caminho, ref)."""
+    if (caminho, ref) not in _arquivos:
+        _arquivos[caminho, ref] = rodar(["gh", "api", "-H", "Accept: application/vnd.github.raw",
+                                         f"{base_repo}/contents/{caminho}?ref={ref}"], cwd)
+    return _arquivos[caminho, ref]
 
 
 def fila_no_github(base_repo, ref, cwd):
-    """A `docs/fila.md` no GitHub, na ref pedida — uma chamada por ref."""
-    if ref not in _filas:
-        _filas[ref] = rodar(["gh", "api", "-H", "Accept: application/vnd.github.raw",
-                             f"{base_repo}/contents/{FILA}?ref={ref}"], cwd)
-    return _filas[ref]
+    """A `docs/fila.md` no GitHub, na ref pedida."""
+    return arquivo_no_github(base_repo, FILA, ref, cwd)
+
+
+def arquivada_no_head(base_repo, sha, tid, cwd):
+    """A `docs/fila-feitas.md` do head tem a linha da tarefa (`- T-0xx · título · destino`,
+    a regra de `scripts/fila.py` LINHA_FEITA). Não deu para ler: não está — e a tarefa que
+    sumiu da fila pergunta."""
+    try:
+        texto = arquivo_no_github(base_repo, FEITAS, sha, cwd)
+    except Falha:
+        return False
+    return linha_arquivada(texto, tid)
+
+
+def linha_arquivada(texto, tid):
+    """Cópia da LINHA_FEITA de `scripts/fila.py` para um id (tests/test_portao_merge.py
+    confere as duas)."""
+    padrao = (rf"(?m)^- {re.escape(tid)} · .+ · "
+              r"(?:#\d+(?:, #\d+)*|descartado: \S.*?)\s*$")
+    return re.search(padrao, texto) is not None
 
 
 # Os filtros do `--jq` ficam em constante para o teste rodá-los no `jq` de verdade — o `gh`
@@ -422,9 +449,9 @@ def decidir(entrada, cwd):
     if parada:
         return "ask", f"{dono} toca a lista de parada: {', '.join(sorted(set(parada)))}"
 
-    # Marcar `feito` mexe na fila em todo PR; mudar Tipo, Revisores, Merge ou Modelo / esforço
-    # de uma tarefa
-    # (ou criar ou tirar tarefa) é decisão da Thábata — mudaria o modelo, a trava e o
+    # Arquivar a própria tarefa mexe na fila em todo PR (04/12/2026: ela sai da fila para a
+    # `docs/fila-feitas.md`); mudar Tipo, Revisores, Merge ou Modelo / esforço de uma tarefa
+    # (ou criar ou tirar outra tarefa) é decisão da Thábata — mudaria o modelo, a trava e o
     # portão da rodada seguinte (T-066, regra 10).
     if FILA in arquivos:
         antes = campos_da_fila(fila_no_github(base_repo, "main", cwd))
@@ -437,6 +464,12 @@ def decidir(entrada, cwd):
 
         mudou = sorted(t for t in set(antes) | set(depois)
                        if travados(antes, t) != travados(depois, t))
+        # A tarefa da própria branch que sai da fila com a linha dela na fila-feitas do
+        # head: é o `feito` de antes. Qualquer outra que some, ou sem a linha, pergunta.
+        propria = m.group(1) if m else None
+        if (propria in mudou and propria in antes and propria not in depois
+                and arquivada_no_head(base_repo, sha, propria, cwd)):
+            mudou.remove(propria)
         if mudou:
             return "ask", ("o PR muda Tipo, Revisores, Merge ou Modelo / esforço (ou cria ou "
                            f"tira tarefa) na fila: {', '.join(mudou)}")

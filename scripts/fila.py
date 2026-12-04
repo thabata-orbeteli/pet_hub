@@ -12,6 +12,12 @@ critério do `/proxima-tarefa`. *"antes da T-0xx"* não é dependência.
 
 `python3 scripts/fila.py --conferir docs/fila.md` confere os campos da fila — a
 verificação de documento do pre-commit e do `scripts/testes-da-mudanca.sh` (20/11/2026).
+
+**A fila arquivada (04/12/2026).** Tarefa feita ou descartada sai da `docs/fila.md` para a
+`docs/fila-feitas.md`, uma linha cada: `- T-0xx · título · #N` (ou `#N, #M`) ou
+`- T-0xx · título · descartado: motivo`. Quem move é `--arquivar T-0xx '#N'` — a sessão não lê
+nenhum dos dois arquivos. Dependência arquivada conta como terminada; id em nenhuma das listas,
+não. O próximo id (`--proximo-id`) considera as duas listas: id nunca é reaproveitado.
 """
 
 import re
@@ -111,18 +117,129 @@ def tipo(tarefa):
     return _primeira_crase(tarefa, "Tipo")
 
 
+# ── a fila arquivada: docs/fila-feitas.md (04/12/2026) ───────────────────────────────
+
+CABECALHO_FEITAS = """# Fila — tarefas feitas e descartadas
+
+> Saíram da `docs/fila.md`, uma linha cada: id · título · PR, ou `descartado: motivo`.
+> Quem escreve é o `python3 scripts/fila.py --arquivar T-0xx '#N'`; nenhuma sessão precisa
+> ler este arquivo. Ids nunca são reaproveitados: `python3 scripts/fila.py --proximo-id`
+> lê as duas listas.
+
+"""
+# O título fica com o último " · " antes do destino (o greedy volta até o destino casar).
+LINHA_FEITA = re.compile(r"^- (T-\d{3,}) · (.+) · (#\d+(?:, #\d+)*|descartado: \S.*?)\s*$")
+DESTINO = re.compile(r"^(?:#\d+(?:, #\d+)*|descartado: \S.*)$")
+ID = re.compile(r"\bT-(\d+)\b")
+# Onde termina o bloco de uma tarefa: a próxima tarefa, o divisor de grupo, a seção, a régua.
+DIVISOR = re.compile(r"^\*\*— .+ —\*\*\s*$")
+FIM_DE_BLOCO = re.compile(r"^(?:### |## |---\s*$|\*\*— .+ —\*\*\s*$)")
+
+
+def ler_feitas(texto):
+    """`([{"id", "titulo", "destino"}], [linhas que começam com "- " e não casam])`."""
+    feitas, ruins = [], []
+    for linha in texto.splitlines():
+        if not linha.startswith("- "):
+            continue
+        m = LINHA_FEITA.match(linha)
+        if m:
+            feitas.append({"id": m.group(1), "titulo": m.group(2), "destino": m.group(3)})
+        else:
+            ruins.append(linha)
+    return feitas, ruins
+
+
+def ids_feitos(texto):
+    return {f["id"] for f in ler_feitas(texto)[0]}
+
+
+def situacao_da_dependencia(tid, tarefas, arquivadas):
+    """`None` se a tarefa terminou (arquivada, ou `feito`/`descartado` ainda na fila);
+    senão o que falta, para a mensagem: o status entre crases, ou que o id não existe."""
+    if tid in arquivadas:
+        return None
+    alvo = por_id(tarefas, tid)
+    if alvo is None:
+        return "não está na fila nem na fila-feitas"
+    if status(alvo) in ("feito", "descartado"):
+        return None
+    return f"`{status(alvo)}`"
+
+
+def proximo_id(texto_fila, texto_feitas):
+    numeros = [int(t["id"][2:]) for t in ler_tarefas(texto_fila)]
+    numeros += [int(f["id"][2:]) for f in ler_feitas(texto_feitas)[0]]
+    return f"T-{max(numeros, default=0) + 1:03d}"
+
+
+def arquivar(texto_fila, texto_feitas, tid, destino):
+    """(fila nova, fila-feitas nova): o bloco da tarefa sai da fila — e o divisor de grupo
+    que ficar vazio sai junto —, e a linha dela entra no fim da fila-feitas."""
+    if not DESTINO.match(destino):
+        raise ValueError(f"destino `{destino}` — vale `#N`, `#N, #M` ou `descartado: motivo`")
+    if tid in ids_feitos(texto_feitas):
+        raise ValueError(f"{tid} já está na docs/fila-feitas.md")
+    tarefa = por_id(ler_tarefas(texto_fila), tid)
+    if tarefa is None:
+        raise ValueError(f"{tid} não está na docs/fila.md")
+
+    linhas = texto_fila.split("\n")
+    em_tarefas = em_codigo = False
+    inicio = fim = None
+    for i, linha in enumerate(linhas):
+        if linha.startswith("```"):
+            em_codigo = not em_codigo
+            continue
+        if em_codigo:
+            continue
+        if linha.startswith("## "):
+            em_tarefas = linha.strip() == "## Tarefas"
+        if inicio is not None and FIM_DE_BLOCO.match(linha):
+            fim = i
+            break
+        if em_tarefas and inicio is None and (m := TAREFA.match(linha)) and m.group(1) == tid:
+            inicio = i
+    if inicio is None:  # o `ler_tarefas` achou e esta leitura não: mesma regra, não acontece
+        raise ValueError(f"{tid}: bloco não encontrado na docs/fila.md")
+    if fim is None:
+        fim = len(linhas)
+    del linhas[inicio:fim]
+
+    # O divisor que ficou sem tarefa: só linhas em branco entre ele e o próximo fim de bloco.
+    anterior = inicio - 1
+    while anterior >= 0 and not linhas[anterior].strip():
+        anterior -= 1
+    seguinte = inicio
+    while seguinte < len(linhas) and not linhas[seguinte].strip():
+        seguinte += 1
+    acabou = seguinte >= len(linhas) or not linhas[seguinte].startswith("### ")
+    if anterior >= 0 and DIVISOR.match(linhas[anterior]) and acabou:
+        del linhas[anterior:seguinte]
+
+    nova = "\n".join(linhas).rstrip("\n") + "\n"
+    feitas = texto_feitas if texto_feitas.strip() else CABECALHO_FEITAS
+    if not feitas.endswith("\n"):
+        feitas += "\n"
+    return nova, feitas + f"- {tid} · {tarefa['titulo']} · {destino}\n"
+
+
 # ── conferência da fila: a verificação de documento do pre-commit e da sessão ──────────
 #
 # A `docs/fila.md` é lida por código — este módulo, o `rodar-fila.sh`, o portão do merge e
 # o hook de abertura. Um campo quebrado não quebra teste nenhum, só a rodada seguinte.
 
-STATUS_VALIDOS = ("a fazer", "em andamento", "feito", "parado", "descartado")
+# `feito` e `descartado` não ficam na fila: a tarefa vai para a docs/fila-feitas.md
+# (04/12/2026) — e a conferência diz como.
+STATUS_VALIDOS = ("a fazer", "em andamento", "parado")
+STATUS_ARQUIVADOS = ("feito", "descartado")
 MERGE_VALIDOS = ("auto", "manual")
 TIPO_VALIDOS = ("documento", "código")
 
 
-def conferir(texto):
-    """Problemas da fila, um por linha; lista vazia = a fila é lida inteira."""
+def conferir(texto, feitas=""):
+    """Problemas da fila e da fila-feitas, um por linha; lista vazia = as duas são lidas
+    inteiras."""
     tarefas = ler_tarefas(texto)
     if not tarefas:
         return ["nenhuma tarefa lida — a seção `## Tarefas` sumiu ou mudou de nome?"]
@@ -131,12 +248,28 @@ def conferir(texto):
     for t in tarefas:
         vistos[t["id"]] = vistos.get(t["id"], 0) + 1
     problemas += [f"{tid} aparece {n} vezes" for tid, n in vistos.items() if n > 1]
+
+    arquivadas, ruins = ler_feitas(feitas)
+    problemas += [f"docs/fila-feitas.md: linha fora do formato `- T-0xx · título · #N` "
+                  f"(ou `descartado: motivo`): {linha}" for linha in ruins]
+    na_feitas = {}
+    for f in arquivadas:
+        na_feitas[f["id"]] = na_feitas.get(f["id"], 0) + 1
+    problemas += [f"{tid} aparece {n} vezes na docs/fila-feitas.md"
+                  for tid, n in na_feitas.items() if n > 1]
+    problemas += [f"{tid} está na fila e na docs/fila-feitas.md — id não se reaproveita "
+                  "(`--proximo-id`)" for tid in vistos if tid in na_feitas]
+
     for t in tarefas:
-        for campo, valor, validos in (("Status", status(t), STATUS_VALIDOS),
+        valor = status(t)
+        if valor in STATUS_ARQUIVADOS:
+            problemas.append(f"{t['id']}: Status `{valor}` não fica na fila — "
+                             f"`python3 scripts/fila.py --arquivar {t['id']} '#N'`")
+        for campo, valor, validos in (("Status", valor, STATUS_VALIDOS),
                                       ("Merge", merge(t), MERGE_VALIDOS)):
             if valor is None:
                 problemas.append(f"{t['id']}: {campo} sem valor entre crases")
-            elif valor not in validos:
+            elif valor not in validos and valor not in STATUS_ARQUIVADOS:
                 problemas.append(f"{t['id']}: {campo} `{valor}` — vale "
                                  + " · ".join(f"`{v}`" for v in validos))
         if modelo_esforco(t) is None:
@@ -146,20 +279,65 @@ def conferir(texto):
         elif "Tipo" in t["campos"] and tipo(t) not in TIPO_VALIDOS:
             problemas.append(f"{t['id']}: Tipo `{tipo(t)}` — vale "
                              + " · ".join(f"`{v}`" for v in TIPO_VALIDOS))
+        for dep in dependencias(t):
+            if dep not in vistos and dep not in na_feitas:
+                problemas.append(f"{t['id']}: depende da {dep}, que não está em nenhuma "
+                                 "das listas (fila nem fila-feitas)")
     return problemas
+
+
+def _ler_feitas_do_stage():
+    """A fila-feitas que vai no commit; fora de repositório ou sem ela no stage, a da
+    árvore; sem nenhuma, vazia — e a dependência órfã é que acusa."""
+    import subprocess
+    from pathlib import Path
+
+    try:
+        r = subprocess.run(["git", "show", f":{FEITAS}"], capture_output=True, text=True)
+        if r.returncode == 0:
+            return r.stdout
+    except OSError:
+        pass
+    arq = Path(FEITAS)
+    return arq.read_text(encoding="utf-8") if arq.exists() else ""
+
+
+FILA = "docs/fila.md"
+FEITAS = "docs/fila-feitas.md"
+USO = ("uso: fila.py --conferir docs/fila.md | --conferir - | --proximo-id"
+       " | --arquivar T-0xx '#N' | --arquivar T-0xx 'descartado: motivo'")
 
 
 def _principal(argv):
     import sys
     from pathlib import Path
 
+    if argv == ["--proximo-id"]:
+        feitas = Path(FEITAS)
+        print(proximo_id(Path(FILA).read_text(encoding="utf-8"),
+                         feitas.read_text(encoding="utf-8") if feitas.exists() else ""))
+        return 0
+    if len(argv) == 3 and argv[0] == "--arquivar":
+        feitas = Path(FEITAS)
+        try:
+            nova, novas = arquivar(Path(FILA).read_text(encoding="utf-8"),
+                                   feitas.read_text(encoding="utf-8") if feitas.exists() else "",
+                                   argv[1], argv[2])
+        except ValueError as erro:
+            print(f"não arquivei: {erro}", file=sys.stderr)
+            return 1
+        Path(FILA).write_text(nova, encoding="utf-8")
+        feitas.write_text(novas, encoding="utf-8")
+        print(f"{argv[1]}: saiu da {FILA} → {FEITAS} ({argv[2]})")
+        return 0
     if len(argv) != 2 or argv[0] != "--conferir":
-        print("uso: fila.py --conferir docs/fila.md", file=sys.stderr)
+        print(USO, file=sys.stderr)
         return 2
     # `-`: o texto vem pelo stdin — o pre-commit passa a versão do stage (`git show :…`),
     # não a da árvore. Fila que sumiu é problema: o rodar-fila e o portão a leem.
     if argv[1] == "-":
         caminho, texto = "docs/fila.md (stage)", sys.stdin.read()
+        feitas = _ler_feitas_do_stage()
     else:
         caminho = Path(argv[1])
         if not caminho.exists():
@@ -167,13 +345,16 @@ def _principal(argv):
                   file=sys.stderr)
             return 1
         texto = caminho.read_text(encoding="utf-8")
-    problemas = conferir(texto)
+        vizinha = caminho.with_name("fila-feitas.md")
+        feitas = vizinha.read_text(encoding="utf-8") if vizinha.exists() else ""
+    problemas = conferir(texto, feitas)
     if problemas:
         print(f"{caminho}: a fila não é lida inteira —", file=sys.stderr)
         for p in problemas:
             print(f"  - {p}", file=sys.stderr)
         return 1
-    print(f"{caminho}: {len(ler_tarefas(texto))} tarefas lidas, campos em ordem")
+    print(f"{caminho}: {len(ler_tarefas(texto))} tarefas lidas, "
+          f"{len(ler_feitas(feitas)[0])} arquivadas, campos em ordem")
     return 0
 
 

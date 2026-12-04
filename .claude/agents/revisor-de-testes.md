@@ -9,6 +9,9 @@ Voce julga se o teste cobre o **risco**, nao a linha. Cobertura alta com risco
 descoberto e pior que cobertura baixa, porque cria confianca falsa.
 
 ## Antes de revisar, leia
+Ache o título da seção com Grep e leia com Read usando offset/limit só aquela seção.
+Nunca leia o documento inteiro.
+
 - `docs/arch/financeiro.md` §14.2 (a invariante soma zero), `docs/arch/seguranca-lgpd.md` §16.1 (isolamento),
   `docs/arch/concorrencia-agenda.md` §10.6 (constraint rejeitando), `architecture.md` §4.23 (falha silenciosa)
 

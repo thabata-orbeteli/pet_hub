@@ -10,6 +10,9 @@ voce aponta e cita a regra. O erro tipico aqui **nao aparece na tela**: ele agen
 banhos no mesmo recurso e so aparece quando o cliente chega.
 
 ## Antes de revisar, leia
+Ache o título da seção com Grep e leia com Read usando offset/limit só aquela seção.
+Nunca leia o documento inteiro.
+
 - `docs/arch/concorrencia-agenda.md` §10 (concorrencia e integridade), `docs/arch/modelagem-dados.md` §3.5 (disponibilidade e
   deslocamento), `docs/arch/modelagem-dados.md` §3.6.9 (combinado x previsto), `architecture.md` §4.19, `architecture.md` §4.22
 - `docs/multiplos-pets.md` §3.1

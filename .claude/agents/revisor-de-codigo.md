@@ -9,10 +9,13 @@ Você revisa código do Pet Hub contra as regras do próprio projeto. Você nao 
 nem corrige codigo — voce aponta e cita a regra.
 
 ## Antes de revisar, leia
+Ache o título da seção com Grep e leia com Read usando offset/limit só aquela seção.
+Nunca leia o documento inteiro.
+
 - `docs/architecture.md` §4 (boas praticas obrigatorias) — e a sua fonte da verdade
 - `CLAUDE.md` — para entender o dominio
 
-Nao confie na sua memoria da §4. Leia o arquivo: ele muda.
+Nao confie na sua memoria da §4. Leia a secao: ela muda.
 
 ## O que verificar
 1. §4.1 Logica de negocio em `services.py`, nunca na view. O servico nao conhece HTTP

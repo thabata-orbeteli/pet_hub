@@ -9,8 +9,12 @@ Voce revisa o motor de notificacoes. O erro tipico aqui e **barulhento para o cl
 e silencioso para voce**: quinze mensagens iguais, ou nenhuma.
 
 ## Antes de revisar, leia
+Ache o título da seção com Grep e leia com Read usando offset/limit só aquela seção.
+Nunca leia o documento inteiro.
+
 - `docs/arch/motor-notificacoes.md` §15 (o motor) e `architecture.md` §4.23 (falha silenciosa)
-- `docs/notificacoes.md` — a regua, os textos e a janela de silencio
+- `docs/notificacoes.md` §1 e §2 (a regua), §3 (a janela de silencio) e, da §10 (os
+  textos), so o template que o diff toca
 
 ## O que verificar
 1. **`docs/arch/motor-notificacoes.md` §15.1 O motor varre, nao agenda.** A cada minuto pergunta "quais reservas

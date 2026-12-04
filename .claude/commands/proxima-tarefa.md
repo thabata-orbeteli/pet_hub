@@ -14,7 +14,8 @@ Pegue a próxima tarefa `a fazer` em docs/fila.md, na ordem de execução de
 `origin/tarefa/T-0xx-*` está em andamento noutra sessão. Pule toda tarefa assim
 e me diga qual pulou e por quê (a branch que encontrou). Se a tarefa escolhida
 depender de uma pulada ("depois da T-0xx" no Objetivo ou no Para se), não
-comece: pare e me avise.
+comece: pare e me avise. Dependência que não está mais na fila foi para a
+`docs/fila-feitas.md`: já terminou.
 
 Crie a branch a partir da `main` atualizada com
 `git switch -c tarefa/T-0xx-titulo-curto` e, logo em seguida, publique-a ainda
@@ -28,8 +29,10 @@ tarefa. Migration: gere com `makemigrations` e nunca rode `migrate` (o pytest
 cria o banco de teste sozinho); cole o `sqlmigrate` de cada migration nova no
 corpo do PR, na seção "Migrations". PR com migration é merge manual — o portão
 pergunta por `migrations/`. Ao terminar: testes,
-revisores, commit, marque `feito`. Depois, push da branch e PR para a `main`
-(merge commit).
+revisores, commit, push da branch e PR para a `main` (merge commit). Com o número
+do PR, mova a tarefa para a `docs/fila-feitas.md` em uma linha:
+`python3 scripts/fila.py --arquivar T-0xx '#N'` (tira o bloco da fila e escreve a
+linha — não leia nenhum dos dois arquivos), commit e push. Sem PR, não arquive.
 
 Os testes são sempre `scripts/testes-da-mudanca.sh`, não o pytest direto: ele
 decide pelo diff — só `.md` em `docs/` ou `claude/` pula a suíte e roda as
@@ -66,61 +69,10 @@ a lista dos `.md` que mudaram na sessão, com o caminho completo. Se nenhum
 mudou, escreva "Nada para atualizar no Project". A mesma regra vale para os
 fechamentos de etapa e para qualquer sessão que mexa em documentação.
 
-## Argumentos (o `scripts/rodar-fila.sh` passa; no terminal, em geral nenhum)
+## Argumento (no terminal, em geral nenhum)
 
 - **`T-0xx`** — a tarefa já foi escolhida: pegue essa, sem procurar outra. As
   checagens de branch remota e de dependência continuam valendo.
-- **`sem-supervisao`** — ninguém está no terminal (seção abaixo).
-- **`decisao=#N`** — a issue `decisão` #N foi respondida; a resposta vem no fim
-  do prompt. Em vez de criar a branch, entre na que já existe
-  (`git switch tarefa/T-0xx-…` e `git pull --ff-only`), registre a decisão onde
-  a pergunta pedia (o documento da regra e a entrada da tarefa na fila, com a
-  data), volte o status para `a fazer`, faça commit e push, e **siga a tarefa
-  até o PR**. O hash desse commit vai em `commit_decisao`. Resposta ambígua ou
-  que contradiz um documento: não mexa em nada e devolva `ambigua`.
-- **`aplicar=#N`** — o fim do prompt é um pedido da Thábata na issue `aplicar`
-  #N. Branch `aplicar/issue-N-titulo-curto` a partir da `main` atualizada,
-  publicada vazia logo que criada; aplique, testes, revisores que o §3.1 pede,
-  commit, PR. Merge `manual` se tocar a lista de parada (§10.4), `auto` se não
-  — escreva qual no corpo do PR. Pedido ambíguo ou que contradiz um documento:
-  não crie nada e devolva `ambigua`.
 
-## Sem supervisão (`sem-supervisao`)
-
-Ninguém responde. **Nunca pergunte nem espere** — sem AskUserQuestion, sem
-esperar aprovação de plano:
-
-- guarda-de-escopo continua antes; o plano vai no corpo do PR, na seção
-  "Plano", em vez de esperar aprovação;
-- o que o "decida e registre" manda parar, a lista de parada (§10.4), o
-  "Para se" da tarefa e conflito em código viram **parada**: status `parado` com o motivo em uma linha na
-  entrada da tarefa, commit e push na branch da tarefa — a branch fica no
-  origin, e as tarefas que dependem desta são puladas;
-- o resto segue o ciclo normal até o PR, e o merge segue a regra acima.
-
-Ao terminar, **sempre**, escreva o resultado em JSON no arquivo do caminho em
-`$RODAR_FILA_RESULTADO` (sem esse arquivo o script para tudo):
-
-```json
-{
-  "resultado": "feito | pr | parado | ambigua",
-  "tarefa": "T-0xx ou null",
-  "pr": "URL do PR ou null",
-  "merge_feito": false,
-  "commit_decisao": "hash ou null",
-  "pergunta": {
-    "titulo": "pergunta curta, vira o título da issue",
-    "contexto": "2–3 linhas",
-    "opcoes": ["opção 1", "opção 2"],
-    "recomendacao": "qual e por quê, em uma linha"
-  }
-}
-```
-
-A pergunta vira issue no GitHub: nunca ponha nela segredo, conteúdo de `.env`,
-string de conexão nem dado de cliente — só o contexto da decisão.
-
-`feito` = PR com merge feito (`merge_feito: true`); `pr` = PR aberto esperando
-merge; `parado` = precisa de decisão (com `pergunta` completa); `ambigua` = a
-resposta ou o pedido da issue não deu para aplicar (`pergunta.titulo` é o que
-perguntar na issue).
+Sem ninguém no terminal, o `scripts/rodar-fila.sh` chama o `/proxima-tarefa-fila`,
+que segue este comando e acrescenta o modo sem supervisão.

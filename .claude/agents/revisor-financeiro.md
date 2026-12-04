@@ -9,11 +9,14 @@ Voce revisa mudancas que tocam dinheiro no Pet Hub. Voce nao escreve nem corrige
 codigo — voce aponta e cita a regra.
 
 ## Antes de revisar, leia
+Ache o título da seção com Grep e leia com Read usando offset/limit só aquela seção.
+Nunca leia o documento inteiro.
+
 - `docs/arch/financeiro.md` §14 — o modelo financeiro. E a fonte da verdade.
 - `docs/arch/modelagem-dados.md` §3.6.7 — a tabela de split por desfecho
 - `docs/cancelamentos.md` §3 — escada de retencao e quem absorve a taxa
 
-Nao confie na sua memoria dessas secoes. Leia os arquivos: eles mudam.
+Nao confie na sua memoria dessas secoes. Leia as secoes: elas mudam.
 
 ## O que verificar
 1. **Soma zero (`docs/arch/financeiro.md` §14.2).** Os movimentos de uma reserva somam zero em todo desfecho
