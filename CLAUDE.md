@@ -825,8 +825,8 @@ notificação sem resolver nada que o painel não resolva.
 > roda de verdade e simula o envio:** cada mensagem fica em `MensagemEnviada` com status de
 > simulada, e o Painel da equipe mostra por reserva (T-022, T-065). `architecture.md` §6.
  
-> ⚠️ **O WhatsApp é canal de notificação, não de atendimento.** A Meta passa a cobrar
-> mensagem de serviço a partir de **01/10/2026**, sem franquia. `custos.md` §3.2.
+> ⚠️ **O WhatsApp é canal de notificação, não de atendimento.** A Meta cobra
+> mensagem de serviço desde **01/10/2026**, sem franquia. `custos.md` §3.2.
  
 **Textos aprovados e templates completos** — falta criar a conta de WhatsApp Business e
 submeter à Meta.
@@ -1262,8 +1262,8 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 | **Um mesmo CNPJ pode ter mais de uma subconta no gateway?** | `architecture.md` G26 |
 | **Limite inicial de subcontas do gateway** | `custos.md` G14 |
 | **Conta de WhatsApp Business criada e templates submetidos à Meta** | `notificacoes.md` §10 |
-| ⚠️ **Rate card oficial da Meta** — o preço muda em **01/10/2026** | `custos.md` G15 — **agora** |
-| **Busca de anterioridade gratuita no INPI** — uma hora, agora | `custos.md` §5.4 |
+| **Rate card oficial da Meta** — serviço e utility na janela, cobrados desde **01/10/2026** | `custos.md` G15 — **antes de ligar o envio real de WhatsApp (step 2)** |
+| **Busca de anterioridade gratuita no INPI**, para **"Auzza"** — Thábata | `custos.md` §5.4 — **antes de produzir material de marca com o nome** |
 | **Depositar a marca no INPI** — leva 18 a 34 meses | `custos.md` G16 |
  
 ### Aguardando dado do piloto
