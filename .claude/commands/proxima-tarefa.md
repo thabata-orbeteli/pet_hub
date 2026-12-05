@@ -1,5 +1,6 @@
 ---
 description: Pega a próxima tarefa `a fazer` em docs/fila.md e executa o ciclo completo
+disable-model-invocation: true
 ---
 
 Argumentos: $ARGUMENTS

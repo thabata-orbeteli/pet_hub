@@ -1,5 +1,6 @@
 ---
 description: O /proxima-tarefa sem ninguém no terminal — quem chama é o scripts/rodar-fila.sh
+disable-model-invocation: true
 ---
 
 Argumentos: $ARGUMENTS
