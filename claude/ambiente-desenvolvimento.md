@@ -10,7 +10,7 @@
 |---|---|
 | Claude Code | Instalação nativa no WSL, atualiza sozinho |
 | PATH | `~/.local/bin` adicionado ao `~/.bashrc` |
-| Plugins no Claude Code | 4 ativos no escopo `user` + `pyright-lsp` no escopo `project` (ver abaixo) |
+| Plugins no Claude Code | `security-guidance` no escopo `user` + `pyright-lsp` no escopo `project`; `superpowers` desligado (ver abaixo) |
 | MCP do GitHub | Conectado via PAT fine-grained, 45 tools |
 | Repositório | Pasta `~/projetos/pet_hub` + repo no GitHub |
 | `docs/architecture.md` | Núcleo + 8 arquivos em `docs/arch/`, numeração das seções preservada. Por quê: ~62 mil tokens a menos por sessão |
@@ -47,26 +47,23 @@
   (`docs/arch/hospedagem.md` §13.8). Do Neon usa-se só a connection string direta.
 - **`typescript-lsp`** — não haverá frontend em TS.
 - **Os 3 plugins `voltagent` e o marketplace de terceiro**
-  — duplicam `security-guidance` e `pr-review-toolkit`,
+  — duplicam `security-guidance`,
   descrevem outro stack e começam frios.
 
 ---
 
-## Plugins ativos no Claude Code
+## Plugins no Claude Code
 
-Todos no **escopo user** — valem em todos os projetos, ficam em `~/.claude/`,
-não vão pro Git.
+No **escopo user** — valem em todos os projetos, ficam em `~/.claude/`, não vão pro Git.
 
-| Plugin | Função |
-|---|---|
-| `security-guidance` | Revisa cada mudança procurando vulnerabilidade |
-| `commit-commands` | Fluxo de commit, push e PR |
-| `pr-review-toolkit` | Agentes de review de pull request |
-| `superpowers` | Pacote de skills de desenvolvimento |
+| Plugin | Estado | Função |
+|---|---|---|
+| `security-guidance` | ✅ ligado | Revisa cada mudança procurando vulnerabilidade |
+| `superpowers` | ⏸️ instalado, **desligado** (`enabledPlugins`) | Pacote de skills de desenvolvimento |
+| `commit-commands` | ❌ desinstalado | Fluxo de commit, push e PR — o fluxo do projeto é o `/proxima-tarefa` e o PR pelo MCP |
+| `pr-review-toolkit` | ❌ desinstalado | Agentes de review de PR — redundante com o `revisor-de-codigo` (`orquestracao-e-modelos.md` §3.1) |
 
-> ⚠️ **`commit-commands` e `pr-review-toolkit`: reavaliar na E5.** Zero uso em 91 dias (painel
-> `/plugin`), e o `pr-review-toolkit` provavelmente é redundante com o `revisor-de-codigo`
-> (`orquestracao-e-modelos.md` §3.1).
+**Skills da conta claude.ai não sincronizam no Claude Code:** `syncClaudeAiSkills: false`.
 
 ### No escopo `project`
 
@@ -88,12 +85,8 @@ Fica em `enabledPlugins` do `.claude/settings.json` do projeto (vai pro Git).
 | `nova-entidade` | ~50 tokens | 11 usos em 59 dias |
 | **Juntas** | **149 tokens** | **42 usos** |
 
-As skills sincronizadas da conta que **nunca foram usadas** somam **~2.558 tokens**.
-
-> **Nota sobre plugins:** o `superpowers` puxa subagente sozinho em boa parte dos
-> fluxos. Em tarefa pequena, o preâmbulo *"não abra subagentes nesta sessão"* resolve
-> sem precisar desativar o plugin — **mas não é o padrão**: no
-> regime Max valem os revisores do §3.1 e §3.1.1 da orquestração (§10).
+As skills sincronizadas da conta, que **nunca foram usadas**, somavam **~2.558 tokens** —
+por isso o sync está desligado.
 
 > ⚠️ Plugins executam código com os seus privilégios, e a Anthropic não verifica o que vem
 > de fora do marketplace oficial.
@@ -151,11 +144,11 @@ contexto.
 
 ---
 
-## Estratégia de uso do Claude Code (plano Pro)
+## Estratégia de uso do Claude Code (regime Max)
 
-> Ponto 10 fechado em `orquestracao-e-modelos.md`. Estas práticas valem desde já.
+> Ponto 10 fechado em `orquestracao-e-modelos.md`; o regime Max está no §10 de lá.
 
-O plano Pro tem teto por janela de 5h e teto semanal. O gargalo do projeto não é gerar
+O plano tem limite por janela de 5h e limite semanal. O gargalo do projeto não é gerar
 código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, código não lido
 é passivo.
 
@@ -173,8 +166,12 @@ código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, c
 
 - **Plan mode é trava, não pedido.** Entrar em plan mode antes de executar não é
   cortesia — é o que impede código de virar migration antes da decisão fechar
-  (`architecture.md` §12.1). **E é o que liga o `opusplan`:** sem plan mode, a sessão
-  fica em Sonnet o tempo todo, inclusive planejando.
+  (`architecture.md` §12.1).
+
+- **Modelo e esforço vêm do `escolher_modelo`** (`scripts/rodar_fila.py`), que o hook de
+  lembrete imprime na abertura (`orquestracao-e-modelos.md` §10.1). O `opusplan` é só o
+  fallback se o Max não renovar — e aí vale o aviso: sem plan mode ele não liga, e a
+  sessão fica em Sonnet o tempo todo, inclusive planejando.
 
 - **Modo de permissão: a sessão abre em `auto`**.
   Decisão e justificativa completas em `orquestracao-e-modelos.md` §4.3. Em resumo:
@@ -185,12 +182,8 @@ código, é **revisar** — e num sistema que movimenta dinheiro de terceiros, c
   pronta para escrever e nada mais empurra para o plan mode.
 
 - **Pular revisor em template, CSS e migration de um campo**
-  (`orquestracao-e-modelos.md` §3.1.1). É a maior alavanca de teto do projeto — maior que
+  (`orquestracao-e-modelos.md` §3.1.1). É a maior alavanca de limite do projeto — maior que
   qualquer ajuste de modelo. O critério: *o teste pegaria esse erro?*
-
-- **Avaliar Max na fase pesada de implementação** — na segunda vez que bater o teto
-  semanal com trabalho real esperando. Reavaliar depois de duas semanas com a regra de
-  revisores valendo.
 
 - **Subagente só onde há julgamento** — configuração com teste objetivo não se
   beneficia, e cada subagente reconstrói o contexto do zero (`architecture.md` §12.1).
