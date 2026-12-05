@@ -158,9 +158,6 @@ banco, qualquer coisa que envolva concorrência.
 > revisado" — e é o que pode empurrar o Max para antes da E5. Se o teto apertar na E2, é
 > isso, e é a rede funcionando.
 
-> **Consequência:** com o `revisor-de-codigo` no ar, o `pr-review-toolkit` vira redundante.
-> Reavaliar na E2 com dado de uso.
-
 ---
 
 ## 4. Hooks, modo de permissão e skills
@@ -180,9 +177,12 @@ banco, qualquer coisa que envolva concorrência.
 É **pré-requisito** do §4.3, não um conforto.
 
 **O problema que ele resolve:** com `defaultMode` em `auto`, a sessão **abre pronta
-para escrever**. Nada mais obriga a passar por plan mode — e sem plan mode o `opusplan` não
-liga, ou seja, **o Sonnet planeja e escreve sem ninguém perceber** (§1.1). A chuva de
-aprovações estava funcionando acidentalmente como lombada; tirando ela, precisa de outra.
+para escrever**. Nada mais obriga a passar por plan mode. A chuva de aprovações estava
+funcionando acidentalmente como lombada; tirando ela, precisa de outra.
+
+> ⚠️ **Só no fallback (§10.1):** sem plan mode o `opusplan` não liga, ou seja, **o Sonnet
+> planeja e escreve sem ninguém perceber** (§1.1). No regime Max o modelo vem do
+> `escolher_modelo`, não do plan mode.
 
 ```
 .claude/hooks/lembrete-etapa.sh     o script, versionado
@@ -444,7 +444,7 @@ hook do §4.2 avisa isso na abertura da sessão.
 | `high` | **padrão** |
 | `xhigh` | dinheiro, concorrência, motor de tempo, bug reincidente |
 | `max` | **uma sessão só**, quando `xhigh` já falhou |
-| `ultracode` | ⚠️ evitar no Pro — come o teto |
+| `ultracode` | ⚠️ evitar — come o limite |
 
 ### 6.4 O que não usar
 
