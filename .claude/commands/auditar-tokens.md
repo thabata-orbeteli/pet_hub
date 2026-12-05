@@ -1,5 +1,6 @@
 ---
 description: Mede o uso de tokens do Claude Code neste repositório e propõe até 3 cortes
+disable-model-invocation: true
 ---
 
 O orçamento de tokens está em `claude/orquestracao-e-modelos.md` §6.5. Não abra subagentes.
