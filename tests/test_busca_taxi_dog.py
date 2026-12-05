@@ -1,0 +1,243 @@
+"""Busca: quem oferece taxi dog, se cobre o bairro do endereço, e o filtro (T-012, G57).
+
+`modelagem-dados.md` §3.8.6: "Taxi dog" traz quem OFERECE, mesmo sem cobrir o
+endereço; o cartão diz *"busca no seu bairro"* ou avisa *"Taxi dog fora do seu
+bairro"*. Só bairro ATIVO conta (§3.6.10). Visitante só com a cidade não vê a
+linha — sem endereço não há bairro a conferir."""
+
+import re
+
+import pytest
+from django.contrib.auth import get_user_model
+
+from agendamentos.services.busca import buscar_fornecedores
+from contas.models import PerfilCliente
+from fornecedores.models import AtendimentoRegiao, Fornecedor
+from regioes.models import Regiao
+from tests.apoio_agenda import endereco_em
+
+URL = "/busca/"
+ESCOLHER_REGIAO = "/busca/regiao/"
+
+
+@pytest.fixture
+def cidade(duas_empresas, relogio):
+    """A cidade de `duas_empresas` com dois bairros e três pet shops fixos dentro dela:
+    "A Fixo" (taxi dog nos DOIS bairros), "Fixo Vizinho" (taxi dog só no Jardim) e
+    "Fixo Sem Taxi" (nenhum). Os móveis do fixture seguem na cidade."""
+    d = duas_empresas
+    d.centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=d.regiao)
+    d.jardim = Regiao.objects.create(nome="Jardim", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=d.regiao)
+    d.vizinho = Fornecedor.objects.create(
+        empresa=d.fornecedor_a_fixo.empresa, tipo=Fornecedor.Tipo.FIXO, nome="Fixo Vizinho"
+    )
+    d.sem_taxi = Fornecedor.objects.create(
+        empresa=d.fornecedor_a_fixo.empresa, tipo=Fornecedor.Tipo.FIXO, nome="Fixo Sem Taxi"
+    )
+    for f in (d.fornecedor_a_fixo, d.vizinho, d.sem_taxi):
+        Fornecedor.objects.filter(pk=f.pk).update(endereco_regiao=d.regiao)
+    _taxi_dog(d.fornecedor_a_fixo, d.centro, d.jardim)
+    _taxi_dog(d.vizinho, d.jardim)
+    return d
+
+
+def _taxi_dog(fornecedor, *bairros):
+    for bairro in bairros:
+        AtendimentoRegiao.objects.create(
+            fornecedor=fornecedor, regiao=bairro, tipo=AtendimentoRegiao.Tipo.TAXI_DOG
+        )
+
+
+def _linha(resultados, nome):
+    return next(r for r in resultados if r.fornecedor.nome == nome)
+
+
+def _tutor_no_bairro(client, regiao_do_endereco):
+    user = get_user_model().objects.create_user(username="tutor_taxi")
+    cliente = PerfilCliente.objects.create(user=user, telefone="11977770001")
+    endereco_em(cliente, regiao_do_endereco, padrao=True, apelido="Casa")
+    client.force_login(user)
+    return client
+
+
+def _html(resposta):
+    assert resposta.status_code == 200
+    return resposta.content.decode()
+
+
+def _card(html, nome):
+    inicio = html.index(f'data-fornecedor="{nome}"')
+    fim = html.find('data-fornecedor="', inicio + 1)
+    return html[inicio:] if fim == -1 else html[inicio:fim]
+
+
+def _fornecedores(html):
+    return set(re.findall(r'data-fornecedor="([^"]+)"', html))
+
+
+# ─── O serviço: oferece e cobre ───
+
+
+@pytest.mark.django_db
+def test_oferece_e_cobre_o_bairro_do_endereco(cidade):
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+
+    assert _linha(r, "A Fixo").oferece_taxi_dog is True
+    assert _linha(r, "A Fixo").taxi_dog_cobre_o_bairro is True
+
+
+@pytest.mark.django_db
+def test_oferece_mas_nao_cobre_o_bairro_do_endereco(cidade):
+    linha = _linha(buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro), "Fixo Vizinho")
+
+    assert linha.oferece_taxi_dog is True
+    assert linha.taxi_dog_cobre_o_bairro is False
+
+
+@pytest.mark.django_db
+def test_visitante_so_com_a_cidade_nao_tem_cobertura_a_conferir(cidade):
+    linha = _linha(buscar_fornecedores(cidade.regiao), "A Fixo")
+
+    assert linha.oferece_taxi_dog is True
+    assert linha.taxi_dog_cobre_o_bairro is None
+
+
+@pytest.mark.django_db
+def test_fixo_sem_taxi_dog_e_movel_nao_oferecem_nem_tem_cobertura(cidade):
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+
+    for nome in ("Fixo Sem Taxi", "A Móvel", "B Móvel"):
+        assert _linha(r, nome).oferece_taxi_dog is False
+        assert _linha(r, nome).taxi_dog_cobre_o_bairro is None
+
+
+@pytest.mark.django_db
+def test_bairro_inativo_na_area_nao_cobre_nem_faz_oferecer(cidade):
+    """Só bairro ativo conta. O endereço ainda no bairro desativado não é coberto, e o
+    fornecedor cuja área inteira está inativa deixou de oferecer."""
+    Regiao.objects.filter(pk=cidade.centro.pk).update(ativa=False)
+    cidade.centro.refresh_from_db()
+    Regiao.objects.filter(pk=cidade.jardim.pk).update(ativa=False)
+
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+
+    assert _linha(r, "A Fixo").oferece_taxi_dog is False
+    assert _linha(r, "Fixo Vizinho").oferece_taxi_dog is False
+
+    Regiao.objects.filter(pk=cidade.jardim.pk).update(ativa=True)
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+    assert _linha(r, "A Fixo").oferece_taxi_dog is True  # Jardim ainda ativo
+    assert _linha(r, "A Fixo").taxi_dog_cobre_o_bairro is False  # Centro inativo: não cobre
+
+
+@pytest.mark.django_db
+def test_endereco_sem_bairro_na_cidade_nunca_e_coberto(cidade):
+    """"Meu bairro não está na lista" (T-062): a região do endereço é a cidade."""
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.regiao)
+
+    assert _linha(r, "A Fixo").oferece_taxi_dog is True
+    assert _linha(r, "A Fixo").taxi_dog_cobre_o_bairro is False
+
+
+@pytest.mark.django_db
+def test_area_de_outro_fornecedor_nunca_conta(cidade):
+    """Isolamento: o bairro da área de um fornecedor não cobre o outro."""
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+
+    assert _linha(r, "A Fixo").taxi_dog_cobre_o_bairro is True
+    assert _linha(r, "Fixo Vizinho").taxi_dog_cobre_o_bairro is False
+    assert _linha(r, "Fixo Sem Taxi").taxi_dog_cobre_o_bairro is None
+
+
+# ─── A tela: cartão e filtro ───
+
+
+@pytest.mark.django_db
+def test_cartao_diz_busca_no_seu_bairro_ou_avisa_fora_do_bairro(cidade, client):
+    html = _html(_tutor_no_bairro(client, cidade.centro).get(URL))
+
+    assert "Taxi dog · busca no seu bairro" in _card(html, "A Fixo")
+    vizinho = _card(html, "Fixo Vizinho")
+    assert "Taxi dog fora do seu bairro. Dá para agendar levando seu pet até lá." in vizinho
+    assert "taxi dog" not in _card(html, "Fixo Sem Taxi").lower()
+    assert "taxi dog" not in _card(html, "A Móvel").lower()
+
+
+@pytest.mark.django_db
+def test_visitante_so_com_a_cidade_nao_ve_a_linha_do_taxi_dog(cidade, client):
+    client.post(ESCOLHER_REGIAO, {"cidade": str(cidade.regiao.uuid)})
+    html = _html(client.get(URL))
+
+    assert "bairro" not in _card(html, "A Fixo").lower().replace("endereco_bairro", "")
+    assert "busca no seu bairro" not in html
+    assert "fora do seu bairro" not in html
+
+
+@pytest.mark.django_db
+def test_filtro_taxi_dog_traz_quem_oferece_mesmo_sem_cobrir_o_endereco(cidade, client):
+    html = _html(_tutor_no_bairro(client, cidade.centro).get(URL, {"tipo": "TAXI_DOG"}))
+
+    assert _fornecedores(html) == {"A Fixo", "Fixo Vizinho"}
+    assert "Taxi dog fora do seu bairro" in html
+    assert re.search(r'<input[^>]*name="tipo"[^>]*value="TAXI_DOG"[^>]*checked', html)
+
+
+@pytest.mark.django_db
+def test_filtro_ganha_a_opcao_taxi_dog_so_quando_alguem_oferece(cidade, client):
+    html = _html(_tutor_no_bairro(client, cidade.centro).get(URL))
+    assert 'value="TAXI_DOG"' in html
+
+    AtendimentoRegiao.objects.filter(tipo=AtendimentoRegiao.Tipo.TAXI_DOG).delete()
+    html = _html(client.get(URL))
+    assert 'value="TAXI_DOG"' not in html
+    assert 'value="FIXO"' in html and 'value="MOVEL"' in html
+
+
+@pytest.mark.django_db
+def test_taxi_dog_colado_na_url_sem_ninguem_oferecendo_e_ignorado(cidade, client):
+    AtendimentoRegiao.objects.filter(tipo=AtendimentoRegiao.Tipo.TAXI_DOG).delete()
+    html = _html(_tutor_no_bairro(client, cidade.centro).get(URL, {"tipo": "TAXI_DOG"}))
+
+    assert _fornecedores(html) == {"A Fixo", "Fixo Vizinho", "Fixo Sem Taxi", "A Móvel", "B Móvel"}
+
+
+@pytest.mark.django_db
+def test_endereco_sem_bairro_na_lista_avisa_fora_do_bairro(cidade, client):
+    html = _html(_tutor_no_bairro(client, cidade.regiao).get(URL))
+
+    assert "Taxi dog fora do seu bairro" in _card(html, "A Fixo")
+    assert "busca no seu bairro" not in html
+
+
+@pytest.mark.django_db
+def test_filtro_pet_shop_continua_trazendo_os_fixos_inclusive_com_taxi_dog(cidade, client):
+    html = _html(_tutor_no_bairro(client, cidade.centro).get(URL, {"tipo": "FIXO"}))
+
+    assert _fornecedores(html) == {"A Fixo", "Fixo Vizinho", "Fixo Sem Taxi"}
+
+
+@pytest.mark.django_db
+def test_area_declarada_na_cidade_cobre_o_bairro_filho(cidade):
+    """G47: a região do endereço é a declarada ou um bairro filho dela."""
+    _taxi_dog(cidade.sem_taxi, cidade.regiao)
+
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+
+    assert _linha(r, "Fixo Sem Taxi").oferece_taxi_dog is True
+    assert _linha(r, "Fixo Sem Taxi").taxi_dog_cobre_o_bairro is True
+
+
+@pytest.mark.django_db
+def test_tutor_escolhe_o_endereco_na_url_e_vale_o_bairro_dele(cidade, client):
+    """O padrão é o Jardim; o `?endereco=` do Centro é o que a busca confere."""
+    user = get_user_model().objects.create_user(username="tutor_dois")
+    cliente = PerfilCliente.objects.create(user=user, telefone="11977770002")
+    endereco_em(cliente, cidade.jardim, padrao=True, apelido="Casa")
+    centro = endereco_em(cliente, cidade.centro, apelido="Trabalho")
+    client.force_login(user)
+
+    padrao = _html(client.get(URL))
+    assert "busca no seu bairro" in _card(padrao, "Fixo Vizinho")
+    escolhido = _html(client.get(URL, {"endereco": centro.pk}))
+    assert "Taxi dog fora do seu bairro" in _card(escolhido, "Fixo Vizinho")
+    assert "busca no seu bairro" in _card(escolhido, "A Fixo")

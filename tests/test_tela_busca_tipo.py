@@ -7,7 +7,7 @@
   tem 2 ou mais tipos (`modelagem-dados.md` §3.8.6). "Pet Shop" é só fixo.
   Valor que não é um dos tipos da lista — inválido, ou de um filtro que nem
   aparece — é ignorado: nunca uma lista vazia sem saída.
-- "Oferece taxi dog" é da T-012: ainda não aparece."""
+- O taxi dog (filtro e linha do cartão) é da T-012: `tests/test_busca_taxi_dog.py`."""
 
 import datetime
 import re
@@ -77,14 +77,14 @@ def test_regiao_so_com_pet_movel_nao_mostra_o_filtro(duas_empresas, relogio, cli
 
 
 @pytest.mark.django_db
-def test_regiao_com_pet_shop_e_pet_movel_mostra_o_filtro_sem_taxi_dog(regiao_mista, client):
+def test_regiao_com_pet_shop_e_pet_movel_mostra_o_filtro_sem_taxi_dog_quando_ninguem_oferece(regiao_mista, client):
     html = _html(_visitante_na_cidade(client, regiao_mista.regiao).get(URL))
 
     assert _fornecedores(html) == {"A Fixo", "A Móvel", "B Móvel"}
     assert "checked" in _radio(html, "")
     assert _radio(html, "FIXO") and _radio(html, "MOVEL")
     assert "Pet Shop" in html and "Pet Móvel" in html
-    assert "taxi dog" not in html.lower()  # "Oferece taxi dog" é da T-012
+    assert "taxi dog" not in html.lower()  # ninguém oferece: sem a opção
 
 
 # ─── Filtrar ───

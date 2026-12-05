@@ -1449,7 +1449,9 @@ sem a quantidade ao lado**.
   Os **"2 ou mais tipos"** são os da lista de *"Todos"* da busca atual — já filtrada pelo pet e
   pelos serviços —, e um `?tipo=` que não é um deles (inválido, ou de um filtro que não aparece)
   é ignorado: nunca uma lista vazia sem saída. O filtro é feito na view, sobre
-  `ResultadoBusca.tipo`; `buscar_fornecedores` não mudou.
+  `ResultadoBusca.tipo`. ✅ **Taxi dog (T-012, G57):** `ResultadoBusca` ganhou `oferece_taxi_dog` e
+  `taxi_dog_cobre_o_bairro` (`None` sem endereço), e `buscar_fornecedores` recebe `regiao_do_endereco`;
+  o filtro *"Taxi dog"* é feito na view sobre `oferece_taxi_dog`.
 - **O seletor de serviços aparece depois do pet, sem nenhum marcado.** O preço só aparece com
   pet **e** serviços escolhidos (§3.8.7).
 - **"Próxima vaga" fica sem faixa** — *"terça, 13/10, 14h"*, na convenção de data do `docs/arch/telas.md` §17.7. É

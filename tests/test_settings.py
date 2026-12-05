@@ -3,6 +3,7 @@ import importlib
 import io
 import json
 import os
+import urllib.request
 
 import pytest
 import sentry_sdk
@@ -255,6 +256,13 @@ def _viacep_cai_no_meio_da_busca(eventos, monkeypatch):
         self.sock = _SocketDoViaCepCaido()
 
     monkeypatch.setattr(http.client.HTTPSConnection, "connect", conectar)
+    # O abridor do ViaCEP é montado no import e lê `HTTPS_PROXY` do ambiente: numa VM
+    # com proxy a conexão iria para o proxy, não para o host. O teste não depende do ambiente.
+    monkeypatch.setattr(
+        viacep,
+        "_ABRIDOR",
+        urllib.request.build_opener(urllib.request.ProxyHandler({}), viacep._SemRedirecionamento),
+    )
 
     resposta = Client().post("/busca/regiao/", {"cep": CEP_DIGITADO})
 
