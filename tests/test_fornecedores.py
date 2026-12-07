@@ -13,6 +13,7 @@ from fornecedores.admin import (
     VanInline,
     VeiculoInline,
 )
+from fornecedores import services
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, Profissional, Van, Veiculo
 from fornecedores.services import (
     TipoFornecedorInvalido,
@@ -21,6 +22,7 @@ from fornecedores.services import (
     criar_veiculo,
     derivar_regiao_do_endereco,
 )
+from regioes.models import Regiao
 from tests.apoio_agenda import criar_agendamento
 
 # ─── Isolamento (§16.1) — para CADA model com dono, a empresa A não lê a B ───
@@ -156,6 +158,123 @@ def test_criar_atendimento_regiao_movel_exige_movel(duas_empresas):
     d = duas_empresas
     with pytest.raises(TipoFornecedorInvalido):
         criar_atendimento_regiao(d.fornecedor_a_fixo, d.regiao, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
+
+
+# ─── Taxi dog só se declara por bairro (§3.8.3, G98): serviço e as duas portas do Admin ───
+
+
+def _bairro(cidade):
+    return Regiao.objects.create(nome="Bairro do Taxi", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=cidade)
+
+
+@pytest.mark.django_db
+def test_servico_recusa_cidade_como_area_de_taxi_dog(duas_empresas):
+    d = duas_empresas
+
+    with pytest.raises(services.AreaDeTaxiDogInvalida):
+        criar_atendimento_regiao(d.fornecedor_a_fixo, d.regiao, AtendimentoRegiao.Tipo.TAXI_DOG)
+
+    # Controles: o bairro vale para o taxi dog, e a cidade segue valendo para o Pet Móvel.
+    assert criar_atendimento_regiao(d.fornecedor_a_fixo, _bairro(d.regiao), AtendimentoRegiao.Tipo.TAXI_DOG).pk
+    AtendimentoRegiao.objects.filter(fornecedor=d.fornecedor_a_movel).delete()
+    assert criar_atendimento_regiao(d.fornecedor_a_movel, d.regiao, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL).pk
+
+
+@pytest.mark.django_db
+def test_form_do_admin_da_area_recusa_cidade_no_taxi_dog(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    Form = admin.site._registry[AtendimentoRegiao].get_form(request_de_superuser)
+    dados = {"fornecedor": str(d.fornecedor_a_fixo.pk), "tipo": AtendimentoRegiao.Tipo.TAXI_DOG}
+
+    na_cidade = Form({**dados, "regiao": str(d.regiao.pk)})
+    assert not na_cidade.is_valid()
+    assert "regiao" in na_cidade.errors
+
+    no_bairro = Form({**dados, "regiao": str(_bairro(d.regiao).pk)})
+    assert no_bairro.is_valid(), no_bairro.errors
+
+
+@pytest.mark.django_db
+def test_inline_do_fornecedor_recusa_cidade_no_taxi_dog(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    FormSet = AtendimentoRegiaoInline(Fornecedor, admin.site).get_formset(
+        request_de_superuser, d.fornecedor_a_fixo
+    )
+    prefixo = FormSet.get_default_prefix()
+
+    def formset(regiao):
+        return FormSet(
+            {
+                f"{prefixo}-TOTAL_FORMS": "1",
+                f"{prefixo}-INITIAL_FORMS": "0",
+                f"{prefixo}-MIN_NUM_FORMS": "0",
+                f"{prefixo}-MAX_NUM_FORMS": "1000",
+                f"{prefixo}-0-regiao": str(regiao.pk),
+                f"{prefixo}-0-tipo": AtendimentoRegiao.Tipo.TAXI_DOG,
+            },
+            instance=d.fornecedor_a_fixo,
+        )
+
+    na_cidade = formset(d.regiao)
+    assert not na_cidade.is_valid()
+    assert "regiao" in na_cidade.errors[0]
+
+    bairro = _bairro(d.regiao)
+    no_bairro = formset(bairro)
+    assert no_bairro.is_valid(), no_bairro.errors
+    FornecedorAdmin(Fornecedor, admin.site).save_formset(request_de_superuser, None, no_bairro, change=True)
+    assert AtendimentoRegiao.objects.filter(fornecedor=d.fornecedor_a_fixo, regiao=bairro).exists()
+
+
+@pytest.mark.django_db
+def test_tela_da_area_no_admin_grava_o_bairro(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    bairro = _bairro(d.regiao)
+    tela = admin.site._registry[AtendimentoRegiao]
+    form = tela.get_form(request_de_superuser)(
+        {"fornecedor": str(d.fornecedor_a_fixo.pk), "regiao": str(bairro.pk), "tipo": AtendimentoRegiao.Tipo.TAXI_DOG}
+    )
+    assert form.is_valid(), form.errors
+
+    tela.save_model(request_de_superuser, form.save(commit=False), form, change=False)
+
+    assert AtendimentoRegiao.objects.filter(fornecedor=d.fornecedor_a_fixo, regiao=bairro).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("apagando", [False, True])
+def test_linha_antiga_na_cidade_so_sai_do_fornecedor_apagando(duas_empresas, request_de_superuser, apagando):
+    """Falha barulhenta (§4.23): salvar o Fornecedor com a área antiga acusa o
+    campo; marcar "apagar" resolve."""
+    d = duas_empresas
+    antiga = AtendimentoRegiao.objects.create(
+        fornecedor=d.fornecedor_a_fixo, regiao=d.regiao, tipo=AtendimentoRegiao.Tipo.TAXI_DOG
+    )
+    FormSet = AtendimentoRegiaoInline(Fornecedor, admin.site).get_formset(
+        request_de_superuser, d.fornecedor_a_fixo
+    )
+    prefixo = FormSet.get_default_prefix()
+    dados = {
+        f"{prefixo}-TOTAL_FORMS": "1",
+        f"{prefixo}-INITIAL_FORMS": "1",
+        f"{prefixo}-MIN_NUM_FORMS": "0",
+        f"{prefixo}-MAX_NUM_FORMS": "1000",
+        f"{prefixo}-0-id": str(antiga.pk),
+        f"{prefixo}-0-fornecedor": str(d.fornecedor_a_fixo.pk),
+        f"{prefixo}-0-regiao": str(d.regiao.pk),
+        f"{prefixo}-0-tipo": AtendimentoRegiao.Tipo.TAXI_DOG,
+    }
+    if apagando:
+        dados[f"{prefixo}-0-DELETE"] = "on"
+
+    formset = FormSet(dados, instance=d.fornecedor_a_fixo)
+
+    assert formset.is_valid() is apagando, formset.errors
+    if apagando:
+        FornecedorAdmin(Fornecedor, admin.site).save_formset(request_de_superuser, None, formset, change=True)
+        assert not AtendimentoRegiao.objects.filter(pk=antiga.pk).exists()
+    else:
+        assert "regiao" in formset.errors[0]
 
 
 # ─── Derivação de região do endereço inline (§3.8.1) ───

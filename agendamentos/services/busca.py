@@ -151,6 +151,7 @@ def _areas_de_taxi_dog(fornecedores):
     linhas = AtendimentoRegiao.objects.filter(
         fornecedor__in=[f.pk for f in fornecedores],
         tipo=AtendimentoRegiao.Tipo.TAXI_DOG,
+        regiao__tipo=Regiao.Tipo.BAIRRO,  # linha antiga na cidade não conta (§3.8.3)
         regiao__ativa=True,
     ).values_list("fornecedor_id", "regiao_id")
     for fornecedor_id, regiao_id in linhas:
@@ -165,7 +166,7 @@ def _taxi_dog(area, regiao_do_endereco):
         return False, None
     if regiao_do_endereco is None:
         return True, None
-    # G47/T-010: a região do endereço é a declarada na área, ou um bairro filho dela.
+    # G47/T-010: a regra única de cobertura; a área aqui só tem bairro (§3.8.3).
     cobre = regiao_do_endereco.ativa and any(regiao_esta_em(regiao_do_endereco, rid) for rid in area)
     return True, cobre
 

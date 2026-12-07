@@ -1329,6 +1329,10 @@ AtendimentoRegiao   fornecedor_id, regiao_id,
 | **Fixo** | endereço completo + **bairros** onde faz taxi dog |
 | **Móvel** | por cidade, **a cidade inteira** ou **só alguns bairros** |
  
+**Taxi dog: só por bairro.** A área é uma linha `TAXI_DOG` por bairro (`regiao` `BAIRRO`); o
+serviço e o Admin recusam a cidade, e linha antiga em nível de cidade não conta na busca. Assim,
+quem escolheu *"Meu bairro não está na lista"* fica sempre fora da área (3.8.1).
+
 **Pet Móvel: a cidade inteira ou só alguns bairros.** O dono declara, por cidade, *"a cidade
 inteira"* (`ATENDIMENTO_MOVEL` com `regiao` `CIDADE`) ou *"só alguns bairros"* (uma linha
 `ATENDIMENTO_MOVEL` por bairro, `regiao` `BAIRRO`); o mesmo fornecedor pode misturar.

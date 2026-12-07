@@ -220,14 +220,28 @@ def test_filtro_pet_shop_continua_trazendo_os_fixos_inclusive_com_taxi_dog(cidad
 
 
 @pytest.mark.django_db
-def test_area_declarada_na_cidade_cobre_o_bairro_filho(cidade):
-    """G47: a região do endereço é a declarada ou um bairro filho dela."""
+@pytest.mark.parametrize("endereco", ["centro", "regiao"])
+def test_linha_de_area_na_cidade_nao_vale_para_o_taxi_dog(cidade, endereco):
+    """G98: o taxi dog se declara por bairro. Linha antiga em nível de cidade não
+    faz oferecer nem cobrir — nem quem tem bairro, nem quem não tem."""
     _taxi_dog(cidade.sem_taxi, cidade.regiao)
 
-    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=getattr(cidade, endereco))
 
-    assert _linha(r, "Fixo Sem Taxi").oferece_taxi_dog is True
-    assert _linha(r, "Fixo Sem Taxi").taxi_dog_cobre_o_bairro is True
+    assert _linha(r, "Fixo Sem Taxi").oferece_taxi_dog is False
+    assert _linha(r, "Fixo Sem Taxi").taxi_dog_cobre_o_bairro is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("endereco", ["centro", "regiao"])
+def test_linha_antiga_na_cidade_nao_estende_a_area_de_quem_tem_bairro(cidade, endereco):
+    """O estado de um banco semeado antes: bairro declarado e a cidade sobrando."""
+    _taxi_dog(cidade.vizinho, cidade.regiao)  # a área dele é o Jardim
+
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=getattr(cidade, endereco))
+
+    assert _linha(r, "Fixo Vizinho").oferece_taxi_dog is True
+    assert _linha(r, "Fixo Vizinho").taxi_dog_cobre_o_bairro is False
 
 
 @pytest.mark.django_db
