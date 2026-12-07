@@ -59,6 +59,12 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 > vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
 > detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
 
+### Abertas
+
+36. **Ordem do filtro de tipo na busca:** os mocks põem o taxi dog antes do Pet Móvel, com o rótulo *"Taxi dog"*. Vale o
+    documento e a tela já segue: `Todos · Pet Shop · Pet Móvel · Oferece taxi dog` (`docs/arch/modelagem-dados.md`
+    §3.8.6) — `busca.html`, `busca-tablet-desktop.html`.
+
 ### Resolvidas
 
 1. ✅ **Checkout:** Pix ativo; cartão, Apple Pay e Google Pay com "Em breve" — `checkout-pix.html` K1–K3, `carrinho.html` 2, 5, 8, 9, 11, `carrinho-tablet-desktop.html` C2–C4.

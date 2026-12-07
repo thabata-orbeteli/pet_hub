@@ -293,3 +293,13 @@ def test_o_aviso_fora_do_bairro_usa_o_artigo_do_cadastro(cidade, client, sexo, c
     html = _html(client.get(URL, {"pet": pet.pk}))
 
     assert f"Dá para agendar levando {como_chama} até lá." in _card(html, "Fixo Vizinho")
+
+
+@pytest.mark.django_db
+def test_o_filtro_segue_a_ordem_dos_documentos(cidade, client):
+    """`modelagem-dados.md` §3.8.6: Todos · Pet Shop · Pet Móvel · Oferece taxi dog."""
+    client.post(ESCOLHER_REGIAO, {"cidade": str(cidade.regiao.uuid)})
+
+    html = _html(client.get(URL))
+
+    assert re.findall(r'<input[^>]*name="tipo"[^>]*value="([^"]*)"', html) == ["", "FIXO", "MOVEL", "TAXI_DOG"]

@@ -74,14 +74,14 @@ MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
 # As opções do filtro de tipo da busca (§3.8.6), na ordem da tela. Os nomes são
 # sempre "Pet Shop" e "Pet Móvel", nunca "loja" nem o rótulo do enum
 # (`marca-identidade.md` §6.6). "Oferece taxi dog" não é um `Fornecedor.tipo`: filtra
-# quem `oferece_taxi_dog`, mesmo sem cobrir o endereço (§3.8.6, T-012). O rótulo é o
-# dos documentos; a ordem, a de `busca.html` (G97).
+# quem `oferece_taxi_dog`, mesmo sem cobrir o endereço (§3.8.6, T-012). O rótulo e a
+# ordem são os dos documentos.
 FILTRO_TAXI_DOG = "TAXI_DOG"
 TIPOS_DO_FILTRO = (
     ("", "Todos"),
     (Fornecedor.Tipo.FIXO.value, "Pet Shop"),
-    (FILTRO_TAXI_DOG, "Oferece taxi dog"),
     (Fornecedor.Tipo.MOVEL.value, "Pet Móvel"),
+    (FILTRO_TAXI_DOG, "Oferece taxi dog"),
 )
 
 
