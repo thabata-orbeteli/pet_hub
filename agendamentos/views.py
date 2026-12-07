@@ -158,7 +158,13 @@ def busca(request):
         endereco = next((e for e in enderecos if cidade_da_busca(e.regiao) == regiao), None)
 
     resultados = (
-        buscar_fornecedores(regiao, pet, marcados or None, regiao_do_endereco=endereco.regiao if endereco else None)
+        buscar_fornecedores(
+            regiao,
+            pet,
+            marcados or None,
+            regiao_do_endereco=endereco.regiao if endereco else None,
+            sessao=request.session,
+        )
         if regiao is not None
         else None
     )
