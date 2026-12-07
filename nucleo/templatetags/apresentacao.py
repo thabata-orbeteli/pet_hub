@@ -55,6 +55,41 @@ def preco_item(linha):
 
 
 @register.filter
+def preco_taxi_dog(centavos):
+    """O valor do taxi dog (T-011): `0` → `"Incluso"`, nunca `"R$ 0,00"` (§4.18);
+    positivo → o valor. `None` é o pet shop que não oferece — quem chegou aqui com
+    ele mostraria preço de algo que não existe, então levanta (§4.23)."""
+    if centavos is None:
+        raise ValueError("Taxi dog sem valor: o pet shop não oferece.")
+    return "Incluso" if centavos == 0 else reais(centavos)
+
+
+@register.filter
+def nomes_dos_pets(pets):
+    """`"Thor"` · `"Thor e Mel"` · `"Thor, Mel e Lulu"` — a linha dos pets que o
+    total separa do taxi dog (§4.20)."""
+    nomes = [pet.nome for pet in pets]
+    if len(nomes) <= 1:
+        return "".join(nomes)
+    return f"{', '.join(nomes[:-1])} e {nomes[-1]}"
+
+
+@register.filter
+def nome_do_endereco(endereco):
+    """`"Casa"` — o apelido; sem apelido, `"Rua do Tutor, 10"`. É como o tutor
+    reconhece o próprio endereço nas frases do taxi dog."""
+    return endereco.apelido or f"{endereco.logradouro}, {endereco.numero}"
+
+
+@register.filter
+def endereco_curto(endereco):
+    """`"Casa · Rua do Tutor, 10"` — apelido (se houver) e rua com número: onde o
+    taxi dog busca, no carrinho e no confirmar."""
+    rua = f"{endereco.logradouro}, {endereco.numero}"
+    return f"{endereco.apelido} · {rua}" if endereco.apelido else rua
+
+
+@register.filter
 def faixa_horario(inicio):
     """`15h00–15h10` — o início vira faixa de `FAIXA_HORARIO_MINUTOS`, em hora
     de PAREDE (§4.3, §4.18). Hora sem zero à esquerda, como `hora_parede`.

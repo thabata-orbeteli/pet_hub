@@ -45,6 +45,15 @@ class Fornecedor(ModeloBase):
         FIXO = "FIXO", "Fixo"
         MOVEL = "MOVEL", "Móvel"
 
+    class TaxiDogModo(models.TextChoices):
+        """§3.5.4, `architecture.md` §4.9 — três estados, nunca um booleano e um
+        preço que pode ser zero: "incluso" é decisão do dono, não "com taxa a
+        R$ 0,00" esquecido."""
+
+        NAO_OFERECE = "NAO_OFERECE", "Não oferece"
+        COM_TAXA = "COM_TAXA", "Oferece com taxa"
+        INCLUSO = "INCLUSO", "Oferece incluso"
+
     empresa = models.ForeignKey(Empresa, on_delete=models.PROTECT, related_name="fornecedores")
     nome = models.CharField(max_length=150)
     tipo = models.CharField(max_length=5, choices=Tipo.choices)
@@ -71,6 +80,23 @@ class Fornecedor(ModeloBase):
     endereco_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
     # Taxi dog (§3.5.4) — só relevante para FIXO.
+    # A declaração (T-011). Oferecer de fato é a declaração MAIS a área em bairros
+    # ativos (`AtendimentoRegiao` TAXI_DOG, §3.6.10) — `fornecedores.services`.
+    # Coluna nova com padrão "não oferece", sem backfill: ninguém passa a
+    # oferecer sem ter declarado.
+    taxi_dog_modo = models.CharField(
+        "taxi dog", max_length=11, choices=TaxiDogModo.choices, default=TaxiDogModo.NAO_OFERECE
+    )
+    # Só com taxa, e maior que zero (CHECK `fornecedor_taxi_dog_preco_so_com_taxa`).
+    # Cobrado por reserva, não por pet; a `Reserva` congela o valor (§3.6.2).
+    taxi_dog_preco_centavos = models.PositiveIntegerField(
+        "preço do taxi dog (centavos)",
+        null=True,
+        blank=True,
+        help_text="Por reserva, não por pet. Só com taxa; no incluso fica em branco.",
+    )
+    # Soma na antecedência mínima de quem pede taxi dog (§3.5.7) — por isso
+    # oferecer exige o campo preenchido.
     deslocamento_medio_minutos = models.PositiveIntegerField(null=True, blank=True)
     teto_tempo_fora_minutos = models.PositiveIntegerField(null=True, blank=True)
     # Duração do agendamento (§3.4.3) — os dois tipos.
@@ -95,6 +121,30 @@ class Fornecedor(ModeloBase):
                 name="fornecedor_duracao_vaga_na_grade",
                 violation_error_message="A duração da vaga é em blocos de 30 minutos (§3.5.1).",
             ),
+            # §4.9, §4.18 — cada estado do taxi dog tem uma forma só. O preço existe
+            # só com taxa, e maior que zero: "incluso" nunca é "com taxa a R$ 0,00",
+            # e preço esquecido em quem não cobra não vira cobrança depois. O
+            # `isnull=False` explícito fecha o NULL — sem ele, `preço > 0` com preço
+            # nulo dá NULL, e CHECK com NULL passa. Literais, e não `TaxiDogModo`:
+            # o `Meta` aninhado não enxerga o corpo da classe.
+            models.CheckConstraint(
+                condition=Q(
+                    taxi_dog_modo="COM_TAXA",
+                    taxi_dog_preco_centavos__isnull=False,
+                    taxi_dog_preco_centavos__gt=0,
+                )
+                | (~Q(taxi_dog_modo="COM_TAXA") & Q(taxi_dog_preco_centavos__isnull=True)),
+                name="fornecedor_taxi_dog_preco_so_com_taxa",
+                violation_error_message="O preço do taxi dog existe só com taxa, e é maior que zero.",
+            ),
+            # §3.9.2, §3.5.7 — só o Pet Shop oferece (no móvel a van é o pet shop), e
+            # quem oferece tem o deslocamento médio que soma na antecedência.
+            models.CheckConstraint(
+                condition=Q(taxi_dog_modo="NAO_OFERECE")
+                | Q(tipo="FIXO", deslocamento_medio_minutos__isnull=False),
+                name="fornecedor_taxi_dog_so_no_fixo_com_deslocamento",
+                violation_error_message="Taxi dog só no Pet Shop, e com o deslocamento médio preenchido.",
+            ),
         ]
 
     def clean(self):
@@ -103,6 +153,37 @@ class Fornecedor(ModeloBase):
             raise ValidationError(
                 {"duracao_vaga_minutos": "Fornecedor móvel precisa da duração da vaga — é o teto das vagas (§3.5.5.6)."}
             )
+        self._clean_taxi_dog()
+
+    def _clean_taxi_dog(self):
+        """Os dois CHECKs do taxi dog com a mensagem no campo — nas duas portas do
+        Admin. O inline da Empresa não mostra o taxi dog, mas mostra o `tipo`: por
+        isso a troca para Pet Móvel de quem oferece fala no `tipo` (erro num campo
+        fora do formulário vira `ValueError`, um 500). Nesse inline os CHECKs não
+        rodam — o Django pula a constraint que lê campo fora do formulário —, e é
+        este `clean()` que segura."""
+        erros = {}
+        oferece = self.taxi_dog_modo != self.TaxiDogModo.NAO_OFERECE
+        if oferece and self.tipo != self.Tipo.FIXO:
+            erros["tipo"] = (
+                "Este fornecedor oferece taxi dog, que só existe no Pet Shop. Marque “Não oferece” "
+                "na tela do fornecedor antes de trocar o tipo."
+            )
+        elif oferece and self.deslocamento_medio_minutos is None:
+            erros["deslocamento_medio_minutos"] = (
+                "Quem oferece taxi dog precisa do deslocamento médio — ele soma na antecedência (§3.5.7)."
+            )
+        preco = self.taxi_dog_preco_centavos
+        if self.taxi_dog_modo == self.TaxiDogModo.COM_TAXA and not preco:
+            erros["taxi_dog_preco_centavos"] = (
+                "Com taxa, o preço do taxi dog é maior que zero. Para não cobrar, marque “Oferece incluso”."
+            )
+        elif self.taxi_dog_modo != self.TaxiDogModo.COM_TAXA and preco is not None:
+            erros["taxi_dog_preco_centavos"] = (
+                "O preço do taxi dog só existe com taxa — no incluso e no “Não oferece”, deixe em branco."
+            )
+        if erros:
+            raise ValidationError(erros)
 
     def save(self, *args, **kwargs):
         eh_novo = self._state.adding

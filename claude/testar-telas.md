@@ -50,7 +50,7 @@ python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 | **Rede Patinhas** | Patinhas — SA | FIXO (SA) | — | 2 ATENDE | cão completo · **gato todo `NAO_OFERECE`**, preço guardado | loja 9h–18h |
 | | Patinhas — SCS | FIXO (SCS) | — | 1 ATENDE | **matriz vazia** (zero células) | loja 9h–18h |
 | **Pet Shop Amigo Fiel** | Amigo Fiel | FIXO (SBC) | — | 3 ATENDE, uma só até as 13h | completo, cão e gato, **com GIGANTE** | loja 9h–18h · a Maria 9h–13h |
-| **Banho & Cia** | Banho & Cia | FIXO (SA) + taxi dog | taxi dog em SA | 1 ATENDE + 1 DIRIGE + 1 veículo | cão completo com gigante, **sem gato** | loja 9h–13h · **amanhã sem nenhum horário livre**, demais dias livres |
+| **Banho & Cia** | Banho & Cia | FIXO (SA) + taxi dog | taxi dog nos bairros de SA, **com taxa de R$ 40,00** | 1 ATENDE + 1 DIRIGE + 1 veículo | cão completo com gigante, **sem gato** | loja 9h–13h · **amanhã sem nenhum horário livre**, demais dias livres |
 | **Família Pet Serviços** | Família — loja | FIXO (SCS) | — | 2 ATENDE + 1 DIRIGE + 1 veículo | cão **sem GIGANTE**, sem gato | loja 9h–18h |
 | | Família — van | MÓVEL | SBC | 2 vans · vaga 120 | completo, cão e gato | SBC 9h, 2 vagas |
 
@@ -181,6 +181,16 @@ O serviço `pethub-demo` do Render (`render.yaml`) usa o branch `demonstracao` d
 roda da sua máquina, apontado para o branch**, não no build do Render: assim a senha sai no seu
 terminal e não no log de build, e um deploy não troca as senhas de quem está testando.
 
+> **Banco semeado antes do taxi dog por bairro:** rode o seed de novo e, no Admin, apague a área
+> de taxi dog em nível de cidade do Banho & Cia e do Bom Pelo. O seed não apaga linha, e com ela o
+> Admin não salva o fornecedor.
+>
+> **Banco semeado antes da T-011 (declaração do taxi dog):** o carrinho e a busca não mostram
+> taxi dog até o pet shop **declarar** que oferece — a coluna nova nasce *"Não oferece"*, e o seed
+> só declara ao criar o fornecedor. No Admin, em *Fornecedores*: **Banho & Cia** → *"Oferece com
+> taxa"*, preço `4000` (R$ 40,00); **Bom Pelo** → *"Oferece incluso"*, preço em branco. Os dois
+> já têm o deslocamento médio.
+
 0. **O banco da demonstração nasce vazio.** O branch do Neon copia os dados do pai, e o pai é
    produção. Por isso:
    - crie o branch `demonstracao`;
@@ -224,7 +234,7 @@ request, no breadcrumb do ViaCEP e nas variáveis das frames.
 | Empresa · unidade | Tipo | Cobre | Recursos | Agenda |
 |---|---|---|---|---|
 | **Studio Pet Móvel** | MÓVEL · **vaga de 60 min** · deslocamento 20 min | SBC, SA e SCS | 3 vans | **só em Santo André**, 3 vagas por parada: seg–sex 8h às 16h (a última fecha às 17h), sáb 8h às 14h (fecha às 15h), domingo nada |
-| **Pet Shop Bom Pelo (demo)** | FIXO (SA) | taxi dog em SA (por cidade até a T-009) | 3 ATENDE + 1 DIRIGE + 1 veículo (4 pets) · deslocamento 20 · teto 4 h fora | loja seg–sáb 8h–18h, domingo fechado |
+| **Pet Shop Bom Pelo (demo)** | FIXO (SA) | taxi dog nos bairros de SA, **incluso** | 3 ATENDE + 1 DIRIGE + 1 veículo (4 pets) · deslocamento 20 · teto 4 h fora | loja seg–sáb 8h–18h, domingo fechado |
 
 **Serviços do Studio:** banho, tosa higiênica, tosa na máquina, tosa na tesoura, trimming,
 stripping (os dois só em pelo duplo e duro, e nunca em gato), corte de unhas (incluso no banho em

@@ -13,7 +13,8 @@ que o checkout recusava:
   derivado nela, e com ele a duração;
 - pede `horarios_livres_fixo` com essa duração, por pet;
 - (a) filtra pela `janela_de_antecedencia()` — a mesma que `criar_reserva`
-  confere, com as duas bordas inclusivas.
+  confere, com as duas bordas inclusivas. Com taxi dog, a mínima soma o
+  deslocamento médio do pet shop (§3.5.7, T-011), dos dois lados.
 
 **A grade procura a melhor distribuição; o checkout confere o plano
 escolhido** (G66, G67 b — decisão de 18/11/2026). Cada resposta é um PLANO:
@@ -90,10 +91,11 @@ class HorarioReservavel:
     em_sequencia: tuple
 
 
-def horarios_reservaveis_fixo(fornecedor, data_local, pedidos):
+def horarios_reservaveis_fixo(fornecedor, data_local, pedidos, *, taxi_dog=False):
     """`pedidos`: `[(pet, servicos), ...]`, um por pet, na ordem do carrinho.
     Devolve os `HorarioReservavel` do dia LOCAL, em ordem; só entra o início
-    em que pelo menos um pet cabe.
+    em que pelo menos um pet cabe. `taxi_dog`: o tutor escolheu busca e entrega —
+    a janela começa depois do deslocamento médio (§3.5.7).
 
     Fornecedor inativo ou dia fora da janela de antecedência: `()`, sem
     compor e sem ler a agenda. Serviço que o fornecedor não oferece ao pet, ou
@@ -109,7 +111,7 @@ def horarios_reservaveis_fixo(fornecedor, data_local, pedidos):
         raise ValueError("Cada pet entra uma vez — como em criar_reserva.")
     if not fornecedor.ativo:
         return ()
-    primeiro, ultimo = janela_de_antecedencia()
+    primeiro, ultimo = janela_de_antecedencia(fornecedor, taxi_dog=taxi_dog)
     if not _dia_toca_a_janela(data_local, primeiro, ultimo):
         return ()
 

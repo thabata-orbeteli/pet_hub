@@ -40,6 +40,11 @@ urlpatterns = [
         agendamentos_views.carrinho_remover_pet,
         name='carrinho_remover_pet',
     ),
+    path(
+        'fornecedores/<uuid:fornecedor_uuid>/carrinho/ida-e-volta/',
+        agendamentos_views.carrinho_ida_e_volta,
+        name='carrinho_ida_e_volta',
+    ),
     path('fornecedores/<uuid:fornecedor_uuid>/horario/', agendamentos_views.escolher_horario, name='escolher_horario'),
     path('fornecedores/<uuid:fornecedor_uuid>/confirmar/', agendamentos_views.confirmar, name='confirmar'),
     path('health/', nucleo_views.health, name='health'),

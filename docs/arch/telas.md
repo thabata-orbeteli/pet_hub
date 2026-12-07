@@ -207,10 +207,8 @@ regra de domínio, campo ou migration nova. O que muda no comando:
 - **CNPJ novo com dígito verificador válido** e determinístico. Troca consciente: a garantia de
   nunca colidir com empresa real passa a ser só *improvável* (raízes `999999xx`), o que é aceitável
   num banco de desenvolvimento que o comando recusa tocar fora de `DEBUG`.
-- **Taxi dog em nível de cidade.** `criar_atendimento_regiao` aceita a cidade, então o Banho & Cia
-  declara `TAXI_DOG` em Santo André. O `docs/arch/modelagem-dados.md` §3.8.3 prevê **bairros** (**antes do piloto**,
-  G55) — a linha é uma
-  extrapolação do seed, não decisão de modelo. As duas lojas com veículo ganham
+- **Taxi dog por bairro** (`docs/arch/modelagem-dados.md` §3.8.3). O Banho & Cia declara
+  `TAXI_DOG` em todos os bairros ativos de Santo André. As duas lojas com veículo ganham
   `deslocamento_medio_minutos` e `teto_tempo_fora_minutos` (`docs/arch/modelagem-dados.md` §3.5.4), sem os quais a antecedência
   mínima do taxi dog fica indefinida.
 - **Raça ausente.** "São Bernardo" não está na tabela fechada de raças (`docs/arch/modelagem-dados.md` §3.3); o pet gigante do
@@ -233,8 +231,8 @@ sem migration e sem campo novo.
   - **É dado de demonstração, não declaração do Studio:** o real entra pelo catálogo em lote
     (T-019).
 - **Pet Shop Bom Pelo (demo), fixo com taxi dog.**
-  - Tem veículo, motorista `DIRIGE`, deslocamento, teto e `TAXI_DOG` em Santo André.
-  - O taxi dog ainda é por cidade (os bairros vêm na T-009), e as reservas saem sem ele (T-011).
+  - Tem veículo, motorista `DIRIGE`, deslocamento, teto e `TAXI_DOG` nos bairros de Santo André.
+  - As reservas saem sem taxi dog (T-011).
 - **Equipe como `OPERADOR`.** Banhista, motorista e equipe da van entram como `Membro` OPERADOR da
   unidade (`architecture.md` §6, 15/11). O `Profissional` continua sem `user` (`docs/arch/roadmap.md` §8.3).
 - **Reservas dos próprios tutores, escolhidas pela data.**

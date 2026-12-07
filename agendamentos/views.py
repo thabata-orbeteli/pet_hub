@@ -3,7 +3,7 @@ import logging
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.cache import patch_vary_headers
@@ -19,6 +19,8 @@ from agendamentos.carrinho import (
     guardar_endereco,
     guardar_escolha,
     guardar_escolha_fixo,
+    guardar_taxi_dog,
+    ida_e_volta,
     montar,
     normalizar_observacao,
     remover_pet,
@@ -73,11 +75,15 @@ MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
 
 # As opções do filtro de tipo da busca (§3.8.6), na ordem da tela. Os nomes são
 # sempre "Pet Shop" e "Pet Móvel", nunca "loja" nem o rótulo do enum
-# (`marca-identidade.md` §6.6). "Oferece taxi dog" entra com a T-012.
+# (`marca-identidade.md` §6.6). "Oferece taxi dog" não é um `Fornecedor.tipo`: filtra
+# quem `oferece_taxi_dog`, mesmo sem cobrir o endereço (§3.8.6, T-012). O rótulo e a
+# ordem são os dos documentos.
+FILTRO_TAXI_DOG = "TAXI_DOG"
 TIPOS_DO_FILTRO = (
     ("", "Todos"),
     (Fornecedor.Tipo.FIXO.value, "Pet Shop"),
     (Fornecedor.Tipo.MOVEL.value, "Pet Móvel"),
+    (FILTRO_TAXI_DOG, "Oferece taxi dog"),
 )
 
 
@@ -150,16 +156,26 @@ def busca(request):
     elif perfil is not None and endereco is None:
         endereco = next((e for e in enderecos if cidade_da_busca(e.regiao) == regiao), None)
 
-    resultados = buscar_fornecedores(regiao, pet, marcados or None) if regiao is not None else None
+    resultados = (
+        buscar_fornecedores(regiao, pet, marcados or None, regiao_do_endereco=endereco.regiao if endereco else None)
+        if regiao is not None
+        else None
+    )
 
     # Filtro de tipo (§3.8.6): só aparece com 2+ tipos na lista de "Todos" desta
     # busca, e só filtra por um tipo que está nela. Valor inválido, ou de um
     # filtro que nem aparece, é ignorado — nunca uma lista vazia sem saída.
+    # "Oferece taxi dog" conta como mais um tipo quando alguém da lista oferece.
     tipos = {r.tipo for r in resultados or []}
+    if any(r.oferece_taxi_dog for r in resultados or []):
+        tipos.add(FILTRO_TAXI_DOG)
     mostrar_filtro_tipo = len(tipos) >= 2
     tipo = request.GET.get("tipo")
     if mostrar_filtro_tipo and tipo in tipos:
-        resultados = [r for r in resultados if r.tipo == tipo]
+        if tipo == FILTRO_TAXI_DOG:
+            resultados = [r for r in resultados if r.oferece_taxi_dog]
+        else:
+            resultados = [r for r in resultados if r.tipo == tipo]
     else:
         tipo = None
 
@@ -181,7 +197,7 @@ def busca(request):
         "resultados": resultados,
         "mostrar_filtro_tipo": mostrar_filtro_tipo,
         "tipo_escolhido": tipo or "",
-        "tipos_do_filtro": TIPOS_DO_FILTRO,
+        "tipos_do_filtro": [(v, r) for v, r in TIPOS_DO_FILTRO if not v or v in tipos],
         "consulta": urlencode(consulta),
     }
 
@@ -378,6 +394,48 @@ def carrinho_remover_pet(request, fornecedor_uuid, pet_pk):
     return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
 
+OPCOES_IDA_E_VOLTA = {"0": False, "1": True}
+
+
+@exige_cliente
+@require_POST
+def carrinho_ida_e_volta(request, fornecedor_uuid):
+    """O "Ida e volta" do Pet Shop (T-011): `taxi_dog` "0" (*"Eu levo até a loja"*)
+    ou "1" (taxi dog) e, com taxi dog, o `endereco` onde buscar. Opção fora dessas
+    e endereço de outro tutor: 404, nada guardado (§16.1). O resto — se o pet shop
+    ainda oferece, se o endereço está na área, o valor — `montar` relê a cada tela.
+
+    Com taxi dog a antecedência soma o deslocamento (§3.5.7): o horário já
+    escolhido é relido contra a grade nova e, se caiu, é descartado com o aviso de
+    sempre. Relido só com o carrinho pronto: pet sem serviço não derruba o horário.
+    HTMX recebe `HX-Redirect` — a opção muda o carrinho inteiro (endereços, total,
+    botão), e o aviso precisa da página."""
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    perfil = _perfil(request)
+    taxi_dog = OPCOES_IDA_E_VOLTA.get(request.POST.get("taxi_dog"))
+    if taxi_dog is None:
+        raise Http404
+    endereco = _endereco_do_tutor(perfil, valor) if (valor := request.POST.get("endereco")) else None
+
+    # Pedido de taxi dog onde o controle não existe (não oferece, ou só endereço
+    # fora da área) não fica guardado: se o pet shop passar a oferecer, o taxi dog
+    # viria escolhido sem o tutor ter escolhido.
+    ida = ida_e_volta(request.session, fornecedor, perfil)
+    guardar_taxi_dog(request.session, fornecedor, taxi_dog and ida is not None and ida.disponivel)
+    if endereco is not None:
+        guardar_endereco(request.session, fornecedor, endereco)
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO and escolha_fixo_guardada(request.session, fornecedor) is not None:
+        carrinho_atual = montar(request.session, fornecedor, perfil)
+        if carrinho_atual.pronto and escolha_vigente_fixo(request.session, fornecedor, carrinho_atual) is None:
+            descartar_escolha(request.session, fornecedor)
+            messages.info(request, MENSAGEM_ESCOLHA_PERDIDA)
+
+    url = reverse("carrinho", args=[fornecedor.uuid])
+    if request.headers.get("HX-Request"):
+        return HttpResponse(headers={"HX-Redirect": url})
+    return redirect(url)
+
+
 def _sem_grade(fornecedor, endereco, carrinho_atual):
     """Só do MÓVEL. Por que NÃO há grade de horários para este fornecedor, endereço e carrinho:
     `(mensagem, None)`; ou `(None, cidade)` quando há — a cidade é a região das
@@ -434,6 +492,9 @@ def escolher_horario(request, fornecedor_uuid):
     carrinho_atual = montar(request.session, fornecedor, perfil)
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+    if carrinho_atual.falta:  # taxi dog sem endereço (T-011): o botão do carrinho já dizia
+        messages.warning(request, carrinho_atual.falta)
         return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
         if request.method == "POST":
@@ -497,10 +558,11 @@ def _escolher_horario_fixo(request, fornecedor, carrinho_atual):
     24/11/2026), em Manhã e Tarde, com os planos de `horarios_reservaveis_fixo`
     — a mesma grade que o checkout confere. Sem `?dia=` (ou com um dia fora do
     prazo), abre o dia da escolha guardada ou o primeiro com vaga. Sem "Onde":
-    o atendimento é na loja, e o fixo sem taxi dog não leva endereço do tutor
-    (§3.6.10)."""
+    o atendimento é na loja; o endereço do taxi dog é escolhido no carrinho, e o
+    taxi dog só muda a antecedência aqui (T-011)."""
     pedidos = pedidos_do_carrinho(carrinho_atual)
-    dias = dias_do_prazo()
+    taxi_dog = carrinho_atual.taxi_dog  # T-011: a antecedência soma o deslocamento (§3.5.7)
+    dias = dias_do_prazo(fornecedor, taxi_dog=taxi_dog)
     selecao = escolha_vigente_fixo(request.session, fornecedor, carrinho_atual)
     if selecao is None and escolha_fixo_guardada(request.session, fornecedor) is not None:
         descartar_escolha(request.session, fornecedor)
@@ -509,10 +571,16 @@ def _escolher_horario_fixo(request, fornecedor, carrinho_atual):
     pedido = _dia_da_url(request.GET["dia"]) if "dia" in request.GET else None
     if pedido not in dias:
         pedido = selecao.data if selecao is not None else None
-    aberto = dia_fixo(fornecedor, pedidos, pedido) if pedido is not None else proximo_dia_com_vaga(fornecedor, pedidos)
+    aberto = (
+        dia_fixo(fornecedor, pedidos, pedido, taxi_dog=taxi_dog)
+        if pedido is not None
+        else proximo_dia_com_vaga(fornecedor, pedidos, taxi_dog=taxi_dog)
+    )
     # Com `recusa` a tela só mostra o motivo: varrer o prazo atrás do próximo seria leitura à toa.
     sem_vaga = aberto is not None and aberto.vazio and not aberto.recusa
-    proximo = proximo_dia_com_vaga(fornecedor, pedidos, depois_de=aberto.data) if sem_vaga else None
+    proximo = (
+        proximo_dia_com_vaga(fornecedor, pedidos, depois_de=aberto.data, taxi_dog=taxi_dog) if sem_vaga else None
+    )
 
     n_pets = len(carrinho_atual.blocos)
     contexto = {
@@ -546,7 +614,7 @@ def _escolher_horario_fixo_post(request, fornecedor, carrinho_atual):
         raise Http404
     pedidos = [(bloco.pet, servicos_do_bloco(bloco)) for pk, bloco in no_carrinho.items() if pk in ids]
 
-    plano = plano_escolhido(fornecedor, pedidos, inicio, arranjo)
+    plano = plano_escolhido(fornecedor, pedidos, inicio, arranjo, taxi_dog=carrinho_atual.taxi_dog)
     if not plano:
         messages.warning(request, MENSAGEM_HORARIO_PERDIDO)
     else:
@@ -591,10 +659,13 @@ def confirmar(request, fornecedor_uuid):
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
         return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+    if carrinho_atual.falta:
+        messages.warning(request, carrinho_atual.falta)
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-        # "Onde" é a loja (T-007): o endereço do tutor não entra, e o
-        # profissional do plano nunca aparece (§3.5.6).
+        # "Onde" é a loja (T-007), e o profissional do plano nunca aparece
+        # (§3.5.6). Com taxi dog (T-011), a linha dele e onde buscar, do carrinho.
         selecao = escolha_vigente_fixo(request.session, fornecedor, carrinho_atual)
         if selecao is None:
             messages.warning(request, "Escolha um horário para continuar.")

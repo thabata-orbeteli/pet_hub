@@ -1,0 +1,5 @@
+{% load apresentacao %}{% comment %}
+Um endereço onde o taxi dog não busca (T-011) — texto, nunca opção. O texto foi
+decidido em 07/12/2026: com bairro, "Taxi dog fora do seu bairro."; sem bairro (a
+cidade, ou CEP fora das regiões curadas), "Fora da área.".
+{% endcomment %}<svg class="mt-0.5 size-5 shrink-0 text-text-main" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><path d="M4 4l16 16"/></svg><span class="min-w-0 flex-1 text-sm text-text-main">{% if fora.bairro %}<strong class="font-semibold">Taxi dog fora do seu bairro.</strong> O taxi dog deste pet shop não busca no bairro {{ fora.bairro.nome }}, onde fica o endereço {{ fora.endereco|nome_do_endereco }}.{% else %}<strong class="font-semibold">Fora da área.</strong> O taxi dog deste pet shop busca por bairro, e o endereço {{ fora.endereco|nome_do_endereco }} está sem bairro.{% endif %}</span>
