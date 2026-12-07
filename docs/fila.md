@@ -209,7 +209,7 @@ lê as duas listas.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — G106 (2) e (3) e o mecanismo do limite por tutor sem decisão; Dúvidas no commit da branch `tarefa/T-062-enderecos-do-tutor` (07/12/2026) |
 | **Merge** | `manual` |
 
 **Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou *"Adicionar endereço"* (`docs/marca-identidade.md`
