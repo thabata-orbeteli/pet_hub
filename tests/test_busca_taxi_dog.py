@@ -45,6 +45,10 @@ def cidade(duas_empresas, relogio):
 
 
 def _taxi_dog(fornecedor, *bairros):
+    """Oferecer é a declaração no `Fornecedor` (T-011) mais a área em bairros."""
+    Fornecedor.objects.filter(pk=fornecedor.pk).update(
+        taxi_dog_modo=Fornecedor.TaxiDogModo.COM_TAXA, taxi_dog_preco_centavos=4000, deslocamento_medio_minutos=20
+    )
     for bairro in bairros:
         AtendimentoRegiao.objects.create(
             fornecedor=fornecedor, regiao=bairro, tipo=AtendimentoRegiao.Tipo.TAXI_DOG
@@ -112,6 +116,22 @@ def test_fixo_sem_taxi_dog_e_movel_nao_oferecem_nem_tem_cobertura(cidade):
     for nome in ("Fixo Sem Taxi", "A Móvel", "B Móvel"):
         assert _linha(r, nome).oferece_taxi_dog is False
         assert _linha(r, nome).taxi_dog_cobre_o_bairro is None
+
+
+@pytest.mark.django_db
+def test_area_sem_a_declaracao_nao_faz_oferecer(cidade):
+    """G99: a área em bairros sobrou, mas o Pet Shop declara que não oferece — a busca
+    não pode prometer o que o carrinho não vai deixar escolher. Controle: o Fixo
+    Vizinho, com a declaração, continua oferecendo."""
+    Fornecedor.objects.filter(pk=cidade.fornecedor_a_fixo.pk).update(
+        taxi_dog_modo=Fornecedor.TaxiDogModo.NAO_OFERECE, taxi_dog_preco_centavos=None
+    )
+
+    r = buscar_fornecedores(cidade.regiao, regiao_do_endereco=cidade.centro)
+
+    assert _linha(r, "A Fixo").oferece_taxi_dog is False
+    assert _linha(r, "A Fixo").taxi_dog_cobre_o_bairro is None
+    assert _linha(r, "Fixo Vizinho").oferece_taxi_dog is True
 
 
 @pytest.mark.django_db

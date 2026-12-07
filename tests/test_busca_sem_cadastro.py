@@ -505,6 +505,7 @@ def _rotas_do_agendamento(fornecedor):
         ("post", f"{base}/carrinho/pets/"),
         ("post", f"{base}/carrinho/pets/1/"),
         ("post", f"{base}/carrinho/pets/1/remover/"),
+        ("post", f"{base}/carrinho/ida-e-volta/"),
         ("get", f"{base}/horario/"),
         ("post", f"{base}/horario/"),
         ("get", f"{base}/confirmar/"),

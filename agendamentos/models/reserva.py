@@ -4,7 +4,7 @@ E2.1: só o esqueleto e as travas do banco; E2.3 trouxe `parada_movel`; E2.5, a
 `confirmacao`. A E3.2b trouxe o **snapshot do atendimento** — `valor_centavos`,
 `porte`, `pelagem`, `peso_kg`, `condicoes_aplicadas`, `buffer_minutos` — e o
 `ItemAgendamento`; a E3.5, o **endereço do atendimento** na `Reserva`
-(§3.6.10). `ordem_fila` e o dinheiro entram nas sessões seguintes: cada coluna
+(§3.6.10), e a T-011, o **taxi dog** dela (§3.5.4). `ordem_fila` e o dinheiro entram nas sessões seguintes: cada coluna
 chega junto com a funcionalidade que a preenche.
 """
 
@@ -60,6 +60,17 @@ class Reserva(ModeloBase):
         related_name="reservas",
     )
 
+    # ─── O taxi dog (§3.5.4, §3.6.2) — T-011 ───
+    # Por RESERVA, não por pet: um taxi dog busca todos os pets da ida. O valor é
+    # snapshot do preço declarado no `Fornecedor` na hora da reserva (§4.7); 0 é
+    # incluso, e a tela escreve "Incluso", nunca "R$ 0,00" (§4.18). Com taxi dog o
+    # endereço acima é obrigatório NA CRIAÇÃO e cai na área do taxi dog — regra de serviço
+    # (§4.19): "na área" cruza com `AtendimentoRegiao`, e "taxi dog ⇒ endereço" não
+    # vira CHECK porque a anonimização (§16.4) zera o endereço e a reserva continua
+    # com o taxi dog que foi comprado.
+    taxi_dog = models.BooleanField(default=False)
+    taxi_dog_valor_centavos = models.PositiveIntegerField(null=True, blank=True)
+
     objects = QuerySetComFornecedorComoDono.as_manager()
 
     class Meta:
@@ -97,6 +108,15 @@ class Reserva(ModeloBase):
                 ),
                 name="reserva_endereco_inteiro_ou_nenhum",
                 violation_error_message="O endereço da reserva entra inteiro ou não entra.",
+            ),
+            # §4.19 — o valor anda com o taxi dog: preenchido (0 = incluso) se e só
+            # se há taxi dog. Sem taxi dog, um valor esquecido seria cobrança que
+            # ninguém pediu; com taxi dog, valor nulo é o snapshot que faltou (§4.23).
+            models.CheckConstraint(
+                condition=Q(taxi_dog=True, taxi_dog_valor_centavos__isnull=False)
+                | Q(taxi_dog=False, taxi_dog_valor_centavos__isnull=True),
+                name="reserva_taxi_dog_com_valor",
+                violation_error_message="O valor do taxi dog existe se e só se a reserva tem taxi dog.",
             ),
         ]
 

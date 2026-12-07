@@ -174,6 +174,10 @@ LIMITE_DE_RESERVAS_DO_OCUPANTE = 50
 # Taxi dog (§3.5.4): deslocamento médio e teto de tempo fora de casa, em minutos.
 DESLOCAMENTO_MEDIO_MINUTOS = 20
 TETO_TEMPO_FORA_MINUTOS = 240
+# T-011 — a declaração: o Banho & Cia cobra, o Bom Pelo inclui, para a demo mostrar
+# os dois estados (§4.9). Como o resto de `_fornecedor`, só vale na criação: banco
+# de demo semeado antes da T-011 declara pelo Admin (`claude/testar-telas.md`).
+PRECO_TAXI_DOG_CENTAVOS = 4000
 
 ENDERECO_DO_TUTOR = {
     "cep": "09710-010",
@@ -635,6 +639,8 @@ class Command(BaseCommand):
             {"cep": "09050-000", "logradouro": "Avenida Industrial", "numero": "1200"},
             deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS,
             teto_tempo_fora_minutos=TETO_TEMPO_FORA_MINUTOS,
+            taxi_dog_modo=Fornecedor.TaxiDogModo.COM_TAXA,
+            taxi_dog_preco_centavos=PRECO_TAXI_DOG_CENTAVOS,
         )
         self._profissional(loja, "Tânia", Profissional.Funcao.ATENDE)
         self._profissional(loja, "Jorge", Profissional.Funcao.DIRIGE)
@@ -740,6 +746,7 @@ class Command(BaseCommand):
             politicas={"IDOSO": 15, "AGRESSIVO": 30},
             deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS,
             teto_tempo_fora_minutos=TETO_TEMPO_FORA_MINUTOS,
+            taxi_dog_modo=Fornecedor.TaxiDogModo.INCLUSO,
         )
         for nome in ("Renata", "Paulo", "Sônia"):
             self._profissional(loja, nome, Profissional.Funcao.ATENDE)

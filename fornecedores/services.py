@@ -1,7 +1,7 @@
 from pets.models import CondicaoPet
 from regioes.bairros import resolver_regiao_do_endereco
 from regioes.models import Regiao
-from regioes.services import normalizar_cep
+from regioes.services import normalizar_cep, regiao_esta_em
 
 from .models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Van, Veiculo
 
@@ -84,6 +84,67 @@ def criar_veiculo(fornecedor, apelido, placa, capacidade_pets):
 def criar_atendimento_regiao(fornecedor, regiao, tipo):
     validar_atendimento_regiao(fornecedor, regiao, tipo)
     return AtendimentoRegiao.objects.create(fornecedor=fornecedor, regiao=regiao, tipo=tipo)
+
+
+# ─── O taxi dog (T-011) — a regra única de busca, carrinho e reserva ───
+#
+# **Oferecer é a declaração MAIS a área.** A declaração é o `taxi_dog_modo` do
+# `Fornecedor` (§4.9); a área, os bairros ATIVOS da `AtendimentoRegiao` TAXI_DOG
+# (`modelagem-dados.md` §3.6.10, §3.8.3). Quem declara e não tem bairro ativo não
+# oferece; quem tem área e declara "não oferece" também não (G99). A busca, o
+# carrinho e `criar_reserva` passam por aqui — a listagem não pode prometer o que
+# o checkout recusa (§4.18).
+
+MODOS_QUE_OFERECEM = (Fornecedor.TaxiDogModo.COM_TAXA, Fornecedor.TaxiDogModo.INCLUSO)
+
+
+def declara_taxi_dog(fornecedor):
+    """Só a declaração. O CHECK `fornecedor_taxi_dog_so_no_fixo_com_deslocamento`
+    já garante Pet Shop; o `tipo` aqui é para a instância ainda não gravada."""
+    return fornecedor.tipo == Fornecedor.Tipo.FIXO and fornecedor.taxi_dog_modo in MODOS_QUE_OFERECEM
+
+
+def valor_do_taxi_dog(fornecedor):
+    """O valor que a reserva congela, por reserva e não por pet (§3.5.4): o preço
+    declarado com taxa, 0 no incluso (§3.6.2). Lido da instância recebida, como a
+    composição lê o `Pet` (§3.4.9). Quem não declara não tem valor: chamar é bug."""
+    if fornecedor.taxi_dog_modo == Fornecedor.TaxiDogModo.COM_TAXA:
+        return fornecedor.taxi_dog_preco_centavos
+    if fornecedor.taxi_dog_modo == Fornecedor.TaxiDogModo.INCLUSO:
+        return 0
+    raise ValueError(f"Fornecedor {fornecedor.pk} não oferece taxi dog — não há valor a congelar.")
+
+
+def areas_de_taxi_dog(fornecedores):
+    """`{id do fornecedor: frozenset(ids dos bairros ATIVOS da área)}`, numa
+    consulta só. Só quem DECLARA entra, e só quem tem bairro ativo aparece: estar
+    no dicionário é oferecer. Linha antiga na cidade não conta (§3.8.3)."""
+    ids = [f.pk for f in fornecedores if declara_taxi_dog(f)]
+    if not ids:
+        return {}
+    areas = {}
+    linhas = AtendimentoRegiao.objects.filter(
+        fornecedor__in=ids,
+        tipo=AtendimentoRegiao.Tipo.TAXI_DOG,
+        regiao__tipo=Regiao.Tipo.BAIRRO,
+        regiao__ativa=True,
+    ).values_list("fornecedor_id", "regiao_id")
+    for fornecedor_id, regiao_id in linhas:
+        areas.setdefault(fornecedor_id, set()).add(regiao_id)
+    return {fornecedor_id: frozenset(bairros) for fornecedor_id, bairros in areas.items()}
+
+
+def area_de_taxi_dog(fornecedor):
+    """A área de um fornecedor só; vazia é não oferecer."""
+    return areas_de_taxi_dog([fornecedor]).get(fornecedor.pk, frozenset())
+
+
+def taxi_dog_cobre(area, regiao):
+    """Se o endereço na `regiao` está na `area` — a regra única da G47
+    (`regiao_esta_em`). Região nula (CEP fora das curadas) e a cidade (*"Meu bairro
+    não está na lista"*) nunca: a área só tem bairro. Bairro inativo não está na
+    área, então também não."""
+    return regiao is not None and any(regiao_esta_em(regiao, bairro_id) for bairro_id in area)
 
 
 def criar_politicas_condicao_padrao(fornecedor):

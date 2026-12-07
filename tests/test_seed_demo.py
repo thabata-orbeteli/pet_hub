@@ -701,6 +701,8 @@ def test_o_banho_e_cia_tem_taxi_dog_em_sa_e_amanha_sem_nenhum_horario_livre(db, 
     assert set(loja.atendimentos_regiao.values_list("regiao_id", "tipo")) == _taxi_dog_em_todos_os_bairros(
         "Santo André"
     )
+    # T-011: o com taxa da demo — o Bom Pelo é o incluso.
+    assert (loja.taxi_dog_modo, loja.taxi_dog_preco_centavos) == (Fornecedor.TaxiDogModo.COM_TAXA, 4000)
     amanha = HOJE + datetime.timedelta(days=1)
     assert horarios_livres_fixo(loja, amanha, 30) == []
     depois_de_amanha = HOJE + datetime.timedelta(days=2)
@@ -1200,6 +1202,7 @@ def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, liber
     assert set(loja.atendimentos_regiao.values_list("regiao_id", "tipo")) == _taxi_dog_em_todos_os_bairros(
         "Santo André"
     )
+    assert (loja.taxi_dog_modo, loja.taxi_dog_preco_centavos) == (Fornecedor.TaxiDogModo.INCLUSO, None)
     # Seg a sáb; domingo fechado.
     assert set(RegraDisponibilidade.objects.filter(fornecedor=loja).values_list("dia_semana", flat=True)) == set(
         range(6)

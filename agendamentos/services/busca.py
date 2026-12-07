@@ -28,11 +28,12 @@ from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livre
 from agendamentos.services.reserva import cabe_na_vaga, janela_de_antecedencia
 from catalogo.services import celulas_oferecidas, compor_atendimento
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
+from fornecedores.services import areas_de_taxi_dog, taxi_dog_cobre
 from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede, hoje_parede
 from pets.services import condicoes_do_pet
 from regioes.models import Regiao
-from regioes.services import q_regiao_esta_em, regiao_esta_em
+from regioes.services import q_regiao_esta_em
 
 logger = logging.getLogger(__name__)
 
@@ -67,9 +68,9 @@ class ResultadoBusca:
     selo_vai_ate_voce: bool
     preco_centavos: int | None
     proxima_vaga: ProximaVaga | None
-    # Taxi dog (§3.8.6, G57). `oferece_taxi_dog`: o fixo declara área de taxi dog
-    # (ao menos um bairro ATIVO — §3.6.10); o móvel nunca. `taxi_dog_cobre_o_bairro`:
-    # `None` quando a pergunta não existe — o visitante só com a cidade não tem
+    # Taxi dog (§3.8.6, G57). `oferece_taxi_dog`: o fixo declara que oferece (T-011,
+    # G99) e tem área de taxi dog com ao menos um bairro ATIVO (§3.6.10); o móvel
+    # nunca. `taxi_dog_cobre_o_bairro`: `None` quando a pergunta não existe — o visitante só com a cidade não tem
     # bairro a conferir —, ou o fornecedor não oferece; senão, se o bairro do
     # endereço está na área. Endereço sem bairro (região = a cidade, a saída
     # *"Meu bairro não está na lista"*) nunca é coberto.
@@ -143,32 +144,16 @@ def _proxima_vaga(fornecedor, regiao):
     return None
 
 
-def _areas_de_taxi_dog(fornecedores):
-    """`{id do fornecedor: {ids dos bairros ATIVOS da área do taxi dog}}`, numa
-    consulta só — só quem tem área aparece. A mesma regra da busca e da T-011: bairro
-    inativo não conta (`modelagem-dados.md` §3.6.10)."""
-    areas = {}
-    linhas = AtendimentoRegiao.objects.filter(
-        fornecedor__in=[f.pk for f in fornecedores],
-        tipo=AtendimentoRegiao.Tipo.TAXI_DOG,
-        regiao__tipo=Regiao.Tipo.BAIRRO,  # linha antiga na cidade não conta (§3.8.3)
-        regiao__ativa=True,
-    ).values_list("fornecedor_id", "regiao_id")
-    for fornecedor_id, regiao_id in linhas:
-        areas.setdefault(fornecedor_id, set()).add(regiao_id)
-    return areas
-
-
 def _taxi_dog(area, regiao_do_endereco):
     """`(oferece, cobre_o_bairro)` de um fornecedor fixo, dada a área dele (ou
-    `None`) e a região do endereço do tutor (ou `None`, o visitante só com a cidade)."""
+    `None`) e a região do endereço do tutor (ou `None`, o visitante só com a cidade).
+    A área vem de `areas_de_taxi_dog` — declaração mais bairro ativo, a mesma regra
+    do carrinho e de `criar_reserva` (T-011, G99)."""
     if not area:
         return False, None
     if regiao_do_endereco is None:
         return True, None
-    # G47/T-010: a regra única de cobertura; a área aqui só tem bairro (§3.8.3).
-    cobre = regiao_do_endereco.ativa and any(regiao_esta_em(regiao_do_endereco, rid) for rid in area)
-    return True, cobre
+    return True, taxi_dog_cobre(area, regiao_do_endereco)
 
 
 def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_do_endereco=None):
@@ -236,11 +221,11 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
       Sentry transforma em evento. Erro de cadastro de um fornecedor não
       derruba a busca da cidade inteira; `criar_reserva` continua levantando.
       Qualquer outro erro sobe (§4.23).
-    - Taxi dog (G57, §3.8.6): o fixo ganha `oferece_taxi_dog` (área com bairro
-      ativo) e `taxi_dog_cobre_o_bairro`, conferido contra `regiao_do_endereco` — a
-      região do endereço do tutor (o bairro, ou a cidade quando ele escolheu
-      *"Meu bairro não está na lista"*). Sem `regiao_do_endereco` (visitante só com a
-      cidade) a cobertura é `None`: sem endereço não há bairro a conferir. O
+    - Taxi dog (G57, §3.8.6): o fixo ganha `oferece_taxi_dog` (a declaração e a
+      área com bairro ativo, T-011) e `taxi_dog_cobre_o_bairro`, conferido contra
+      `regiao_do_endereco` — a região do endereço do tutor (o bairro, ou a cidade
+      quando ele escolheu *"Meu bairro não está na lista"*). Sem
+      `regiao_do_endereco` (visitante só com a cidade) a cobertura é `None`: sem endereço não há bairro a conferir. O
       filtro "oferece taxi dog" é da view, sobre `oferece_taxi_dog`.
     - Lista vazia grava uma `BuscaSemResultado` (§8.20).
     """
@@ -258,7 +243,7 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
                 candidatos = candidatos.filter(_atende_a_condicao(slug))
 
         candidatos = list(candidatos.order_by("nome", "id"))
-        areas = _areas_de_taxi_dog(candidatos)
+        areas = areas_de_taxi_dog(candidatos)
         for fornecedor in candidatos:
             try:
                 linha = _linha(

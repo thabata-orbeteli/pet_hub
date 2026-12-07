@@ -669,6 +669,7 @@ def dados_de_fornecedor(empresa, tipo, duracao=""):
         "endereco_numero": "1",
         "buffer_minutos": 0,
         "duracao_vaga_minutos": duracao,
+        "taxi_dog_modo": Fornecedor.TaxiDogModo.NAO_OFERECE,  # o select da tela sempre manda (T-011)
     }
 
 
@@ -716,6 +717,8 @@ def dados_para_editar(fornecedor, **mudancas):
         "endereco_numero": fornecedor.endereco_numero or "",
         "buffer_minutos": fornecedor.buffer_minutos,
         "duracao_vaga_minutos": fornecedor.duracao_vaga_minutos or "",
+        "taxi_dog_modo": fornecedor.taxi_dog_modo,
+        "taxi_dog_preco_centavos": fornecedor.taxi_dog_preco_centavos or "",
     }
     return dados | mudancas
 
