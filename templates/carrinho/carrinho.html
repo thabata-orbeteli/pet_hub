@@ -28,6 +28,8 @@
 <p class="mt-6 rounded-lg bg-warning-bg px-4 py-3 text-sm text-warning">Você ainda não tem pet cadastrado. Fale com a equipe {{ BRAND.de }}.</p>
 {% endif %}
 
+{% if carrinho.ida_e_volta and carrinho.blocos %}{% include "carrinho/_ida_e_volta.html" %}{% endif %}
+
 {% include "carrinho/_rodape.html" %}
 
 <a href="{% url 'busca' %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar à busca</a>

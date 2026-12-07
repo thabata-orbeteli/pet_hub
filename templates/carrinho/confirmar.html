@@ -13,6 +13,12 @@
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Dia</dt><dd class="font-medium">{{ selecao_fixo.data|dia }}</dd></div>
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Para</dt><dd class="font-medium">{% for p in selecao_fixo.pets %}{{ p.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>
     <div class="flex justify-between gap-4"><dt class="text-text-muted">Onde</dt><dd class="text-right font-medium">{{ fornecedor.endereco_logradouro }}, {{ fornecedor.endereco_numero }}{% if fornecedor.endereco_complemento %} · {{ fornecedor.endereco_complemento }}{% endif %}{% if fornecedor.endereco_bairro_texto %} · {{ fornecedor.endereco_bairro_texto }}{% endif %}</dd></div>
+    {% if carrinho.taxi_dog %}
+    {% with e=carrinho.ida_e_volta.endereco %}
+    <div class="flex justify-between gap-4"><dt class="text-text-muted">Buscar e entregar em</dt><dd class="text-right font-medium">{{ e|endereco_curto }}</dd></div>
+    {% endwith %}
+    <div class="flex justify-between gap-4"><dt class="text-text-muted">Taxi dog (busca e entrega)</dt><dd class="font-medium">{{ carrinho.ida_e_volta.valor_centavos|preco_taxi_dog }}</dd></div>
+    {% endif %}
 </dl>
 {% else %}
 <dl class="mt-4 space-y-2 rounded-lg border border-border bg-surface-raised p-4 text-sm">

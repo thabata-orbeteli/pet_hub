@@ -367,7 +367,7 @@ Regra completa em `docs/arch/telas.md` §17.11.2 e `catalogo-servicos.md` §6.2.
 | Serviço bloqueado ou indisponível | no fim da lista, com o **motivo**, sem esmaecer — textos nas linhas "Serviço não disponível" e "Serviço não indicado" abaixo e em `catalogo-servicos.md` §5.7 |
 | Subtotal por pet | **"Subtotal · Mel"** (§5.2.1) |
 | Taxi dog incluso | **"Incluso"**, nunca "R$ 0,00" |
-| Taxi dog fora do bairro | *"Taxi dog fora do seu bairro"* |
+| Taxi dog fora do bairro | *"Taxi dog fora do seu bairro"* — no carrinho, com a frase da linha "Ida e volta (Pet Shop)" |
 
 O prazo de cancelamento sem custo aparece **por pet**, antes de pagar (§6.3, *"Você pode
 cancelar sem custo até {data_limite}."*).
@@ -379,7 +379,8 @@ cancelar sem custo até {data_limite}."*).
 | Seções | "Quem vai?" · "Algo para este atendimento?" (placeholder "Ex: tosa bem baixinha, deixar a orelha comprida") · "Ida e volta" · "Quando?" |
 | Observação do perfil | "Do perfil {do pet}: {texto}" |
 | Pet sem serviço | "**Sem serviço.** Escolha ao menos um para {o pet}, ou tire do agendamento." · motivo do botão: "Falta escolher os serviços {do pet}." |
-| Ida e volta (Pet Shop) | "Eu levo até a loja" · "Taxi dog · busca e entrega" · fora da área: "O taxi dog deste pet shop não busca no {bairro}, onde fica o endereço {apelido}." |
+| Ida e volta (Pet Shop) | "Eu levo até a loja" (vem marcado) + "{rua}, {número} · {bairro}" da loja · "Taxi dog · busca e entrega" + "Em {apelido} · {rua}, {número}" (sem escolher) ou "Busca e entrega no endereço abaixo" (escolhido) + o valor ou "Incluso" · bloco **"Buscar e entregar em"** · total: "{pets} {valor}" · "Taxi dog (busca e entrega) {valor}" · "Total {valor}". **Endereço fora da área é texto, nunca opção** *(decisão de 07/12/2026, T-011)*: em bairro fora — "**Taxi dog fora do seu bairro.** O taxi dog deste pet shop não busca no bairro {bairro}, onde fica o endereço {apelido}."; sem bairro (*"Meu bairro não está na lista"* ou CEP fora das regiões) — "**Fora da área.** O taxi dog deste pet shop busca por bairro, e o endereço {apelido} está sem bairro." Sem apelido, "{rua}, {número}" no lugar dele. Sem endereço na área, só o texto, e "Eu levo até a loja" continua |
+| Taxi dog sem endereço padrão na área | nada vem marcado; botão desativado com "**Falta escolher o endereço do atendimento.**" |
 | Quando? (vazio) | "Você escolhe o horário no próximo passo." |
 | Quando? (escolhido) | "{dia}, {data} · entre {hora_inicio} e {hora_fim}" · "{pet} e {pet} ao mesmo tempo" · ou por pet: "{pet} · em seguida, entre …" · "Trocar" |
 | Com taxi dog | "Busca entre {hora_inicio} e {hora_fim} · Previsão de retorno: por volta das {hora}" |

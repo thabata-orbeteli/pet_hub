@@ -15,6 +15,7 @@ from .models import (
     PadraoParadaMovel,
     ParadaMovel,
     RegraDisponibilidade,
+    Reserva,
 )
 from .services.disponibilidade import (
     BloqueioComReserva,
@@ -281,6 +282,46 @@ class AgendamentoAdmin(admin.ModelAdmin):
             ator_tipo=AtorTipo.ADMIN,
             origem=Origem.PLATAFORMA,
         )
+
+
+CAMPOS_DA_RESERVA = (
+    "uuid",
+    "fornecedor",
+    "cliente",
+    "taxi_dog",
+    "taxi_dog_valor_centavos",
+    "endereco_cep",
+    "endereco_logradouro",
+    "endereco_numero",
+    "endereco_complemento",
+    "endereco_bairro_texto",
+    "endereco_regiao",
+    "criado_em",
+)
+
+
+@admin.register(Reserva)
+class ReservaAdmin(admin.ModelAdmin):
+    """A reserva só para leitura (T-011): o taxi dog e o valor congelado, o
+    endereço onde buscar. É snapshot (§3.6.1, §4.7) — a única porta de escrita é
+    `criar_reserva`; editar aqui seria mudar o que o tutor comprou, e apagar
+    contraria §16.4."""
+
+    list_display = ("uuid", "fornecedor", "cliente", "taxi_dog", "criado_em")
+    list_filter = ("taxi_dog", "fornecedor")
+    list_select_related = ("fornecedor", "cliente__user")
+    ordering = ("-criado_em",)
+    fields = CAMPOS_DA_RESERVA
+    readonly_fields = CAMPOS_DA_RESERVA
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(AgendamentoEvento)

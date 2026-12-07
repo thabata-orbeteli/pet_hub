@@ -11,7 +11,14 @@ from agendamentos.services.parada_movel import (
 )
 
 from .models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van, Veiculo
-from .services import derivar_regiao_do_endereco, validar_atendimento_regiao, validar_van, validar_veiculo
+from .services import (
+    AreaDeTaxiDogInvalida,
+    derivar_regiao_do_endereco,
+    validar_area_de_taxi_dog,
+    validar_atendimento_regiao,
+    validar_van,
+    validar_veiculo,
+)
 
 
 class FornecedorForm(forms.ModelForm):
@@ -125,8 +132,28 @@ class ProfissionalInline(admin.TabularInline):
     extra = 0
 
 
+class AtendimentoRegiaoForm(forms.ModelForm):
+    """A recusa da cidade no taxi dog (§3.8.3) aparece no campo, em vez de 500 —
+    na tela própria e no inline do Fornecedor."""
+
+    class Meta:
+        model = AtendimentoRegiao
+        fields = "__all__"
+
+    def clean(self):
+        dados = super().clean()
+        regiao, tipo = dados.get("regiao"), dados.get("tipo")
+        if regiao and tipo:
+            try:
+                validar_area_de_taxi_dog(regiao, tipo)
+            except AreaDeTaxiDogInvalida as erro:
+                self.add_error("regiao", str(erro))
+        return dados
+
+
 class AtendimentoRegiaoInline(admin.TabularInline):
     model = AtendimentoRegiao
+    form = AtendimentoRegiaoForm
     extra = 0
     autocomplete_fields = ["regiao"]
 
@@ -175,7 +202,7 @@ class FornecedorAdmin(admin.ModelAdmin):
             elif isinstance(instancia, Veiculo):
                 validar_veiculo(instancia.fornecedor)
             elif isinstance(instancia, AtendimentoRegiao):
-                validar_atendimento_regiao(instancia.fornecedor, instancia.tipo)
+                validar_atendimento_regiao(instancia.fornecedor, instancia.regiao, instancia.tipo)
             instancia.save()
         formset.save_m2m()
 
@@ -216,10 +243,11 @@ class PoliticaCondicaoAdmin(admin.ModelAdmin):
 
 @admin.register(AtendimentoRegiao)
 class AtendimentoRegiaoAdmin(admin.ModelAdmin):
+    form = AtendimentoRegiaoForm
     list_display = ("fornecedor", "regiao", "tipo")
     list_filter = ("tipo",)
     autocomplete_fields = ["regiao"]
 
     def save_model(self, request, obj, form, change):
-        validar_atendimento_regiao(obj.fornecedor, obj.tipo)
+        validar_atendimento_regiao(obj.fornecedor, obj.regiao, obj.tipo)
         super().save_model(request, obj, form, change)

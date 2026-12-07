@@ -1,5 +1,6 @@
 """criar_reserva — §3.5.6, §3.6.2, §10.2, §10.5–10.9 (E2.4) · §3.4.9, §10.9-C
-substituída (E3.2a) · snapshot e itens (E3.2b) · endereço do móvel (E3.5).
+substituída (E3.2a) · snapshot e itens (E3.2b) · endereço do móvel (E3.5) ·
+taxi dog (T-011).
 
 Uma transação, tudo ou nada (§10.5): `Reserva` + um `Agendamento` por pet, já
 em AGUARDANDO_PAGAMENTO e com o recurso atribuído (D1) — no fixo, o
@@ -20,7 +21,9 @@ O endereço segue a mesma regra (§3.6.10, §4.7 — E3.5): no MÓVEL ele é
 obrigatório, do tutor e dentro da região de cada parada; é conferido antes de
 qualquer lock e copiado para a `Reserva` da MESMA instância que foi conferida,
 nunca relido. Cópia, e não FK para o `Endereco`: é dado pessoal, e a E7
-anonimiza (§16.4).
+anonimiza (§16.4). No PET SHOP com taxi dog (T-011) vale o mesmo, contra a área do
+taxi dog; o valor do taxi dog é congelado na `Reserva`, uma vez por reserva, e a
+antecedência mínima soma o deslocamento médio (§3.5.7) — a mesma conta da grade.
 
 A observação do atendimento (E3.x4, `catalogo-servicos.md` §6.2) entra no
 `ItemFixo`/`ItemMovel`, é conferida contra `OBSERVACAO_MAX_CARACTERES` antes de
@@ -57,6 +60,7 @@ from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from catalogo.services import compor_atendimento
 from fornecedores.models import Fornecedor, Profissional, Van
+from fornecedores.services import area_de_taxi_dog, declara_taxi_dog, taxi_dog_cobre, valor_do_taxi_dog
 from nucleo.parametros import parametro
 from nucleo.services import ErroDeReserva, ReservaInvalida
 from nucleo.tempo import agora, fuso_parede, hora_parede
@@ -149,16 +153,22 @@ def traduzindo_concorrencia():
         raise
 
 
-def criar_reserva(cliente, fornecedor, itens, *, endereco=None):
+def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False):
     """`itens`: lista de `ItemFixo` (fornecedor FIXO) ou `ItemMovel` (MOVEL), um
-    por pet. `endereco`: o `contas.Endereco` onde a van atende — obrigatório no
-    MOVEL, proibido no FIXO (§3.6.10). Devolve a `Reserva` com os agendamentos
-    criados, ou levanta `ErroDeReserva` sem deixar nada no banco."""
+    por pet. `endereco`: o `contas.Endereco` onde a van atende ou o taxi dog busca
+    — obrigatório no MOVEL e no FIXO com `taxi_dog`, proibido no FIXO sem ele
+    (§3.6.10). `taxi_dog` só no Pet Shop que oferece; o valor é congelado na
+    `Reserva`, uma vez por reserva (§3.5.4). Devolve a `Reserva` com os
+    agendamentos criados, ou levanta `ErroDeReserva` sem deixar nada no banco."""
     with traduzindo_concorrencia(), transaction.atomic():
         constraints_imediatas()
-        _validar(cliente, fornecedor, itens)
+        # T-011 — quem não oferece recusa antes de tudo: a declaração decide, e
+        # o móvel nunca oferece (§3.9.2).
+        if taxi_dog and not declara_taxi_dog(fornecedor):
+            raise ReservaInvalida("Esse pet shop não faz taxi dog.")
+        _validar(cliente, fornecedor, itens, taxi_dog)
         # E3.5 — também sem lock nenhum: endereço recusado não trava parada.
-        _validar_endereco(cliente, fornecedor, itens, endereco)
+        _validar_endereco(cliente, fornecedor, itens, endereco, taxi_dog)
         # §3.4.3, §10.7 (E3.2a) — compõe TODOS os itens antes de qualquer
         # FOR UPDATE: leitura de catálogo não entra na janela do lock.
         composicoes = _compor_atendimentos(fornecedor, itens)
@@ -172,7 +182,12 @@ def criar_reserva(cliente, fornecedor, itens, *, endereco=None):
         )
         # O PRIMEIRO INSERT, antes de qualquer lock explícito: com a FK imediata,
         # é aqui que o Fornecedor entra na cadeia (KEY SHARE) — §10.9.
-        reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=cliente, **_campos_do_endereco(endereco))
+        reserva = Reserva.objects.create(
+            fornecedor=fornecedor,
+            cliente=cliente,
+            **_campos_do_endereco(endereco),
+            **_campos_do_taxi_dog(fornecedor, taxi_dog),
+        )
         if fornecedor.tipo == Fornecedor.Tipo.FIXO:
             congelados = _agendar_fixo(reserva, fornecedor, itens, composicoes)
         else:
@@ -246,6 +261,17 @@ def _campos_do_endereco(endereco):
     }
 
 
+def _campos_do_taxi_dog(fornecedor, taxi_dog):
+    """§3.5.4, §3.6.2 — o taxi dog da `Reserva`, uma vez por reserva e não por
+    pet. O valor é o preço declarado NA INSTÂNCIA recebida (0 no incluso), como a
+    composição lê o `Pet` (§3.4.9); o preço novo do pet shop não muda a reserva já
+    feita (§3.6.1). Sem taxi dog, os dois no padrão — o ramo "sem" do CHECK
+    `reserva_taxi_dog_com_valor`."""
+    if not taxi_dog:
+        return {}
+    return {"taxi_dog": True, "taxi_dog_valor_centavos": valor_do_taxi_dog(fornecedor)}
+
+
 def _itens_congelados(agendamento, composicao):
     """Uma linha por serviço, na ordem do carrinho. `modo` e `preco_centavos`
     são o EFETIVO que `compor()` resolveu (§3.4.9) — o CHECK
@@ -266,7 +292,7 @@ def _itens_congelados(agendamento, composicao):
 # ─── Validação (§4.19: regra com mensagem amigável) ───
 
 
-def _validar(cliente, fornecedor, itens):
+def _validar(cliente, fornecedor, itens, taxi_dog=False):
     if not itens:
         raise ReservaInvalida("Escolha pelo menos um pet.")
     if not fornecedor.ativo:
@@ -295,7 +321,8 @@ def _validar(cliente, fornecedor, itens):
     inicios = [_inicio(item, fornecedor) for item in itens]
     if len({inicio.astimezone(fuso_parede()).date() for inicio in inicios}) > 1:
         raise ReservaInvalida("Uma reserva é uma ida só — todos os pets no mesmo dia.")
-    _conferir_antecedencia(inicios)
+    # §3.5.7 — com taxi dog, a mínima soma o deslocamento: a mesma conta da grade.
+    _conferir_antecedencia(inicios, fornecedor, taxi_dog=taxi_dog)
 
 
 def _observacao_do(item):
@@ -316,16 +343,18 @@ def _conferir_observacoes(itens):
             raise ReservaInvalida(f"A observação de {item.pet.nome} tem {tamanho} caracteres; o máximo é {limite}.")
 
 
-def _validar_endereco(cliente, fornecedor, itens, endereco):
-    """§3.6.10 — endereço obrigatório ⟺ taxi dog OU móvel. A `Reserva` ainda
-    não tem taxi dog (onda 2): hoje a regra é só o MÓVEL, e o ramo do taxi dog
-    entra aqui junto com o campo.
+def _validar_endereco(cliente, fornecedor, itens, endereco, taxi_dog=False):
+    """§3.6.10 — endereço obrigatório ⟺ taxi dog OU móvel, e sempre do tutor.
 
-    Roda antes de qualquer lock, com a parada que o chamador trouxe; a
-    reconferência da região contra a parada TRAVADA é o passo 1b de
-    `_agendar_movel`."""
-    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-        # ⬜ Onda 2: com `reserva.taxi_dog`, o fixo passa a pedir endereço também.
+    - **Móvel:** cai na região da parada de cada pet. Roda antes de qualquer
+      lock, com a parada que o chamador trouxe; a reconferência contra a parada
+      TRAVADA é o passo 1b de `_agendar_movel`.
+    - **Pet Shop com taxi dog (T-011):** cai na área do taxi dog — bairro ATIVO
+      declarado, a regra de `fornecedores.services` que a busca e o carrinho usam.
+      Endereço sem bairro (a cidade) ou fora das regiões curadas não é buscado.
+    - **Pet Shop sem taxi dog:** ninguém vai até o cliente — endereço é erro de
+      programação, e não se guarda dado pessoal à toa (§16.3)."""
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO and not taxi_dog:
         if endereco is not None:
             raise ValueError(
                 "Fornecedor fixo sem taxi dog não recebe endereço — ninguém vai até o cliente, "
@@ -333,9 +362,15 @@ def _validar_endereco(cliente, fornecedor, itens, endereco):
             )
         return
     if endereco is None:
+        if taxi_dog:
+            raise ReservaInvalida("Escolha o endereço onde o taxi dog vai buscar.")
         raise ReservaInvalida("Escolha o endereço onde a van vai atender.")
     if endereco.cliente_id != cliente.pk:
         raise ReservaInvalida("Esse endereço não é seu.")
+    if taxi_dog:
+        if not taxi_dog_cobre(area_de_taxi_dog(fornecedor), endereco.regiao):
+            raise ReservaInvalida("O taxi dog deste pet shop não busca no endereço escolhido.")
+        return
     _conferir_regiao_do_endereco(endereco, [(item.pet, item.parada) for item in itens])
 
 
@@ -433,23 +468,42 @@ def _validar_vaga_movel(fornecedor, itens, composicoes):
             )
 
 
-def janela_de_antecedencia():
+def antecedencia_minima_minutos(fornecedor=None, *, taxi_dog=False):
+    """3.5.7 — 30 min (§4.12) e, com taxi dog, mais o deslocamento médio do pet
+    shop: o motorista precisa chegar ao tutor antes do horário (T-011). Taxi dog
+    sem o deslocamento é bug de quem chama — o CHECK
+    `fornecedor_taxi_dog_so_no_fixo_com_deslocamento` garante o campo em quem oferece."""
+    minutos = parametro("ANTECEDENCIA_MINIMA_MINUTOS")
+    if taxi_dog:
+        if fornecedor is None or fornecedor.deslocamento_medio_minutos is None:
+            raise ValueError("Antecedência com taxi dog precisa do deslocamento médio do pet shop (§3.5.7).")
+        minutos += fornecedor.deslocamento_medio_minutos
+    return minutos
+
+
+def janela_de_antecedencia(fornecedor=None, *, taxi_dog=False):
     """3.5.7, §10.9 D — `(primeiro, ultimo)`: o primeiro e o último início
     que dá para reservar agora, OS DOIS INCLUSIVOS, contra `agora()` e com os
-    parâmetros do §4.12. Pública porque a próxima vaga da busca (E3.3b) usa a
-    mesma janela: uma vaga que o checkout recusaria não é "próxima vaga"."""
+    parâmetros do §4.12. Pública porque a próxima vaga da busca (E3.3b) e a grade
+    do fixo usam a mesma janela: uma vaga que o checkout recusaria não é "próxima
+    vaga", e um horário que ele recusaria não está na grade (§4.18). Com
+    `taxi_dog`, o primeiro soma o deslocamento do `fornecedor`; o último não muda."""
     momento = agora()
     return (
-        momento + datetime.timedelta(minutes=parametro("ANTECEDENCIA_MINIMA_MINUTOS")),
+        momento + datetime.timedelta(minutes=antecedencia_minima_minutos(fornecedor, taxi_dog=taxi_dog)),
         momento + datetime.timedelta(days=parametro("ANTECEDENCIA_MAXIMA_DIAS")),
     )
 
 
-def _conferir_antecedencia(inicios):
+def _conferir_antecedencia(inicios, fornecedor=None, *, taxi_dog=False):
     """3.5.7, §10.9 D — todos os inícios dentro de `janela_de_antecedencia()`."""
-    primeiro, ultimo = janela_de_antecedencia()
+    primeiro, ultimo = janela_de_antecedencia(fornecedor, taxi_dog=taxi_dog)
     if min(inicios) < primeiro:
-        minutos = parametro("ANTECEDENCIA_MINIMA_MINUTOS")
+        minutos = antecedencia_minima_minutos(fornecedor, taxi_dog=taxi_dog)
+        if taxi_dog:
+            raise ReservaInvalida(
+                f"O agendamento com taxi dog precisa de pelo menos {minutos} minutos de antecedência."
+            )
         raise ReservaInvalida(f"O agendamento precisa de pelo menos {minutos} minutos de antecedência.")
     if max(inicios) > ultimo:
         dias = parametro("ANTECEDENCIA_MAXIMA_DIAS")
