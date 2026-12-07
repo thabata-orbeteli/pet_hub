@@ -454,3 +454,95 @@ def test_carrinho_exige_cliente(tela, client):
     tela.cliente.delete()
 
     assert client.get(f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/").status_code == 403
+
+
+# ─── Demanda, não requisição (T-057) ───
+
+
+def _tela_vazia(tela):
+    """Duas cidades sem pet shop e o tutor com endereço em cada."""
+    a = Regiao.objects.create(nome="Cidade Vazia A", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    b = Regiao.objects.create(nome="Cidade Vazia B", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    return a, endereco_em(tela.cliente, a, apelido="A"), b, endereco_em(tela.cliente, b, apelido="B")
+
+
+@pytest.mark.django_db
+def test_recarregar_e_trocar_filtro_nao_criam_linha_nova(tela):
+    a, end_a, _, _ = _tela_vazia(tela)
+
+    tela.client.get(URL, {"endereco": end_a.pk})
+    tela.client.get(URL, {"endereco": end_a.pk})  # recarga
+    tela.client.get(URL, {"endereco": end_a.pk, "pet": tela.pet.pk}, HTTP_HX_REQUEST="true")  # filtro por HTMX
+    tela.client.get(URL, {"endereco": end_a.pk, "pet": tela.pet.pk, "servico": tela.banho.pk}, HTTP_HX_REQUEST="true")
+
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 1
+
+
+@pytest.mark.django_db
+def test_outra_regiao_e_outro_dia_criam_linha(tela, relogio):
+    """Controle: a trava é por região + dia, não um 'já gravou alguma vez'."""
+    a, end_a, b, end_b = _tela_vazia(tela)
+
+    tela.client.get(URL, {"endereco": end_a.pk})
+    tela.client.get(URL, {"endereco": end_b.pk})
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 1
+    assert BuscaSemResultado.objects.filter(regiao=b).count() == 1
+
+    relogio.momento += datetime.timedelta(days=1)
+    tela.client.get(URL, {"endereco": end_a.pk})
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
+
+
+@pytest.mark.django_db
+def test_outro_visitante_conta_a_sua_demanda(tela, client):
+    """Controle: dois visitantes na mesma região e dia são duas linhas."""
+    a, end_a, _, _ = _tela_vazia(tela)
+    tela.client.get(URL, {"endereco": end_a.pk})
+
+    outro = client.__class__()
+    outro.force_login(tela.user)
+    outro.get(URL, {"endereco": end_a.pk})
+
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
+
+
+@pytest.mark.django_db
+def test_get_de_carrinho_e_de_escolher_horario_nao_cria_linha_no_banco(tela):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    base = f"/fornecedores/{tela.fornecedor_a_movel.uuid}"
+    with CaptureQueriesContext(connection) as consultas:
+        tela.client.get(f"{base}/carrinho/")
+        tela.client.get(f"{base}/horario/")
+    escritas = [
+        c["sql"] for c in consultas
+        if c["sql"].lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE"))
+        and "django_session" not in c["sql"]
+    ]
+    assert escritas == []
+    assert not BuscaSemResultado.objects.exists()
+
+
+@pytest.mark.django_db
+def test_virada_do_dia_e_a_de_parede(tela, relogio):
+    """23:59 e 00:01 de São Paulo são dias diferentes, ainda que 02:59 UTC seja o mesmo dia UTC."""
+    from tests.apoio_agenda import instante_local
+
+    a, end_a, _, _ = _tela_vazia(tela)
+    relogio.momento = instante_local(HOJE, datetime.time(23, 59))
+    tela.client.get(URL, {"endereco": end_a.pk})
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 1
+    relogio.momento = instante_local(HOJE + datetime.timedelta(days=1), datetime.time(0, 1))
+    tela.client.get(URL, {"endereco": end_a.pk})
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
+
+
+@pytest.mark.django_db
+def test_servico_sem_sessao_grava_sempre(tela):
+    from agendamentos.services.busca import buscar_fornecedores
+
+    a, _, _, _ = _tela_vazia(tela)
+    buscar_fornecedores(a)
+    buscar_fornecedores(a)
+    assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
