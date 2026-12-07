@@ -1,0 +1,12 @@
+{# Sim/Não sem pré-marcação: resposta não dada é resposta faltando (§17.11.9). Espera `nome`, `valor` (do POST) e `rotulo`. #}
+<fieldset>
+    <legend class="text-sm font-medium text-text-main">{{ rotulo }}{% if opcional %} <span class="font-normal text-text-muted">· opcional</span>{% endif %}</legend>
+    <div class="mt-1 flex gap-2">
+        {% for v, r in opcoes %}
+        <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+            <input type="radio" name="{{ nome }}" value="{{ v }}"{% if valor == v %} checked{% endif %} class="sr-only">{{ r }}
+        </label>
+        {% endfor %}
+    </div>
+    {% if erro %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erro }}</p>{% endif %}
+</fieldset>

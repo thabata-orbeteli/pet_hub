@@ -21,12 +21,15 @@ from django.urls import path
 from agendamentos import views as agendamentos_views
 from fornecedores import views as fornecedores_views
 from nucleo import views as nucleo_views
+from pets import views as pets_views
 
 urlpatterns = [
     path('', nucleo_views.inicio, name='inicio'),
     path('entrar/', auth_views.LoginView.as_view(), name='entrar'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
+    path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
+    path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('busca/', agendamentos_views.busca, name='busca'),
     path('busca/regiao/', agendamentos_views.escolher_regiao, name='busca_regiao'),
     path('fornecedores/<uuid:fornecedor_uuid>/carrinho/', agendamentos_views.carrinho, name='carrinho'),

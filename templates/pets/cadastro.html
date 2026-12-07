@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Cadastrar pet · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+<h1 class="text-titulo-pagina font-display font-bold">Cadastrar pet</h1>
+<p class="mt-1 text-sm text-text-muted">Com o perfil do pet, os preços aparecem certos para ele.</p>
+
+{% if form and not form.valido %}
+<p class="mt-4 rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger" role="alert" id="faltas"><span aria-hidden="true">⚠</span> <strong>Faltam {{ form.n_faltas }} respostas.</strong> Elas estão marcadas abaixo.</p>
+{% endif %}
+
+<form method="post" action="{% url 'cadastro_pet' %}" class="mt-4 space-y-6" id="form-pet" novalidate>
+    {% csrf_token %}
+
+    <section class="space-y-4">
+        <h2 class="text-titulo font-display font-semibold">Perfil</h2>
+
+        <fieldset>
+            <legend class="text-sm font-medium text-text-main">Espécie</legend>
+            <div class="mt-1 flex gap-2">
+                {% for v, r in especies %}
+                <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                    <input type="radio" name="especie" value="{{ v }}"{% if post.especie == v %} checked{% endif %} class="sr-only">{{ r }}
+                </label>
+                {% endfor %}
+            </div>
+            {% if erros.especie %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.especie }}</p>{% endif %}
+        </fieldset>
+
+        <div>
+            <label for="id_nome" class="text-sm font-medium text-text-main">Nome</label>
+            <input type="text" name="nome" id="id_nome" value="{{ post.nome|default:'' }}" maxlength="80" placeholder="Ex: Thor" class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+            {% if erros.nome %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.nome }}</p>{% endif %}
+        </div>
+
+        <div>
+            {% include "pets/_sim_nao.html" with nome="sexo" valor=post.sexo rotulo="Sexo" opcional=True opcoes=opcoes_sexo erro=erros.sexo %}
+            <p class="mt-1 text-sm text-text-muted">Usamos só para escrever certo: “o banho <strong>do</strong> Thor”, “<strong>da</strong> Lulu”.</p>
+        </div>
+
+        <div>
+            <label for="id_raca" class="text-sm font-medium text-text-main">Raça</label>
+            <select name="raca" id="id_raca" class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+                <option value="">Escolha a raça</option>
+                {% for r in racas %}
+                <option value="{{ r.pk }}" data-especie="{{ r.especie }}" data-pelagem="{{ r.pelagem_sugerida|default:'' }}"{% if post.raca == r.pk|stringformat:"s" %} selected{% endif %}>{% if r.nome == "SRD" %}Sem raça definida{% else %}{{ r.nome }}{% endif %}</option>
+                {% endfor %}
+            </select>
+            {% if erros.raca %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.raca }}</p>{% endif %}
+            <p class="mt-1 text-sm text-text-muted">Não sabe ou é misturado? Escolha <strong>Sem raça definida</strong>.</p>
+        </div>
+    </section>
+
+    <section class="space-y-4">
+        <h2 class="text-titulo font-display font-semibold">Tamanho e pelo</h2>
+
+        <div>
+            <label for="id_peso_kg" class="text-sm font-medium text-text-main">Peso</label>
+            <div class="mt-1 flex items-center gap-2">
+                <input type="text" inputmode="decimal" name="peso_kg" id="id_peso_kg" value="{{ post.peso_kg|default:'' }}" placeholder="Ex: 8" hx-get="{% url 'porte_do_peso' %}" hx-trigger="input changed delay:300ms" hx-include="[name=especie],[name=peso_kg]" hx-target="#porte-do-peso" hx-swap="outerHTML" class="min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+                <span class="text-sm text-text-muted">kg</span>
+            </div>
+            {% if erros.peso_kg %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.peso_kg }}</p>{% endif %}
+            {% include "pets/_porte.html" %}
+            <p class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">O pet shop confere o peso no atendimento. Se for diferente, ajustamos o perfil e avisamos você.</p>
+        </div>
+
+        <fieldset>
+            <legend class="text-sm font-medium text-text-main">Pelagem</legend>
+            <p class="mt-1 text-sm text-text-muted" id="ajuda-pelagem">Escolha a que mais parece com o pelo do pet. Ela muda o preço e quais serviços aparecem.</p>
+            <div class="mt-2 space-y-2">
+                {% for especie, opcoes in pelagens.items %}
+                {% for v, rotulo, exemplos in opcoes %}
+                <label data-especie="{{ especie }}" class="flex min-h-toque cursor-pointer items-start gap-3 rounded-lg border border-text-muted bg-surface-raised px-3 py-2 has-[:checked]:border-brand-primary has-[:checked]:ring-2 has-[:checked]:ring-brand-primary">
+                    <input type="radio" name="pelagem" value="{{ v }}"{% if post.pelagem == v and post.especie == especie %} checked{% endif %} class="mt-1">
+                    <span>
+                        <span class="block text-sm font-semibold">{{ rotulo }} <span data-pela-raca="{{ v }}" hidden class="ml-1 rounded-full bg-success-bg px-2 text-xs text-success">Pela raça</span></span>
+                        <span class="block text-sm text-text-muted">{{ exemplos }}</span>
+                    </span>
+                </label>
+                {% endfor %}
+                {% endfor %}
+            </div>
+            {% if erros.pelagem %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.pelagem }}</p>{% endif %}
+        </fieldset>
+    </section>
+
+    <section class="space-y-4">
+        <h2 class="text-titulo font-display font-semibold">Cuidados</h2>
+
+        <fieldset>
+            <legend class="text-sm font-medium text-text-main">Nascimento</legend>
+            <div class="mt-1 flex gap-2">
+                <select name="nascimento_mes" aria-label="Mês" class="min-h-toque flex-1 rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+                    <option value="">Mês</option>
+                    {% for n, nome in meses %}<option value="{{ n }}"{% if post.nascimento_mes == n|stringformat:"s" %} selected{% endif %}>{{ nome }}</option>{% endfor %}
+                </select>
+                <input type="text" inputmode="numeric" name="nascimento_ano" aria-label="Ano" maxlength="4" value="{{ post.nascimento_ano|default:'' }}" placeholder="Ano" class="min-h-toque w-28 rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+            </div>
+            {% if erros.nascimento %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.nascimento }}</p>{% endif %}
+            <p class="mt-1 text-sm text-text-muted">Não sabe ao certo? Coloque o mês e o ano aproximados.</p>
+        </fieldset>
+
+        <div>
+            {% include "pets/_sim_nao.html" with nome="agressivo" valor=post.agressivo rotulo="Fica bravo no banho ou costuma morder?" opcoes=opcoes_sim_nao erro=erros.agressivo %}
+            <p class="mt-1 text-sm text-text-muted">Não impede o agendamento. Só mostramos pet shops que atendem.</p>
+        </div>
+
+        <div>
+            {% include "pets/_sim_nao.html" with nome="necessidades_especiais" valor=post.necessidades_especiais rotulo="Tem necessidades especiais?" opcoes=opcoes_sim_nao erro=erros.necessidades_especiais %}
+            <p class="mt-1 text-sm text-text-muted">Ex: cego, surdo, com limitação para andar.</p>
+        </div>
+
+        <div>
+            <label for="id_problema_saude" class="text-sm font-medium text-text-main">Problema de saúde <span class="font-normal text-text-muted">· opcional</span></label>
+            <textarea name="problema_saude" id="id_problema_saude" rows="2" placeholder="Cardíaco, toma remédio duas vezes ao dia." class="mt-1 w-full rounded-lg border border-text-muted bg-surface-raised px-3 py-2 text-base">{{ post.problema_saude|default:'' }}</textarea>
+        </div>
+
+        {% include "pets/_sim_nao.html" with nome="castrado" valor=post.castrado rotulo="É castrado?" opcional=True opcoes=opcoes_sim_nao %}
+        {% include "pets/_sim_nao.html" with nome="acostumado_banho" valor=post.acostumado_banho rotulo="Está acostumado com banho?" opcional=True opcoes=opcoes_sim_nao %}
+
+        <div>
+            <label for="id_observacoes_permanentes" class="text-sm font-medium text-text-main">Algo que o pet shop deve saber sempre? <span class="font-normal text-text-muted">· opcional</span></label>
+            <textarea name="observacoes_permanentes" id="id_observacoes_permanentes" rows="2" placeholder="Fica nervoso com secador." class="mt-1 w-full rounded-lg border border-text-muted bg-surface-raised px-3 py-2 text-base">{{ post.observacoes_permanentes|default:'' }}</textarea>
+            <p class="mt-1 text-sm text-text-muted">Aparece para o pet shop em todo atendimento.</p>
+        </div>
+    </section>
+
+    <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-base font-semibold text-brand-primary-fg">Salvar pet</button>
+</form>
+
+<a href="{% url 'busca' %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar à busca</a>
+
+<script>
+/* Só conveniência: o servidor valida tudo de novo. Filtra raça e pelagem pela espécie e
+   marca a pelagem sugerida pela raça (selo "Pela raça"). Sem JS, tudo aparece. */
+(function () {
+    var form = document.getElementById("form-pet");
+    var raca = document.getElementById("id_raca");
+    function especie() { var c = form.querySelector("[name=especie]:checked"); return c ? c.value : ""; }
+    function atualizar(sugerir) {
+        var e = especie();
+        Array.prototype.forEach.call(raca.options, function (o) {
+            if (!o.value) return;
+            var fora = e && o.dataset.especie !== e;
+            o.hidden = fora; o.disabled = fora;
+            if (fora && o.selected) raca.value = "";
+        });
+        form.querySelectorAll("label[data-especie]").forEach(function (l) {
+            var fora = !e || l.dataset.especie !== e;
+            l.hidden = !!fora;
+            l.querySelector("input").disabled = !!fora;
+        });
+        var sugerida = raca.options[raca.selectedIndex] ? raca.options[raca.selectedIndex].dataset.pelagem : "";
+        form.querySelectorAll("[data-pela-raca]").forEach(function (s) { s.hidden = !(sugerida && s.dataset.pelaRaca === sugerida && !s.closest("label").hidden); });
+        if (sugerir && sugerida) {
+            var alvo = form.querySelector("label[data-especie=" + (e || raca.options[raca.selectedIndex].dataset.especie) + "] input[value=" + sugerida + "]");
+            if (alvo) alvo.checked = true;
+        }
+    }
+    form.querySelectorAll("[name=especie]").forEach(function (r) { r.addEventListener("change", function () { atualizar(false); }); });
+    raca.addEventListener("change", function () { atualizar(true); });
+    atualizar(false);
+})();
+</script>
+{% endblock %}
