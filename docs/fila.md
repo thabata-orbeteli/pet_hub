@@ -536,7 +536,7 @@ social).
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · **preço do taxi dog (ou de serviço) que muda entre o confirmar e o `POST`: recusar e mostrar o novo, ou honrar o mostrado — G103 (a), sem regra escrita** *(07/12/2026, revisor financeiro da T-011)* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 

@@ -479,6 +479,15 @@ atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
 snapshot `taxi_dog` da `Reserva` (§3.6.2), **valor 0 significa incluso**; na tela aparece
 **"Incluso"**, nunca "R$ 0,00" (`architecture.md` §4.18). Continua **cobrado por reserva, não por pet**. A
 política com tipo `FIXO | DISTANCIA` do `docs/arch/roadmap.md` §8.1 segue como preparação do step 2.
+
+> ✅ **Construído (T-011).** No `Fornecedor`: `taxi_dog_modo` (`NAO_OFERECE` padrão · `COM_TAXA` ·
+> `INCLUSO`) e `taxi_dog_preco_centavos` (anulável). CHECK `fornecedor_taxi_dog_preco_so_com_taxa`:
+> preço preenchido e maior que zero **se e só se** com taxa. CHECK
+> `fornecedor_taxi_dog_so_no_fixo_com_deslocamento`: quem oferece é Pet Shop e tem
+> `deslocamento_medio_minutos`. Na `Reserva`: `taxi_dog` (padrão falso) e `taxi_dog_valor_centavos`,
+> com o CHECK `reserva_taxi_dog_com_valor` (valor preenchido se e só se há taxi dog). **Oferecer é a
+> declaração mais a área** com bairro ativo (`fornecedores.services.areas_de_taxi_dog`): área sem
+> declaração não oferece (G99), declaração sem bairro ativo também não.
  
 ##### 3.5.4.1 ⚠️ O sistema calcula, não compõe
  
@@ -774,6 +783,11 @@ máxima:                1 mês   (sem recorrência)
  
 **⚠️ Amarrada ao gateway:** 1 mês + até 10 dias de repasse = **até ~40 dias de retenção**
 (G17). **E define o horizonte de geração das vagas** (3.5.5.5).
+
+> ✅ **Construído (T-011):** `janela_de_antecedencia(fornecedor, taxi_dog=True)` soma o deslocamento
+> médio do Pet Shop; a grade do fixo, a releitura do horário escolhido e `criar_reserva` usam a
+> mesma função (§4.18). Trocar a opção no carrinho relê o horário escolhido e o descarta, com
+> aviso, se ele caiu dentro da antecedência nova.
  
 ### 3.6 `Reserva`, `Agendamento` e itens ✅
  
@@ -858,6 +872,9 @@ entrou na E3.x3, logo abaixo.)*
 > ⬜ **Adiado, e é adiamento registrado, não esquecimento:** o **trigger append-only no
 > `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (`docs/arch/roadmap.md` §8.4).
 > Hoje não há o que ele barre, e o trigger do `docs/arch/concorrencia-agenda.md` §10.10, decisão 1 é o molde pronto.
+> **O mesmo vale para o snapshot do taxi dog na `Reserva`** (`taxi_dog`, `taxi_dog_valor_centavos`,
+> T-011, 07/12/2026): a `Reserva` é `ModeloBase`, e só o Admin só leitura impede a edição — um
+> `update()` muda o valor cobrado sem rastro. Entra no mesmo trigger, quando ele vier.
 
 ##### ✅ O que a E3.x3 construiu: o endereço do atendimento
 
@@ -894,10 +911,13 @@ mesmo motivo de a composição não reler o `Pet` (§3.4.9).
 > teria de seguir (`docs/arch/seguranca-lgpd.md` §16.4). Sem ela, o tutor apaga a própria casa sem nada o segurar, e a ida
 > de três meses atrás continua verdadeira.
 
-> ⬜ **Adiado:** o ramo **taxi dog** do §3.6.10. A `Reserva` ainda
-> não tem o campo `taxi_dog` (MVP, §3.5.4); quando ele entrar, o fixo com taxi dog passa a exigir
-> endereço pela mesma porta (`_validar_endereco`). O endereço confere contra a área do taxi dog
-> (§3.8.3), **só com bairros ativos** — a mesma regra da busca (§3.6.10).
+> ✅ **Construído (T-011): o ramo taxi dog do §3.6.10.** `criar_reserva(..., taxi_dog=True)` só
+> no Pet Shop que declara oferecer; o endereço é obrigatório, do tutor e **dentro da área do taxi
+> dog** — bairro ativo declarado, pela regra única de `fornecedores.services` (`areas_de_taxi_dog`,
+> `taxi_dog_cobre`), a mesma da busca e do carrinho. Conferido antes de qualquer lock, pela mesma
+> porta (`_validar_endereco`). Sem taxi dog, o Pet Shop continua sem receber endereço
+> (`ValueError`). A área não é reconferida sob lock: não há lock em `AtendimentoRegiao`, e bairro
+> em uso não se desativa (G79).
  
 ##### ✅ O que a E3.x4 construiu: a observação do atendimento e o que o carrinho vende
 
