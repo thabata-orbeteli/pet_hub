@@ -160,6 +160,12 @@ def _cidade(nome):
     return Regiao.objects.get(nome=nome, tipo=Regiao.Tipo.CIDADE)
 
 
+def _taxi_dog_em_todos_os_bairros(cidade):
+    bairros = Regiao.objects.filter(pai=_cidade(cidade), tipo=Regiao.Tipo.BAIRRO, ativa=True)
+    assert bairros.exists()
+    return {(pk, AtendimentoRegiao.Tipo.TAXI_DOG) for pk in bairros.values_list("pk", flat=True)}
+
+
 def _pet(nome):
     return Pet.objects.get(cliente__user__username="tutor@pethub.test", nome=nome)
 
@@ -258,7 +264,8 @@ def test_liberado_cria_o_cenario(db, relogio, settings, liberado):
     assert contagens["Van"] == 11
     assert contagens["Veiculo"] == 2
     assert contagens["Profissional"] == 11
-    assert contagens["AtendimentoRegiao"] == 8
+    # 7 de Pet Móvel e uma de taxi dog por bairro de Santo André (Banho & Cia).
+    assert contagens["AtendimentoRegiao"] == 7 + len(_taxi_dog_em_todos_os_bairros("Santo André"))
     assert contagens["Membro"] == 11
     assert contagens["Pet"] == 13  # os 10 do tutor e os 3 do ocupante: Pipoca, Lola e Cacau
     assert contagens["Endereco"] == 6  # 4 do tutor, 2 do ocupante
@@ -691,9 +698,9 @@ def test_o_banho_e_cia_tem_taxi_dog_em_sa_e_amanha_sem_nenhum_horario_livre(db, 
 
     loja = _fornecedor(BANHO_E_CIA)
     assert loja.veiculos.count() == 1
-    assert list(loja.atendimentos_regiao.values_list("regiao__nome", "tipo")) == [
-        ("Santo André", AtendimentoRegiao.Tipo.TAXI_DOG)
-    ]
+    assert set(loja.atendimentos_regiao.values_list("regiao_id", "tipo")) == _taxi_dog_em_todos_os_bairros(
+        "Santo André"
+    )
     amanha = HOJE + datetime.timedelta(days=1)
     assert horarios_livres_fixo(loja, amanha, 30) == []
     depois_de_amanha = HOJE + datetime.timedelta(days=2)
@@ -1190,9 +1197,9 @@ def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, liber
     assert loja.profissionais.filter(funcao=Profissional.Funcao.ATENDE).count() == 3
     assert loja.deslocamento_medio_minutos
     assert loja.teto_tempo_fora_minutos
-    assert AtendimentoRegiao.objects.filter(
-        fornecedor=loja, tipo=AtendimentoRegiao.Tipo.TAXI_DOG, regiao=_cidade("Santo André")
-    ).exists()
+    assert set(loja.atendimentos_regiao.values_list("regiao_id", "tipo")) == _taxi_dog_em_todos_os_bairros(
+        "Santo André"
+    )
     # Seg a sáb; domingo fechado.
     assert set(RegraDisponibilidade.objects.filter(fornecedor=loja).values_list("dia_semana", flat=True)) == set(
         range(6)

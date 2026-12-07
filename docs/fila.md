@@ -322,40 +322,6 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
 
 **Para se.** Dinheiro sem regra escrita nos docs — o valor do taxi dog na reserva (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
 
-### T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog"
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** O `ResultadoBusca` diz se o fornecedor oferece taxi dog e se cobre o bairro do
-endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
-
-**Referência.** G57 · `docs/status.md` L22 · `docs/arch/modelagem-dados.md` §3.8.6.
-
-**Pronto quando.**
-- testes: quem oferece aparece no filtro mesmo sem cobrir o endereço, com *"Taxi dog fora do
-  seu bairro"*; quem cobre traz *"busca no seu bairro"*; visitante só com a cidade não vê a
-  linha.
-- **a área do taxi dog considera só bairros ativos** — a mesma regra da busca e da
-  T-011. Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
-  para a sessão não ter de escolher (`docs/arch/modelagem-dados.md` §3.6.10). Teste: bairro
-  inativo na área não faz *"busca no seu bairro"*.
-- **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
-  bairro do endereço para *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"*
-  (`docs/arch/modelagem-dados.md` §3.8.1).
-- **endereço salvo com *"Meu bairro não está na lista"*** (região = a cidade do CEP, T-062): não
-  cobre bairro de taxi dog. Teste: não faz *"busca no seu bairro"*; quem oferece aparece com
-  *"Taxi dog fora do seu bairro"*.
-- tela: `busca.html` e `busca-tablet-desktop.html`.
-
-**Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-082 · Pet Móvel por bairro na busca e na reserva
 
 | | |

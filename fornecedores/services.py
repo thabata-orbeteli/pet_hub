@@ -1,5 +1,6 @@
 from pets.models import CondicaoPet
 from regioes.bairros import resolver_regiao_do_endereco
+from regioes.models import Regiao
 from regioes.services import normalizar_cep
 
 from .models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Van, Veiculo
@@ -33,6 +34,10 @@ def derivar_regiao_do_endereco(fornecedor):
     return fornecedor.endereco_regiao
 
 
+class AreaDeTaxiDogInvalida(Exception):
+    """§3.8.3 — o fixo declara os BAIRROS onde faz taxi dog, nunca a cidade."""
+
+
 def validar_van(fornecedor):
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise TipoFornecedorInvalido("Van só existe em fornecedor móvel (§3.9.2).")
@@ -51,11 +56,17 @@ def validar_veiculo(fornecedor):
         )
 
 
-def validar_atendimento_regiao(fornecedor, tipo):
+def validar_area_de_taxi_dog(regiao, tipo):
+    if tipo == AtendimentoRegiao.Tipo.TAXI_DOG and regiao.tipo != Regiao.Tipo.BAIRRO:
+        raise AreaDeTaxiDogInvalida("Taxi dog se declara por bairro, não pela cidade inteira (§3.8.3).")
+
+
+def validar_atendimento_regiao(fornecedor, regiao, tipo):
     if tipo == AtendimentoRegiao.Tipo.TAXI_DOG and fornecedor.tipo != Fornecedor.Tipo.FIXO:
         raise TipoFornecedorInvalido("Taxi dog só existe em fornecedor fixo (§3.9.2).")
     if tipo == AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL and fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise TipoFornecedorInvalido("Atendimento móvel só existe em fornecedor móvel (§3.9.2).")
+    validar_area_de_taxi_dog(regiao, tipo)
 
 
 def criar_van(fornecedor, apelido, placa):
@@ -71,7 +82,7 @@ def criar_veiculo(fornecedor, apelido, placa, capacidade_pets):
 
 
 def criar_atendimento_regiao(fornecedor, regiao, tipo):
-    validar_atendimento_regiao(fornecedor, tipo)
+    validar_atendimento_regiao(fornecedor, regiao, tipo)
     return AtendimentoRegiao.objects.create(fornecedor=fornecedor, regiao=regiao, tipo=tipo)
 
 

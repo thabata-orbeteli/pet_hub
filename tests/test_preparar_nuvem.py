@@ -54,8 +54,15 @@ def vm(tmp_path):
     _executavel(repo / ".venv" / "bin" / "python", registra)
     _executavel(repo / ".venv" / "bin" / "pytest", registra)
     bin_falso = tmp_path / "bin"
-    for comando in ("docker", "sudo", "apt-get", "pg_isready"):
+    for comando in ("docker", "sudo", "apt-get", "pg_isready", "runuser", "service"):
         _executavel(bin_falso / comando, registra)
+    # `id -u` falso: o resultado do teste não pode depender de quem roda a suíte. Sem
+    # isso, como `root` (a VM da nuvem) o script segue o ramo sem `sudo` e chama o
+    # `runuser` de verdade — mexe no Postgres real. Padrão 1000; `UID_FALSO=0` é o root.
+    _executavel(
+        bin_falso / "id",
+        '#!/bin/sh\nif [ "$1" = "-u" ]; then echo "${UID_FALSO:-1000}"; else exec /usr/bin/id "$@"; fi\n',
+    )
 
     # Sem DATABASE_URL (o CI define uma) e fora da nuvem, salvo quando o teste pede.
     env = {
@@ -265,3 +272,17 @@ def test_sem_docker_na_nuvem_vai_para_o_apt(vm):
     # a senha vai por -v do psql, nunca para o terminal
     senha = _valores((repo / ".env").read_text(encoding="utf-8"))["POSTGRES_PASSWORD"]
     assert senha not in saida.stdout + saida.stderr
+
+
+def test_sem_docker_na_nuvem_como_root_vai_para_o_apt_sem_sudo(vm):
+    """O outro ramo do script: como `root` não há `sudo`, o psql vai por `runuser`."""
+    repo, chamadas, rodar = vm
+    _docker_parado(repo, chamadas)
+
+    saida = rodar(CLAUDE_CODE_REMOTE="true", UID_FALSO="0")
+
+    assert saida.returncode == 0, saida.stderr
+    linhas = chamadas.read_text().splitlines()
+    assert not any(linha.startswith("sudo ") for linha in linhas)
+    assert any(linha.startswith("service postgresql start") for linha in linhas)
+    assert any(linha.startswith("runuser -u postgres -- psql") for linha in linhas)

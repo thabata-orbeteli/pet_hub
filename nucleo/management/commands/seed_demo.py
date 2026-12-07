@@ -641,9 +641,7 @@ class Command(BaseCommand):
         self._veiculo(loja, "Kombi", "BEC1A01")
         self._horario_da_loja(loja, datetime.time(9), datetime.time(13))
         self._catalogo_completo(loja, OFERTA_COMPLETA, gato=False)
-        # O serviço aceita a cidade como área de taxi dog; o §3.8.3 prevê bairros
-        # (onda 2) — a linha em nível de cidade é uma extrapolação do seed.
-        self._cobre(loja, base.santo_andre, AtendimentoRegiao.Tipo.TAXI_DOG)
+        self._taxi_dog_em_todos_os_bairros(loja, base.santo_andre)
 
         # Amanhã: reservas do ocupante até não sobrar horário. Os demais dias ficam livres.
         self._lotar_agenda_do_fixo(loja, hoje_parede() + datetime.timedelta(days=1), base, base.cacau)
@@ -749,8 +747,7 @@ class Command(BaseCommand):
         self._veiculo(loja, "Fiorino", "BOM1A01")
         self._horario_da_loja(loja, datetime.time(8), datetime.time(18), dias=range(6))  # seg a sáb
         self._catalogo_completo(loja, OFERTA_COMPLETA)
-        # Taxi dog por cidade; os bairros vêm com a curadoria (T-009, G55).
-        self._cobre(loja, santo_andre, AtendimentoRegiao.Tipo.TAXI_DOG)
+        self._taxi_dog_em_todos_os_bairros(loja, santo_andre)
 
         self._membro(self._usuario("dono.bompelo"), empresa, Membro.Papel.DONO)
         # Banhista e motorista: OPERADOR da loja, cada um com o seu login (§6, 15/11).
@@ -966,6 +963,13 @@ class Command(BaseCommand):
     def _cobre(self, fornecedor, regiao, tipo):
         if not AtendimentoRegiao.objects.filter(fornecedor=fornecedor, regiao=regiao, tipo=tipo).exists():
             criar_atendimento_regiao(fornecedor, regiao, tipo)
+
+    def _taxi_dog_em_todos_os_bairros(self, fornecedor, cidade):
+        bairros = Regiao.objects.filter(pai=cidade, tipo=Regiao.Tipo.BAIRRO, ativa=True)
+        if not bairros:
+            raise CommandError(f"{cidade.nome} sem bairro curado — o banco está sem as migrations de regiões.")
+        for bairro in bairros:
+            self._cobre(fornecedor, bairro, AtendimentoRegiao.Tipo.TAXI_DOG)
 
     def _van(self, fornecedor, apelido, placa):
         if not Van.objects.filter(fornecedor=fornecedor, apelido=apelido).exists():
