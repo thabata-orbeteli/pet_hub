@@ -73,14 +73,14 @@ MENSAGEM_ESCOLHA_PERDIDA = "O horário escolhido não está mais disponível."
 
 # As opções do filtro de tipo da busca (§3.8.6), na ordem da tela. Os nomes são
 # sempre "Pet Shop" e "Pet Móvel", nunca "loja" nem o rótulo do enum
-# (`marca-identidade.md` §6.6). "Taxi dog" não é um `Fornecedor.tipo`: filtra quem
-# `oferece_taxi_dog`, mesmo sem cobrir o endereço (§3.8.6, T-012); o rótulo e a ordem
-# são os de `busca.html`.
+# (`marca-identidade.md` §6.6). "Oferece taxi dog" não é um `Fornecedor.tipo`: filtra
+# quem `oferece_taxi_dog`, mesmo sem cobrir o endereço (§3.8.6, T-012). O rótulo é o
+# dos documentos; a ordem, a de `busca.html` (G97).
 FILTRO_TAXI_DOG = "TAXI_DOG"
 TIPOS_DO_FILTRO = (
     ("", "Todos"),
     (Fornecedor.Tipo.FIXO.value, "Pet Shop"),
-    (FILTRO_TAXI_DOG, "Taxi dog"),
+    (FILTRO_TAXI_DOG, "Oferece taxi dog"),
     (Fornecedor.Tipo.MOVEL.value, "Pet Móvel"),
 )
 
@@ -163,7 +163,7 @@ def busca(request):
     # Filtro de tipo (§3.8.6): só aparece com 2+ tipos na lista de "Todos" desta
     # busca, e só filtra por um tipo que está nela. Valor inválido, ou de um
     # filtro que nem aparece, é ignorado — nunca uma lista vazia sem saída.
-    # "Taxi dog" conta como mais um tipo quando alguém da lista oferece.
+    # "Oferece taxi dog" conta como mais um tipo quando alguém da lista oferece.
     tipos = {r.tipo for r in resultados or []}
     if any(r.oferece_taxi_dog for r in resultados or []):
         tipos.add(FILTRO_TAXI_DOG)

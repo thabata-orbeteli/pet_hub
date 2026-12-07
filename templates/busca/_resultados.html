@@ -24,7 +24,7 @@
         {% if r.oferece_taxi_dog and r.taxi_dog_cobre_o_bairro is True %}
         <p class="mt-1 text-sm text-text-main">Taxi dog · busca no seu bairro</p>
         {% elif r.oferece_taxi_dog and r.taxi_dog_cobre_o_bairro is False %}
-        <p class="mt-1 rounded-lg bg-warning-bg px-2 py-1 text-sm text-warning"><span aria-hidden="true">⚠</span> Taxi dog fora do seu bairro. Dá para agendar levando {% if pet %}o {{ pet.nome }}{% else %}seu pet{% endif %} até lá.</p>
+        <p class="mt-1 rounded-lg bg-warning-bg px-2 py-1 text-sm text-warning"><span aria-hidden="true">⚠</span> Taxi dog fora do seu bairro. Dá para agendar levando {% if pet %}{{ pet|com_artigo }}{% else %}seu pet{% endif %} até lá.</p>
         {% endif %}
         {% if r.preco_centavos is not None %}
         <p class="mt-1 text-sm font-medium">Para o {{ pet.nome }}: {{ r.preco_centavos|reais }}</p>

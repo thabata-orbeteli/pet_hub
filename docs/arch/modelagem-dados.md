@@ -137,8 +137,8 @@ não informado**, e nulo é **sem artigo** (*"Só Thor"*) — nunca um palpite. 
 - **Sem CHECK no banco**, como `especie` e `pelagem`. Quem denuncia valor impossível é o filtro de
   apresentação `artigo` (`nucleo/templatetags/apresentacao.py`), que **levanta `ValueError`** (`architecture.md` §4.23).
 
-Hoje só o botão `[Só o Thor]` da escolha de horário (`docs/arch/telas.md` §17.10) usa o artigo. Os *"o {{ pet.nome }}"*
-fixos nos templates de busca e carrinho ainda não passam pelo filtro.
+Hoje usam o artigo o botão `[Só o Thor]` da escolha de horário (`docs/arch/telas.md` §17.10) e o aviso *"Taxi dog fora
+do seu bairro"* da busca. Os *"o {{ pet.nome }}"* fixos nos templates de busca e carrinho ainda não passam pelo filtro.
 
 > ✅ **O sexo é campo opcional do cadastro, e decide o artigo na microcopy.** Com
 > sexo, artigo (*"o banho da Lulu"*); sem sexo, sem artigo (*"Subtotal · Mel"*, *"o banho de
@@ -1451,7 +1451,7 @@ sem a quantidade ao lado**.
   é ignorado: nunca uma lista vazia sem saída. O filtro é feito na view, sobre
   `ResultadoBusca.tipo`. ✅ **Taxi dog (T-012, G57):** `ResultadoBusca` ganhou `oferece_taxi_dog` e
   `taxi_dog_cobre_o_bairro` (`None` sem endereço), e `buscar_fornecedores` recebe `regiao_do_endereco`;
-  o filtro *"Taxi dog"* é feito na view sobre `oferece_taxi_dog`.
+  o filtro *"Oferece taxi dog"* é feito na view sobre `oferece_taxi_dog`.
 - **O seletor de serviços aparece depois do pet, sem nenhum marcado.** O preço só aparece com
   pet **e** serviços escolhidos (§3.8.7).
 - **"Próxima vaga" fica sem faixa** — *"terça, 13/10, 14h"*, na convenção de data do `docs/arch/telas.md` §17.7. É

@@ -1,18 +1,21 @@
 """Busca: quem oferece taxi dog, se cobre o bairro do endereço, e o filtro (T-012, G57).
 
-`modelagem-dados.md` §3.8.6: "Taxi dog" traz quem OFERECE, mesmo sem cobrir o
+`modelagem-dados.md` §3.8.6: "Oferece taxi dog" traz quem OFERECE, mesmo sem cobrir o
 endereço; o cartão diz *"busca no seu bairro"* ou avisa *"Taxi dog fora do seu
 bairro"*. Só bairro ATIVO conta (§3.6.10). Visitante só com a cidade não vê a
 linha — sem endereço não há bairro a conferir."""
 
+import datetime
 import re
 
 import pytest
 from django.contrib.auth import get_user_model
 
 from agendamentos.services.busca import buscar_fornecedores
+from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor
+from pets.models import Pet, Raca, Sexo
 from regioes.models import Regiao
 from tests.apoio_agenda import endereco_em
 
@@ -241,3 +244,52 @@ def test_tutor_escolhe_o_endereco_na_url_e_vale_o_bairro_dele(cidade, client):
     escolhido = _html(client.get(URL, {"endereco": centro.pk}))
     assert "Taxi dog fora do seu bairro" in _card(escolhido, "Fixo Vizinho")
     assert "busca no seu bairro" in _card(escolhido, "A Fixo")
+
+
+# ─── O rótulo e o artigo do pet ───
+
+
+@pytest.mark.django_db
+def test_o_filtro_se_chama_oferece_taxi_dog(cidade, client):
+    client.post(ESCOLHER_REGIAO, {"cidade": str(cidade.regiao.uuid)})
+
+    html = _html(client.get(URL))
+
+    rotulo = re.search(r'value="TAXI_DOG".*?</label>', html, re.DOTALL).group(0)
+    assert "Oferece taxi dog" in rotulo
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "sexo, como_chama",
+    [(Sexo.MACHO, "o Bidu"), (Sexo.FEMEA, "a Bidu"), (None, "Bidu")],
+)
+def test_o_aviso_fora_do_bairro_usa_o_artigo_do_cadastro(cidade, client, sexo, como_chama):
+    """`marca-identidade.md` §5.2.1: sem sexo, sem artigo — nunca um palpite."""
+    _tutor_no_bairro(client, cidade.centro)
+    pet = Pet.objects.create(
+        cliente=PerfilCliente.objects.get(user__username="tutor_taxi"),
+        nome="Bidu",
+        especie="CAO",
+        sexo=sexo,
+        pelagem="CURTO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2024, 1, 1),  # adulto: idoso sairia da lista
+    )
+
+    # Com pet na busca, só aparece quem tem célula de preço para o perfil dele (§3.4.7).
+    item = ItemCatalogo.objects.create(fornecedor=cidade.vizinho, servico=Servico.objects.get(slug="banho"))
+    PrecoServico.objects.create(
+        item_catalogo=item,
+        especie="CAO",
+        porte="GRANDE",
+        pelagem="CURTO",
+        modo=PrecoServico.Modo.COBRADO,
+        preco_centavos=9000,
+        duracao_minutos=60,
+    )
+
+    html = _html(client.get(URL, {"pet": pet.pk}))
+
+    assert f"Dá para agendar levando {como_chama} até lá." in _card(html, "Fixo Vizinho")
