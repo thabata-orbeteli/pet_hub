@@ -1,5 +1,6 @@
 ---
 description: Resolve pendências de layout de docs/telas.md nos mocks (docs/mocks/*.html) e abre o PR
+disable-model-invocation: true
 ---
 
 Argumentos: $ARGUMENTS (números das pendências, ex.: `33 35`)

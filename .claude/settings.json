@@ -145,6 +145,8 @@
   "enabledPlugins": {
     "pyright-lsp@claude-plugins-official": true,
     "engineering@synced": false,
-    "product-management@synced": false
+    "product-management@synced": false,
+    "linkedin-visual-designer@synced": false,
+    "criar-site-cliente@synced": false
   }
 }

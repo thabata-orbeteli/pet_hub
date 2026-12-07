@@ -1,5 +1,6 @@
 ---
 description: Roda uma tarefa da fila numa sessão na nuvem: desenvolve e para no PR, sem merge
+disable-model-invocation: true
 ---
 
 Tarefa: $ARGUMENTS
