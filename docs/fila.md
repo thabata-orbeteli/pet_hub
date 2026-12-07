@@ -283,79 +283,6 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
 (`docs/telas.md`) — **34**.
 
-### T-011 · taxi dog na `Reserva` e no carrinho
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Campo + valor do taxi dog na `Reserva` (0 = "Incluso"), três estados no
-`Fornecedor`, linha própria no total, endereço obrigatório, antecedência + deslocamento e
-*"Taxi dog fora do seu bairro"* *(depois da T-009 e da T-010)*.
-
-**Referência.** `docs/status.md` L21 · `docs/arch/modelagem-dados.md` §3.5.4, §3.5.7, §3.6.2, `architecture.md` §4.9, §4.18,
-`docs/arch/telas.md` §17.11.2 · `multiplos-pets.md` §3.5.
-
-**Pronto quando.**
-- testes: cobrado por reserva, não por pet; valor 0 mostra "Incluso", nunca "R$ 0,00";
-  endereço fora dos bairros → "fora do seu bairro"; a antecedência soma o deslocamento (dentro
-  dela recusa, logo depois aceita); "não oferece" não mostra a opção.
-- tela: `carrinho.html` e `-tablet-desktop`, Pet Shop com e sem taxi dog.
-- (`docs/arch/telas.md` §17.11.2) com taxi dog, **o endereço fora da área do taxi
-  dog vira linha de texto**, com o texto da L21, **sem controle tracejado**; *"Eu levo até a
-  loja"* continua disponível. Pendência **20**.
-- **a área do taxi dog considera só bairros ativos** — a mesma regra da busca
-  (T-012). Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
-  para a sessão não ter de escolher. Fecha a lacuna *"contra qual região o endereço confere"*
-  (`docs/arch/modelagem-dados.md` §3.6.10). Teste: endereço num bairro inativo
-  da área não conta como coberto.
-- **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
-  bairro do endereço para a área do taxi dog (`docs/arch/modelagem-dados.md` §3.8.1).
-- **endereço salvo com *"Meu bairro não está na lista"*** (região = a cidade do CEP, T-062): fica
-  fora da área do taxi dog. Teste: o carrinho mostra *"Fora da área."* e *"Eu levo até a loja"*
-  continua disponível.
-
-**Para se.** Dinheiro sem regra escrita nos docs — o valor do taxi dog na reserva (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **20**.
-
-### T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog"
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** O `ResultadoBusca` diz se o fornecedor oferece taxi dog e se cobre o bairro do
-endereço, e a busca ganha o filtro *"Oferece taxi dog"*.
-
-**Referência.** G57 · `docs/status.md` L22 · `docs/arch/modelagem-dados.md` §3.8.6.
-
-**Pronto quando.**
-- testes: quem oferece aparece no filtro mesmo sem cobrir o endereço, com *"Taxi dog fora do
-  seu bairro"*; quem cobre traz *"busca no seu bairro"*; visitante só com a cidade não vê a
-  linha.
-- **a área do taxi dog considera só bairros ativos** — a mesma regra da busca e da
-  T-011. Com a G79, bairro de área de taxi dog não pode ser desativado; o critério fica escrito
-  para a sessão não ter de escolher (`docs/arch/modelagem-dados.md` §3.6.10). Teste: bairro
-  inativo na área não faz *"busca no seu bairro"*.
-- **o bairro escolhido pelo tutor conta** (ViaCEP sem bairro curado — fora da lista, vazio ou fora do ar —, T-062): vale como
-  bairro do endereço para *"busca no seu bairro"* / *"Taxi dog fora do seu bairro"*
-  (`docs/arch/modelagem-dados.md` §3.8.1).
-- **endereço salvo com *"Meu bairro não está na lista"*** (região = a cidade do CEP, T-062): não
-  cobre bairro de taxi dog. Teste: não faz *"busca no seu bairro"*; quem oferece aparece com
-  *"Taxi dog fora do seu bairro"*.
-- tela: `busca.html` e `busca-tablet-desktop.html`.
-
-**Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) — **autorizada** pela G57 · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-082 · Pet Móvel por bairro na busca e na reserva
 
 | | |
@@ -570,7 +497,7 @@ social).
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · **preço do taxi dog (ou de serviço) que muda entre o confirmar e o `POST`: recusar e mostrar o novo, ou honrar o mostrado — G103 (a), sem regra escrita** *(07/12/2026, revisor financeiro da T-011)* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 

@@ -189,9 +189,10 @@ def pedidos_do_carrinho(carrinho: Carrinho):
     return [(bloco.pet, servicos_do_bloco(bloco)) for bloco in carrinho.blocos]
 
 
-def dias_do_prazo():
-    """Os dias LOCAIS que tocam a `janela_de_antecedencia()`, em ordem."""
-    primeiro, ultimo = janela_de_antecedencia()
+def dias_do_prazo(fornecedor=None, *, taxi_dog=False):
+    """Os dias LOCAIS que tocam a `janela_de_antecedencia()`, em ordem — com taxi
+    dog, a janela que soma o deslocamento do `fornecedor` (§3.5.7)."""
+    primeiro, ultimo = janela_de_antecedencia(fornecedor, taxi_dog=taxi_dog)
     fuso = fuso_parede()
     dia, fim = primeiro.astimezone(fuso).date(), ultimo.astimezone(fuso).date()
     dias = []
@@ -201,17 +202,17 @@ def dias_do_prazo():
     return tuple(dias)
 
 
-def _reservaveis(fornecedor, pedidos, data):
+def _reservaveis(fornecedor, pedidos, data, taxi_dog):
     """`(horarios, None)` ou `((), mensagem)` quando a composição na data é
     recusada — regra de domínio vira conteúdo da tela, nunca 500."""
     try:
-        return horarios_reservaveis_fixo(fornecedor, data, pedidos), None
+        return horarios_reservaveis_fixo(fornecedor, data, pedidos, taxi_dog=taxi_dog), None
     except ReservaInvalida as erro:
         return (), str(erro)
 
 
-def dia_fixo(fornecedor, pedidos, data):
-    horarios, recusa = _reservaveis(fornecedor, pedidos, data)
+def dia_fixo(fornecedor, pedidos, data, *, taxi_dog=False):
+    horarios, recusa = _reservaveis(fornecedor, pedidos, data, taxi_dog)
     varios = len(pedidos) > 1
     manha, tarde = [], []
     for horario in horarios:
@@ -224,29 +225,29 @@ def dia_fixo(fornecedor, pedidos, data):
     return DiaFixo(data, tuple(manha), tuple(tarde), recusa)
 
 
-def proximo_dia_com_vaga(fornecedor, pedidos, depois_de=None):
+def proximo_dia_com_vaga(fornecedor, pedidos, depois_de=None, *, taxi_dog=False):
     """O primeiro `DiaFixo` do prazo com algum início, depois de `depois_de`
     (exclusive) — `None` se não há. Para no primeiro: no caso comum é o
     primeiro ou o segundo dia."""
-    for data in dias_do_prazo():
+    for data in dias_do_prazo(fornecedor, taxi_dog=taxi_dog):
         if depois_de is not None and data <= depois_de:
             continue
-        dia = dia_fixo(fornecedor, pedidos, data)
+        dia = dia_fixo(fornecedor, pedidos, data, taxi_dog=taxi_dog)
         if not dia.vazio:
             return dia
     return None
 
 
-def plano_escolhido(fornecedor, pedidos, inicio, arranjo):
+def plano_escolhido(fornecedor, pedidos, inicio, arranjo, *, taxi_dog=False):
     """O plano do `arranjo` em `inicio`, relido agora com os pets de `pedidos`
     — `()` se ele não está mais na grade. O POST e a releitura da escolha
     passam por aqui: a tela e a escolha nunca discordam. `so` é um pet só (o
     plano dele é o `para_todos` da grade de um pet); `juntos` e `sequencia`,
-    dois ou mais."""
+    dois ou mais. Com `taxi_dog`, a grade é a da antecedência com o deslocamento."""
     um = len(pedidos) == 1
     if (arranjo == "so") != um or arranjo not in ARRANJOS_FIXO:
         return ()
-    horarios, _ = _reservaveis(fornecedor, pedidos, inicio.astimezone(fuso_parede()).date())
+    horarios, _ = _reservaveis(fornecedor, pedidos, inicio.astimezone(fuso_parede()).date(), taxi_dog)
     horario = next((horario for horario in horarios if horario.inicio == inicio), None)
     if horario is None:
         return ()
@@ -256,8 +257,9 @@ def plano_escolhido(fornecedor, pedidos, inicio, arranjo):
 def escolha_vigente_fixo(sessao, fornecedor, carrinho: Carrinho):
     """A escolha do fixo guardada na sessão, SE ainda vale: os pets continuam
     no carrinho do tutor (§16.1) e a grade relida oferece exatamente os mesmos
-    passos (pet e início de cada um). `None` caso contrário — sem efeito
-    colateral; quem chama decide se avisa e descarta."""
+    passos (pet e início de cada um) — com o taxi dog do carrinho, que muda a
+    antecedência (T-011). `None` caso contrário — sem efeito colateral; quem
+    chama decide se avisa e descarta."""
     guardada = escolha_fixo_guardada(sessao, fornecedor)
     if guardada is None:
         return None
@@ -270,7 +272,7 @@ def escolha_vigente_fixo(sessao, fornecedor, carrinho: Carrinho):
     if guardada.arranjo != "so" and len(pedidos) != len(carrinho.blocos):
         return None  # "juntos"/"sequencia" são o carrinho inteiro — o "2 de 3" é step 2 (§8.9)
     inicio = min(inicio for _, inicio in guardada.passos)
-    plano = plano_escolhido(fornecedor, pedidos, inicio, guardada.arranjo)
+    plano = plano_escolhido(fornecedor, pedidos, inicio, guardada.arranjo, taxi_dog=carrinho.taxi_dog)
     if tuple((passo.pet.pk, passo.inicio) for passo in plano) != guardada.passos:
         return None
     return SelecaoFixo(passos=plano, arranjo=guardada.arranjo)
