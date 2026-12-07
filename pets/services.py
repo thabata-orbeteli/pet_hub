@@ -2,7 +2,7 @@ from django.db import models
 
 from nucleo.tempo import hoje_parede
 
-from .models import CondicaoPet, FaixaPesoPorte, IdadeIdosoPorPorte, Pet
+from .models import CondicaoPet, FaixaPesoPorte, IdadeIdosoPorPorte, Pet, Sexo
 
 
 class FaixaPesoPorteNaoEncontrada(Exception):
@@ -20,14 +20,10 @@ class PelagemObrigatoria(Exception):
     declarar explicitamente, em vez de estourar `IntegrityError` no banco."""
 
 
-def derivar_porte(especie, peso_kg):
-    """(especie, peso_kg) → porte, pela faixa vigente (§3.3, §3.3.2).
-
-    Intervalo meio-aberto: `peso_min_kg` inclusivo, `peso_max_kg` exclusivo,
-    nulo = sem teto. Vale nas cinco faixas, sem exceção — 9,99 é PEQUENO,
-    10,00 é MEDIO.
-    """
-    faixa = (
+def faixa_vigente(especie, peso_kg):
+    """A faixa vigente de (especie, peso_kg), ou `None` se nenhuma cobre o peso.
+    Intervalo meio-aberto: `peso_min_kg` inclusivo, `peso_max_kg` exclusivo."""
+    return (
         FaixaPesoPorte.objects.filter(
             especie=especie,
             vigencia_fim__isnull=True,
@@ -36,6 +32,16 @@ def derivar_porte(especie, peso_kg):
         .filter(models.Q(peso_max_kg__isnull=True) | models.Q(peso_max_kg__gt=peso_kg))
         .first()
     )
+
+
+def derivar_porte(especie, peso_kg):
+    """(especie, peso_kg) → porte, pela faixa vigente (§3.3, §3.3.2).
+
+    Intervalo meio-aberto: `peso_min_kg` inclusivo, `peso_max_kg` exclusivo,
+    nulo = sem teto. Vale nas cinco faixas, sem exceção — 9,99 é PEQUENO,
+    10,00 é MEDIO.
+    """
+    faixa = faixa_vigente(especie, peso_kg)
     if faixa is None:
         raise FaixaPesoPorteNaoEncontrada(f"Nenhuma faixa vigente para {especie} · {peso_kg}kg.")
     return faixa.porte
@@ -79,10 +85,19 @@ def condicoes_do_pet(pet, data):
     return slugs
 
 
+class SexoInvalido(Exception):
+    """A12 — sexo fora de `Sexo` é recusado na porta do serviço: o campo não tem
+    CHECK (§4.9), e um valor impossível viraria artigo errado na tela em silêncio
+    (§4.23). Vazio e `None` são o "não informado" e passam."""
+
+
 def criar_pet(cliente, nome, especie, raca, peso_kg, data_nascimento, pelagem=None, **campos_opcionais):
     """Pelagem: usa a sugerida pela raça se o chamador não informar uma. Se a
     raça também não sugere (SRD, Outro), é obrigatório informar — nunca se
     adivinha o eixo que decide quais serviços existem (§3.3)."""
+    sexo = campos_opcionais.get("sexo")
+    if sexo not in (None, "", *Sexo.values):
+        raise SexoInvalido(f"Sexo '{sexo}' não é uma das opções.")
     pelagem = pelagem or raca.pelagem_sugerida
     if pelagem is None:
         raise PelagemObrigatoria(f"A raça '{raca.nome}' não sugere pelagem — informe explicitamente.")
