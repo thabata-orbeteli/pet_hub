@@ -42,6 +42,7 @@ from agendamentos.horario import (
 from agendamentos.models import ParadaMovel
 from agendamentos.regiao_da_busca import guardar_regiao, regiao_guardada
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
+from agendamentos.services.minhas_reservas import reserva_do_tutor, reservas_do_tutor
 from agendamentos.services.reserva import cabe_na_vaga, mensagem_movel_fora_da_area
 from catalogo.services import servicos_aplicaveis
 from contas.acesso import exige_cliente
@@ -659,6 +660,30 @@ def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
     else:
         guardar_escolha(request.session, fornecedor, parada, pets, endereco)
     return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
+
+
+@exige_cliente
+@require_GET
+def meus_agendamentos(request):
+    """Meus agendamentos (T-016, §17.11.16) — só leitura. `?aba=anteriores` troca a
+    lista; qualquer outro valor é "Próximos", nunca erro."""
+    anteriores = request.GET.get("aba") == "anteriores"
+    contexto = {
+        "anteriores": anteriores,
+        "reservas": reservas_do_tutor(_perfil(request), anteriores=anteriores),
+    }
+    return render(request, "agendamentos/lista.html", contexto)
+
+
+@exige_cliente
+@require_GET
+def meu_agendamento(request, reserva_uuid):
+    """O detalhe de uma reserva, pelo `uuid` (§4.2). Reserva de outro tutor é 404,
+    igual à que não existe (§16.1) — nunca 403, que confirmaria que ela existe."""
+    reserva = reserva_do_tutor(_perfil(request), reserva_uuid)
+    if reserva is None:
+        raise Http404
+    return render(request, "agendamentos/detalhe.html", {"r": reserva})
 
 
 @exige_cliente

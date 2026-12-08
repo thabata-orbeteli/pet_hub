@@ -38,6 +38,11 @@ REGISTRO = {
         "catalogo-servicos.md §6.2 · architecture.md §4.19",
         "Tamanho máximo da observação do atendimento, por pet, contado depois do strip — regra de entrada, sem CHECK",
     ),
+    "CANCELAMENTO_SEM_CUSTO_HORAS": Parametro(
+        4,
+        "cancelamentos.md §3 · docs/arch/telas.md §17.11.16",
+        "Até quantas horas antes do horário combinado o tutor cancela sem custo — medido contra o combinado (§4.17)",
+    ),
     "FAIXA_HORARIO_MINUTOS": Parametro(
         10,
         "architecture.md §4.18",

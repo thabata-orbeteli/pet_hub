@@ -104,6 +104,28 @@ def faixa_horario(inicio):
 
 
 @register.filter
+def entre(inicio):
+    """`entre 14h e 14h10` — a mesma faixa de `faixa_horario`, no texto de Meus
+    agendamentos (`tutor-agendamentos.html` A, B; `marca-identidade.md` §6.7:
+    "entre {hora_inicio} e {hora_fim}"). Naive é recusado pelo mesmo motivo."""
+    if inicio.tzinfo is None:
+        raise ValueError("entre exige datetime com fuso (aware).")
+    fim = inicio + datetime.timedelta(minutes=parametro("FAIXA_HORARIO_MINUTOS"))
+    return f"entre {hora_parede(inicio)} e {hora_parede(fim)}"
+
+
+@register.filter
+def ate_o_dia(instante):
+    """`terça, 17/11, às 10h` — o prazo de "Você pode cancelar sem custo até …"
+    (`marca-identidade.md` §6.3, `tutor-agendamentos.html` B), em hora de parede,
+    sempre com a data. Naive é recusado."""
+    if instante.tzinfo is None:
+        raise ValueError("ate_o_dia exige datetime com fuso (aware).")
+    local = instante.astimezone(fuso_parede())
+    return f"{dia(local.date())}, às {hora_parede(instante)}"
+
+
+@register.filter
 def artigo(pet):
     """`"o"` (macho), `"a"` (fêmea) ou `""` (não informado) — para o texto falar
     "o Thor" / "a Mel". Sexo nulo é SEM artigo: nunca um palpite (§4.9).

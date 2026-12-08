@@ -47,6 +47,8 @@ urlpatterns = [
     ),
     path('fornecedores/<uuid:fornecedor_uuid>/horario/', agendamentos_views.escolher_horario, name='escolher_horario'),
     path('fornecedores/<uuid:fornecedor_uuid>/confirmar/', agendamentos_views.confirmar, name='confirmar'),
+    path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
+    path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     path('admin/', admin.site.urls),
