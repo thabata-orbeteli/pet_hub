@@ -1676,6 +1676,89 @@ def test_endereco_em_bairro_filho_da_cidade_da_parada_e_aceito_e_guarda_o_bairro
     assert reserva.agendamentos.get().parada_movel == p
 
 
+# ─── Pet Móvel por bairro — §3.8.3 (T-082) ───
+
+
+@pytest.fixture
+def por_bairro(movel):
+    """Na cidade da parada, o móvel atende só o Centro (ativo) e o Antigo
+    (INATIVO); a Vila é da mesma cidade e fica fora. A vaga continua na cidade —
+    a parada é declarada depois de trocar a área, pelo serviço (com o `clean()`)."""
+
+    def bairro(nome, ativa=True):
+        return Regiao.objects.create(nome=nome, uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=movel.cidade, ativa=ativa)
+
+    centro, vila, antigo = bairro("Centro"), bairro("Vila"), bairro("Antigo", ativa=False)
+    movel.atendimento_a.delete()
+    for area in (centro, antigo):
+        AtendimentoRegiao.objects.create(
+            fornecedor=movel.fornecedor, regiao=area, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+        )
+    return SimpleNamespace(**vars(movel), centro=centro, vila=vila, antigo=antigo, parada=declarar(movel, 15, 1))
+
+
+@pytest.mark.django_db
+def test_movel_por_bairro_aceita_endereco_no_bairro_declarado(por_bairro):
+    no_centro = endereco_em(por_bairro.cliente, por_bairro.centro)
+
+    reserva = criar_reserva(
+        por_bairro.cliente, por_bairro.fornecedor, [item_movel(por_bairro.pet, por_bairro.parada)], endereco=no_centro
+    )
+
+    assert reserva.endereco_regiao == por_bairro.centro
+    assert reserva.agendamentos.get().parada_movel == por_bairro.parada
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("onde", "regiao_do_texto"),
+    [("vila", "vila"), ("cidade", "cidade"), ("antigo", "antigo")],
+    ids=["outro_bairro_da_cidade", "so_com_a_cidade", "bairro_inativo_da_area"],
+)
+def test_movel_por_bairro_recusa_endereco_fora_da_area_sem_travar_nem_gravar(por_bairro, onde, regiao_do_texto):
+    """Fora da área, mesmo na cidade da parada: outro bairro, o endereço só com a
+    cidade (*"Meu bairro não está na lista"*) e o bairro declarado mas inativo. O
+    texto é o da T-037, com a região do endereço; a recusa sobe antes de qualquer
+    `FOR UPDATE` e de qualquer INSERT."""
+    endereco = endereco_em(por_bairro.cliente, getattr(por_bairro, onde))
+    antes = contagem()
+
+    with CaptureQueriesContext(connection) as capturadas:
+        with pytest.raises(ReservaInvalida) as excinfo:
+            criar_reserva(
+                por_bairro.cliente,
+                por_bairro.fornecedor,
+                [item_movel(por_bairro.pet, por_bairro.parada)],
+                endereco=endereco,
+            )
+
+    regiao = getattr(por_bairro, regiao_do_texto)
+    assert str(excinfo.value) == f"Fora da área. Esse lugar não atende {regiao.nome}."
+    sqls = [consulta["sql"] for consulta in capturadas.captured_queries]
+    assert not any("FOR UPDATE" in sql for sql in sqls)
+    assert not any(sql.startswith("INSERT") for sql in sqls)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("no_bairro", [True, False], ids=["bairro_qualquer", "so_com_a_cidade"])
+def test_movel_que_declarou_a_cidade_inteira_aceita_qualquer_bairro_e_a_cidade(movel, no_bairro):
+    """O controle: com a linha na cidade, um bairro qualquer e o endereço só com
+    a cidade passam — nada muda para quem atende a cidade inteira."""
+    regiao = (
+        Regiao.objects.create(nome="Vila", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=movel.cidade)
+        if no_bairro
+        else movel.cidade
+    )
+    endereco = endereco_em(movel.cliente, regiao)
+
+    reserva = criar_reserva(
+        movel.cliente, movel.fornecedor, [item_movel(movel.pet, declarar(movel, 15, 1))], endereco=endereco
+    )
+
+    assert reserva.endereco_regiao == regiao
+
+
 @pytest.mark.django_db
 def test_fixo_com_endereco_e_erro_de_programacao_e_sem_endereco_nasce_nulo(fixo):
     """No fixo sem taxi dog ninguém vai até o cliente: receber endereço é bug de

@@ -147,6 +147,47 @@ def taxi_dog_cobre(area, regiao):
     return regiao is not None and any(regiao_esta_em(regiao, bairro_id) for bairro_id in area)
 
 
+# ─── A área do Pet Móvel (T-082) — a regra única de busca, horário e reserva ───
+#
+# Por cidade, *"a cidade inteira"* (linha `ATENDIMENTO_MOVEL` na `CIDADE`) ou *"só
+# alguns bairros"* (uma linha por `BAIRRO`); o mesmo fornecedor pode misturar
+# (`modelagem-dados.md` §3.8.3). Cobertura = `regiao_esta_em(região do endereço,
+# área)`, a regra da T-010. Só região ATIVA conta — o bairro inativo sai da área. A
+# vaga (`ParadaMovel`) continua por cidade: área não é agenda (§3.5.5.8).
+
+
+def areas_do_movel(fornecedores):
+    """`{id do fornecedor: frozenset(ids das regiões ATIVAS da área)}`, numa consulta
+    só. A área mistura cidades (a cidade inteira) e bairros (só alguns). Quem não
+    é móvel não entra; móvel sem região ativa declarada fica de fora do dicionário."""
+    ids = [f.pk for f in fornecedores if f.tipo == Fornecedor.Tipo.MOVEL]
+    if not ids:
+        return {}
+    areas = {}
+    linhas = AtendimentoRegiao.objects.filter(
+        fornecedor__in=ids,
+        tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
+        regiao__ativa=True,
+    ).values_list("fornecedor_id", "regiao_id")
+    for fornecedor_id, regiao_id in linhas:
+        areas.setdefault(fornecedor_id, set()).add(regiao_id)
+    return {fornecedor_id: frozenset(regioes) for fornecedor_id, regioes in areas.items()}
+
+
+def area_do_movel(fornecedor):
+    """A área de um móvel só; vazia é não atender lugar nenhum."""
+    return areas_do_movel([fornecedor]).get(fornecedor.pk, frozenset())
+
+
+def movel_cobre(area, regiao):
+    """Se o endereço na `regiao` está na `area` do móvel — `regiao_esta_em` (G47).
+    Cidade na área cobre a cidade e todo bairro dela; bairro na área cobre só ele.
+    Por isso o endereço só com a cidade (*"Meu bairro não está na lista"*) só é
+    atendido por quem declarou a cidade inteira. Região nula (CEP fora das
+    curadas) nunca."""
+    return regiao is not None and any(regiao_esta_em(regiao, alvo_id) for alvo_id in area)
+
+
 def criar_politicas_condicao_padrao(fornecedor):
     """§3.3.1, §4.9 — chamado por `Fornecedor.save()` na criação. Ausência de
     linha é ambígua; as três nascem com `atende=False`, o dono revisa depois."""

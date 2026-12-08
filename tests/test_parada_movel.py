@@ -578,6 +578,51 @@ def test_clean_aceita_o_caso_certo(movel, construir):
     construir(movel).full_clean()
 
 
+def _bairro_na_area(movel, cidade, nome="Centro", ativa=True):
+    """T-082 — um bairro da `cidade` na área do móvel (*"só alguns bairros"*)."""
+    bairro = Regiao.objects.create(nome=nome, uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=cidade, ativa=ativa)
+    AtendimentoRegiao.objects.create(
+        fornecedor=movel.fornecedor, regiao=bairro, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+    return bairro
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
+def test_clean_aceita_a_cidade_de_quem_atende_so_alguns_bairros_dela(movel, construir):
+    """T-082, §3.8.3 — a vaga continua por cidade: quem declarou só um bairro
+    ATIVO da cidade abre parada e roteiro na cidade. O controle negativo é a
+    própria `descoberta`, recusada antes do bairro."""
+    with pytest.raises(ValidationError):
+        construir(movel, regiao=movel.descoberta).full_clean()
+    _bairro_na_area(movel, movel.descoberta)
+
+    construir(movel, regiao=movel.descoberta).full_clean()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
+def test_clean_recusa_a_cidade_de_quem_so_tem_bairro_inativo_nela(movel, construir):
+    """Só bairro ativo conta (§3.8.3): o inativo não abre a cidade."""
+    _bairro_na_area(movel, movel.descoberta, ativa=False)
+
+    with pytest.raises(ValidationError) as excinfo:
+        construir(movel, regiao=movel.descoberta).full_clean()
+    assert "não declarou atender" in str(excinfo.value)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
+def test_clean_recusa_parada_no_bairro_mesmo_declarado(movel, construir):
+    """A vaga é por cidade: o bairro na área não vira lugar de parada."""
+    bairro = _bairro_na_area(movel, movel.descoberta)
+
+    with pytest.raises(ValidationError) as excinfo:
+        construir(movel, regiao=bairro).full_clean()
+    assert list(excinfo.value.error_dict) == ["regiao"]
+    assert "por cidade" in str(excinfo.value)
+
+
 @pytest.mark.django_db
 def test_declarar_parada_passa_pelo_clean(movel):
     """A porta do serviço."""

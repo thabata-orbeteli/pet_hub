@@ -291,7 +291,7 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — G79 (bairro de área de Pet Móvel "em uso") sem construção e sem decisão de onde mora; o resto pronto; Dúvidas no commit da branch `tarefa/T-082-pet-movel-por-bairro` (08/12/2026) |
 | **Merge** | `manual` |
 
 **Objetivo.** O Pet Móvel declara, por cidade, *"a cidade inteira"* ou *"só alguns bairros"*

@@ -8,12 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.test import Client
 
 from agendamentos.models import BuscaSemResultado, ParadaMovel
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
 from contas.models import PerfilCliente
-from fornecedores.models import Fornecedor
+from fornecedores.models import AtendimentoRegiao, Fornecedor
 from nucleo.templatetags.apresentacao import reais
 from nucleo.tempo import hoje_parede
 from pets.models import Raca
@@ -546,3 +547,50 @@ def test_servico_sem_sessao_grava_sempre(tela):
     buscar_fornecedores(a)
     buscar_fornecedores(a)
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
+
+
+# ─── Pet Móvel por bairro — §3.8.3, pendência 35 (b) (T-082) ───
+
+ALGUNS_BAIRROS = "Atende alguns bairros de Cidade Teste"
+
+
+def _so_alguns_bairros(tela):
+    """O A Móvel troca a cidade inteira pelo Centro; o B continua com a cidade
+    inteira. A Vila é da mesma cidade e fica fora da área do A."""
+    centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=tela.regiao)
+    vila = Regiao.objects.create(nome="Vila", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=tela.regiao)
+    tela.atendimento_a.delete()
+    AtendimentoRegiao.objects.create(
+        fornecedor=tela.fornecedor_a_movel, regiao=centro, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+    return centro, vila
+
+
+@pytest.mark.django_db
+def test_visitante_so_com_a_cidade_ve_atende_alguns_bairros_so_no_cartao_de_quem_atende_alguns(tela):
+    """Quadro 19 e B7/B8: a linha fica no cartão do Pet Móvel que declarou só
+    alguns bairros; o que atende a cidade inteira não ganha linha nenhuma."""
+    _so_alguns_bairros(tela)
+    visitante = Client()
+    visitante.post("/busca/regiao/", {"cidade": str(tela.regiao.uuid)})
+
+    html = _html(visitante.get(URL))
+
+    assert ALGUNS_BAIRROS in _card(html, "A Móvel")
+    assert ALGUNS_BAIRROS not in _card(html, "B Móvel")
+
+
+@pytest.mark.django_db
+def test_com_endereco_o_movel_por_bairro_aparece_sem_a_linha_ou_nao_aparece(tela):
+    """Busca com endereço: no bairro declarado o A aparece, sem a linha; na Vila
+    ele some. O B (cidade inteira) aparece nos dois."""
+    centro, vila = _so_alguns_bairros(tela)
+    no_centro = endereco_em(tela.cliente, centro, apelido="Centro")
+    na_vila = endereco_em(tela.cliente, vila, apelido="Vila")
+
+    html_centro = _html(tela.client.get(URL, {"endereco": no_centro.pk}))
+    html_vila = _html(tela.client.get(URL, {"endereco": na_vila.pk}))
+
+    assert 'data-fornecedor="A Móvel"' in html_centro and 'data-fornecedor="B Móvel"' in html_centro
+    assert ALGUNS_BAIRROS not in html_centro
+    assert 'data-fornecedor="A Móvel"' not in html_vila and 'data-fornecedor="B Móvel"' in html_vila

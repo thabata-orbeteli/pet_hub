@@ -687,3 +687,110 @@ def test_movel_cujo_carrinho_nao_cabe_na_vaga_sai_da_lista(busca):
     resultados = buscar_fornecedores(busca.regiao, pet=busca.pet, servicos=[busca.banho])
 
     assert _nomes(resultados) == ["A Fixo", "B Móvel"]
+
+
+# ─── Pet Móvel por bairro — §3.8.3 (T-082) ───
+
+
+@pytest.fixture
+def por_bairro(busca):
+    """O A Móvel passa a atender, na cidade da busca, só alguns bairros: o Centro
+    (ativo) e o Antigo (INATIVO). A Vila é da mesma cidade e fica fora da área. O
+    B Móvel continua com a cidade inteira — o controle."""
+    regiao = busca.regiao
+
+    def bairro(nome, ativa=True):
+        return Regiao.objects.create(nome=nome, uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=regiao, ativa=ativa)
+
+    centro, vila, antigo = bairro("Centro"), bairro("Vila"), bairro("Antigo", ativa=False)
+    busca.atendimento_a.delete()
+    for area in (centro, antigo):
+        AtendimentoRegiao.objects.create(
+            fornecedor=busca.fornecedor_a_movel, regiao=area, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+        )
+    return SimpleNamespace(**vars(busca), centro=centro, vila=vila, antigo=antigo)
+
+
+@pytest.mark.django_db
+def test_endereco_em_bairro_declarado_aparece_e_em_outro_bairro_da_cidade_nao(por_bairro):
+    """Busca com endereço: cobre e aparece, ou não aparece — sem a linha. O B, que
+    declarou a cidade inteira, aparece nos dois (controle)."""
+    no_centro = buscar_fornecedores(por_bairro.regiao, regiao_do_endereco=por_bairro.centro)
+    na_vila = buscar_fornecedores(por_bairro.regiao, regiao_do_endereco=por_bairro.vila)
+
+    assert _nomes(no_centro) == ["A Móvel", "B Móvel"]
+    assert not any(resultado.atende_alguns_bairros for resultado in no_centro)
+    assert _nomes(na_vila) == ["B Móvel"]
+
+
+@pytest.mark.django_db
+def test_endereco_so_com_a_cidade_so_e_atendido_por_quem_declarou_a_cidade_inteira(por_bairro):
+    """*"Meu bairro não está na lista"* — a região do endereço é a própria cidade
+    (§3.8.1): o bairro declarado não a cobre."""
+    resultados = buscar_fornecedores(por_bairro.regiao, regiao_do_endereco=por_bairro.regiao)
+
+    assert _nomes(resultados) == ["B Móvel"]
+
+
+@pytest.mark.django_db
+def test_bairro_inativo_na_area_nao_conta(por_bairro):
+    """Só bairro ativo conta: o endereço no Antigo, declarado mas inativo, fica
+    fora; e quem só tem bairro inativo na cidade nem passa no corte por cidade."""
+    assert _nomes(buscar_fornecedores(por_bairro.regiao, regiao_do_endereco=por_bairro.antigo)) == ["B Móvel"]
+
+    AtendimentoRegiao.objects.filter(fornecedor=por_bairro.fornecedor_a_movel, regiao=por_bairro.centro).delete()
+
+    assert _nomes(buscar_fornecedores(por_bairro.regiao)) == ["B Móvel"]
+
+
+@pytest.mark.django_db
+def test_visitante_so_com_a_cidade_ve_a_linha_so_de_quem_atende_alguns_bairros(por_bairro):
+    """Sem endereço não há bairro a conferir: o A aparece, marcado; o B, que
+    declarou a cidade inteira, sem a marca."""
+    resultados = buscar_fornecedores(por_bairro.regiao)
+
+    assert _nomes(resultados) == ["A Móvel", "B Móvel"]
+    assert _resultado(resultados, por_bairro.fornecedor_a_movel).atende_alguns_bairros is True
+    assert _resultado(resultados, por_bairro.fornecedor_b_movel).atende_alguns_bairros is False
+
+
+@pytest.mark.django_db
+def test_o_mesmo_movel_mistura_cidade_inteira_e_alguns_bairros(por_bairro):
+    """A declaração é por cidade: na Outra Cidade o A atende inteira — sem a
+    linha, e qualquer bairro dela é coberto; na cidade da busca, só alguns."""
+    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    bairro_da_outra = Regiao.objects.create(nome="Jardim", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=outra)
+    AtendimentoRegiao.objects.create(
+        fornecedor=por_bairro.fornecedor_a_movel, regiao=outra, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+
+    na_outra = buscar_fornecedores(outra)
+
+    assert _nomes(na_outra) == ["A Móvel"]
+    assert na_outra[0].atende_alguns_bairros is False
+    assert _nomes(buscar_fornecedores(outra, regiao_do_endereco=bairro_da_outra)) == ["A Móvel"]
+    assert _resultado(buscar_fornecedores(por_bairro.regiao), por_bairro.fornecedor_a_movel).atende_alguns_bairros
+
+
+@pytest.mark.django_db
+def test_cidade_inteira_mais_um_bairro_dela_e_cidade_inteira(por_bairro):
+    """Com a linha na cidade, o bairro a mais não tira nada: sem a marca para o
+    visitante, e a Vila (fora dos bairros) continua coberta."""
+    AtendimentoRegiao.objects.create(
+        fornecedor=por_bairro.fornecedor_a_movel,
+        regiao=por_bairro.regiao,
+        tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
+    )
+
+    assert _resultado(buscar_fornecedores(por_bairro.regiao), por_bairro.fornecedor_a_movel).atende_alguns_bairros is False
+    assert "A Móvel" in _nomes(buscar_fornecedores(por_bairro.regiao, regiao_do_endereco=por_bairro.vila))
+
+
+@pytest.mark.django_db
+def test_busca_vazia_por_bairro_fora_da_area_conta_a_demanda(por_bairro):
+    """Ninguém cobre a Vila (o B sai da cidade): a busca com endereço fica vazia e
+    vira uma `BuscaSemResultado` da cidade — o bairro não entra na linha (§8.20)."""
+    por_bairro.atendimento_b.delete()
+
+    assert buscar_fornecedores(por_bairro.regiao, regiao_do_endereco=por_bairro.vila) == []
+    assert BuscaSemResultado.objects.get().regiao == por_bairro.regiao
