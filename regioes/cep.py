@@ -157,7 +157,8 @@ def preencher_por_cep(cep, cliente=None):
         motivo = Motivo.RECONHECIDO if faixa != cidade else Motivo.INDISPONIVEL
         return Preenchimento(cep=cep, motivo=motivo, cidade=cidade, regiao=faixa)
     except ViaCepIndisponivel:
-        logger.error("ViaCEP indisponível: o endereço seguiu só pela faixa de CEP (§3.8.1).")
+        # Sem "endereço" no texto: a busca anônima também passa por aqui (T-084).
+        logger.error("ViaCEP indisponível: o CEP seguiu só pela faixa de CEP (§3.8.1, G52).")
         motivo = Motivo.RECONHECIDO if faixa != cidade else Motivo.INDISPONIVEL
         return Preenchimento(cep=cep, motivo=motivo, cidade=cidade, regiao=faixa)
     if dados is None:
@@ -174,10 +175,14 @@ def preencher_por_cep(cep, cliente=None):
     if faixa != cidade:
         return Preenchimento(motivo=Motivo.RECONHECIDO, regiao=faixa, **base)
     if cidade is None or normalizar_nome(dados.cidade) != normalizar_nome(cidade.nome):
-        logger.error(
-            "A cidade do ViaCEP não é a da nossa faixa de CEP (%s): o endereço ficou na cidade, "
+        # Uma vez por janela e por cidade: a busca anônima (T-084) também passa por aqui,
+        # e um POST repetido não pode gastar a cota do Sentry (§4.23, como o teto).
+        nome = cidade.nome if cidade else "-"
+        _avisar_uma_vez(
+            f"viacep-divergente:{cidade.pk if cidade else '-'}",
+            "A cidade do ViaCEP não é a da nossa faixa de CEP (%s): o CEP ficou na cidade, "
             "sem bairro. Conferir a faixa (G20).",
-            cidade.nome if cidade else "-",
+            nome,
         )
         return Preenchimento(motivo=Motivo.DIVERGENTE, regiao=cidade, **base)
 

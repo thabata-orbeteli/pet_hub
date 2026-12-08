@@ -276,7 +276,8 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
     - Taxi dog (G57, §3.8.6): o fixo ganha `oferece_taxi_dog` (a declaração e a
       área com bairro ativo, T-011) e `taxi_dog_cobre_o_bairro`, conferido contra
       `regiao_do_endereco` — a região do endereço do tutor (o bairro, ou a cidade
-      quando ele escolheu *"Meu bairro não está na lista"*). Sem
+      quando ele escolheu *"Meu bairro não está na lista"*), ou o bairro que o CEP
+      da busca do visitante resolveu (T-084). Sem
       `regiao_do_endereco` (visitante só com a cidade) a cobertura é `None`: sem endereço não há bairro a conferir. O
       filtro "oferece taxi dog" é da view, sobre `oferece_taxi_dog`.
     - Pet Móvel por bairro (T-082, §3.8.3): com `regiao_do_endereco`, o móvel
