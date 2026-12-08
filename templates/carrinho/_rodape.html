@@ -4,7 +4,7 @@
     {% if carrinho.taxi_dog %}
     {% comment %}T-011 — o total separa pets e taxi dog, que é uma vez por reserva (§3.5.4, §4.20).{% endcomment %}
     <div class="space-y-1 border-t border-border pt-3 text-sm">
-        <p class="flex justify-between gap-4"><span>{{ carrinho.pets|nomes_dos_pets }}</span><span>{{ carrinho.subtotal_centavos|reais }}</span></p>
+        <p class="flex justify-between gap-4"><span>Subtotal · {{ carrinho.pets|nomes_dos_pets }}</span><span>{{ carrinho.subtotal_centavos|reais }}</span></p>
         <p class="flex justify-between gap-4"><span>Taxi dog (busca e entrega)</span><span>{{ carrinho.ida_e_volta.valor_centavos|preco_taxi_dog }}</span></p>
     </div>
     <p class="mt-2 flex justify-between text-lg font-semibold"><span>Total</span><span>{{ carrinho.total_centavos|reais }}</span></p>
@@ -18,7 +18,7 @@
     {% else %}
     <a href="{% url 'escolher_horario' fornecedor.uuid %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-center font-semibold text-brand-primary-fg">Escolher horário</a>
     {% endif %}
-    {% elif carrinho.blocos %}
+    {% elif carrinho.blocos and not carrinho.nenhum_pet_atendido %}
     <p class="text-sm text-text-muted">O valor e o horário aparecem quando todos os pets tiverem ao menos um serviço.</p>
     {% endif %}
 </div>

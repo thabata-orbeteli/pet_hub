@@ -16,6 +16,7 @@ from nucleo.templatetags.apresentacao import (
     artigo,
     ate_o_dia,
     com_artigo,
+    com_de,
     dia,
     entre,
     faixa_horario,
@@ -279,3 +280,12 @@ def test_os_tres_filtros_estao_registrados_no_template():
     )
 
     assert html == "R$ 1.234,50|Incluso|15h00–15h10"
+
+
+@pytest.mark.parametrize(
+    ("sexo", "esperado"),
+    [(Sexo.MACHO, "do Thor"), (Sexo.FEMEA, "da Thor"), (None, "de Thor"), ("X", "de Thor")],
+)
+def test_com_de_junta_do_da_de_ao_nome_e_sexo_impossivel_cai_em_de(sexo, esperado):
+    """G54 — "o banho do Thor" · "da Lulu" · "de Mel" (`marca-identidade.md` §5.2.1)."""
+    assert com_de(_pet(sexo)) == esperado

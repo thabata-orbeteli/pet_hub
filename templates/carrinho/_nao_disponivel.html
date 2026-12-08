@@ -1,0 +1,7 @@
+{% load apresentacao %}{% comment %}
+G53 / pendências 13 e 20 — o que não se pode colocar na reserva é TEXTO com o motivo, nunca
+controle desabilitado e nunca esmaecido: ícone e texto na cor cheia (`text-text-main`, sem
+opacidade — `docs/arch/telas.md` §17.11.2, `marca-identidade.md` §6.7). Com `n` (um
+`ServicoNaoOferecido`): o serviço, "Não indicado." + o motivo da plataforma, ou
+"Não disponível." + o texto do pet shop. Com `pet`: o pet que o lugar não atende.
+{% endcomment %}<p class="flex items-start gap-2 py-1 text-sm text-text-main"><svg class="mt-0.5 size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg><span class="min-w-0 flex-1">{% if n %}<strong class="font-semibold">{{ n.servico.nome }}</strong> · <strong class="font-semibold">{% if n.tipo == "bloqueado" %}Não indicado.{% else %}Não disponível.{% endif %}</strong> {{ n.texto }}{% else %}<strong class="font-semibold">Não disponível.</strong> Esse lugar não atende o perfil {{ pet|com_de }}.{% endif %}</span></p>

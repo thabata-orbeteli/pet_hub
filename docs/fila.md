@@ -589,7 +589,7 @@ falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência a
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — estados de endereço do Pet Móvel ("Fora da área", "nenhum endereço na área") esperam o bloco de endereço do carrinho (T-062); o resto está na branch |
 | **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
 
 **Objetivo.** O carrinho mostra o bloqueado ou indisponível **por ícone e texto, sem
