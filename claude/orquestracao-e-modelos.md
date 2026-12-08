@@ -838,3 +838,41 @@ tarefa *"fechar …"* tem duas revisões, e as duas são obrigatórias:
 
 Achado bloqueante de qualquer das duas revisões impede a tag `etapa/*-fechada`. O aviso
 *"Fechamento de etapa"* do `lembrete-etapa` (acima) repete esta regra.
+
+### 10.7 Filas na nuvem — os agendamentos e a Action `abrir-pr`
+
+*(07/12/2026)* Duas tarefas agendadas do claude.ai rodam a fila na nuvem, sem a Thábata no
+terminal. **O texto de cada uma mora no agendador, não no repositório**; aqui fica o que o
+repositório precisa cumprir para elas.
+
+| Agendamento | Modelo | Quando (Brasília) | Pega |
+|---|---|---|---|
+| *Pet Hub — fila automática* | Sonnet | 0:25, 4:25, 8:25, 12:25, 16:25, 20:25 | até 2 tarefas por rodada, das que o `escolher_modelo` manda para Sonnet |
+| *Pet Hub — fila automática (Opus)* | Opus | 2:25, 6:25, 10:25, 14:25, 18:25, 22:25 | 1 tarefa por rodada, das de Opus — menos as com `revisor-financeiro`, as *"fechar …"* (§10.6) e as que pedem dependência nova, segredo, `settings.py` ou `render.yaml` |
+
+- **O filtro:** só Etapa **E3.5** (decisão de 05/12/2026), `código`, `a fazer`, sem branch no
+  origin, sem dependência na fila e com o *"Para se"* livre. Quando a E3.5 acaba, as duas param
+  e dizem por quê.
+- **O limite:** 5 branches `tarefa/*` e `aplicar/*` no origin — as das duas filas e as das
+  sessões no terminal, juntas.
+- **Nenhuma faz merge.** Merge na `main` é deploy, e o que resta da E3.5 toca agenda, carrinho
+  e migration, onde o CI verde não prova o comportamento (§10.5). O merge é da Thábata.
+- **O PR abre sozinho.** A nuvem não tem `gh api` (`deny`, §4.3) nem ferramenta do GitHub. A
+  sessão põe no commit da tarefa a linha **`PR-automatico: pronto`** — ou
+  **`PR-automatico: rascunho`**, se a tarefa ficou `parado` com Dúvidas — e a Action
+  `.github/workflows/abrir-pr.yml` abre o PR com o título e o corpo do commit e **dispara o CI
+  na branch** (PR aberto pelo `GITHUB_TOKEN` não dispara o `pull_request`, e o portão exige o
+  `test`). A sessão espera o PR aparecer (`git ls-remote origin 'refs/pull/*/head'`), arquiva
+  a tarefa `pronto` com o número (`fila.py --arquivar`), faz push e dá o link no resumo. Se o
+  PR não aparece, ela dá o link de abrir (`/compare/main...<branch>?expand=1`) e não arquiva.
+- **Commit sem a linha não abre nada:** a sessão no terminal continua abrindo o PR pelo MCP, e
+  a Action não corre com ela.
+- **O PR sai na conta `github-actions[bot]`**, e o portão pergunta por isso
+  (`portao-merge.py`, *"não foi aberto pela conta"*): o merge desses PRs é sempre da Thábata,
+  pelo GitHub ou com o *"sim"* no terminal. Rascunho que fica pronto não muda sozinho:
+  *"Ready for review"* é clique dela.
+- **Pré-requisito, ligado pela Thábata:** Settings → Actions → General → *"Allow GitHub Actions
+  to create and approve pull requests"*. Sem ele, o job fica vermelho e a sessão dá o link de
+  abrir o PR.
+- **Cada rodada termina num resumo** cuja primeira linha é 🟢 (andando), 🟡 (andando, com algo
+  para ela) ou 🔴 (parada, com o motivo). O que ficou em aberto: G107.

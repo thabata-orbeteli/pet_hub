@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # A Action `abrir-pr` dispara o CI no PR que ela abre: PR aberto pelo GITHUB_TOKEN não
+  # dispara o `pull_request` (claude/orquestracao-e-modelos.md §10.7).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -50,7 +53,8 @@ jobs:
   test-local:
     name: test
     # PR de fork nunca chega ao runner da máquina dela.
-    if: vars.CI_RUNNER == 'self-hosted' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    # `workflow_dispatch` só sai de quem escreve no repositório, como o `push`.
+    if: vars.CI_RUNNER == 'self-hosted' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, pethub-ci]
     env:
       DJANGO_SECRET_KEY: chave-somente-para-ci-nao-e-segredo-real
