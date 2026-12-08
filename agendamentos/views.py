@@ -108,10 +108,11 @@ def busca(request):
     A região vem, nesta ordem, de: (1) o `?endereco=` do tutor logado; (2) a
     sessão — onde a escolha por botão ou por CEP fica, e pode ser trocada a
     qualquer momento; (3) o endereço padrão do tutor, como conveniência para quem
-    já tem cadastro. ⚠️ **Esta view só LÊ a escolha** — quem a grava é
-    `escolher_regiao`, por POST: um GET que escrevesse sessão (e, numa cidade sem
-    pet shop, uma `BuscaSemResultado`) seria seguido por robô e embutível numa
-    página de terceiros. O CEP também nunca passa por aqui: entra no corpo de um
+    já tem cadastro. ⚠️ **GET não grava no banco, exceto o registro de demanda
+    (`BuscaSemResultado`, uma por visitante + região + dia — T-057); pode guardar
+    a seleção (pet, endereço) na sessão.** A escolha da região, porém, só quem a
+    grava é `escolher_regiao`, por POST: um GET que a trocasse seria seguido por
+    robô e embutível numa página de terceiros. O CEP também nunca passa por aqui: entra no corpo de um
     POST (§16.3).
 
     O filtro de pet é só de quem está logado como tutor: pet e endereço de outro
@@ -157,7 +158,13 @@ def busca(request):
         endereco = next((e for e in enderecos if cidade_da_busca(e.regiao) == regiao), None)
 
     resultados = (
-        buscar_fornecedores(regiao, pet, marcados or None, regiao_do_endereco=endereco.regiao if endereco else None)
+        buscar_fornecedores(
+            regiao,
+            pet,
+            marcados or None,
+            regiao_do_endereco=endereco.regiao if endereco else None,
+            sessao=request.session,
+        )
         if regiao is not None
         else None
     )

@@ -189,10 +189,33 @@ def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_d
     )
 
 
-def _registrar_ausencia(regiao, pet, servicos):
+CHAVE_DEMANDA_NA_SESSAO = "demanda_registrada"
+
+
+def _marcador_de_hoje(sessao, hoje):
+    """Marcador na sessão do visitante: `{"dia": "AAAA-MM-DD", "regioes": [ids]}`.
+    Guarda só ids de região curada e o dia — nada que identifique quem buscou
+    entra na linha (§16). Dia que passou zera a lista. Limitações aceitas no
+    piloto: sessão nova (cookie apagado, logout) conta de novo."""
+    marcador = sessao.get(CHAVE_DEMANDA_NA_SESSAO)
+    if not isinstance(marcador, dict) or marcador.get("dia") != hoje.isoformat():
+        marcador = {"dia": hoje.isoformat(), "regioes": []}
+    return marcador
+
+
+def _registrar_ausencia(regiao, pet, servicos, sessao=None):
     """§4.13, §8.20 — a busca que não achou ninguém vira uma linha. Conta
-    buscas, não pessoas: nada de quem buscou entra (§16). `servicos` entra
-    mesmo sem pet — é o que a pessoa procurou."""
+    DEMANDA, não requisição (T-057): com `sessao`, uma linha por visitante
+    (a sessão) + região + dia — recarregar a página ou trocar filtro por HTMX
+    não soma. Outra região ou outro dia contam de novo. Sem `sessao` (chamada
+    de serviço) grava sempre. Nada de quem buscou entra na linha (§16).
+    O marcador só é gravado DEPOIS da linha: se o `create` falhar, a próxima
+    busca ainda conta. `servicos` entra mesmo sem pet."""
+    marcador = None
+    if sessao is not None:
+        marcador = _marcador_de_hoje(sessao, hoje_parede())
+        if regiao.pk in marcador["regioes"]:
+            return
     BuscaSemResultado.objects.create(
         regiao=regiao,
         especie=pet.especie if pet is not None else None,
@@ -200,9 +223,12 @@ def _registrar_ausencia(regiao, pet, servicos):
         pelagem=pet.pelagem if pet is not None else None,
         servicos=sorted(servico.pk for servico in servicos or []),
     )
+    if marcador is not None:
+        marcador["regioes"].append(regiao.pk)
+        sessao[CHAVE_DEMANDA_NA_SESSAO] = marcador
 
 
-def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None):
+def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None, sessao=None):
     """Quem atende a região do cliente, em ordem (nome, id) — a ordenação de
     verdade é onda 2 (§3.8.6).
 
@@ -227,7 +253,8 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
       quando ele escolheu *"Meu bairro não está na lista"*). Sem
       `regiao_do_endereco` (visitante só com a cidade) a cobertura é `None`: sem endereço não há bairro a conferir. O
       filtro "oferece taxi dog" é da view, sobre `oferece_taxi_dog`.
-    - Lista vazia grava uma `BuscaSemResultado` (§8.20).
+    - Lista vazia grava uma `BuscaSemResultado` (§8.20); com `sessao`, no máximo
+      uma por visitante + região + dia (T-057). Sem `sessao`, grava sempre.
     """
     if regiao.tipo != Regiao.Tipo.CIDADE:
         raise ValueError(f"A busca é por CIDADE na onda 1 (§3.5.5.7) — recebeu {regiao.tipo} ({regiao}).")
@@ -258,5 +285,5 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
                 resultados.append(linha)
 
     if not resultados:
-        _registrar_ausencia(regiao, pet, servicos)
+        _registrar_ausencia(regiao, pet, servicos, sessao)
     return resultados
