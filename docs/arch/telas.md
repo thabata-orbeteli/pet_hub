@@ -845,8 +845,11 @@ pessoa da plataforma com acesso ao back-office.
 9. **A coordenada é digitada pela dona na aprovação, só para Pet Shop** (endereço da loja). Pet
    Móvel não tem coordenada. **Sem geocodificador** (`architecture.md`
    §6); a fonte **não pode ser o Google** (cláusula 6.3, `docs/arch/roadmap.md` §8.17).
-10. **Pet Móvel declara só cidades.** Bairro, só depois do teste. Nos textos, **`{região}` é o
-    nível que o fornecedor declarou** (cidade no Pet Móvel).
+10. **Pet Móvel declara, por cidade, a cidade inteira ou só alguns bairros**
+    (`docs/arch/modelagem-dados.md` §3.8.3; `architecture.md` §6, 26/11); a vaga continua por
+    cidade. Nos textos, **`{região}` é o nível que o fornecedor declarou** (no Pet Móvel, a
+    cidade ou o bairro). *(08/12/2026: dizia "só cidades; bairro, só depois do teste",
+    desatualizado desde 26/11 — Dúvida 3 da T-082, PR #100.)*
 11. **Uma conta por celular. A mesma conta pode ser tutor e dono**, com a troca *"Meus pets /
     Meu pet shop"* (T-075). O modelo já permite: `PerfilCliente` e `Membro` são tabelas
     independentes (`docs/arch/modelagem-dados.md` §3.1).
