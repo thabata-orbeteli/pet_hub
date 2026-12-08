@@ -19,6 +19,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from agendamentos import views as agendamentos_views
+from agendamentos import views_equipe
 from contas import views as contas_views
 from fornecedores import views as fornecedores_views
 from nucleo import views as nucleo_views
@@ -65,6 +66,10 @@ urlpatterns = [
     path('conta/enderecos/<uuid:endereco_uuid>/padrao/', contas_views.endereco_padrao, name='endereco_padrao'),
     path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
     path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
+    path('equipe/', views_equipe.visao_geral, name='equipe'),
+    path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
+    path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),
+    path('equipe/demanda/', views_equipe.demanda, name='equipe_demanda'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     path('admin/', admin.site.urls),

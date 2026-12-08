@@ -202,3 +202,25 @@ def proxima_vaga(inicio):
         raise ValueError("proxima_vaga exige datetime com fuso (aware).")
     local = inicio.astimezone(fuso_parede())
     return f"{dia(local.date())}, {hora_parede(inicio)}"
+
+
+@register.filter
+def dia_e_hora(inicio):
+    """`qui 19/11 · 15h` — o atendimento numa linha de tabela do Painel da
+    equipe (`painel-equipe.html` P3, P6), em hora de PAREDE. Naive é recusado,
+    pelo mesmo motivo de `faixa_horario`."""
+    if inicio.tzinfo is None:
+        raise ValueError("dia_e_hora exige datetime com fuso (aware).")
+    local = inicio.astimezone(fuso_parede())
+    return f"{_DIAS_CURTOS[local.weekday()]} {local:%d/%m} · {hora_parede(inicio)}"
+
+
+@register.filter
+def telefone(numero):
+    """`11988881234` → `(11) 98888-1234`; `1144445555` → `(11) 4444-5555`. O
+    `PerfilCliente.telefone` é texto livre (até a conta do tutor, T-014, validar
+    o formato): o que não for 10 ou 11 dígitos sai como está, nunca adivinhado."""
+    digitos = "".join(c for c in numero if c not in " -()")
+    if not (digitos.isascii() and digitos.isdigit()) or len(digitos) not in (10, 11):
+        return numero
+    return f"({digitos[:2]}) {digitos[2:-4]}-{digitos[-4:]}"

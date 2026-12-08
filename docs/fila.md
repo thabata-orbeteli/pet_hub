@@ -733,7 +733,7 @@ eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, *
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — a régua do "Hoje" (o que aconteceu hoje × o atendimento de hoje) e o Pix vencido antes da T-067 sem decisão; o painel pronto com a recomendação; Dúvidas no commit da branch `tarefa/T-065-painel-da-equipe` (08/12/2026) |
 | **Merge** | `manual` |
 
 **Objetivo.** Uma tela só para a equipe (superusuário), somente leitura, com: **Hoje**
