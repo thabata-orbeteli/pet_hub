@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Adicionar endereço · {{ fornecedor.nome }} · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}T-062 — "Adicionar endereço" no carrinho (carrinho.html 13–15, 22–24): o formulário da conta, com a recusa da cidade que este fornecedor não atende.{% endcomment %}
+<p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+<h1 class="text-titulo-pagina font-display font-bold">Adicionar endereço</h1>
+{% url 'carrinho_endereco_novo' fornecedor.uuid as acao %}
+{% include "contas/_form_endereco.html" with acao=acao botao="Usar este endereço" %}
+<a href="{% url 'carrinho' fornecedor.uuid %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar ao carrinho</a>
+{% endblock %}

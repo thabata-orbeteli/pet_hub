@@ -19,6 +19,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 
 from agendamentos import views as agendamentos_views
+from contas import views as contas_views
 from fornecedores import views as fornecedores_views
 from nucleo import views as nucleo_views
 from pets import views as pets_views
@@ -45,8 +46,23 @@ urlpatterns = [
         agendamentos_views.carrinho_ida_e_volta,
         name='carrinho_ida_e_volta',
     ),
+    path(
+        'fornecedores/<uuid:fornecedor_uuid>/carrinho/endereco/',
+        agendamentos_views.carrinho_endereco,
+        name='carrinho_endereco',
+    ),
+    path(
+        'fornecedores/<uuid:fornecedor_uuid>/carrinho/endereco/novo/',
+        agendamentos_views.carrinho_endereco_novo,
+        name='carrinho_endereco_novo',
+    ),
     path('fornecedores/<uuid:fornecedor_uuid>/horario/', agendamentos_views.escolher_horario, name='escolher_horario'),
     path('fornecedores/<uuid:fornecedor_uuid>/confirmar/', agendamentos_views.confirmar, name='confirmar'),
+    path('conta/enderecos/', contas_views.enderecos, name='enderecos'),
+    path('conta/enderecos/novo/', contas_views.endereco_novo, name='endereco_novo'),
+    path('conta/enderecos/<uuid:endereco_uuid>/', contas_views.endereco_editar, name='endereco_editar'),
+    path('conta/enderecos/<uuid:endereco_uuid>/apagar/', contas_views.endereco_apagar, name='endereco_apagar'),
+    path('conta/enderecos/<uuid:endereco_uuid>/padrao/', contas_views.endereco_padrao, name='endereco_padrao'),
     path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
     path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
     path('health/', nucleo_views.health, name='health'),

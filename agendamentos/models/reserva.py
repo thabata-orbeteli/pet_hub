@@ -59,6 +59,12 @@ class Reserva(ModeloBase):
         blank=True,
         related_name="reservas",
     )
+    # A marca "bairro escolhido pelo tutor" do `Endereco`, copiada junto (§3.8.1,
+    # §3.8.4 — T-062): a montagem do taxi dog (T-030) continua verdadeira se o tutor
+    # editar o endereço depois. Fora do CHECK "inteiro ou nenhum" de propósito: não é
+    # dado pessoal sozinha e "zerar" é voltar a `False` — sem endereço, `criar_reserva`
+    # grava `False`, e a anonimização (§16.4, T-042) a zera junto com os seis.
+    endereco_bairro_escolhido_pelo_tutor = models.BooleanField(default=False)
 
     # ─── O taxi dog (§3.5.4, §3.6.2) — T-011 ───
     # Por RESERVA, não por pet: um taxi dog busca todos os pets da ida. O valor é

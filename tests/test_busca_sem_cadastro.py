@@ -87,7 +87,7 @@ def viacep_responde(monkeypatch):
                 raise resultado
             return resultado
 
-        monkeypatch.setattr(viacep, "consultar_cep", falso)
+        monkeypatch.setattr("regioes.cep.consultar_cep", falso)
         return chamadas
 
     return configurar

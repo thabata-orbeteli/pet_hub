@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+<h1 class="text-titulo-pagina font-display font-bold">{{ titulo }}</h1>
+{% if endereco %}
+{% url 'endereco_editar' endereco.uuid as acao %}
+{% include "contas/_form_endereco.html" with acao=acao botao="Salvar alterações" %}
+<a href="{% url 'endereco_apagar' endereco.uuid %}" class="mt-4 flex min-h-toque w-full items-center justify-center rounded-lg border border-danger px-4 font-semibold text-danger">Apagar este endereço</a>
+{% else %}
+{% url 'endereco_novo' as acao %}
+{% include "contas/_form_endereco.html" with acao=acao botao="Salvar endereço" %}
+{% endif %}
+<a href="{% url 'enderecos' %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar aos endereços</a>
+{% endblock %}

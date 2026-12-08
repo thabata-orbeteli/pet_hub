@@ -19,7 +19,14 @@ from catalogo.models import Servico
 from catalogo.services import Composicao, compor_atendimento, servicos_oferecidos
 from contas.models import Endereco
 from fornecedores.models import Fornecedor
-from fornecedores.services import area_de_taxi_dog, taxi_dog_cobre, valor_do_taxi_dog
+from fornecedores.services import (
+    area_de_taxi_dog,
+    area_do_movel,
+    area_toca_a_cidade,
+    movel_cobre,
+    taxi_dog_cobre,
+    valor_do_taxi_dog,
+)
 from nucleo.services import ReservaInvalida
 from nucleo.tempo import hoje_parede
 from pets.models import Pet
@@ -76,10 +83,41 @@ class IdaEVolta:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class ForaDaAreaDoMovel:
+    """Um endereço do tutor fora da área do Pet Móvel — texto, nunca opção
+    (`docs/mocks/carrinho.html` 12, 17, 20): *"Fora da área. Esse lugar não atende
+    {região}."*. `regiao` no nível declarado (`docs/arch/telas.md` §17.11.2): a
+    cidade quando o móvel não atende nada nela; senão a região do endereço (o
+    bairro, ou a cidade de *"Meu bairro não está na lista"*). `None` sem região."""
+
+    endereco: Endereco
+    regiao: Regiao | None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class EnderecoDoAtendimento:
+    """O *"Endereço do atendimento"* do Pet Móvel (T-062, §17.11.2): os endereços na
+    área viram opção; os de fora, texto. `endereco`: o marcado — o guardado na
+    sessão, se está na área; senão o padrão, se está na área; senão nenhum (endereço
+    errado leva a van à casa errada, e o sistema não palpita)."""
+
+    na_area: tuple[Endereco, ...]
+    fora_da_area: tuple[ForaDaAreaDoMovel, ...]
+    endereco: Endereco | None
+
+    @property
+    def sem_endereco_na_area(self):
+        """Só endereços fora da área (quadro 20): sem botão de continuar; as saídas
+        são *"Adicionar endereço"* e *"Ver outros lugares"*."""
+        return not self.na_area and bool(self.fora_da_area)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class Carrinho:
     blocos: tuple[Bloco, ...]
     pets_fora: tuple[Pet, ...]
     ida_e_volta: IdaEVolta | None = None
+    endereco_do_atendimento: EnderecoDoAtendimento | None = None  # só o Pet Móvel
 
     @property
     def pronto(self):
@@ -110,12 +148,36 @@ class Carrinho:
     @property
     def falta(self):
         """O que falta, além dos serviços, para escolher o horário — a linha embaixo
-        do botão desativado (`marca-identidade.md` §6.7). `None` se nada falta."""
+        do botão desativado (`marca-identidade.md` §6.7). `None` se nada falta — ou se
+        não há botão (`sem_saida`)."""
+        if self.endereco_do_atendimento is not None:
+            atendimento = self.endereco_do_atendimento
+            if atendimento.endereco is not None or atendimento.sem_endereco_na_area:
+                return None
+            return MENSAGEM_FALTA_ESCOLHER_ENDERECO if atendimento.na_area else MENSAGEM_FALTA_ENDERECO
         if not self.taxi_dog or self.ida_e_volta.endereco is not None:
             return None
         if self.ida_e_volta.na_area:
-            return "Falta escolher o endereço do atendimento."
-        return "Falta o endereço do atendimento."
+            return MENSAGEM_FALTA_ESCOLHER_ENDERECO
+        return MENSAGEM_FALTA_ENDERECO
+
+    @property
+    def sem_saida(self):
+        """Pet Móvel com todos os endereços fora da área (quadro 20): não há botão de
+        continuar, nem desativado — as saídas ficam no bloco do endereço."""
+        return self.endereco_do_atendimento is not None and self.endereco_do_atendimento.sem_endereco_na_area
+
+    @property
+    def endereco(self):
+        """O endereço do atendimento escolhido: do Pet Móvel, ou do taxi dog quando o
+        tutor o escolheu; `None` no Pet Shop sem taxi dog."""
+        if self.endereco_do_atendimento is not None:
+            return self.endereco_do_atendimento.endereco
+        return self.ida_e_volta.endereco if self.taxi_dog else None
+
+
+MENSAGEM_FALTA_ESCOLHER_ENDERECO = "Falta escolher o endereço do atendimento."
+MENSAGEM_FALTA_ENDERECO = "Falta o endereço do atendimento."
 
 
 def normalizar_observacao(texto):
@@ -252,16 +314,51 @@ def guardar_endereco(sessao, fornecedor, endereco):
     sessao[_chave(fornecedor)] = estado
 
 
-def endereco_guardado(sessao, fornecedor, perfil):
-    """O endereço do tutor que vale agora: o guardado, se ainda é DELE (§16.1);
-    senão o primeiro na ordem da busca (padrão, depois o mais antigo). `None` se
-    o tutor não tem nenhum."""
-    enderecos = perfil.enderecos.select_related("regiao")
-    if guardado := _ids([_estado(sessao, fornecedor).get("endereco")]):
-        encontrado = enderecos.filter(pk=guardado[0]).first()
-        if encontrado is not None:
-            return encontrado
-    return enderecos.order_by("-padrao", "criado_em", "id").first()
+def _enderecos_do_tutor(perfil):
+    """Os endereços na ordem da tela: o padrão primeiro, depois o mais antigo."""
+    return list(perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id"))
+
+
+def _marcado(sessao, fornecedor, na_area):
+    """O endereço que vem marcado: o guardado na sessão, se está entre `na_area`;
+    senão o padrão, se está; senão nenhum — sem padrão o sistema não palpita
+    (`docs/arch/telas.md` §17.11.8). O guardado é relido contra os endereços do
+    tutor: id de outro tutor na sessão não entra (§16.1)."""
+    guardado = _ids([_estado(sessao, fornecedor).get("endereco")])
+    marcado = next((e for e in na_area if guardado and e.pk == guardado[0]), None)
+    return marcado or next((e for e in na_area if e.padrao), None)
+
+
+def _regiao_fora_do_movel(area, regiao):
+    """A região que o texto *"Esse lugar não atende {região}."* nomeia, no nível
+    declarado (§17.11.2): a cidade, quando o móvel não atende nada nela; senão a
+    região do endereço (o bairro, ou a cidade sem bairro)."""
+    if regiao is None:
+        return None
+    cidade = regiao.pai if regiao.tipo == Regiao.Tipo.BAIRRO else regiao
+    if cidade is None:
+        return regiao
+    return regiao if area_toca_a_cidade(area, cidade) else cidade
+
+
+def endereco_do_atendimento(sessao, fornecedor, perfil):
+    """O `EnderecoDoAtendimento` do Pet Móvel; `None` para o Pet Shop (o endereço
+    dele é o do taxi dog, em `ida_e_volta`). Na área = `movel_cobre`, a mesma regra
+    da busca, da grade e de `criar_reserva` (T-082)."""
+    if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
+        return None
+    area = area_do_movel(fornecedor)
+    na_area, fora_da_area = [], []
+    for endereco in _enderecos_do_tutor(perfil):
+        if movel_cobre(area, endereco.regiao):
+            na_area.append(endereco)
+        else:
+            fora_da_area.append(ForaDaAreaDoMovel(endereco, _regiao_fora_do_movel(area, endereco.regiao)))
+    return EnderecoDoAtendimento(
+        na_area=tuple(na_area),
+        fora_da_area=tuple(fora_da_area),
+        endereco=_marcado(sessao, fornecedor, na_area),
+    )
 
 
 def guardar_escolha(sessao, fornecedor, parada, pets, endereco):
@@ -356,18 +453,14 @@ def ida_e_volta(sessao, fornecedor, perfil):
     area = area_de_taxi_dog(fornecedor)
     if not area:
         return None
-    enderecos = perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id")
     na_area, fora_da_area = [], []
-    for endereco in enderecos:
+    for endereco in _enderecos_do_tutor(perfil):
         if taxi_dog_cobre(area, endereco.regiao):
             na_area.append(endereco)
         else:
             regiao = endereco.regiao
             fora_da_area.append(ForaDaArea(endereco, regiao if regiao and regiao.tipo == Regiao.Tipo.BAIRRO else None))
-    guardado = _ids([_estado(sessao, fornecedor).get("endereco")])
-    marcado = next((e for e in na_area if guardado and e.pk == guardado[0]), None)
-    if marcado is None:
-        marcado = next((e for e in na_area if e.padrao), None)
+    marcado = _marcado(sessao, fornecedor, na_area)
     disponivel = bool(na_area) or not fora_da_area
     return IdaEVolta(
         valor_centavos=valor_do_taxi_dog(fornecedor),
@@ -414,4 +507,9 @@ def montar(sessao, fornecedor, perfil):
 
     no_carrinho = [bloco.pet.pk for bloco in blocos]
     pets_fora = tuple(perfil.pets.exclude(pk__in=no_carrinho).order_by("nome", "id"))
-    return Carrinho(blocos=tuple(blocos), pets_fora=pets_fora, ida_e_volta=ida_e_volta(sessao, fornecedor, perfil))
+    return Carrinho(
+        blocos=tuple(blocos),
+        pets_fora=pets_fora,
+        ida_e_volta=ida_e_volta(sessao, fornecedor, perfil),
+        endereco_do_atendimento=endereco_do_atendimento(sessao, fornecedor, perfil),
+    )

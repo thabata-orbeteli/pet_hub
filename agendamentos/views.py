@@ -13,7 +13,6 @@ from agendamentos.carrinho import (
     adicionar_pet,
     atualizar_pet,
     descartar_escolha,
-    endereco_guardado,
     escolha_fixo_guardada,
     escolha_guardada,
     guardar_endereco,
@@ -47,13 +46,15 @@ from agendamentos.services.reserva import cabe_na_vaga, mensagem_movel_fora_da_a
 from catalogo.services import servicos_aplicaveis
 from contas.acesso import exige_cliente
 from contas.models import Endereco, PerfilCliente
+from contas.views import endereco_ou_404, formulario_de_endereco
 from fornecedores.models import Fornecedor
-from fornecedores.services import area_do_movel, movel_cobre
+from fornecedores.services import area_de_taxi_dog, area_do_movel, area_toca_a_cidade, movel_cobre
 from nucleo.marca import marca
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Pet
 from regioes import viacep
+from regioes.cep import TetoDeConsultas, consultar_com_teto
 from regioes.services import (
     cep_valido,
     cidade_ativa_por_uuid,
@@ -237,8 +238,9 @@ def escolher_regiao(request):
     dado de visitante fora do servidor (§16) e menos chamada externa por POST
     anônimo (G52). Com o ViaCEP fora do ar a faixa decide sozinha, e a falha
     vira `logger.error` — evento no Sentry, não degradação em silêncio (§4.23) —
-    SEM o CEP. Sem região curada não há o que gravar em `BuscaSemResultado` (a
-    FK é NOT NULL)."""
+    SEM o CEP. A consulta passa pelo teto GLOBAL de consultas (`regioes.cep`, G106
+    (2)): passar dele é como o ViaCEP fora do ar. Sem região curada não há o que
+    gravar em `BuscaSemResultado` (a FK é NOT NULL)."""
     if (valor := request.POST.get("cidade")) is not None:
         regiao = cidade_ativa_por_uuid(valor)
         if regiao is None:
@@ -258,9 +260,11 @@ def escolher_regiao(request):
         return redirect("busca")
 
     try:
-        if viacep.consultar_cep(cep) is None:
+        if consultar_com_teto(cep) is None:
             messages.error(request, MENSAGEM_CEP_NAO_ENCONTRADO)
             return redirect("busca")
+    except TetoDeConsultas:
+        pass  # o teto global (G106 (2)) já foi ao logger; a faixa decide sozinha
     except viacep.ViaCepIndisponivel:
         logger.error("ViaCEP indisponível: a busca por CEP seguiu só pela faixa de CEP (§3.8.7, G52).")
 
@@ -445,6 +449,71 @@ def carrinho_ida_e_volta(request, fornecedor_uuid):
     return redirect(url)
 
 
+def _pede_endereco(fornecedor):
+    """§3.6.10 — o endereço do atendimento só existe no Pet Móvel e no Pet Shop que
+    oferece taxi dog. No Pet Shop sem taxi dog as rotas do endereço são 404: o
+    atendimento é na loja, e a reserva não guarda endereço."""
+    if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
+        return True
+    return bool(area_de_taxi_dog(fornecedor))
+
+
+@exige_cliente
+@require_POST
+def carrinho_endereco(request, fornecedor_uuid):
+    """Escolhe o endereço do atendimento do Pet Móvel (T-062, `carrinho.html` 12 e
+    17): `endereco` é o `uuid` (§4.2, regra da T-081). Endereço de outro tutor: 404,
+    nada guardado (§16.1). Escolher aqui vale só para esta reserva — **não muda o
+    padrão** (`docs/arch/telas.md` §17.11.8). Se está na área, `montar` relê a cada
+    tela; a escolha de horário feita para outro endereço cai (`guardar_endereco`)."""
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    if not _pede_endereco(fornecedor):
+        raise Http404
+    endereco = endereco_ou_404(_perfil(request), request.POST.get("endereco"))
+    guardar_endereco(request.session, fornecedor, endereco)
+    url = f"{reverse('carrinho', args=[fornecedor.uuid])}#endereco-do-atendimento"
+    if request.headers.get("HX-Request"):
+        return HttpResponse(headers={"HX-Redirect": url})
+    return redirect(url)
+
+
+def _cidade_que_o_fornecedor_nao_atende(fornecedor):
+    """A recusa do carrinho pelo CEP (`carrinho.html` 15, caso 1): a cidade do CEP é
+    nossa, mas este fornecedor não atende NADA nela — nem a cidade inteira, nem um
+    bairro (Pet Móvel), nem um bairro do taxi dog (Pet Shop). Bairro que fica fora
+    não é recusado aqui: o endereço é salvo e aparece como *"Fora da área."*."""
+
+    def recusar(preenchimento):
+        cidade = preenchimento.cidade
+        if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
+            if area_toca_a_cidade(area_do_movel(fornecedor), cidade):
+                return None
+            return f"{fornecedor.nome} não atende {cidade.nome}."
+        if area_toca_a_cidade(area_de_taxi_dog(fornecedor), cidade):
+            return None
+        return f"O taxi dog deste pet shop não busca em {cidade.nome}."
+
+    return recusar
+
+
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def carrinho_endereco_novo(request, fornecedor_uuid):
+    """*"Adicionar endereço"* no carrinho (`carrinho.html` 13–15, 22–24): o mesmo
+    formulário da conta, com a recusa da cidade que este fornecedor não atende. O
+    endereço é sempre salvo na conta (a reserva copia o salvo) e fica escolhido para
+    esta reserva; o primeiro vira o padrão, os outros não mudam o padrão."""
+    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    if not _pede_endereco(fornecedor):
+        raise Http404
+    perfil = _perfil(request)
+    salvo, contexto = formulario_de_endereco(request, perfil, recusar=_cidade_que_o_fornecedor_nao_atende(fornecedor))
+    if salvo is not None:
+        guardar_endereco(request.session, fornecedor, salvo)
+        return redirect(f"{reverse('carrinho', args=[fornecedor.uuid])}#endereco-do-atendimento")
+    return render(request, "carrinho/endereco.html", {**contexto, "fornecedor": fornecedor})
+
+
 def _sem_grade(fornecedor, endereco, carrinho_atual):
     """Só do MÓVEL. Por que NÃO há grade de horários para este fornecedor, endereço e carrinho:
     `(mensagem, None)`; ou `(None, cidade)` quando há — a cidade é a região das
@@ -507,8 +576,10 @@ def escolher_horario(request, fornecedor_uuid):
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
         return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
-    if carrinho_atual.falta:  # taxi dog sem endereço (T-011): o botão do carrinho já dizia
+    if carrinho_atual.falta:  # sem endereço do atendimento (T-011, T-062): o botão do carrinho já dizia
         messages.warning(request, carrinho_atual.falta)
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+    if carrinho_atual.sem_saida:  # Pet Móvel sem endereço na área: o carrinho mostra as saídas
         return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
         if request.method == "POST":
@@ -521,7 +592,7 @@ def escolher_horario(request, fornecedor_uuid):
         guardar_endereco(request.session, fornecedor, _endereco_do_tutor(perfil, id_endereco))
         return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)  # URL limpa: recarregar não reaplica
 
-    endereco = endereco_guardado(request.session, fornecedor, perfil)
+    endereco = carrinho_atual.endereco  # escolhido no carrinho (T-062)
     mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
     n_pets = len(carrinho_atual.blocos)
     dias, selecao = (), None
@@ -535,7 +606,6 @@ def escolher_horario(request, fornecedor_uuid):
     contexto = {
         "fornecedor": fornecedor,
         "carrinho": carrinho_atual,
-        "enderecos": perfil.enderecos.order_by("-padrao", "criado_em", "id"),
         "endereco": endereco,
         "mensagem": mensagem,
         "dias": dias,
@@ -642,7 +712,7 @@ def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
     pet alheio ou fora do carrinho: 404 (§16.1) — nada é guardado. Parada que não
     cabe mais os pets escolhidos: aviso e a grade recarrega sem ela (§10.6); nunca
     uma reserva pela metade (§10.5)."""
-    endereco = endereco_guardado(request.session, fornecedor, perfil)
+    endereco = carrinho_atual.endereco
     mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
     if mensagem is not None:
         return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)  # o GET mostra o porquê
@@ -711,7 +781,9 @@ def confirmar(request, fornecedor_uuid):
         contexto = {"fornecedor": fornecedor, "selecao_fixo": selecao, "carrinho": carrinho_atual}
         return render(request, "carrinho/confirmar.html", contexto)
 
-    endereco = endereco_guardado(request.session, fornecedor, perfil)
+    if carrinho_atual.sem_saida:
+        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+    endereco = carrinho_atual.endereco
     mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
     selecao = (
         None if mensagem else escolha_vigente(request.session, fornecedor, carrinho_atual, endereco, cidade)

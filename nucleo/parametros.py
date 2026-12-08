@@ -48,6 +48,17 @@ REGISTRO = {
         "architecture.md §4.18",
         "Largura da faixa de horário mostrada ao cliente — nunca o minuto cravado",
     ),
+    "VIACEP_CONSULTAS_POR_TUTOR_POR_HORA": Parametro(
+        20,
+        "docs/architecture.md §7, G106 (2) · T-062",
+        "Teto de consultas ao ViaCEP de um tutor na última hora — passar dele não bloqueia: segue como ViaCEP fora do ar",
+    ),
+    "VIACEP_CONSULTAS_POR_HORA": Parametro(
+        300,
+        "docs/architecture.md §7, G106 (2) · T-062",
+        "Teto GLOBAL de consultas ao ViaCEP na última hora, das três portas (tutor, fornecedor, busca anônima) — "
+        "protege o IP do servidor do bloqueio do ViaCEP",
+    ),
 }
 
 

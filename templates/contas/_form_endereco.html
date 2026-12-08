@@ -1,0 +1,134 @@
+{% comment %}
+O formulário de endereço do tutor (T-062) — o MESMO no carrinho e em /conta/enderecos/
+(docs/arch/telas.md §17.11.2, §17.11.8; carrinho.html 13–15, 22–24; conta-tutor.html 6, 9, 29, 30).
+Dois passos: o CEP, e o resto. O CEP vai sempre no corpo do POST, nunca na URL (§16.3).
+Variáveis: acao, botao; e o contexto de contas.views.formulario_de_endereco.
+{% endcomment %}
+<form method="post" action="{{ acao }}" class="mt-4 space-y-4" id="form-endereco" novalidate>
+    {% csrf_token %}
+    {% if etapa == "cep" %}
+    <div>
+        <label for="id_cep" class="text-sm font-medium text-text-main">CEP</label>
+        <input type="text" name="cep" id="id_cep" value="{{ cep }}" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000"{% if erro_cep %} aria-invalid="true" aria-describedby="erro-cep"{% endif %} class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+        {% if erro_cep %}<p id="erro-cep" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erro_cep }}</p>{% endif %}
+    </div>
+    <button type="submit" name="etapa" value="cep" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Continuar</button>
+    {% else %}
+    <input type="hidden" name="cep_consultado" value="{{ cep }}">
+    <div>
+        <label for="id_cep" class="text-sm font-medium text-text-main">CEP</label>
+        <div class="mt-1 flex gap-2">
+            <input type="text" name="cep" id="id_cep" value="{{ cep }}" inputmode="numeric" autocomplete="postal-code" maxlength="9" class="min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+            <button type="submit" name="etapa" value="cep" class="inline-flex min-h-toque shrink-0 items-center rounded-lg border border-brand-primary px-3 text-sm font-medium text-brand-primary">Trocar CEP</button>
+        </div>
+        <p class="mt-2 flex items-start gap-2 text-sm text-text-main"><svg class="mt-0.5 size-4 shrink-0 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><span>{% if resumo.rua and not pede_rua %}{{ resumo.rua }} · {% endif %}{% if resumo.bairro %}{{ resumo.bairro }} · {% endif %}{{ resumo.cidade }}{% if resumo.uf %} ({{ resumo.uf }}){% endif %}</span></p>
+    </div>
+
+    {% if pede_rua %}
+    <div>
+        <label for="id_logradouro" class="text-sm font-medium text-text-main">Rua</label>
+        <input type="text" name="logradouro" id="id_logradouro" value="{{ valores.logradouro|default:'' }}" maxlength="200" autocomplete="address-line1"{% if erros.logradouro %} aria-invalid="true"{% endif %} class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+        {% if erros.logradouro %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.logradouro }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if pede_bairro %}
+    <fieldset id="bairros" data-cidade="{{ resumo.cidade }}">
+        <legend class="text-sm font-medium text-text-main">Bairro</legend>
+        <p class="mt-1 text-sm text-text-main">Não encontramos seu bairro. Escolha na lista:</p>
+        <label for="id_busca_bairro" class="mt-2 block text-sm text-text-muted">Buscar bairro de {{ resumo.cidade }}</label>
+        <input type="search" id="id_busca_bairro" placeholder="Digite parte do nome" autocomplete="off" class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base" hidden>
+        <p id="contagem-bairros" class="mt-2 text-sm text-text-muted" aria-live="polite">{{ bairros|length }} bairro{{ bairros|length|pluralize }} de {{ resumo.cidade }}</p>
+        <div class="mt-1 max-h-72 overflow-y-auto rounded-lg border border-border bg-surface-raised">
+            {% for b in bairros %}
+            <label class="flex min-h-toque items-center gap-3 border-b border-border px-3 has-[:checked]:font-semibold" data-bairro="{{ b.nome }}">
+                <input type="radio" name="bairro" value="{{ b.uuid }}"{% if valores.bairro == b.uuid|stringformat:"s" %} checked{% endif %} class="size-5 shrink-0 accent-brand-primary">{{ b.nome }}
+            </label>
+            {% endfor %}
+            <p id="sem-bairro" class="px-3 py-3 text-sm text-text-main" hidden></p>
+            <label class="flex min-h-toque items-center gap-3 px-3 has-[:checked]:font-semibold">
+                <input type="radio" name="bairro" value="{{ nao_esta_na_lista }}"{% if valores.bairro == nao_esta_na_lista %} checked{% endif %} class="size-5 shrink-0 accent-brand-primary">Meu bairro não está na lista
+            </label>
+        </div>
+        <p id="bairro-escolhido" class="mt-2 text-sm text-text-main" hidden></p>
+        {% if erros.bairro %}<p class="mt-1 text-sm font-semibold text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.bairro }}</p>{% endif %}
+    </fieldset>
+    {% endif %}
+
+    <div>
+        <label for="id_numero" class="text-sm font-medium text-text-main">Número</label>
+        <input type="text" name="numero" id="id_numero" value="{{ valores.numero|default:'' }}" maxlength="20" aria-describedby="dica-numero"{% if erros.numero %} aria-invalid="true"{% endif %} class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+        <p id="dica-numero" class="mt-1 text-sm text-text-muted">Sem número? Use S/N.</p>
+        {% if erros.numero %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.numero }}</p>{% endif %}
+    </div>
+
+    <div>
+        <label for="id_complemento" class="text-sm font-medium text-text-main">Complemento (opcional)</label>
+        <input type="text" name="complemento" id="id_complemento" value="{{ valores.complemento|default:'' }}" maxlength="100" autocomplete="address-line2" class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+        {% if erros.complemento %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.complemento }}</p>{% endif %}
+    </div>
+
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">Salvar como</legend>
+        <div class="mt-1 flex gap-2">
+            {% for v, r in salvar_como_opcoes %}
+            <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                <input type="radio" name="salvar_como" value="{{ v }}"{% if valores.salvar_como == v %} checked{% endif %} class="sr-only">{{ r }}
+            </label>
+            {% endfor %}
+        </div>
+    </fieldset>
+
+    <div id="nome-do-endereco">
+        <label for="id_nome" class="text-sm font-medium text-text-main">Nome do endereço</label>
+        <input type="text" name="nome" id="id_nome" value="{{ valores.nome|default:'' }}" maxlength="50" placeholder="Ex: Casa da Bia" class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+        {% if erros.nome %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.nome }}</p>{% endif %}
+    </div>
+
+    <button type="submit" name="etapa" value="salvar" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">{{ botao }}</button>
+    {% if erros.bairro or erros.logradouro %}<p class="text-sm font-semibold text-text-main">{% firstof erros.bairro erros.logradouro %}</p>{% endif %}
+
+    <script>
+    /* Só conveniência: o servidor confere tudo de novo e o texto da busca nunca é enviado
+       (o campo não tem name). Filtra a lista de bairros por qualquer parte do nome, sem
+       acento e sem caixa, e esconde "Nome do endereço" fora de "Outro". Sem JS, tudo aparece. */
+    (function () {
+        var form = document.getElementById("form-endereco");
+        var nome = document.getElementById("nome-do-endereco");
+        function outro() { var c = form.querySelector("[name=salvar_como]:checked"); return c && c.value === "outro"; }
+        function mostrarNome() { nome.hidden = !outro() && !nome.querySelector("input").value; }
+        form.querySelectorAll("[name=salvar_como]").forEach(function (r) { r.addEventListener("change", mostrarNome); });
+        mostrarNome();
+
+        var lista = document.getElementById("bairros");
+        if (!lista) return;
+        var busca = document.getElementById("id_busca_bairro");
+        var contagem = document.getElementById("contagem-bairros");
+        var vazio = document.getElementById("sem-bairro");
+        var escolhido = document.getElementById("bairro-escolhido");
+        var cidade = lista.dataset.cidade;
+        var itens = Array.prototype.slice.call(lista.querySelectorAll("[data-bairro]"));
+        function chave(t) { return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^0-9a-z]+/g, " ").trim(); }
+        function filtrar() {
+            var q = chave(busca.value), n = 0;
+            itens.forEach(function (l) { var ok = !q || chave(l.dataset.bairro).indexOf(q) !== -1; l.hidden = !ok; if (ok) n++; });
+            var texto = busca.value.trim();
+            if (!q) contagem.textContent = n + (n === 1 ? " bairro de " : " bairros de ") + cidade;
+            else if (n) contagem.textContent = n + (n === 1 ? " bairro com “" : " bairros com “") + texto + "”";
+            else contagem.textContent = "";
+            vazio.hidden = !!(n || !q);
+            vazio.textContent = n || !q ? "" : "Nenhum bairro de " + cidade + " com “" + texto + "”. Confira o nome ou apague a busca para ver a lista inteira.";
+        }
+        function marcar() {
+            var c = lista.querySelector("[data-bairro] input:checked");
+            escolhido.hidden = !c;
+            escolhido.textContent = c ? "Bairro escolhido: " + c.closest("label").dataset.bairro : "";
+        }
+        busca.hidden = false;
+        busca.addEventListener("input", filtrar);
+        lista.querySelectorAll("[name=bairro]").forEach(function (r) { r.addEventListener("change", marcar); });
+        marcar();
+    })();
+    </script>
+    {% endif %}
+</form>

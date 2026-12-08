@@ -2131,7 +2131,7 @@ lançar (`docs/status.md` §11.1, item 1).
 **Objetivo.** Excluir conta anonimiza — **só exclui conta sem reserva futura ativa**; todo modelo
 com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.clean()`).
 
-**Referência.** `docs/arch/seguranca-lgpd.md` §16.4, §16.1, `architecture.md` §4.1.1, §6 (19/11) · G39.
+**Referência.** `docs/arch/seguranca-lgpd.md` §16.4, §16.1, `architecture.md` §4.1.1, §6 (19/11) · G39 · G108.
 
 **Pronto quando.**
 - testes: excluir anonimiza e mantém reservas e eventos; conta com reserva futura ativa não é
@@ -2139,6 +2139,9 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   a B) que falha se surgir modelo novo sem caso; G39(b) com as duas portas.
 - testes: `Agendamento.observacao_atendimento` anonimizado, e o campo na lista do
   `docs/arch/seguranca-lgpd.md` §16.4 (A13).
+- *(T-062, 08/12/2026)* testes: a marca `Reserva.endereco_bairro_escolhido_pelo_tutor` volta a
+  `False` junto com os seis campos do endereço (§16.4); as linhas de `ConsultaViaCep` do tutor
+  seguem o que o G108 decidir.
 - o fluxo completo do `docs/arch/seguranca-lgpd.md` §16.4.1: senha para confirmar
   e saída da conta na hora; e-mail *"Sua conta foi excluída"*; **aguardando Pix conta como
   reserva futura ativa**, e a recusa lista as saídas; **o tutor bloqueado pode excluir**.

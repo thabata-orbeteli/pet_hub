@@ -252,13 +252,15 @@ def _campos_do_snapshot(composicao):
 
 
 def _campos_do_endereco(endereco):
-    """§3.6.10, §4.7 — as seis colunas do endereço da `Reserva`, COPIADAS da
+    """§3.6.10, §4.7 — as seis colunas do endereço da `Reserva` e a marca do bairro, COPIADAS da
     instância que `_validar_endereco` conferiu: o que vale é o endereço cuja
     região foi aceita, não uma releitura. Sem endereço (fixo sem taxi dog), as
-    seis ficam nulas — o ramo "nenhum" do CHECK `reserva_endereco_inteiro_ou_nenhum`."""
+    seis ficam nulas — o ramo "nenhum" do CHECK `reserva_endereco_inteiro_ou_nenhum` — e
+    a marca "bairro escolhido pelo tutor" fica `False` (T-062)."""
     if endereco is None:
-        return {}
+        return {"endereco_bairro_escolhido_pelo_tutor": False}
     return {
+        "endereco_bairro_escolhido_pelo_tutor": endereco.bairro_escolhido_pelo_tutor,
         "endereco_cep": endereco.cep,
         "endereco_logradouro": endereco.logradouro,
         "endereco_numero": endereco.numero,
