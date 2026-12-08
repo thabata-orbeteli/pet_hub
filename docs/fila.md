@@ -320,31 +320,6 @@ Pet Móvel conta como "em uso".
 **Para se.** depois da T-012 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **35**, item (b).
 
-### T-057 · busca sem resultado conta demanda, não requisição
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** `BuscaSemResultado` registra uma linha por visitante + região + dia [D2], sem
-contar recarga nem troca de filtro por HTMX; a docstring da `busca` passa a dizer a regra *"GET
-não grava no banco, exceto o registro de demanda; pode guardar a seleção (pet, endereço) na
-sessão"* (A8).
-
-**Referência.** `docs/status.md` §12 A6, A8 · `architecture.md` §4.13.
-
-**Pronto quando.**
-- testes: recarregar e trocar filtro não criam linha nova; outra região ou outro dia criam
-  (controle); GET de `carrinho` e `escolher_horario` não cria linha no banco.
-- tela: nenhuma.
-
-**Para se.** Nenhuma além da lista de parada.
-
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
 
 > Fica **logo depois da T-057, antes da T-013** (*"Como usar"*): a T-013 mostra a
