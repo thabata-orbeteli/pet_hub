@@ -542,39 +542,6 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 **Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · houver pendência
 aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-016 · meus agendamentos: lista + detalhe, leitura
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-> `revisor-de-seguranca`: segurança (reserva de outro tutor e o endereço
-> guardado nela).
-
-**Objetivo.** O tutor vê os próximos e os anteriores, e o detalhe de cada um, só leitura.
-
-**Referência.** `docs/arch/telas.md` §17.11.16 (parte).
-
-**Pronto quando.**
-- testes: o tutor só vê as próprias reservas (a de outro → 404); próximos × anteriores pela
-  data; o detalhe traz *"Você pode cancelar sem custo até {data}"*.
-- testes: reserva cancelada fica em "Próximos" com o selo **"Cancelada"** até a data
-  passar, e depois vai para "Anteriores" — para todo cancelamento, de quem quer que seja
-  (`docs/arch/telas.md` §17.11.16).
-- *(pergunta 12 e pendência 5)* reserva `EXPIRADO` aparece como **"Reserva expirada"**,
-  com o selo **"Cancelada"**, pela mesma regra; o detalhe diz **"Total da reserva"**, nunca
-  *"Total pago"* (`tutor-agendamentos.html` B, B2).
-- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
-  `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
-- tela: `tutor-agendamentos.html` (lista e detalhe), três tamanhos.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 **— Operação —**
 
 ### T-017 · C6 agenda do dia
