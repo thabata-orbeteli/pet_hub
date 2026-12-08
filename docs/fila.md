@@ -306,43 +306,6 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
 **Para se.** Houver pendência aberta para estas telas em *"Pendências para o designer"*
 (`docs/telas.md`) — **34**.
 
-### T-082 · Pet Móvel por bairro na busca e na reserva
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** O Pet Móvel declara, por cidade, *"a cidade inteira"* ou *"só alguns bairros"*
-(`AtendimentoRegiao` `ATENDIMENTO_MOVEL` com `regiao` `CIDADE` ou `BAIRRO`; o mesmo fornecedor
-pode misturar), e a busca e a reserva conferem a cobertura com `regiao_esta_em(região do
-endereço, área declarada)`, a regra da T-010 — só bairros ativos contam. A vaga (`ParadaMovel`)
-continua por cidade: nada muda no padrão semanal, no gerador nem em Vagas. Busca com endereço:
-cobre e aparece, ou não aparece. Visitante só com a cidade: o Pet Móvel que atende só alguns
-bairros aparece com *"Atende alguns bairros de {cidade}"*. Reserva fora da área: recusada com
-*"Fora da área. Esse lugar não atende {região}."* (o texto da T-037). Na G79, bairro de área de
-Pet Móvel conta como "em uso".
-
-**Referência.** `architecture.md` §6 (linha de 26/11), G79 · `docs/arch/modelagem-dados.md`
-§3.8.2, §3.8.3 · `docs/telas.md`, pendência 35.
-
-**Pronto quando.**
-- testes: endereço em bairro declarado aparece na busca e reserva; endereço em outro bairro da
-  mesma cidade não aparece e a reserva é recusada com *"Fora da área. Esse lugar não atende
-  {região}."*; Pet Móvel que declarou a cidade inteira segue igual (controle); endereço só com a
-  cidade (*"Meu bairro não está na lista"*) só é atendido por quem declarou a cidade inteira;
-  visitante só com a cidade vê *"Atende alguns bairros de {cidade}"*; bairro inativo na área não
-  conta; G79 — bairro de área de Pet Móvel conta como "em uso".
-- tela: `busca.html` e `busca-tablet-desktop.html` — a linha *"Atende alguns bairros de
-  {cidade}"* no cartão do Pet Móvel.
-
-**Para se.** depois da T-012 · houver pendência aberta para esta tela em *"Pendências para o
-designer"* (`docs/telas.md`) — **35**, item (b).
-
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
 
 > Fica **logo depois da T-057, antes da T-013** (*"Como usar"*): a T-013 mostra a
@@ -698,6 +661,73 @@ opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
   e os textos da busca — pendências **13, 20 e 23** *(resolvidas)*.
 
 **Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **13, 20 e 23**.
+
+### T-083 · bairro em uso nunca é desativado (G79)
+
+> Decisão da Thábata em 08/12/2026 (Dúvida 1 da T-082, PR #100): o G79 sai do G73 e vira
+> tarefa própria agora, porque o Admin de `Regiao` já deixa desativar qualquer bairro.
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Desativar um bairro é recusado, com o motivo, quando ele está **em uso**: algum
+endereço de tutor, endereço de fornecedor, área de taxi dog (`AtendimentoRegiao` `TAXI_DOG`) ou
+área de Pet Móvel (`AtendimentoRegiao` `ATENDIMENTO_MOVEL`) aponta para ele. Uma regra só,
+`bairro_em_uso`, que o Admin de `Regiao` usa agora e a tela de curadoria (G73) vai reusar.
+Nada é reclassificado nem apagado ao desativar (descartado na G79).
+
+**Referência.** `architecture.md` G79, G73, G78 · `docs/arch/modelagem-dados.md` §3.8.2,
+§3.8.3.
+
+**Pronto quando.**
+- testes: cada uma das quatro fontes, sozinha, deixa o bairro em uso, e a desativação é
+  recusada dizendo qual fonte; bairro sem nenhuma fonte é desativado (controle); reativar nunca
+  é barrado; a recusa vale no serviço e em toda porta do Admin que muda `ativa` (formulário e,
+  se existirem, edição na lista e ação em lote), cada porta com o seu teste.
+- tela: Admin de `Regiao` — a mensagem de recusa com o motivo.
+
+**Para se.** depois da T-082 · a regra precisar mexer em endereço, área ou reserva já gravados.
+
+### T-084 · visitante com CEP: a busca sabe o bairro
+
+> Decisão da Thábata em 08/12/2026 (Dúvida 2 da T-082, PR #100): tarefa nova, no lugar de
+> aceitar a busca só com a cidade.
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** O visitante sem conta que digita o CEP na busca fica com o **bairro**, não só
+com a cidade: o CEP resolve o bairro pelo serviço de CEP de `regioes` (o da T-062, que conta no
+teto do ViaCEP — G106), e a sessão guarda o id do bairro ao lado do da cidade. A busca usa esse
+bairro como usa o do endereço salvo (`regiao_esta_em`): o Pet Móvel que atende só alguns
+bairros aparece se cobre e some se não cobre, e o taxi dog segue a mesma regra. Bairro não
+reconhecido ou ViaCEP fora do ar: segue só com a cidade, como hoje.
+
+**Referência.** `docs/mocks/busca.html`, quadro 19 (*"Com o CEP, a busca sabe o bairro"*) ·
+`docs/arch/modelagem-dados.md` §3.8.3, §3.8.7 · `docs/arch/seguranca-lgpd.md` §16.3 ·
+`architecture.md` G106 e §6 (08/12).
+
+**Pronto quando.**
+- testes: visitante com CEP de bairro conhecido — o Pet Móvel só com alguns bairros aparece
+  se cobre o bairro e some se não cobre, sem *"Atende alguns bairros de {cidade}"*; o taxi dog
+  idem; CEP de bairro não reconhecido ou ViaCEP fora do ar → só a cidade, e a linha volta;
+  trocar de cidade limpa o bairro da sessão; a consulta conta no teto do ViaCEP (G106).
+- tela: `busca.html` e `busca-tablet-desktop.html` — quadro 19.
+
+**Para se.** depois da T-062 e da T-082 · houver pendência aberta para o quadro 19 em
+*"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-047 · fechar a E3.5
 

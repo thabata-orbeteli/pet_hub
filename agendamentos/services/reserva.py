@@ -60,7 +60,14 @@ from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from catalogo.services import compor_atendimento
 from fornecedores.models import Fornecedor, Profissional, Van
-from fornecedores.services import area_de_taxi_dog, declara_taxi_dog, taxi_dog_cobre, valor_do_taxi_dog
+from fornecedores.services import (
+    area_de_taxi_dog,
+    area_do_movel,
+    declara_taxi_dog,
+    movel_cobre,
+    taxi_dog_cobre,
+    valor_do_taxi_dog,
+)
 from nucleo.parametros import parametro
 from nucleo.services import ErroDeReserva, ReservaInvalida
 from nucleo.tempo import agora, fuso_parede, hora_parede
@@ -348,7 +355,8 @@ def _validar_endereco(cliente, fornecedor, itens, endereco, taxi_dog=False):
 
     - **Móvel:** cai na região da parada de cada pet. Roda antes de qualquer
       lock, com a parada que o chamador trouxe; a reconferência contra a parada
-      TRAVADA é o passo 1b de `_agendar_movel`.
+      TRAVADA é o passo 1b de `_agendar_movel`. E cai na área do Pet Móvel —
+      a cidade inteira ou só alguns bairros (T-082).
     - **Pet Shop com taxi dog (T-011):** cai na área do taxi dog — bairro ATIVO
       declarado, a regra de `fornecedores.services` que a busca e o carrinho usam.
       Endereço sem bairro (a cidade) ou fora das regiões curadas não é buscado.
@@ -372,6 +380,28 @@ def _validar_endereco(cliente, fornecedor, itens, endereco, taxi_dog=False):
             raise ReservaInvalida("O taxi dog deste pet shop não busca no endereço escolhido.")
         return
     _conferir_regiao_do_endereco(endereco, [(item.pet, item.parada) for item in itens])
+    _conferir_area_do_movel(fornecedor, endereco)
+
+
+MENSAGEM_MOVEL_FORA_DA_AREA = "Fora da área. Esse lugar não atende {regiao}."
+
+
+def mensagem_movel_fora_da_area(regiao):
+    """O texto da T-037 (`docs/arch/telas.md` §17.11.2). `{regiao}` é a região do
+    endereço: o bairro, ou a cidade quando o tutor escolheu *"Meu bairro não está
+    na lista"*."""
+    return MENSAGEM_MOVEL_FORA_DA_AREA.format(regiao=regiao.nome)
+
+
+def _conferir_area_do_movel(fornecedor, endereco):
+    """T-082, §3.8.3 — a vaga é por cidade, mas a área do Pet Móvel pode ser só
+    alguns bairros dela: o endereço cai na área (`movel_cobre`, a mesma regra da
+    busca). Roda depois de `_conferir_regiao_do_endereco`, então o endereço já
+    está na cidade da parada e tem região. Leitura sem lock: tirar bairro da área
+    vale para reservas novas (`docs/arch/telas.md` §17.11.19, item 28), e a área
+    não decide vaga nem van."""
+    if not movel_cobre(area_do_movel(fornecedor), endereco.regiao):
+        raise ReservaInvalida(mensagem_movel_fora_da_area(endereco.regiao))
 
 
 def _conferir_regiao_do_endereco(endereco, pares):
