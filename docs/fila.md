@@ -209,7 +209,7 @@ lê as duas listas.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `parado` — G106 (2) e (3) e o mecanismo do limite por tutor sem decisão; Dúvidas no commit da branch `tarefa/T-062-enderecos-do-tutor` (07/12/2026) |
+| **Status** | `a fazer` |
 | **Merge** | `manual` |
 
 **Objetivo.** No carrinho, *"Endereço do atendimento"* escolhe um endereço salvo ou *"Adicionar endereço"* (`docs/marca-identidade.md`
@@ -217,6 +217,10 @@ lê as duas listas.
 lista de endereços (editar, apagar). O endereço só é pedido quando o atendimento precisa (Pet
 Móvel ou taxi dog). O modelo já aceita vários endereços por tutor; a reserva continua guardando
 o snapshot. **A coordenada do tutor nunca é guardada** (`docs/arch/seguranca-lgpd.md` §16.3).
+
+**Enquanto Minha conta não existe** *(08/12/2026, Thábata)*: a lista de endereços é a página
+própria **`/conta/enderecos/`** (`exige_cliente`); a T-014 a liga em Minha conta. A T-062 não
+cria a casca de Minha conta.
 
 Minha conta tem *"Adicionar endereço"* (o mesmo formulário do carrinho) e *"Usar
 como padrão"* em cada endereço. O primeiro endereço salvo vira o padrão. Apagar o padrão: se
@@ -248,6 +252,25 @@ escolher. Escolher outro endereço no carrinho não muda o padrão (`docs/arch/t
   e apagar em laço sai do IP do servidor, e o ViaCEP bloqueia o IP, levando junto a busca por
   CEP dos anônimos. CEP inválido é recusado com mensagem aqui; o serviço só devolve região
   `None`.
+- *(G106 (2) e (3), decididos em 08/12/2026 pela Thábata)* **o limite:** tabela própria de
+  contagem — **sem o CEP**, só quem consultou (tutor, ou nenhum) e quando —, sem dependência
+  nova e sem `settings.py`. Conta **só a consulta que de fato sai para o ViaCEP**: CEP com
+  formato inválido e CEP fora das nossas faixas não saem e não contam. **Dois tetos altos**,
+  os dois em `nucleo/parametros.py` (§4.12): **por tutor** (ponto de partida: 20 por hora) e
+  **global**, valendo para as três portas que consultam o ViaCEP (`criar_endereco` do tutor,
+  `derivar_regiao_do_endereco` do fornecedor, `/busca/regiao/` anônima) — o valor de partida
+  do global vem no plano e é conferido na revisão do PR. **Passar do teto não bloqueia o
+  tutor:** a consulta não sai, o formulário segue como no *ViaCEP fora do ar* (lista de
+  bairros + rua à mão), e o evento vai para o `logger` sem o CEP (§4.23). Na busca anônima,
+  passar do teto segue como hoje com o ViaCEP fora do ar (a faixa decide sozinha). Testes:
+  acima do teto a consulta não sai e o endereço ainda é gravado; abaixo, sai (controle); o
+  teto de um tutor não afeta outro; o teto global vale também para `/busca/regiao/`; CEP
+  inválido e CEP fora das faixas não contam. A T-041 reusa a tabela (chave por IP).
+- *(G106 (3))* **o preenchimento pelo CEP é serviço genérico** em `regioes` — CEP → rua,
+  cidade, região, os bairros ativos da cidade da faixa e o motivo de não ter bairro
+  (reconhecido · nome não casou · vazio · ViaCEP fora do ar ou teto) —; a **rota HTTP é só a
+  do tutor**, com o CEP no corpo de um POST, nunca na URL. A T-070 reusa o serviço e escreve a
+  rota dela.
 - *(G80)* a região do endereço (ViaCEP) é resolvida **antes** de abrir qualquer
   `transaction.atomic`; teste que prova que a consulta não acontece com a transação aberta.
 - *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
@@ -319,31 +342,6 @@ Pet Móvel conta como "em uso".
 
 **Para se.** depois da T-012 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **35**, item (b).
-
-### T-057 · busca sem resultado conta demanda, não requisição
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** `BuscaSemResultado` registra uma linha por visitante + região + dia [D2], sem
-contar recarga nem troca de filtro por HTMX; a docstring da `busca` passa a dizer a regra *"GET
-não grava no banco, exceto o registro de demanda; pode guardar a seleção (pet, endereço) na
-sessão"* (A8).
-
-**Referência.** `docs/status.md` §12 A6, A8 · `architecture.md` §4.13.
-
-**Pronto quando.**
-- testes: recarregar e trocar filtro não criam linha nova; outra região ou outro dia criam
-  (controle); GET de `carrinho` e `escolher_horario` não cria linha no banco.
-- tela: nenhuma.
-
-**Para se.** Nenhuma além da lista de parada.
 
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
 
@@ -580,33 +578,6 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 
 **Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · houver pendência
 aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
-### T-015 · tela de cadastro do pet
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** Cadastro do pet em uma página, três blocos — sem campo novo.
-
-**Referência.** `docs/arch/telas.md` §17.11.9, `docs/arch/modelagem-dados.md` §3.3 · `marca-identidade.md` §6.10 ·
-`catalogo-servicos.md` (portes e pelagens).
-
-**Pronto quando.**
-- testes: bravo e necessidades sem resposta → *"Faltam {n} respostas."*; mês/ano grava o dia
-  1; porte nas bordas (9,99 kg `PEQUENO`, 10,00 kg `MEDIO`); pelagem sugerida pela raça, SRD sem
-  sugestão, gato só Curto e Longo; sexo opcional.
-- testes: `criar_pet` com sexo fora das opções é recusado na porta do serviço (A12).
-- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
-  `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
-- tela: `cadastro-pet.html` e `-tablet-desktop`.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-016 · meus agendamentos: lista + detalhe, leitura
 

@@ -58,10 +58,20 @@ def test_nenhum_segredo_chega_ao_job_local():
 
 def test_pr_de_fork_nunca_chega_ao_runner_local():
     # O script recusa repositório público, mas a trava não pode depender só dele.
+    # `workflow_dispatch` só sai de quem escreve no repositório — aqui, a Action
+    # `abrir-pr` (§10.7) —, como o `push`.
     assert (
         "if: vars.CI_RUNNER == 'self-hosted' && (github.event_name == 'push' || "
+        "github.event_name == 'workflow_dispatch' || "
         "github.event.pull_request.head.repo.full_name == github.repository)"
     ) in LOCAL
+
+
+def test_o_ci_aceita_o_disparo_da_action_que_abre_o_pr():
+    # PR aberto pelo GITHUB_TOKEN não dispara o `pull_request`; a Action `abrir-pr`
+    # dispara o CI na branch, e o portão acha o `test` no commit do PR.
+    gatilhos = CI.split("\npermissions:")[0]
+    assert "\n  workflow_dispatch:\n" in gatilhos
 
 
 def test_o_postgres_do_job_local_so_atende_por_socket():

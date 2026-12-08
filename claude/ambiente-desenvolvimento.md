@@ -427,6 +427,9 @@ pede para subir o Docker Desktop.
 na seção "Plano" do PR, o `sqlmigrate` em "Migrations", e o que mandaria parar vira pergunta
 em "Dúvidas", com a tarefa `parado` na branch.
 
+**Fila automática:** dois agendamentos do claude.ai (Sonnet e Opus) pegam a tarefa sozinhos,
+e o PR abre pela Action `abrir-pr` — `claude/orquestracao-e-modelos.md` §10.7.
+
 > ⚠️ **A nuvem não tem o `deny` do escopo user** (`~/.claude/settings.json`: leitura do
 > `.env`, `rm -rf`, `git push --force`, `git reset --hard`, `sudo`…). Valem só o
 > `allow`/`ask`/`deny` do `.claude/settings.json` do projeto, o pre-commit e o `pre-push`

@@ -30,3 +30,5 @@
 - T-045 · fechar a E3.5 · descartado: branch fechada em 16/11; fluxo virou branch por tarefa
 - T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog" · #93
 - T-011 · taxi dog na `Reserva` e no carrinho · #94
+- T-057 · busca sem resultado conta demanda, não requisição · #96
+- T-015 · tela de cadastro do pet · #97
