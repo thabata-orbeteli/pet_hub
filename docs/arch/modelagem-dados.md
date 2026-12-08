@@ -1333,9 +1333,9 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 > tutor, endereço de fornecedor, área de taxi dog (`AtendimentoRegiao` `TAXI_DOG`) ou área de Pet
 > Móvel (`AtendimentoRegiao` `ATENDIMENTO_MOVEL`) aponta para ele; a desativação é **recusada com o motivo**. Nome errado, duplicado ou aposentado se corrige
 > por **apelido** (`RegiaoApelido`), nunca desativando. **Descartado:** reclassificar
-> automaticamente ao desativar — mexeria em endereço e reserva sem ninguém olhar (G78). Entra
-> junto da tela de curadoria (G73); o gatilho da G79 continua *"antes de a curadoria desativar o
-> primeiro bairro"*.
+> automaticamente ao desativar — mexeria em endereço e reserva sem ninguém olhar (G78).
+> **Construído na T-083:** a regra única é `regioes.services.bairro_em_uso`, que o Admin de
+> `Regiao` usa e a tela de curadoria (G73) vai reusar; o que ficou em aberto está no G109.
  
 #### 3.8.3 O que cada tipo de fornecedor declara
  
