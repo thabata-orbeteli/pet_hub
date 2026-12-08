@@ -31,3 +31,4 @@
 - T-012 · busca: oferece taxi dog / cobre o bairro + filtro "Oferece taxi dog" · #93
 - T-011 · taxi dog na `Reserva` e no carrinho · #94
 - T-057 · busca sem resultado conta demanda, não requisição · #96
+- T-015 · tela de cadastro do pet · #97
