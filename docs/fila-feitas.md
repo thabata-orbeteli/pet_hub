@@ -34,3 +34,4 @@
 - T-015 · tela de cadastro do pet · #97
 - T-082 · Pet Móvel por bairro na busca e na reserva · #100
 - T-016 · meus agendamentos: lista + detalhe, leitura · #104
+- T-062 · endereços do tutor: vários salvos, com apelido · #106
