@@ -1,0 +1,60 @@
+# Abre o PR que a sessão na nuvem não consegue abrir (claude/orquestracao-e-modelos.md §10.7).
+#
+# A nuvem não tem `gh api` — negado no .claude/settings.json, porque o mesmo comando move a
+# `main` por fora do portão — nem ferramenta do GitHub. A sessão pede o PR com uma linha no
+# commit da tarefa: `PR-automatico: pronto`, ou `PR-automatico: rascunho` se a tarefa ficou
+# `parado`. Commit sem a linha (a sessão local, que abre o PR pelo MCP) não muda nada.
+#
+# PR aberto pelo GITHUB_TOKEN não dispara o `pull_request` do CI (regra do GitHub). Por isso
+# o job dispara o CI na branch: `workflow_dispatch` é a exceção da regra, e o portão acha o
+# `test` no commit do PR.
+#
+# ⚠️ Pede, em Settings → Actions → General, "Allow GitHub Actions to create and approve pull
+#    requests". Sem isso o `gh pr create` falha, o job fica vermelho, e a sessão na nuvem dá o
+#    link de abrir o PR à mão.
+# ⚠️ Nunca no runner da máquina (G95): lá um job anterior pode ler o ambiente dos seguintes,
+#    e este token escreve em PR. Sem checkout e sem action de terceiro: nada da branch roda
+#    com ele. Nada do evento entra no script por `${{ }}`: só por variável de ambiente.
+name: Abrir PR da nuvem
+
+on:
+  push:
+    branches: ['tarefa/**']
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: abrir-pr-${{ github.ref }}
+
+jobs:
+  abrir-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+      MENSAGEM: ${{ github.event.head_commit.message }}
+    steps:
+      - name: Abre o PR que o commit pede
+        run: |
+          set -euo pipefail
+          modo=$(printf '%s\n' "$MENSAGEM" | sed -n 's/^PR-automatico: *\(pronto\|rascunho\) *$/\1/p' | tail -n 1)
+          if [ -z "$modo" ]; then
+            echo "Commit sem a linha PR-automatico: nada a fazer."
+            exit 0
+          fi
+          existente=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existente" ]; then
+            echo "A branch já tem o PR #$existente."
+            exit 0
+          fi
+          titulo=$(printf '%s\n' "$MENSAGEM" | head -n 1)
+          printf '%s\n' "$MENSAGEM" | tail -n +2 | sed '1{/^$/d}' | grep -v '^PR-automatico:' > "$RUNNER_TEMP/corpo.md" || true
+          rascunho=()
+          if [ "$modo" = rascunho ]; then rascunho=(--draft); fi
+          gh pr create --base main --head "$BRANCH" --title "$titulo" --body-file "$RUNNER_TEMP/corpo.md" "${rascunho[@]}"
+          gh workflow run ci.yml --ref "$BRANCH"
