@@ -320,31 +320,6 @@ Pet Móvel conta como "em uso".
 **Para se.** depois da T-012 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **35**, item (b).
 
-### T-057 · busca sem resultado conta demanda, não requisição
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** `BuscaSemResultado` registra uma linha por visitante + região + dia [D2], sem
-contar recarga nem troca de filtro por HTMX; a docstring da `busca` passa a dizer a regra *"GET
-não grava no banco, exceto o registro de demanda; pode guardar a seleção (pet, endereço) na
-sessão"* (A8).
-
-**Referência.** `docs/status.md` §12 A6, A8 · `architecture.md` §4.13.
-
-**Pronto quando.**
-- testes: recarregar e trocar filtro não criam linha nova; outra região ou outro dia criam
-  (controle); GET de `carrinho` e `escolher_horario` não cria linha no banco.
-- tela: nenhuma.
-
-**Para se.** Nenhuma além da lista de parada.
-
 ### T-069 · status do fornecedor, campos da empresa e histórico administrativo
 
 > Fica **logo depois da T-057, antes da T-013** (*"Como usar"*): a T-013 mostra a
@@ -580,33 +555,6 @@ a sessão preserva busca e carrinho. O rate limit fica na T-041.
 
 **Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · houver pendência
 aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
-### T-015 · tela de cadastro do pet
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** Cadastro do pet em uma página, três blocos — sem campo novo.
-
-**Referência.** `docs/arch/telas.md` §17.11.9, `docs/arch/modelagem-dados.md` §3.3 · `marca-identidade.md` §6.10 ·
-`catalogo-servicos.md` (portes e pelagens).
-
-**Pronto quando.**
-- testes: bravo e necessidades sem resposta → *"Faltam {n} respostas."*; mês/ano grava o dia
-  1; porte nas bordas (9,99 kg `PEQUENO`, 10,00 kg `MEDIO`); pelagem sugerida pela raça, SRD sem
-  sugestão, gato só Curto e Longo; sexo opcional.
-- testes: `criar_pet` com sexo fora das opções é recusado na porta do serviço (A12).
-- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
-  `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
-- tela: `cadastro-pet.html` e `-tablet-desktop`.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-016 · meus agendamentos: lista + detalhe, leitura
 
