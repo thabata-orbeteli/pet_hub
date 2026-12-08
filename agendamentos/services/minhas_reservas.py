@@ -1,0 +1,183 @@
+"""Meus agendamentos — a leitura do tutor (T-016, `docs/arch/telas.md` §17.11.16).
+
+Só leitura: lista (próximos × anteriores) e detalhe. Cancelar, remarcar e
+avaliar são de outras tarefas (T-033 e seguintes) e não têm porta aqui.
+
+**O escopo é o tutor, não o `Membro`.** Quem consulta é o fluxo do cliente, sem
+`.para(membro)` (§16.1 é sobre dado de fornecedor): toda consulta daqui amarra
+em `cliente=`, e reserva de outro tutor é a mesma coisa que reserva que não
+existe — `None`, que a view transforma em 404.
+
+Próximos × anteriores é **pela data** (a data local do primeiro atendimento),
+não pelo instante: a reserva cancelada — de quem quer que seja, inclusive a
+expirada sem Pix — fica em "Próximos" com o selo "Cancelada" **até a data
+passar** (§17.11.16), e a regra vale igual para todos os status, para não haver
+dois comportamentos.
+"""
+
+import dataclasses
+import datetime
+
+from django.db.models import Min, Prefetch
+
+from agendamentos.models import Agendamento, Reserva, StatusAgendamento
+from nucleo.parametros import parametro
+from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
+from regioes.models import Regiao
+
+# Os status que ainda dá para cancelar — o aviso "sem custo até" só faz sentido
+# neles. `EM_ANDAMENTO` em diante o atendimento já começou.
+_CANCELAVEIS = frozenset({StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO})
+_ENCERRADOS_SEM_ATENDIMENTO = frozenset({StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO})
+
+# O selo do tutor (`marca-identidade.md` §6.2, `tutor-agendamentos.html` A, B, K, La).
+# Vocabulário do TUTOR, não o do painel: "Confirmado" aqui é o Pix confirmado
+# (status `AGENDADO`), não a resposta à régua — essa é a "confirmação" da agenda
+# do dia (§7.2), outro campo (§3.7.1).
+CANCELADA = "CANCELADA"
+SELO_DO_TUTOR = {
+    StatusAgendamento.AGUARDANDO_PAGAMENTO: "Aguardando Pix",
+    StatusAgendamento.AGENDADO: "Confirmado",
+    StatusAgendamento.EM_ANDAMENTO: StatusAgendamento.EM_ANDAMENTO.label,
+    StatusAgendamento.CONCLUIDO: StatusAgendamento.CONCLUIDO.label,
+    StatusAgendamento.NAO_COMPARECEU: StatusAgendamento.NAO_COMPARECEU.label,
+    StatusAgendamento.CANCELADO: "Cancelada",
+    StatusAgendamento.EXPIRADO: "Cancelada",
+    CANCELADA: "Cancelada",
+}
+
+# Qual status dá o selo da RESERVA quando os pets divergem: o que ainda pede
+# alguma coisa do tutor vem primeiro. Cancelado e expirado ficam de fora — só
+# dão o selo quando são todos (a reserva inteira foi cancelada).
+_PRIORIDADE_DO_SELO = (
+    StatusAgendamento.AGUARDANDO_PAGAMENTO,
+    StatusAgendamento.EM_ANDAMENTO,
+    StatusAgendamento.AGENDADO,
+    StatusAgendamento.CONCLUIDO,
+    StatusAgendamento.NAO_COMPARECEU,
+)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class PetDaReserva:
+    agendamento: Agendamento
+    em_seguida: bool  # começa depois do primeiro pet da reserva ("Lulu · em seguida")
+    selo: str | None  # só quando diverge do selo da reserva
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ReservaDoTutor:
+    reserva: Reserva
+    pets: tuple[PetDaReserva, ...]
+    inicio: datetime.datetime  # o primeiro atendimento combinado (§4.17), UTC
+    data: datetime.date  # a data local dele — a régua de próximos × anteriores
+    situacao: str  # chave de SELO_DO_TUTOR
+    expirada: bool  # todos os pets EXPIRADO — "Reserva expirada" (`marca-identidade.md` §6.2)
+    prazo_sem_custo: datetime.datetime | None  # "Você pode cancelar sem custo até …"
+    total_centavos: int | None  # "Total da reserva"; None na reserva cancelada (`tutor-agendamentos.html` K)
+
+    @property
+    def selo(self):
+        return SELO_DO_TUTOR[self.situacao]
+
+    @property
+    def animais(self):
+        """Os `Pet` da reserva, na ordem dos atendimentos — "Thor e Lulu"."""
+        return [p.agendamento.pet for p in self.pets]
+
+    @property
+    def cancelada(self):
+        return self.situacao == CANCELADA
+
+    @property
+    def cidade(self):
+        """A cidade do endereço do atendimento — a região do snapshot sobe ao pai
+        quando é bairro. `None` sem endereço (Pet Shop sem taxi dog)."""
+        regiao = self.reserva.endereco_regiao
+        if regiao is not None and regiao.tipo == Regiao.Tipo.BAIRRO and regiao.pai is not None:
+            regiao = regiao.pai
+        return regiao.nome if regiao is not None else None
+
+
+def _consulta(cliente):
+    """As reservas do tutor com o que a tela lê, sem N+1: fornecedor, região do
+    endereço (e a cidade dela), e os agendamentos com pet e itens. Reserva sem
+    agendamento nenhum não é algo que o tutor tenha marcado — fica de fora."""
+    agendamentos = Agendamento.objects.select_related("pet").prefetch_related("itens").order_by("inicio", "id")
+    return (
+        Reserva.objects.filter(cliente=cliente)
+        .annotate(primeiro_inicio=Min("agendamentos__inicio"))
+        .filter(primeiro_inicio__isnull=False)
+        .select_related("fornecedor", "endereco_regiao__pai")
+        .prefetch_related(Prefetch("agendamentos", queryset=agendamentos))
+    )
+
+
+def reservas_do_tutor(cliente, *, anteriores=False):
+    """Próximos (data de hoje em diante, do mais perto ao mais longe) ou
+    anteriores (antes de hoje, do mais recente ao mais antigo)."""
+    comeco_de_hoje = instante_local(hoje_parede(), datetime.time(0))
+    consulta = _consulta(cliente)
+    if anteriores:
+        consulta = consulta.filter(primeiro_inicio__lt=comeco_de_hoje).order_by("-primeiro_inicio", "-id")
+    else:
+        consulta = consulta.filter(primeiro_inicio__gte=comeco_de_hoje).order_by("primeiro_inicio", "id")
+    return [_montar(reserva) for reserva in consulta]
+
+
+def reserva_do_tutor(cliente, reserva_uuid):
+    """O detalhe de UMA reserva — `None` se ela não existe, não tem agendamento
+    ou é de outro tutor: os três são a mesma resposta (§16.1)."""
+    reserva = _consulta(cliente).filter(uuid=reserva_uuid).first()
+    return _montar(reserva) if reserva is not None else None
+
+
+def _situacao(agendamentos):
+    status = {a.status for a in agendamentos}
+    if status <= _ENCERRADOS_SEM_ATENDIMENTO:
+        return CANCELADA
+    return next(s for s in _PRIORIDADE_DO_SELO if s in status)
+
+
+def prazo_sem_custo(agendamentos):
+    """O fim do cancelamento sem custo: o primeiro atendimento ainda cancelável
+    menos `CANCELAMENTO_SEM_CUSTO_HORAS` (`cancelamentos.md` §3), medido contra o
+    COMBINADO (§4.17). `None` quando nada é cancelável ou o prazo já passou — a
+    tela não promete o que não vale mais (§4.18)."""
+    inicios = [a.inicio for a in agendamentos if a.status in _CANCELAVEIS]
+    if not inicios:
+        return None
+    prazo = min(inicios) - datetime.timedelta(hours=parametro("CANCELAMENTO_SEM_CUSTO_HORAS"))
+    return prazo if prazo > agora() else None
+
+
+def _montar(reserva):
+    agendamentos = list(reserva.agendamentos.all())
+    situacao = _situacao(agendamentos)
+    # O horário do cartão é o do primeiro pet que ainda vale; o cancelado só manda
+    # quando a reserva inteira foi cancelada ("era entre …"). A data é a mesma —
+    # os pets de uma reserva são contíguos (`multiplos-pets.md` §3.3).
+    valendo = [a for a in agendamentos if a.status not in _ENCERRADOS_SEM_ATENDIMENTO]
+    inicio = (valendo or agendamentos)[0].inicio
+    selo_da_reserva = SELO_DO_TUTOR[situacao]
+    pets = tuple(
+        PetDaReserva(
+            agendamento=a,
+            em_seguida=a.inicio > inicio,
+            selo=None if SELO_DO_TUTOR[a.status] == selo_da_reserva else SELO_DO_TUTOR[a.status],
+        )
+        for a in agendamentos
+    )
+    total = None
+    if situacao != CANCELADA:
+        total = sum(a.valor_centavos for a in agendamentos) + (reserva.taxi_dog_valor_centavos or 0)
+    return ReservaDoTutor(
+        reserva=reserva,
+        pets=pets,
+        inicio=inicio,
+        data=inicio.astimezone(fuso_parede()).date(),
+        situacao=situacao,
+        expirada=all(a.status == StatusAgendamento.EXPIRADO for a in agendamentos),
+        prazo_sem_custo=prazo_sem_custo(agendamentos),
+        total_centavos=total,
+    )

@@ -12,7 +12,17 @@ from catalogo.models import PrecoServico
 from catalogo.services import LinhaComposta
 from nucleo.parametros import REGISTRO, Parametro, parametro
 from pets.models import Sexo
-from nucleo.templatetags.apresentacao import artigo, com_artigo, dia, faixa_horario, preco_item, proxima_vaga, reais
+from nucleo.templatetags.apresentacao import (
+    artigo,
+    ate_o_dia,
+    com_artigo,
+    dia,
+    entre,
+    faixa_horario,
+    preco_item,
+    proxima_vaga,
+    reais,
+)
 
 UTC = datetime.UTC
 
@@ -126,6 +136,35 @@ def test_faixa_horario_le_a_largura_do_parametro(monkeypatch):
 
 def test_faixa_horario_minutos_e_10_no_registro():
     assert parametro("FAIXA_HORARIO_MINUTOS") == 10
+
+
+# ─── entre e ate_o_dia (Meus agendamentos, T-016) ───
+
+
+@pytest.mark.parametrize(
+    "hora, minuto, texto",
+    [(14, 0, "entre 14h e 14h10"), (9, 55, "entre 9h55 e 10h05"), (23, 55, "entre 23h55 e 0h05")],
+)
+def test_entre_em_hora_de_parede(hora, minuto, texto):
+    assert entre(_local(hora, minuto)) == texto
+
+
+def test_entre_le_a_largura_do_parametro(monkeypatch):
+    monkeypatch.setitem(REGISTRO, "FAIXA_HORARIO_MINUTOS", Parametro(15, "architecture.md §4.18", "teste"))
+
+    assert entre(_local(15, 0)) == "entre 15h e 15h15"
+
+
+def test_ate_o_dia_tem_a_data_local_e_a_hora():
+    """22h de parede de terça é quarta em UTC: o dia é o de quem lê."""
+    assert ate_o_dia(_local(10, 0)) == "terça, 29/09, às 10h"
+    assert ate_o_dia(_local(22, 30)) == "terça, 29/09, às 22h30"
+
+
+@pytest.mark.parametrize("filtro", [entre, ate_o_dia])
+def test_entre_e_ate_o_dia_recusam_datetime_naive(filtro):
+    with pytest.raises(ValueError):
+        filtro(datetime.datetime(2026, 9, 29, 15, 0))
 
 
 # ─── proxima_vaga ───
