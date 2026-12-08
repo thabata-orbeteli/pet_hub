@@ -28,7 +28,7 @@ from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livre
 from agendamentos.services.reserva import cabe_na_vaga, janela_de_antecedencia
 from catalogo.services import celulas_oferecidas, compor_atendimento
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
-from fornecedores.services import areas_de_taxi_dog, taxi_dog_cobre
+from fornecedores.services import areas_de_taxi_dog, areas_do_movel, movel_cobre, taxi_dog_cobre
 from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede, hoje_parede
 from pets.services import condicoes_do_pet
@@ -76,23 +76,31 @@ class ResultadoBusca:
     # *"Meu bairro não está na lista"*) nunca é coberto.
     oferece_taxi_dog: bool = False
     taxi_dog_cobre_o_bairro: bool | None = None
+    # Pet Móvel por bairro (T-082, §3.8.3). Só para o visitante só com a cidade: o
+    # móvel que nessa cidade declarou só alguns bairros ganha *"Atende alguns bairros
+    # de {cidade}"*. Com endereço a pergunta não existe — quem não cobre o bairro
+    # nem entra na lista. O fixo e quem declarou a cidade inteira, sempre `False`.
+    atende_alguns_bairros: bool = False
 
 
 def cobre_a_cidade(regiao):
-    """§3.8.3 — o móvel declara as cidades (`AtendimentoRegiao`), o fixo tem
-    o endereço dentro dela (a própria cidade ou um bairro filho — a regra única
-    `q_regiao_esta_em`, G47), numa região ativa. Cobertura não é agenda:
-    `ParadaMovel` nem é lida aqui (§3.5.5.8). `views._sem_grade` usa esta mesma
-    cobertura para um fornecedor só (A9)."""
-    movel_cobre = Exists(
+    """§3.8.3 — o móvel declara a cidade inteira ou bairros ATIVOS dela
+    (`AtendimentoRegiao`, T-082), o fixo tem o endereço dentro dela (a própria
+    cidade ou um bairro filho — a regra única `q_regiao_esta_em`, G47), numa
+    região ativa. É o primeiro corte, por cidade: quem atende só alguns bairros
+    entra aqui, e o bairro do endereço é conferido depois (`movel_cobre`).
+    Cobertura não é agenda: `ParadaMovel` nem é lida aqui (§3.5.5.8).
+    `views._sem_grade` usa esta mesma cobertura para um fornecedor só (A9)."""
+    movel_cobre_a_cidade = Exists(
         AtendimentoRegiao.objects.filter(
+            q_regiao_esta_em("regiao", regiao),
             fornecedor=OuterRef("pk"),
-            regiao=regiao,
             tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
+            regiao__ativa=True,
         )
     )
     fixo_esta_na_cidade = q_regiao_esta_em("endereco_regiao", regiao) & Q(endereco_regiao__ativa=True)
-    return (Q(tipo=Fornecedor.Tipo.MOVEL) & movel_cobre) | (Q(tipo=Fornecedor.Tipo.FIXO) & fixo_esta_na_cidade)
+    return (Q(tipo=Fornecedor.Tipo.MOVEL) & movel_cobre_a_cidade) | (Q(tipo=Fornecedor.Tipo.FIXO) & fixo_esta_na_cidade)
 
 
 def _tem_celula_para(pet):
@@ -156,10 +164,21 @@ def _taxi_dog(area, regiao_do_endereco):
     return True, taxi_dog_cobre(area, regiao_do_endereco)
 
 
-def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_do_endereco=None):
-    """O `ResultadoBusca` de um candidato, ou `None` se ele sai da lista:
-    recusa a composição (`ReservaInvalida`) ou, no móvel, o atendimento não
-    cabe na vaga (regra B do §10.9, antecipada).
+def _area_do_movel(area, regiao, regiao_do_endereco):
+    """`(entra, atende_alguns_bairros)` de um móvel que passou no corte por cidade.
+    Com endereço, entra só se a área cobre a região dele (`movel_cobre`, a mesma
+    regra da reserva) — sem a linha. Sem endereço (o visitante só com a cidade),
+    entra sempre, e a linha diz quando a cidade não foi declarada inteira."""
+    if regiao_do_endereco is not None:
+        return movel_cobre(area, regiao_do_endereco), False
+    return True, regiao.pk not in area
+
+
+def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_do_endereco=None, area_movel=None):
+    """O `ResultadoBusca` de um candidato, ou `None` se ele sai da lista: o
+    móvel não cobre o bairro do endereço (T-082), recusa a composição
+    (`ReservaInvalida`) ou, no móvel, o atendimento não cabe na vaga (regra B
+    do §10.9, antecipada).
 
     No móvel a duração da vaga é conferida ANTES de tudo — a regra B e a
     próxima vaga dependem dela. Sem ela (erro de cadastro que o `clean()` já
@@ -168,6 +187,12 @@ def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_d
     eh_movel = fornecedor.tipo == Fornecedor.Tipo.MOVEL
     if eh_movel and fornecedor.duracao_vaga_minutos is None:
         raise DuracaoDaVagaAusente("Fornecedor móvel sem duração da vaga — é ela que dá o teto (§3.5.5.6).")
+    alguns_bairros = False
+    if eh_movel:
+        # Depois da duração: o erro de cadastro chega ao log mesmo fora da área (§4.23).
+        entra, alguns_bairros = _area_do_movel(area_movel or frozenset(), regiao, regiao_do_endereco)
+        if not entra:
+            return None
     preco_centavos = None
     if pet is not None and servicos:
         try:
@@ -186,6 +211,7 @@ def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_d
         proxima_vaga=_proxima_vaga(fornecedor, regiao) if eh_movel else None,
         oferece_taxi_dog=oferece,
         taxi_dog_cobre_o_bairro=cobre,
+        atende_alguns_bairros=alguns_bairros,
     )
 
 
@@ -253,6 +279,11 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
       quando ele escolheu *"Meu bairro não está na lista"*). Sem
       `regiao_do_endereco` (visitante só com a cidade) a cobertura é `None`: sem endereço não há bairro a conferir. O
       filtro "oferece taxi dog" é da view, sobre `oferece_taxi_dog`.
+    - Pet Móvel por bairro (T-082, §3.8.3): com `regiao_do_endereco`, o móvel
+      entra só se a área dele cobre essa região (`movel_cobre` — a mesma regra
+      de `criar_reserva`); o endereço só com a cidade só é coberto por quem
+      declarou a cidade inteira. Sem ela, entra quem cobre a cidade ou algum
+      bairro ativo dela, e `atende_alguns_bairros` marca o segundo caso.
     - Lista vazia grava uma `BuscaSemResultado` (§8.20); com `sessao`, no máximo
       uma por visitante + região + dia (T-057). Sem `sessao`, grava sempre.
     """
@@ -271,10 +302,18 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
 
         candidatos = list(candidatos.order_by("nome", "id"))
         areas = areas_de_taxi_dog(candidatos)
+        areas_movel = areas_do_movel(candidatos)
         for fornecedor in candidatos:
             try:
                 linha = _linha(
-                    fornecedor, regiao, pet, servicos, data, areas.get(fornecedor.pk), regiao_do_endereco
+                    fornecedor,
+                    regiao,
+                    pet,
+                    servicos,
+                    data,
+                    areas.get(fornecedor.pk),
+                    regiao_do_endereco,
+                    areas_movel.get(fornecedor.pk),
                 )
             except DuracaoDaVagaAusente:
                 logger.error(

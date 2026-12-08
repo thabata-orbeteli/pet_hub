@@ -433,6 +433,31 @@ def test_endereco_em_bairro_da_cidade_mostra_horario_e_bairro_de_outra_cidade_na
 
 
 @pytest.mark.django_db
+def test_movel_por_bairro_so_mostra_horario_no_bairro_declarado(horario, abertas):
+    """T-082 — a área do Pet Móvel é só o Centro: na Vila, da mesma cidade, e no
+    endereço só com a cidade a tela diz a recusa de `criar_reserva` antes da
+    grade. As paradas continuam na cidade."""
+    centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=horario.regiao)
+    vila = Regiao.objects.create(nome="Vila", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=horario.regiao)
+    horario.atendimento_a.delete()
+    AtendimentoRegiao.objects.create(
+        fornecedor=horario.fornecedor, regiao=centro, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    )
+    no_centro, na_vila = endereco_em(horario.cliente, centro), endereco_em(horario.cliente, vila)
+    _pronto(horario, horario.pet)
+
+    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario, endereco=no_centro.pk)
+
+    html = _pagina(horario, endereco=na_vila.pk)
+    assert "Fora da área. Esse lugar não atende Vila." in _texto(html)
+    assert "data-parada" not in html
+
+    html = _pagina(horario, endereco=horario.endereco.pk)  # o da `agenda`: só com a cidade
+    assert "Fora da área. Esse lugar não atende Cidade Teste." in _texto(html)
+    assert "data-parada" not in html
+
+
+@pytest.mark.django_db
 def test_outro_movel_cobrir_a_cidade_do_endereco_nao_abre_a_grade_deste(horario, abertas):
     """A9 (T-010) — `_sem_grade` usa a cobertura da busca, mas só a DESTE
     fornecedor: o B Móvel atender a cidade do tutor não faz o A Móvel atender."""

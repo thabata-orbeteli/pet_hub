@@ -42,11 +42,12 @@ from agendamentos.horario import (
 from agendamentos.models import ParadaMovel
 from agendamentos.regiao_da_busca import guardar_regiao, regiao_guardada
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
-from agendamentos.services.reserva import cabe_na_vaga
+from agendamentos.services.reserva import cabe_na_vaga, mensagem_movel_fora_da_area
 from catalogo.services import servicos_aplicaveis
 from contas.acesso import exige_cliente
 from contas.models import Endereco, PerfilCliente
 from fornecedores.models import Fornecedor
+from fornecedores.services import area_do_movel, movel_cobre
 from nucleo.marca import marca
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
@@ -448,7 +449,8 @@ def _sem_grade(fornecedor, endereco, carrinho_atual):
     `(mensagem, None)`; ou `(None, cidade)` quando há — a cidade é a região das
     paradas, que `vagas_livres_movel` pede. Nenhuma regra nova (§17.3): é
     leitura do que o domínio já declara — a cidade do endereço (`cidade_da_busca`),
-    a cobertura (`busca.cobre_a_cidade`, a mesma da busca — A9) e a regra B
+    a cobertura (`busca.cobre_a_cidade`, a mesma da busca — A9), a área do Pet
+    Móvel (`movel_cobre`, a mesma de `criar_reserva` — T-082) e a regra B
     (`cabe_na_vaga`, a mesma do checkout). Em todos os casos a tela não mostra
     horário: a plataforma não sabe, então não promete (§3.8.2).
 
@@ -464,6 +466,10 @@ def _sem_grade(fornecedor, endereco, carrinho_atual):
     cobre = cidade is not None and Fornecedor.objects.filter(cobre_a_cidade(cidade), pk=fornecedor.pk).exists()
     if not cobre:
         return f"{fornecedor.nome} não atende esse endereço.", None
+    # T-082 — na cidade, mas fora dos bairros declarados: a recusa de `criar_reserva`,
+    # dita antes da grade. A busca já tirou esse móvel da lista para esse endereço.
+    if not movel_cobre(area_do_movel(fornecedor), endereco.regiao):
+        return mensagem_movel_fora_da_area(endereco.regiao), None
     if fornecedor.duracao_vaga_minutos is None:
         logger.error("Móvel sem duracao_vaga_minutos na escolha de horário (§3.8.8): fornecedor id=%s.", fornecedor.pk)
         return f"{fornecedor.nome} ainda não abriu horários.", None

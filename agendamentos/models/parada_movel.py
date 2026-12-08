@@ -25,16 +25,30 @@ from nucleo.expressoes import SegundosDoDia
 from nucleo.managers import QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
 from nucleo.tempo import instante_local
+from regioes.models import Regiao
 
 from .disponibilidade import DiaSemana
 
 
+def _declarou_a_cidade(fornecedor, cidade):
+    """T-082 — a cidade inteira ou algum bairro ATIVO dela na área
+    (`AtendimentoRegiao` ATENDIMENTO_MOVEL). A vaga continua por cidade (§3.8.3).
+    Diferente do primeiro corte da busca (`busca.cobre_a_cidade`), a linha na
+    própria cidade não olha `ativa` — é o comportamento de antes da T-082, e a
+    busca nem roda em cidade inativa."""
+    return AtendimentoRegiao.objects.filter(
+        Q(regiao=cidade) | Q(regiao__pai=cidade, regiao__ativa=True),
+        fornecedor=fornecedor,
+        tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
+    ).exists()
+
+
 def validar_declaracao_movel(fornecedor, regiao):
     """Comum à parada e ao padrão: só fornecedor MOVEL, com `duracao_vaga_minutos`
-    (o teto precisa dela, 3.5.5.6), e a região declarada em `AtendimentoRegiao`
-    ATENDIMENTO_MOVEL — cobertura vem antes da agenda (3.5.5.8). Regra entre
-    tabelas: não cabe em CHECK (§4.19). Erros por campo, para o Admin devolver
-    no lugar certo."""
+    (o teto precisa dela, 3.5.5.6), e a região é uma CIDADE declarada em
+    `AtendimentoRegiao` ATENDIMENTO_MOVEL — inteira ou por algum bairro ativo dela
+    (T-082) —: cobertura vem antes da agenda (3.5.5.8). Regra entre tabelas: não
+    cabe em CHECK (§4.19). Erros por campo, para o Admin devolver no lugar certo."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise ValidationError(
             {
@@ -47,12 +61,9 @@ def validar_declaracao_movel(fornecedor, regiao):
         erros["fornecedor"] = (
             "Informe a duração da vaga do fornecedor antes de abrir horários — é ela que dá o teto (§3.5.5.6)."
         )
-    if (
-        regiao is not None
-        and not AtendimentoRegiao.objects.filter(
-            fornecedor=fornecedor, regiao=regiao, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
-        ).exists()
-    ):
+    if regiao is not None and regiao.tipo != Regiao.Tipo.CIDADE:
+        erros["regiao"] = "A vaga do Pet Móvel é por cidade (§3.8.3) — escolha a cidade, não o bairro."
+    elif regiao is not None and not _declarou_a_cidade(fornecedor, regiao):
         erros["regiao"] = (
             "O fornecedor não declarou atender essa região (§3.8.3) — cobertura vem antes da agenda (3.5.5.8)."
         )
