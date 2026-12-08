@@ -7,7 +7,7 @@ nomes curados. Bairro vazio ou desconhecido fica na cidade e é contado em
 `BairroNaoReconhecido`, sem o CEP.
 
 O ViaCEP nunca é chamado de verdade: a fixture autouse do `conftest` troca
-`regioes.bairros.consultar_cep` por um falso que devolve `None`, e cada teste
+`regioes.cep.consultar_cep` por um falso que devolve `None`, e cada teste
 daqui põe a resposta que precisa.
 """
 
@@ -24,7 +24,7 @@ from contas.services import criar_endereco
 from fornecedores.admin import EmpresaAdmin, FornecedorAdmin
 from fornecedores.models import Empresa, Fornecedor
 from fornecedores.services import derivar_regiao_do_endereco
-from regioes import bairros
+from regioes import cep
 from regioes.bairros import normalizar_nome, resolver_regiao_do_endereco
 from regioes.models import BairroNaoReconhecido, Regiao, RegiaoApelido, RegiaoFaixaCep
 from regioes.viacep import DadosCep, ViaCepIndisponivel
@@ -57,7 +57,7 @@ def viacep(monkeypatch):
                 return None
             return DadosCep(cep=cep, logradouro="Rua X", bairro=bairro, cidade=cidade, uf="SP")
 
-        monkeypatch.setattr(bairros, "consultar_cep", falso)
+        monkeypatch.setattr(cep, "consultar_cep", falso)
         return consultados
 
     return configurar
@@ -107,13 +107,14 @@ def test_bairro_desconhecido_fica_na_cidade_e_e_contado(viacep):
 
 
 @pytest.mark.django_db
-def test_bairro_vazio_fica_na_cidade_e_e_contado_como_vazio(viacep):
+def test_bairro_vazio_fica_na_cidade_e_nao_e_contado(viacep):
+    """§3.8.1 (T-062) — só o nome que o ViaCEP devolveu e não casou vai para a
+    curadoria: bairro vazio não tem o que curar."""
     viacep(bairro="")
 
     assert resolver_regiao_do_endereco(CEP_SCS) == cidade("São Caetano do Sul")
 
-    registro = BairroNaoReconhecido.objects.get()
-    assert (registro.nome, registro.contagem) == ("", 1)
+    assert not BairroNaoReconhecido.objects.exists()
 
 
 @pytest.mark.django_db
@@ -155,7 +156,7 @@ def test_viacep_fora_do_ar_fica_na_cidade_loga_sem_o_cep_e_nao_conta(viacep, cap
     """§4.23 — a falha vira evento no Sentry, não silêncio; e o CEP não vai no log."""
     viacep(erro=ViaCepIndisponivel("O ViaCEP não respondeu."))
 
-    with caplog.at_level(logging.ERROR, logger="regioes.bairros"):
+    with caplog.at_level(logging.ERROR, logger="regioes.cep"):
         regiao = resolver_regiao_do_endereco(CEP_SCS)
 
     assert regiao == cidade("São Caetano do Sul")
@@ -179,7 +180,7 @@ def test_localidade_do_viacep_diferente_da_cidade_da_faixa_fica_na_cidade(viacep
     bairro desconhecido."""
     viacep(bairro="Fundação", cidade="Diadema")
 
-    with caplog.at_level(logging.WARNING, logger="regioes.bairros"):
+    with caplog.at_level(logging.WARNING, logger="regioes.cep"):
         regiao = resolver_regiao_do_endereco(CEP_SCS)
 
     assert regiao == cidade("São Caetano do Sul")
@@ -374,7 +375,7 @@ def test_nome_longo_do_viacep_e_cortado_e_o_endereco_e_gravado(viacep, tutor):
 
 
 @pytest.mark.django_db
-def test_espacos_em_volta_caem_na_mesma_linha_e_so_espacos_conta_como_vazio(viacep):
+def test_espacos_em_volta_caem_na_mesma_linha_e_so_espacos_nao_conta(viacep):
     viacep(bairro="Vila Nova")
     resolver_regiao_do_endereco(CEP_SCS)
     viacep(bairro="  Vila Nova ")
@@ -382,7 +383,7 @@ def test_espacos_em_volta_caem_na_mesma_linha_e_so_espacos_conta_como_vazio(viac
     viacep(bairro="   ")
     resolver_regiao_do_endereco(CEP_SCS)
 
-    assert dict(BairroNaoReconhecido.objects.values_list("nome", "contagem")) == {"Vila Nova": 2, "": 1}
+    assert dict(BairroNaoReconhecido.objects.values_list("nome", "contagem")) == {"Vila Nova": 2}
 
 
 @pytest.mark.django_db

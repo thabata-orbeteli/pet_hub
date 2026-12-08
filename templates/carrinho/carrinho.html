@@ -28,6 +28,7 @@
 <p class="mt-6 rounded-lg bg-warning-bg px-4 py-3 text-sm text-warning">Você ainda não tem pet cadastrado. Fale com a equipe {{ BRAND.de }}.</p>
 {% endif %}
 
+{% if carrinho.endereco_do_atendimento and carrinho.blocos %}{% include "carrinho/_endereco_do_atendimento.html" %}{% endif %}
 {% if carrinho.ida_e_volta and carrinho.blocos %}{% include "carrinho/_ida_e_volta.html" %}{% endif %}
 
 {% include "carrinho/_rodape.html" %}

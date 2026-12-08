@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Apagar endereço · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}conta-tutor.html 7 — pede confirmação porque não tem desfazer; a reserva guarda a própria cópia.{% endcomment %}
+<section role="alertdialog" aria-labelledby="titulo-apagar" aria-describedby="corpo-apagar" class="rounded-xl border border-border bg-surface-raised p-4">
+    <h1 id="titulo-apagar" class="text-titulo font-display font-semibold">Apagar o endereço {{ endereco.apelido|default:endereco.logradouro }}?</h1>
+    <p class="mt-1 text-sm text-text-main">{{ endereco.logradouro }}, {{ endereco.numero }}{% if endereco.complemento %}, {{ endereco.complemento }}{% endif %}{% if endereco.cidade %} · {{ endereco.cidade.nome }}{% endif %}</p>
+    <p id="corpo-apagar" class="mt-3 text-sm text-text-main">As reservas já marcadas continuam com este endereço: a van ou o taxi dog vai até ele normalmente.</p>
+    <form method="post" action="{% url 'endereco_apagar' endereco.uuid %}" class="mt-4">
+        {% csrf_token %}
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-brand-primary-fg">Apagar endereço</button>
+    </form>
+    <a href="{% url 'enderecos' %}" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg px-4 font-medium text-text-main">Voltar</a>
+</section>
+{% endblock %}

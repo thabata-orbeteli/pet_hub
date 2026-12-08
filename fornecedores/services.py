@@ -188,6 +188,15 @@ def movel_cobre(area, regiao):
     return regiao is not None and any(regiao_esta_em(regiao, alvo_id) for alvo_id in area)
 
 
+def area_toca_a_cidade(area, cidade):
+    """Se a `area` (do Pet Móvel ou do taxi dog: ids de regiões) atende ALGO na
+    `cidade` — ela inteira ou um bairro dela (T-062). É o corte por cidade do
+    endereço do tutor: CEP de cidade em que o fornecedor não atende nada é recusado
+    no carrinho (`docs/mocks/carrinho.html` 15), e o *"Fora da área."* nomeia a
+    cidade, o nível em que ele não atende (`docs/arch/telas.md` §17.11.2)."""
+    return cidade.pk in area or Regiao.objects.filter(pk__in=area, pai=cidade).exists()
+
+
 def criar_politicas_condicao_padrao(fornecedor):
     """§3.3.1, §4.9 — chamado por `Fornecedor.save()` na criação. Ausência de
     linha é ambígua; as três nascem com `atende=False`, o dono revisa depois."""

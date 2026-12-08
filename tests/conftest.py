@@ -45,9 +45,10 @@ def _viacep_do_endereco_sem_rede(monkeypatch):
     da faixa — o comportamento de antes dos bairros. Quem precisa de bairro põe a
     própria resposta (`tests/test_bairros.py`).
 
-    O patch é na ligação de `regioes.bairros`, não em `regioes.viacep`: os testes
-    do cliente do ViaCEP continuam exercendo o `consultar_cep` de verdade."""
-    monkeypatch.setattr("regioes.bairros.consultar_cep", lambda cep: None)
+    O patch é na ligação de `regioes.cep` — o ponto único de consulta, atrás do
+    teto (T-062) —, não em `regioes.viacep`: os testes do cliente do ViaCEP
+    continuam exercendo o `consultar_cep` de verdade."""
+    monkeypatch.setattr("regioes.cep.consultar_cep", lambda cep: None)
 
 
 class Relogio:

@@ -1797,6 +1797,38 @@ def test_o_snapshot_nao_muda_quando_o_endereco_e_editado_ou_apagado_depois(movel
 
 
 @pytest.mark.django_db
+def test_a_marca_do_bairro_escolhido_pelo_tutor_vai_para_o_snapshot(movel):
+    """§3.8.1, §3.8.4 (T-062) — a reserva copia a marca junto do endereço: a
+    montagem do taxi dog (T-030) continua verdadeira se o tutor editar depois."""
+    p = declarar(movel, 15, 1)
+    centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=movel.cidade)
+    casa = endereco_em(movel.cliente, centro, logradouro="Rua Marcada", bairro_escolhido_pelo_tutor=True)
+
+    reserva = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=casa)
+
+    reserva.refresh_from_db()
+    assert reserva.endereco_bairro_escolhido_pelo_tutor is True
+    casa.bairro_escolhido_pelo_tutor = False
+    casa.save()
+    reserva.refresh_from_db()
+    assert reserva.endereco_bairro_escolhido_pelo_tutor is True  # a cópia, não a linha viva
+
+
+@pytest.mark.django_db
+def test_sem_marca_no_endereco_o_snapshot_fica_sem_marca_e_sem_endereco_tambem(movel, fixo):
+    """Controle e o ramo "nenhum": endereço reconhecido pelo ViaCEP não tem marca, e
+    a reserva sem endereço (Pet Shop sem taxi dog) também não."""
+    p = declarar(movel, 15, 1)
+    com_endereco = criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco)
+    sem_endereco = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+
+    for reserva in (com_endereco, sem_endereco):
+        reserva.refresh_from_db()
+        assert reserva.endereco_bairro_escolhido_pelo_tutor is False
+    assert snapshot_do_endereco(sem_endereco) == (None,) * 6
+
+
+@pytest.mark.django_db
 def test_parada_movida_para_outra_cidade_entre_a_leitura_e_o_lock_e_recusada(movel, monkeypatch):
     """§3.6.10, §4.23 — o furo da antecedência, agora na região. `editar_parada`
     troca a `regiao` enquanto não há reserva; entre a validação (sem lock) e o

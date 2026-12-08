@@ -64,8 +64,9 @@ dois se resolvem assim:
   não aceita meio endereço. A cidade do atendimento continua em
   `Agendamento.parada_movel.regiao` (`docs/arch/modelagem-dados.md` §3.6.2, E3.x3);
   o snapshot ganha a **marca "bairro escolhido pelo tutor"**
-  (`docs/arch/modelagem-dados.md` §3.8.1, §3.8.4) — não é dado pessoal sozinha, mas descreve o
-  endereço e é zerada **junto** com os seis; a T-062 ajusta a anonimização (e a T-042, que a executa);
+  (`Reserva.endereco_bairro_escolhido_pelo_tutor`, `docs/arch/modelagem-dados.md` §3.8.1, §3.8.4) —
+  não é dado pessoal sozinha, mas descreve o endereço e é zerada **junto** com os seis: volta a
+  `False` (é `NOT NULL`, fora do CHECK; T-062). A T-042, que executa a anonimização, a inclui;
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
 #### 16.4.1 O fluxo da exclusão (pendência 17) → **T-042**
