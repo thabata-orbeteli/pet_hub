@@ -556,41 +556,6 @@ Nada é reclassificado nem apagado ao desativar (descartado na G79).
 
 **Para se.** depois da T-082 · a regra precisar mexer em endereço, área ou reserva já gravados.
 
-### T-084 · visitante com CEP: a busca sabe o bairro
-
-> Decisão da Thábata em 08/12/2026 (Dúvida 2 da T-082, PR #100): tarefa nova, no lugar de
-> aceitar a busca só com a cidade.
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** O visitante sem conta que digita o CEP na busca fica com o **bairro**, não só
-com a cidade: o CEP resolve o bairro pelo serviço de CEP de `regioes` (o da T-062, que conta no
-teto do ViaCEP — G106), e a sessão guarda o id do bairro ao lado do da cidade. A busca usa esse
-bairro como usa o do endereço salvo (`regiao_esta_em`): o Pet Móvel que atende só alguns
-bairros aparece se cobre e some se não cobre, e o taxi dog segue a mesma regra. Bairro não
-reconhecido ou ViaCEP fora do ar: segue só com a cidade, como hoje.
-
-**Referência.** `docs/mocks/busca.html`, quadro 19 (*"Com o CEP, a busca sabe o bairro"*) ·
-`docs/arch/modelagem-dados.md` §3.8.3, §3.8.7 · `docs/arch/seguranca-lgpd.md` §16.3 ·
-`architecture.md` G106 e §6 (08/12).
-
-**Pronto quando.**
-- testes: visitante com CEP de bairro conhecido — o Pet Móvel só com alguns bairros aparece
-  se cobre o bairro e some se não cobre, sem *"Atende alguns bairros de {cidade}"*; o taxi dog
-  idem; CEP de bairro não reconhecido ou ViaCEP fora do ar → só a cidade, e a linha volta;
-  trocar de cidade limpa o bairro da sessão; a consulta conta no teto do ViaCEP (G106).
-- tela: `busca.html` e `busca-tablet-desktop.html` — quadro 19.
-
-**Para se.** depois da T-062 e da T-082 · houver pendência aberta para o quadro 19 em
-*"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-047 · fechar a E3.5
 
 | | |
