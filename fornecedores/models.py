@@ -123,6 +123,14 @@ class Fornecedor(ModeloBase):
         max_length=10, choices=Status.choices, default=Status.RASCUNHO, db_default=Status.RASCUNHO
     )
 
+    # §3.9.1 — o contato da UNIDADE (quem atende), não da `Empresa`: a loja e a
+    # van de uma mesma empresa podem ter números diferentes. Visível ao tutor —
+    # o "Ligar para o {pet shop}" da reserva cancelada e da expirada (T-013).
+    # Vazio = sem botão (a tela não inventa contato). Texto como o dono digitou;
+    # o formato é do autocadastro (T-070). `db_default` pelo mesmo expand/contract
+    # do `status`: o código no ar durante o `migrate` não manda o campo.
+    telefone_contato = models.CharField("telefone de contato", max_length=20, blank=True, default="", db_default="")
+
     endereco_cep = CampoCep()
     endereco_logradouro = models.CharField(max_length=200)
     endereco_numero = models.CharField(max_length=20)

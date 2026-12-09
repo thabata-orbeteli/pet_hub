@@ -376,6 +376,12 @@ LOGINS_DO_TESTE = [*LOGINS_DA_EQUIPE_DO_TESTE, *(f"tutor.{apelido}" for apelido,
 TODOS_OS_LOGINS = [*(login for login in LOGINS if login != "admin"), *LOGINS_DO_TESTE, "admin"]
 
 
+def _cnpj_formatado(cnpj):
+    """`12345678000190` → `12.345.678/0001-90` — a chave Pix do tipo CNPJ como o
+    dono a digitaria; o campo guarda o texto como foi cadastrado."""
+    return f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}"
+
+
 def _cnpj(raiz):
     """CNPJ fictício e determinístico: `raiz` (8 dígitos) + filial 0001 + os dois
     dígitos verificadores (módulo 11) — passa em qualquer validador."""
@@ -481,6 +487,7 @@ class Command(BaseCommand):
             else:
                 self._semear(fixo=opcoes["fixo"] or tudo, movel=opcoes["movel"] or tudo)
             self._completar_deslocamento_dos_moveis()
+            self._completar_contato_e_pix()
             self._autoverificar()
             self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
@@ -1085,6 +1092,20 @@ class Command(BaseCommand):
         Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL, deslocamento_medio_minutos__isnull=True).update(
             deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS
         )
+
+    def _completar_contato_e_pix(self):
+        """T-013 — o checkout precisa da chave Pix da `Empresa` (§3.9.1) e a reserva
+        cancelada, do telefone de contato do `Fornecedor`: todo fornecedor do seed tem
+        os dois, em qualquer cenário. Como `_completar_deslocamento_dos_moveis`, roda
+        no banco inteiro e só preenche o que está vazio — o que o dono declarou não é
+        tocado. A chave é o próprio CNPJ (o titular da chave é o CNPJ, §3.9.1) e o
+        telefone, um fixo fictício por unidade (`(11) 4000-0NNN`)."""
+        for empresa in Empresa.objects.filter(Q(chave_pix__isnull=True) | Q(chave_pix="")):
+            empresa.chave_pix = _cnpj_formatado(empresa.cnpj)
+            empresa.save(update_fields=["chave_pix", "atualizado_em"])
+        for fornecedor in Fornecedor.objects.filter(telefone_contato="").order_by("id"):
+            fornecedor.telefone_contato = f"114000{fornecedor.pk % 10000:04d}"
+            fornecedor.save(update_fields=["telefone_contato", "atualizado_em"])
 
     def _cobre(self, fornecedor, regiao, tipo):
         if not AtendimentoRegiao.objects.filter(fornecedor=fornecedor, regiao=regiao, tipo=tipo).exists():

@@ -249,7 +249,9 @@ def test_so_o_thor_guarda_so_o_thor(horario):
     confirmar = horario.client.get(f"{_base(horario.fornecedor)}/confirmar/")
     assert confirmar.status_code == 200
     texto = _texto(confirmar.content.decode())
-    assert "Thor" in texto and "Mel" not in texto
+    # T-013 (§17.10 e): a Mel aparece só como a linha de quem fica fora, fora do total.
+    assert "Para Thor Onde" in texto
+    assert "Mel · fica fora desta reserva" in texto
 
 
 @pytest.mark.django_db
@@ -977,4 +979,4 @@ def test_fornecedor_inativo_e_404(horario, abertas, metodo, sufixo, corpo, esper
 @pytest.mark.django_db
 def test_metodo_errado_e_405(horario):
     assert horario.client.put(_url(horario)).status_code == 405
-    assert horario.client.post(f"{_base(horario.fornecedor)}/confirmar/").status_code == 405
+    assert horario.client.put(f"{_base(horario.fornecedor)}/confirmar/").status_code == 405

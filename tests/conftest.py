@@ -132,8 +132,13 @@ def duas_empresas(db):
             duracao_vaga_minutos=60 if tipo == Fornecedor.Tipo.MOVEL else None,
         )
 
-    empresa_a = Empresa.objects.create(razao_social="Empresa A", cnpj="11111111000111")
-    empresa_b = Empresa.objects.create(razao_social="Empresa B", cnpj="22222222000122")
+    # A chave Pix é o que o checkout mostra (T-013): sem ela o confirmar recusa.
+    empresa_a = Empresa.objects.create(
+        razao_social="Empresa A Banho e Tosa Ltda", cnpj="11111111000111", chave_pix="11.111.111/0001-11"
+    )
+    empresa_b = Empresa.objects.create(
+        razao_social="Empresa B Ltda", cnpj="22222222000122", chave_pix="pix@empresa-b.test"
+    )
 
     fornecedor_a_fixo = criar_fornecedor(empresa_a, Fornecedor.Tipo.FIXO, "A Fixo")
     fornecedor_a_movel = criar_fornecedor(empresa_a, Fornecedor.Tipo.MOVEL, "A Móvel")
