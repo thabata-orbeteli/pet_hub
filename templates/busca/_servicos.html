@@ -1,6 +1,6 @@
-<fieldset id="servicos"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% load apresentacao %}<fieldset id="servicos"{% if oob %} hx-swap-oob="true"{% endif %}>
     {% if servicos_catalogo %}
-    <legend class="text-sm font-medium text-text-main">O que o {{ pet.nome }} precisa? <span class="font-normal text-text-muted">(opcional)</span></legend>
+    <legend class="text-sm font-medium text-text-main">O que {{ pet|com_artigo }} precisa? <span class="font-normal text-text-muted">(opcional)</span></legend>
     <div class="mt-1">
         {% for s in servicos_catalogo %}
         <label class="flex min-h-toque items-center gap-3 text-sm">

@@ -3,6 +3,7 @@ serviços, nunca 'a partir de', móvel que não some por falta de vaga (§3.5.5.
 pet e endereço de outro tutor como 404 (§16.1)."""
 
 import datetime
+import re
 import uuid
 from types import SimpleNamespace
 
@@ -594,3 +595,20 @@ def test_com_endereco_o_movel_por_bairro_aparece_sem_a_linha_ou_nao_aparece(tela
     assert 'data-fornecedor="A Móvel"' in html_centro and 'data-fornecedor="B Móvel"' in html_centro
     assert ALGUNS_BAIRROS not in html_centro
     assert 'data-fornecedor="A Móvel"' not in html_vila and 'data-fornecedor="B Móvel"' in html_vila
+
+
+# ─── T-037 / G54 — o artigo do pet nos textos da busca ───
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("sexo", "artigo"), [("MACHO", "o "), ("FEMEA", "a "), (None, "")])
+def test_busca_escreve_o_artigo_do_sexo_do_pet(tela, sexo, artigo):
+    from pets.models import Pet
+
+    Pet.objects.filter(pk=tela.pet.pk).update(sexo=sexo)
+
+    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": tela.banho.pk}))
+    texto = " ".join(re.sub(r"<[^>]+>", " ", html).split())
+
+    assert f"Para {artigo}Thor: R$ 90,00" in texto
+    assert f"O que {artigo}Thor precisa?" in texto
