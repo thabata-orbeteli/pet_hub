@@ -110,13 +110,18 @@ class Fornecedor(ModeloBase):
     empresa = models.ForeignKey(Empresa, on_delete=models.PROTECT, related_name="fornecedores")
     nome = models.CharField(max_length=150)
     tipo = models.CharField(max_length=5, choices=Tipo.choices)
-    # §17.11.19 A5/5a — substitui o antigo `ativo`; os dois não conviveram.
+    # §17.11.19 A5/5a — substitui o antigo `ativo`, que o modelo já não tem (a
+    # coluna fica no banco até a T-085, sem leitor: expand/contract).
     # Nasce `RASCUNHO`: a aprovação é sempre manual, pela dona (A7), e um
     # fornecedor criado por qualquer porta (autocadastro, Admin, ORM) só aparece
     # depois dela. Pausar é a operação real de "desativar" (§13.8); apagar nunca
     # acontece em produção. Sem CHECK no banco, como `tipo`: valor fora da lista
     # não é `APROVADO`, então falha fechado (fora da busca e da reserva).
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RASCUNHO)
+    # `db_default` também: o código antigo, no ar durante o `migrate`, cria
+    # fornecedor sem mandar `status` (expand/contract, migration 0007).
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.RASCUNHO, db_default=Status.RASCUNHO
+    )
 
     endereco_cep = CampoCep()
     endereco_logradouro = models.CharField(max_length=200)
@@ -424,7 +429,7 @@ class PoliticaCondicao(ModeloBase):
 class AcaoAdministrativa(ModeloImutavel):
     """§17.11.19 D20 — o histórico ÚNICO de ações administrativas: ator, ação,
     alvo, motivo, data. **Só inserção**: a recusa de `UPDATE` e `DELETE` mora no
-    banco, num trigger (migration 0006) — o mesmo desenho do `AgendamentoEvento`
+    banco, num trigger (migration 0006, 0008) — o mesmo desenho do `AgendamentoEvento`
     (§3.7.5), porque é o registro que a ficha mostra e que responde "quem
     recusou, quando e por quê". Por causa do trigger, **toda FK daqui é
     `PROTECT`**: `SET_NULL` emitiria `UPDATE` e `CASCADE` emitiria `DELETE`.
@@ -433,7 +438,12 @@ class AcaoAdministrativa(ModeloImutavel):
     `acao_administrativa_um_alvo`). Bloquear e desbloquear cliente são da T-072;
     a coluna nasce agora para o histórico continuar único (§1.1). A mudança
     pendente de CNPJ e de chave Pix é da `Empresa`, mas o alvo registrado é o
-    fornecedor de cuja ficha ela foi pedida — é a ficha que mostra o histórico."""
+    fornecedor de cuja ficha ela foi pedida — é a ficha que mostra o histórico.
+
+    **A única exceção ao "só inserção" é a LGPD** (§16.4): numa linha de cliente
+    (bloquear, desbloquear), o trigger aceita o `UPDATE` que só esvazia o
+    `motivo` — o texto livre pode trazer dado pessoal, e a exclusão da conta o
+    apaga. A ação, a data, o ator e a `motivo_categoria` ficam."""
 
     class Acao(models.TextChoices):
         APROVAR = "APROVAR", "Aprovou o cadastro"
@@ -452,6 +462,19 @@ class AcaoAdministrativa(ModeloImutavel):
         CHAVE_PIX = "CHAVE_PIX", "Chave Pix"
         ENDERECO = "ENDERECO", "Endereço da loja"
 
+    class MotivoBloqueio(models.TextChoices):
+        """§17.11.19 D19 + LGPD (T-069, decidido em 09/12/2026) — o motivo do
+        bloqueio do cliente é uma categoria FIXA, que nunca carrega dado pessoal e
+        fica para sempre no histórico (o registro de um bloqueio por fraude pode
+        precisar continuar, §16.4 item 5). O detalhe vai no `motivo`, texto livre
+        opcional, que `services.apagar_texto_dos_motivos_do_cliente` apaga quando a
+        conta é excluída."""
+
+        NAO_COMPARECIMENTO = "NAO_COMPARECIMENTO", "Não comparecimento repetido"
+        COMPORTAMENTO = "COMPORTAMENTO", "Comportamento com o pet shop"
+        FRAUDE = "FRAUDE", "Fraude"
+        OUTRO = "OUTRO", "Outro"
+
     ator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="acoes_administrativas")
     acao = models.CharField(max_length=15, choices=Acao.choices)
     mudanca = models.CharField(max_length=9, choices=Mudanca.choices, null=True, blank=True)
@@ -461,9 +484,14 @@ class AcaoAdministrativa(ModeloImutavel):
     cliente = models.ForeignKey(
         "contas.PerfilCliente", on_delete=models.PROTECT, null=True, blank=True, related_name="acoes_administrativas"
     )
-    # Recusar (o fornecedor vê, A7), recusar mudança (o dono vê, C16) e bloquear
-    # (só a equipe vê, D19) exigem motivo — CHECK `acao_administrativa_motivo`.
+    # Recusar (o fornecedor vê, A7) e recusar mudança (o dono vê, C16) exigem
+    # motivo — CHECK `acao_administrativa_motivo`. Bloquear (só a equipe vê, D19)
+    # exige a `motivo_categoria`, e aqui o texto é opcional.
     motivo = models.TextField(blank=True)
+    # Só em BLOQUEAR, e obrigatória nele (CHECK `acao_administrativa_categoria_so_em_bloquear`).
+    motivo_categoria = models.CharField(
+        "categoria do motivo", max_length=18, choices=MotivoBloqueio.choices, null=True, blank=True
+    )
 
     # §16.1 — a tela do dono (T-070, T-071) lê o histórico por `.para(membro)`.
     # O filtro pela empresa do fornecedor já descarta as linhas de cliente
@@ -497,9 +525,15 @@ class AcaoAdministrativa(ModeloImutavel):
                 violation_error_message="Só aprovar ou recusar mudança diz qual mudança foi.",
             ),
             models.CheckConstraint(
-                condition=~Q(acao__in=["RECUSAR", "RECUSAR_MUDANCA", "BLOQUEAR"]) | ~Q(motivo=""),
+                condition=~Q(acao__in=["RECUSAR", "RECUSAR_MUDANCA"]) | ~Q(motivo=""),
                 name="acao_administrativa_motivo",
-                violation_error_message="Recusar e bloquear exigem motivo.",
+                violation_error_message="Recusar exige motivo.",
+            ),
+            models.CheckConstraint(
+                condition=Q(acao="BLOQUEAR", motivo_categoria__isnull=False)
+                | (~Q(acao="BLOQUEAR") & Q(motivo_categoria__isnull=True)),
+                name="acao_administrativa_categoria_so_em_bloquear",
+                violation_error_message="Bloquear exige a categoria do motivo; as outras ações não têm.",
             ),
         ]
 

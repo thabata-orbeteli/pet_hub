@@ -26,7 +26,7 @@ from django.db.models import Exists, OuterRef, Q
 from agendamentos.models import BuscaSemResultado, ParadaMovel
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from agendamentos.services.reserva import cabe_na_vaga, janela_de_antecedencia
-from catalogo.services import celulas_oferecidas, compor_atendimento
+from catalogo.services import celulas_oferecidas, celulas_vendaveis, compor_atendimento
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
 from fornecedores.services import areas_de_taxi_dog, areas_do_movel, movel_cobre, taxi_dog_cobre
 from nucleo.services import ReservaInvalida
@@ -101,6 +101,12 @@ def cobre_a_cidade(regiao):
     )
     fixo_esta_na_cidade = q_regiao_esta_em("endereco_regiao", regiao) & Q(endereco_regiao__ativa=True)
     return (Q(tipo=Fornecedor.Tipo.MOVEL) & movel_cobre_a_cidade) | (Q(tipo=Fornecedor.Tipo.FIXO) & fixo_esta_na_cidade)
+
+
+def _tem_catalogo():
+    """§17.11.19 A6 (T-069) — sem nenhuma célula vendável o fornecedor não tem o
+    que vender, e não aparece. Com pet, `_tem_celula_para` é o recorte mais fino."""
+    return Exists(celulas_vendaveis().filter(item_catalogo__fornecedor=OuterRef("pk")))
 
 
 def _tem_celula_para(pet):
@@ -258,7 +264,9 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
     """Quem atende a região do cliente, em ordem (nome, id) — a ordenação de
     verdade é onda 2 (§3.8.6).
 
-    - Sem pet: todos que cobrem a cidade, sem preço (§3.8.7). `servicos` é
+    - Só `APROVADO` com catálogo (ao menos uma célula vendável), com ou sem
+      vaga aberta (§17.11.19 A6, T-069).
+    - Sem pet: todos esses que cobrem a cidade, sem preço (§3.8.7). `servicos` é
       ignorado — sem pet não há porte para escolher a célula.
     - Com pet: só quem tem célula para ele e atende todas as condições dele.
       `IDOSO` é derivado em `hoje_parede()`, uma vez, e essa mesma data vai
@@ -293,10 +301,13 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
 
     resultados = []
     if regiao.ativa:
-        # §17.11.19 A6 (T-069): só `APROVADO`. "Tem catálogo e vaga aberta" ficou
-        # como Dúvida da T-069 — contradiz §3.5.5.8 (o móvel sem vaga não some) e
-        # o "sem pet, filtra só por cobertura" da busca.
-        candidatos = Fornecedor.objects.filter(cobre_a_cidade(regiao), status=Fornecedor.Status.APROVADO)
+        # §17.11.19 A6 (T-069, decidido em 09/12/2026): `APROVADO` e com catálogo,
+        # COM OU SEM vaga aberta — o tutor abre a agenda e escolhe o horário; o
+        # móvel sem vaga continua na lista com "sem vaga aberta ainda" (§3.5.5.8).
+        # Filtrar por data é step 2.
+        candidatos = Fornecedor.objects.filter(
+            _tem_catalogo(), cobre_a_cidade(regiao), status=Fornecedor.Status.APROVADO
+        )
         data = None
         if pet is not None:
             data = hoje_parede()

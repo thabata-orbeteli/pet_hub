@@ -1684,7 +1684,7 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > | **Mudança pendente** | **junto do campo que ela muda**: CNPJ novo e chave nova na `Empresa`; endereço novo no `Fornecedor` |
 >
 > **O status substitui `Fornecedor.ativo`; os dois não convivem.** Migration de dados:
-> `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`, e a coluna `ativo` sai. **Todo código que
+> `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`, e a coluna `ativo` sai (em dois deploys: T-069 e T-085). **Todo código que
 > lê `ativo` passa a ler o status** — busca, horários, reserva, views do carrinho, Admin e seed.
 > Dois campos para o mesmo fato divergiriam: um fornecedor `PAUSADO` com `ativo=True` apareceria
 > numa consulta e sumiria na outra. *(`Profissional.ativo` é outro campo e não muda.)*
@@ -1695,14 +1695,26 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 >   da aprovação). A única porta de escrita é `fornecedores.services.mudar_status`, com a tabela
 >   `TRANSICOES_DE_STATUS` e FOR UPDATE; ação administrativa exige ator e grava o histórico na
 >   mesma transação. A busca, o carrinho, os horários e `criar_reserva` leem só `APROVADO`.
+>   **A busca também exige catálogo** (ao menos uma célula vendável,
+>   `catalogo.services.celulas_vendaveis`), **com ou sem vaga aberta** — o móvel sem vaga não some
+>   (§3.5.5.8). *(09/12/2026, Thábata; filtro por data é step 2.)*
+> - **`ativo` sai em dois deploys (expand/contract, 09/12/2026, Thábata).** Na T-069 o modelo
+>   esquece o campo (migration 0007, `SeparateDatabaseAndState`), mas a coluna fica no banco com
+>   `DEFAULT false`, sem leitor — o código antigo ainda no ar durante o `migrate` a consulta. O
+>   `status` ganha `DEFAULT 'RASCUNHO'` no banco (`db_default`), pelo motivo inverso. O `DROP
+>   COLUMN` é a **T-085**, num deploy seguinte.
 > - **Mudança pendente = coluna `_novo`/`_nova` ao lado do campo, NULO = nada pendente**:
 >   `Empresa.cnpj_novo` (único, como o `cnpj`) e `Empresa.chave_pix_nova`; no `Fornecedor`,
 >   `endereco_novo_{cep, logradouro, numero, complemento, bairro_texto}`, inteiro ou nulo (CHECK).
 >   Pendente igual ao aprovado é recusado no banco. O motivo da recusa mora no histórico.
 >   `Empresa.chave_pix` nasce aqui, nula — o tipo e o formato são da T-071, o checkout da T-013.
 > - **`AcaoAdministrativa`** (`ModeloImutavel`): ator, ação, alvo (`fornecedor` **ou** `cliente`,
->   CHECK), `mudanca` (só em aprovar/recusar mudança), motivo (obrigatório em recusar e
->   bloquear). **Só inserção por trigger no banco**, como o `AgendamentoEvento`; toda FK `PROTECT`.
+>   CHECK), `mudanca` (só em aprovar/recusar mudança), motivo (obrigatório em recusar e recusar
+>   mudança). **Bloquear exige `motivo_categoria`** (lista fixa: não comparecimento repetido,
+>   comportamento, fraude, outro; CHECK) **e o texto é opcional**. **Só inserção por trigger no
+>   banco**, como o `AgendamentoEvento`; toda FK `PROTECT`. **Única exceção, a LGPD** (09/12/2026,
+>   Thábata): numa linha de cliente, o `UPDATE` que só esvazia o `motivo` passa — a exclusão da
+>   conta apaga o texto livre, a categoria fica (`docs/arch/seguranca-lgpd.md` §16.4).
 > - **CNPJ**: só os 14 dígitos; dígito verificador no validator do campo e em
 >   `services.conferir_cnpj`, que também recusa o CNPJ que outra empresa tem **ou espera aprovar**.
 

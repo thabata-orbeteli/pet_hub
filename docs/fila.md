@@ -74,7 +74,8 @@ e a T-014 depende dela — a recuperação de senha manda e-mail.
 **A T-069 fica logo depois da T-057, antes da T-013.** A T-013 mostra
 a razão social no checkout (*"Confira se o recebedor é {razão social}"*), e a razão social nasce
 na T-069; além disso, cada tarefa que roda antes dela espalha mais leitura de `Fornecedor.ativo`,
-que a T-069 substitui pelo status. **A T-070 continua depois da T-069 e da T-080**, na seção
+que a T-069 substitui pelo status. **A T-085 fica logo depois da T-069** e só faz merge depois
+do deploy dela (expand/contract). **A T-070 continua depois da T-069 e da T-080**, na seção
 *"— Cadastro do fornecedor, back-office e páginas legais —"*. A T-069 já está nessa posição
 física.
 
@@ -212,68 +213,39 @@ lê as duas listas.
 
 **— Região e taxi dog no carrinho —**
 
-### T-069 · status do fornecedor, campos da empresa e histórico administrativo
+### T-085 · tirar a coluna `Fornecedor.ativo` do banco (contract)
 
-> Fica **logo depois da T-057, antes da T-013** (*"Como usar"*): a T-013 mostra a
-> razão social, que nasce aqui, e cada tarefa antes desta espalha mais leitura de
-> `Fornecedor.ativo`. A T-070 continua depois desta e da T-080.
-
-> **O status
-> substitui `Fornecedor.ativo`** — os dois não convivem —, com a regra da migration decidida, e
-> fica registrado onde mora cada campo (`docs/arch/modelagem-dados.md` §3.9.1, `docs/arch/telas.md`
-> §17.11.19 item 5a).
+> *(09/12/2026, Thábata — Dúvida 2 da T-069, PR #117.)* A coluna sai em dois deploys
+> (expand/contract, `architecture.md` §6): a T-069 parou de usar `ativo` e a deixou no banco, com
+> `DEFAULT false` e sem leitor, porque o Render roda `migrate` com a versão antiga ainda no ar.
+> Esta tira a coluna **num deploy depois do da T-069** — nunca no mesmo.
 
 | | |
 |---|---|
 | **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
+| **Modelo / esforço** | `sonnet` · `medium` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `parado` — o "tem catálogo e vaga aberta" da busca contradiz o §3.5.5.8; Dúvidas no PR (09/12/2026) |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
 
-**Objetivo.** O modelo do autocadastro: **status** do fornecedor (`RASCUNHO → EM_ANALISE →
-APROVADO | RECUSADO`, `APROVADO ↔ PAUSADO`), **CNPJ** com dígitos verificadores e **razão
-social** obrigatórios, **mudanças pendentes** (CNPJ, chave Pix, endereço da loja) e o
-**histórico de ações administrativas**, só de inserção. A busca e a reserva passam a exigir
-`APROVADO` + catálogo + vaga. **O status substitui `Fornecedor.ativo`**.
+**Objetivo.** Uma migration em `fornecedores` com `RunSQL` que faz `DROP COLUMN "ativo"` em
+`fornecedores_fornecedor`. O modelo não muda: o campo já saiu do estado na migration 0007 da
+T-069 (`SeparateDatabaseAndState`). Volta: recria a coluna `boolean NOT NULL DEFAULT false` e a
+recompõe pelo status (`APROVADO` → `true`).
 
-**Onde mora cada coisa**: **status de aprovação no `Fornecedor`**; **CNPJ, razão social
-e chave Pix na `Empresa`** (o titular da chave é o CNPJ); **endereço e coordenada no
-`Fornecedor`**. **Cada mudança pendente fica junto do campo que ela muda** — CNPJ novo e chave
-nova na `Empresa`, endereço novo no `Fornecedor`.
-
-**Referência.** `docs/arch/telas.md` §17.11.19 A, C, D (item 5a) · `docs/arch/modelagem-dados.md`
-§3.9.1 · `docs/arch/seguranca-lgpd.md` §16.1.
+**Referência.** `fornecedores/migrations/0007_ativo_sai_do_modelo.py` · skill `migration-segura`
+· `docs/arch/modelagem-dados.md` §3.9.1 (o bloco da T-069).
 
 **Pronto quando.**
-- migration: status, CNPJ, razão social, mudanças pendentes, histórico.
-- migration: **`Fornecedor.ativo` sai**, substituído pelo status. Dados:
-  `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`. **Todo código que lê `ativo` passa a ler
-  o status** — hoje: `agendamentos/views.py:208` (`_fornecedor_ativo`, usado em seis views),
-  `agendamentos/services/busca.py:206`, `agendamentos/services/horarios_fixo.py:103`,
-  `agendamentos/services/reserva.py:262`, o Admin (`fornecedores/admin.py:58`, `:145`, `:146`) e
-  o seed. *(`Profissional.ativo`, `fornecedores/models.py:168`, não muda.)*
-- testes:
-  - **nenhuma consulta de busca ou de reserva usa mais `ativo`**;
-  - a migration de dados leva `ativo=True` a `APROVADO` e `ativo=False` a `PAUSADO`.
-- testes:
-  - fornecedor não `APROVADO` nunca aparece na busca nem recebe reserva;
-  - `APROVADO` sem catálogo ou sem vaga não aparece;
-  - pausar não altera reserva existente;
-  - CNPJ com dígito inválido é recusado;
-  - **CNPJ repetido → recusa**, no cadastro e na troca de CNPJ, com *"Este CNPJ já está
-    cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* — e um CNPJ
-    novo passa (controle); `Empresa.cnpj` continua único;
-  - o histórico não pode ser editado nem apagado pela aplicação.
-- tela: não tem — modelo e serviço; as telas são da T-070 e da T-072.
-- seed *(09/12/2026, Thábata — fornecedores de teste sem montar nada no Admin)*: o cenário de
-  desenvolvimento do `seed_demo` ganha um fornecedor em cada status — `RASCUNHO`, `EM_ANALISE`,
-  `RECUSADO` (com motivo) e `PAUSADO` —, um de cada tipo onde couber; os demais nascem `APROVADO`.
-  O `--teste` não ganha: lá o Studio entra pelo autocadastro (T-043).
+- migration: `DROP COLUMN ativo`, com o `sqlmigrate` no PR.
+- testes: a coluna `ativo` não existe mais no banco; a migration vai e volta, e a volta leva
+  `APROVADO` a `true` e o resto a `false`; nenhum código (`.py` e templates) cita `ativo` do
+  `Fornecedor` *(`Profissional.ativo`, `ItemCatalogo.ativo` e `Servico.ativo` não mudam)*.
+- tela: não tem.
 
-**Para se.** Nenhuma além da lista de parada. A unicidade do CNPJ não é motivo de parada —
-`Empresa.cnpj` fica como está.
+**Para se.** depois da T-069 — e a T-069 **já em produção** (o merge dela é deploy: confira que o
+deploy terminou antes do merge desta).
 
 **— Fluxo do tutor —**
 
@@ -1446,6 +1418,9 @@ configuração** (§17.11.19 H).
 - testes:
   - toda ação → 403 para tutor e fornecedor;
   - recusa sem motivo é recusada;
+  - *(T-069, 09/12/2026)* bloquear exige a **categoria do motivo** (lista fixa,
+    `AcaoAdministrativa.MotivoBloqueio`) e o texto livre é opcional; a tela avisa para não pôr
+    dado pessoal no texto (§17.11.19 item 19);
   - tutor bloqueado não cria reserva pelo serviço (não só pela tela);
   - o tutor bloqueado cancela e paga o que já tinha;
   - toda ação gera uma linha no histórico;
@@ -1925,6 +1900,10 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   reserva futura ativa**, e a recusa lista as saídas; **o tutor bloqueado pode excluir**.
   - testes: excluir exige a senha; aguardando Pix impede a exclusão; o e-mail sai antes da
     anonimização.
+- *(T-069, 09/12/2026)* a anonimização chama `fornecedores.services.apagar_texto_dos_motivos_do_cliente`:
+  o texto livre do motivo de bloquear/desbloquear o tutor é apagado; a linha e a categoria ficam
+  (`docs/arch/seguranca-lgpd.md` §16.4). Teste: depois de excluir, o motivo está vazio e a
+  categoria continua.
 - tela: `conta-tutor.html` (22–28) e `conta-tutor-tablet-desktop.html` (K20, K21) — pendência
   **17** *(resolvida)*.
 

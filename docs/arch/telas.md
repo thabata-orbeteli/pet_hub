@@ -837,8 +837,14 @@ pessoa da plataforma com acesso ao back-office.
    status. **CNPJ, razão social e chave Pix moram na `Empresa`** (o titular da chave é o CNPJ);
    **endereço e coordenada, no `Fornecedor`**. **Cada mudança pendente fica junto do campo que ela
    muda** (item 16). Tabela em `docs/arch/modelagem-dados.md` §3.9.1. → **T-069**.
-6. **Aparece na busca só quem está `APROVADO`, tem catálogo e tem vaga aberta.** Enquanto faltar
-   algo, o painel do dono mostra *"Para aparecer na busca falta: catálogo, vagas"*.
+6. **Aparece na busca só quem está `APROVADO` e tem catálogo — com ou sem vaga aberta.**
+   *(09/12/2026, Thábata — Dúvida 1 da T-069.)* O tutor vê quem atende a região dele (o Pet Móvel
+   que cobre o endereço e o Pet Shop da cidade), abre a agenda e escolhe o horário; o móvel sem vaga
+   continua na lista com *"sem vaga aberta ainda"* (`docs/arch/modelagem-dados.md` §3.5.5.8).
+   "Catálogo" = ao menos uma célula vendável (item ativo, serviço ativo, cobrado ou incluso).
+   Enquanto faltar catálogo, o painel do dono mostra *"Para aparecer na busca falta: catálogo"*;
+   vaga aberta não é condição para aparecer. **Filtrar a busca por data é step 2**
+   (`architecture.md` §6, 09/12/2026).
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
    Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
    `notificacoes.md` §10.1), e o estado aparece no painel.
@@ -889,7 +895,11 @@ pessoa da plataforma com acesso ao back-office.
       pode ser paga.
     - O tutor bloqueado entra, vê, cancela e paga o que já tem.
     - O carrinho montado continua guardado; o aviso fica no lugar do botão de continuar.
-    - **O motivo é obrigatório e só a equipe vê.**
+    - **O motivo é obrigatório e só a equipe vê** — uma **categoria fixa** (não comparecimento
+      repetido, comportamento com o pet shop, fraude, outro) **mais um texto livre opcional**. A
+      categoria fica para sempre no histórico; **o texto é apagado quando a conta do tutor é
+      excluída**, porque pode trazer dado pessoal (`docs/arch/seguranca-lgpd.md` §16.4).
+      *(09/12/2026, Thábata — Dúvida 3 da T-069.)*
     - O tutor bloqueado pode excluir a conta, pela mesma regra de qualquer tutor
       (`docs/arch/seguranca-lgpd.md` §16.4).
 20. **Histórico único de ações administrativas:** ator, ação, alvo, motivo, data. **Só aceita

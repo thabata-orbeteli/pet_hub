@@ -11,12 +11,15 @@ from django.db import migrations, models
 # T-069 (§17.11.19 5a). O status nasce `RASCUNHO` (o padrão do model) e a
 # migration de dados leva o que existia: quem estava ativo segue na busca
 # (`APROVADO`), quem estava desativado fica `PAUSADO` — nenhum some nem aparece.
-# Só depois, na 0007, a coluna `ativo` sai. Reversível: o caminho de volta
-# recria `ativo` (padrão True, na 0007) e aqui o recompõe — `APROVADO` → True,
-# qualquer outro status → False.
+# A coluna `ativo` fica no banco neste deploy (expand/contract, 0007): sai na
+# T-085. Reversível: o caminho de volta recompõe `ativo` pelo status —
+# `APROVADO` → True, qualquer outro status → False.
 #
-# Não apaga linha nenhuma (migration-segura): o `RemoveField` só roda depois do
-# backfill, e todo leitor de `ativo` passou a ler o status no mesmo PR.
+# `status` tem DEFAULT também no banco (`db_default`): entre o `migrate` e a
+# troca de versão, o código antigo ainda no ar cria fornecedor sem mandar
+# `status`, e o NOT NULL recusaria o INSERT. Nasce RASCUNHO, como no modelo.
+#
+# Não apaga linha nem coluna (migration-segura).
 
 
 def ativo_para_status(apps, schema_editor):
@@ -216,6 +219,7 @@ class Migration(migrations.Migration):
                     ("RECUSADO", "Recusado"),
                     ("PAUSADO", "Pausado"),
                 ],
+                db_default="RASCUNHO",
                 default="RASCUNHO",
                 max_length=10,
             ),
@@ -380,7 +384,7 @@ class Migration(migrations.Migration):
         ),
         migrations.RunSQL(sql=HISTORICO_SO_INSERCAO, reverse_sql=HISTORICO_SO_INSERCAO_REVERSO),
         # §17.11.19 5a — `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`. Por
-        # último, depois de todo ALTER TABLE, e a coluna `ativo` sai só na 0007,
+        # último, depois de todo ALTER TABLE, e o ALTER da coluna `ativo` fica na 0007,
         # numa transação própria: o UPDATE deixa eventos de FK adiados, e o
         # Postgres recusa ALTER TABLE com eventos pendentes.
         migrations.RunPython(ativo_para_status, status_para_ativo),

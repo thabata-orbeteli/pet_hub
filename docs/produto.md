@@ -1199,6 +1199,9 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 - **Ida e volta do taxi dog como serviços separados** — só a ida, só a volta, ou endereços
   diferentes para buscar e entregar.
 - **Ordenar a busca por disponibilidade** — *"Próxima vaga"* continua no cartão.
+- **Filtrar a busca por data** — mostrar só quem tem horário no dia escolhido. No MVP aparece
+  todo fornecedor aprovado, com catálogo, que atende a região, com ou sem vaga aberta; o tutor
+  abre a agenda e escolhe *(09/12/2026)*.
 - **Crédito no app em vez de devolução** — no MVP a devolução é pelo Pix, feita
   pelo pet shop; formato e exigências legais no G69.
 - **Busca por raio real** — no MVP a distância sai do centroide da região.

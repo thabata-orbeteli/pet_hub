@@ -640,7 +640,8 @@ class Command(BaseCommand):
         self._horario_da_loja(sa, datetime.time(9), datetime.time(18))
         self._horario_da_loja(scs, datetime.time(9), datetime.time(18))
         # Cão completo; gato gerado e depois desligado inteiro, preço preservado
-        # ("parou de atender gato", §3.4.6). Santo André — SCS: matriz vazia.
+        # ("parou de atender gato", §3.4.6). SCS: matriz vazia — aprovada e sem
+        # catálogo, fica fora da busca (§17.11.19 A6, T-069).
         self._catalogo_completo(sa, OFERTA_COMPLETA, gato_nao_oferece=True)
 
         self._membro(self._usuario("dono.patinhas"), empresa, Membro.Papel.DONO)

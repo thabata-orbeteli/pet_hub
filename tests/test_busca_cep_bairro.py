@@ -26,6 +26,7 @@ from regioes import viacep
 from regioes.models import ConsultaViaCep, Regiao, RegiaoFaixaCep
 from tests.apoio_agenda import endereco_em
 from tests.apoio_enderecos import instalar_viacep
+from tests.apoio_catalogo import catalogo_minimo
 
 BUSCA = "/busca/"
 ESCOLHER_REGIAO = "/busca/regiao/"
@@ -34,6 +35,13 @@ ESCOLHER_REGIAO = "/busca/regiao/"
 CEP = "99990100"
 CEP_DIGITADO = "99990-100"
 LINHA = "Atende alguns bairros de Cidade Teste"
+
+@pytest.fixture(autouse=True)
+def _fornecedores_com_catalogo(duas_empresas):
+    """T-069: a busca só mostra quem tem catálogo — ver `tests/apoio_catalogo.py`."""
+    d = duas_empresas
+    catalogo_minimo(d.fornecedor_a_fixo, d.fornecedor_a_movel, d.fornecedor_b_fixo, d.fornecedor_b_movel)
+
 
 
 @pytest.fixture(autouse=True)

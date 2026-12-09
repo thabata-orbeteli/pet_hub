@@ -31,10 +31,18 @@ from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
 from tests.apoio_agenda import AGORA, HOJE, criar_agendamento, endereco_em
+from tests.apoio_catalogo import catalogo_minimo
 
 COBRADO = PrecoServico.Modo.COBRADO
 INCLUSO = PrecoServico.Modo.INCLUSO
 NAO_OFERECE = PrecoServico.Modo.NAO_OFERECE
+
+@pytest.fixture(autouse=True)
+def _fornecedores_com_catalogo(duas_empresas):
+    """T-069: a busca só mostra quem tem catálogo — ver `tests/apoio_catalogo.py`."""
+    d = duas_empresas
+    catalogo_minimo(d.fornecedor_a_fixo, d.fornecedor_a_movel, d.fornecedor_b_fixo, d.fornecedor_b_movel)
+
 
 
 @pytest.fixture
@@ -154,6 +162,35 @@ def test_fornecedor_que_nao_esta_aprovado_nao_aparece(busca, status):
     busca.fornecedor_a_movel.save(update_fields=["status"])
 
     assert _nomes(buscar_fornecedores(busca.regiao)) == ["B Móvel"]
+
+
+@pytest.mark.django_db
+def test_aprovado_sem_catalogo_nao_aparece_nem_sem_pet(busca):
+    """§17.11.19 A6 (T-069, 09/12/2026): sem nenhuma célula vendável o fornecedor
+    não tem o que vender. Célula `NAO_OFERECE` e item desativado não contam;
+    `B Móvel` é o controle."""
+    PrecoServico.objects.filter(item_catalogo__fornecedor=busca.fornecedor_a_movel).update(
+        modo=PrecoServico.Modo.NAO_OFERECE
+    )
+    assert _nomes(buscar_fornecedores(busca.regiao)) == ["B Móvel"]
+
+    PrecoServico.objects.filter(item_catalogo__fornecedor=busca.fornecedor_a_movel).delete()
+    busca.cadastrar(busca.fornecedor_a_movel, busca.banho, porte="MINI")
+    busca.fornecedor_a_movel.itens_catalogo.update(ativo=False)
+    assert _nomes(buscar_fornecedores(busca.regiao)) == ["B Móvel"]
+
+
+@pytest.mark.django_db
+def test_aprovado_com_catalogo_e_sem_vaga_aberta_aparece(busca):
+    """O tutor abre a agenda e escolhe (09/12/2026): vaga aberta não é condição
+    para aparecer — o móvel sem parada fica na lista, sem `proxima_vaga`
+    (§3.5.5.8)."""
+    ParadaMovel.objects.filter(fornecedor=busca.fornecedor_a_movel).delete()
+
+    resultados = buscar_fornecedores(busca.regiao)
+
+    assert _nomes(resultados) == ["A Móvel", "B Móvel"]
+    assert _resultado(resultados, busca.fornecedor_a_movel).proxima_vaga is None
 
 
 @pytest.mark.django_db

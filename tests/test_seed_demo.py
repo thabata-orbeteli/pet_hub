@@ -984,15 +984,15 @@ def test_gigante_em_scs_nao_acha_ninguem_e_em_sbc_so_o_amigo_fiel(db, relogio, l
     assert _nomes(buscar_fornecedores(_cidade("São Bernardo do Campo"), beethoven, [_banho()])) == {AMIGO_FIEL}
 
 
-def test_scs_sem_pet_lista_as_patinhas_mesmo_com_a_matriz_vazia(db, relogio, liberado):
-    """Sem pet a lista funciona sem preço e filtra só por cobertura: a unidade
-    sem catálogo aparece. Com pet, some (`gigante-em-scs`)."""
+def test_scs_a_unidade_sem_catalogo_nao_aparece_nem_sem_pet(db, relogio, liberado):
+    """§17.11.19 A6 (T-069): aprovado SEM catálogo não aparece — sem pet também.
+    A Patinhas — SCS tem a matriz vazia de propósito, para provar isso."""
     _rodar()
 
     sem_pet = _nomes(buscar_fornecedores(_cidade("São Caetano do Sul")))
     com_pet = _nomes(buscar_fornecedores(_cidade("São Caetano do Sul"), _pet("Thor"), [_banho()]))
 
-    assert sem_pet == {FROTA_SCS, PATINHAS_SCS, FAMILIA_LOJA, VIZINHANCA}
+    assert sem_pet == {FROTA_SCS, FAMILIA_LOJA, VIZINHANCA}
     assert com_pet == {FROTA_SCS, FAMILIA_LOJA, VIZINHANCA}
 
 

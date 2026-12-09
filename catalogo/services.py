@@ -49,6 +49,18 @@ def servicos_aplicaveis(especie, pelagem):
     return Servico.objects.filter(ativo=True).exclude(id__in=bloqueados)
 
 
+def celulas_vendaveis():
+    """T-069 (§17.11.19 A6) — a célula que vende a ALGUM pet: item ATIVO, de
+    serviço ativo, em modo `COBRADO`/`INCLUSO`. É o "tem catálogo" da busca sem
+    pet: um fornecedor sem nenhuma destas não tem o que vender e não aparece.
+    `celulas_oferecidas` é esta mesma regra recortada para um pet."""
+    return PrecoServico.objects.filter(
+        item_catalogo__ativo=True,
+        item_catalogo__servico__ativo=True,
+        modo__in=[PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO],
+    )
+
+
 def celulas_oferecidas(pet):
     """E3.x4 — A regra do que se pode vender a este pet, num lugar só: a célula
     da matriz (espécie × porte × pelagem do pet) de item ATIVO, em modo
@@ -59,13 +71,11 @@ def celulas_oferecidas(pet):
     como subconsulta correlacionada (`Exists`, §3.8.8) e o carrinho por
     fornecedor (`servicos_oferecidos`) — os dois leem ESTA regra, então a lista
     mostra um pet shop só se o carrinho tem o que vender nele."""
-    return PrecoServico.objects.filter(
-        item_catalogo__ativo=True,
+    return celulas_vendaveis().filter(
         item_catalogo__servico__in=servicos_aplicaveis(pet.especie, pet.pelagem),
         especie=pet.especie,
         porte=pet.porte,
         pelagem=pet.pelagem,
-        modo__in=[PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO],
     )
 
 

@@ -22,6 +22,7 @@ from fornecedores.admin import AcaoAdministrativaAdmin, FornecedorAdmin
 from fornecedores.models import AcaoAdministrativa, Empresa, Fornecedor
 from fornecedores.services import (
     TRANSICOES_DE_STATUS,
+    apagar_texto_dos_motivos_do_cliente,
     CadastroRecusado,
     TransicaoDeStatusInvalida,
     aprovar,
@@ -40,6 +41,7 @@ from tests.apoio_agenda import deve_falhar_com
 
 Status = Fornecedor.Status
 Acao = AcaoAdministrativa.Acao
+MotivoBloqueio = AcaoAdministrativa.MotivoBloqueio
 TABELA_DO_HISTORICO = AcaoAdministrativa._meta.db_table
 
 # Dígitos verificadores conferidos à mão (módulo 11).
@@ -76,11 +78,32 @@ def test_fornecedor_nao_tem_mais_o_campo_ativo():
 
 
 @pytest.mark.django_db
-def test_a_coluna_ativo_saiu_do_banco():
+def test_a_coluna_ativo_fica_no_banco_sem_leitor_ate_a_t085():
+    """Expand/contract (decidido em 09/12/2026): neste deploy o modelo esquece
+    `ativo`, mas a coluna fica — o código antigo, ainda no ar durante o `migrate`,
+    a consulta. Ela ganha DEFAULT false para o INSERT do código novo passar o NOT
+    NULL; a T-085 a tira. E `status` tem DEFAULT no banco, pelo mesmo motivo ao
+    contrário: o código antigo cria fornecedor sem mandar `status`."""
     with connection.cursor() as cursor:
-        colunas = {c.name for c in connection.introspection.get_table_description(cursor, Fornecedor._meta.db_table)}
-    assert "status" in colunas
-    assert "ativo" not in colunas
+        cursor.execute(
+            "SELECT column_name, column_default FROM information_schema.columns"
+            " WHERE table_name = %s AND column_name IN ('ativo', 'status')",
+            [Fornecedor._meta.db_table],
+        )
+        padroes = dict(cursor.fetchall())
+    assert padroes["ativo"] == "false"
+    assert padroes["status"].startswith("'RASCUNHO'")
+
+
+@pytest.mark.django_db
+def test_fornecedor_criado_pelo_codigo_novo_grava_ativo_false_na_coluna_velha(duas_empresas):
+    """Se a versão antiga voltasse ao ar (rollback), o fornecedor criado depois
+    deste deploy — RASCUNHO — não apareceria na busca dela: falha fechado."""
+    novo = Fornecedor.objects.create(empresa=duas_empresas.empresa_a, nome="Novo", tipo=Fornecedor.Tipo.FIXO,
+                                     endereco_cep="09725000", endereco_logradouro="Rua", endereco_numero="1")
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT ativo FROM {Fornecedor._meta.db_table} WHERE id = %s", [novo.pk])
+        assert cursor.fetchone() == (False,)
 
 
 @pytest.mark.django_db
@@ -103,7 +126,7 @@ def test_fornecedor_novo_nasce_em_rascunho_e_fora_da_busca(duas_empresas):
 
 
 ANTES = [("fornecedores", "0005_taxi_dog")]
-DEPOIS = [("fornecedores", "0007_remove_fornecedor_ativo")]
+DEPOIS = [("fornecedores", "0007_ativo_sai_do_modelo")]
 
 
 # `serialized_rollback`: o teardown de teste transacional é TRUNCATE em tudo,
@@ -373,7 +396,7 @@ def test_enviar_e_cancelar_sao_do_dono_e_nao_entram_no_historico(duas_empresas):
 @pytest.fixture
 def acao(em_analise, equipe):
     recusar(em_analise, equipe, "Documento ilegível.")
-    return AcaoAdministrativa.objects.get()
+    return AcaoAdministrativa.objects.get(acao=Acao.RECUSAR)
 
 
 @pytest.mark.django_db
@@ -418,7 +441,13 @@ def test_historico_recusa_no_banco_o_que_nao_faz_sentido(em_analise, equipe):
     with deve_falhar_com(CheckViolation, "acao_administrativa_um_alvo"):
         AcaoAdministrativa.objects.create(ator=equipe, acao=Acao.APROVAR)
     with deve_falhar_com(CheckViolation, "acao_administrativa_um_alvo"):
-        AcaoAdministrativa.objects.create(ator=equipe, acao=Acao.BLOQUEAR, fornecedor=em_analise, motivo="x")
+        AcaoAdministrativa.objects.create(
+            ator=equipe, acao=Acao.BLOQUEAR, fornecedor=em_analise, motivo_categoria=MotivoBloqueio.FRAUDE
+        )
+    with deve_falhar_com(CheckViolation, "acao_administrativa_categoria_so_em_bloquear"):
+        AcaoAdministrativa.objects.create(
+            ator=equipe, acao=Acao.PAUSAR, fornecedor=em_analise, motivo_categoria=MotivoBloqueio.FRAUDE
+        )
     with deve_falhar_com(CheckViolation, "acao_administrativa_mudanca_so_em_mudanca"):
         AcaoAdministrativa.objects.create(ator=equipe, acao=Acao.APROVAR_MUDANCA, fornecedor=em_analise)
     with deve_falhar_com(CheckViolation, "acao_administrativa_mudanca_so_em_mudanca"):
@@ -429,6 +458,73 @@ def test_historico_recusa_no_banco_o_que_nao_faz_sentido(em_analise, equipe):
     AcaoAdministrativa.objects.create(
         ator=equipe, acao=Acao.APROVAR_MUDANCA, fornecedor=em_analise, mudanca=AcaoAdministrativa.Mudanca.ENDERECO
     )
+
+
+# ─── Motivo de bloqueio e LGPD (§16.4 — decidido em 09/12/2026) ───
+
+
+@pytest.fixture
+def bloqueio(agenda, equipe):
+    """Nada grava BLOQUEAR ainda (T-072): a linha nasce direto, como a T-072 a gravará."""
+    return AcaoAdministrativa.objects.create(
+        ator=equipe,
+        acao=Acao.BLOQUEAR,
+        cliente=agenda.cliente,
+        motivo_categoria=MotivoBloqueio.COMPORTAMENTO,
+        motivo="Gritou com a tosadora Lúcia na loja de SBC.",
+    )
+
+
+@pytest.mark.django_db
+def test_bloquear_exige_a_categoria_e_o_texto_e_opcional(agenda, equipe):
+    with deve_falhar_com(CheckViolation, "acao_administrativa_categoria_so_em_bloquear"):
+        AcaoAdministrativa.objects.create(ator=equipe, acao=Acao.BLOQUEAR, cliente=agenda.cliente, motivo="x")
+    # Controle: categoria sem texto passa.
+    AcaoAdministrativa.objects.create(
+        ator=equipe, acao=Acao.BLOQUEAR, cliente=agenda.cliente, motivo_categoria=MotivoBloqueio.FRAUDE
+    )
+
+
+@pytest.mark.django_db
+def test_excluir_a_conta_apaga_o_texto_do_motivo_e_guarda_o_resto(bloqueio, agenda, equipe):
+    desbloqueio = AcaoAdministrativa.objects.create(
+        ator=equipe, acao=Acao.DESBLOQUEAR, cliente=agenda.cliente, motivo="Pediu desculpas à Lúcia."
+    )
+
+    assert apagar_texto_dos_motivos_do_cliente(agenda.cliente) == 2
+
+    for linha in (bloqueio, desbloqueio):
+        depois = AcaoAdministrativa.objects.get(pk=linha.pk)
+        assert depois.motivo == ""
+        assert (depois.acao, depois.ator_id, depois.cliente_id, depois.criado_em, depois.motivo_categoria) == (
+            linha.acao,
+            linha.ator_id,
+            linha.cliente_id,
+            linha.criado_em,
+            linha.motivo_categoria,
+        )
+    # De novo, nada a apagar: idempotente.
+    assert apagar_texto_dos_motivos_do_cliente(agenda.cliente) == 0
+
+
+@pytest.mark.django_db
+def test_a_excecao_do_trigger_so_esvazia_o_texto_e_so_em_linha_de_cliente(bloqueio, acao):
+    """O trigger aceita UM update: esvaziar o `motivo` de uma linha de cliente,
+    sem mudar mais nada. Trocar o texto, a categoria ou apagar continua recusado,
+    e o motivo de uma recusa de fornecedor não se esvazia."""
+    tabela = TABELA_DO_HISTORICO
+    recusas = [
+        (f"UPDATE {tabela} SET motivo = 'outro texto' WHERE id = %s", bloqueio.pk),
+        (f"UPDATE {tabela} SET motivo = '', motivo_categoria = 'OUTRO' WHERE id = %s", bloqueio.pk),
+        (f"UPDATE {tabela} SET motivo_categoria = 'OUTRO' WHERE id = %s", bloqueio.pk),
+        (f"DELETE FROM {tabela} WHERE id = %s", bloqueio.pk),
+        (f"UPDATE {tabela} SET motivo = '' WHERE id = %s", acao.pk),
+    ]
+    for sql, pk in recusas:
+        with deve_falhar_com(RestrictViolation, "acao_administrativa_so_insercao"), connection.cursor() as cursor:
+            cursor.execute(sql, [pk])
+    assert AcaoAdministrativa.objects.get(pk=bloqueio.pk).motivo.startswith("Gritou")
+    assert AcaoAdministrativa.objects.get(pk=acao.pk).motivo == "Documento ilegível."
 
 
 # ─── Admin ───
@@ -529,7 +625,9 @@ def test_historico_de_uma_empresa_nao_aparece_para_a_outra(duas_empresas, equipe
     cliente = PerfilCliente.objects.create(
         user=get_user_model().objects.create_user(username="bloqueado"), telefone="11955554444"
     )
-    AcaoAdministrativa.objects.create(ator=equipe, acao=Acao.BLOQUEAR, cliente=cliente, motivo="só a equipe")
+    AcaoAdministrativa.objects.create(
+        ator=equipe, acao=Acao.BLOQUEAR, cliente=cliente, motivo_categoria=MotivoBloqueio.OUTRO, motivo="só a equipe"
+    )
 
     assert list(AcaoAdministrativa.objects.para(duas_empresas.membro_dono_a).values_list("motivo", flat=True)) == [
         "motivo de A"
