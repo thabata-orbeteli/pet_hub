@@ -35,3 +35,4 @@
 - T-082 · Pet Móvel por bairro na busca e na reserva · #100
 - T-016 · meus agendamentos: lista + detalhe, leitura · #104
 - T-062 · endereços do tutor: vários salvos, com apelido · #106
+- T-037 · serviço bloqueado ou indisponível, com o motivo + `Pet.sexo` nos textos · #105

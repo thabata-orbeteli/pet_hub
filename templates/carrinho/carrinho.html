@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load apresentacao %}
 
 {% block title %}{{ fornecedor.nome }} · {{ BRAND.name }}{% endblock %}
 
@@ -24,8 +25,22 @@
         {% endfor %}
     </div>
 </section>
-{% elif not carrinho.blocos %}
+{% elif not carrinho.blocos and not carrinho.pets_nao_atendidos %}
 <p class="mt-6 rounded-lg bg-warning-bg px-4 py-3 text-sm text-warning">Você ainda não tem pet cadastrado. Fale com a equipe {{ BRAND.de }}.</p>
+{% endif %}
+
+{% if carrinho.nenhum_pet_atendido %}
+<p class="mt-6 text-sm font-semibold text-text-main">Nenhum dos seus pets pode ser atendido aqui.</p>
+{% endif %}
+{% if carrinho.pets_nao_atendidos %}
+<section class="mt-2" aria-label="Pets que este lugar não atende">
+    {% for p in carrinho.pets_nao_atendidos %}
+    {% include "carrinho/_nao_disponivel.html" with pet=p only %}
+    {% endfor %}
+</section>
+{% endif %}
+{% if carrinho.nenhum_pet_atendido %}
+<a href="{% url 'busca' %}" class="mt-2 inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 text-sm font-semibold text-brand-primary">Ver outros lugares</a>
 {% endif %}
 
 {% if carrinho.endereco_do_atendimento and carrinho.blocos %}{% include "carrinho/_endereco_do_atendimento.html" %}{% endif %}
