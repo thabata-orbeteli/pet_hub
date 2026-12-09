@@ -53,6 +53,8 @@ python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 | **Banho & Cia** | Banho & Cia | FIXO (SA) + taxi dog | taxi dog nos bairros de SA, **com taxa de R$ 40,00** | 1 ATENDE + 1 DIRIGE + 1 veículo | cão completo com gigante, **sem gato** | loja 9h–13h · **amanhã sem nenhum horário livre**, demais dias livres |
 | **Família Pet Serviços** | Família — loja | FIXO (SCS) | — | 2 ATENDE + 1 DIRIGE + 1 veículo | cão **sem GIGANTE**, sem gato | loja 9h–18h |
 | | Família — van | MÓVEL | SBC | 2 vans · vaga 120 | completo, cão e gato | SBC 9h, 2 vagas |
+| **Vizinhança Pet Móvel** | Vizinhança | MÓVEL | **SA só em 3 bairros** (Vila Bastos, Vila Assunção, Campestre) · **SCS inteira** | 1 van · vaga 120 | completo, cão e gato | SA 10h e 15h, 1 vaga cada · nenhuma em SCS |
+| **Pet Shop Pertinho** | Pertinho | FIXO (SA) + taxi dog | taxi dog **só em Vila Bastos e Campestre**, com taxa de R$ 25,00 | 1 ATENDE + 1 DIRIGE + 1 veículo | completo, cão e gato | loja 9h–18h, seg a sáb |
 
 **Políticas de condição** (`PoliticaCondicao`): Frota — SBC atende `IDOSO` (+15 min) e recusa
 `AGRESSIVO`; Amigo Fiel atende `IDOSO` (+15) e `AGRESSIVO` (+30). Nos demais as três linhas existem com
@@ -80,6 +82,8 @@ PEQUENO. Preço e duração escalam por porte e pelagem (`docs/arch/modelagem-da
 | Porte que ninguém atende | Beethoven (gigante), **SCS** → zero resultados; em SBC, só o Amigo Fiel |
 | Condição do pet | Tobias (idoso): Frota atende, Banho Solo some · Rex (agressivo): Amigo Fiel atende, Frota some |
 | Endereço fora da região | endereço "Fora da região" (Diadema) — a van não atende, a região é nula |
+| Pet Móvel só em alguns bairros | Thor, SA: endereço **Apê Vila Bastos** → Vizinhança aparece; **Sítio Utinga** → some; sem endereço → aparece com *"Atende alguns bairros"* |
+| Taxi dog em só alguns bairros | Thor, SA: **Apê Vila Bastos** → Pertinho leva; **Sítio Utinga** → Pertinho oferece, mas não cobre o bairro (o Banho & Cia cobre) |
 
 ### Pets do tutor
 
@@ -100,7 +104,8 @@ As fronteiras de porte estão de propósito: o Bidu (10,00 kg → MEDIO) e o Zec
 dos dois lados do corte.
 
 **Endereços do tutor:** Casa (SBC, padrão) · Trabalho (SA) · Casa da mãe (SCS) · Fora da região
-(CEP de Diadema, região nula). O ocupante tem um em SBC e um em SCS.
+(CEP de Diadema, região nula) · **Apê Vila Bastos** e **Sítio Utinga** (SA, com o bairro escolhido na
+lista, sem ViaCEP — caem no mesmo bairro em qualquer máquina). O ocupante tem um em SBC e um em SCS.
 
 ### Logins
 
@@ -120,6 +125,8 @@ Todos com a **mesma senha**, a impressa pelo comando, menos o `admin`, que tem a
 | `op.amigofiel` | OPERADOR | Pet Shop Amigo Fiel · todas | `/painel/agenda/` |
 | `dono.banhocia` | DONO | Banho & Cia · todas | `/painel/agenda/` |
 | `dono.familia` | DONO | Família Pet Serviços · loja **e** van | `/painel/agenda/` |
+| `dono.vizinhanca` | DONO | Vizinhança Pet Móvel · todas | `/painel/agenda/` |
+| `dono.pertinho` | DONO | Pet Shop Pertinho · todas | `/painel/agenda/` |
 | `admin` | Superusuário | — | `/admin/` |
 
 O `ocupante` também existe — é quem ocupa as vagas e os horários — mas **sem senha utilizável** e fora

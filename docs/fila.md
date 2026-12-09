@@ -256,6 +256,10 @@ nova na `Empresa`, endereço novo no `Fornecedor`.
     novo passa (controle); `Empresa.cnpj` continua único;
   - o histórico não pode ser editado nem apagado pela aplicação.
 - tela: não tem — modelo e serviço; as telas são da T-070 e da T-072.
+- seed *(09/12/2026, Thábata — fornecedores de teste sem montar nada no Admin)*: o cenário de
+  desenvolvimento do `seed_demo` ganha um fornecedor em cada status — `RASCUNHO`, `EM_ANALISE`,
+  `RECUSADO` (com motivo) e `PAUSADO` —, um de cada tipo onde couber; os demais nascem `APROVADO`.
+  O `--teste` não ganha: lá o Studio entra pelo autocadastro (T-043).
 
 **Para se.** Nenhuma além da lista de parada. A unicidade do CNPJ não é motivo de parada —
 `Empresa.cnpj` fica como está.
@@ -1083,6 +1087,8 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
   de retenção isenta. Coluna nova: não para a fila.
 - tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos
   (`conta-tutor.html` 16–21, `conta-tutor-tablet-desktop.html` K16–K19).
+- seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: o cenário de
+  desenvolvimento do `seed_demo` ganha um pet do `tutor` marcado como falecido, com histórico.
 
 **Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`).
@@ -1384,6 +1390,9 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
   - o checkout mostra a razão social.
 - tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
   painel do dono — pendências **14, 15 e 24**.
+- seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: todo fornecedor do
+  `seed_demo` nasce com chave Pix aprovada, e o cenário de desenvolvimento ganha um com chave Pix nova
+  e um com endereço da loja novo esperando aprovação.
 
 **Para se.** depois da T-069 e da T-013 · Dinheiro sem regra escrita nos docs — o que o checkout
 mostra para o tutor pagar (§10.4 item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"*
