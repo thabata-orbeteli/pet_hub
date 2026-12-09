@@ -1,0 +1,50 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Pix aguardando confirmação{% endblock %}
+
+{% block painel %}
+{% comment %}Pix aguardando confirmação (P3 · T2). A que expira primeiro no topo; com `PIX_SELO_EXPIRANDO_MINUTOS` ou menos, o selo amarelo. A equipe só olha: quem confirma ou cancela é o dono (agenda-do-dia D1–D5). O "Ligar" do fornecedor espera o telefone de contato do `Fornecedor` (T-013); o do tutor aparece para contexto. Tabela no desktop; fichas no tablet, porque as colunas não cabem em 768 px.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Pix aguardando confirmação</h1>
+<p class="mt-1 text-sm text-text-muted">Reservas criadas nos últimos {{ prazo_pix }} min, ainda sem "Recebi o Pix" — a que expira primeiro no topo.</p>
+
+{% if pix %}
+<table class="mt-4 hidden w-full border-collapse text-left lg:table">
+    <thead>
+        <tr class="border-b border-border text-sm text-text-muted">
+            <th scope="col" class="py-2 pr-4 font-semibold">Reserva</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Fornecedor</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Tutor</th>
+            <th scope="col" class="py-2 pr-4 text-right font-semibold">Valor</th>
+            <th scope="col" class="py-2 font-semibold">Expira</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in pix %}
+        <tr class="border-b border-border align-top" data-reserva="{{ item.reserva.uuid }}">
+            <td class="py-3 pr-4">{{ item.inicio|dia_e_hora|capfirst }} · {{ item.pets|nomes_dos_pets }}</td>
+            <td class="py-3 pr-4">{{ item.reserva.fornecedor.nome }}</td>
+            <td class="py-3 pr-4">{{ item.reserva.cliente.user.get_full_name|default:item.reserva.cliente.user.get_username }} · {{ item.reserva.cliente.telefone|telefone }}</td>
+            <td class="py-3 pr-4 text-right whitespace-nowrap">{{ item.valor_centavos|reais }}</td>
+            <td class="py-3">{% include "equipe/_selo_expira.html" %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<ul class="mt-4 space-y-4 lg:hidden">
+    {% for item in pix %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-reserva="{{ item.reserva.uuid }}">
+        <p class="font-display text-lg font-bold">{{ item.inicio|dia_e_hora|capfirst }} · {{ item.pets|nomes_dos_pets }}</p>
+        <p class="text-base">{{ item.reserva.fornecedor.nome }}</p>
+        <p class="text-sm text-text-muted">{{ item.reserva.cliente.user.get_full_name|default:item.reserva.cliente.user.get_username }} · {{ item.reserva.cliente.telefone|telefone }}</p>
+        <p class="mt-2 flex flex-wrap items-center justify-between gap-2 text-base"><span>{{ item.valor_centavos|reais }}</span><span>Expira {% include "equipe/_selo_expira.html" %}</span></p>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">Nenhum Pix aguardando confirmação agora.</p>
+{% endif %}
+
+<p class="mt-4 text-sm text-text-muted">A equipe não confirma Pix: quem confirma ou cancela é o dono, no painel dele. Passou de {{ prazo_pix }} min, a reserva sai desta lista.</p>
+{% endblock %}

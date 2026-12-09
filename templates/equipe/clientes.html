@@ -1,0 +1,50 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Clientes{% endblock %}
+
+{% block painel %}
+{% comment %}Clientes (P5 · T4). Uma linha por tutor e pet shop. O período escolhe quem aparece; a classificação olha o histórico inteiro. Recorrente = 2+ concluídos ali, por reserva; "Cliente do app" = concluído em outro pet shop.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Clientes</h1>
+<p class="mt-1 text-sm text-text-muted">Tutores com atendimento concluído nos últimos {{ clientes.dias }} dias, por pet shop</p>
+{% include "equipe/_seletor.html" with opcoes=seletor rotulo="Período" %}
+
+{% if clientes.linhas %}
+<table class="mt-4 hidden w-full border-collapse text-left lg:table">
+    <thead>
+        <tr class="border-b border-border text-sm text-text-muted">
+            <th scope="col" class="py-2 pr-4 font-semibold">Tutor</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Pet shop</th>
+            <th scope="col" class="py-2 pr-4 text-right font-semibold">Concluídos ali (desde o início)</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Classificação</th>
+            <th scope="col" class="py-2 font-semibold">No app</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for linha in clientes.linhas %}
+        <tr class="border-b border-border align-top" data-cliente="{{ linha.cliente.uuid }}" data-fornecedor="{{ linha.fornecedor.uuid }}">
+            <td class="py-3 pr-4">{{ linha.cliente.user.get_full_name|default:linha.cliente.user.get_username }}</td>
+            <td class="py-3 pr-4">{{ linha.fornecedor.nome }}</td>
+            <td class="py-3 pr-4 text-right">{{ linha.concluidos_ali }}</td>
+            <td class="py-3 pr-4">{% include "equipe/_classificacao.html" %}</td>
+            <td class="py-3">{% include "equipe/_cliente_do_app.html" %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<ul class="mt-4 space-y-4 lg:hidden">
+    {% for linha in clientes.linhas %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-cliente="{{ linha.cliente.uuid }}" data-fornecedor="{{ linha.fornecedor.uuid }}">
+        <p class="font-display text-lg font-bold">{{ linha.cliente.user.get_full_name|default:linha.cliente.user.get_username }}</p>
+        <p class="text-base">{{ linha.fornecedor.nome }} · {{ linha.concluidos_ali }} concluído{{ linha.concluidos_ali|pluralize }} ali, desde o início</p>
+        <p class="mt-2 flex flex-wrap items-center gap-2">{% include "equipe/_classificacao.html" %}{% if linha.cliente_do_app %}{% include "equipe/_cliente_do_app.html" %}{% endif %}</p>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">Nenhum atendimento concluído nos últimos {{ clientes.dias }} dias.</p>
+{% endif %}
+
+<p class="mt-4 text-sm text-text-muted">Recorrente: 2+ atendimentos concluídos naquele pet shop, contando por reserva. Cliente do app: tem atendimento concluído em outro pet shop. Cancelamento e não comparecimento não contam.</p>
+{% endblock %}

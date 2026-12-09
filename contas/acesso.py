@@ -29,3 +29,19 @@ def _exige(vinculo):
 
 exige_membro = _exige(Membro)
 exige_cliente = _exige(PerfilCliente)
+
+
+def exige_superusuario(view):
+    """O Painel da equipe (`docs/arch/telas.md` §17.11.18, T-065) é só do
+    superusuário — a equipe da plataforma. Tutor, dono e `OPERADOR` levam 403,
+    mesmo com `is_staff`: o painel cruza todas as empresas, e é isso que o
+    isolamento do §16.1 nunca deixa uma tela de fornecedor fazer."""
+
+    @functools.wraps(view)
+    @login_required
+    def envolvida(request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return envolvida

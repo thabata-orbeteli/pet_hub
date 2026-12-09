@@ -48,6 +48,16 @@ REGISTRO = {
         "architecture.md §4.18",
         "Largura da faixa de horário mostrada ao cliente — nunca o minuto cravado",
     ),
+    "PIX_PRAZO_MINUTOS": Parametro(
+        20,
+        "docs/arch/modelagem-dados.md §3.7.3 · docs/telas.md, pergunta 12",
+        "Prazo do Pix do MVP, contado da criação da reserva — o mesmo do gateway no step 2",
+    ),
+    "PIX_SELO_EXPIRANDO_MINUTOS": Parametro(
+        5,
+        "docs/arch/telas.md §17.11.18",
+        "No Painel da equipe, o Pix aguardando ganha o selo amarelo quando falta isto ou menos para expirar",
+    ),
     "VIACEP_CONSULTAS_POR_TUTOR_POR_HORA": Parametro(
         20,
         "docs/architecture.md §7, G106 (2) · T-062",
