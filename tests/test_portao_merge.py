@@ -1222,7 +1222,9 @@ def test_nuvem_sem_github_actions_segue_o_caminho_de_sempre(tmp_path):
     o PR do bot não é da conta do `gh`."""
     gh = estado_nuvem()
     gh["login"] = "thabata"
-    d, motivo = decisao(portao(tmp_path, gh, env_extra={"PORTAO_NA_ACTION": "1"})[0])
+    # O CI do próprio repositório roda com GITHUB_ACTIONS=true: o controle apaga.
+    d, motivo = decisao(portao(tmp_path, gh, env_extra={"PORTAO_NA_ACTION": "1",
+                                                        "GITHUB_ACTIONS": ""})[0])
     assert d == "ask"
     assert "thabata" in motivo
 
