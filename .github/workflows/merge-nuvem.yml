@@ -1,0 +1,105 @@
+# Merge sem toque dos PRs que a fila da nuvem abre (09/12/2026, decisão da Thábata).
+#
+# A sessão agendada na nuvem não faz merge: não tem ferramenta do GitHub, e o `gh api` é
+# negado no .claude/settings.json. Sem isto, a fila da nuvem para a cada 5 PRs esperando a
+# Thábata. Aqui, quando o CI de uma branch `tarefa/*` termina verde, o MESMO portão do merge
+# local (.claude/hooks/portao-merge.py, lido da `main` no GitHub) decide; com `allow`, o
+# merge sai, com merge commit, do commit exato que o CI conferiu.
+#
+# O portão, no modo da Action (`PORTAO_NA_ACTION=1`), só libera PR aberto pela Action
+# `abrir-pr` (autor `github-actions[bot]`) cujos commits têm todos assinatura verificada da
+# conta `claude` (as sessões na nuvem). O resto do portão vale igual: Merge `auto` na fila da
+# `main`, nada da lista de parada (migration, dependência, infra, dinheiro…), CI verde.
+#
+# ⚠️ `workflow_run` roda a versão deste arquivo que está na `main`, com token que escreve:
+#    nada da branch do PR roda aqui. Sem checkout e sem action de terceiro; o portão vem da
+#    `main` pela API. Nada do evento entra no script por `${{ }}`: só por variável de ambiente.
+# ⚠️ O job nunca termina vermelho: o Render (`autoDeployTrigger: checksPass`) olha os checks
+#    da `main`, e um check vermelho aqui não pode segurar deploy. O motivo de não ter feito o
+#    merge vai no resumo da rodada (Actions → Merge da nuvem).
+# ⚠️ Merge feito pelo GITHUB_TOKEN não dispara o CI no push da `main` (regra do GitHub), e
+#    commit da `main` sem check não é publicado (docs/arch/hospedagem.md §13.7). Por isso o
+#    job dispara o CI na `main` depois do merge: `workflow_dispatch` é a exceção da regra.
+name: Merge da nuvem
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: merge-nuvem-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'tarefa/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DONO: ${{ github.repository_owner }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Portão do merge e merge
+        run: |
+          set -uo pipefail
+          resumo() { printf '%s\n' "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+
+          cabeca=$(jq -rn --arg b "$DONO:$BRANCH" '$b | @uri')
+          numero=$(gh api "repos/$GH_REPO/pulls?state=open&head=$cabeca" --jq '.[0].number // empty') || {
+            resumo "Não deu para achar o PR da branch $BRANCH."; exit 0; }
+          if [ -z "$numero" ]; then
+            resumo "A branch $BRANCH não tem PR aberto: nada a fazer."; exit 0
+          fi
+
+          # O portão da `main`, num repositório vazio com o origin do GitHub: ele confere o
+          # origin e lê tudo o mais pela API.
+          pasta="$RUNNER_TEMP/portao"
+          mkdir -p "$pasta"
+          git -C "$pasta" init -q
+          git -C "$pasta" remote add origin "https://github.com/$GH_REPO.git"
+          gh api -H "Accept: application/vnd.github.raw" \
+            "repos/$GH_REPO/contents/.claude/hooks/portao-merge.py?ref=main" \
+            > "$RUNNER_TEMP/portao-merge.py" || {
+            resumo "PR #$numero: não deu para ler o portão da main — fica para o merge manual."; exit 0; }
+
+          dono=${GH_REPO%%/*}; repo=${GH_REPO#*/}
+          entrada=$(jq -n --arg o "$dono" --arg r "$repo" --argjson n "$numero" --arg s "$SHA" \
+            '{tool_name: "mcp__github__merge_pull_request",
+              tool_input: {owner: $o, repo: $r, pullNumber: $n, merge_method: "merge",
+                           expectedHeadSha: $s}}')
+          saida=$(printf '%s' "$entrada" | PORTAO_NA_ACTION=1 CLAUDE_PROJECT_DIR="$pasta" \
+            timeout 60 python3 -I "$RUNNER_TEMP/portao-merge.py" 2> "$RUNNER_TEMP/portao.err")
+          codigo=$?
+          if [ "$codigo" -ne 0 ]; then
+            resumo "PR #$numero: o portão bloqueou ($(tail -n 1 "$RUNNER_TEMP/portao.err")) — fica para o merge manual."
+            exit 0
+          fi
+          decisao=$(printf '%s' "$saida" | jq -r '.hookSpecificOutput.permissionDecision // empty')
+          motivo=$(printf '%s' "$saida" | jq -r '.hookSpecificOutput.permissionDecisionReason // empty')
+          if [ "$decisao" != "allow" ]; then
+            resumo "PR #$numero fica para o merge manual: $motivo"
+            exit 0
+          fi
+
+          if ! gh api -X PUT "repos/$GH_REPO/pulls/$numero/merge" \
+               -f merge_method=merge -f sha="$SHA" > /dev/null; then
+            resumo "PR #$numero: o portão liberou, mas o merge falhou — fica para o merge manual."
+            exit 0
+          fi
+          resumo "PR #$numero: merge feito ($motivo)."
+          gh workflow run ci.yml --ref main \
+            || resumo "⚠️ Não deu para disparar o CI na main: sem o check, o Render não publica. Rode o CI na main à mão (Actions → CI → Run workflow)."

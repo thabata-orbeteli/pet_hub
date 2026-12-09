@@ -47,6 +47,11 @@ região, fornecedor e o Admin saem da lista de parada por caminho, e só o
 `revisor-financeiro` leva ao merge manual; migration, dependência, infra, regras do
 agente e dinheiro continuam perguntando. Desliga antes do teste com o Studio (T-043).
 
+**Na Action do merge da nuvem** (`.github/workflows/merge-nuvem.yml`, 09/12/2026): com
+`PORTAO_NA_ACTION=1` e `GITHUB_ACTIONS=true`, o autor esperado do PR é o
+`github-actions[bot]` (a `abrir-pr`), não a conta do `gh`, e todo commit tem de ter
+assinatura verificada da conta `claude`; branch `aplicar/*` pergunta. O resto vale igual.
+
 O que o hook não enxerga — revisores sem achado bloqueante, dinheiro, tarefa que
 contradiz documento — continua regra do agente (§10.4, §10.5).
 """
@@ -382,6 +387,39 @@ def ci_verde(base_repo, sha, cwd):
     return True, None
 
 
+# A Action do merge da nuvem (.github/workflows/merge-nuvem.yml, 09/12/2026). As duas
+# variáveis juntas: a `GITHUB_ACTIONS` o runner do GitHub põe; a outra, o workflow. Fora
+# dali o portão segue o caminho de sempre (a conta do `gh`).
+AUTOR_NA_ACTION = "github-actions[bot]"
+# Quem assina os commits das sessões na nuvem (assinatura verificada pelo GitHub).
+CONTA_DA_NUVEM = "claude"
+MAX_COMMITS = 100  # uma página; PR maior que isso vai para o merge manual
+
+
+def na_action():
+    return (os.environ.get("PORTAO_NA_ACTION") == "1"
+            and os.environ.get("GITHUB_ACTIONS") == "true")
+
+
+def commits_fora_da_nuvem(base_repo, numero, cwd):
+    """None se todo commit do PR tem assinatura verificada e autor e committer da conta
+    da nuvem; senão, o motivo."""
+    commits = gh_json(f"{base_repo}/pulls/{numero}/commits?per_page={MAX_COMMITS}", cwd)
+    if not isinstance(commits, list) or not commits:
+        raise Falha("commits do PR: resposta sem lista")
+    if len(commits) >= MAX_COMMITS:
+        return f"{len(commits)} commits ou mais — merge manual"
+    for c in commits:
+        sha = (c.get("sha") or "")[:7]
+        verificacao = (c.get("commit") or {}).get("verification") or {}
+        if verificacao.get("verified") is not True:
+            return f"commit {sha} sem assinatura verificada"
+        contas = {(c.get("author") or {}).get("login"), (c.get("committer") or {}).get("login")}
+        if contas != {CONTA_DA_NUVEM}:
+            return f"commit {sha} não é da conta {CONTA_DA_NUVEM} da nuvem"
+    return None
+
+
 def decidir(entrada, cwd):
     """('allow' | 'ask', motivo)."""
     dados = entrada.get("tool_input") or {}
@@ -415,11 +453,22 @@ def decidir(entrada, cwd):
         return "ask", (
             f"passe expectedHeadSha={sha} — o merge tem de ser do commit que o CI conferiu"
         )
-    # A branch e o PR têm de ser da conta autenticada no `gh` (a da Thábata, que roda
-    # as sessões): PR de outra pessoa nunca entra sem toque.
-    login = gh_json("user", cwd).get("login")
-    if not login or (pr.get("user") or {}).get("login") != login:
-        return "ask", f"PR #{numero} não foi aberto pela conta {login}"
+    if na_action():
+        # Na Action do merge da nuvem (09/12/2026): o PR é o que a `abrir-pr.yml` abriu
+        # (autor `github-actions[bot]`), e todo commit dele tem assinatura verificada da
+        # conta das sessões na nuvem — commit feito à mão no PR, ou PR de outra origem,
+        # fica para o merge manual.
+        login = AUTOR_NA_ACTION
+        if (pr.get("user") or {}).get("login") != login:
+            return "ask", f"PR #{numero} não foi aberto pela Action abrir-pr ({login})"
+        if motivo := commits_fora_da_nuvem(base_repo, numero, cwd):
+            return "ask", f"PR #{numero}: {motivo}"
+    else:
+        # A branch e o PR têm de ser da conta autenticada no `gh` (a da Thábata, que roda
+        # as sessões): PR de outra pessoa nunca entra sem toque.
+        login = gh_json("user", cwd).get("login")
+        if not login or (pr.get("user") or {}).get("login") != login:
+            return "ask", f"PR #{numero} não foi aberto pela conta {login}"
 
     # Sob o rodar-fila, a sessão só pode fazer merge da branch da própria tarefa.
     alvo = os.environ.get("RODAR_FILA_ALVO")
@@ -449,6 +498,8 @@ def decidir(entrada, cwd):
                            "merge manual")
         dono = m.group(1)
         documento = colacao(primeira_crase(campos["Tipo"])) == "documento"
+    elif a and na_action():
+        return "ask", "branch `aplicar` não tem merge pela Action da nuvem"
     elif a:
         # O nome da branch não basta: a issue tem de existir, aberta, com o rótulo
         # `aplicar` e aberta pela mesma conta (T-061 item 5).
