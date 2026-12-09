@@ -104,6 +104,56 @@ if SENTRY_DSN:
         before_breadcrumb=_sem_breadcrumb_do_viacep,
     )
 
+# T-080 — e-mail (`docs/arch/hospedagem.md` §13.1, §13.10). Resend por SMTP, com o
+# backend do próprio Django: nenhuma biblioteca nova. A chave da API é a senha do
+# SMTP e, como o remetente e a porta, vem do ambiente — nunca do código.
+#   - Desenvolvimento sem chave: o e-mail sai no console. Com a chave no `.env`, sai
+#     de verdade (a conferência da T-080 e da recuperação de senha, sem domínio).
+#   - Demonstração e produção: as três variáveis são obrigatórias e a falta de
+#     qualquer uma derruba o boot (§13.10) — e-mail que não sai sem ninguém saber é
+#     a falha silenciosa do §4.23.
+#   - Porta: no Render Free é 2587 (o plano bloqueia 25, 465 e 587); localmente, 587.
+#     2465/465 são SSL direto; as outras, STARTTLS.
+#   - Teste: o pytest-django troca o backend pelo de memória — nenhum e-mail sai.
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")
+_EMAIL_PORT = os.environ.get("EMAIL_PORT", "")
+if AMBIENTE == "desenvolvimento" and not EMAIL_HOST_PASSWORD:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+    DEFAULT_FROM_EMAIL = DEFAULT_FROM_EMAIL or "webmaster@localhost"
+else:
+    _faltam = [
+        nome
+        for nome, valor in (
+            ("EMAIL_HOST_PASSWORD", EMAIL_HOST_PASSWORD),
+            ("DEFAULT_FROM_EMAIL", DEFAULT_FROM_EMAIL),
+            ("EMAIL_PORT", _EMAIL_PORT),
+        )
+        if not valor
+    ]
+    if _faltam:
+        raise ImproperlyConfigured(
+            f"E-mail sem configuração em {AMBIENTE}: defina {', '.join(_faltam)} (docs/arch/hospedagem.md §13.10)."
+        )
+    try:
+        EMAIL_PORT = int(_EMAIL_PORT)
+    except ValueError:
+        raise ImproperlyConfigured(f"EMAIL_PORT inválida: {_EMAIL_PORT!r} — use um número (2587 no Render Free).") from None
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = "smtp.resend.com"
+    EMAIL_HOST_USER = "resend"
+    EMAIL_USE_SSL = EMAIL_PORT in (465, 2465)
+    EMAIL_USE_TLS = not EMAIL_USE_SSL
+    # Sem timeout o SMTP do Django espera para sempre, e a tela que manda o e-mail
+    # fica pendurada junto com o worker do gunicorn.
+    EMAIL_TIMEOUT = 10
+# Os e-mails de erro do próprio Django saem do mesmo remetente (o do Resend sem
+# domínio só entrega à conta dona da chave).
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# `ADMINS` fica vazio por decisão: com ele, o Django manda por e-mail o traceback do 500
+# com o corpo do POST (endereço, CEP) — por fora das proteções do Sentry acima (§16.3).
+ADMINS = []
+
 # Endurecimento de produção — §16.6. G36: subir SECURE_HSTS_SECONDS de 3600 para
 # 31536000 (e avaliar includeSubDomains/preload) após ~2 semanas de HTTPS
 # saudável em produção, antes do piloto com tutor real.

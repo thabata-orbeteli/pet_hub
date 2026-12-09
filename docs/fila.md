@@ -388,7 +388,7 @@ social).
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — o CI não sobe sem as três variáveis de e-mail no `ci.yml` (`.github/`, lista de parada): Dúvida 1 no PR |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Ligar o envio de e-mail de verdade em produção: hoje não há `EMAIL_BACKEND` nem
