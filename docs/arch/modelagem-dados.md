@@ -163,9 +163,12 @@ do seu bairro"* da busca. Os *"o {{ pet.nome }}"* fixos nos templates de busca e
 > - **origem `CLIENTE`, sem retenção** (3.7.4); o pet shop vê *"Cancelada pelo tutor"*, igual a
 >   qualquer cancelamento do tutor, **sem o motivo**; nenhum lembrete sai para o pet.
 >
-> O estado e a data dele provavelmente pedem **coluna nova no `Pet`** (migration), e marcar *"sem
-> retenção mesmo com menos de 4h"* não sai da antecedência como os outros cancelamentos: **a
-> forma das duas coisas fica para o plan mode da T-063** (lista de parada).
+> ✅ **A forma** *(09/12/2026, Thábata)*: **coluna nova `Pet.falecido_em`** (data, nula = vivo;
+> desfazer volta a nula) — **sem status novo** no `Pet` nem no `Agendamento`. As reservas futuras
+> viram `CANCELADO` pela transição de sempre, com **origem `CLIENTE`** e
+> `dados["motivo"] = "PET_FALECEU"`; a regra de retenção lê esse motivo e **isenta**, qualquer que
+> seja a antecedência. O motivo é interno: o pet shop vê *"Cancelada pelo tutor"*. A migration
+> segue a regra de sempre (`makemigrations`, `sqlmigrate` no PR, merge manual).
  
 **⚠️ A tabela de faixas peso→porte é dado versionado** (G8). **O porte é congelado em
 snapshot** (`architecture.md` §4.7).

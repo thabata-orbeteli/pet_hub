@@ -1241,12 +1241,13 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
   pet shop vê *"Cancelada pelo tutor"*, sem o motivo; cancelar o último pet ativo com taxi dog
   leva o taxi dog junto (P6). Testes: −4h cancela sem retenção; desfazer não recria reserva;
   pet desmarcado da mesma reserva continua de pé (controle).
+- *(09/12/2026, Thábata — `docs/arch/modelagem-dados.md` §3.3)* coluna **`Pet.falecido_em`**, sem
+  status novo; cancelamento com origem `CLIENTE` e `dados["motivo"] = "PET_FALECEU"`, que a regra
+  de retenção isenta. Coluna nova: não para a fila.
 - tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos
   (`conta-tutor.html` 16–21, `conta-tutor-tablet-desktop.html` K16–K19).
 
-**Para se.** Status ou origem novos no enum — decidir no plan mode · **coluna nova no
-`Pet`** para o estado e a data, e como marcar *"sem retenção mesmo com −4h"* —
-decidir no plan mode · houver pendência aberta para esta tela em *"Pendências para o designer"*
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
