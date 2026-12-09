@@ -11,7 +11,9 @@
     {% else %}
     <p class="flex justify-between border-t border-border pt-3 text-lg font-semibold"><span>Total</span><span>{{ carrinho.total_centavos|reais }}</span></p>
     {% endif %}
-    {% if carrinho.falta %}
+    {% if carrinho.sem_saida %}
+    {% comment %}T-062, quadro 20: sem botão, nem desativado — as saídas ficam no bloco do endereço.{% endcomment %}
+    {% elif carrinho.falta %}
     {% comment %}Ação desativada (marca-identidade.md §6.11): cadeado, borda tracejada e o que falta embaixo.{% endcomment %}
     <button type="button" disabled class="mt-3 flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-text-muted bg-surface px-4 font-semibold text-text-main"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Escolher horário</button>
     <p class="mt-1 text-sm font-semibold text-text-main">{{ carrinho.falta }}</p>

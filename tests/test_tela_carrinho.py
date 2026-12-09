@@ -63,6 +63,10 @@ def cesta(agenda, relogio, client):
         peso_kg="8.00",
         data_nascimento=datetime.date(2022, 1, 1),
     )
+    # O endereço do tutor é o padrão — o primeiro endereço salvo vira o padrão (T-062), e
+    # sem padrão o carrinho do Pet Móvel não marca nenhum (`docs/arch/telas.md` §17.11.8).
+    a.endereco.padrao = True
+    a.endereco.save(update_fields=["padrao"])
     client.force_login(a.cliente.user)
     return SimpleNamespace(**vars(a), client=client, banho=banho, unhas=unhas, mel=mel, fornecedor=a.fornecedor_a_movel)
 
@@ -215,7 +219,10 @@ def test_bloco_nao_tem_profissional_van_nem_estrelas(cesta):
     html = _pagina(cesta)
 
     assert f'id="bloco-{cesta.pet.pk}"' in html  # controle: há bloco para não ter profissional
-    assert not re.search(r"\b(profissional|van|avalia\w*)\b|★", _texto(html).lower())
+    # "A van vai até este endereço." é o texto do endereço do atendimento (T-062,
+    # `marca-identidade.md` §6.7) — fala do atendimento, não de qual van atende.
+    texto = _texto(html).lower().replace("a van vai até este endereço.", "")
+    assert not re.search(r"\b(profissional|van|avalia\w*)\b|★", texto)
 
 
 @pytest.mark.django_db

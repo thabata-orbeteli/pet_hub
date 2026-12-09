@@ -1370,7 +1370,7 @@ def test_com_o_viacep_dando_bairro_o_cenario_inteiro_sobe_e_os_enderecos_ficam_n
     (§3.8.1, revisão de 24/11). O cenário não pode supor que `Endereco.regiao` é a
     cidade: o falso daqui responde "Centro" — que existe nas três cidades — na
     cidade da faixa de cada CEP."""
-    from regioes import bairros
+    from regioes import cep
     from regioes.services import resolver_regiao_por_cep
     from regioes.viacep import DadosCep
 
@@ -1378,7 +1378,7 @@ def test_com_o_viacep_dando_bairro_o_cenario_inteiro_sobe_e_os_enderecos_ficam_n
         cidade = resolver_regiao_por_cep(cep)
         return DadosCep(cep=cep, logradouro="Rua X", bairro="Centro", cidade=cidade.nome, uf="SP")
 
-    monkeypatch.setattr(bairros, "consultar_cep", viacep_com_centro)
+    monkeypatch.setattr(cep, "consultar_cep", viacep_com_centro)
 
     _rodar()
 

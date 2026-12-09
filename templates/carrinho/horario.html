@@ -10,18 +10,9 @@
 <h1 class="text-xl font-semibold">{{ fornecedor.nome }}</h1>
 <p class="mt-1 text-sm text-text-muted">Para {% for bloco in carrinho.blocos %}{{ bloco.pet.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
 
-{% if enderecos %}
-<form method="get" action="{% url 'escolher_horario' fornecedor.uuid %}" class="mt-4 flex items-end gap-2">
-    <div class="flex-1">
-        <label for="id_endereco" class="block text-sm font-medium text-text-main">Onde</label>
-        <select name="endereco" id="id_endereco" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
-            {% for e in enderecos %}
-            <option value="{{ e.pk }}"{% if e.pk == endereco.pk %} selected{% endif %}>{% if e.apelido %}{{ e.apelido }} · {% endif %}{{ e.logradouro }}, {{ e.numero }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-3 text-sm font-medium text-brand-primary">Usar este endereço</button>
-</form>
+{% if endereco %}
+{% comment %}T-062 — o endereço é escolhido no carrinho ("Endereço do atendimento"); aqui só aparece, com "Trocar".{% endcomment %}
+<p class="mt-4 flex items-center justify-between gap-2 text-sm"><span><span class="text-text-muted">Onde</span> <span class="font-medium">{{ endereco|endereco_curto }}</span></span><a href="{% url 'carrinho' fornecedor.uuid %}#endereco-do-atendimento" class="inline-flex min-h-toque items-center text-brand-primary underline">Trocar</a></p>
 {% endif %}
 
 {% if mensagem %}

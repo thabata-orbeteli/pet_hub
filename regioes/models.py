@@ -1,6 +1,6 @@
 from django.db import models
 
-from nucleo.models import ModeloBase
+from nucleo.models import ModeloBase, ModeloImutavel
 
 
 class Regiao(ModeloBase):
@@ -84,7 +84,9 @@ class BairroNaoReconhecido(ModeloBase):
     já existe, ou ficar de fora.
 
     ⚠️ Contagem por nome, **sem o CEP** e sem ligação a cliente (§16.3): é dado de
-    curadoria, não de pessoa. `nome` vazio conta os CEPs sem bairro no ViaCEP."""
+    curadoria, não de pessoa. **Só o nome que o ViaCEP devolveu e não casou**
+    (T-062): bairro vazio e ViaCEP fora do ar não têm o que curar e não criam linha
+    — as linhas de `nome` vazio que já existem são de antes da T-062."""
 
     cidade = models.ForeignKey(Regiao, on_delete=models.PROTECT, related_name="bairros_nao_reconhecidos")
     nome = models.CharField(max_length=100, blank=True)
@@ -98,3 +100,35 @@ class BairroNaoReconhecido(ModeloBase):
 
     def __str__(self):
         return f"{self.nome or '(sem bairro)'} — {self.cidade} ({self.contagem})"
+
+
+class ConsultaViaCep(ModeloImutavel):
+    """Uma linha por consulta que DE FATO saiu para o ViaCEP — a contagem dos dois
+    tetos (por tutor e global, `nucleo/parametros.py`; G106 (2), T-062). O ViaCEP
+    bloqueia o IP do servidor que consulta em laço, e o bloqueio derruba as três
+    portas juntas: o endereço do tutor, o do fornecedor e a busca anônima (G52).
+
+    ⚠️ **Sem o CEP** (§16.3): só quem consultou e quando. `cliente` nulo é consulta
+    sem tutor — a do fornecedor e a da busca anônima, que contam só no teto global.
+    Append-only: ninguém edita uma consulta que já aconteceu. A T-041 reusa a tabela
+    (chave por IP), que ganha a coluna quando a T-041 chegar."""
+
+    # CASCADE: a linha só existe para o teto da última hora; não é histórico de ninguém.
+    cliente = models.ForeignKey(
+        "contas.PerfilCliente",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="consultas_viacep",
+        db_index=False,  # o índice (cliente, criado_em) abaixo já serve à FK
+    )
+
+    class Meta:
+        indexes = [
+            # O teto global lê "quantas desde X"; o do tutor, "quantas deste tutor desde X".
+            models.Index(fields=["criado_em"], name="consulta_viacep_criado_em"),
+            models.Index(fields=["cliente", "criado_em"], name="consulta_viacep_cliente"),
+        ]
+
+    def __str__(self):
+        return f"Consulta ao ViaCEP em {self.criado_em:%d/%m/%Y %H:%M}"

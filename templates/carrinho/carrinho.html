@@ -43,6 +43,7 @@
 <a href="{% url 'busca' %}" class="mt-2 inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 text-sm font-semibold text-brand-primary">Ver outros lugares</a>
 {% endif %}
 
+{% if carrinho.endereco_do_atendimento and carrinho.blocos %}{% include "carrinho/_endereco_do_atendimento.html" %}{% endif %}
 {% if carrinho.ida_e_volta and carrinho.blocos %}{% include "carrinho/_ida_e_volta.html" %}{% endif %}
 
 {% include "carrinho/_rodape.html" %}

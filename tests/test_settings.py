@@ -264,6 +264,9 @@ def _viacep_cai_no_meio_da_busca(eventos, monkeypatch):
         urllib.request.build_opener(urllib.request.ProxyHandler({}), viacep._SemRedirecionamento),
     )
 
+    # O `conftest` troca a ligação de `regioes.cep` por um falso; aqui a chamada é a de verdade.
+    monkeypatch.setattr("regioes.cep.consultar_cep", viacep.consultar_cep)
+
     resposta = Client().post("/busca/regiao/", {"cep": CEP_DIGITADO})
 
     assert resposta.status_code == 302

@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import BairroNaoReconhecido, Regiao, RegiaoApelido, RegiaoFaixaCep
+from .models import BairroNaoReconhecido, ConsultaViaCep, Regiao, RegiaoApelido, RegiaoFaixaCep
 
 
 class RegiaoFaixaCepInline(admin.TabularInline):
@@ -36,4 +36,22 @@ class BairroNaoReconhecidoAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ConsultaViaCep)
+class ConsultaViaCepAdmin(admin.ModelAdmin):
+    """A contagem dos tetos de consulta ao ViaCEP (G106 (2), T-062) — só leitura:
+    para a equipe ver se o teto está perto, nunca para mexer. Sem o CEP (§16.3)."""
+
+    list_display = ("criado_em", "cliente")
+    date_hierarchy = "criado_em"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

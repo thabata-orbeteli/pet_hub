@@ -15,7 +15,6 @@ nem em mensagem de exceção. E CEP que a nossa faixa não cobre nem vai ao ViaC
 o mesmo critério da busca por CEP (`agendamentos.views.escolher_regiao`).
 """
 
-import logging
 import re
 import unicodedata
 
@@ -25,9 +24,6 @@ from nucleo.tempo import agora
 
 from .models import BairroNaoReconhecido, Regiao
 from .services import cep_valido, normalizar_cep, resolver_regiao_por_cep
-from .viacep import ViaCepIndisponivel, consultar_cep
-
-logger = logging.getLogger(__name__)
 
 _NAO_ALFANUMERICO = re.compile(r"[^0-9a-z]+")
 _TAMANHO_DO_NOME = BairroNaoReconhecido._meta.get_field("nome").max_length
@@ -57,20 +53,25 @@ def casar_bairro(cidade, texto):
     return None
 
 
-def _limpar_texto_de_terceiro(texto):
-    """O nome vem do ViaCEP — terceiro. Sem caracteres de controle nem de
+def limpar_texto_de_terceiro(texto, tamanho=_TAMANHO_DO_NOME):
+    """Texto que vem do ViaCEP — terceiro. Sem caracteres de controle nem de
     formatação (categorias Unicode C*): um NUL derrubaria a gravação no Postgres
-    e, com ela, o endereço; um U+202E inverteria o nome na fila de curadoria."""
+    e, com ela, o endereço; um U+202E inverteria o nome na fila de curadoria. E
+    cortado no `tamanho` da coluna que o recebe."""
     limpo = "".join(c for c in texto if not unicodedata.category(c).startswith("C"))
-    return limpo.strip()[:_TAMANHO_DO_NOME]
+    return limpo.strip()[:tamanho]
 
 
 def registrar_bairro_nao_reconhecido(cidade, texto):
-    """Conta o nome para a curadoria (§3.8.2). Atômico sob concorrência: o
-    `get_or_create` se apoia na unique `(cidade, nome)`, e o incremento é no
-    banco. O `update` não passa pelo `auto_now`, daí o `atualizado_em` explícito
-    — é ele que diz à curadoria se o nome ainda aparece."""
-    nome = _limpar_texto_de_terceiro(texto)
+    """Conta o nome para a curadoria (§3.8.2). **Só o nome que o ViaCEP devolveu e
+    não casou** (§3.8.1, T-062): bairro vazio — ou que vira vazio depois de limpo —
+    não tem o que curar e não cria linha. Atômico sob concorrência: o
+    `get_or_create` se apoia na unique `(cidade, nome)`, e o incremento é no banco.
+    O `update` não passa pelo `auto_now`, daí o `atualizado_em` explícito — é ele
+    que diz à curadoria se o nome ainda aparece."""
+    nome = limpar_texto_de_terceiro(texto)
+    if not nome:
+        return
     registro, _ = BairroNaoReconhecido.objects.get_or_create(cidade=cidade, nome=nome)
     BairroNaoReconhecido.objects.filter(pk=registro.pk).update(
         contagem=F("contagem") + 1, atualizado_em=agora()
@@ -78,42 +79,30 @@ def registrar_bairro_nao_reconhecido(cidade, texto):
 
 
 def resolver_regiao_do_endereco(cep):
-    """A `Regiao` de um endereço: o bairro quando o ViaCEP o dá e a curadoria o
-    conhece; senão a cidade da faixa; `None` fora das faixas curadas.
+    """A `Regiao` de um endereço sem escolha de ninguém — a do FORNECEDOR
+    (`fornecedores.services.derivar_regiao_do_endereco`): o bairro quando o ViaCEP o
+    dá e a curadoria o conhece; senão a cidade da faixa; `None` fora das faixas
+    curadas ou com CEP inválido. O tutor escolhe o bairro na lista e passa por
+    `contas.services.salvar_endereco`.
 
-    Toda queda volta à cidade — o endereço nunca deixa de ser gravado por causa
-    do bairro:
-    - ViaCEP fora do ar → `logger.error` (evento no Sentry, §4.23);
-    - CEP que o ViaCEP não conhece → cidade, sem registro;
-    - localidade do ViaCEP diferente da cidade da faixa → `logger.error`: a
-      faixa é NOSSA e está errada (G20) — evento, não aviso que ninguém lê; e
-      casar bairro ali seria casar no lugar errado;
-    - bairro vazio ou desconhecido → cidade, e o nome é contado."""
+    A consulta é a de `regioes.cep.preencher_por_cep` — o mesmo teto global e os
+    mesmos eventos no `logger`, sem o CEP. Toda queda volta à cidade — o endereço
+    nunca deixa de ser gravado por causa do bairro: ViaCEP fora do ar ou teto,
+    CEP que o ViaCEP não conhece, cidade divergente da faixa (G20), bairro vazio
+    (sem contar) ou desconhecido (contado)."""
+    # Import local: `regioes.cep` usa `casar_bairro` e `normalizar_nome` daqui.
+    from .cep import Motivo, preencher_por_cep
+
     cep = normalizar_cep(cep)
     if not cep_valido(cep):
         return None
-    regiao = resolver_regiao_por_cep(cep)
-    # Uma faixa que já aponta para bairro (curadoria manual) decide sozinha.
-    if regiao is None or regiao.tipo != Regiao.Tipo.CIDADE:
-        return regiao
-
-    try:
-        dados = consultar_cep(cep)
-    except ViaCepIndisponivel:
-        logger.error("ViaCEP indisponível: o endereço ficou na cidade, sem bairro (§3.8.1).")
-        return regiao
-    if dados is None:
-        return regiao
-    if normalizar_nome(dados.cidade) != normalizar_nome(regiao.nome):
-        logger.error(
-            "A cidade do ViaCEP não é a da nossa faixa de CEP (%s): o endereço ficou na cidade, "
-            "sem bairro. Conferir a faixa (G20).",
-            regiao.nome,
-        )
-        return regiao
-
-    bairro = casar_bairro(regiao, dados.bairro)
-    if bairro is None:
-        registrar_bairro_nao_reconhecido(regiao, dados.bairro)
-        return regiao
-    return bairro
+    faixa = resolver_regiao_por_cep(cep)
+    # Uma faixa que já aponta para bairro (curadoria manual) decide sozinha, sem ViaCEP.
+    if faixa is None or faixa.tipo != Regiao.Tipo.CIDADE:
+        return faixa
+    preenchimento = preencher_por_cep(cep)
+    if preenchimento.motivo == Motivo.INEXISTENTE:
+        return preenchimento.cidade
+    if preenchimento.motivo == Motivo.NAO_CASOU:
+        registrar_bairro_nao_reconhecido(preenchimento.cidade, preenchimento.bairro_viacep)
+    return preenchimento.regiao

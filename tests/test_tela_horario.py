@@ -13,7 +13,6 @@ from django.contrib.auth import get_user_model
 
 from agendamentos.models import DiaSemana, ParadaMovel, StatusAgendamento
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade
-from agendamentos.views import MENSAGEM_SEM_REGIAO
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
 from contas.models import Endereco, PerfilCliente
@@ -398,24 +397,73 @@ def test_parada_desativada_nao_aparece_nem_e_escolhida(horario, abertas):
 # ─── O endereço decide se há horário ───
 
 
+# ─── O endereço do atendimento é escolhido no carrinho (T-062) ───
+#
+# A escolha de horário do Pet Móvel não tem mais o seletor "Onde": o carrinho mostra os
+# endereços na área como opção e os de fora como texto, com o motivo (`docs/arch/telas.md`
+# §17.11.2). A grade usa o endereço marcado no carrinho.
+
+
+def _escolher_endereco(h, endereco):
+    return h.client.post(f"{_carrinho(h.fornecedor)}endereco/", {"endereco": str(endereco.uuid)})
+
+
+def _pagina_do_carrinho(h):
+    resposta = h.client.get(_carrinho(h.fornecedor))
+    assert resposta.status_code == 200
+    return resposta.content.decode()
+
+
+def _onde(html):
+    """O endereço que a grade usa — a linha "Onde" da escolha de horário."""
+    m = re.search(r"Onde</span> <span[^>]*>([^<]*)</span>", html)
+    return m.group(1) if m else None
+
+
+def _opcao(html, endereco):
+    return f'name="endereco" value="{endereco.uuid}"' in html
+
+
 @pytest.mark.django_db
-def test_endereco_de_outra_cidade_nao_mostra_horario(horario, abertas):
+def test_endereco_de_outra_cidade_vira_texto_no_carrinho_e_nunca_e_o_da_grade(horario, abertas):
     outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
-    longe = endereco_em(horario.cliente, outra)
+    longe = endereco_em(horario.cliente, outra, apelido="Casa da mãe")
     _pronto(horario, horario.pet)
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle: no endereço da região há horário
 
-    html = _pagina(horario, endereco=longe.pk)
+    carrinho = _texto(_pagina_do_carrinho(horario))
+    assert "Casa da mãe · Rua do Tutor, 10 · Outra Cidade Fora da área. Esse lugar não atende Outra Cidade." in carrinho
+    assert not _opcao(_pagina_do_carrinho(horario), longe)
+    assert _opcao(_pagina_do_carrinho(horario), horario.endereco)  # controle: o da região é opção
 
-    assert "A Móvel não atende esse endereço." in _texto(html)
-    assert "data-parada" not in html
-    assert 'href="/busca/"' in html
+    _escolher_endereco(horario, longe)  # o rádio nem existe; o POST forjado não muda a grade
+    html = _pagina(horario)
+    assert _onde(html) == "Rua do Tutor, 10"
+    assert f'data-parada="{abertas.terca.pk}"' in html
 
 
 @pytest.mark.django_db
-def test_endereco_em_bairro_da_cidade_mostra_horario_e_bairro_de_outra_cidade_nao(horario, abertas):
+def test_so_enderecos_fora_da_area_tira_o_botao_e_oferece_as_saidas(horario, abertas):
+    """Quadro 20: sem botão de continuar (nem desativado); as saídas são "Adicionar
+    endereço" e "Ver outros lugares". A escolha de horário volta ao carrinho."""
+    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    Endereco.objects.filter(pk=horario.endereco.pk).update(regiao=outra)
+    _pronto(horario, horario.pet)
+
+    html = _pagina_do_carrinho(horario)
+    assert "Nenhum endereço salvo fica na área deste pet shop." in _texto(html)
+    assert "Fora da área. Esse lugar não atende Outra Cidade." in _texto(html)
+    assert "Escolher horário" not in html
+    assert "Ver outros lugares" in html and "Adicionar endereço" in html
+
+    resposta = horario.client.get(_url(horario))
+    assert resposta.status_code == 302 and resposta["Location"] == _carrinho(horario.fornecedor)
+
+
+@pytest.mark.django_db
+def test_bairro_da_cidade_e_opcao_e_bairro_de_outra_cidade_e_texto(horario, abertas):
     """G47 (T-010) — a regra única: o bairro filho da cidade atendida tem a grade
-    dela; o bairro de outra cidade não, mesmo com o mesmo nome."""
+    dela; o bairro de outra cidade não, mesmo com o mesmo nome — e o texto diz a
+    CIDADE, o nível em que este móvel não atende nada (§17.11.2)."""
     no_bairro = endereco_em(
         horario.cliente, Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=horario.regiao)
     )
@@ -425,18 +473,20 @@ def test_endereco_em_bairro_da_cidade_mostra_horario_e_bairro_de_outra_cidade_na
     )
     _pronto(horario, horario.pet)
 
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario, endereco=no_bairro.pk)
+    carrinho = _pagina_do_carrinho(horario)
+    assert _opcao(carrinho, no_bairro)
+    assert not _opcao(carrinho, no_bairro_da_outra)
+    assert "Fora da área. Esse lugar não atende Outra Cidade." in _texto(carrinho)
 
-    html = _pagina(horario, endereco=no_bairro_da_outra.pk)
-    assert "A Móvel não atende esse endereço." in _texto(html)
-    assert "data-parada" not in html
+    _escolher_endereco(horario, no_bairro)
+    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)
 
 
 @pytest.mark.django_db
-def test_movel_por_bairro_so_mostra_horario_no_bairro_declarado(horario, abertas):
-    """T-082 — a área do Pet Móvel é só o Centro: na Vila, da mesma cidade, e no
-    endereço só com a cidade a tela diz a recusa de `criar_reserva` antes da
-    grade. As paradas continuam na cidade."""
+def test_movel_por_bairro_so_oferece_o_bairro_declarado(horario, abertas):
+    """T-082 — a área do Pet Móvel é só o Centro: a Vila, da mesma cidade, e o
+    endereço só com a cidade viram texto com a recusa de `criar_reserva`. As
+    paradas continuam na cidade."""
     centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=horario.regiao)
     vila = Regiao.objects.create(nome="Vila", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=horario.regiao)
     horario.atendimento_a.delete()
@@ -446,21 +496,20 @@ def test_movel_por_bairro_so_mostra_horario_no_bairro_declarado(horario, abertas
     no_centro, na_vila = endereco_em(horario.cliente, centro), endereco_em(horario.cliente, vila)
     _pronto(horario, horario.pet)
 
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario, endereco=no_centro.pk)
+    carrinho = _pagina_do_carrinho(horario)
+    assert _opcao(carrinho, no_centro)
+    assert not _opcao(carrinho, na_vila) and not _opcao(carrinho, horario.endereco)
+    assert "Fora da área. Esse lugar não atende Vila." in _texto(carrinho)
+    assert "Fora da área. Esse lugar não atende Cidade Teste." in _texto(carrinho)  # o da `agenda`: só a cidade
 
-    html = _pagina(horario, endereco=na_vila.pk)
-    assert "Fora da área. Esse lugar não atende Vila." in _texto(html)
-    assert "data-parada" not in html
-
-    html = _pagina(horario, endereco=horario.endereco.pk)  # o da `agenda`: só com a cidade
-    assert "Fora da área. Esse lugar não atende Cidade Teste." in _texto(html)
-    assert "data-parada" not in html
+    _escolher_endereco(horario, no_centro)
+    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)
 
 
 @pytest.mark.django_db
-def test_outro_movel_cobrir_a_cidade_do_endereco_nao_abre_a_grade_deste(horario, abertas):
-    """A9 (T-010) — `_sem_grade` usa a cobertura da busca, mas só a DESTE
-    fornecedor: o B Móvel atender a cidade do tutor não faz o A Móvel atender."""
+def test_outro_movel_cobrir_a_cidade_do_endereco_nao_poe_o_endereco_na_area_deste(horario, abertas):
+    """A9 (T-010) — a área é a DESTE fornecedor: o B Móvel atender a cidade do
+    tutor não faz o A Móvel atender."""
     outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
     AtendimentoRegiao.objects.create(
         fornecedor=horario.fornecedor_b_movel, regiao=outra, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
@@ -468,82 +517,97 @@ def test_outro_movel_cobrir_a_cidade_do_endereco_nao_abre_a_grade_deste(horario,
     longe = endereco_em(horario.cliente, outra)
     _pronto(horario, horario.pet)
 
-    html = _pagina(horario, endereco=longe.pk)
-
-    assert "A Móvel não atende esse endereço." in _texto(html)
-    assert "data-parada" not in html
+    carrinho = _pagina_do_carrinho(horario)
+    assert not _opcao(carrinho, longe)
+    assert "Fora da área. Esse lugar não atende Outra Cidade." in _texto(carrinho)
 
 
 @pytest.mark.django_db
-def test_cidade_desativada_nao_mostra_horario(horario, abertas):
-    """§3.8.2 — região desativada: a plataforma não sabe, então não promete.
-    `cidade_da_busca` devolve `None` e a tela recusa, como antes da T-010."""
+def test_cidade_desativada_tira_o_endereco_da_area(horario, abertas):
+    """§3.8.2 — região desativada: a plataforma não sabe, então não promete. A área
+    do móvel só conta região ativa (T-082)."""
     _pronto(horario, horario.pet)
     assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle
     Regiao.objects.filter(pk=horario.regiao.pk).update(ativa=False)
 
-    html = _pagina(horario)
-
-    assert "A Móvel não atende esse endereço." in _texto(html)
-    assert "data-parada" not in html
+    assert "Fora da área. Esse lugar não atende Cidade Teste." in _texto(_pagina_do_carrinho(horario))
+    assert horario.client.get(_url(horario)).status_code == 302
 
 
 @pytest.mark.django_db
-def test_endereco_sem_regiao_nao_mostra_horario(horario, abertas):
-    sem_regiao = endereco_em(horario.cliente, None, cep="01001000")
+def test_endereco_sem_regiao_e_texto_e_nunca_opcao(horario, abertas):
+    sem_regiao = endereco_em(horario.cliente, None, cep="01001000", logradouro="Rua Sem Região")
+
     _pronto(horario, horario.pet)
+    carrinho = _pagina_do_carrinho(horario)
 
-    html = _pagina(horario, endereco=sem_regiao.pk)
-
-    assert MENSAGEM_SEM_REGIAO in html
-    assert "data-parada" not in html
+    assert not _opcao(carrinho, sem_regiao)
+    assert "Rua Sem Região, 10 Fora da área. Esse lugar não atende esse endereço." in _texto(carrinho)
 
 
 @pytest.mark.django_db
-def test_tutor_sem_endereco_nao_ve_horario(horario, abertas):
+def test_tutor_sem_endereco_ve_o_cep_no_carrinho_e_nao_ve_horario(horario, abertas):
+    """Quadro 14: o endereço nasce na primeira reserva que precisa dele — o CEP
+    aparece no carrinho, e o botão desativado diz o que falta."""
     horario.cliente.enderecos.all().delete()
     _pronto(horario, horario.pet)
 
-    html = _pagina(horario)
+    html = _pagina_do_carrinho(horario)
+    assert 'name="cep"' in html and "A van vai até este endereço." in html
+    assert "Falta o endereço do atendimento." in html
+    assert f'href="{_url(horario)}"' not in html
 
-    assert "ainda não tem endereço cadastrado. Fale com a equipe da Auzza." in html
-    assert "data-parada" not in html
+    resposta = horario.client.get(_url(horario), follow=True)
+    assert resposta.redirect_chain[-1][0] == _carrinho(horario.fornecedor)
+    assert "data-parada" not in resposta.content.decode()
 
 
 @pytest.mark.django_db
-def test_trocar_o_endereco_no_seletor_guarda_e_sobrevive_a_recarregar(horario, abertas):
-    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
-    longe = endereco_em(horario.cliente, outra, logradouro="Rua Longe")
+def test_sem_padrao_o_carrinho_nao_marca_nenhum_e_diz_o_que_falta(horario, abertas):
+    """Quadro 17 (regra de 19/11): sem padrão, nada vem marcado — endereço errado
+    leva a van à casa errada, e o sistema não palpita."""
+    Endereco.objects.filter(pk=horario.endereco.pk).update(padrao=False)
+    endereco_em(horario.cliente, horario.regiao, logradouro="Rua Dois")
     _pronto(horario, horario.pet)
 
-    resposta = horario.client.get(_url(horario), {"endereco": longe.pk})
+    html = _pagina_do_carrinho(horario)
+    assert "Escolha onde a van vai." in html
+    assert 'name="endereco" value="' in html and " checked" not in html.split('id="endereco-do-atendimento"')[1].split("</form>")[0]
+    assert "Falta escolher o endereço do atendimento." in html
+    assert horario.client.get(_url(horario)).status_code == 302
+
+
+@pytest.mark.django_db
+def test_escolher_o_endereco_no_carrinho_guarda_sobrevive_a_recarregar_e_nao_muda_o_padrao(horario, abertas):
+    outro = endereco_em(horario.cliente, horario.regiao, logradouro="Rua Outra")
+    _pronto(horario, horario.pet)
+
+    resposta = _escolher_endereco(horario, outro)
 
     assert resposta.status_code == 302
-    assert resposta["Location"] == _url(horario)  # URL limpa: recarregar não reaplica
     for _ in range(2):
-        html = _pagina(horario)
-        assert f'<option value="{longe.pk}" selected>' in html
-        assert "data-parada" not in html
-    assert f'<option value="{horario.endereco.pk}">' in html  # o seletor lista os dois
+        assert _onde(_pagina(horario)) == "Rua Outra, 10"
+    horario.endereco.refresh_from_db()
+    outro.refresh_from_db()
+    assert horario.endereco.padrao and not outro.padrao  # escolher no carrinho não muda o padrão
 
 
 @pytest.mark.django_db
 def test_endereco_da_busca_entra_na_sessao_pelo_carrinho(horario, abertas):
-    outra = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
-    longe = endereco_em(horario.cliente, outra, logradouro="Rua Longe")
+    outro = endereco_em(horario.cliente, horario.regiao, logradouro="Rua da Busca")
 
-    horario.client.get(f"{_carrinho(horario.fornecedor)}?pet={horario.pet.pk}&servico={horario.banho.pk}&endereco={longe.pk}")
+    horario.client.get(f"{_carrinho(horario.fornecedor)}?pet={horario.pet.pk}&servico={horario.banho.pk}&endereco={outro.pk}")
 
-    assert f'<option value="{longe.pk}" selected>' in _pagina(horario)
+    assert _onde(_pagina(horario)) == "Rua da Busca, 10"
 
 
 @pytest.mark.django_db
 def test_endereco_padrao_vale_quando_nada_foi_guardado(horario):
     Endereco.objects.filter(pk=horario.endereco.pk).update(padrao=False)  # só um padrão por tutor
-    segundo = endereco_em(horario.cliente, horario.regiao, logradouro="Rua Padrão", padrao=True)
+    endereco_em(horario.cliente, horario.regiao, logradouro="Rua Padrão", padrao=True)
     _pronto(horario, horario.pet)
 
-    assert f'<option value="{segundo.pk}" selected>' in _pagina(horario)
+    assert _onde(_pagina(horario)) == "Rua Padrão, 10"
 
 
 @pytest.mark.django_db
@@ -718,10 +782,11 @@ def test_trocar_o_endereco_derruba_a_escolha(horario, abertas):
     _escolher(horario, abertas.terca, horario.pet)
     assert 'aria-current="true"' in _pagina(horario)  # controle
 
-    html = _pagina(horario, endereco=outro.pk)
+    _escolher_endereco(horario, outro)
+    html = _pagina(horario)
 
     assert 'aria-current="true"' not in html
-    assert f'<option value="{outro.pk}" selected>' in html
+    assert _onde(html) == "Rua Outra, 10"
 
 
 @pytest.mark.django_db

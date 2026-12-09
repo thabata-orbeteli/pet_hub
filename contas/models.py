@@ -79,7 +79,15 @@ class Endereco(ModeloBase):
         blank=True,
         related_name="enderecos",
     )
+    # §3.8.1 (T-062) — a `regiao` veio da escolha do tutor na lista de bairros da
+    # cidade, não do ViaCEP (bairro fora da lista curada, vazio, ou ViaCEP fora do
+    # ar). Para a montagem do taxi dog (T-030): o dono vê "bairro informado pelo
+    # cliente". *"Meu bairro não está na lista"* NÃO grava a marca — fica a cidade.
+    bairro_escolhido_pelo_tutor = models.BooleanField(default=False)
+    # "Casa", "Trabalho" ou o nome que o tutor deu em "Outro"; vazio é sem apelido.
     apelido = models.CharField(max_length=50, blank=True)
+    # O primeiro endereço salvo vira o padrão; a regra é de `contas.services`
+    # (§3.8.4, `docs/arch/telas.md` §17.11.8).
     padrao = models.BooleanField(default=False)
     # NULOS no MVP — o sistema usa o centroide da região, nunca a coordenada
     # real do cliente (§16.3, §3.8.5).
@@ -102,3 +110,11 @@ class Endereco(ModeloBase):
 
     def __str__(self):
         return f"{self.logradouro}, {self.numero}"
+
+    @property
+    def cidade(self):
+        """A cidade do endereço — a região, ou o pai dela quando é bairro. `None`
+        sem região (CEP fora das regiões curadas, anterior à T-062)."""
+        if self.regiao is None:
+            return None
+        return self.regiao.pai if self.regiao.pai_id is not None else self.regiao

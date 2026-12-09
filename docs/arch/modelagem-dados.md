@@ -1407,12 +1407,15 @@ sobrarem dois ou mais (regra completa em `docs/arch/telas.md` §17.11.8). **"No 
 invariante no banco:** a constraint parcial `endereco_padrao_unico_por_cliente`
 (`contas/models.py`). O resto é regra de serviço da T-062.
 
-**Bairro escolhido pelo tutor** *(§3.8.1 — T-062)*: campo novo no `Endereco` que
+**Bairro escolhido pelo tutor** *(§3.8.1 — T-062)*: `Endereco.bairro_escolhido_pelo_tutor`
 marca que a `regiao_id` veio da escolha do tutor na lista, não do ViaCEP. **A `Reserva` copia a
-marca junto do snapshot do endereço** (§3.6.2), para a montagem do taxi dog (T-030) continuar
-verdadeira se o tutor editar o endereço depois. Nome do campo no plan mode da T-062; campo novo
-não para a fila. A T-062 confere o CHECK `reserva_endereco_inteiro_ou_nenhum` (sem endereço, sem
-marca) e a anonimização (`docs/arch/seguranca-lgpd.md` §16.4).
+marca junto do snapshot do endereço** (§3.6.2), em `Reserva.endereco_bairro_escolhido_pelo_tutor`,
+para a montagem do taxi dog (T-030) continuar verdadeira se o tutor editar o endereço depois. Os
+dois são `boolean NOT NULL DEFAULT false`. **Fora do CHECK `reserva_endereco_inteiro_ou_nenhum`**
+*(T-062, 08/12/2026)*: a marca não é dado pessoal sozinha, e "sem endereço, sem marca" é `False` —
+`criar_reserva` grava `False` quando não há endereço, e a anonimização a volta a `False` junto com
+os seis (`docs/arch/seguranca-lgpd.md` §16.4). Marca solta sem endereço não leva ninguém a lugar
+nenhum: não é invariante catastrófica (`architecture.md` §4.19).
  
 #### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
  
