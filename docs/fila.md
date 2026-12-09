@@ -473,57 +473,6 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 **Para se.** Status e origem de *"Cancelar por
 falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-037 · serviço bloqueado ou indisponível, com o motivo + `Pet.sexo` nos textos
-
-> [D5] Fica logo antes da T-047 — o "o Mel" (A4) é
-> texto de tela da E3.5.
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `parado` — estados de endereço do Pet Móvel ("Fora da área", "nenhum endereço na área") esperam o bloco de endereço do carrinho (T-062); o resto está na branch |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** O carrinho mostra o bloqueado ou indisponível **por ícone e texto, sem
-opacidade**, com o motivo; o artigo dos textos sai do sexo do pet.
-
-**Referência.** G53 · G54 · `docs/status.md` L18, L19 · `catalogo-servicos.md` §5.7, §6.2 ·
-`docs/arch/telas.md` §17.11.2 · `marca-identidade.md` §5.2.1 · `docs/status.md` §12 A4.
-
-**Pronto quando.**
-- testes: `servicos_oferecidos` não muda; sem sexo, sem artigo; *"Subtotal · Mel"*.
-- testes: sexo fora das opções → sem artigo, nunca 500 (A12).
-- testes:
-  - a leitura nova devolve `tipo` (`bloqueado` | `indisponível`) e o texto pronto;
-  - bloqueado = `AplicabilidadeServico.motivo`;
-  - indisponível (`NAO_OFERECE`) = *"Esse lugar não faz para o perfil {do/da/de} {pet}"*;
-  - `ativo=False` não aparece;
-  - ordem: indisponível antes de bloqueado, cada grupo na ordem do catálogo;
-  - o seed do motivo é reescrito com os quatro textos abaixo; todo motivo começa com maiúscula e
-    termina com ponto;
-  - pet não atendido: *"Esse lugar não atende o perfil {do/da/de} {pet}."*;
-  - endereço fora: *"Fora da área. Esse lugar não atende {região}."* ({região} no nível
-    declarado);
-  - nos estados *"nenhum pet atendido"* e *"nenhum endereço na área"*, o botão de continuar não
-    aparece; no lugar dele, as saídas.
-- seed do motivo (`catalogo-servicos.md` §5.7):
-  - Tosa na máquina·`CURTO`: *"Pelo curto não tem comprimento para cortar na máquina."*
-  - Tosa na máquina·`DUPLO`: *"A máquina corta o subpelo e prejudica o pelo e a regulação de
-    temperatura."*
-  - Tosa na máquina·`DURO`: *"A máquina amolece e desbota o pelo duro de forma permanente."*
-  - Tosa na tesoura·`CURTO`: *"Pelo curto não tem comprimento para modelar na tesoura."*
-  - o seed atual (`catalogo/migrations/0004_seed_bloqueios_aplicabilidade.py`) tem **seis**
-    linhas: as quatro de cão e mais **gato·`CURTO`** em máquina e em tesoura. **As duas de gato
-    usam os mesmos textos de cão curto** — máquina e tesoura.
-- tela: `carrinho.html` (quadros 1, 2, 18; pet e endereço em 19 e 20) e
-  `carrinho-tablet-desktop.html` (C1–C9; C10 e C11) — ícone e texto com o motivo, sem esmaecer —
-  e os textos da busca — pendências **13, 20 e 23** *(resolvidas)*.
-
-**Para se.** Função nova na camada de serviço (`docs/arch/telas.md` §17.3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **13, 20 e 23**.
-
 ### T-083 · bairro em uso nunca é desativado (G79)
 
 > Decisão da Thábata em 08/12/2026 (Dúvida 1 da T-082, PR #100): o G79 sai do G73 e vira
