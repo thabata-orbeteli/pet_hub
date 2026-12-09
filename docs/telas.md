@@ -7,7 +7,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 
 | Arquivo | Tela | Etapa | Situação |
 |---|---|---|---|
-| `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular, tablet e desktop validados · distância, "Ordenar por", nota com 10+ e limite de CEP (celular 1–17, tablet/desktop B1–B5) · pendências 18, 23 e 25 · pendência 35 (b), "Atende alguns bairros de {cidade}" (celular 19, tablet B7, desktop B8; ver lote de 26/11) |
+| `busca.html` · `busca-tablet-desktop.html` | Busca do tutor | E3.5 | ✅ celular, tablet e desktop validados · distância, "Ordenar por", nota com 10+ e limite de CEP (celular 1–17, tablet/desktop B1–B5) · pendências 18, 23 e 25 · pendência 35 (b), "Atende alguns bairros de {cidade}" (celular 19, tablet B7, desktop B8; ver lote de 26/11) · pendência 36, filtro de tipo na ordem do documento |
 | `carrinho.html` · `carrinho-tablet-desktop.html` | Carrinho com seletor de pagamento (Pix direto ao pet shop) | E3.5 | ✅ validados — seletor de pagamento nos quadros com horário, linhas da marca §6.1, o Pix tem 20 min (pergunta 12; nota do quadro 5), escala AAA · endereço do atendimento (T-062, celular 12–17, tablet/desktop C5–C8) · pendências 13, 18, 20, 23 e 25 · pendência 34, bairro não reconhecido (ver lote de 25/11) |
 | `checkout-pix.html` | Checkout (seletor) · Reserva criada: Aguardando confirmação do Pix / Confirmado / Reserva cancelada por falta de pagamento · espaço do QR (step 2) | E3.5 (T-013) | ✅ validada · Pix com prazo de 20 min ("Pague até as {hora}") e estado "Reserva expirada" (E1–E3) · pendências 18 e 24 · pendência 33, "só um pet" (S1–S11; ver lote de 25/11) |
 | `escolher-horario.html` · `escolher-horario-tablet-desktop.html` | Escolher horário | E3.5 | ✅ celular, tablet e desktop validados · pendências 18, 21 e 23 |
@@ -59,12 +59,6 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 > vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
 > detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
 
-### Abertas
-
-36. **Ordem do filtro de tipo na busca:** os mocks põem o taxi dog antes do Pet Móvel, com o rótulo *"Taxi dog"*. Vale o
-    documento e a tela já segue: `Todos · Pet Shop · Pet Móvel · Oferece taxi dog` (`docs/arch/modelagem-dados.md`
-    §3.8.6) — `busca.html`, `busca-tablet-desktop.html`.
-
 ### Resolvidas
 
 1. ✅ **Checkout:** Pix ativo; cartão, Apple Pay e Google Pay com "Em breve" — `checkout-pix.html` K1–K3, `carrinho.html` 2, 5, 8, 9, 11, `carrinho-tablet-desktop.html` C2–C4.
@@ -102,3 +96,4 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 33. ✅ **Só um pet no checkout (T-013):** o pet de fora continua no carrinho e a *"Reserva criada"* oferece *"Agendar {o pet}"* — `docs/arch/telas.md` §17.10, itens a–g · `checkout-pix.html` S1–S11.
 34. ✅ **Bairro não reconhecido: o tutor escolhe na lista (T-062, T-030)**, com busca e a saída *"Meu bairro não está na lista"* — `docs/arch/modelagem-dados.md` §3.8.1 · `carrinho.html` 22–24, `carrinho-tablet-desktop.html` C13, C14, `conta-tutor.html` 29, 30, `conta-tutor-tablet-desktop.html` K22, K23, `taxi-dog.html` X1–X3, X9.
 35. ✅ **Onde o Pet Móvel atende: a cidade inteira ou só alguns bairros (T-070, T-082)** — `docs/arch/modelagem-dados.md` §3.8.3 · `cadastro-fornecedor.html` 8, 8b, 8c, `cadastro-fornecedor-tablet-desktop.html` CT6, CD7, `catalogo.html` G9, G12–G14, `busca.html` 19, `busca-tablet-desktop.html` B7, B8, `dados-do-pet-shop.html` 2, T1, `painel-equipe.html` P8, P12, P13.
+36. ✅ **Ordem do filtro de tipo na busca:** `Todos · Pet Shop · Pet Móvel · Oferece taxi dog`, a ordem e os rótulos do documento — `docs/arch/modelagem-dados.md` §3.8.6 · `busca.html` 1–8, 10–12, 14–16, 19, `busca-tablet-desktop.html` B1–B5, B7, B8.
