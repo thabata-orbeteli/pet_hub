@@ -40,3 +40,4 @@
 - T-065 · Painel da equipe (monitoramento) · #109
 - T-084 · visitante com CEP: a busca sabe o bairro · #108
 - T-069 · status do fornecedor, campos da empresa e histórico administrativo · #117
+- T-085 · tirar a coluna `Fornecedor.ativo` do banco (contract) · #119

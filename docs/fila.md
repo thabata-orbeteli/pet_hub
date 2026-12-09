@@ -211,42 +211,6 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Região e taxi dog no carrinho —**
-
-### T-085 · tirar a coluna `Fornecedor.ativo` do banco (contract)
-
-> *(09/12/2026, Thábata — Dúvida 2 da T-069, PR #117.)* A coluna sai em dois deploys
-> (expand/contract, `architecture.md` §6): a T-069 parou de usar `ativo` e a deixou no banco, com
-> `DEFAULT false` e sem leitor, porque o Render roda `migrate` com a versão antiga ainda no ar.
-> Esta tira a coluna **num deploy depois do da T-069** — nunca no mesmo.
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `sonnet` · `medium` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Uma migration em `fornecedores` com `RunSQL` que faz `DROP COLUMN "ativo"` em
-`fornecedores_fornecedor`. O modelo não muda: o campo já saiu do estado na migration 0007 da
-T-069 (`SeparateDatabaseAndState`). Volta: recria a coluna `boolean NOT NULL DEFAULT false` e a
-recompõe pelo status (`APROVADO` → `true`).
-
-**Referência.** `fornecedores/migrations/0007_ativo_sai_do_modelo.py` · skill `migration-segura`
-· `docs/arch/modelagem-dados.md` §3.9.1 (o bloco da T-069).
-
-**Pronto quando.**
-- migration: `DROP COLUMN ativo`, com o `sqlmigrate` no PR.
-- testes: a coluna `ativo` não existe mais no banco; a migration vai e volta, e a volta leva
-  `APROVADO` a `true` e o resto a `false`; nenhum código (`.py` e templates) cita `ativo` do
-  `Fornecedor` *(`Profissional.ativo`, `ItemCatalogo.ativo` e `Servico.ativo` não mudam)*.
-- tela: não tem.
-
-**Para se.** depois da T-069 — e a T-069 **já em produção** (o merge dela é deploy: confira que o
-deploy terminou antes do merge desta).
-
 **— Fluxo do tutor —**
 
 ### T-013 · C5 checkout: cria a reserva, Pix direto ao pet shop
