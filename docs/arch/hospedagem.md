@@ -218,6 +218,13 @@ O que **não** é aceito em silêncio:
 - Com `DEBUG=False`: `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` (**3600** — G36),
   `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` e `SECURE_PROXY_SSL_HEADER` (o Render fica
   atrás de proxy).
+- **E-mail (T-080):** fora do desenvolvimento, `EMAIL_HOST_PASSWORD` (a chave do Resend),
+  `DEFAULT_FROM_EMAIL` e `EMAIL_PORT` ausentes **derrubam o boot** — e-mail que não sai sem
+  ninguém saber é a falha silenciosa do `architecture.md` §4.23. Em desenvolvimento, sem a chave
+  o e-mail sai no console; com ela, sai de verdade. SMTP do próprio Django em `smtp.resend.com`
+  (sem biblioteca nova), porta **2587** no Render Free (25, 465 e 587 bloqueadas) e 587 local;
+  `EMAIL_TIMEOUT` de 10 s. Envio que falha não derruba a tela: `nucleo/email.py` devolve `False`
+  e manda ao Sentry só a classe do erro, sem o destinatário.
 - `sentry_sdk.init` só roda com `SENTRY_DSN` presente, e com `send_default_pii=False` — é
   isso que impede uma ferramenta de erro de virar depósito de dado pessoal (`docs/arch/seguranca-lgpd.md` §16.3).
 É o `docs/arch/seguranca-lgpd.md` §16.6 — *"o básico que não se inventa"*.

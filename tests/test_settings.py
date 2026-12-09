@@ -25,7 +25,19 @@ ENV_KEYS = (
     "SENTRY_DSN",
     "PETHUB_AMBIENTE",
     "SEED_DEMO_BANCO",
+    "EMAIL_HOST_PASSWORD",
+    "DEFAULT_FROM_EMAIL",
+    "EMAIL_PORT",
 )
+
+# T-080 — fora do desenvolvimento, o e-mail sem configuração derruba o boot. Os testes
+# que não são do e-mail sobem com esta, falsa; os do e-mail tiram o que querem com
+# `None` (`tests/test_email.py`).
+EMAIL_FALSO = {
+    "EMAIL_HOST_PASSWORD": "chave-falsa-de-teste",  # pragma: allowlist secret
+    "DEFAULT_FROM_EMAIL": "teste@exemplo.invalid",
+    "EMAIL_PORT": "2587",
+}
 
 # §16.6 — settei condicionais: `if not DEBUG:` do settings.py só os atribui
 # quando entra no bloco. `importlib.reload` reexecuta o módulo do topo, mas
@@ -42,6 +54,13 @@ SETTEIS_CONDICIONAIS_DE_DEBUG = (
     "SESSION_COOKIE_SECURE",
     "CSRF_COOKIE_SECURE",
     "SECURE_PROXY_SSL_HEADER",
+    # T-080: só existem fora do console.
+    "EMAIL_PORT",
+    "EMAIL_HOST",
+    "EMAIL_HOST_USER",
+    "EMAIL_USE_SSL",
+    "EMAIL_USE_TLS",
+    "EMAIL_TIMEOUT",
 )
 
 
@@ -68,8 +87,11 @@ def reload_settings(monkeypatch):
     def _reload(env_overrides):
         for key in ENV_KEYS:
             monkeypatch.delenv(key, raising=False)
-        for key, value in env_overrides.items():
-            monkeypatch.setenv(key, value)
+        for key, value in {**EMAIL_FALSO, **env_overrides}.items():
+            if value is None:
+                monkeypatch.delenv(key, raising=False)
+            else:
+                monkeypatch.setenv(key, value)
         return _reload_limpo()
 
     try:

@@ -23,6 +23,14 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
+      # T-080 — e-mail pelo Resend (docs/arch/hospedagem.md §13.1). Sem as três o boot cai.
+      # EMAIL_HOST_PASSWORD = a chave da API do Resend; EMAIL_PORT = 2587 (o Free bloqueia 587).
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
 
   # T-005 — ambiente de demonstração do teste do MVP (docs/arch/hospedagem.md §13.4).
   # Mesmo código da main, branch próprio do Neon, dados fictícios. Free hiberna:
@@ -51,4 +59,12 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: SENTRY_DSN
+        sync: false
+      # T-080 — e-mail pelo Resend (docs/arch/hospedagem.md §13.1). Sem as três o boot cai.
+      # EMAIL_HOST_PASSWORD = a chave da API do Resend; EMAIL_PORT = 2587 (o Free bloqueia 587).
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: EMAIL_PORT
         sync: false

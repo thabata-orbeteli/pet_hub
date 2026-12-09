@@ -32,6 +32,11 @@ jobs:
     env:
       DATABASE_URL: postgresql://pethub_ci:pethub_ci@localhost:5432/pethub_ci
       DJANGO_SECRET_KEY: chave-somente-para-ci-nao-e-segredo-real
+      # T-080 — o settings.py exige o e-mail fora do desenvolvimento (fail-closed, §13.10).
+      # Valores falsos: no pytest o backend é o de memória, nada sai.
+      EMAIL_HOST_PASSWORD: chave-somente-para-ci-nao-e-segredo-real
+      DEFAULT_FROM_EMAIL: ci@exemplo.invalid
+      EMAIL_PORT: "2587"
       DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: localhost
     steps:
@@ -58,6 +63,11 @@ jobs:
     runs-on: [self-hosted, pethub-ci]
     env:
       DJANGO_SECRET_KEY: chave-somente-para-ci-nao-e-segredo-real
+      # T-080 — o settings.py exige o e-mail fora do desenvolvimento (fail-closed, §13.10).
+      # Valores falsos: no pytest o backend é o de memória, nada sai.
+      EMAIL_HOST_PASSWORD: chave-somente-para-ci-nao-e-segredo-real
+      DEFAULT_FROM_EMAIL: ci@exemplo.invalid
+      EMAIL_PORT: "2587"
       DJANGO_DEBUG: "False"
       DJANGO_ALLOWED_HOSTS: localhost
       PIP_NO_CACHE_DIR: "1"

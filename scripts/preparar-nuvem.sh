@@ -53,6 +53,10 @@ if [ ! -e .env ]; then
             echo "DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1"
             echo "DJANGO_CSRF_TRUSTED_ORIGINS="
             echo "SENTRY_DSN="
+            # T-080 — sem a chave do Resend o e-mail sai no console: a sessão não manda nada.
+            echo "EMAIL_HOST_PASSWORD="  # pragma: allowlist secret — vazio: e-mail no console
+            echo "DEFAULT_FROM_EMAIL="
+            echo "EMAIL_PORT=587"
         } > .env
     )
     unset SENHA CHAVE

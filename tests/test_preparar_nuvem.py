@@ -104,6 +104,7 @@ def test_gera_o_env_de_dev_com_as_chaves_do_env_example(vm):
     assert valores["DJANGO_DEBUG"] == "True"
     assert valores["PETHUB_AMBIENTE"] == "desenvolvimento"
     assert valores["SEED_DEMO_BANCO"] == ""  # o seed_demo recusa qualquer banco
+    assert valores["EMAIL_HOST_PASSWORD"] == ""  # T-080: e-mail no console, nada sai da sessão
     # nada do .env sai no terminal
     assert valores["POSTGRES_PASSWORD"] not in saida.stdout + saida.stderr
     assert valores["DJANGO_SECRET_KEY"] not in saida.stdout + saida.stderr

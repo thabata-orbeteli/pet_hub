@@ -1,6 +1,9 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
+
+from nucleo.email import enviar_email
+from nucleo.marca import marca
 
 from .models import Endereco, Membro, PerfilCliente, Usuario
 from .services import MENSAGEM_NUMERO_OBRIGATORIO
@@ -26,7 +29,37 @@ class EnderecoInline(admin.TabularInline):
 
 @admin.register(Usuario)
 class UsuarioAdmin(UserAdmin):
-    pass
+    actions = ["mandar_email_de_teste"]
+
+    def get_actions(self, request):
+        """O teste de e-mail é só do superusuário: o Render Free não tem Shell, e é
+        por aqui que a conferência da T-080 dispara um e-mail real pela aplicação."""
+        acoes = super().get_actions(request)
+        if not request.user.is_superuser:
+            acoes.pop("mandar_email_de_teste", None)
+        return acoes
+
+    @admin.action(description="Mandar e-mail de teste ao meu e-mail")
+    def mandar_email_de_teste(self, request, queryset):
+        """T-080 — prova o envio real (Resend). Vai sempre ao e-mail de quem clicou,
+        seja qual for a seleção: um teste não pode chegar a um tutor real quando o
+        domínio for verificado (§16.3, minimização). Sem domínio (G82), só o e-mail da
+        conta do Resend recebe; os outros falham e o erro vai ao Sentry."""
+        if not request.user.is_superuser:
+            return
+        if not request.user.email:
+            self.message_user(request, "Sua conta não tem e-mail.", messages.WARNING)
+            return
+        a_marca = marca()
+        enviado = enviar_email(
+            assunto=f"Teste de e-mail — {a_marca['name']}",
+            texto=f"Este é um e-mail de teste {a_marca['de']}. Se ele chegou, o envio está funcionando.",
+            para=request.user.email,
+        )
+        if enviado:
+            self.message_user(request, "E-mail de teste enviado. Confira a caixa de entrada e o painel do Resend.")
+        else:
+            self.message_user(request, "O e-mail não saiu — o erro foi ao Sentry.", messages.ERROR)
 
 
 @admin.register(PerfilCliente)
