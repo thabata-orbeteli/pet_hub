@@ -52,7 +52,7 @@ from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento, definir_ancora, gerar_matriz
 from contas.models import Membro, PerfilCliente
-from contas.services import criar_endereco
+from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
 from fornecedores.services import (
     criar_atendimento_regiao,
@@ -63,6 +63,7 @@ from fornecedores.services import (
 from nucleo.tempo import hoje_parede, instante_local
 from pets.models import PORTES_POR_ESPECIE, Especie, Pelagem, Pet, Porte, Raca, Sexo
 from pets.services import criar_pet
+from regioes.cep import Motivo, Preenchimento
 from regioes.models import Regiao
 
 # `.test` é TLD reservado (RFC 2606): o e-mail nunca chega a caixa de ninguém.
@@ -83,6 +84,8 @@ LOGINS = [
     "op.amigofiel",
     "dono.banhocia",
     "dono.familia",
+    "dono.vizinhanca",
+    "dono.pertinho",
     "admin",
 ]
 OCUPANTE = "ocupante"
@@ -103,6 +106,14 @@ AMIGO_FIEL = "Pet Shop Amigo Fiel (demo)"
 BANHO_E_CIA = "Banho & Cia (demo)"
 FAMILIA_LOJA = "Família — loja"
 FAMILIA_VAN = "Família — van"
+# Área por bairro (09/12/2026): o Pet Móvel que declara só alguns bairros numa
+# cidade e a cidade inteira em outra (T-082, `modelagem-dados.md` §3.8.3), e o Pet
+# Shop com taxi dog em só alguns bairros — os outros sempre cobrem a cidade toda.
+VIZINHANCA = "Vizinhança Pet Móvel (demo)"
+PERTINHO = "Pet Shop Pertinho (demo)"
+BAIRROS_DA_VIZINHANCA_EM_SA = ["Vila Bastos", "Vila Assunção", "Campestre"]
+BAIRROS_DO_TAXI_DOG_DO_PERTINHO = ["Vila Bastos", "Campestre"]
+PRECO_TAXI_DOG_PERTINHO_CENTAVOS = 2500
 
 # As duas células de cão pedidas dos móveis antigos: pequeno de pelagem longa
 # (Shih Tzu) e médio de pelagem dupla (Spitz). Como strings — o que sai do banco
@@ -211,6 +222,14 @@ ENDERECO_DO_OCUPANTE_EM_SCS = {
     "bairro_texto": "Centro",
     "apelido": "Casa em São Caetano",
 }
+# Dois endereços do tutor em Santo André com o bairro escolhido na lista (§3.8.1),
+# sem ViaCEP: o mesmo resultado em qualquer máquina. Vila Bastos está na área da
+# Vizinhança e do taxi dog do Pertinho; Utinga não está em nenhuma das duas.
+# (apelido, cep, logradouro, número, bairro)
+ENDERECOS_DO_TUTOR_EM_BAIRRO = [
+    ("Apê Vila Bastos", "09040-150", "Rua das Figueiras", "210", "Vila Bastos"),
+    ("Sítio Utinga", "09220-100", "Rua dos Coqueiros", "35", "Utinga"),
+]
 OBSERVACAO_DO_THOR = "Tem medo de secador — secar com toalha antes."
 
 # Os pets novos do tutor: (nome, raça, espécie, peso, anos de idade, campos).
@@ -465,10 +484,12 @@ class Command(BaseCommand):
             self._moveis_antigos(base)
             self._frota(base)
             self._banho_solo(base)
+            self._vizinhanca(base)
         if fixo:
             self._patinhas(base)
             self._amigo_fiel(base)
             self._banho_e_cia(base)
+            self._pertinho(base)
         # A Empresa mista entra inteira com qualquer flag.
         self._familia(base)
 
@@ -484,6 +505,8 @@ class Command(BaseCommand):
         ocupante_user = self._usuario(OCUPANTE)
 
         tutor = self._cliente(tutor_user, "11999990001", [ENDERECO_DO_TUTOR, *OUTROS_ENDERECOS_DO_TUTOR])
+        for apelido, cep, logradouro, numero, bairro in ENDERECOS_DO_TUTOR_EM_BAIRRO:
+            self._endereco_no_bairro(tutor, santo_andre, apelido, cep, logradouro, numero, bairro)
         self._pet(
             tutor,
             "Thor",
@@ -685,6 +708,49 @@ class Command(BaseCommand):
         self._paradas(van, base.sao_bernardo, [(datetime.time(9), 2)])
 
         self._membro(self._usuario("dono.familia"), empresa, Membro.Papel.DONO)
+
+    def _vizinhanca(self, base):
+        """Pet Móvel de área mista (T-082): em Santo André só três bairros, em São
+        Caetano a cidade inteira. A vaga continua por cidade — abre só em Santo
+        André; em São Caetano aparece sem próxima vaga (§3.5.5.8)."""
+        empresa = self._empresa("Vizinhança Pet Móvel Ltda (demo)", _cnpj("99999909"))
+        movel = self._fornecedor(
+            empresa,
+            VIZINHANCA,
+            Fornecedor.Tipo.MOVEL,
+            {"cep": "09040-100", "logradouro": "Rua das Figueiras", "numero": "50"},
+            duracao_vaga_minutos=120,
+        )
+        for bairro in self._bairros(base.santo_andre, BAIRROS_DA_VIZINHANCA_EM_SA):
+            self._cobre(movel, bairro, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
+        self._cobre(movel, base.sao_caetano, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
+        self._van(movel, "Van 1", "VIZ1A01")
+        self._catalogo_completo(movel, OFERTA_COMPLETA)
+        self._paradas(movel, base.santo_andre, [(datetime.time(10), 1), (datetime.time(15), 1)])
+        self._membro(self._usuario("dono.vizinhanca"), empresa, Membro.Papel.DONO)
+
+    def _pertinho(self, base):
+        """Pet Shop com taxi dog (com taxa) em só dois bairros de Santo André — os
+        outros fixos com taxi dog cobrem a cidade toda."""
+        empresa = self._empresa(PERTINHO, _cnpj("99999910"))
+        loja = self._fornecedor(
+            empresa,
+            PERTINHO,
+            Fornecedor.Tipo.FIXO,
+            {"cep": "09040-200", "logradouro": "Rua das Goiabeiras", "numero": "15"},
+            deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS,
+            teto_tempo_fora_minutos=TETO_TEMPO_FORA_MINUTOS,
+            taxi_dog_modo=Fornecedor.TaxiDogModo.COM_TAXA,
+            taxi_dog_preco_centavos=PRECO_TAXI_DOG_PERTINHO_CENTAVOS,
+        )
+        self._profissional(loja, "Rita", Profissional.Funcao.ATENDE)
+        self._profissional(loja, "Beto", Profissional.Funcao.DIRIGE)
+        self._veiculo(loja, "Fiorino", "PRT1A01")
+        self._horario_da_loja(loja, datetime.time(9), datetime.time(18), dias=range(6))  # seg a sáb
+        self._catalogo_completo(loja, OFERTA_COMPLETA)
+        for bairro in self._bairros(base.santo_andre, BAIRROS_DO_TAXI_DOG_DO_PERTINHO):
+            self._cobre(loja, bairro, AtendimentoRegiao.Tipo.TAXI_DOG)
+        self._membro(self._usuario("dono.pertinho"), empresa, Membro.Papel.DONO)
 
     # ─── O cenário do teste do MVP (`--teste`) ───
 
@@ -978,6 +1044,18 @@ class Command(BaseCommand):
         for bairro in bairros:
             self._cobre(fornecedor, bairro, AtendimentoRegiao.Tipo.TAXI_DOG)
 
+    def _bairros(self, cidade, nomes):
+        """Os `BAIRRO` ativos de `cidade` com esses nomes, na ordem pedida. Nome que
+        a curadoria não tem é erro do cenário, não silêncio (§4.23)."""
+        bairros = {
+            b.nome: b
+            for b in Regiao.objects.filter(pai=cidade, tipo=Regiao.Tipo.BAIRRO, ativa=True, nome__in=nomes)
+        }
+        faltam = [nome for nome in nomes if nome not in bairros]
+        if faltam:
+            raise CommandError(f"{cidade.nome} sem os bairros {faltam} — o banco está sem as migrations de regiões.")
+        return [bairros[nome] for nome in nomes]
+
     def _van(self, fornecedor, apelido, placa):
         if not Van.objects.filter(fornecedor=fornecedor, apelido=apelido).exists():
             criar_van(fornecedor, apelido, placa)
@@ -1132,6 +1210,20 @@ class Command(BaseCommand):
             if not cliente.enderecos.filter(cep=endereco["cep"].replace("-", ""), numero=endereco["numero"]).exists():
                 criar_endereco(cliente, **endereco)
         return cliente
+
+    def _endereco_no_bairro(self, cliente, cidade, apelido, cep, logradouro, numero, bairro):
+        """O endereço com o bairro escolhido na lista, pela porta do formulário
+        (`salvar_endereco`). O preenchimento é o do ViaCEP fora do ar — a faixa dá a
+        cidade e o tutor escolhe o bairro (§3.8.1) —, montado aqui para o seed não
+        sair para a rede e cair no mesmo bairro em toda máquina."""
+        if cliente.enderecos.filter(cep=cep.replace("-", ""), numero=numero).exists():
+            return
+        [escolhido] = self._bairros(cidade, [bairro])
+        preenchimento = Preenchimento(
+            cep=cep.replace("-", ""), motivo=Motivo.INDISPONIVEL, cidade=cidade, regiao=cidade
+        )
+        dados = DadosDoEndereco(numero=numero, apelido=apelido, logradouro=logradouro, bairro=str(escolhido.uuid))
+        salvar_endereco(cliente, preenchimento, dados)
 
     def _pet(self, cliente, nome, raca, peso_kg, data_nascimento, especie=Especie.CAO, **campos):
         pet = Pet.objects.filter(cliente=cliente, nome=nome).first()

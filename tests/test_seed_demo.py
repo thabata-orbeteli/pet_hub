@@ -76,9 +76,11 @@ AMIGO_FIEL = "Pet Shop Amigo Fiel (demo)"
 BANHO_E_CIA = "Banho & Cia (demo)"
 FAMILIA_LOJA = "Família — loja"
 FAMILIA_VAN = "Família — van"
+VIZINHANCA = "Vizinhança Pet Móvel (demo)"
+PERTINHO = "Pet Shop Pertinho (demo)"
 
-SO_MOVEIS = {BANHO_NA_PORTA, TOSA_ITINERANTE, FROTA_SBC, FROTA_SCS, BANHO_SOLO}
-SO_FIXOS = {PATINHAS_SA, PATINHAS_SCS, AMIGO_FIEL, BANHO_E_CIA}
+SO_MOVEIS = {BANHO_NA_PORTA, TOSA_ITINERANTE, FROTA_SBC, FROTA_SCS, BANHO_SOLO, VIZINHANCA}
+SO_FIXOS = {PATINHAS_SA, PATINHAS_SCS, AMIGO_FIEL, BANHO_E_CIA, PERTINHO}
 FAMILIA = {FAMILIA_LOJA, FAMILIA_VAN}
 
 # Todo login do cenário, menos o `ocupante` (sem senha, nunca impresso).
@@ -96,6 +98,8 @@ LOGINS = {
     "op.amigofiel",
     "dono.banhocia",
     "dono.familia",
+    "dono.vizinhanca",
+    "dono.pertinho",
 }
 
 TODAS_AS_OPCOES = [{}, {"fixo": True}, {"movel": True}]
@@ -259,17 +263,18 @@ def test_liberado_cria_o_cenario(db, relogio, settings, liberado):
     _rodar()
 
     contagens = _contagens()
-    assert contagens["Empresa"] == 8
-    assert contagens["Fornecedor"] == 11
-    assert contagens["Van"] == 11
-    assert contagens["Veiculo"] == 2
-    assert contagens["Profissional"] == 11
-    # 7 de Pet Móvel e uma de taxi dog por bairro de Santo André (Banho & Cia).
-    assert contagens["AtendimentoRegiao"] == 7 + len(_taxi_dog_em_todos_os_bairros("Santo André"))
-    assert contagens["Membro"] == 11
+    assert contagens["Empresa"] == 10
+    assert contagens["Fornecedor"] == 13
+    assert contagens["Van"] == 12
+    assert contagens["Veiculo"] == 3
+    assert contagens["Profissional"] == 13
+    # 7 de Pet Móvel por cidade, 4 da Vizinhança (3 bairros de SA + SCS inteira), uma
+    # de taxi dog por bairro de Santo André (Banho & Cia) e 2 do Pertinho.
+    assert contagens["AtendimentoRegiao"] == 7 + 4 + len(_taxi_dog_em_todos_os_bairros("Santo André")) + 2
+    assert contagens["Membro"] == 13
     assert contagens["Pet"] == 13  # os 10 do tutor e os 3 do ocupante: Pipoca, Lola e Cacau
-    assert contagens["Endereco"] == 6  # 4 do tutor, 2 do ocupante
-    assert get_user_model().objects.count() == 14
+    assert contagens["Endereco"] == 8  # 6 do tutor (2 com bairro escolhido), 2 do ocupante
+    assert get_user_model().objects.count() == 16
     assert get_user_model().objects.filter(is_superuser=True).count() == 1
 
 
@@ -296,8 +301,9 @@ def test_rodar_no_dia_seguinte_so_completa_a_janela(db, relogio, liberado):
     _rodar()
     depois = _contagens()
 
-    # O D+7 novo: Banho na Porta 2 (9h e 14h), Banho Solo 2, Frota-SBC 1, Frota-SCS 1, Família-van 1.
-    assert depois["ParadaMovel"] == antes["ParadaMovel"] + 7
+    # O D+7 novo: Banho na Porta 2 (9h e 14h), Banho Solo 2, Frota-SBC 1, Frota-SCS 1, Família-van 1,
+    # Vizinhança 2 (10h e 15h).
+    assert depois["ParadaMovel"] == antes["ParadaMovel"] + 9
     # Amanhã novo: a lotada do Banho na Porta, a vaga do ocupante na Frota-SCS
     # e os 4 horários de 1h do Banho & Cia (9h–13h, 1 profissional).
     assert depois["Reserva"] == antes["Reserva"] + 6
@@ -360,7 +366,7 @@ def test_a_base_entra_com_qualquer_flag(db, relogio, liberado, opcoes):
     assert PerfilCliente.objects.filter(user__username__in=["tutor@pethub.test", "ocupante@pethub.test"]).count() == 2
     assert get_user_model().objects.filter(username="admin@pethub.test", is_superuser=True).exists()
     assert Pet.objects.filter(cliente__user__username="tutor@pethub.test").count() == 10
-    assert Endereco.objects.filter(cliente__user__username="tutor@pethub.test").count() == 4
+    assert Endereco.objects.filter(cliente__user__username="tutor@pethub.test").count() == 6
 
 
 # ─── Senha única, logins e a tabela ───
@@ -461,7 +467,7 @@ def test_os_cnpjs_novos_tem_digito_verificador_valido_e_os_antigos_ficam_como_es
     antigos = {"99999999000101", "99999999000102"}
     cnpjs = set(Empresa.objects.values_list("cnpj", flat=True))
     assert antigos <= cnpjs
-    assert len(cnpjs - antigos) == 6
+    assert len(cnpjs - antigos) == 8
     assert all(_cnpj_valido(cnpj) for cnpj in cnpjs - antigos)
     assert not any(_cnpj_valido(cnpj) for cnpj in antigos)
 
@@ -651,6 +657,7 @@ def test_nenhum_fornecedor_mistura_van_e_veiculo(db, relogio, liberado):
     assert set(Fornecedor.objects.filter(veiculos__isnull=False).values_list("nome", flat=True)) == {
         BANHO_E_CIA,
         FAMILIA_LOJA,
+        PERTINHO,
     }
 
 
@@ -658,7 +665,7 @@ def test_motorista_nunca_atende(db, relogio, liberado):
     _rodar()
 
     assert not Agendamento.objects.filter(profissional__funcao=Profissional.Funcao.DIRIGE).exists()
-    assert Profissional.objects.filter(funcao=Profissional.Funcao.DIRIGE).count() == 2
+    assert Profissional.objects.filter(funcao=Profissional.Funcao.DIRIGE).count() == 3
     assert Profissional.objects.filter(fornecedor=_fornecedor(AMIGO_FIEL), funcao=Profissional.Funcao.ATENDE).count() == 3
 
 
@@ -860,7 +867,7 @@ def test_os_enderecos_do_tutor_cobrem_as_tres_cidades_e_um_cep_de_fora(db, relog
 
     tutor = PerfilCliente.objects.get(user__username="tutor@pethub.test")
     regioes = [e.regiao.nome if e.regiao else None for e in tutor.enderecos.order_by("id")]
-    assert regioes == ["São Bernardo do Campo", "Santo André", "São Caetano do Sul", None]
+    assert regioes == ["São Bernardo do Campo", "Santo André", "São Caetano do Sul", None, "Vila Bastos", "Utinga"]
     assert tutor.enderecos.filter(padrao=True).count() == 1
 
 
@@ -955,7 +962,8 @@ def test_gato_em_sa_nao_acha_as_patinhas_nem_o_banho_e_cia(db, relogio, liberado
 
     nomes = _nomes(buscar_fornecedores(_cidade("Santo André"), _pet("Mingau"), [_banho()]))
 
-    assert nomes == {FROTA_SBC, BANHO_SOLO}
+    # A Vizinhança (móvel) e o Pertinho (fixo) atendem gato.
+    assert nomes == {FROTA_SBC, BANHO_SOLO, VIZINHANCA, PERTINHO}
 
 
 def test_gigante_em_scs_nao_acha_ninguem_e_em_sbc_so_o_amigo_fiel(db, relogio, liberado):
@@ -975,8 +983,104 @@ def test_scs_sem_pet_lista_as_patinhas_mesmo_com_a_matriz_vazia(db, relogio, lib
     sem_pet = _nomes(buscar_fornecedores(_cidade("São Caetano do Sul")))
     com_pet = _nomes(buscar_fornecedores(_cidade("São Caetano do Sul"), _pet("Thor"), [_banho()]))
 
-    assert sem_pet == {FROTA_SCS, PATINHAS_SCS, FAMILIA_LOJA}
-    assert com_pet == {FROTA_SCS, FAMILIA_LOJA}
+    assert sem_pet == {FROTA_SCS, PATINHAS_SCS, FAMILIA_LOJA, VIZINHANCA}
+    assert com_pet == {FROTA_SCS, FAMILIA_LOJA, VIZINHANCA}
+
+
+def _endereco_do_tutor(apelido):
+    return Endereco.objects.get(cliente__user__username="tutor@pethub.test", apelido=apelido)
+
+
+def test_a_vizinhanca_declara_tres_bairros_em_sa_e_sao_caetano_inteira(db, relogio, liberado):
+    _rodar()
+    vizinhanca = _fornecedor(VIZINHANCA)
+
+    area = set(
+        vizinhanca.atendimentos_regiao.filter(tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL).values_list(
+            "regiao__nome", "regiao__tipo"
+        )
+    )
+
+    assert area == {
+        ("Vila Bastos", Regiao.Tipo.BAIRRO),
+        ("Vila Assunção", Regiao.Tipo.BAIRRO),
+        ("Campestre", Regiao.Tipo.BAIRRO),
+        ("São Caetano do Sul", Regiao.Tipo.CIDADE),
+    }
+    # A vaga continua por cidade: só em Santo André.
+    assert set(ParadaMovel.objects.filter(fornecedor=vizinhanca).values_list("regiao__nome", flat=True)) == {
+        "Santo André"
+    }
+
+
+def test_os_dois_enderecos_do_tutor_com_bairro_escolhido(db, relogio, liberado):
+    _rodar()
+
+    for apelido, bairro in [("Apê Vila Bastos", "Vila Bastos"), ("Sítio Utinga", "Utinga")]:
+        endereco = _endereco_do_tutor(apelido)
+        assert (endereco.regiao.tipo, endereco.regiao.nome) == (Regiao.Tipo.BAIRRO, bairro)
+        assert endereco.regiao.pai == _cidade("Santo André")
+        assert endereco.bairro_escolhido_pelo_tutor
+
+
+def test_a_vizinhanca_atende_vila_bastos_e_nao_utinga_nem_o_endereco_so_com_a_cidade(db, relogio, liberado):
+    """O que a tela mostra: com endereço, o móvel por bairro entra só se cobre o
+    bairro; sem endereço (visitante só com a cidade), entra com "atende alguns
+    bairros". O Banho Solo, que declara Santo André inteira, é o controle."""
+    _rodar()
+    santo_andre = _cidade("Santo André")
+    thor, banho = _pet("Thor"), [_banho()]
+
+    def busca(regiao_do_endereco):
+        return {
+            r.fornecedor.nome: r
+            for r in buscar_fornecedores(santo_andre, thor, banho, regiao_do_endereco=regiao_do_endereco)
+        }
+
+    vila_bastos = busca(_endereco_do_tutor("Apê Vila Bastos").regiao)
+    utinga = busca(_endereco_do_tutor("Sítio Utinga").regiao)
+    so_a_cidade = busca(santo_andre)
+    visitante = busca(None)
+
+    assert vila_bastos[VIZINHANCA].proxima_vaga is not None  # a vaga é da cidade, o bairro só filtra
+    assert VIZINHANCA not in utinga
+    assert VIZINHANCA not in so_a_cidade  # "Meu bairro não está na lista": só quem declarou a cidade inteira
+    assert visitante[VIZINHANCA].atende_alguns_bairros
+    assert {BANHO_SOLO} <= set(vila_bastos) & set(utinga) & set(so_a_cidade)
+    assert not visitante[BANHO_SOLO].atende_alguns_bairros
+
+    # Em São Caetano ela declarou a cidade inteira: um bairro de lá também é coberto.
+    sao_caetano = _cidade("São Caetano do Sul")
+    centro_scs = Regiao.objects.get(pai=sao_caetano, tipo=Regiao.Tipo.BAIRRO, nome="Centro")
+    em_scs = _nomes(buscar_fornecedores(sao_caetano, regiao_do_endereco=centro_scs))
+    assert VIZINHANCA in em_scs
+
+
+def test_o_pertinho_leva_de_taxi_dog_so_em_dois_bairros(db, relogio, liberado):
+    """O Pertinho oferece taxi dog, mas só cobre Vila Bastos e Campestre; o Banho &
+    Cia, que cobre todos os bairros de Santo André, é o controle."""
+    _rodar()
+    santo_andre = _cidade("Santo André")
+
+    area = set(
+        _fornecedor(PERTINHO)
+        .atendimentos_regiao.filter(tipo=AtendimentoRegiao.Tipo.TAXI_DOG)
+        .values_list("regiao__nome", flat=True)
+    )
+    assert area == {"Vila Bastos", "Campestre"}
+
+    def busca(regiao_do_endereco):
+        return {
+            r.fornecedor.nome: r
+            for r in buscar_fornecedores(santo_andre, _pet("Thor"), [_banho()], regiao_do_endereco=regiao_do_endereco)
+        }
+
+    vila_bastos = busca(_endereco_do_tutor("Apê Vila Bastos").regiao)
+    utinga = busca(_endereco_do_tutor("Sítio Utinga").regiao)
+
+    assert vila_bastos[PERTINHO].oferece_taxi_dog and vila_bastos[PERTINHO].taxi_dog_cobre_o_bairro
+    assert utinga[PERTINHO].oferece_taxi_dog and utinga[PERTINHO].taxi_dog_cobre_o_bairro is False
+    assert utinga[BANHO_E_CIA].taxi_dog_cobre_o_bairro
 
 
 def test_o_banho_solo_atende_o_thor_e_recusa_a_mel_pela_regra_b(db, relogio, liberado):
@@ -1382,7 +1486,8 @@ def test_com_o_viacep_dando_bairro_o_cenario_inteiro_sobe_e_os_enderecos_ficam_n
 
     _rodar()
 
-    enderecos = Endereco.objects.select_related("regiao")
+    # Os dois com o bairro escolhido na lista não vão ao ViaCEP: ficam no bairro deles.
+    enderecos = Endereco.objects.select_related("regiao").exclude(bairro_escolhido_pelo_tutor=True)
     assert enderecos.count() == 6
     no_piloto = [e for e in enderecos if e.regiao is not None]  # há endereço fora do piloto
     assert no_piloto
