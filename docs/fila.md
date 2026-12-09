@@ -229,7 +229,7 @@ lê as duas listas.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — o "tem catálogo e vaga aberta" da busca contradiz o §3.5.5.8; Dúvidas no PR (09/12/2026) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O modelo do autocadastro: **status** do fornecedor (`RASCUNHO → EM_ANALISE →

@@ -293,7 +293,10 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
 
     resultados = []
     if regiao.ativa:
-        candidatos = Fornecedor.objects.filter(cobre_a_cidade(regiao), ativo=True)
+        # §17.11.19 A6 (T-069): só `APROVADO`. "Tem catálogo e vaga aberta" ficou
+        # como Dúvida da T-069 — contradiz §3.5.5.8 (o móvel sem vaga não some) e
+        # o "sem pet, filtra só por cobertura" da busca.
+        candidatos = Fornecedor.objects.filter(cobre_a_cidade(regiao), status=Fornecedor.Status.APROVADO)
         data = None
         if pet is not None:
             data = hoje_parede()

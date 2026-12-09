@@ -32,9 +32,11 @@ def cidade(duas_empresas, relogio):
     d.centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=d.regiao)
     d.jardim = Regiao.objects.create(nome="Jardim", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=d.regiao)
     d.vizinho = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=d.fornecedor_a_fixo.empresa, tipo=Fornecedor.Tipo.FIXO, nome="Fixo Vizinho"
     )
     d.sem_taxi = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=d.fornecedor_a_fixo.empresa, tipo=Fornecedor.Tipo.FIXO, nome="Fixo Sem Taxi"
     )
     for f in (d.fornecedor_a_fixo, d.vizinho, d.sem_taxi):

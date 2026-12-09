@@ -147,11 +147,26 @@ def test_fixo_em_outra_cidade_nao_aparece(busca):
 
 
 @pytest.mark.django_db
-def test_fornecedor_inativo_nao_aparece(busca):
-    busca.fornecedor_a_movel.ativo = False
-    busca.fornecedor_a_movel.save(update_fields=["ativo"])
+@pytest.mark.parametrize("status", ["RASCUNHO", "EM_ANALISE", "RECUSADO", "PAUSADO"])
+def test_fornecedor_que_nao_esta_aprovado_nao_aparece(busca, status):
+    """§17.11.19 A6 (T-069) — só `APROVADO` aparece; `B Móvel` é o controle."""
+    busca.fornecedor_a_movel.status = status
+    busca.fornecedor_a_movel.save(update_fields=["status"])
 
     assert _nomes(buscar_fornecedores(busca.regiao)) == ["B Móvel"]
+
+
+@pytest.mark.django_db
+def test_fornecedor_nao_aprovado_some_tambem_da_busca_com_pet(busca):
+    """O corte do status vale antes do filtro do pet: com célula para o Thor,
+    o pausado continua fora."""
+    for fornecedor in (busca.fornecedor_a_movel, busca.fornecedor_b_movel):
+        busca.cadastrar(fornecedor, busca.banho)
+    assert _nomes(buscar_fornecedores(busca.regiao, busca.pet, [busca.banho])) == ["A Móvel", "B Móvel"]
+
+    Fornecedor.objects.filter(pk=busca.fornecedor_a_movel.pk).update(status=Fornecedor.Status.PAUSADO)
+
+    assert _nomes(buscar_fornecedores(busca.regiao, busca.pet, [busca.banho])) == ["B Móvel"]
 
 
 @pytest.mark.django_db

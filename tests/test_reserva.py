@@ -473,7 +473,7 @@ def _item_movel_em_fixo(fixo):
 
 
 def _fornecedor_inativo(fixo):
-    Fornecedor.objects.filter(pk=fixo.fornecedor.pk).update(ativo=False)
+    Fornecedor.objects.filter(pk=fixo.fornecedor.pk).update(status=Fornecedor.Status.PAUSADO)
     fixo.fornecedor.refresh_from_db()
     return fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)], "não está recebendo"
 
@@ -560,6 +560,61 @@ def test_validacao_amigavel_nao_cria_nada(fixo, montar):
         criar_reserva(cliente, fornecedor, itens)
 
     assert trecho in str(excinfo.value)
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status", ["RASCUNHO", "EM_ANALISE", "RECUSADO", "PAUSADO"])
+def test_fornecedor_que_nao_esta_aprovado_nao_recebe_reserva(fixo, status):
+    """§17.11.19 A6, D18 (T-069) — só `APROVADO` recebe reserva nova."""
+    Fornecedor.objects.filter(pk=fixo.fornecedor.pk).update(status=status)
+    fixo.fornecedor.refresh_from_db()
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida, match="não está recebendo"):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+
+    assert contagem() == antes
+
+
+@pytest.mark.django_db
+def test_pausar_nao_altera_a_reserva_existente(fixo):
+    """§17.11.19 D18 — pausar só tira da busca e impede reserva NOVA: a reserva
+    marcada, os agendamentos dela e o horário continuam como estavam. E voltar a
+    `APROVADO` reabre a reserva nova (controle)."""
+    from fornecedores.services import pausar, reativar
+
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+    agendamentos = list(reserva.agendamentos.order_by("pk").values("pk", "status", "inicio", "fim", "profissional_id"))
+    reserva_antes = Reserva.objects.filter(pk=reserva.pk).values().get()
+    equipe = get_user_model().objects.create_user(username="equipe_pausa", is_staff=True)
+
+    pausar(fixo.fornecedor, equipe)
+
+    assert list(reserva.agendamentos.order_by("pk").values("pk", "status", "inicio", "fim", "profissional_id")) == agendamentos
+    assert Reserva.objects.filter(pk=reserva.pk).values().get() == reserva_antes
+    mel = segundo_pet(fixo.cliente)
+    with pytest.raises(ReservaInvalida, match="não está recebendo"):
+        criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(mel, 14)])
+
+    reativar(fixo.fornecedor, equipe)
+    criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(mel, 14)])
+
+
+@pytest.mark.django_db
+def test_reserva_com_instancia_de_antes_da_pausa_e_recusada(fixo):
+    """T-069 — a instância em memória ainda diz `APROVADO` (a view a leu antes),
+    mas a equipe já pausou: `criar_reserva` relê o status gravado na transação."""
+    from fornecedores.services import pausar
+
+    copia_antiga = Fornecedor.objects.get(pk=fixo.fornecedor.pk)
+    pausar(fixo.fornecedor, get_user_model().objects.create_user(username="equipe_corrida", is_staff=True))
+    assert copia_antiga.aprovado  # a instância desatualizada passaria em `_validar`
+    antes = contagem()
+
+    with pytest.raises(ReservaInvalida, match="não está recebendo"):
+        criar_reserva(fixo.cliente, copia_antiga, [item_fixo(fixo.pet, 10)])
+
     assert contagem() == antes
 
 

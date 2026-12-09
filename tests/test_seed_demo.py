@@ -24,6 +24,7 @@ from agendamentos.services.disponibilidade import horarios_livres_fixo
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from contas.models import Endereco, Membro, PerfilCliente
 from fornecedores.models import (
+    AcaoAdministrativa,
     AtendimentoRegiao,
     Empresa,
     Fornecedor,
@@ -82,6 +83,13 @@ PERTINHO = "Pet Shop Pertinho (demo)"
 SO_MOVEIS = {BANHO_NA_PORTA, TOSA_ITINERANTE, FROTA_SBC, FROTA_SCS, BANHO_SOLO, VIZINHANCA}
 SO_FIXOS = {PATINHAS_SA, PATINHAS_SCS, AMIGO_FIEL, BANHO_E_CIA, PERTINHO}
 FAMILIA = {FAMILIA_LOJA, FAMILIA_VAN}
+# T-069 — um fornecedor em cada status que não é `APROVADO`, com qualquer flag.
+STATUS_DO_AUTOCADASTRO = {
+    "Rascunho Pet Shop (demo)": ("FIXO", "RASCUNHO"),
+    "Em Análise Pet Móvel (demo)": ("MOVEL", "EM_ANALISE"),
+    "Recusado Banho e Tosa (demo)": ("FIXO", "RECUSADO"),
+    "Pausado Pet Móvel (demo)": ("MOVEL", "PAUSADO"),
+}
 
 # Todo login do cenário, menos o `ocupante` (sem senha, nunca impresso).
 LOGINS = {
@@ -263,14 +271,15 @@ def test_liberado_cria_o_cenario(db, relogio, settings, liberado):
     _rodar()
 
     contagens = _contagens()
-    assert contagens["Empresa"] == 10
-    assert contagens["Fornecedor"] == 13
+    assert contagens["Empresa"] == 14  # 10 + as 4 do cenário de status (T-069)
+    assert contagens["Fornecedor"] == 17
     assert contagens["Van"] == 12
     assert contagens["Veiculo"] == 3
     assert contagens["Profissional"] == 13
     # 7 de Pet Móvel por cidade, 4 da Vizinhança (3 bairros de SA + SCS inteira), uma
     # de taxi dog por bairro de Santo André (Banho & Cia) e 2 do Pertinho.
-    assert contagens["AtendimentoRegiao"] == 7 + 4 + len(_taxi_dog_em_todos_os_bairros("Santo André")) + 2
+    # Mais 2: os dois móveis do cenário de status (T-069) cobrem São Bernardo.
+    assert contagens["AtendimentoRegiao"] == 7 + 4 + len(_taxi_dog_em_todos_os_bairros("Santo André")) + 2 + 2
     assert contagens["Membro"] == 13
     assert contagens["Pet"] == 13  # os 10 do tutor e os 3 do ocupante: Pipoca, Lola e Cacau
     assert contagens["Endereco"] == 8  # 6 do tutor (2 com bairro escolhido), 2 do ocupante
@@ -319,13 +328,13 @@ def _fornecedores_criados():
 def test_so_fixo_cria_os_fixos_e_a_familia_inteira(db, relogio, liberado):
     _rodar(fixo=True)
 
-    assert _fornecedores_criados() == SO_FIXOS | FAMILIA
+    assert _fornecedores_criados() == SO_FIXOS | FAMILIA | set(STATUS_DO_AUTOCADASTRO)
 
 
 def test_so_movel_cria_os_moveis_e_a_familia_inteira(db, relogio, liberado):
     _rodar(movel=True)
 
-    assert _fornecedores_criados() == SO_MOVEIS | FAMILIA
+    assert _fornecedores_criados() == SO_MOVEIS | FAMILIA | set(STATUS_DO_AUTOCADASTRO)
 
 
 def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, liberado):
@@ -334,7 +343,7 @@ def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, liberado):
     _rodar(fixo=True, movel=True)
     das_duas = _contagens()
 
-    assert _fornecedores_criados() == SO_MOVEIS | SO_FIXOS | FAMILIA
+    assert _fornecedores_criados() == SO_MOVEIS | SO_FIXOS | FAMILIA | set(STATUS_DO_AUTOCADASTRO)
 
     _rodar()
 
@@ -344,7 +353,7 @@ def test_as_duas_flags_juntas_sao_o_mesmo_que_nenhuma(db, relogio, liberado):
 def test_sem_flag_cria_tudo(db, relogio, liberado):
     _rodar()
 
-    assert _fornecedores_criados() == SO_MOVEIS | SO_FIXOS | FAMILIA
+    assert _fornecedores_criados() == SO_MOVEIS | SO_FIXOS | FAMILIA | set(STATUS_DO_AUTOCADASTRO)
 
 
 @pytest.mark.parametrize("opcoes", [{"fixo": True}, {"movel": True}])
@@ -467,7 +476,7 @@ def test_os_cnpjs_novos_tem_digito_verificador_valido_e_os_antigos_ficam_como_es
     antigos = {"99999999000101", "99999999000102"}
     cnpjs = set(Empresa.objects.values_list("cnpj", flat=True))
     assert antigos <= cnpjs
-    assert len(cnpjs - antigos) == 8
+    assert len(cnpjs - antigos) == 12
     assert all(_cnpj_valido(cnpj) for cnpj in cnpjs - antigos)
     assert not any(_cnpj_valido(cnpj) for cnpj in antigos)
 
@@ -1493,3 +1502,60 @@ def test_com_o_viacep_dando_bairro_o_cenario_inteiro_sobe_e_os_enderecos_ficam_n
     assert no_piloto
     assert {(e.regiao.tipo, e.regiao.nome) for e in no_piloto} == {(Regiao.Tipo.BAIRRO, "Centro")}
     assert Reserva.objects.exists()
+
+
+# ─── Status do autocadastro (T-069) ───
+
+
+def test_o_cenario_tem_um_fornecedor_em_cada_status_e_os_demais_aprovados(db, relogio, liberado):
+    """09/12/2026, Thábata: fornecedores de teste em cada status sem montar nada no
+    Admin; os demais nascem `APROVADO`."""
+    _rodar()
+
+    for nome, (tipo, status) in STATUS_DO_AUTOCADASTRO.items():
+        fornecedor = _fornecedor(nome)
+        assert (fornecedor.tipo, fornecedor.status) == (tipo, status), nome
+    outros = Fornecedor.objects.exclude(nome__in=STATUS_DO_AUTOCADASTRO)
+    assert outros.exists()
+    assert set(outros.values_list("status", flat=True)) == {Fornecedor.Status.APROVADO}
+
+
+def test_o_recusado_tem_o_motivo_e_o_pausado_o_historico_pelo_admin(db, relogio, liberado):
+    _rodar()
+
+    recusa = AcaoAdministrativa.objects.get(fornecedor=_fornecedor("Recusado Banho e Tosa (demo)"))
+    assert recusa.acao == AcaoAdministrativa.Acao.RECUSAR
+    assert recusa.motivo.strip()
+    assert recusa.ator.is_superuser
+    acoes = AcaoAdministrativa.objects.filter(fornecedor=_fornecedor("Pausado Pet Móvel (demo)"))
+    assert sorted(acoes.values_list("acao", flat=True)) == ["APROVAR", "PAUSAR"]
+
+
+def test_nenhum_fornecedor_fora_de_aprovado_aparece_na_busca(db, relogio, liberado):
+    """O `PAUSADO` cobre São Bernardo e tem catálogo: sem o filtro do status, apareceria."""
+    _rodar()
+
+    nomes = _nomes(buscar_fornecedores(_cidade("São Bernardo do Campo")))
+
+    assert nomes  # controle: a busca de São Bernardo traz os aprovados
+    assert not nomes & set(STATUS_DO_AUTOCADASTRO)
+
+
+def test_rodar_de_novo_nao_mexe_no_status_que_a_equipe_mudou(db, relogio, liberado):
+    _rodar()
+    pausado = _fornecedor("Pausado Pet Móvel (demo)")
+    Fornecedor.objects.filter(pk=pausado.pk).update(status=Fornecedor.Status.APROVADO)
+
+    _rodar()
+
+    pausado.refresh_from_db()
+    assert pausado.status == Fornecedor.Status.APROVADO
+    assert AcaoAdministrativa.objects.filter(fornecedor=pausado).count() == 2
+
+
+def test_o_teste_do_mvp_nao_ganha_o_cenario_de_status(db, relogio, liberado):
+    """Lá o Studio entra pelo autocadastro (T-043)."""
+    _rodar(teste=True)
+
+    assert not Fornecedor.objects.filter(nome__in=STATUS_DO_AUTOCADASTRO).exists()
+    assert set(Fornecedor.objects.values_list("status", flat=True)) == {Fornecedor.Status.APROVADO}

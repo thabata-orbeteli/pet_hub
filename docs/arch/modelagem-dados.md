@@ -1689,6 +1689,23 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > Dois campos para o mesmo fato divergiriam: um fornecedor `PAUSADO` com `ativo=True` apareceria
 > numa consulta e sumiria na outra. *(`Profissional.ativo` é outro campo e não muda.)*
 
+> ✅ ***O desenho das tabelas (T-069, 09/12/2026)***.
+>
+> - **`Fornecedor.status`** nasce **`RASCUNHO`** (quem cria por qualquer porta só aparece depois
+>   da aprovação). A única porta de escrita é `fornecedores.services.mudar_status`, com a tabela
+>   `TRANSICOES_DE_STATUS` e FOR UPDATE; ação administrativa exige ator e grava o histórico na
+>   mesma transação. A busca, o carrinho, os horários e `criar_reserva` leem só `APROVADO`.
+> - **Mudança pendente = coluna `_novo`/`_nova` ao lado do campo, NULO = nada pendente**:
+>   `Empresa.cnpj_novo` (único, como o `cnpj`) e `Empresa.chave_pix_nova`; no `Fornecedor`,
+>   `endereco_novo_{cep, logradouro, numero, complemento, bairro_texto}`, inteiro ou nulo (CHECK).
+>   Pendente igual ao aprovado é recusado no banco. O motivo da recusa mora no histórico.
+>   `Empresa.chave_pix` nasce aqui, nula — o tipo e o formato são da T-071, o checkout da T-013.
+> - **`AcaoAdministrativa`** (`ModeloImutavel`): ator, ação, alvo (`fornecedor` **ou** `cliente`,
+>   CHECK), `mudanca` (só em aprovar/recusar mudança), motivo (obrigatório em recusar e
+>   bloquear). **Só inserção por trigger no banco**, como o `AgendamentoEvento`; toda FK `PROTECT`.
+> - **CNPJ**: só os 14 dígitos; dígito verificador no validator do campo e em
+>   `services.conferir_cnpj`, que também recusa o CNPJ que outra empresa tem **ou espera aprovar**.
+
 **O consolidado é por empresa, não por pessoa.** **Recorte:** o modelo aceita N unidades; a
 tela é step 2.
  

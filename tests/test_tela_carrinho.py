@@ -621,7 +621,7 @@ def test_fornecedor_inativo_e_404(cesta, metodo, sufixo, corpo, esperado):
     _adicionar(cesta, cesta.pet)
     assert _chamar(cesta, metodo, sufixo, corpo).status_code == esperado  # controle: ativo, a rota responde
 
-    Fornecedor.objects.filter(pk=cesta.fornecedor.pk).update(ativo=False)
+    Fornecedor.objects.filter(pk=cesta.fornecedor.pk).update(status=Fornecedor.Status.PAUSADO)
 
     assert _chamar(cesta, metodo, sufixo, corpo).status_code == 404
 

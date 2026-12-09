@@ -55,7 +55,11 @@ from contas.models import Membro, PerfilCliente
 from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
 from fornecedores.services import (
+    aprovar,
     criar_atendimento_regiao,
+    enviar_para_analise,
+    pausar,
+    recusar,
     criar_van,
     criar_veiculo,
     derivar_regiao_do_endereco,
@@ -95,6 +99,13 @@ OCUPANTE = "ocupante"
 # como estão. As empresas novas usam `_cnpj`, com dígito verificador válido.
 CNPJ_EMPRESA_A = "99999999000101"
 CNPJ_EMPRESA_B = "99999999000102"
+# T-069: `Empresa.cnpj` passou a conferir o dígito no `full_clean`. Estes dois
+# passam sem a conferência do CNPJ (`_empresa`), só eles — trocá-los duplicaria
+# as empresas de todo banco de dev que já os tem.
+CNPJS_LEGADOS = {CNPJ_EMPRESA_A, CNPJ_EMPRESA_B}
+
+# T-069 — o motivo que o fornecedor recusado vê (§17.11.19 A7).
+MOTIVO_DA_RECUSA_DO_SEED = "O CNPJ não bate com a razão social informada. Corrija e envie de novo."
 
 # Nomes dos fornecedores novos — também a chave natural de cada um.
 FROTA_SBC = "Frota — SBC"
@@ -492,6 +503,8 @@ class Command(BaseCommand):
             self._pertinho(base)
         # A Empresa mista entra inteira com qualquer flag.
         self._familia(base)
+        # Um fornecedor em cada status do autocadastro (T-069) — também com qualquer flag.
+        self._status_do_autocadastro(base)
 
     def _base(self, banho):
         """Admin, tutor, ocupante, pets e endereços — entra sempre."""
@@ -675,6 +688,41 @@ class Command(BaseCommand):
         # Amanhã: reservas do ocupante até não sobrar horário. Os demais dias ficam livres.
         self._lotar_agenda_do_fixo(loja, hoje_parede() + datetime.timedelta(days=1), base, base.cacau)
         self._membro(self._usuario("dono.banhocia"), empresa, Membro.Papel.DONO)
+
+    def _status_do_autocadastro(self, base):
+        """T-069 (09/12/2026, Thábata — sem montar nada no Admin): um fornecedor em
+        cada status que não é `APROVADO`, um de cada tipo onde couber. Nenhum
+        aparece na busca nem recebe reserva. O `PAUSADO` é um móvel completo
+        (cobre São Bernardo e tem catálogo): é o que provaria, se aparecesse, que
+        a pausa não tirou da busca. Os status chegam pelo serviço (`mudar_status`),
+        nunca escritos à mão — a recusa e a pausa deixam o histórico, com o
+        `admin` como ator. Só na criação: rodar de novo não mexe no que a equipe
+        mudou depois."""
+        admin = self._usuario("admin", superusuario=True)
+        loja = {"cep": "09725-000", "logradouro": "Rua Jurubatuba", "numero": "50"}
+
+        rascunho = self._empresa("Rascunho Pet Shop Ltda (demo)", _cnpj("99999911"))
+        if not Fornecedor.objects.filter(empresa=rascunho).exists():
+            self._fornecedor(rascunho, "Rascunho Pet Shop (demo)", Fornecedor.Tipo.FIXO, loja, status=Fornecedor.Status.RASCUNHO)
+
+        em_analise = self._empresa("Em Análise Pet Móvel Ltda (demo)", _cnpj("99999912"))
+        if not Fornecedor.objects.filter(empresa=em_analise).exists():
+            movel = self._movel(em_analise, "Em Análise Pet Móvel (demo)", base.sao_bernardo, status=Fornecedor.Status.RASCUNHO)
+            enviar_para_analise(movel)
+
+        recusado = self._empresa("Recusado Banho e Tosa Ltda (demo)", _cnpj("99999913"))
+        if not Fornecedor.objects.filter(empresa=recusado).exists():
+            fixo = self._fornecedor(recusado, "Recusado Banho e Tosa (demo)", Fornecedor.Tipo.FIXO, loja, status=Fornecedor.Status.RASCUNHO)
+            enviar_para_analise(fixo)
+            recusar(fixo, admin, MOTIVO_DA_RECUSA_DO_SEED)
+
+        pausado = self._empresa("Pausado Pet Móvel Ltda (demo)", _cnpj("99999914"))
+        if not Fornecedor.objects.filter(empresa=pausado).exists():
+            movel = self._movel(pausado, "Pausado Pet Móvel (demo)", base.sao_bernardo, status=Fornecedor.Status.RASCUNHO)
+            self._catalogar(movel, OFERTA_MOVEL_1)
+            enviar_para_analise(movel)
+            aprovar(movel, admin)
+            pausar(movel, admin, "Pausado a pedido do dono (demo).")
 
     def _familia(self, base):
         empresa = self._empresa("Família Pet Serviços (demo)", _cnpj("99999906"))
@@ -973,7 +1021,7 @@ class Command(BaseCommand):
         empresa = Empresa.objects.filter(cnpj=cnpj).first()
         if empresa is None:
             empresa = Empresa(razao_social=razao_social, cnpj=cnpj)
-            empresa.full_clean()
+            empresa.full_clean(exclude=["cnpj"] if cnpj in CNPJS_LEGADOS else None)
             empresa.save()
         return empresa
 
@@ -987,6 +1035,9 @@ class Command(BaseCommand):
         como saber o que é dele e o que o dono mexeu."""
         fornecedor = Fornecedor.objects.filter(empresa=empresa, nome=nome).first()
         if fornecedor is None:
+            # T-069: o fornecedor nasce `RASCUNHO`; o do seed já vem aprovado,
+            # salvo os do cenário de status (`_status_do_autocadastro`).
+            campos.setdefault("status", Fornecedor.Status.APROVADO)
             fornecedor = Fornecedor(
                 empresa=empresa,
                 nome=nome,
@@ -1004,13 +1055,14 @@ class Command(BaseCommand):
                 self._ligar_politica(fornecedor, slug, minutos)
         return fornecedor
 
-    def _movel(self, empresa, nome, regiao):
+    def _movel(self, empresa, nome, regiao, status=Fornecedor.Status.APROVADO):
         fornecedor = Fornecedor.objects.filter(empresa=empresa, nome=nome).first()
         if fornecedor is None:
             fornecedor = Fornecedor(
                 empresa=empresa,
                 nome=nome,
                 tipo=Fornecedor.Tipo.MOVEL,
+                status=status,
                 endereco_cep="09710-000",
                 endereco_logradouro="Rua Marechal Deodoro",
                 endereco_numero="100",

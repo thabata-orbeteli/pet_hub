@@ -467,10 +467,12 @@ def test_politica_condicao_isolamento_por_empresa():
     empresa_a = Empresa.objects.create(razao_social="A", cnpj="11111111000111")
     empresa_b = Empresa.objects.create(razao_social="B", cnpj="22222222000122")
     fornecedor_a = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=empresa_a, nome="A", tipo=Fornecedor.Tipo.FIXO,
         endereco_cep="09000000", endereco_logradouro="Rua A", endereco_numero="1",
     )
     fornecedor_b = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=empresa_b, nome="B", tipo=Fornecedor.Tipo.FIXO,
         endereco_cep="09000000", endereco_logradouro="Rua B", endereco_numero="2",
     )
@@ -492,6 +494,7 @@ def test_fornecedor_novo_nasce_com_tres_politica_condicao_atende_false():
     empresa = Empresa.objects.create(razao_social="Empresa", cnpj="33333333000133")
 
     fornecedor = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=empresa, nome="Fornecedor", tipo=Fornecedor.Tipo.FIXO,
         endereco_cep="09000000", endereco_logradouro="Rua C", endereco_numero="3",
     )
@@ -508,6 +511,7 @@ def test_fornecedor_novo_nasce_com_tres_politica_condicao_atende_false():
 def test_atualizar_fornecedor_nao_duplica_politica_condicao():
     empresa = Empresa.objects.create(razao_social="Empresa", cnpj="44444444000144")
     fornecedor = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=empresa, nome="Fornecedor", tipo=Fornecedor.Tipo.FIXO,
         endereco_cep="09000000", endereco_logradouro="Rua D", endereco_numero="4",
     )

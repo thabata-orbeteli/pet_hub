@@ -443,7 +443,7 @@ def test_rotas_do_fornecedor_abrem_pelo_uuid_e_a_pk_ou_uuid_alheio_e_404(tela):
 
 @pytest.mark.django_db
 def test_carrinho_de_fornecedor_inativo_e_404_pelo_uuid(tela):
-    Fornecedor.objects.filter(pk=tela.fornecedor_a_movel.pk).update(ativo=False)
+    Fornecedor.objects.filter(pk=tela.fornecedor_a_movel.pk).update(status=Fornecedor.Status.PAUSADO)
 
     assert tela.client.get(f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/").status_code == 404
 
