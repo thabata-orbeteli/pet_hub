@@ -8,6 +8,9 @@ ao lado dos testes de cada uma; aqui ficam o modelo, a migration, o serviço e o
 Admin.
 """
 
+import re
+from pathlib import Path
+
 import pytest
 from django.contrib import admin
 from django.contrib.auth import get_user_model
@@ -75,33 +78,91 @@ def test_fornecedor_nao_tem_mais_o_campo_ativo():
     assert Fornecedor._meta.get_field("status").default == Status.RASCUNHO
 
 
-@pytest.mark.django_db
-def test_a_coluna_ativo_fica_no_banco_sem_leitor_ate_a_t085():
-    """Expand/contract (decidido em 09/12/2026): neste deploy o modelo esquece
-    `ativo`, mas a coluna fica — o código antigo, ainda no ar durante o `migrate`,
-    a consulta. Ela ganha DEFAULT false para o INSERT do código novo passar o NOT
-    NULL; a T-085 a tira. E `status` tem DEFAULT no banco, pelo mesmo motivo ao
-    contrário: o código antigo cria fornecedor sem mandar `status`."""
+def _colunas_do_fornecedor():
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT column_name, column_default FROM information_schema.columns"
-            " WHERE table_name = %s AND column_name IN ('ativo', 'status')",
+            "SELECT column_name, column_default FROM information_schema.columns WHERE table_name = %s",
             [Fornecedor._meta.db_table],
         )
-        padroes = dict(cursor.fetchall())
-    assert padroes["ativo"] == "false"
-    assert padroes["status"].startswith("'RASCUNHO'")
+        return dict(cursor.fetchall())
 
 
 @pytest.mark.django_db
-def test_fornecedor_criado_pelo_codigo_novo_grava_ativo_false_na_coluna_velha(duas_empresas):
-    """Se a versão antiga voltasse ao ar (rollback), o fornecedor criado depois
-    deste deploy — RASCUNHO — não apareceria na busca dela: falha fechado."""
-    novo = Fornecedor.objects.create(empresa=duas_empresas.empresa_a, nome="Novo", tipo=Fornecedor.Tipo.FIXO,
-                                     endereco_cep="09725000", endereco_logradouro="Rua", endereco_numero="1")
-    with connection.cursor() as cursor:
-        cursor.execute(f"SELECT ativo FROM {Fornecedor._meta.db_table} WHERE id = %s", [novo.pk])
-        assert cursor.fetchone() == (False,)
+def test_a_coluna_ativo_nao_existe_mais_no_banco():
+    """T-085, o contract do expand/contract da T-069: a coluna sai num deploy
+    depois do dela. `status` mantém o DEFAULT no banco (o INSERT de qualquer porta
+    nasce RASCUNHO)."""
+    colunas = _colunas_do_fornecedor()
+    assert "ativo" not in colunas
+    assert colunas["status"].startswith("'RASCUNHO'")
+
+
+# Varredura: nenhum código (`.py` e templates, fora das migrations) cita `ativo`
+# do Fornecedor — por lookup (`fornecedor__ativo`), atributo (`fornecedor.ativo`),
+# filtro no gerenciador (`Fornecedor.objects.filter(ativo=...)`) ou SQL cru na
+# tabela. `Profissional.ativo`, `ItemCatalogo.ativo` e `Servico.ativo` seguem e
+# não casam com nenhum padrão. Em `.py`, atributo em variável de outro nome
+# (`loja.ativo`) não é pego aqui — aí vale o `AttributeError` do teste acima, se o
+# caminho rodar. Em template não há erro: `{{ f.ativo }}` vira vazio em silêncio.
+# Por isso, em `.html`, QUALQUER `.ativo` é recusado (hoje não há nenhum); o
+# template que precisar do `ativo` de outro modelo entra em ATIVO_EM_TEMPLATE_REVISADO.
+RAIZ = Path(__file__).resolve().parent.parent
+CITACOES_DE_ATIVO_DO_FORNECEDOR = re.compile(
+    r"fornecedor(?:es)?(?:__|\.)ativo\b"
+    r"|Fornecedor\.objects\.\w+\([^)]*\bativo\b"
+    r"|fornecedores_fornecedor\b[^\n]*\bativo\b"
+    r"|\bativo\b[^\n]*fornecedores_fornecedor\b",
+    re.IGNORECASE,
+)
+
+
+def _arquivos_de_codigo():
+    for caminho in RAIZ.rglob("*"):
+        partes = caminho.relative_to(RAIZ).parts
+        if caminho.suffix not in {".py", ".html"} or not caminho.is_file():
+            continue
+        if partes[0].startswith(".") or partes[0] in {"node_modules", "staticfiles"} or "migrations" in partes:
+            continue
+        if caminho == Path(__file__).resolve():
+            continue  # este arquivo cita os padrões de propósito
+        yield caminho
+
+
+ATIVO_EM_TEMPLATE = re.compile(r"\.ativo\b")
+ATIVO_EM_TEMPLATE_REVISADO = set()  # "templates/x.html:12", conferido à mão que não é do Fornecedor
+
+
+def test_nenhum_codigo_cita_ativo_do_fornecedor():
+    achados = []
+    for caminho in _arquivos_de_codigo():
+        for n, linha in enumerate(caminho.read_text(encoding="utf-8").splitlines(), start=1):
+            onde = f"{caminho.relative_to(RAIZ)}:{n}"
+            if CITACOES_DE_ATIVO_DO_FORNECEDOR.search(linha):
+                achados.append(onde)
+            elif caminho.suffix == ".html" and ATIVO_EM_TEMPLATE.search(linha) and onde not in ATIVO_EM_TEMPLATE_REVISADO:
+                achados.append(onde)
+    assert achados == []
+
+
+def test_a_varredura_pega_cada_forma_de_citar_ativo_do_fornecedor():
+    """Sem isto, um padrão errado passaria a varredura acima em silêncio."""
+    for citacao in (
+        "Agendamento.objects.filter(fornecedor__ativo=True)",
+        "if fornecedor.ativo:",
+        "{% if fornecedor.ativo %}",
+        "Fornecedor.objects.filter(ativo=True)",
+        'cursor.execute("SELECT ativo FROM fornecedores_fornecedor")',
+        "UPDATE fornecedores_fornecedor SET ativo = true",
+    ):
+        assert CITACOES_DE_ATIVO_DO_FORNECEDOR.search(citacao), citacao
+    for outro in (
+        "profissional__ativo=False",
+        "item_catalogo__ativo=True",
+        "item_catalogo__servico__ativo=True",
+        "if not recurso.ativo:",
+        "fornecedores_ativos=painel.fornecedores_ativos()",
+    ):
+        assert not CITACOES_DE_ATIVO_DO_FORNECEDOR.search(outro), outro
 
 
 @pytest.mark.django_db
@@ -165,6 +226,53 @@ def _ida_e_volta_da_migration():
     FornecedorAntigo = apps.get_model("fornecedores", "Fornecedor")
     assert FornecedorAntigo.objects.get(pk=ligado.pk).ativo is True
     assert FornecedorAntigo.objects.get(pk=desligado.pk).ativo is False
+
+
+ANTES_DO_DROP = [("fornecedores", "0007_ativo_sai_do_modelo")]
+DROP = [("fornecedores", "0008_drop_coluna_ativo")]
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_migration_do_drop_tira_a_coluna_e_a_volta_recompoe_ativo_pelo_status():
+    """T-085: a ida tira a coluna; a volta a recria e leva APROVADO a true e todo
+    o resto a false — inclusive EM_ANALISE e RASCUNHO, que nunca estiveram na busca."""
+    try:
+        _ida_e_volta_do_drop()
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+def _ida_e_volta_do_drop():
+    executor = MigrationExecutor(connection)
+    executor.migrate(ANTES_DO_DROP)
+    apps = executor.loader.project_state(ANTES_DO_DROP).apps
+    EmpresaAntiga = apps.get_model("fornecedores", "Empresa")
+    FornecedorAntigo = apps.get_model("fornecedores", "Fornecedor")
+    empresa = EmpresaAntiga.objects.create(razao_social="Migração Ltda", cnpj=CNPJ_VALIDO)
+    campos = {"empresa": empresa, "tipo": "FIXO", "endereco_cep": "09725000", "endereco_logradouro": "Rua", "endereco_numero": "1"}
+    por_status = {
+        status: FornecedorAntigo.objects.create(nome=status, status=status, **campos).pk
+        for status in (Status.APROVADO, Status.PAUSADO, Status.EM_ANALISE, Status.RASCUNHO)
+    }
+    assert "ativo" in _colunas_do_fornecedor()  # a 0007 deixou a coluna
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(DROP)
+    assert "ativo" not in _colunas_do_fornecedor()
+
+    executor = MigrationExecutor(connection)
+    executor.migrate(ANTES_DO_DROP)
+    assert _colunas_do_fornecedor()["ativo"] == "false"  # como a 0007 a deixou
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT status, ativo FROM {Fornecedor._meta.db_table} WHERE id = ANY(%s)", [list(por_status.values())])
+        ativo_por_status = dict(cursor.fetchall())
+    assert ativo_por_status == {
+        Status.APROVADO: True,
+        Status.PAUSADO: False,
+        Status.EM_ANALISE: False,
+        Status.RASCUNHO: False,
+    }
 
 
 # ─── CNPJ e razão social (A1, A8) ───
