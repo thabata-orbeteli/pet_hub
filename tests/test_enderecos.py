@@ -7,6 +7,8 @@ padrão"* troca), o bairro escolhido na lista quando o ViaCEP não dá um bairro
 nome não casado, e o G80: a consulta ao ViaCEP acontece com a transação FECHADA.
 """
 
+import unicodedata
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import connection, transaction
@@ -185,6 +187,13 @@ def test_bairro_reconhecido_e_automatico_sem_lista_e_sem_marca(tutor, monkeypatc
     assert not endereco.bairro_escolhido_pelo_tutor
 
 
+
+def _sem_caixa_nem_acento(nome):
+    """A ordem alfabética que o tutor espera: maiúscula e acento não separam."""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFKD", nome) if not unicodedata.combining(c))
+    return sem_acento.casefold()
+
+
 SEM_BAIRRO_CURADO = pytest.mark.parametrize(
     ("viacep", "motivo"),
     [
@@ -210,7 +219,7 @@ def test_sem_bairro_curado_a_lista_e_dos_bairros_ativos_da_cidade_do_cep(tutor, 
     assert {b.pai for b in lista} == {cidade("Santo André")}  # nunca bairro de outra cidade
     assert bairro("São Caetano do Sul", "Fundação") not in lista
     assert bairro("Santo André", "Vila Palmares") not in lista  # inativo não aparece
-    assert [b.nome for b in lista] == sorted(b.nome for b in lista)
+    assert [b.nome for b in lista] == sorted((b.nome for b in lista), key=_sem_caixa_nem_acento)
 
 
 @pytest.mark.django_db
