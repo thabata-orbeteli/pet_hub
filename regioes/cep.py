@@ -16,6 +16,7 @@ import enum
 import logging
 
 from django.core.cache import cache
+from django.db.models.functions import Collate
 
 from nucleo.parametros import parametro
 from nucleo.tempo import agora
@@ -24,6 +25,9 @@ from .bairros import casar_bairro, limpar_texto_de_terceiro, normalizar_nome
 from .models import ConsultaViaCep, Regiao
 from .services import cep_valido, normalizar_cep, resolver_regiao_por_cep
 from .viacep import ViaCepIndisponivel, consultar_cep
+
+# Collation ICU neutra de idioma: existe em todo Postgres compilado com ICU (local, CI, Neon).
+ORDEM_ALFABETICA = "und-x-icu"
 
 logger = logging.getLogger(__name__)
 
@@ -128,10 +132,16 @@ class Preenchimento:
 
     def bairros(self):
         """Os bairros ATIVOS da cidade da faixa, em ordem alfabética — nunca de outra
-        cidade. Vazio quando o motivo não pede lista."""
+        cidade. Vazio quando o motivo não pede lista.
+
+        A ordem usa a collation ICU `und-x-icu` (maiúscula e acento não separam os nomes:
+        "Jardim das Maravilhas" antes de "Jardim Guarará"), e não a do banco: com `C.UTF-8`
+        a maiúscula vinha antes, e cada ambiente ordenava de um jeito."""
         if not self.pede_bairro or self.cidade is None:
             return Regiao.objects.none()
-        return Regiao.objects.filter(pai=self.cidade, tipo=Regiao.Tipo.BAIRRO, ativa=True).order_by("nome", "id")
+        return Regiao.objects.filter(pai=self.cidade, tipo=Regiao.Tipo.BAIRRO, ativa=True).order_by(
+            Collate("nome", ORDEM_ALFABETICA), "id"
+        )
 
 
 def preencher_por_cep(cep, cliente=None):
