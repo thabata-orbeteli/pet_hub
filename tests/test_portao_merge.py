@@ -100,10 +100,11 @@ def publicar_portao(clone, texto=None):
     git(clone, "push", "-q", "origin", "HEAD:main")
 
 
-def portao(tmp_path, gh_estado, texto_fila=FILA, **entrada):
+def portao(tmp_path, gh_estado, texto_fila=FILA, env_extra=None, **entrada):
     clone = repositorio(tmp_path, texto_fila)
     publicar_portao(clone)
-    env = instalar_falsos(tmp_path, gh_estado) | {"CLAUDE_PROJECT_DIR": str(clone)}
+    env = (instalar_falsos(tmp_path, gh_estado) | {"CLAUDE_PROJECT_DIR": str(clone)}
+           | (env_extra or {}))
     return chamar(clone, env, **entrada), clone
 
 
@@ -861,6 +862,8 @@ def test_comentarios_da_issue_que_falham_bloqueiam(tmp_path):
     assert r.stdout == ""
 
 
+FORA_DO_PRE_PILOTO = {"PORTAO_FORA_DO_PRE_PILOTO": "1"}
+
 # --- caminhos sensíveis: agenda, dinheiro, notificações e contas nunca sem toque (21/11) ---
 #
 # Independente do Tipo. Os caminhos saem dos 9 apps do `config/settings.py`
@@ -892,9 +895,11 @@ def test_comentarios_da_issue_que_falham_bloqueiam(tmp_path):
     ".github/workflows/ci.yml",
 ])
 def test_caminho_sensivel_pergunta(tmp_path, arquivo):
+    """Fora do pré-piloto (a regra de antes, e a que volta antes do teste com o Studio)."""
     for branch in ("tarefa/T-002-auto", "aplicar/issue-12-ajuste"):
         d, motivo = decisao(portao(tmp_path / branch.replace("/", "-"),
-                                   estado(branch=branch, arquivos=("pets/x.py", arquivo)))[0])
+                                   estado(branch=branch, arquivos=("pets/x.py", arquivo)),
+                                   env_extra=FORA_DO_PRE_PILOTO)[0])
         assert d == "ask", branch
         assert arquivo in motivo
 
@@ -1010,7 +1015,8 @@ def test_pr_que_mexe_nos_campos_da_propria_tarefa_pergunta(tmp_path, antes, depo
 def test_tarefa_auto_com_revisor_sensivel_pergunta(tmp_path, revisor):
     """§10.5: revisor de domínio sensível é merge manual, mesmo com Merge `auto`."""
     texto = _fila_com_t002(tipo="`código`", revisores=f"`revisor-de-codigo` · `{revisor}`")
-    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
+    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto),
+                               env_extra=FORA_DO_PRE_PILOTO)[0])
     assert d == "ask"
     assert revisor in motivo
 
@@ -1056,6 +1062,64 @@ def test_id_repetido_na_fila_vale_o_primeiro_bloco(tmp_path):
     assert "T-002" in motivo
 
 
+# --- até o piloto (09/12/2026): agenda, notificações e segurança sem toque; dinheiro não ---
+
+@pytest.mark.parametrize("arquivo", [
+    "agendamentos/services/reserva.py", "fornecedores/views.py", "templates/painel/x.html",
+    "templates/carrinho/confirmar.html", "notificacoes/services.py", "contas/acesso.py",
+    "nucleo/managers.py", "config/urls.py", "regioes/services.py", "fornecedores/models.py",
+    "fornecedores/services.py", "nucleo/tempo.py", "pets/models.py", "pets/admin.py",
+])
+def test_pre_piloto_libera_os_modulos_de_agenda_notificacoes_e_seguranca(tmp_path, arquivo):
+    d, motivo = decisao(portao(tmp_path, estado(arquivos=("pets/x.py", arquivo)))[0])
+    assert d == "allow", motivo
+
+
+@pytest.mark.parametrize("arquivo", [
+    # dinheiro
+    "financeiro/models.py", "catalogo/services.py", "catalogo/models.py",
+    "catalogo/services/preco.py", "nucleo/parametros.py",
+    # migration, dependência, infra e regras do agente
+    "agendamentos/migrations/0009_x.py", "requirements.txt", "config/settings.py",
+    "render.yaml", ".claude/hooks/portao-merge.py", ".githooks/pre-commit",
+    ".github/workflows/ci.yml", "scripts/rodar_fila.py", "claude/x.md", "docs/produto.md",
+])
+def test_pre_piloto_continua_perguntando_em_dinheiro_migration_e_infra(tmp_path, arquivo):
+    d, motivo = decisao(portao(tmp_path, estado(arquivos=("pets/x.py", arquivo)))[0])
+    assert d == "ask"
+    assert arquivo in motivo
+
+
+@pytest.mark.parametrize("revisor", [
+    "revisor-de-agenda", "revisor-de-notificacoes", "revisor-de-seguranca"])
+def test_pre_piloto_libera_revisor_de_agenda_notificacoes_e_seguranca(tmp_path, revisor):
+    texto = _fila_com_t002(tipo="`código`", revisores=f"`revisor-de-codigo` · `{revisor}`")
+    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
+    assert d == "allow", motivo
+
+
+def test_pre_piloto_revisor_financeiro_continua_manual(tmp_path):
+    texto = _fila_com_t002(tipo="`código`",
+                           revisores="`revisor-de-codigo` · `revisor-financeiro`")
+    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
+    assert d == "ask"
+    assert "revisor-financeiro" in motivo
+
+
+def test_pre_piloto_merge_manual_na_fila_continua_manual(tmp_path):
+    """Controle: o pré-piloto não muda o campo Merge — `manual` continua parando no PR."""
+    d, _ = decisao(portao(tmp_path, estado(branch="tarefa/T-003-manual"))[0])
+    assert d == "ask"
+
+
+def test_a_variavel_so_deixa_o_portao_mais_restrito(tmp_path):
+    """`PORTAO_FORA_DO_PRE_PILOTO` com outro valor não muda nada; e nenhuma variável liga
+    o pré-piloto quando ele está desligado no arquivo."""
+    gh = estado(arquivos=("pets/x.py", "agendamentos/views.py"))
+    assert decisao(portao(tmp_path / "a", gh, env_extra={"PORTAO_FORA_DO_PRE_PILOTO": "0"})[0])[0] == "allow"
+    assert decisao(portao(tmp_path / "b", gh, env_extra=FORA_DO_PRE_PILOTO)[0])[0] == "ask"
+
+
 TEXTOS_DE_TIPO = [
     "", "Pedido.", "Tipo: documento", "Tipo: código", "**Tipo:** `codigo`", "tipo: CÓDIGO",
     "Tipo: agenda", "- Tipo: agenda", "## Tipo: financeiro", "| Tipo | segurança |",
@@ -1077,6 +1141,9 @@ def test_portao_e_rodar_fila_tem_as_mesmas_listas():
 
     hook = _hook()
     assert set(hook.REVISORES_SENSIVEIS) == set(rodar_fila.REVISORES_SENSIVEIS)
+    assert hook.PRE_PILOTO == rodar_fila.PRE_PILOTO
+    assert set(hook.REVISORES_QUE_TRAVAM_NO_PRE_PILOTO) == set(
+        rodar_fila.REVISORES_QUE_TRAVAM_NO_PRE_PILOTO)
     assert set(hook.AREAS) == set(rodar_fila.AREAS)
     assert hook.TIPOS_DA_FILA == {hook.colacao(t) for t in fila_py.TIPO_VALIDOS}
     assert hook.TIPOS_DA_ISSUE_SEM_TOQUE | hook.AREAS == set(rodar_fila.TIPOS_DA_ISSUE)

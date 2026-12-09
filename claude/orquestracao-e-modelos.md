@@ -724,6 +724,18 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 
 ### 10.5 Merge com um toque — restrito
 
+> ⚠️ **Até o piloto** *(09/12/2026, Thábata — `PRE_PILOTO` no portão e no
+> `scripts/rodar_fila.py`)*: revisor de **agenda, notificações ou segurança** não leva mais ao
+> merge manual, e os módulos de agenda, notificações, contas, região, fornecedor e o Admin
+> saem da lista de parada por caminho; a sessão em Opus só abre como merge manual se a
+> tarefa tiver Merge `manual`, `revisor-financeiro` ou Tipo inválido. **Continuam
+> perguntando:** migration, dependência, infra, regras do agente e **dinheiro**
+> (`revisor-financeiro`; `financeiro/`, `catalogo/services*`, `catalogo/models*`,
+> `nucleo/parametros*`). A revisão humana dessas etapas é a do fechamento (T-047, T-049,
+> T-051). **Volta a `False` antes do teste com o Studio (T-043).** A variável
+> `PORTAO_FORA_DO_PRE_PILOTO=1` só deixa o portão mais restrito (os testes usam).
+> A rodada do `rodar-fila` tem **4 sessões** por padrão (`-n`), para o gasto ficar sob controle.
+
 > ✅ **Merge sem toque nas tarefas `auto`, até o oficial (G50).** A tool de merge não está no
 > `ask`: quem decide é o **portão do merge**, um hook `PreToolUse` registrado no `.claude/settings.json`
 > (`.claude/hooks/portao-merge.py`). Ele **libera sem perguntar** só quando tudo vale:

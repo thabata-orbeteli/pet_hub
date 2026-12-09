@@ -140,6 +140,17 @@ lê as duas listas.
 
 **Regras do campo `Merge`:**
 
+> ⚠️ **Até o piloto** *(09/12/2026, Thábata)*: o ambiente só tem dados fictícios, e a revisão
+> humana passa a ser a do **fechamento de cada etapa** (T-047, T-049, T-051, com o
+> `/code-review` dela). Por isso, até lá:
+> - agenda, notificações e segurança **têm merge sem toque** com CI verde e revisor sem achado
+>   bloqueante — o Merge dessas tarefas foi para `auto`, e elas continuam rodando em **Opus**;
+> - continuam manuais: **migration**, dependência, infra e regras do agente (pelo caminho do
+>   PR), **dinheiro** (`revisor-financeiro`, e o caminho de `financeiro/`, `catalogo/` preço e
+>   tabela, `nucleo/parametros`), os **fechamentos** (T-047 a T-051), a T-066 e a T-078;
+> - a chave é `PRE_PILOTO` no `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py`.
+>   **Volta a `False` antes do teste com o Studio (T-043)** — aí valem as regras abaixo.
+
 - `auto` significa **"o agente faz o merge"** — pela tool do MCP do GitHub, que está numa
   regra `ask`: a Thábata aprova com um toque. Só vale se **CI verde** + **revisores de domínio
   sem achado bloqueante** + **nenhum item da lista de parada tocado** (orquestração §10.5).
@@ -219,7 +230,7 @@ lê as duas listas.
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O modelo do autocadastro: **status** do fornecedor (`RASCUNHO → EM_ANALISE →
 APROVADO | RECUSADO`, `APROVADO ↔ PAUSADO`), **CNPJ** com dígitos verificadores e **razão
@@ -378,7 +389,7 @@ social).
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Ligar o envio de e-mail de verdade em produção: hoje não há `EMAIL_BACKEND` nem
 provedor configurado (vale o SMTP padrão do Django). Provedor **com plano gratuito** — o
@@ -423,7 +434,7 @@ que gere custo antes do teste.
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;
 a sessão preserva busca e carrinho. O rate limit fica na T-041.
@@ -469,7 +480,7 @@ aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 | **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** A primeira tela do painel: atualiza a cada 60 s com *"Sem conexão desde {hora}…"*,
 selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"*, *"Recebi o
@@ -530,7 +541,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)
 (`validar_declaracao_movel` vai para o serviço).
@@ -678,7 +689,7 @@ local**. **Nada no `render.yaml`.**
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > O Pix do MVP tem 20 min, o mesmo prazo do gateway no step 2 (`docs/telas.md`, pergunta 12).
 >
@@ -710,11 +721,11 @@ G71.
 | | |
 |---|---|
 | **Etapa** | E6 |
-| **Modelo / esforço** | `opus` · `xhigh` |
+| **Modelo / esforço** | `opus` · `high` *(09/12/2026: era `xhigh`; no MVP o envio é só em log)* |
 | **Revisores** | `revisor-de-notificacoes` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O motor varre o estado atual e registra cada mensagem em `MensagemEnviada` (`UNIQUE`,
 `SUPRIMIDA` com motivo, `status_entrega`), com a janela de silêncio — **sem chamar a Meta**.
@@ -766,7 +777,7 @@ processo.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
 
@@ -788,7 +799,7 @@ processo.
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
 origem própria.
@@ -814,7 +825,7 @@ origem própria.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
 compareceu no prazo e remanejo na tela.
@@ -843,7 +854,7 @@ compareceu no prazo e remanejo na tela.
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Produtor de `inicio_previsto` com os avisos do N5; `ATRASO_INFORMADO` e *"Trânsito
 pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, `clean`).
@@ -867,7 +878,7 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
 reserva.
@@ -891,7 +902,7 @@ reserva.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** *"Qual van vai? · opcional"* na vaga, com a trava de sobreposição e o *"Previsto ·
 Foi"* no painel.
@@ -919,7 +930,7 @@ Foi"* no painel.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** As duas tabelas com exclusion constraints (dependem de
 `agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
@@ -943,7 +954,7 @@ Foi"* no painel.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e
 de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
@@ -977,7 +988,7 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-notificacoes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > `revisor-de-notificacoes` · `revisor-de-seguranca`: notificações (o
 > *"desça"* só para os pets da viagem) e segurança (login `OPERADOR`, empresa A não vê a B).
@@ -1070,7 +1081,7 @@ exibido (item 2) · houver pendência aberta para esta tela em *"Pendências par
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O pet ganha o estado *"faleceu"*, marcado pelo tutor em Minha conta (com
 confirmação) ou pela equipe no Admin. **O pet nunca é apagado:** some das escolhas de
@@ -1113,7 +1124,7 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > `revisor-de-agenda`: agenda (contestação do `NAO_COMPARECEU` e o prazo de
 > 24 horas úteis).
@@ -1141,7 +1152,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** As três telas finais do painel.
 
@@ -1242,7 +1253,7 @@ processo.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > Geocodificação
 > é step 2 — sem custo novo antes do teste (`architecture.md` §6, linha de 19/11).
@@ -1418,7 +1429,7 @@ mostra para o tutor pagar (§10.4 item 2) · houver pendência aberta para esta 
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O back-office da dona com ações: aprovar e recusar cadastro e mudanças pendentes
 (antigo e novo lado a lado), **digitar a coordenada** do Pet Shop na aprovação (serviço da
@@ -1549,7 +1560,7 @@ van ou profissional com reserva futura não sai; endereço pela mudança pendent
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O menu do painel (Agenda do dia · Fila · Vagas/Horários · Catálogo · Taxi dog ·
 Resultado, com a aba Relatório · Custos · Confiabilidade · Dados do pet shop; no fim, Termos para
@@ -1633,7 +1644,7 @@ G60 · G65.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** As páginas dos três documentos, **versão por documento**, **aceite registrado**
 (usuário, documento, versão, data), **novo aceite só do que mudou**, os **bloqueios sem o novo
@@ -1668,7 +1679,7 @@ tutor**.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
 
@@ -1694,7 +1705,7 @@ tutor**.
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
 na consulta ao ViaCEP.
@@ -1848,6 +1859,14 @@ por perfil.
 **Referência.** `docs/arch/hospedagem.md` §13.4 · T-004 · T-005 · `claude/testar-telas.md`.
 
 **Pronto quando.**
+- **perfis do teste** *(09/12/2026, Thábata)*: o **Studio Pet Móvel** (o pai da Thábata) se
+  cadastra sozinho como Pet Móvel; a **Thábata como tutora**; a **Thábata como dona de um Pet
+  Shop fixo fictício** — pet shop, catálogo, profissionais, horários e clientes **gerados pelo
+  seed**; e a **Thábata como admin e dona do app** (back-office e painel da equipe). Um login
+  por perfil, cada um no aparelho em que vai testar.
+- **antes do teste, o pré-piloto desliga** *(09/12/2026)*: `PRE_PILOTO = False` no
+  `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py` — o merge de agenda,
+  notificações e segurança volta a ser manual. Mexe em `.claude/`: para e pede a Thábata.
 - testes: o seed do ambiente de demonstração roda limpo.
 - tela: cada perfil percorre o roteiro no aparelho dele, no ambiente de demonstração.
 
@@ -1885,7 +1904,7 @@ lançar (`docs/status.md` §11.1, item 1).
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Excluir conta anonimiza — **só exclui conta sem reserva futura ativa**; todo modelo
 com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.clean()`).
@@ -1920,7 +1939,7 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
-| **Merge** | `manual` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** A parada do Pet Móvel (`templates/carrinho/horario.html`: `data-parada` e
 `name="parada"`), o pet e o endereço do tutor (rotas `carrinho/pets/<pet_pk>/…`, `?pet=`,

@@ -457,6 +457,13 @@ CAMPO_QUE_SOBE_O_OPUS = {"xhigh", "max"}
 # O modelo do campo que leva a tarefa para Opus (22/11/2026): o valor inteiro, sem
 # diferença de maiúscula — `opusplan` não casa.
 MODELO_QUE_SOBE = "opus"
+# 09/12/2026 (Thábata) — até o piloto, a sessão em Opus não é mais merge manual por ser
+# Opus: o merge sem toque vale para agenda, notificações e segurança com CI verde e revisor
+# sem achado bloqueante; continuam manuais Merge `manual` na fila, `revisor-financeiro`,
+# tarefa sem Tipo válido e issue `aplicar` com área. Cópia do `PRE_PILOTO` do portão
+# (`tests/test_portao_merge.py` confere). Volta a `False` antes do teste com o Studio (T-043).
+PRE_PILOTO = True
+REVISORES_QUE_TRAVAM_NO_PRE_PILOTO = ("revisor-financeiro",)
 REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
                        "revisor-de-seguranca")
 # Linha `Tipo` da issue `aplicar`: no começo da linha, depois de marcação de markdown
@@ -546,6 +553,22 @@ def escolher_modelo(trabalho, tarefas):
     if documento:
         return "sonnet", ESFORCO_SONNET, True, f"`auto` · {motivo_tipo}"
     return "sonnet", _esforco_sonnet(t), False, f"`auto` · {motivo_tipo}"
+
+
+def merge_manual(trabalho, tarefas, modelo):
+    """A sessão abre como merge manual (`RODAR_FILA_MERGE_MANUAL=1`)? Fora do pré-piloto,
+    toda sessão em Opus. Até o piloto (09/12/2026), só o que continua manual pela regra:
+    Merge `manual` na fila, `revisor-financeiro`, tarefa sem Tipo válido ou fora da fila, e
+    issue `aplicar` com área no `Tipo:`. O portão confere de novo a fila da main."""
+    if not PRE_PILOTO:
+        return modelo == "opus"
+    if trabalho["tipo"] == "aplicar":
+        return tipo_na_issue(trabalho["texto"])[0] == "area"
+    t = fila.por_id(tarefas, trabalho["tarefa"])
+    if t is None or tipo_na_fila(t)[0] is None or fila.merge(t) != "auto":
+        return True
+    revisores = t["campos"].get("Revisores", "")
+    return any(r in revisores for r in REVISORES_QUE_TRAVAM_NO_PRE_PILOTO)
 
 
 def nota_do_modelo(log):
@@ -860,10 +883,11 @@ def rodar_sessao(cwd, trabalho, bruto, resultados, numero, etapa):
     env.pop("RODAR_FILA_SO_DOCUMENTO", None)
     if trabalho.get("documento"):
         env["RODAR_FILA_SO_DOCUMENTO"] = "1"
-    # Sessão em Opus é sempre de merge manual (tabela de `escolher_modelo`): o portão
-    # pergunta, mesmo que o texto da issue ou a fila mudem durante a sessão.
+    # Merge manual decidido no começo da sessão (`merge_manual`): o portão pergunta, mesmo
+    # que o texto da issue ou a fila mudem durante a sessão. Fora do pré-piloto, toda sessão
+    # em Opus é manual (tabela de `escolher_modelo`).
     env.pop("RODAR_FILA_MERGE_MANUAL", None)
-    if modelo == "opus":
+    if trabalho.get("merge_manual", modelo == "opus"):
         env["RODAR_FILA_MERGE_MANUAL"] = "1"
     escrever_privado(bruto, "")
     leitor = LeitorDaSessao(etapa, cwd)
@@ -1187,6 +1211,7 @@ def laco(cwd, limite, pasta, resultados, log, etapa):
         etapa(f"sessão {numero}/{limite}: {trabalho['tipo']} {alvo}")
         modelo, esforco, documento, motivo = escolher_modelo(trabalho, estado["tarefas"])
         trabalho["modelo"], trabalho["documento"] = (modelo, esforco), documento
+        trabalho["merge_manual"] = merge_manual(trabalho, estado["tarefas"], modelo)
         log["modelo"] = (modelo, esforco)  # a parada desta sessão diz em que modelo rodou
         trava = " · trava de documento no portão" if documento else ""
         etapa(f"modelo: {modelo} · {esforco} — {motivo}{trava}")
@@ -1285,7 +1310,7 @@ def travar(pasta_git):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Roda a docs/fila.md sem supervisão (T-061).")
-    p.add_argument("-n", type=int, default=5, help="máximo de sessões (padrão 5)")
+    p.add_argument("-n", type=int, default=4, help="máximo de sessões (padrão 4, 09/12/2026)")
     p.add_argument("--seco", action="store_true", help="só diz o que faria, sem sessão")
     args = p.parse_args(argv)
     if args.n < 1:
