@@ -786,6 +786,11 @@ quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é 
   em que **expiram**, com **selo amarelo a 5 min ou menos** — substitui o alerta de *"Pix pendente
   há mais de 30 min"*, que não faz sentido com o prazo de 20 min (`docs/arch/modelagem-dados.md` §3.7.3); **"Expiradas sem
   Pix"**; **cancelamentos, por quem cancelou**; não comparecimentos.
+  *(09/12/2026, Thábata)* **A régua do "Hoje":** *"reservas para hoje"* é o atendimento marcado
+  para hoje; **cancelamentos, não comparecimentos e expiradas** são a transição **registrada hoje**,
+  qualquer que seja o dia do atendimento (a tela diz *"os registrados hoje"*). **Pix vencido antes
+  da T-067** fica como está: sai de *"Pix aguardando"* e não entra em *"Expiradas"* até a expiração
+  automática existir — a T-067 resolve, sem código provisório.
 - **Fornecedores:** vagas abertas até quando, **alerta de horizonte curto** (T-018),
   confiabilidade.
 - **Clientes** (seletor **7 dias · 30 dias**): **novos no app** · **novos no pet shop** (já clientes

@@ -1,0 +1,27 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Demanda{% endblock %}
+
+{% block painel %}
+{% comment %}Demanda (nota do mock: "região e quantidade por dia"). `BuscaSemResultado` (T-057), somada na cidade — só a região, nunca o CEP. Conta demanda: um visitante, uma região, um dia.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Demanda</h1>
+<p class="mt-1 text-sm text-text-muted">Buscas sem resultado nos últimos {{ periodo }} dias, por dia e cidade</p>
+{% include "equipe/_seletor.html" with opcoes=seletor rotulo="Período" %}
+
+{% for dia, linhas in por_dia %}
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-dia="{{ dia.isoformat }}">
+    <h2 class="font-display text-lg font-bold">{{ dia|dia|capfirst }}</h2>
+    <dl class="mt-2 divide-y divide-border">
+        {% for cidade, n in linhas %}
+        <div class="flex items-start justify-between gap-2 py-2" data-cidade="{{ cidade.nome }}">
+            <dt>{{ cidade.nome }}</dt>
+            <dd class="font-display text-lg font-bold">{{ n }}</dd>
+        </div>
+        {% endfor %}
+    </dl>
+</section>
+{% empty %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">Nenhuma busca sem resultado no período.</p>
+{% endfor %}
+{% endblock %}

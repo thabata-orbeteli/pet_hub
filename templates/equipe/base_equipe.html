@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{% block titulo %}Painel da equipe{% endblock %} · {{ BRAND.name }}{% endblock %}
+
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
+{% block nav %}<span class="text-sm font-semibold text-text-muted">Painel da equipe · interno</span>{% endblock %}
+
+{% block content %}
+{% comment %}Painel da equipe (T-065, `docs/arch/telas.md` §17.11.18 · `painel-equipe.html` P1–P6, T1–T5). Só leitura, desktop e tablet. Atualiza sozinho a cada minuto (§17.11.19 item 24): o HTMX busca a própria página e troca só este bloco.{% endcomment %}
+<div id="painel-equipe" hx-get="{{ request.get_full_path }}" hx-trigger="every 60s" hx-select="#painel-equipe" hx-swap="outerHTML">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-sm text-text-muted">Atualizado às {{ atualizado_em|hora }} · a página se atualiza sozinha a cada minuto</p>
+        <a href="{{ request.get_full_path }}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Atualizar</a>
+    </div>
+
+    {# Abas só dos blocos com lista: a de bloco "Ainda não disponível" some enquanto não há dado (P2). #}
+    <nav aria-label="Blocos do painel" class="mt-2 flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1">
+        {% url 'equipe' as url_visao_geral %}{% url 'equipe_pix' as url_hoje %}{% url 'equipe_clientes' as url_clientes %}{% url 'equipe_demanda' as url_demanda %}
+        <a href="{{ url_visao_geral }}"{% if aba == "visao_geral" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "visao_geral" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">Visão geral</a>
+        <a href="{{ url_hoje }}"{% if aba == "hoje" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "hoje" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">Hoje</a>
+        <a href="{{ url_clientes }}"{% if aba == "clientes" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "clientes" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">Clientes</a>
+        <a href="{{ url_demanda }}"{% if aba == "demanda" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "demanda" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">Demanda</a>
+    </nav>
+
+    <div class="mt-6">
+        {% block painel %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

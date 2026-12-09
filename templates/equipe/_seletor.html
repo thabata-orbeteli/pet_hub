@@ -1,0 +1,6 @@
+{% comment %}Seletor "7 dias · 30 dias" (§17.11.18): a escolhida com ✓ e as outras em `text-main` (`marca-identidade.md` §7.5, pendência 23) — o mesmo desenho das abas de Meus agendamentos.{% endcomment %}
+<nav aria-label="{{ rotulo }}" class="mt-2 flex rounded-xl border border-border bg-surface p-1">
+    {% for opcao in opcoes %}
+    <a href="{{ opcao.url }}"{% if opcao.escolhido %} aria-current="true"{% endif %} class="flex min-h-toque flex-1 items-center justify-center gap-1 rounded-lg text-sm font-semibold {% if opcao.escolhido %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">{% if opcao.escolhido %}<svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{% endif %}{{ opcao.dias }} dias</a>
+    {% endfor %}
+</nav>

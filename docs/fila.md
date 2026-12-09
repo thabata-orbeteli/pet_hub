@@ -612,51 +612,6 @@ eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, *
 
 **Para se.** —
 
-### T-065 · Painel da equipe (monitoramento)
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Uma tela só para a equipe (superusuário), somente leitura, com: **Hoje**
-(reservas, *Pix aguardando confirmação pela hora
-em que expiram e "Expiradas sem Pix"*, cancelamentos por quem cancelou, não
-comparecimentos);
-**Fornecedores** (vagas abertas até quando, alerta de horizonte curto, confiabilidade);
-**Clientes** (novos e recorrentes); **Demanda** (buscas sem resultado por região); **Mensagens
-simuladas** (o que o motor teria enviado, por reserva); **Saúde** (sinal de vida do worker,
-erros recentes). Cada bloco leva ao Admin filtrado.
-
-Regra completa em
-`docs/arch/telas.md` **§17.11.18** (`docs/telas.md`, pergunta 10 e pendência 9, resolvidas). Desktop e tablet, sem celular; a equipe só olha e liga.
-
-**Back-office da dona** (`docs/arch/telas.md` §17.11.19 E): esta
-tarefa é o bloco **"Hoje"**; as ações e o resto do back-office são das tarefas
-**T-072** (aprovações e ações), **T-073** (fichas, clientes e movimentado) e **T-074**
-(custos da plataforma). O Django Admin é só para emergência.
-
-**Referência.** T-064 · T-018 (horizonte) · T-021 (sinal de vida) · T-022 (mensagens simuladas)
-· T-035 (confiabilidade) · T-057 (demanda) · T-067 (expiração) · `docs/arch/seguranca-lgpd.md` §16,
-`docs/arch/telas.md` §17.11.18.
-
-**Pronto quando.**
-- testes: tutor e fornecedor recebem 403; cada número bate com a consulta no banco; blocos que
-  dependem de tarefa ainda não feita aparecem como *"ainda não disponível"*, sem erro.
-- testes: Pix aguardando ordenados pela hora em que expiram, com o selo a 5 min ou
-  menos (relógio congelado); *"Expiradas sem Pix"* conta só `EXPIRADO`; **recorrente** = 2+
-  atendimentos concluídos no mesmo pet shop **por reserva** (dois pets na mesma reserva = 1;
-  cancelado e não comparecimento não contam — controle); selo *"Cliente do app"* só com
-  concluído em **outro** pet shop; Clientes e Demanda com 7 e 30 dias.
-- tela: o Painel da equipe — `painel-equipe.html` (desktop P1–P6, tablet T1–T5).
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`).
-
 **— Notificações —**
 
 ### T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado
