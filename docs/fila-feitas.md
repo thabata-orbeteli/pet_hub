@@ -38,3 +38,4 @@
 - T-037 · serviço bloqueado ou indisponível, com o motivo + `Pet.sexo` nos textos · #105
 - T-083 · bairro em uso nunca é desativado (G79) · #107
 - T-065 · Painel da equipe (monitoramento) · #109
+- T-084 · visitante com CEP: a busca sabe o bairro · #108

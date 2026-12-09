@@ -44,6 +44,7 @@ essa é a razão de o recorte ser limpo em vez de negociado.
 | **Número do cartão** (PAN, CVV) | ❌ **Nunca.** É PCI — ter no banco é **incidente**, não bug |
 | **Token do gateway** | ✅ **Sim**, com opt-in (`docs/arch/financeiro.md` §14.7). Não vale nada fora da nossa conta |
 | **Coordenada real do cliente** | ❌ **Não.** O sistema usa o **centroide da região** (`docs/arch/modelagem-dados.md` §3.8.5) |
+| **CEP digitado na busca sem conta** | ❌ **Não** — nem sessão, nem log, nem URL. A sessão guarda só os ids da **cidade** e do **bairro** que ele resolveu (`agendamentos/regiao_da_busca.py`, T-084); o bairro sai ao trocar de cidade |
  
 **O endereço completo é guardado** — é obrigatório para o móvel e para o taxi dog (`docs/arch/modelagem-dados.md` §3.6.10)
 — e **é o dado mais sensível do sistema**. Ele nasce na primeira reserva, não na centésima.

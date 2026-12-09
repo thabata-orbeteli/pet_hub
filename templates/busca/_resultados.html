@@ -17,14 +17,14 @@
         {# O bairro da loja (texto do endereço) e a cidade buscada — o fixo só entra na lista se está nela. Sem rua, sem km (§6.6; km é a T-039). #}
         <p class="mt-1 text-sm text-text-muted">{% if r.fornecedor.endereco_bairro_texto %}{{ r.fornecedor.endereco_bairro_texto }}, {% endif %}{{ regiao.nome }}</p>
         {% endif %}
-        {# Pet Móvel por bairro (T-082, pendência 35 b): só o visitante só com a cidade vê — com endereço, quem não cobre o bairro nem está na lista. Informação, não alerta. #}
+        {# Pet Móvel por bairro (T-082, pendência 35 b): só o visitante só com a cidade vê — com endereço ou o bairro do CEP (T-084), quem não cobre o bairro nem está na lista. Informação, não alerta. #}
         {% if r.atende_alguns_bairros %}
         <p class="mt-1 flex items-center gap-1 text-sm text-text-main"><svg class="size-4 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Atende alguns bairros de {{ regiao.nome }}</p>
         {% endif %}
         {% if r.selo_vai_ate_voce %}
         <p class="mt-1 text-sm text-text-muted">{% if r.proxima_vaga %}próxima vaga: {{ r.proxima_vaga.inicio|proxima_vaga }}{% else %}sem vaga aberta ainda{% endif %}</p>
         {% endif %}
-        {# Taxi dog (§3.8.6): só com endereço — o visitante só com a cidade não tem bairro a conferir. #}
+        {# Taxi dog (§3.8.6): só com endereço ou o bairro do CEP da busca (T-084) — o visitante só com a cidade não tem bairro a conferir. #}
         {% if r.oferece_taxi_dog and r.taxi_dog_cobre_o_bairro is True %}
         <p class="mt-1 text-sm text-text-main">Taxi dog · busca no seu bairro</p>
         {% elif r.oferece_taxi_dog and r.taxi_dog_cobre_o_bairro is False %}

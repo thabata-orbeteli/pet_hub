@@ -39,7 +39,7 @@ from agendamentos.horario import (
     servicos_do_bloco,
 )
 from agendamentos.models import ParadaMovel
-from agendamentos.regiao_da_busca import guardar_regiao, regiao_guardada
+from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
 from agendamentos.services.minhas_reservas import reserva_do_tutor, reservas_do_tutor
 from agendamentos.services.reserva import cabe_na_vaga, mensagem_movel_fora_da_area
@@ -53,8 +53,8 @@ from nucleo.marca import marca
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Pet
-from regioes import viacep
-from regioes.cep import TetoDeConsultas, consultar_com_teto
+from regioes.cep import Motivo, preencher_por_cep
+from regioes.models import Regiao
 from regioes.services import (
     cep_valido,
     cidade_ativa_por_uuid,
@@ -160,12 +160,22 @@ def busca(request):
     elif perfil is not None and endereco is None:
         endereco = next((e for e in enderecos if cidade_da_busca(e.regiao) == regiao), None)
 
+    # Sem endereço, o bairro que o CEP da busca resolveu (T-084) faz o papel do
+    # bairro do endereço: o Pet Móvel e o taxi dog o conferem pela mesma regra.
+    # O endereço salvo na cidade, quando existe, continua valendo — é ele que vai
+    # ao carrinho.
+    regiao_do_endereco = None
+    if endereco is not None:
+        regiao_do_endereco = endereco.regiao
+    elif regiao is not None:
+        regiao_do_endereco = bairro_guardado(request.session, regiao)
+
     resultados = (
         buscar_fornecedores(
             regiao,
             pet,
             marcados or None,
-            regiao_do_endereco=endereco.regiao if endereco else None,
+            regiao_do_endereco=regiao_do_endereco,
             sessao=request.session,
         )
         if regiao is not None
@@ -240,7 +250,12 @@ def escolher_regiao(request):
     vira `logger.error` — evento no Sentry, não degradação em silêncio (§4.23) —
     SEM o CEP. A consulta passa pelo teto GLOBAL de consultas (`regioes.cep`, G106
     (2)): passar dele é como o ViaCEP fora do ar. Sem região curada não há o que
-    gravar em `BuscaSemResultado` (a FK é NOT NULL)."""
+    gravar em `BuscaSemResultado` (a FK é NOT NULL).
+
+    Com o CEP, a sessão guarda também o id do **bairro** que o ViaCEP resolveu
+    (T-084) — o mesmo casamento do endereço do tutor (`regioes.cep.preencher_por_cep`).
+    Bairro não reconhecido ou ViaCEP fora do ar: só a cidade, e um bairro de escolha
+    anterior sai. O botão de cidade também o apaga."""
     if (valor := request.POST.get("cidade")) is not None:
         regiao = cidade_ativa_por_uuid(valor)
         if regiao is None:
@@ -259,17 +274,28 @@ def escolher_regiao(request):
         messages.info(request, MENSAGEM_FORA_DA_AREA)
         return redirect("busca")
 
-    try:
-        if consultar_com_teto(cep) is None:
-            messages.error(request, MENSAGEM_CEP_NAO_ENCONTRADO)
-            return redirect("busca")
-    except TetoDeConsultas:
-        pass  # o teto global (G106 (2)) já foi ao logger; a faixa decide sozinha
-    except viacep.ViaCepIndisponivel:
-        logger.error("ViaCEP indisponível: a busca por CEP seguiu só pela faixa de CEP (§3.8.7, G52).")
+    # O serviço de CEP de `regioes` (T-062) — o mesmo do endereço do tutor: a faixa,
+    # o ViaCEP atrás do teto global (G106) e o casamento do bairro. Fora do ar ou
+    # teto: ele já foi ao logger, sem o CEP, e devolve só a cidade.
+    preenchimento = preencher_por_cep(cep)
+    if preenchimento.motivo is Motivo.INEXISTENTE:
+        messages.error(request, MENSAGEM_CEP_NAO_ENCONTRADO)
+        return redirect("busca")
 
-    guardar_regiao(request.session, regiao)
+    guardar_regiao(request.session, regiao, _bairro_da_busca(preenchimento, regiao))
     return redirect("busca")
+
+
+def _bairro_da_busca(preenchimento, cidade):
+    """O bairro que o CEP resolveu (T-084), ou `None` — bairro não reconhecido,
+    ViaCEP fora do ar sem faixa de bairro, ou cidade divergente: a busca segue só
+    com a cidade. Só um `BAIRRO` ativo da cidade da busca serve."""
+    regiao = preenchimento.regiao
+    if preenchimento.motivo is not Motivo.RECONHECIDO or regiao is None:
+        return None
+    if regiao.tipo != Regiao.Tipo.BAIRRO or not regiao.ativa or regiao.pai_id != cidade.pk:
+        return None
+    return regiao
 
 
 def _fornecedor_ativo(fornecedor_uuid):

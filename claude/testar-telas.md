@@ -147,6 +147,10 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 4. **Por CEP:** digite um CEP de SBC, SA ou SCS no campo e confirme. O endereço do navegador
    **não pode conter o CEP** — a página volta para `/busca/` limpa. ⚠️ O ViaCEP é consultado de
    verdade pelo servidor: sem internet, o CEP coberto pela nossa faixa ainda funciona.
+   **Com o CEP, a busca sabe o bairro (T-084):** com um CEP de SA de bairro curado, o Banho & Cia
+   diz *"Taxi dog · busca no seu bairro"*; o Pet Móvel que atende só alguns bairros aparece só se
+   cobre o bairro do CEP, **sem** *"Atende alguns bairros de {cidade}"*. Sem internet (ou bairro que
+   a curadoria não tem) volta a ser só a cidade, com a linha; o botão da cidade também.
 5. **CEP fora das três cidades** (ex.: `01001-000`): *"Ainda não atendemos aqui."* A região anterior
    continua valendo.
 6. **Agendar:** *"Ver serviços"* leva ao carrinho, que pede login; depois de entrar você volta ao
