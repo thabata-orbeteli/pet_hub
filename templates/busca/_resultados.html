@@ -4,7 +4,7 @@
 {% elif sem_regiao %}
 <p class="rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm text-text-main">Escolha a cidade ou digite o CEP para ver os pet shops que atendem aí.</p>
 {% elif not resultados %}
-<p class="rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm text-text-main">Nenhum pet shop atende {{ regiao.nome }}{% if pet %} para o {{ pet.nome }}{% if servicos_marcados %} com esses serviços{% endif %}{% endif %} ainda.</p>
+<p class="rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm text-text-main">Nenhum pet shop atende {{ regiao.nome }}{% if pet %} para {{ pet|com_artigo }}{% if servicos_marcados %} com esses serviços{% endif %}{% endif %} ainda.</p>
 {% else %}
 <ul class="space-y-3">
     {% for r in resultados %}
@@ -31,7 +31,7 @@
         <p class="mt-1 rounded-lg bg-warning-bg px-2 py-1 text-sm text-warning"><span aria-hidden="true">⚠</span> Taxi dog fora do seu bairro. Dá para agendar levando {% if pet %}{{ pet|com_artigo }}{% else %}seu pet{% endif %} até lá.</p>
         {% endif %}
         {% if r.preco_centavos is not None %}
-        <p class="mt-1 text-sm font-medium">Para o {{ pet.nome }}: {{ r.preco_centavos|reais }}</p>
+        <p class="mt-1 text-sm font-medium">Para {{ pet|com_artigo }}: {{ r.preco_centavos|reais }}</p>
         {% endif %}
         <a href="{% url 'carrinho' r.fornecedor.uuid %}?{{ consulta }}" class="mt-1 inline-flex min-h-toque items-center text-sm font-medium text-brand-primary underline">Ver serviços</a>
     </li>

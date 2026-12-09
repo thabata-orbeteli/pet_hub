@@ -1,4 +1,4 @@
-<section id="bloco-{{ bloco.pet.pk }}" class="rounded-lg border border-border bg-surface-raised p-4">
+{% load apresentacao %}<section id="bloco-{{ bloco.pet.pk }}" class="rounded-lg border border-border bg-surface-raised p-4">
     <div class="flex items-start justify-between gap-2">
         <h2 class="font-semibold">{{ bloco.pet.nome }} · {{ bloco.pet.raca.nome }} · {{ bloco.pet.get_porte_display }} ({{ bloco.pet.peso_kg|floatformat:"-2" }} kg) · pelo {{ bloco.pet.get_pelagem_display|lower }}</h2>
         <form method="post" action="{% url 'carrinho_remover_pet' fornecedor.uuid bloco.pet.pk %}" class="-mt-3 -mr-2">
@@ -12,7 +12,7 @@
           class="mt-3 space-y-3">
         {% csrf_token %}
         <fieldset>
-            <legend class="text-sm font-medium text-text-main">O que o {{ bloco.pet.nome }} precisa?</legend>
+            <legend class="text-sm font-medium text-text-main">O que {{ bloco.pet|com_artigo }} precisa?</legend>
             <div class="mt-1">
                 {% for s in bloco.oferecidos %}
                 <label class="flex min-h-toque items-center gap-3 text-sm">
@@ -20,7 +20,10 @@
                     {{ s.nome }}
                 </label>
                 {% empty %}
-                <p class="text-sm text-text-muted">Esse pet shop não oferece serviços para o {{ bloco.pet.nome }}.</p>
+                {% include "carrinho/_nao_disponivel.html" with pet=bloco.pet only %}
+                {% endfor %}
+                {% for n in bloco.nao_oferecidos %}
+                {% include "carrinho/_nao_disponivel.html" with n=n only %}
                 {% endfor %}
             </div>
         </fieldset>
@@ -38,6 +41,6 @@
     </form>
 
     {% if bloco.pet.observacoes_permanentes %}
-    <p class="mt-3 text-sm text-text-muted">ⓘ Do perfil do {{ bloco.pet.nome }}: {{ bloco.pet.observacoes_permanentes }}</p>
+    <p class="mt-3 text-sm text-text-muted">ⓘ Do perfil {{ bloco.pet|com_de }}: {{ bloco.pet.observacoes_permanentes }}</p>
     {% endif %}
 </section>

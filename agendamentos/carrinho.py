@@ -16,7 +16,13 @@ import datetime
 
 from agendamentos.services.reserva import ultima_observacao
 from catalogo.models import Servico
-from catalogo.services import Composicao, compor_atendimento, servicos_oferecidos
+from catalogo.services import (
+    Composicao,
+    ServicoNaoOferecido,
+    compor_atendimento,
+    servicos_nao_oferecidos,
+    servicos_oferecidos,
+)
 from contas.models import Endereco
 from fornecedores.models import Fornecedor
 from fornecedores.services import (
@@ -44,6 +50,8 @@ class Bloco:
     observacao: str
     composicao: Composicao | None
     recusa: str | None
+    # G53 — o que o pet shop faz, mas não para este pet: texto com o motivo, nunca opção.
+    nao_oferecidos: tuple[ServicoNaoOferecido, ...] = ()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -118,6 +126,17 @@ class Carrinho:
     pets_fora: tuple[Pet, ...]
     ida_e_volta: IdaEVolta | None = None
     endereco_do_atendimento: EnderecoDoAtendimento | None = None  # só o Pet Móvel
+    # O pet que este pet shop não atende em perfil nenhum: texto com saída, nunca o "+ Nome".
+    pets_nao_atendidos: tuple[Pet, ...] = ()
+
+    @property
+    def nenhum_pet_atendido(self):
+        """Nenhum pet do tutor pode ser atendido aqui (*"Nenhum dos seus pets pode ser
+        atendido aqui."*, `marca-identidade.md` §6.7): não há bloco com o que escolher
+        nem pet para adicionar. Sem pet cadastrado não é isto — é o outro estado."""
+        com_servico = any(bloco.oferecidos for bloco in self.blocos)
+        tem_pet = bool(self.blocos or self.pets_nao_atendidos)
+        return tem_pet and not com_servico and not self.pets_fora
 
     @property
     def pronto(self):
@@ -502,14 +521,18 @@ def montar(sessao, fornecedor, perfil):
                 observacao=entrada["observacao"],
                 composicao=composicao,
                 recusa=recusa,
+                nao_oferecidos=tuple(servicos_nao_oferecidos(fornecedor, pet)),
             )
         )
 
     no_carrinho = [bloco.pet.pk for bloco in blocos]
-    pets_fora = tuple(perfil.pets.exclude(pk__in=no_carrinho).order_by("nome", "id"))
+    pets_fora, pets_nao_atendidos = [], []
+    for pet in perfil.pets.exclude(pk__in=no_carrinho).order_by("nome", "id"):
+        (pets_fora if servicos_oferecidos(fornecedor, pet).exists() else pets_nao_atendidos).append(pet)
     return Carrinho(
         blocos=tuple(blocos),
-        pets_fora=pets_fora,
+        pets_fora=tuple(pets_fora),
         ida_e_volta=ida_e_volta(sessao, fornecedor, perfil),
+        pets_nao_atendidos=tuple(pets_nao_atendidos),
         endereco_do_atendimento=endereco_do_atendimento(sessao, fornecedor, perfil),
     )

@@ -15,6 +15,7 @@ from catalogo.models import PrecoServico
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede, hora_parede
 from pets.models import Sexo
+from pets.services import preposicao_de
 
 register = template.Library()
 
@@ -149,6 +150,14 @@ def com_artigo(pet):
     em cada lugar que cita o pet."""
     prefixo = artigo(pet)
     return f"{prefixo} {pet.nome}" if prefixo else pet.nome
+
+
+@register.filter
+def com_de(pet):
+    """`"do Thor"` · `"da Mel"` · `"de Bolinha"` — o nome com o "de" do artigo de
+    `pet.sexo` (`marca-identidade.md` §5.2.1). Mesma regra de `preposicao_de`, a
+    que o texto montado no serviço usa."""
+    return f"{preposicao_de(pet)} {pet.nome}"
 
 
 @register.filter
