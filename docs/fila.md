@@ -617,7 +617,7 @@ reconhecido ou ViaCEP fora do ar: segue só com a cidade, como hoje.
 - a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
 - tela: não tem — processo; o item (1) confere as telas da etapa.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 ### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
 
@@ -846,7 +846,7 @@ G71.
   `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
 - tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
 
-**Para se.** Worker local ainda não construído (T-021) · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
+**Para se.** depois da T-021 *(09/12/2026: o worker local; antes só citava a T-021, e a fila não pulava)* · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
 
 ### T-022 · motor de notificações por varredura, envio só em log
 
@@ -896,7 +896,7 @@ pago por mensagem.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-021 e da T-067 e da T-022 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Agenda viva —**
 
@@ -1371,7 +1371,7 @@ sem divisão"**.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Busca completa —**
 
@@ -1474,7 +1474,7 @@ bloqueante, tag `etapa/busca-completa-fechada` e arquivar a tarefa.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-038 e da T-039 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
@@ -1963,7 +1963,7 @@ bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-040 e da T-041 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Teste —**
 
