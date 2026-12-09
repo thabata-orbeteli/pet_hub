@@ -395,11 +395,22 @@ que gere custo antes do teste.
 - **sem domínio verificado:** no desenvolvimento e na conferência desta tarefa, o
   envio usa o **Resend Free sem domínio** — remetente `onboarding@resend.dev`, que só entrega ao
   e-mail da conta da Thábata. Basta para provar o envio real e a recuperação de senha.
-  **Remetente e chave vêm de configuração, nunca do código.** Como entregar e-mail a terceiros no
-  teste fica para a T-043 (G82): sem domínio (aviso por WhatsApp e troca de senha pelo
-  back-office) · SMTP de um Gmail com senha de app · subdomínio de `studiopetmovel.com.br` no
-  Resend. Nenhuma opção tem custo.
-- tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração.
+  **Remetente e chave vêm de configuração, nunca do código.** **O teste também fica sem domínio**
+  *(09/12/2026 — G82)*: o e-mail só chega à Thábata; aviso a terceiros pelo WhatsApp dela, à mão,
+  e senha esquecida pelo link gerado no back-office (T-072). O domínio entra junto com a marca.
+- **envio por SMTP, sem biblioteca nova:** `django.core.mail.backends.smtp.EmailBackend` em
+  `smtp.resend.com`, usuário `resend`, senha = chave da API em `EMAIL_HOST_PASSWORD`;
+  `DEFAULT_FROM_EMAIL` e `EMAIL_PORT` de variável de ambiente. **No Render Free a porta é 2587**
+  — o plano Free bloqueia a saída em 25, 465 e 587 *(09/12/2026)*; localmente vale 587. Se a 2587
+  não sair do Render, o envio passa pela API HTTP do Resend com `urllib` da biblioteca padrão,
+  ainda sem dependência nova.
+- **envio que falha não derruba a tela:** sem domínio, mandar a qualquer endereço que não o da
+  Thábata dá erro do Resend — vai ao Sentry e a tela segue com a mesma mensagem neutra
+  (recuperação de senha nunca revela se a conta existe).
+- `render.yaml`: as três chaves com `sync: false` nos dois serviços.
+- tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração: o Render Free
+  não tem Shell, então o disparo sai pela aplicação, chega à caixa da Thábata e aparece como
+  *Delivered* no painel do Resend.
 
 **Para se.** Dependência nova (item 3), se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`).
 
@@ -1413,7 +1424,9 @@ mostra para o tutor pagar (§10.4 item 2) · houver pendência aberta para esta 
 (antigo e novo lado a lado), **digitar a coordenada** do Pet Shop na aprovação (serviço da
 T-038), pausar e
 reativar, bloquear e desbloquear tutor — com as telas do tutor bloqueado e do fornecedor
-pausado; confirmação em toda ação; atualização a cada 1 minuto; **contato da equipe em
+pausado; **gerar o link de redefinição de senha** de um tutor ou dono, para a dona copiar e mandar
+pelo WhatsApp — o mesmo link do e-mail da T-014, com a mesma validade; a dona nunca vê nem
+define a senha *(09/12/2026 — no teste o e-mail não chega a terceiros, G82)*; confirmação em toda ação; atualização a cada 1 minuto; **contato da equipe em
 configuração** (§17.11.19 H).
 
 **Referência.** `docs/arch/telas.md` §17.11.18, §17.11.19 A, C, D, E, H · T-065.
@@ -1424,12 +1437,13 @@ configuração** (§17.11.19 H).
   - recusa sem motivo é recusada;
   - tutor bloqueado não cria reserva pelo serviço (não só pela tela);
   - o tutor bloqueado cancela e paga o que já tinha;
-  - toda ação gera uma linha no histórico.
+  - toda ação gera uma linha no histórico;
+  - o link de redefinição gerado no back-office vale uma vez e expira como o do e-mail.
 - tela: back-office (em análise, mudanças pendentes, ações) e as telas de pausado e bloqueado —
   pendências **15 e 25**; e a **35 (c)**: na ficha de aprovação, *"Onde atende"* por cidade, com
   *"Ver os {N} bairros"* (`painel-equipe.html` P8, P12, P13).
 
-**Para se.** depois da T-071 e da T-065 e da T-038 · houver pendência aberta para esta tela em
+**Para se.** depois da T-071 e da T-065 e da T-038 e da T-014 *(09/12 — o link de redefinição nasce lá)* · houver pendência aberta para esta tela em
 *"Pendências para o designer"* (`docs/telas.md`) — **15 e 25**.
 
 ### T-073 · back-office: fichas, clientes e movimentado
@@ -1846,9 +1860,9 @@ lançar (`docs/status.md` §11.1, item 1).
   demonstração, nos horários do teste (grátis), **ou** Render pago;
 - **o Render Free dorme** (~50 s na primeira visita): monitor de uptime grátis × limite de horas
   de processamento do Neon Free — conferir o limite atual; a agenda do dia atualiza a cada 60 s;
-- **e-mail a terceiros** (G82, T-080): sem domínio (aviso por WhatsApp e troca de senha pelo
-  back-office) · SMTP de um Gmail com senha de app · subdomínio de `studiopetmovel.com.br`
-  verificado no Resend — nenhuma tem custo;
+- **e-mail a terceiros** (G82, T-080): **decidido em 09/12/2026 — sem domínio.** O e-mail só
+  chega à Thábata; aviso de cadastro aprovado, recusado e conta excluída pelo WhatsApp dela, à
+  mão; senha esquecida pelo link do back-office (T-072). O roteiro avisa os testadores disso;
 - **G76** — o seed com o ViaCEP;
 - ⚠️ **ordem do banco:** o seed (tutores e Pet Shop fixo fictícios) roda **antes** de o Studio se
   cadastrar sozinho; **depois disso o seed não roda mais naquele banco**;

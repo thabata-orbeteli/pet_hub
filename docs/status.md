@@ -18,7 +18,8 @@
 - **Próximas, na ordem física da fila:** T-062 → T-011 → T-012 → T-057 → **T-069**
   → T-013 → T-080 → T-014 → T-015 → T-016 → T-017.
 - O worker roda **só local** até o teste (T-021); nada é pago antes do teste — o
-  que liga no início dele se decide na T-043 (G82, G83). O arquivo das telas é
+  que liga no início dele se decide na T-043 (G83); o e-mail do teste já ficou sem domínio
+  (G82, 09/12). O arquivo das telas é
   `docs/telas.md`.
 
 > **Foto do repositório em `09c35df`**, feita para alimentar a fila (`docs/fila.md`).
@@ -286,7 +287,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | 10 | **`WEB_CONCURRENCY` no painel do Render** | G52 | `architecture.md` §7 |
 | 11 | **Merge automático revisto** — o `ask` e o que deveria virar branch protection | G50 | `orquestracao` §10.5 |
 | 12 | **Frases de marca do "Criar conta"** — provisórias, melhorar com o branding | G70 | `marca-identidade.md` §6.9 · `architecture.md` §7 |
-| 13 | **Domínio de e-mail próprio da marca** — troca da solução provisória do teste (escolhida na T-043 entre as três sem custo, entre elas o subdomínio da Studio) | G82 | `architecture.md` §7 · `docs/fila.md` T-080, T-043 |
+| 13 | **Domínio de e-mail próprio da marca** — o teste roda sem domínio (09/12); com a marca fechada, verificar o domínio no Resend e trocar o remetente | G82 | `architecture.md` §7 · `docs/fila.md` T-080, T-043 |
 
 > Os G com código (G36, G52) estão na fila: **T-040** e **T-041**. O G51 (Sentry sem CEP) foi
 > feito na e3.5 (§12). A **exclusão de conta** também é antes do oficial *(`architecture.md` §6)*

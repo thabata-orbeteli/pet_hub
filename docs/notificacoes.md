@@ -731,6 +731,10 @@ O contato da equipe vem da configuração (`docs/arch/telas.md` §17.11.19 H).
 | **Cadastro recusado** | a dona recusa, **com o motivo** | o motivo e o caminho para corrigir e reenviar |
 | **Conta excluída** | **antes** de apagar o e-mail da conta (`docs/arch/seguranca-lgpd.md` §16.4.1) | *"Sua conta foi excluída"* + *"Se não foi você que pediu, fale com a equipe: {contato}"*; **sem prometer recuperação** |
 
+> **No teste, sem domínio** *(09/12/2026 — G82)*: estes e-mails só chegam à Thábata. Aos
+> fornecedores e tutores do teste, ela avisa pelo WhatsApp, à mão; senha esquecida vai pelo link
+> gerado no back-office (T-072).
+
 *O e-mail de recuperação de senha já está no `docs/arch/telas.md` §17.11.8 (T-014). Os textos
 finais dos três entram com as tarefas (T-070, T-042) e vão ao advogado junto com o G60 (item 3).*
  

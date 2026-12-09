@@ -85,7 +85,7 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
 > teste (T-021), sem Background Worker no Render; o `/health/` só confere o sinal de vida onde a
 > variável `PETHUB_WORKER_ATIVO` está ligada (`docs/arch/hospedagem.md` §13.5). **A decisão de
 > pagar fica para a T-043**, no início do teste: worker (máquina local apontada à demonstração ×
-> Render pago, G83), Render que não dorme (G30) e e-mail a terceiros (G82, opções sem custo). As
+> Render pago, G83) e Render que não dorme (G30); o e-mail do teste fica sem domínio (G82, 09/12). As
 > fases da tabela abaixo (E4 ~R$ 142, E5 ~R$ 569) são a estimativa antiga, mantida como
 > referência.
  
