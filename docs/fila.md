@@ -347,13 +347,19 @@ social).
     pelo link não entra.
   - taxi dog cobrado de novo quando o tutor divide os pets em duas reservas:
     **G84** (`architecture.md` §7), observar no teste — sem mudança nesta tarefa.
+- **G103 (a), preço que muda entre o confirmar e o `POST`** *(09/12/2026, Thábata)*: **recusa** — nenhuma
+  reserva é criada, e o confirmar volta com o preço novo e um aviso de que o valor mudou; o tutor
+  confirma de novo. Nunca grava um valor que o tutor não viu, e nunca honra o preço antigo (a
+  sessão não é fonte de preço). Testes: o dono troca *"Incluso"* por R$ 40,00 entre o confirmar e
+  o `POST` → nada criado e o confirmar mostra R$ 40,00; o mesmo com o preço de um serviço; preço
+  igual → reserva criada (controle).
 - o checkout mostra *"Confira se o recebedor é {razão social}"*
   (`Empresa.razao_social`, da T-069; `marca-identidade.md` §6.2).
 - *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · **preço do taxi dog (ou de serviço) que muda entre o confirmar e o `POST`: recusar e mostrar o novo, ou honrar o mostrado — G103 (a), sem regra escrita** *(07/12/2026, revisor financeiro da T-011)* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 
@@ -470,8 +476,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 - tela: `agenda-do-dia.html` nos três tamanhos, Pet Móvel e Pet Shop com e sem taxi dog, com o
   estado sem conexão.
 
-**Para se.** Status e origem de *"Cancelar por
-falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-037 · serviço bloqueado ou indisponível, com o motivo + `Pet.sexo` nos textos
 
@@ -1202,9 +1207,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
 
 **Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
-exibido (item 2) · transição nova `AGUARDANDO_PAGAMENTO → CANCELADO` para o cancelamento antes
-do Pix — hoje só existe `→ EXPIRADO` e `→ AGENDADO` em `TRANSICOES`; é a mesma que a T-017
-decide para *"Cancelar por falta de pagamento"* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-063 · pet que faleceu
 
@@ -1963,7 +1966,7 @@ bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** depois da T-040 e da T-041 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-040 e da T-041 e da T-070 e da T-071 e da T-072 e da T-073 e da T-074 e da T-075 e da T-076 e da T-077 e da T-078 e da T-079 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Teste —**
 

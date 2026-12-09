@@ -200,8 +200,8 @@ Empresa (CNPJ)
   Pix, em até 24 horas**; **crédito no app em vez de devolução é step 2** (G69).
 - **Cancelamento por falta de pagamento**: o tutor vê *"Reserva cancelada: o pet shop
   não recebeu o Pix. Se você já pagou, fale com o {pet shop}"*, com o contato; **não conta na
-  confiabilidade de nenhum dos lados**, sem retenção, e o horário volta a ficar livre. Status e
-  origem técnicos: plan mode da T-017. `docs/arch/modelagem-dados.md` §3.7.3.
+  confiabilidade de nenhum dos lados**, sem retenção, e o horário volta a ficar livre. Vira
+  `CANCELADO`, separado de `EXPIRADO` *(09/12/2026)* — `docs/arch/modelagem-dados.md` §3.7.3.
 - ⚠️ **Risco, sem decisão:** a confirmação é manual — se o dono esquecer, a reserva expira no
   prazo de 20 min mesmo com o Pix feito (G68); e o tutor que paga **depois** do prazo depende do
   pet shop para devolver (**G71**). Observar os dois no teste com o Studio.

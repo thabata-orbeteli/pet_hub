@@ -1111,12 +1111,16 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 
 > ✅ **No MVP quem confirma é o fornecedor.**
 >
-> O **status e a origem** do *"Cancelar por falta de pagamento"* ficam para o **plan mode da
-> T-017**. Webhook e a borda do estorno automático vão para o **step 2**, com o gateway.
+> ✅ **Status e origem do *"Cancelar por falta de pagamento"*** *(09/12/2026, Thábata)*: transição nova
+> **`AGUARDANDO_PAGAMENTO → CANCELADO`** em `TRANSICOES`, com **origem `CLIENTE`** (quem não pagou)
+> e **ator `FORNECEDOR`** (o dono clica), e `dados["motivo"] = "FALTA_DE_PAGAMENTO"`. **Separado de
+> `EXPIRADO`**: as telas já são diferentes (*"Reserva cancelada por falta de pagamento"*, `checkout-pix.html`
+> X1–X3, × *"Reserva expirada"*, E1–E3). As métricas de confiabilidade **excluem** esse motivo
+> (regra abaixo: não conta para nenhum dos lados). A mesma transição serve ao tutor que cancela
+> antes do Pix (T-033), com origem e ator `CLIENTE`. Quem constrói é a T-017. Webhook e a borda do estorno automático vão para o **step 2**, com o gateway.
 > Enquanto o fornecedor não confirma, a agenda mostra **"Pagamento pendente"**.
 >
-> ✅ ***A regra de produto das duas transições*** (o status e a origem
-> técnicos continuam no plan mode da T-017):
+> ✅ ***A regra de produto das duas transições***:
 >
 > - **"Recebi o Pix"** pede confirmação **com o valor** (*"Recebeu este Pix?"*) e **não tem
 >   desfazer**.
@@ -1135,7 +1139,7 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 >
 > ```
 > AGUARDANDO_PAGAMENTO ──("Recebi o Pix", dono, dentro dos 20 min)──► AGENDADO
->          ├──("Cancelar por falta de pagamento", dono, dentro dos 20 min)──► (T-017)
+>          ├──("Cancelar por falta de pagamento", dono, dentro dos 20 min)──► CANCELADO
 >          └──(20 min sem "Recebi o Pix", motor de tempo)──────────────────► EXPIRADO
 > ```
 >
