@@ -1473,7 +1473,6 @@ def test_area_em_outro_formato_vai_para_opus(tmp_path, corpo):
     ({}, True),
     ({"tipo": "`código`", "merge": "`manual`"}, True),
     ({"tipo": "`código`", "revisores": "`revisor-financeiro`"}, True),
-    ({"tipo": "`código`", "modelo": "`opus` · `high`"}, True),  # 22/11: `opus` declarado
 ])
 def test_sessao_em_opus_leva_a_trava_de_merge_manual_ao_portao(tmp_path, campos, manual):
     texto = fila(tarefa("T-002", "x", **campos))
@@ -1485,6 +1484,18 @@ def test_sessao_em_opus_leva_a_trava_de_merge_manual_ao_portao(tmp_path, campos,
     assert modelo_da_sessao(tmp_path)[0] == ("opus" if manual else "sonnet")
     esperado = "1" if manual else None
     assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] == esperado
+
+
+def test_opus_declarado_no_pre_piloto_nao_e_merge_manual(tmp_path):
+    """22/11: `opus` no campo leva a Opus. Até o piloto (09/12/2026) isso não o faz manual."""
+    texto = fila(tarefa("T-002", "x", tipo="`código`", modelo="`opus` · `high`"))
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
+    env["RODAR_FILA_MERGE_MANUAL"] = "1"  # herdada: não vaza
+
+    rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path)[0] == "opus"
+    assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] is None
 
 
 def test_issue_aplicar_corrigida_depois_da_recusa_roda(tmp_path):
@@ -1611,3 +1622,44 @@ def test_aviso_manda_rodar_os_testes_pelo_script_da_mudanca(tmp_path):
     rodar(clone, env, "-n", "1")
     chamada = sessoes_abertas(tmp_path)[0]
     assert "scripts/testes-da-mudanca.sh" in chamada[chamada.index("--append-system-prompt") + 1]
+
+
+# --- até o piloto (09/12/2026): Opus não é mais merge manual por ser Opus ------------------
+
+@pytest.mark.parametrize("campos, manual", [
+    # agenda, notificações e segurança com Merge `auto`: Opus, sem merge manual
+    ({"tipo": "`código`", "revisores": "`revisor-de-agenda`"}, False),
+    ({"tipo": "`código`", "revisores": "`revisor-de-notificacoes`"}, False),
+    ({"tipo": "`código`", "revisores": "`revisor-de-seguranca`"}, False),
+    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, False),
+    # continua manual: dinheiro, Merge `manual`, sem Tipo válido
+    ({"tipo": "`código`", "revisores": "`revisor-de-agenda` · `revisor-financeiro`"}, True),
+    ({"tipo": "`código`", "merge": "`manual`"}, True),
+    ({}, True),
+    ({"tipo": "`teste`"}, True),
+])
+def test_pre_piloto_merge_manual_da_sessao(tmp_path, campos, manual):
+    assert rodar_fila_mod().PRE_PILOTO is True
+    texto = fila(tarefa("T-002", "x", **campos))
+    clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
+
+    rodar(clone, env, "-n", "1")
+
+    assert modelo_da_sessao(tmp_path)[0] == "opus"
+    assert (env_da_sessao(tmp_path).get("RODAR_FILA_MERGE_MANUAL") == "1") is manual
+
+
+def test_fora_do_pre_piloto_toda_sessao_opus_e_manual(monkeypatch):
+    rodar_fila = rodar_fila_mod()
+    monkeypatch.setattr(rodar_fila, "PRE_PILOTO", False)
+    trabalho = {"tipo": "tarefa", "tarefa": "T-002", "issue": None, "texto": ""}
+    tarefas = rodar_fila.fila.ler_tarefas(fila(tarefa(
+        "T-002", "x", tipo="`código`", revisores="`revisor-de-agenda`")))
+    assert rodar_fila.merge_manual(trabalho, tarefas, "opus") is True
+    assert rodar_fila.merge_manual(trabalho, tarefas, "sonnet") is False
+
+
+def test_padrao_de_sessoes_por_rodada_e_4():
+    assert "padrão 4" in subprocess.run(
+        [sys.executable, str(RAIZ / "scripts" / "rodar_fila.py"), "--help"],
+        capture_output=True, text=True).stdout

@@ -42,6 +42,11 @@ origin/main:.claude/hooks/portao-merge.py` para um arquivo temporário e o execu
 `python3 -I`, tudo sob `timeout 30`; se o `git show` falhar, exit 2. Uma branch que
 mude este arquivo só muda o portão depois do merge.
 
+**Até o piloto** (09/12/2026, `PRE_PILOTO`): os módulos de agenda, notificações, contas,
+região, fornecedor e o Admin saem da lista de parada por caminho, e só o
+`revisor-financeiro` leva ao merge manual; migration, dependência, infra, regras do
+agente e dinheiro continuam perguntando. Desliga antes do teste com o Studio (T-043).
+
 O que o hook não enxerga — revisores sem achado bloqueante, dinheiro, tarefa que
 contradiz documento — continua regra do agente (§10.4, §10.5).
 """
@@ -79,7 +84,7 @@ BRANCH_TAREFA = re.compile(r"^tarefa/(T-\d+)(?:-|$)")
 BRANCH_APLICAR = re.compile(r"^aplicar/issue-(\d+)(?:-|$)")
 # A lista de parada por caminho — o ÚNICO lugar dela. Qualquer arquivo do PR (e o nome
 # antigo de um arquivo movido) que case aqui leva a `ask`, qualquer que seja o Tipo.
-PARADA_POR_CAMINHO = (
+PARADA_SEMPRE = (
     # §10.4 item 1 (migration), 3 (dependência) e 4 (settings.py, .claude/, .githooks/,
     # .github/, render.yaml) — mais o que muda as regras do próprio agente ou o que o CI
     # roda (revisão de segurança da T-061).
@@ -103,6 +108,20 @@ PARADA_POR_CAMINHO = (
     re.compile(r"(^|/)pyproject\.toml$"),
     re.compile(r"(^|/)conftest\.py$"),
     re.compile(r"^\.python-version$"),
+    # Dinheiro (§10.4 item 2) — pergunta sempre, também até o piloto (09/12/2026): o
+    # financeiro, o preço e a tabela de preço e duração, e os parâmetros (taxas, retenção).
+    re.compile(r"^financeiro/"),
+    re.compile(r"^catalogo/services"),
+    re.compile(r"^catalogo/models"),
+    re.compile(r"^nucleo/parametros"),
+)
+# 09/12/2026 (Thábata) — **até o piloto**, os módulos abaixo saem da lista de parada: o
+# ambiente só tem dados fictícios, e a revisão humana acontece no fechamento de cada etapa
+# (T-047, T-049, T-051, com o `/code-review` dela). Continua perguntando: migration,
+# dependência, infra e regras do agente, e dinheiro (acima). **Volta a valer antes do teste
+# com o Studio (T-043): `PRE_PILOTO = False` aqui e em `scripts/rodar_fila.py`.**
+PRE_PILOTO = True
+PARADA_SO_FORA_DO_PRE_PILOTO = (
     # 21/11/2026 — módulos sensíveis: ali o CI verde não prova o comportamento. Os apps são
     # os 9 do `config/settings.py` (INSTALLED_APPS; `architecture.md` §12.3 item 2).
     # Agenda: reserva, disponibilidade, vagas, remanejo, carrinho e checkout
@@ -115,7 +134,6 @@ PARADA_POR_CAMINHO = (
     re.compile(r"^templates/painel/"),
     re.compile(r"^templates/carrinho/"),
     # Financeiro / pagamento (§14). Planos não têm módulo no repositório.
-    re.compile(r"^financeiro/"),
     # Notificações (§15).
     re.compile(r"^notificacoes/"),
     # Autenticação, permissões e contas: `contas` (Usuario, Membro, `acesso.py`), o
@@ -135,8 +153,6 @@ PARADA_POR_CAMINHO = (
     # `nucleo/services.py`.
     # 22/11/2026: todos por prefixo, como as views do fornecedor — o módulo que vira pasta
     # (`catalogo/services/preco.py`) ou ganha irmão (`*_x.py`) continua na lista.
-    re.compile(r"^catalogo/services"),
-    re.compile(r"^catalogo/models"),
     re.compile(r"^pets/models"),
     re.compile(r"^pets/services"),
     re.compile(r"^nucleo/services"),
@@ -144,9 +160,20 @@ PARADA_POR_CAMINHO = (
     re.compile(r"^fornecedores/models"),
     re.compile(r"^fornecedores/services"),
     re.compile(r"^nucleo/tempo"),
-    re.compile(r"^nucleo/parametros"),
     re.compile(r"(^|/)admin\.py$"),
 )
+# A lista inteira, de fora do pré-piloto — o nome de antes, para quem compara as listas.
+PARADA_POR_CAMINHO = PARADA_SEMPRE + PARADA_SO_FORA_DO_PRE_PILOTO
+
+
+def pre_piloto():
+    """Até o piloto. A variável só deixa o portão MAIS restrito (os testes do modo de
+    fora usam): uma sessão que a ponha não ganha nada."""
+    return PRE_PILOTO and os.environ.get("PORTAO_FORA_DO_PRE_PILOTO") != "1"
+
+
+def parada_por_caminho():
+    return PARADA_SEMPRE if pre_piloto() else PARADA_POR_CAMINHO
 # Tarefa declarada documento pelo rodar-fila (Tipo `documento`; na `aplicar`, sem
 # `Tipo: código`) — RODAR_FILA_SO_DOCUMENTO=1: com código no PR é incoerência, e o merge
 # sem toque não sai. Cópia da regra do scripts/so_documento.py
@@ -170,6 +197,12 @@ TIPOS_DA_FILA = {"documento", "codigo"}
 # Revisor de domínio sensível na tarefa = merge manual (§10.5; o rodar-fila põe em Opus).
 REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
                        "revisor-de-seguranca")
+# Até o piloto (09/12/2026), só o de dinheiro leva ao merge manual.
+REVISORES_QUE_TRAVAM_NO_PRE_PILOTO = ("revisor-financeiro",)
+
+
+def revisores_que_travam():
+    return REVISORES_QUE_TRAVAM_NO_PRE_PILOTO if pre_piloto() else REVISORES_SENSIVEIS
 # Linha `Tipo` da issue `aplicar` — cópia do TIPO_NA_LINHA / valores_de_tipo de
 # scripts/rodar_fila.py (tests/test_portao_merge.py confere as duas).
 TIPO_NA_LINHA = re.compile(
@@ -410,7 +443,7 @@ def decidir(entrada, cwd):
         if sem_tipo:
             return "ask", f"{m.group(1)} está {sem_tipo} na fila da main — merge manual"
         # Revisor sensível nos Revisores: merge manual mesmo com Merge `auto` (§10.5).
-        revisores = [r for r in REVISORES_SENSIVEIS if r in campos.get("Revisores", "")]
+        revisores = [r for r in revisores_que_travam() if r in campos.get("Revisores", "")]
         if revisores:
             return "ask", (f"{m.group(1)} tem {', '.join(revisores)} na fila da main — "
                            "merge manual")
@@ -447,7 +480,7 @@ def decidir(entrada, cwd):
         if fora or not arquivos:
             return "ask", (f"a tarefa é Tipo documento e o PR traz "
                            f"{', '.join(fora) or 'nenhum arquivo'} — fica para o merge manual")
-    parada = [x for x in arquivos if any(p.search(x) for p in PARADA_POR_CAMINHO)]
+    parada = [x for x in arquivos if any(p.search(x) for p in parada_por_caminho())]
     if parada:
         return "ask", f"{dono} toca a lista de parada: {', '.join(sorted(set(parada)))}"
 
