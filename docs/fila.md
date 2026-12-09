@@ -347,13 +347,19 @@ social).
     pelo link não entra.
   - taxi dog cobrado de novo quando o tutor divide os pets em duas reservas:
     **G84** (`architecture.md` §7), observar no teste — sem mudança nesta tarefa.
+- **G103 (a), preço que muda entre o confirmar e o `POST`** *(09/12/2026, Thábata)*: **recusa** — nenhuma
+  reserva é criada, e o confirmar volta com o preço novo e um aviso de que o valor mudou; o tutor
+  confirma de novo. Nunca grava um valor que o tutor não viu, e nunca honra o preço antigo (a
+  sessão não é fonte de preço). Testes: o dono troca *"Incluso"* por R$ 40,00 entre o confirmar e
+  o `POST` → nada criado e o confirmar mostra R$ 40,00; o mesmo com o preço de um serviço; preço
+  igual → reserva criada (controle).
 - o checkout mostra *"Confira se o recebedor é {razão social}"*
   (`Empresa.razao_social`, da T-069; `marca-identidade.md` §6.2).
 - *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
   `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
 - tela: checkout e *"Reserva criada"*, três tamanhos.
 
-**Para se.** Dinheiro sem regra escrita nos docs — chave Pix e seletor de pagamento (item 2) · **preço do taxi dog (ou de serviço) que muda entre o confirmar e o `POST`: recusar e mostrar o novo, ou honrar o mostrado — G103 (a), sem regra escrita** *(07/12/2026, revisor financeiro da T-011)* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
 ### T-080 · e-mail em produção (Resend)
 
@@ -470,8 +476,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 - tela: `agenda-do-dia.html` nos três tamanhos, Pet Móvel e Pet Shop com e sem taxi dog, com o
   estado sem conexão.
 
-**Para se.** Status e origem de *"Cancelar por
-falta de pagamento"* se decidem no plan mode desta tarefa · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-083 · bairro em uso nunca é desativado (G79)
 
@@ -566,7 +571,7 @@ reconhecido ou ViaCEP fora do ar: segue só com a cidade, como hoje.
 - a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
 - tela: não tem — processo; o item (1) confere as telas da etapa.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 ### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
 
@@ -795,7 +800,7 @@ G71.
   `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
 - tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
 
-**Para se.** Worker local ainda não construído (T-021) · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
+**Para se.** depois da T-021 *(09/12/2026: o worker local; antes só citava a T-021, e a fila não pulava)* · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
 
 ### T-022 · motor de notificações por varredura, envio só em log
 
@@ -845,7 +850,7 @@ pago por mensagem.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-021 e da T-067 e da T-022 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Agenda viva —**
 
@@ -1151,9 +1156,7 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
 
 **Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
-exibido (item 2) · transição nova `AGUARDANDO_PAGAMENTO → CANCELADO` para o cancelamento antes
-do Pix — hoje só existe `→ EXPIRADO` e `→ AGENDADO` em `TRANSICOES`; é a mesma que a T-017
-decide para *"Cancelar por falta de pagamento"* · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-063 · pet que faleceu
 
@@ -1187,12 +1190,13 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
   pet shop vê *"Cancelada pelo tutor"*, sem o motivo; cancelar o último pet ativo com taxi dog
   leva o taxi dog junto (P6). Testes: −4h cancela sem retenção; desfazer não recria reserva;
   pet desmarcado da mesma reserva continua de pé (controle).
+- *(09/12/2026, Thábata — `docs/arch/modelagem-dados.md` §3.3)* coluna **`Pet.falecido_em`**, sem
+  status novo; cancelamento com origem `CLIENTE` e `dados["motivo"] = "PET_FALECEU"`, que a regra
+  de retenção isenta. Coluna nova: não para a fila.
 - tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos
   (`conta-tutor.html` 16–21, `conta-tutor-tablet-desktop.html` K16–K19).
 
-**Para se.** Status ou origem novos no enum — decidir no plan mode · **coluna nova no
-`Pet`** para o estado e a data, e como marcar *"sem retenção mesmo com −4h"* —
-decidir no plan mode · houver pendência aberta para esta tela em *"Pendências para o designer"*
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
@@ -1320,7 +1324,7 @@ sem divisão"**.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Busca completa —**
 
@@ -1423,7 +1427,7 @@ bloqueante, tag `etapa/busca-completa-fechada` e arquivar a tarefa.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-038 e da T-039 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
@@ -1912,7 +1916,7 @@ bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** Houver achado bloqueante.
+**Para se.** depois da T-040 e da T-041 e da T-070 e da T-071 e da T-072 e da T-073 e da T-074 e da T-075 e da T-076 e da T-077 e da T-078 e da T-079 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Teste —**
 
