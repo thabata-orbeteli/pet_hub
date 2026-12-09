@@ -257,7 +257,7 @@ deploy terminou antes do merge desta).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — Dúvida 1 do PR: dois toques em "Confirmar" podem criar duas reservas do mesmo pet (lacuna de `criar_reserva`; a correção mexe na cadeia de lock da agenda) |
 | **Merge** | `manual` |
 
 > `revisor-financeiro` · `revisor-de-seguranca`: financeiro (chave Pix e

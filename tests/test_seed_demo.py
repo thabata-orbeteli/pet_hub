@@ -880,6 +880,31 @@ def test_os_enderecos_do_tutor_cobrem_as_tres_cidades_e_um_cep_de_fora(db, relog
     assert tutor.enderecos.filter(padrao=True).count() == 1
 
 
+@pytest.mark.parametrize("opcoes", TODAS_AS_OPCOES)
+def test_todo_fornecedor_tem_telefone_de_contato_e_toda_empresa_a_chave_pix(db, relogio, liberado, opcoes):
+    """T-013 — o checkout mostra a chave Pix da `Empresa` e a reserva cancelada, o
+    telefone do `Fornecedor` (§3.9.1). O seed preenche os dois em qualquer cenário."""
+    _rodar(**opcoes)
+
+    assert not Fornecedor.objects.filter(telefone_contato="").exists()
+    assert not Empresa.objects.filter(chave_pix__isnull=True).exists()
+    assert not Empresa.objects.filter(chave_pix="").exists()
+    assert Fornecedor.objects.exists() and Empresa.objects.exists()
+
+
+def test_o_seed_nao_sobrescreve_o_telefone_nem_a_chave_que_ja_existiam(db, relogio, liberado):
+    _rodar()
+    fornecedor = Fornecedor.objects.order_by("id").first()
+    Fornecedor.objects.filter(pk=fornecedor.pk).update(telefone_contato="11999990000")
+    Empresa.objects.filter(pk=fornecedor.empresa_id).update(chave_pix="pix@dono.test")
+
+    _rodar()
+
+    fornecedor.refresh_from_db()
+    assert fornecedor.telefone_contato == "11999990000"
+    assert Empresa.objects.get(pk=fornecedor.empresa_id).chave_pix == "pix@dono.test"
+
+
 # ─── O que só aparece na tela (§17.1) ───
 
 

@@ -59,6 +59,12 @@ urlpatterns = [
     ),
     path('fornecedores/<uuid:fornecedor_uuid>/horario/', agendamentos_views.escolher_horario, name='escolher_horario'),
     path('fornecedores/<uuid:fornecedor_uuid>/confirmar/', agendamentos_views.confirmar, name='confirmar'),
+    path(
+        'fornecedores/<uuid:fornecedor_uuid>/carrinho/agendar/',
+        agendamentos_views.carrinho_agendar,
+        name='carrinho_agendar',
+    ),
+    path('reservas/<uuid:reserva_uuid>/', agendamentos_views.reserva_criada, name='reserva_criada'),
     path('conta/enderecos/', contas_views.enderecos, name='enderecos'),
     path('conta/enderecos/novo/', contas_views.endereco_novo, name='endereco_novo'),
     path('conta/enderecos/<uuid:endereco_uuid>/', contas_views.endereco_editar, name='endereco_editar'),
