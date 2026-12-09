@@ -348,55 +348,6 @@ social).
 
 **Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **33** · depois da T-069 *(25/11 — a razão social do checkout nasce lá)*.
 
-### T-080 · e-mail em produção (Resend)
-
-> Fica **logo antes da
-> T-014**, que depende dela: a recuperação de senha manda e-mail, e hoje não há envio.
-> **Etapa: E3.5** — assim a T-047 (fechar a E3.5) revisa o e-mail junto com a T-014.
-
-| | |
-|---|---|
-| **Etapa** | E3.5 *(era antes do piloto até 22/11)* |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Ligar o envio de e-mail de verdade em produção: hoje não há `EMAIL_BACKEND` nem
-provedor configurado (vale o SMTP padrão do Django). Provedor **com plano gratuito** — o
-**Resend Free**, já escolhido em `docs/arch/hospedagem.md` §13.1 e `custos.md` (3.000/mês), nada
-que gere custo antes do teste.
-
-**Referência.** `docs/arch/hospedagem.md` §13.1, §13.7 · `custos.md` (Resend) ·
-`notificacoes.md` §10.1 · `docs/arch/telas.md` §17.11.8 (recuperação de senha).
-
-**Pronto quando.**
-- testes: em teste e em dev o backend é o de memória/console (nenhum e-mail sai); em produção o
-  backend lê a chave de variável de ambiente, e **sem a chave o `settings.py` falha fechado**
-  (`docs/arch/hospedagem.md` §13.10); o remetente vem de configuração.
-- **sem domínio verificado:** no desenvolvimento e na conferência desta tarefa, o
-  envio usa o **Resend Free sem domínio** — remetente `onboarding@resend.dev`, que só entrega ao
-  e-mail da conta da Thábata. Basta para provar o envio real e a recuperação de senha.
-  **Remetente e chave vêm de configuração, nunca do código.** **O teste também fica sem domínio**
-  *(09/12/2026 — G82)*: o e-mail só chega à Thábata; aviso a terceiros pelo WhatsApp dela, à mão,
-  e senha esquecida pelo link gerado no back-office (T-072). O domínio entra junto com a marca.
-- **envio por SMTP, sem biblioteca nova:** `django.core.mail.backends.smtp.EmailBackend` em
-  `smtp.resend.com`, usuário `resend`, senha = chave da API em `EMAIL_HOST_PASSWORD`;
-  `DEFAULT_FROM_EMAIL` e `EMAIL_PORT` de variável de ambiente. **No Render Free a porta é 2587**
-  — o plano Free bloqueia a saída em 25, 465 e 587 *(09/12/2026)*; localmente vale 587. Se a 2587
-  não sair do Render, o envio passa pela API HTTP do Resend com `urllib` da biblioteca padrão,
-  ainda sem dependência nova.
-- **envio que falha não derruba a tela:** sem domínio, mandar a qualquer endereço que não o da
-  Thábata dá erro do Resend — vai ao Sentry e a tela segue com a mesma mensagem neutra
-  (recuperação de senha nunca revela se a conta existe).
-- `render.yaml`: as três chaves com `sync: false` nos dois serviços.
-- tela: não tem — infra. Confere com um e-mail real no ambiente de demonstração: o Render Free
-  não tem Shell, então o disparo sai pela aplicação, chega à caixa da Thábata e aparece como
-  *Delivered* no painel do Resend.
-
-**Para se.** Dependência nova (item 3), se o envio pedir biblioteca · a chave nunca passa por chat (`claude/ambiente-desenvolvimento.md`).
-
 ### T-014 · conta do tutor
 
 | | |
