@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.apoio_fila import fila, git, instalar_falsos, repositorio, tarefa
+from tests.apoio_fila import chamadas, fila, git, instalar_falsos, repositorio, tarefa
 
 RAIZ = Path(__file__).resolve().parent.parent
 HOOK = RAIZ / ".claude" / "hooks" / "portao-merge.py"
@@ -1187,3 +1187,103 @@ def test_portao_e_rodar_fila_leem_o_tipo_da_issue_igual():
         assert hook.valores_de_tipo(texto) == rodar_fila.valores_de_tipo(texto), texto
         assert bool(hook.tipos_que_perguntam([texto])) == (classe in ("area", "invalido")), \
             texto
+
+
+# --- Merge da nuvem (.github/workflows/merge-nuvem.yml, 09/12/2026) -------------------
+
+NA_ACTION = {"PORTAO_NA_ACTION": "1", "GITHUB_ACTIONS": "true"}
+WORKFLOW_NUVEM = RAIZ / ".github" / "workflows" / "merge-nuvem.yml"
+
+
+def commit_da_nuvem(sha="c1", verificado=True, conta="claude"):
+    return {"sha": sha, "commit": {"verification": {"verified": verificado}},
+            "author": {"login": conta}, "committer": {"login": conta}}
+
+
+def estado_nuvem(commits=None, **kw):
+    """O PR que a Action `abrir-pr` abriu (autor `github-actions[bot]`), com os commits
+    assinados pela conta das sessões na nuvem."""
+    gh = estado(autor="github-actions[bot]", **kw)
+    gh["login"] = None  # o GITHUB_TOKEN não lê `user`: a Action não pode depender dele
+    gh["api"][f"{BASE}/pulls/7/commits?per_page=100"] = (
+        [commit_da_nuvem("c1"), commit_da_nuvem("c2")] if commits is None else commits)
+    return gh
+
+
+def test_nuvem_pr_da_action_com_commits_da_nuvem_libera(tmp_path):
+    r, _ = portao(tmp_path, estado_nuvem(), env_extra=NA_ACTION)
+    d, motivo = decisao(r)
+    assert d == "allow", motivo
+    assert not any(c[:3] == ["gh", "api", "user"] for c in chamadas(tmp_path))
+
+
+def test_nuvem_sem_github_actions_segue_o_caminho_de_sempre(tmp_path):
+    """Controle: só a variável do workflow, fora do runner do GitHub, não muda nada — e
+    o PR do bot não é da conta do `gh`."""
+    gh = estado_nuvem()
+    gh["login"] = "thabata"
+    # O CI do próprio repositório roda com GITHUB_ACTIONS=true: o controle apaga.
+    d, motivo = decisao(portao(tmp_path, gh, env_extra={"PORTAO_NA_ACTION": "1",
+                                                        "GITHUB_ACTIONS": ""})[0])
+    assert d == "ask"
+    assert "thabata" in motivo
+
+
+@pytest.mark.parametrize("commits, trecho", [
+    ([commit_da_nuvem("c1"), commit_da_nuvem("c2bad", verificado=False)], "assinatura"),
+    ([commit_da_nuvem("c1"), commit_da_nuvem("c2bad", conta="carlos")], "conta claude"),
+    ([{"sha": "c3", "commit": {}, "author": None, "committer": None}], "assinatura"),
+    ([commit_da_nuvem(f"c{i}") for i in range(100)], "merge manual"),
+])
+def test_nuvem_commit_que_nao_e_da_nuvem_pergunta(tmp_path, commits, trecho):
+    d, motivo = decisao(portao(tmp_path, estado_nuvem(commits=commits), env_extra=NA_ACTION)[0])
+    assert d == "ask"
+    assert trecho in motivo
+
+
+def test_nuvem_pr_aberto_por_pessoa_pergunta(tmp_path):
+    gh = estado_nuvem()
+    gh["api"][f"{BASE}/pulls/7"]["user"] = {"login": "thabata"}
+    d, motivo = decisao(portao(tmp_path, gh, env_extra=NA_ACTION)[0])
+    assert d == "ask"
+    assert "abrir-pr" in motivo
+
+
+def test_nuvem_branch_aplicar_pergunta(tmp_path):
+    d, motivo = decisao(portao(tmp_path, estado_nuvem(branch="aplicar/issue-12-x"),
+                               env_extra=NA_ACTION)[0])
+    assert d == "ask"
+    assert "aplicar" in motivo
+
+
+@pytest.mark.parametrize("gh_kw", [
+    {"branch": "tarefa/T-003-manual"},
+    {"arquivos": ("pets/migrations/0009_x.py",)},
+    {"arquivos": ("financeiro/services.py",)},
+    {"checks": {"check_runs": [{"name": "test", "status": "in_progress"}]}},
+])
+def test_nuvem_o_resto_do_portao_vale_igual(tmp_path, gh_kw):
+    d, _ = decisao(portao(tmp_path, estado_nuvem(**gh_kw), env_extra=NA_ACTION)[0])
+    assert d == "ask"
+
+
+def test_nuvem_sha_diferente_do_que_o_ci_conferiu_pergunta(tmp_path):
+    d, motivo = decisao(portao(tmp_path, estado_nuvem(), env_extra=NA_ACTION,
+                               expectedHeadSha="b" * 40)[0])
+    assert d == "ask"
+    assert "expectedHeadSha" in motivo
+
+
+def test_workflow_da_nuvem_nao_roda_codigo_da_branch():
+    """`workflow_run` tem token que escreve: nada de checkout, de action de terceiro, de
+    `${{ }}` dentro do script, e o job nunca sai vermelho (o Render olha os checks)."""
+    texto = WORKFLOW_NUVEM.read_text(encoding="utf-8")
+    assert not re.search(r"(?m)^\s*(-\s*)?uses:", texto)
+    assert "checkout" not in texto.split("jobs:", 1)[1]
+    script = texto.split("run: |", 1)[1]
+    assert "${{" not in script
+    assert "exit 1" not in script and "set -e" not in script.replace("set -uo", "")
+    assert "PORTAO_NA_ACTION=1" in script
+    assert "ref=main" in script and "merge_method=merge" in script
+    assert 'sha="$SHA"' in script
+    assert "gh workflow run ci.yml --ref main" in script

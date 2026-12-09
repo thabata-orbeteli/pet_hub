@@ -853,22 +853,21 @@ Achado bloqueante de qualquer das duas revisões impede a tag `etapa/*-fechada`.
 
 ### 10.7 Filas na nuvem — os agendamentos e a Action `abrir-pr`
 
-*(07/12/2026)* Duas tarefas agendadas do claude.ai rodam a fila na nuvem, sem a Thábata no
-terminal. **O texto de cada uma mora no agendador, não no repositório**; aqui fica o que o
-repositório precisa cumprir para elas.
+*(07/12/2026; refeito em 09/12/2026)* Uma tarefa agendada do claude.ai roda a fila na nuvem,
+sem a Thábata no terminal. **O texto dela mora no agendador, não no repositório**; aqui fica o
+que o repositório precisa cumprir.
 
-| Agendamento | Modelo | Quando (Brasília) | Pega |
+| Agendamento | Modelo | Quando | Pega |
 |---|---|---|---|
-| *Pet Hub — fila automática* | Sonnet | 0:25, 4:25, 8:25, 12:25, 16:25, 20:25 | até 2 tarefas por rodada, das que o `escolher_modelo` manda para Sonnet |
-| *Pet Hub — fila automática (Opus)* | Opus | 2:25, 6:25, 10:25, 14:25, 18:25, 22:25 | 1 tarefa por rodada, das de Opus — menos as com `revisor-financeiro`, as *"fechar …"* (§10.6) e as que pedem dependência nova, segredo, `settings.py` ou `render.yaml` |
+| *Pet Hub — fila automática* | Opus (padrão do projeto) | a cada 3 horas | 1 tarefa por rodada, a primeira `a fazer` da fila sem branch, sem dependência aberta e com o *"Para se"* livre — menos as *"fechar …"* (§10.6), a T-066 e as que pedem dependência nova, segredo, `settings.py` ou `render.yaml` |
 
-- **O filtro:** só Etapa **E3.5** (decisão de 05/12/2026), `código`, `a fazer`, sem branch no
-  origin, sem dependência na fila e com o *"Para se"* livre. Quando a E3.5 acaba, as duas param
-  e dizem por quê.
-- **O limite:** 5 branches `tarefa/*` e `aplicar/*` no origin — as das duas filas e as das
+- *(09/12/2026)* A fila em Sonnet e a antiga em Opus foram aposentadas; o filtro da E3.5 caiu.
+- **Desliga sozinha quando empaca** (pedido da Thábata, 09/12/2026): rodada 🔴, ou 🟡 porque a
+  próxima vai parar, desliga o próprio agendamento. Religar é dela, no claude.ai.
+- **O limite:** 5 branches `tarefa/*` e `aplicar/*` no origin — as da fila e as das
   sessões no terminal, juntas.
-- **Nenhuma faz merge.** Merge na `main` é deploy, e o que resta da E3.5 toca agenda, carrinho
-  e migration, onde o CI verde não prova o comportamento (§10.5). O merge é da Thábata.
+- **A sessão não faz merge.** Quem faz é a Action `merge-nuvem` (abaixo), só nas tarefas
+  `auto`; o resto é da Thábata.
 - **O PR abre sozinho.** A nuvem não tem `gh api` (`deny`, §4.3) nem ferramenta do GitHub. A
   sessão põe no commit da tarefa a linha **`PR-automatico: pronto`** — ou
   **`PR-automatico: rascunho`**, se a tarefa ficou `parado` com Dúvidas — e a Action
@@ -879,10 +878,20 @@ repositório precisa cumprir para elas.
   PR não aparece, ela dá o link de abrir (`/compare/main...<branch>?expand=1`) e não arquiva.
 - **Commit sem a linha não abre nada:** a sessão no terminal continua abrindo o PR pelo MCP, e
   a Action não corre com ela.
-- **O PR sai na conta `github-actions[bot]`**, e o portão pergunta por isso
-  (`portao-merge.py`, *"não foi aberto pela conta"*): o merge desses PRs é sempre da Thábata,
-  pelo GitHub ou com o *"sim"* no terminal. Rascunho que fica pronto não muda sozinho:
-  *"Ready for review"* é clique dela.
+- **O PR sai na conta `github-actions[bot]`**, e no terminal o portão pergunta por isso
+  (*"não foi aberto pela conta"*). Rascunho que fica pronto não muda sozinho: *"Ready for
+  review"* é clique dela.
+- **Merge sem toque pela Action `.github/workflows/merge-nuvem.yml`** (decisão da Thábata,
+  09/12/2026). Quando o CI de uma branch `tarefa/*` termina verde (`workflow_run`), a Action
+  roda **o mesmo portão**, lido da `main` pela API, com `PORTAO_NA_ACTION=1`. Nesse modo o
+  portão só aceita PR aberto pela `abrir-pr` (`github-actions[bot]`) com **todo commit
+  assinado e verificado da conta `claude`** (as sessões na nuvem); branch `aplicar/*` e commit
+  feito à mão ficam para ela. O resto do portão vale igual: Merge `auto` na fila da `main`,
+  pré-piloto, lista de parada (migration, dinheiro, infra…), CI verde no commit exato. Com
+  `allow`, faz o merge commit e **dispara o CI na `main`** — merge pelo `GITHUB_TOKEN` não
+  dispara o `push`, e commit da `main` sem check o Render não publica (§13.7). O job nunca
+  fica vermelho (o Render olha os checks); o motivo de não ter feito o merge vai no resumo
+  da execução, em Actions → *Merge da nuvem*.
 - **Pré-requisito, ligado pela Thábata:** Settings → Actions → General → *"Allow GitHub Actions
   to create and approve pull requests"*. Sem ele, o job fica vermelho e a sessão dá o link de
   abrir o PR.
