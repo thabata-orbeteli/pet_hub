@@ -6,8 +6,10 @@ from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
 
 from nucleo.managers import QuerySetComFornecedorComoDono, QuerySetDoFornecedor
-from nucleo.models import ModeloBase
+from nucleo.models import ModeloBase, ModeloImutavel
 from regioes.model_fields import CampoCep
+
+from .validadores import validar_cnpj
 
 # §3.5.1 — passo da grade, em minutos, e o ÚNICO nome dela (E3.x2): os CHECKs
 # em segundos e o passo em timedelta de `agendamentos` derivam daqui.
@@ -20,14 +22,52 @@ class Empresa(ModeloBase):
     """A pessoa jurídica — o CNPJ (§3.9.1). Quem assina o contrato, recebe o
     dinheiro e tem a subconta no gateway."""
 
+    # Obrigatória e separada do nome exibido ao tutor (`Fornecedor.nome`) —
+    # §17.11.19 A1. É o recebedor que o checkout manda conferir (B14).
     razao_social = models.CharField(max_length=200)
-    cnpj = models.CharField(max_length=14, unique=True)
+    # Só os 14 dígitos. Único: a multi-unidade é N `Fornecedor` na MESMA
+    # `Empresa`, então o CNPJ nunca repete entre empresas (§17.11.19 A8). O
+    # validator confere os dígitos verificadores no Admin e no `full_clean`; o
+    # cadastro e a troca passam por `services.conferir_cnpj`, que também recusa o
+    # CNPJ já cadastrado com a mensagem da tela.
+    cnpj = models.CharField("CNPJ", max_length=14, unique=True, validators=[validar_cnpj])
     # NULO — o ponto 5 (gateway) não fechou. §1.1: adia a funcionalidade, nunca
     # o espaço no modelo.
     subconta_gateway_id = models.CharField(max_length=100, null=True, blank=True)
+    # Dados de recebimento do MVP (§3.9.1): o tutor paga por Pix direto ao pet
+    # shop, e o titular da chave é o CNPJ. NULO = ainda sem chave. Tipo e
+    # formato (CPF recusado) são da T-071; o checkout que a mostra, da T-013.
+    chave_pix = models.CharField("chave Pix", max_length=77, null=True, blank=True)
+
+    # ─── Mudanças pendentes (§17.11.19 C16) — junto do campo que mudam ───
+    # NULO = nada pendente. Até a dona aprovar, vale o aprovado (`cnpj`,
+    # `chave_pix`); aprovar copia o novo por cima e zera o pendente, recusar
+    # só zera. O motivo da recusa mora no histórico (`AcaoAdministrativa`). Quem
+    # escreve e aprova é a T-071.
+    # Único como o `cnpj`: duas empresas esperando o MESMO CNPJ colidiriam na
+    # aprovação. O cruzamento com o `cnpj` das outras é do serviço.
+    cnpj_novo = models.CharField(
+        "CNPJ novo (pendente)", max_length=14, null=True, blank=True, unique=True, validators=[validar_cnpj]
+    )
+    chave_pix_nova = models.CharField("chave Pix nova (pendente)", max_length=77, null=True, blank=True)
 
     class Meta:
         verbose_name_plural = "empresas"
+        constraints = [
+            # Pendente igual ao aprovado não é mudança — é uma linha que a dona
+            # aprovaria sem ter o que conferir. `IS DISTINCT FROM` do lado do
+            # NULO: sem pendente, passa.
+            models.CheckConstraint(
+                condition=Q(cnpj_novo__isnull=True) | ~Q(cnpj_novo=F("cnpj")),
+                name="empresa_cnpj_novo_diferente_do_atual",
+                violation_error_message="O CNPJ novo é igual ao atual.",
+            ),
+            models.CheckConstraint(
+                condition=Q(chave_pix_nova__isnull=True) | Q(chave_pix__isnull=True) | ~Q(chave_pix_nova=F("chave_pix")),
+                name="empresa_chave_pix_nova_diferente_da_atual",
+                violation_error_message="A chave Pix nova é igual à atual.",
+            ),
+        ]
 
     def __str__(self):
         return self.razao_social
@@ -45,6 +85,19 @@ class Fornecedor(ModeloBase):
         FIXO = "FIXO", "Fixo"
         MOVEL = "MOVEL", "Móvel"
 
+    class Status(models.TextChoices):
+        """§17.11.19 A5 — `RASCUNHO → EM_ANALISE → APROVADO | RECUSADO`;
+        `RECUSADO` corrige e volta a `EM_ANALISE`; `APROVADO ↔ PAUSADO`; "Cancelar
+        envio e editar" volta de `EM_ANALISE` a `RASCUNHO`. As transições valem em
+        `services.TRANSICOES_DE_STATUS`. Substitui o antigo `ativo` (5a): só
+        `APROVADO` aparece na busca e recebe reserva nova."""
+
+        RASCUNHO = "RASCUNHO", "Rascunho"
+        EM_ANALISE = "EM_ANALISE", "Em análise"
+        APROVADO = "APROVADO", "Aprovado"
+        RECUSADO = "RECUSADO", "Recusado"
+        PAUSADO = "PAUSADO", "Pausado"
+
     class TaxiDogModo(models.TextChoices):
         """§3.5.4, `architecture.md` §4.9 — três estados, nunca um booleano e um
         preço que pode ser zero: "incluso" é decisão do dono, não "com taxa a
@@ -57,8 +110,18 @@ class Fornecedor(ModeloBase):
     empresa = models.ForeignKey(Empresa, on_delete=models.PROTECT, related_name="fornecedores")
     nome = models.CharField(max_length=150)
     tipo = models.CharField(max_length=5, choices=Tipo.choices)
-    # Desativar é a operação real (§13.8); apagar nunca acontece em produção.
-    ativo = models.BooleanField(default=True)
+    # §17.11.19 A5/5a — substitui o antigo `ativo`, que o modelo já não tem (a
+    # coluna fica no banco até a T-085, sem leitor: expand/contract).
+    # Nasce `RASCUNHO`: a aprovação é sempre manual, pela dona (A7), e um
+    # fornecedor criado por qualquer porta (autocadastro, Admin, ORM) só aparece
+    # depois dela. Pausar é a operação real de "desativar" (§13.8); apagar nunca
+    # acontece em produção. Sem CHECK no banco, como `tipo`: valor fora da lista
+    # não é `APROVADO`, então falha fechado (fora da busca e da reserva).
+    # `db_default` também: o código antigo, no ar durante o `migrate`, cria
+    # fornecedor sem mandar `status` (expand/contract, migration 0007).
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.RASCUNHO, db_default=Status.RASCUNHO
+    )
 
     endereco_cep = CampoCep()
     endereco_logradouro = models.CharField(max_length=200)
@@ -78,6 +141,18 @@ class Fornecedor(ModeloBase):
     # integrado ainda, fica nulo até lá.
     endereco_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     endereco_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+
+    # Endereço da loja novo, pendente (§17.11.19 C16): até a dona aprovar, vale
+    # o `endereco_*` acima — as reservas e a busca nem veem este. NULO = nada
+    # pendente; o CHECK `fornecedor_endereco_novo_inteiro` não deixa pendente
+    # pela metade. A região e a coordenada não têm pendente: a região se deriva
+    # do CEP e a coordenada é digitada pela dona na aprovação (A9). Quem escreve
+    # e aprova é a T-071.
+    endereco_novo_cep = CampoCep("CEP novo (pendente)", null=True, blank=True)
+    endereco_novo_logradouro = models.CharField("logradouro novo (pendente)", max_length=200, null=True, blank=True)
+    endereco_novo_numero = models.CharField("número novo (pendente)", max_length=20, null=True, blank=True)
+    endereco_novo_complemento = models.CharField("complemento novo (pendente)", max_length=100, null=True, blank=True)
+    endereco_novo_bairro_texto = models.CharField("bairro novo (pendente)", max_length=100, null=True, blank=True)
 
     # Taxi dog (§3.5.4) — só relevante para FIXO.
     # A declaração (T-011). Oferecer de fato é a declaração MAIS a área em bairros
@@ -136,6 +211,24 @@ class Fornecedor(ModeloBase):
                 | (~Q(taxi_dog_modo="COM_TAXA") & Q(taxi_dog_preco_centavos__isnull=True)),
                 name="fornecedor_taxi_dog_preco_so_com_taxa",
                 violation_error_message="O preço do taxi dog existe só com taxa, e é maior que zero.",
+            ),
+            # §17.11.19 C16 — o endereço novo pendente é inteiro ou não existe: CEP,
+            # logradouro e número juntos, e complemento/bairro só com eles.
+            models.CheckConstraint(
+                condition=Q(
+                    endereco_novo_cep__isnull=True,
+                    endereco_novo_logradouro__isnull=True,
+                    endereco_novo_numero__isnull=True,
+                    endereco_novo_complemento__isnull=True,
+                    endereco_novo_bairro_texto__isnull=True,
+                )
+                | Q(
+                    endereco_novo_cep__isnull=False,
+                    endereco_novo_logradouro__isnull=False,
+                    endereco_novo_numero__isnull=False,
+                ),
+                name="fornecedor_endereco_novo_inteiro",
+                violation_error_message="O endereço novo precisa de CEP, logradouro e número.",
             ),
             # §3.9.2, §3.5.7 — só o Pet Shop oferece (no móvel a van é o pet shop), e
             # quem oferece tem o deslocamento médio que soma na antecedência.
@@ -196,6 +289,12 @@ class Fornecedor(ModeloBase):
             from .services import criar_politicas_condicao_padrao
 
             criar_politicas_condicao_padrao(self)
+
+    @property
+    def aprovado(self):
+        """§17.11.19 A6 — a ÚNICA leitura do status para "pode receber reserva
+        nova / aparecer na busca"; as consultas usam `Q(status=APROVADO)`."""
+        return self.status == self.Status.APROVADO
 
     def __str__(self):
         return f"{self.nome} ({self.get_tipo_display()})"
@@ -325,3 +424,94 @@ class PoliticaCondicao(ModeloBase):
 
     def __str__(self):
         return f"{self.fornecedor} · {self.condicao} ({'atende' if self.atende else 'não atende'})"
+
+
+class AcaoAdministrativa(ModeloImutavel):
+    """§17.11.19 D20 — o histórico ÚNICO de ações administrativas: ator, ação,
+    alvo, motivo, data. **Só inserção**: a recusa de `UPDATE` e `DELETE` mora no
+    banco, num trigger (migration 0006) — o mesmo desenho do `AgendamentoEvento`
+    (§3.7.5), porque é o registro que a ficha mostra e que responde "quem
+    recusou, quando e por quê". Por causa do trigger, **toda FK daqui é
+    `PROTECT`**: `SET_NULL` emitiria `UPDATE` e `CASCADE` emitiria `DELETE`.
+
+    O alvo é o fornecedor ou o cliente — exatamente um (CHECK
+    `acao_administrativa_um_alvo`). **Bloquear e desbloquear (cliente ou
+    fornecedor) são step 2** (09/12/2026, Thábata — o banimento se pensa lá): a
+    coluna `cliente` e as duas ações nascem agora só como espaço, para o histórico
+    continuar único (§1.1); nada no MVP as grava, e as regras delas (motivo,
+    LGPD) são do step 2. A mudança
+    pendente de CNPJ e de chave Pix é da `Empresa`, mas o alvo registrado é o
+    fornecedor de cuja ficha ela foi pedida — é a ficha que mostra o histórico."""
+
+    class Acao(models.TextChoices):
+        APROVAR = "APROVAR", "Aprovou o cadastro"
+        RECUSAR = "RECUSAR", "Recusou o cadastro"
+        PAUSAR = "PAUSAR", "Pausou"
+        REATIVAR = "REATIVAR", "Reativou"
+        APROVAR_MUDANCA = "APROVAR_MUDANCA", "Aprovou a mudança"
+        RECUSAR_MUDANCA = "RECUSAR_MUDANCA", "Recusou a mudança"
+        BLOQUEAR = "BLOQUEAR", "Bloqueou o cliente"
+        DESBLOQUEAR = "DESBLOQUEAR", "Desbloqueou o cliente"
+
+    class Mudanca(models.TextChoices):
+        """Qual mudança pendente (§17.11.19 C16) a ação aprovou ou recusou."""
+
+        CNPJ = "CNPJ", "CNPJ"
+        CHAVE_PIX = "CHAVE_PIX", "Chave Pix"
+        ENDERECO = "ENDERECO", "Endereço da loja"
+
+    ator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="acoes_administrativas")
+    acao = models.CharField(max_length=15, choices=Acao.choices)
+    mudanca = models.CharField(max_length=9, choices=Mudanca.choices, null=True, blank=True)
+    fornecedor = models.ForeignKey(
+        Fornecedor, on_delete=models.PROTECT, null=True, blank=True, related_name="acoes_administrativas"
+    )
+    cliente = models.ForeignKey(
+        "contas.PerfilCliente", on_delete=models.PROTECT, null=True, blank=True, related_name="acoes_administrativas"
+    )
+    # Recusar (o fornecedor vê, A7) e recusar mudança (o dono vê, C16) exigem
+    # motivo — CHECK `acao_administrativa_motivo`. BLOQUEAR está no CHECK só como
+    # espaço do step 2, que decide a regra do motivo dele (e a LGPD do texto).
+    motivo = models.TextField(blank=True)
+
+    # §16.1 — a tela do dono (T-070, T-071) lê o histórico por `.para(membro)`.
+    # O filtro pela empresa do fornecedor já descarta as linhas de cliente
+    # (BLOQUEAR/DESBLOQUEAR, cujo motivo só a equipe vê — D19).
+    objects = QuerySetComFornecedorComoDono.as_manager()
+
+    class Meta:
+        verbose_name = "ação administrativa"
+        verbose_name_plural = "ações administrativas"
+        ordering = ["-criado_em", "-id"]
+        indexes = [
+            models.Index(fields=["fornecedor", "-criado_em"], name="acao_adm_fornecedor_idx"),
+            models.Index(fields=["cliente", "-criado_em"], name="acao_adm_cliente_idx"),
+        ]
+        # Literais, e não `Acao`: o `Meta` aninhado não enxerga o corpo da classe.
+        constraints = [
+            # Ação de cliente tem cliente; as outras, fornecedor — e nunca os dois.
+            models.CheckConstraint(
+                condition=Q(acao__in=["BLOQUEAR", "DESBLOQUEAR"], cliente__isnull=False, fornecedor__isnull=True)
+                | (
+                    ~Q(acao__in=["BLOQUEAR", "DESBLOQUEAR"])
+                    & Q(fornecedor__isnull=False, cliente__isnull=True)
+                ),
+                name="acao_administrativa_um_alvo",
+                violation_error_message="Ação de cliente tem o cliente como alvo; as outras, o fornecedor.",
+            ),
+            models.CheckConstraint(
+                condition=Q(acao__in=["APROVAR_MUDANCA", "RECUSAR_MUDANCA"], mudanca__isnull=False)
+                | (~Q(acao__in=["APROVAR_MUDANCA", "RECUSAR_MUDANCA"]) & Q(mudanca__isnull=True)),
+                name="acao_administrativa_mudanca_so_em_mudanca",
+                violation_error_message="Só aprovar ou recusar mudança diz qual mudança foi.",
+            ),
+            models.CheckConstraint(
+                condition=~Q(acao__in=["RECUSAR", "RECUSAR_MUDANCA", "BLOQUEAR"]) | ~Q(motivo=""),
+                name="acao_administrativa_motivo",
+                violation_error_message="Recusar e bloquear exigem motivo.",
+            ),
+        ]
+
+    def __str__(self):
+        alvo = self.fornecedor if self.fornecedor_id else self.cliente
+        return f"{self.get_acao_display()} · {alvo}"

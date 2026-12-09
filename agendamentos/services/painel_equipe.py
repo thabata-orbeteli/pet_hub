@@ -229,8 +229,8 @@ def hoje(momento=None):
 
 
 def fornecedores_ativos():
-    """"{n} ativos no piloto" — o resto do bloco espera a T-018 e a T-035."""
-    return Fornecedor.objects.filter(ativo=True).count()
+    """"{n} ativos no piloto" = `APROVADO` (T-069) — o resto do bloco espera a T-018 e a T-035."""
+    return Fornecedor.objects.filter(status=Fornecedor.Status.APROVADO).count()
 
 
 # ─── Clientes ───

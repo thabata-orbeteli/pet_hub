@@ -120,6 +120,7 @@ def duas_empresas(db):
 
     def criar_fornecedor(empresa, tipo, nome):
         return Fornecedor.objects.create(
+            status=Fornecedor.Status.APROVADO,
             empresa=empresa,
             nome=nome,
             tipo=tipo,

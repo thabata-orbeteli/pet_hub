@@ -22,9 +22,17 @@ from fornecedores.models import Fornecedor
 from pets.models import Raca
 from pets.services import criar_pet
 from tests.apoio_agenda import endereco_em
+from tests.apoio_catalogo import catalogo_minimo
 
 URL = "/busca/"
 ESCOLHER_REGIAO = "/busca/regiao/"
+
+@pytest.fixture(autouse=True)
+def _fornecedores_com_catalogo(duas_empresas):
+    """T-069: a busca só mostra quem tem catálogo — ver `tests/apoio_catalogo.py`."""
+    d = duas_empresas
+    catalogo_minimo(d.fornecedor_a_fixo, d.fornecedor_a_movel, d.fornecedor_b_fixo, d.fornecedor_b_movel)
+
 
 
 @pytest.fixture

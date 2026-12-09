@@ -1,9 +1,14 @@
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+
+from nucleo.marca import marca
 from pets.models import CondicaoPet
 from regioes.bairros import resolver_regiao_do_endereco
 from regioes.models import Regiao
 from regioes.services import normalizar_cep, regiao_esta_em
 
-from .models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Van, Veiculo
+from .models import AcaoAdministrativa, AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Van, Veiculo
+from .validadores import MENSAGEM_CNPJ_INVALIDO, cnpj_valido, so_digitos
 
 
 class TipoFornecedorInvalido(Exception):
@@ -204,3 +209,153 @@ def criar_politicas_condicao_padrao(fornecedor):
         PoliticaCondicao(fornecedor=fornecedor, condicao=condicao)
         for condicao in CondicaoPet.objects.all()
     )
+
+
+# ─── Empresa: CNPJ e razão social (§17.11.19 A1, A8 — T-069) ───
+
+MENSAGEM_CNPJ_JA_CADASTRADO = (
+    "Este CNPJ já está cadastrado {em}. Se a empresa já tem conta, fale com a equipe."
+)
+MENSAGEM_CNPJ_IGUAL_AO_ATUAL = "Esse já é o CNPJ da empresa."
+MENSAGEM_RAZAO_SOCIAL_OBRIGATORIA = "Informe a razão social."
+
+
+class CadastroRecusado(Exception):
+    """O cadastro ou a troca não passou — `str(erro)` é a mensagem da tela."""
+
+
+def conferir_cnpj(valor, empresa=None):
+    """Os 14 dígitos de `valor`, ou `CadastroRecusado`. Regra única do cadastro
+    (`empresa=None`) e da troca de CNPJ (`empresa` = quem troca):
+
+    - dígitos verificadores (sem API — a Receita é step 2, G72);
+    - **CNPJ já cadastrado é recusado na hora** (A8), seja o `cnpj` de outra
+      empresa, seja um `cnpj_novo` que outra já espera aprovar — duas pendências
+      com o mesmo CNPJ colidiriam na aprovação. Na troca, a empresa não colide
+      consigo mesma, e o CNPJ igual ao atual não é troca.
+
+    Leitura sem lock: quem fecha a corrida é o UNIQUE de `cnpj` e de
+    `cnpj_novo` — os chamadores convertem o `IntegrityError` na mesma mensagem."""
+    digitos = so_digitos(valor)
+    if not cnpj_valido(digitos):
+        raise CadastroRecusado(MENSAGEM_CNPJ_INVALIDO)
+    if empresa is not None and digitos == empresa.cnpj:
+        raise CadastroRecusado(MENSAGEM_CNPJ_IGUAL_AO_ATUAL)
+    outras = Empresa.objects.all() if empresa is None else Empresa.objects.exclude(pk=empresa.pk)
+    if outras.filter(Q(cnpj=digitos) | Q(cnpj_novo=digitos)).exists():
+        raise CadastroRecusado(_mensagem_cnpj_ja_cadastrado())
+    return digitos
+
+
+def _mensagem_cnpj_ja_cadastrado():
+    # `{em}` = "na Auzza" hoje: a marca é configuração (`nucleo.marca`), nunca texto fixo.
+    return MENSAGEM_CNPJ_JA_CADASTRADO.format(**marca())
+
+
+def criar_empresa(razao_social, cnpj):
+    """A `Empresa` do autocadastro (A1): razão social e CNPJ obrigatórios. A
+    tela é da T-070; a regra mora aqui para o Admin, o seed e a tela não terem
+    três versões dela."""
+    razao_social = (razao_social or "").strip()
+    if not razao_social:
+        raise CadastroRecusado(MENSAGEM_RAZAO_SOCIAL_OBRIGATORIA)
+    digitos = conferir_cnpj(cnpj)
+    try:
+        with transaction.atomic():
+            return Empresa.objects.create(razao_social=razao_social, cnpj=digitos)
+    except IntegrityError as erro:
+        # A corrida que a leitura de `conferir_cnpj` não fecha: o UNIQUE fecha.
+        raise CadastroRecusado(_mensagem_cnpj_ja_cadastrado()) from erro
+
+
+def pedir_troca_de_cnpj(empresa, cnpj):
+    """O CNPJ novo vira mudança pendente (`Empresa.cnpj_novo`, C16) — até a
+    dona aprovar, vale o atual. CNPJ já cadastrado é recusado AQUI, na hora, e
+    nunca vira pendência (A8). Aprovar e recusar são da T-071."""
+    digitos = conferir_cnpj(cnpj, empresa=empresa)
+    empresa.cnpj_novo = digitos
+    try:
+        with transaction.atomic():
+            empresa.save(update_fields=["cnpj_novo", "atualizado_em"])
+    except IntegrityError as erro:
+        empresa.cnpj_novo = None
+        raise CadastroRecusado(_mensagem_cnpj_ja_cadastrado()) from erro
+    return empresa
+
+
+# ─── Status do fornecedor (§17.11.19 A5, D18, D20 — T-069) ───
+
+Status = Fornecedor.Status
+Acao = AcaoAdministrativa.Acao
+
+# (de, para) → a ação administrativa que a registra no histórico, ou `None`
+# quando quem muda é o próprio dono (enviar, cancelar o envio, reenviar depois
+# da recusa) — o histórico é de ações ADMINISTRATIVAS (D20).
+TRANSICOES_DE_STATUS = {
+    (Status.RASCUNHO, Status.EM_ANALISE): None,
+    (Status.EM_ANALISE, Status.RASCUNHO): None,
+    (Status.RECUSADO, Status.EM_ANALISE): None,
+    (Status.EM_ANALISE, Status.APROVADO): Acao.APROVAR,
+    (Status.EM_ANALISE, Status.RECUSADO): Acao.RECUSAR,
+    (Status.APROVADO, Status.PAUSADO): Acao.PAUSAR,
+    (Status.PAUSADO, Status.APROVADO): Acao.REATIVAR,
+}
+
+
+class TransicaoDeStatusInvalida(Exception):
+    """A transição não existe no §17.11.19 A5, ou faltou o ator/motivo dela."""
+
+
+@transaction.atomic
+def mudar_status(fornecedor, para, ator=None, motivo=""):
+    """A única porta de escrita do `Fornecedor.status`. Trava a linha (FOR
+    UPDATE) e confere a transição contra o status GRAVADO — dois cliques
+    simultâneos ("aprovar" e "recusar") não passam os dois. Ação administrativa
+    exige `ator` e grava a `AcaoAdministrativa` na mesma transação; recusar
+    exige motivo (o fornecedor vê, A7).
+
+    **Pausar não mexe em reserva nenhuma** (D18): só tira da busca e impede
+    reserva nova — quem lê o status são a busca e `criar_reserva`. Cancelar pela
+    plataforma é step 2 (`docs/arch/roadmap.md` §8.25)."""
+    atual = Fornecedor.objects.select_for_update().get(pk=fornecedor.pk)
+    chave = (atual.status, para)
+    if chave not in TRANSICOES_DE_STATUS:
+        raise TransicaoDeStatusInvalida(f"De {atual.get_status_display()} não se vai a {Status(para).label}.")
+    acao = TRANSICOES_DE_STATUS[chave]
+    motivo = (motivo or "").strip()
+    if acao is not None:
+        if ator is None:
+            raise TransicaoDeStatusInvalida("Ação administrativa precisa de quem a fez.")
+        if acao == Acao.RECUSAR and not motivo:
+            raise TransicaoDeStatusInvalida("A recusa exige motivo — o fornecedor vê.")
+    atual.status = para
+    atual.save(update_fields=["status", "atualizado_em"])
+    if acao is not None:
+        AcaoAdministrativa.objects.create(ator=ator, acao=acao, fornecedor=atual, motivo=motivo)
+    fornecedor.status = para
+    return fornecedor
+
+
+def enviar_para_analise(fornecedor):
+    return mudar_status(fornecedor, Status.EM_ANALISE)
+
+
+def cancelar_envio(fornecedor):
+    """"Cancelar envio e editar" (A5): em análise o cadastro é só leitura."""
+    return mudar_status(fornecedor, Status.RASCUNHO)
+
+
+def aprovar(fornecedor, ator):
+    return mudar_status(fornecedor, Status.APROVADO, ator=ator)
+
+
+def recusar(fornecedor, ator, motivo):
+    return mudar_status(fornecedor, Status.RECUSADO, ator=ator, motivo=motivo)
+
+
+def pausar(fornecedor, ator, motivo=""):
+    return mudar_status(fornecedor, Status.PAUSADO, ator=ator, motivo=motivo)
+
+
+def reativar(fornecedor, ator, motivo=""):
+    return mudar_status(fornecedor, Status.APROVADO, ator=ator, motivo=motivo)

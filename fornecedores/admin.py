@@ -1,5 +1,5 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from agendamentos.services.parada_movel import (
     TetoDeVansEstourado,
@@ -10,9 +10,22 @@ from agendamentos.services.parada_movel import (
     salvar_duracao_vaga,
 )
 
-from .models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van, Veiculo
+from .models import (
+    AcaoAdministrativa,
+    AtendimentoRegiao,
+    Empresa,
+    Fornecedor,
+    PoliticaCondicao,
+    Profissional,
+    Van,
+    Veiculo,
+)
 from .services import (
     AreaDeTaxiDogInvalida,
+    TransicaoDeStatusInvalida,
+    aprovar,
+    pausar,
+    reativar,
     derivar_regiao_do_endereco,
     validar_area_de_taxi_dog,
     validar_atendimento_regiao,
@@ -32,7 +45,16 @@ class FornecedorForm(forms.ModelForm):
 
     class Meta:
         model = Fornecedor
-        fields = "__all__"
+        # O status muda só por `mudar_status` (histórico com ator, §17.11.19 D20) e
+        # o endereço novo pendente, pelo fluxo da T-071 — nenhum dos dois por form.
+        exclude = (
+            "status",
+            "endereco_novo_cep",
+            "endereco_novo_logradouro",
+            "endereco_novo_numero",
+            "endereco_novo_complemento",
+            "endereco_novo_bairro_texto",
+        )
 
     @property
     def mexeu_na_duracao(self):
@@ -62,7 +84,10 @@ class FornecedorInline(admin.TabularInline):
     can_delete = False
     # `duracao_vaga_minutos` entra porque `Fornecedor.clean()` a exige no MOVEL
     # (3.5.5.9) — sem o campo, criar um móvel por aqui falharia sem ter onde corrigir.
-    fields = ("nome", "tipo", "ativo", "duracao_vaga_minutos", "endereco_cep", "endereco_logradouro", "endereco_numero")
+    # `status` só se lê: muda pelas ações da lista de fornecedores, que passam por
+    # `mudar_status` e gravam o histórico (§17.11.19 D20, T-069).
+    fields = ("nome", "tipo", "status", "duracao_vaga_minutos", "endereco_cep", "endereco_logradouro", "endereco_numero")
+    readonly_fields = ("status",)
     show_change_link = True
 
 
@@ -70,7 +95,17 @@ class FornecedorInline(admin.TabularInline):
 class EmpresaAdmin(admin.ModelAdmin):
     list_display = ("razao_social", "cnpj", "subconta_gateway_id")
     search_fields = ("razao_social", "cnpj")
+    # Mudança pendente só se lê aqui: quem a escreve, aprova e recusa é o
+    # fluxo da T-071, que grava o histórico (§17.11.19 C16).
+    readonly_fields = ("cnpj_novo", "chave_pix_nova")
     inlines = [FornecedorInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        """Na empresa que já existe, CNPJ e chave Pix também só se leem: a troca
+        é mudança pendente, com análise e histórico (§17.11.19 C15, C16 — T-071).
+        Na criação, o Admin ainda precisa digitá-los."""
+        campos = super().get_readonly_fields(request, obj)
+        return (*campos, "cnpj", "chave_pix") if obj is not None else campos
 
     def save_formset(self, request, form, formset, change):
         instancias = formset.save(commit=False)
@@ -166,13 +201,78 @@ class PoliticaCondicaoInline(admin.TabularInline):
     fields = ("condicao", "atende", "acrescimo_minutos")
 
 
+class AcaoAdministrativaInline(admin.TabularInline):
+    """A ficha mostra o histórico (§17.11.19 D20) — só leitura: a tabela recusa
+    `UPDATE` e `DELETE` no banco, e o Admin não oferece o que o banco recusaria."""
+
+    model = AcaoAdministrativa
+    fk_name = "fornecedor"
+    extra = 0
+    can_delete = False
+    fields = ("criado_em", "acao", "mudanca", "motivo", "ator")
+    readonly_fields = fields
+    ordering = ("-criado_em", "-id")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+def _acao_de_status(servico, descricao):
+    """Ação da lista de fornecedores que passa por `mudar_status` — trava, confere
+    a transição e grava o histórico com quem clicou. Recusar não está aqui: exige
+    motivo, e o back-office que o pede é da T-072."""
+
+    def acao(modeladmin, request, queryset):
+        for fornecedor in queryset:
+            try:
+                servico(fornecedor, ator=request.user)
+            except TransicaoDeStatusInvalida as erro:
+                modeladmin.message_user(request, f"{fornecedor.nome}: {erro}", level=messages.ERROR)
+            else:
+                modeladmin.message_user(request, f"{fornecedor.nome}: {fornecedor.get_status_display()}.")
+
+    acao.short_description = descricao
+    # Sem isto, o Django oferece a ação a qualquer `is_staff` que só VÊ a lista.
+    acao.allowed_permissions = ("change",)
+    acao.__name__ = f"acao_{servico.__name__}"
+    return acao
+
+
 @admin.register(Fornecedor)
 class FornecedorAdmin(admin.ModelAdmin):
     form = FornecedorForm
-    list_display = ("nome", "empresa", "tipo", "ativo", "endereco_regiao")
-    list_filter = ("tipo", "ativo")
+    list_display = ("nome", "empresa", "tipo", "status", "endereco_regiao")
+    list_filter = ("tipo", "status")
     search_fields = ("nome",)
-    inlines = [VanInline, VeiculoInline, ProfissionalInline, AtendimentoRegiaoInline, PoliticaCondicaoInline]
+    # `status` muda pelas ações (histórico com ator); o endereço novo pendente,
+    # pelo fluxo da T-071.
+    readonly_fields = (
+        "status",
+        "endereco_novo_cep",
+        "endereco_novo_logradouro",
+        "endereco_novo_numero",
+        "endereco_novo_complemento",
+        "endereco_novo_bairro_texto",
+    )
+    actions = [
+        _acao_de_status(aprovar, "Aprovar o cadastro (em análise → aprovado)"),
+        _acao_de_status(pausar, "Pausar (sai da busca; as reservas continuam)"),
+        _acao_de_status(reativar, "Reativar (pausado → aprovado)"),
+    ]
+    inlines = [
+        VanInline,
+        VeiculoInline,
+        ProfissionalInline,
+        AtendimentoRegiaoInline,
+        PoliticaCondicaoInline,
+        AcaoAdministrativaInline,
+    ]
 
     def save_model(self, request, obj, form, change):
         derivar_regiao_do_endereco(obj)
@@ -251,3 +351,21 @@ class AtendimentoRegiaoAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         validar_atendimento_regiao(obj.fornecedor, obj.regiao, obj.tipo)
         super().save_model(request, obj, form, change)
+
+
+@admin.register(AcaoAdministrativa)
+class AcaoAdministrativaAdmin(admin.ModelAdmin):
+    """Só inserção (§17.11.19 D20): o Admin lista, nunca edita nem apaga."""
+
+    list_display = ("criado_em", "acao", "mudanca", "fornecedor", "cliente", "ator")
+    list_filter = ("acao",)
+    readonly_fields = ("criado_em", "ator", "acao", "mudanca", "fornecedor", "cliente", "motivo")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

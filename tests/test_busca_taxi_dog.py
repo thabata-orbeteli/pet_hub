@@ -18,9 +18,17 @@ from fornecedores.models import AtendimentoRegiao, Fornecedor
 from pets.models import Pet, Raca, Sexo
 from regioes.models import Regiao
 from tests.apoio_agenda import endereco_em
+from tests.apoio_catalogo import catalogo_minimo
 
 URL = "/busca/"
 ESCOLHER_REGIAO = "/busca/regiao/"
+
+@pytest.fixture(autouse=True)
+def _fornecedores_com_catalogo(duas_empresas):
+    """T-069: a busca só mostra quem tem catálogo — ver `tests/apoio_catalogo.py`."""
+    d = duas_empresas
+    catalogo_minimo(d.fornecedor_a_fixo, d.fornecedor_a_movel, d.fornecedor_b_fixo, d.fornecedor_b_movel)
+
 
 
 @pytest.fixture
@@ -32,13 +40,16 @@ def cidade(duas_empresas, relogio):
     d.centro = Regiao.objects.create(nome="Centro", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=d.regiao)
     d.jardim = Regiao.objects.create(nome="Jardim", uf="SP", tipo=Regiao.Tipo.BAIRRO, pai=d.regiao)
     d.vizinho = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=d.fornecedor_a_fixo.empresa, tipo=Fornecedor.Tipo.FIXO, nome="Fixo Vizinho"
     )
     d.sem_taxi = Fornecedor.objects.create(
+        status=Fornecedor.Status.APROVADO,
         empresa=d.fornecedor_a_fixo.empresa, tipo=Fornecedor.Tipo.FIXO, nome="Fixo Sem Taxi"
     )
     for f in (d.fornecedor_a_fixo, d.vizinho, d.sem_taxi):
         Fornecedor.objects.filter(pk=f.pk).update(endereco_regiao=d.regiao)
+    catalogo_minimo(d.vizinho, d.sem_taxi)
     _taxi_dog(d.fornecedor_a_fixo, d.centro, d.jardim)
     _taxi_dog(d.vizinho, d.jardim)
     return d

@@ -195,6 +195,12 @@ def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False):
             **_campos_do_endereco(endereco),
             **_campos_do_taxi_dog(fornecedor, taxi_dog),
         )
+        # T-069 — `_validar` leu o status da instância recebida, que pode ser de
+        # antes de uma pausa. Releitura DEPOIS do INSERT: o KEY SHARE da FK conflita
+        # com o FOR UPDATE de `mudar_status`, então ou a pausa já gravou (e esta
+        # leitura a vê) ou ela espera esta reserva terminar — que nasceu antes dela.
+        if not Fornecedor.objects.filter(pk=fornecedor.pk, status=Fornecedor.Status.APROVADO).exists():
+            raise ReservaInvalida("Esse pet shop não está recebendo agendamentos.")
         if fornecedor.tipo == Fornecedor.Tipo.FIXO:
             congelados = _agendar_fixo(reserva, fornecedor, itens, composicoes)
         else:
@@ -304,7 +310,9 @@ def _itens_congelados(agendamento, composicao):
 def _validar(cliente, fornecedor, itens, taxi_dog=False):
     if not itens:
         raise ReservaInvalida("Escolha pelo menos um pet.")
-    if not fornecedor.ativo:
+    # §17.11.19 A6, D18 (T-069): só `APROVADO` recebe reserva nova. Pausado
+    # continua atendendo o que já tem — nada aqui toca reserva existente.
+    if not fornecedor.aprovado:
         raise ReservaInvalida("Esse pet shop não está recebendo agendamentos.")
     tipo_item = ItemFixo if fornecedor.tipo == Fornecedor.Tipo.FIXO else ItemMovel
     if any(not isinstance(item, tipo_item) for item in itens):

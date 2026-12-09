@@ -85,7 +85,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 22. ✅ **Taxi dog, cartão da busca:** texto sobre `warning-bg` e `success-bg` em `text-text-main` — `taxi-dog.html` X6, X8, X9.
 23. ✅ **Componentes com alfa (app inteiro):** contornos sólidos; alfa só na camada de modal — `marca-identidade.md` §7.5 · `carrinho*`, `catalogo`, `busca*`, `escolher-horario*`, `cadastro-pet*`, `tutor-agendamentos`, `vagas-e-horarios`, `painel-*`, `conta-tutor*`, `agenda-do-dia`, `fila-do-dia`.
 24. ✅ **Checkout: conferir o recebedor:** *"Confira se o recebedor é {razão social}."* — `checkout-pix.html` R1, R2, R4–R7.
-25. ✅ **Tutor bloqueado** — `busca.html` 18, `busca-tablet-desktop.html` B6, `carrinho.html` 21, `carrinho-tablet-desktop.html` C12, `tutor-agendamentos.html` La.
+25. ✅ **Tutor bloqueado** *(step 2 desde 09/12/2026 — os mocks ficam para lá)* — `busca.html` 18, `busca-tablet-desktop.html` B6, `carrinho.html` 21, `carrinho-tablet-desktop.html` C12, `tutor-agendamentos.html` La.
 26. ✅ **Páginas de erro (T-077)** — `docs/arch/telas.md` §17.11.20 · `erros.html` E1–E7.
 27. ✅ **Custos do pet shop** — `docs/arch/modelagem-dados.md` §3.9.4–3.9.6 · `custos-pet-shop.html` 1–21, D1–D3, T1–T2, `resultado-do-mes.html` R1–R7.
 28. ✅ **Custos da plataforma** — `docs/arch/modelagem-dados.md` §3.9.7 · `painel-equipe.html` P22–P26, T10–T11.
