@@ -6,14 +6,16 @@ e nunca 500, pet de outro tutor como 404 (§16.1). O estado vive na sessão."""
 import datetime
 import html as html_stdlib
 import re
+from importlib import import_module
 from types import SimpleNamespace
 
 import pytest
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.utils.html import escape
 
-from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from catalogo.services import compor_atendimento
+from catalogo.models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
+from catalogo.services import compor_atendimento, servicos_nao_oferecidos, servicos_oferecidos
 from contas.models import PerfilCliente
 from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
@@ -21,7 +23,7 @@ from nucleo.services import ReservaInvalida
 from nucleo.templatetags.apresentacao import reais
 from nucleo.tempo import hoje_parede, instante_local
 from pets.models import Pet, Raca
-from pets.services import criar_pet
+from pets.services import SexoInvalido, criar_pet
 from tests.apoio_agenda import criar_agendamento
 from tests.apoio_ids import IDS_INVALIDOS
 
@@ -206,7 +208,7 @@ def test_observacao_permanente_aparece_so_para_leitura(cesta):
 
     bloco = _bloco(_pagina(cesta), cesta.pet)
 
-    assert "Do perfil do Thor: fica nervoso com secador" in bloco
+    assert "Do perfil de Thor: fica nervoso com secador" in bloco
     assert 'name="observacoes_permanentes"' not in bloco
 
 
@@ -627,3 +629,282 @@ def test_fornecedor_inativo_e_404(cesta, metodo, sufixo, corpo, esperado):
 @pytest.mark.django_db
 def test_get_nas_rotas_de_escrita_e_405(cesta):
     assert cesta.client.get(f"{_carrinho(cesta.fornecedor)}pets/").status_code == 405
+
+
+# ─── T-037 — G53 (bloqueado e indisponível com o motivo) e G54 (artigo do pet) ───
+
+MOTIVOS_DO_SEED = {
+    ("tosa-maquina", "CURTO"): "Pelo curto não tem comprimento para cortar na máquina.",
+    ("tosa-maquina", "DUPLO"): "A máquina corta o subpelo e prejudica o pelo e a regulação de temperatura.",
+    ("tosa-maquina", "DURO"): "A máquina amolece e desbota o pelo duro de forma permanente.",
+    ("tosa-tesoura", "CURTO"): "Pelo curto não tem comprimento para modelar na tesoura.",
+}
+
+
+def _oferecer(fornecedor, slug, especie="CAO", porte="PEQUENO", pelagem="LONGO", modo=PrecoServico.Modo.COBRADO):
+    """O pet shop passa a oferecer `slug` na célula dada (por padrão a da Mel)."""
+    item, _ = ItemCatalogo.objects.get_or_create(fornecedor=fornecedor, servico=Servico.objects.get(slug=slug))
+    PrecoServico.objects.create(
+        item_catalogo=item, especie=especie, porte=porte, pelagem=pelagem, modo=modo, preco_centavos=5000, duracao_minutos=30
+    )
+
+
+@pytest.mark.django_db
+def test_seed_do_motivo_tem_os_quatro_textos_e_pontuacao(cesta):
+    """§5.7 — o seed é reescrito: maiúscula no começo, ponto no fim, e as duas linhas de gato
+    (CURTO, máquina e tesoura) usam os textos do cão curto."""
+    linhas = AplicabilidadeServico.objects.select_related("servico")
+    assert linhas.count() == 6
+    for linha in linhas:
+        assert linha.motivo == MOTIVOS_DO_SEED[(linha.servico.slug, linha.pelagem)]
+        assert linha.motivo[0].isupper()
+        assert linha.motivo.endswith(".")
+    assert {(linha.servico.slug, linha.especie) for linha in linhas.filter(especie="GATO")} == {
+        ("tosa-maquina", "GATO"),
+        ("tosa-tesoura", "GATO"),
+    }
+
+
+@pytest.mark.django_db
+def test_migration_do_motivo_reescreve_o_texto_antigo_e_volta(cesta):
+    migration = import_module("catalogo.migrations.0007_motivos_completos_do_bloqueio")
+    AplicabilidadeServico.objects.filter(servico__slug="tosa-tesoura").update(motivo="não há comprimento a modelar")
+
+    migration.reescrever(apps, None)
+
+    assert {l.motivo for l in AplicabilidadeServico.objects.filter(servico__slug="tosa-tesoura")} == {
+        MOTIVOS_DO_SEED[("tosa-tesoura", "CURTO")]
+    }
+    migration.restaurar(apps, None)
+    assert {l.motivo for l in AplicabilidadeServico.objects.filter(servico__slug="tosa-tesoura")} == {
+        "não há comprimento a modelar"
+    }
+
+
+@pytest.mark.django_db
+def test_nao_oferecidos_traz_tipo_e_texto_e_servicos_oferecidos_nao_muda(cesta):
+    fornecedor = cesta.fornecedor
+    _oferecer(fornecedor, "tosa-maquina")  # Thor é CAO·CURTO: bloqueado pela plataforma
+    _oferecer(fornecedor, "hidratacao")  # só na célula da Mel: o Thor não tem
+    antes = list(servicos_oferecidos(fornecedor, cesta.pet).values_list("slug", flat=True))
+
+    nao = {n.servico.slug: n for n in servicos_nao_oferecidos(fornecedor, cesta.pet)}
+
+    assert nao["tosa-maquina"].tipo == "bloqueado"
+    assert nao["tosa-maquina"].texto == MOTIVOS_DO_SEED[("tosa-maquina", "CURTO")]
+    assert nao["hidratacao"].tipo == "indisponível"
+    assert nao["hidratacao"].texto == "Esse lugar não faz para o perfil de Thor."
+    assert list(servicos_oferecidos(fornecedor, cesta.pet).values_list("slug", flat=True)) == antes
+    assert "tosa-maquina" not in antes
+    assert "hidratacao" not in antes
+
+
+@pytest.mark.django_db
+def test_nao_oferecido_com_celula_no_nao_oferece_e_indisponivel(cesta):
+    _oferecer(cesta.fornecedor, "hidratacao")
+    _oferecer(cesta.fornecedor, "hidratacao", porte="GRANDE", pelagem="CURTO", modo=PrecoServico.Modo.NAO_OFERECE)
+
+    nao = servicos_nao_oferecidos(cesta.fornecedor, cesta.pet)
+
+    assert [(n.servico.slug, n.tipo) for n in nao] == [("hidratacao", "indisponível")]
+
+
+@pytest.mark.django_db
+def test_sem_oferta_em_perfil_nenhum_o_servico_nem_aparece(cesta):
+    """"Nem aparece" vale só para o que o pet shop não faz em perfil nenhum — mesmo o
+    que a plataforma bloquearia, e mesmo uma célula só `NAO_OFERECE`."""
+    _oferecer(cesta.fornecedor, "stripping", modo=PrecoServico.Modo.NAO_OFERECE)
+
+    assert [n.servico.slug for n in servicos_nao_oferecidos(cesta.fornecedor, cesta.pet)] == []
+
+
+@pytest.mark.django_db
+def test_servico_inativo_nao_aparece(cesta):
+    _oferecer(cesta.fornecedor, "hidratacao")
+    _oferecer(cesta.fornecedor, "tosa-maquina")
+    Servico.objects.filter(slug__in=["hidratacao", "tosa-maquina"]).update(ativo=False)
+
+    assert servicos_nao_oferecidos(cesta.fornecedor, cesta.pet) == []
+
+
+@pytest.mark.django_db
+def test_ordem_indisponivel_antes_de_bloqueado_cada_grupo_na_ordem_do_catalogo(cesta):
+    for slug in ("tosa-tesoura", "tosa-maquina", "trimming", "hidratacao"):
+        _oferecer(cesta.fornecedor, slug)
+    ordem = list(Servico.objects.values_list("slug", flat=True))  # `Servico.Meta.ordering`
+
+    nao = servicos_nao_oferecidos(cesta.fornecedor, cesta.pet)
+
+    indisponiveis = [n.servico.slug for n in nao if n.tipo == "indisponível"]
+    bloqueados = [n.servico.slug for n in nao if n.tipo == "bloqueado"]
+    assert [n.tipo for n in nao] == ["indisponível"] * len(indisponiveis) + ["bloqueado"] * len(bloqueados)
+    assert indisponiveis == [s for s in ordem if s in ("trimming", "hidratacao")]
+    assert bloqueados == [s for s in ordem if s in ("tosa-tesoura", "tosa-maquina")]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("sexo", "esperado"),
+    [("MACHO", "do Thor"), ("FEMEA", "da Thor"), (None, "de Thor"), ("X", "de Thor")],
+)
+def test_texto_do_indisponivel_leva_o_do_da_de_do_sexo_e_sexo_invalido_nao_estoura(cesta, sexo, esperado):
+    """A12 — sexo fora das opções vira "de" (sem artigo), nunca um erro no meio da tela."""
+    _oferecer(cesta.fornecedor, "hidratacao")
+    Pet.objects.filter(pk=cesta.pet.pk).update(sexo=sexo)
+    pet = Pet.objects.get(pk=cesta.pet.pk)
+
+    (n,) = servicos_nao_oferecidos(cesta.fornecedor, pet)
+
+    assert n.texto == f"Esse lugar não faz para o perfil {esperado}."
+
+
+@pytest.mark.django_db
+def test_criar_pet_recusa_sexo_fora_das_opcoes_na_porta_do_servico(cesta):
+    """A12 — a porta que grava é quem barra: o valor impossível nunca chega ao banco."""
+    antes = Pet.objects.count()
+
+    with pytest.raises(SexoInvalido):
+        criar_pet(
+            cliente=cesta.cliente,
+            nome="Rex",
+            especie="CAO",
+            raca=Raca.objects.get(nome="Shih Tzu", especie="CAO"),
+            peso_kg="8.00",
+            data_nascimento=datetime.date(2022, 1, 1),
+            sexo="X",
+        )
+
+    assert Pet.objects.count() == antes
+
+
+@pytest.mark.django_db
+def test_bloco_mostra_bloqueado_e_indisponivel_em_texto_sem_esmaecer(cesta):
+    _oferecer(cesta.fornecedor, "tosa-maquina")
+    _oferecer(cesta.fornecedor, "hidratacao")
+    _adicionar(cesta, cesta.pet)
+
+    bloco = _bloco(_pagina(cesta), cesta.pet)
+    texto = _texto(bloco)
+
+    assert "Hidratação · Não disponível. Esse lugar não faz para o perfil de Thor." in texto
+    assert f"Tosa na máquina · Não indicado. {MOTIVOS_DO_SEED[('tosa-maquina', 'CURTO')]}" in texto
+    assert texto.index("Hidratação") < texto.index("Tosa na máquina")  # indisponível antes de bloqueado
+    assert "<svg" in bloco  # o ícone
+    assert "opacity" not in bloco  # G53: nunca esmaecido
+    assert 'value="' + str(Servico.objects.get(slug="tosa-maquina").pk) + '"' not in bloco  # texto, nunca opção
+    assert bloco.count("disabled") == 0
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("sexo", "artigo"), [("MACHO", "o"), ("FEMEA", "a"), (None, "")])
+def test_o_texto_do_bloco_usa_o_artigo_do_sexo_do_pet(cesta, sexo, artigo):
+    Pet.objects.filter(pk=cesta.mel.pk).update(sexo=sexo, observacoes_permanentes="tem medo de secador")
+    _adicionar(cesta, cesta.mel)
+
+    texto = _texto(_bloco(_pagina(cesta), cesta.mel))
+
+    assert f"O que {artigo + ' ' if artigo else ''}Mel precisa?" in texto
+    assert f"Do perfil {({'o': 'do', 'a': 'da', '': 'de'})[artigo]} Mel: tem medo de secador" in texto
+
+
+@pytest.mark.django_db
+def test_pet_nao_atendido_vira_texto_com_o_perfil_e_nunca_o_botao_de_adicionar(cesta):
+    criar_pet(
+        cliente=cesta.cliente,
+        nome="Luna",
+        especie="GATO",
+        raca=Raca.objects.filter(especie="GATO").first(),
+        peso_kg="4.00",
+        data_nascimento=datetime.date(2022, 1, 1),
+        pelagem="CURTO",
+        sexo="FEMEA",
+    )
+
+    html = _pagina(cesta)
+    texto = _texto(html)
+
+    assert "Não disponível. Esse lugar não atende o perfil da Luna." in texto
+    assert "+ Luna" not in texto
+    assert "+ Mel" in texto  # controle: o pet atendido segue com o botão
+    assert "Nenhum dos seus pets pode ser atendido aqui." not in texto
+
+
+@pytest.mark.django_db
+def test_nenhum_pet_atendido_troca_o_continuar_pelas_saidas(cesta):
+    """O pet shop fixo sem catálogo não atende pet nenhum: sem "Escolher horário" nem
+    botão de adicionar — só o texto de cada pet e a saída *"Ver outros lugares"*."""
+    html = _pagina(cesta, cesta.fornecedor_a_fixo)
+    texto = _texto(html)
+
+    assert "Nenhum dos seus pets pode ser atendido aqui." in texto
+    assert "Não disponível. Esse lugar não atende o perfil de Thor." in texto
+    assert "Não disponível. Esse lugar não atende o perfil de Mel." in texto
+    assert "Ver outros lugares" in texto
+    assert "Escolher horário" not in texto
+    assert "Você ainda não tem pet cadastrado" not in texto
+    assert 'href="/busca/"' in html
+
+
+@pytest.mark.django_db
+def test_pet_nao_atendido_que_entrou_no_carrinho_tem_saida_e_nenhum_continuar(cesta):
+    """O link de um card ou o POST podem pôr no carrinho um pet que este lugar não atende
+    (o bloco existe, sem nada a escolher): o estado *"nenhum pet atendido"* aparece mesmo
+    assim — com a saída — e nem "Escolher horário" nem o aviso de "todos os pets" ficam."""
+    luna = criar_pet(
+        cliente=cesta.cliente,
+        nome="Luna",
+        especie="GATO",
+        raca=Raca.objects.filter(especie="GATO").first(),
+        peso_kg="4.00",
+        data_nascimento=datetime.date(2022, 1, 1),
+        pelagem="CURTO",
+        sexo="FEMEA",
+    )
+    Pet.objects.filter(pk__in=[cesta.pet.pk, cesta.mel.pk]).update(especie="GATO", pelagem="CURTO")  # nenhum é atendido
+    assert _adicionar(cesta, luna).status_code == 302
+
+    html = _pagina(cesta)
+    texto = _texto(html)
+
+    assert "Não disponível. Esse lugar não atende o perfil da Luna." in _texto(_bloco(html, luna))
+    assert "Nenhum dos seus pets pode ser atendido aqui." in texto
+    assert "Ver outros lugares" in texto
+    assert "Escolher horário" not in texto
+    assert "quando todos os pets tiverem" not in texto
+    assert "+ Thor" not in texto and "+ Mel" not in texto
+
+
+@pytest.mark.django_db
+def test_nao_oferecidos_respeita_o_fornecedor_e_o_item_ativo(cesta):
+    """§16.1 — a leitura é do pet shop pedido: a oferta de OUTRO fornecedor, ou de um item
+    que o próprio desativou, não vira "Não disponível"."""
+    _oferecer(cesta.fornecedor_b_movel, "hidratacao")
+    assert servicos_nao_oferecidos(cesta.fornecedor, cesta.pet) == []
+
+    _oferecer(cesta.fornecedor, "hidratacao")
+    assert [n.servico.slug for n in servicos_nao_oferecidos(cesta.fornecedor, cesta.pet)] == ["hidratacao"]
+
+    ItemCatalogo.objects.filter(fornecedor=cesta.fornecedor, servico__slug="hidratacao").update(ativo=False)
+    assert servicos_nao_oferecidos(cesta.fornecedor, cesta.pet) == []
+
+
+@pytest.mark.django_db
+def test_bloqueado_sem_oferta_nem_aparece_e_bloqueado_ganha_de_nao_oferece(cesta):
+    """Sem célula COBRADO/INCLUSO em perfil nenhum, nem o que a plataforma bloqueia aparece. E
+    com a célula do próprio pet em `NAO_OFERECE` ou até `COBRADO` num serviço bloqueado
+    (o pet shop vendia, a plataforma passou a barrar), o tipo é `bloqueado`."""
+    assert servicos_nao_oferecidos(cesta.fornecedor, cesta.pet) == []  # tosa-maquina bloqueada, mas ninguém oferece
+
+    _oferecer(cesta.fornecedor, "tosa-maquina")  # perfil da Mel
+    _oferecer(cesta.fornecedor, "tosa-maquina", porte="GRANDE", pelagem="CURTO", modo=PrecoServico.Modo.NAO_OFERECE)
+    assert [(n.servico.slug, n.tipo) for n in servicos_nao_oferecidos(cesta.fornecedor, cesta.pet)] == [
+        ("tosa-maquina", "bloqueado")
+    ]
+
+    PrecoServico.objects.filter(
+        item_catalogo__fornecedor=cesta.fornecedor, item_catalogo__servico__slug="tosa-maquina", porte="GRANDE"
+    ).update(modo=PrecoServico.Modo.COBRADO)
+    assert [(n.servico.slug, n.tipo) for n in servicos_nao_oferecidos(cesta.fornecedor, cesta.pet)] == [
+        ("tosa-maquina", "bloqueado")
+    ]
+    assert "tosa-maquina" not in servicos_oferecidos(cesta.fornecedor, cesta.pet).values_list("slug", flat=True)

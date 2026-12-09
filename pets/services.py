@@ -85,6 +85,19 @@ def condicoes_do_pet(pet, data):
     return slugs
 
 
+def preposicao_de(pet):
+    """`"do"` (macho) · `"da"` (fêmea) · `"de"` (não informado) — o "de" com o artigo
+    do pet, para o texto falar "o banho do Thor" / "da Lulu" / "de Mel"
+    (`marca-identidade.md` §5.2.1, G54). Qualquer valor que não seja macho ou fêmea
+    cai em `"de"`: sem artigo, nunca um palpite — e nunca um 500 no meio da
+    tela (A12). A porta que grava (`criar_pet`) é quem recusa o valor impossível."""
+    if pet.sexo == Sexo.MACHO:
+        return "do"
+    if pet.sexo == Sexo.FEMEA:
+        return "da"
+    return "de"
+
+
 class SexoInvalido(Exception):
     """A12 — sexo fora de `Sexo` é recusado na porta do serviço: o campo não tem
     CHECK (§4.9), e um valor impossível viraria artigo errado na tela em silêncio

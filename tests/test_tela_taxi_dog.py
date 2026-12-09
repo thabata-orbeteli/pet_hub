@@ -151,7 +151,7 @@ def test_taxi_dog_entra_numa_linha_propria_uma_vez_por_reserva(loja):
 
     assert resposta.status_code == 302
     assert re.search(r'name="taxi_dog" value="1"[^>]*checked', _secao(html))
-    assert _rodape(html).startswith("Thor e Mel R$ 180,00 Taxi dog (busca e entrega) R$ 40,00 Total R$ 220,00")
+    assert _rodape(html).startswith("Subtotal · Thor e Mel R$ 180,00 Taxi dog (busca e entrega) R$ 40,00 Total R$ 220,00")
     assert "R$ 80,00" not in html
 
 
@@ -166,7 +166,7 @@ def test_taxi_dog_incluso_mostra_incluso_e_nunca_zero(loja):
 
     assert "Taxi dog · busca e entrega Em Casa · Rua do Tutor, 10 Incluso" in _texto(_secao(antes))
     assert "Taxi dog · busca e entrega Busca e entrega no endereço abaixo Incluso" in _texto(_secao(depois))
-    assert _rodape(depois).startswith("Thor R$ 90,00 Taxi dog (busca e entrega) Incluso Total R$ 90,00")
+    assert _rodape(depois).startswith("Subtotal · Thor R$ 90,00 Taxi dog (busca e entrega) Incluso Total R$ 90,00")
     assert "R$ 0,00" not in antes + depois
 
 

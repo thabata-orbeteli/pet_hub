@@ -5,7 +5,7 @@ from decimal import Decimal
 from fornecedores.models import MINUTOS_DA_GRADE, PoliticaCondicao
 from nucleo.services import ReservaInvalida
 from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, CondicaoPet
-from pets.services import condicoes_do_pet
+from pets.services import condicoes_do_pet, preposicao_de
 
 from .models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
 
@@ -77,6 +77,57 @@ def servicos_oferecidos(fornecedor, pet):
     o preço e a duração continuam sendo de `compor_atendimento`."""
     ofertados = celulas_oferecidas(pet).filter(item_catalogo__fornecedor=fornecedor)
     return Servico.objects.filter(id__in=ofertados.values("item_catalogo__servico_id"))
+
+
+TIPO_BLOQUEADO = "bloqueado"
+TIPO_INDISPONIVEL = "indisponível"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ServicoNaoOferecido:
+    """G53 — um serviço que o pet shop faz, mas não para ESTE pet, com o texto pronto
+    para a tela. `tipo`: `bloqueado` (a plataforma barra, §5.7 — `texto` é o
+    `AplicabilidadeServico.motivo`) ou `indisponível` (o pet shop não faz para
+    esse perfil — `NAO_OFERECE` ou célula nunca cadastrada)."""
+
+    servico: Servico
+    tipo: str
+    texto: str
+
+
+def servicos_nao_oferecidos(fornecedor, pet):
+    """G53 (T-037) — o que o carrinho mostra COM O MOTIVO, em vez de omitir: os
+    serviços que o fornecedor oferece em ALGUM perfil e que `servicos_oferecidos`
+    não traz para este pet. Leitura ao lado de `servicos_oferecidos`, que NÃO
+    muda — a busca e a composição dependem de ela trazer só o oferecido.
+
+    "Nem aparece" vale para o que o fornecedor não oferece em perfil nenhum, e
+    para serviço `ativo=False` (§5, §5.7, §6.2). Ordem: indisponível antes de
+    bloqueado, cada grupo na ordem do catálogo (`Servico.Meta.ordering`). Um
+    serviço bloqueado pela plataforma é sempre `bloqueado`, mesmo que a célula do
+    fornecedor seja `NAO_OFERECE` — o dano ao pet é o motivo que importa."""
+    oferecidos = set(servicos_oferecidos(fornecedor, pet).values_list("pk", flat=True))
+    do_fornecedor = Servico.objects.filter(
+        ativo=True,
+        id__in=PrecoServico.objects.filter(
+            item_catalogo__fornecedor=fornecedor,
+            item_catalogo__ativo=True,
+            modo__in=[PrecoServico.Modo.COBRADO, PrecoServico.Modo.INCLUSO],
+        ).values("item_catalogo__servico_id"),
+    )
+    motivos = dict(
+        AplicabilidadeServico.objects.filter(especie=pet.especie, pelagem=pet.pelagem).values_list("servico_id", "motivo")
+    )
+    texto_indisponivel = f"Esse lugar não faz para o perfil {preposicao_de(pet)} {pet.nome}."
+    indisponiveis, bloqueados = [], []
+    for servico in do_fornecedor:
+        if servico.pk in oferecidos:
+            continue
+        if servico.pk in motivos:
+            bloqueados.append(ServicoNaoOferecido(servico, TIPO_BLOQUEADO, motivos[servico.pk]))
+        else:
+            indisponiveis.append(ServicoNaoOferecido(servico, TIPO_INDISPONIVEL, texto_indisponivel))
+    return indisponiveis + bloqueados
 
 
 def _arredondar_preco_para_cima_na_dezena_de_centavos(preco_centavos):
