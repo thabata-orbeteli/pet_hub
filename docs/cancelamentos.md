@@ -428,7 +428,8 @@ revisá-la com dado do piloto.
 > (`notificacoes.md` §10, *"Fechar o dia, reserva que ainda não foi paga"*). *"Fechar o dia"* é
 > **só do dono**.
 
-> ✅ ***Pausa do fornecedor e bloqueio do tutor não cancelam reservas***
+> ✅ ***Pausa do fornecedor e bloqueio do tutor não cancelam reservas*** *(o bloqueio do tutor é
+> step 2 desde 09/12/2026; a pausa vale no MVP)*
 > (`docs/arch/telas.md` §17.11.19 itens 18 e 19). **Pausar** só tira o fornecedor da busca e impede
 > reservas novas — o dono pausado continua atendendo o que já foi vendido; cancelamento pela
 > plataforma é step 2 (`docs/arch/roadmap.md` §8.25). **Bloquear o tutor** só impede reservas

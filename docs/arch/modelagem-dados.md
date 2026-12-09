@@ -1709,12 +1709,10 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 >   Pendente igual ao aprovado é recusado no banco. O motivo da recusa mora no histórico.
 >   `Empresa.chave_pix` nasce aqui, nula — o tipo e o formato são da T-071, o checkout da T-013.
 > - **`AcaoAdministrativa`** (`ModeloImutavel`): ator, ação, alvo (`fornecedor` **ou** `cliente`,
->   CHECK), `mudanca` (só em aprovar/recusar mudança), motivo (obrigatório em recusar e recusar
->   mudança). **Bloquear exige `motivo_categoria`** (lista fixa: não comparecimento repetido,
->   comportamento, fraude, outro; CHECK) **e o texto é opcional**. **Só inserção por trigger no
->   banco**, como o `AgendamentoEvento`; toda FK `PROTECT`. **Única exceção, a LGPD** (09/12/2026,
->   Thábata): numa linha de cliente, o `UPDATE` que só esvazia o `motivo` passa — a exclusão da
->   conta apaga o texto livre, a categoria fica (`docs/arch/seguranca-lgpd.md` §16.4).
+>   CHECK), `mudanca` (só em aprovar/recusar mudança), motivo (obrigatório em recusar e
+>   bloquear). **Só inserção por trigger no banco**, como o `AgendamentoEvento`; toda FK `PROTECT`.
+>   **Bloquear e desbloquear são step 2** *(09/12/2026, Thábata)*: a coluna `cliente` e as duas
+>   ações são só espaço — nada as grava no MVP; a regra do motivo e a LGPD dele são do step 2.
 > - **CNPJ**: só os 14 dígitos; dígito verificador no validator do campo e em
 >   `services.conferir_cnpj`, que também recusa o CNPJ que outra empresa tem **ou espera aprovar**.
 

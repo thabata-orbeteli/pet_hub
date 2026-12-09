@@ -1406,8 +1406,8 @@ mostra para o tutor pagar (§10.4 item 2) · houver pendência aberta para esta 
 **Objetivo.** O back-office da dona com ações: aprovar e recusar cadastro e mudanças pendentes
 (antigo e novo lado a lado), **digitar a coordenada** do Pet Shop na aprovação (serviço da
 T-038), pausar e
-reativar, bloquear e desbloquear tutor — com as telas do tutor bloqueado e do fornecedor
-pausado; **gerar o link de redefinição de senha** de um tutor ou dono, para a dona copiar e mandar
+reativar — com a tela do fornecedor pausado *(bloquear e desbloquear tutor saíram: step 2,
+09/12/2026)*; **gerar o link de redefinição de senha** de um tutor ou dono, para a dona copiar e mandar
 pelo WhatsApp — o mesmo link do e-mail da T-014, com a mesma validade; a dona nunca vê nem
 define a senha *(09/12/2026 — no teste o e-mail não chega a terceiros, G82)*; confirmação em toda ação; atualização a cada 1 minuto; **contato da equipe em
 configuração** (§17.11.19 H).
@@ -1418,19 +1418,14 @@ configuração** (§17.11.19 H).
 - testes:
   - toda ação → 403 para tutor e fornecedor;
   - recusa sem motivo é recusada;
-  - *(T-069, 09/12/2026)* bloquear exige a **categoria do motivo** (lista fixa,
-    `AcaoAdministrativa.MotivoBloqueio`) e o texto livre é opcional; a tela avisa para não pôr
-    dado pessoal no texto (§17.11.19 item 19);
-  - tutor bloqueado não cria reserva pelo serviço (não só pela tela);
-  - o tutor bloqueado cancela e paga o que já tinha;
   - toda ação gera uma linha no histórico;
   - o link de redefinição gerado no back-office vale uma vez e expira como o do e-mail.
-- tela: back-office (em análise, mudanças pendentes, ações) e as telas de pausado e bloqueado —
-  pendências **15 e 25**; e a **35 (c)**: na ficha de aprovação, *"Onde atende"* por cidade, com
+- tela: back-office (em análise, mudanças pendentes, ações) e a tela de pausado — pendência
+  **15** *(a 25, do tutor bloqueado, é step 2)*; e a **35 (c)**: na ficha de aprovação, *"Onde atende"* por cidade, com
   *"Ver os {N} bairros"* (`painel-equipe.html` P8, P12, P13).
 
 **Para se.** depois da T-071 e da T-065 e da T-038 e da T-014 *(09/12 — o link de redefinição nasce lá)* · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **15 e 25**.
+*"Pendências para o designer"* (`docs/telas.md`) — **15**.
 
 ### T-073 · back-office: fichas, clientes e movimentado
 
@@ -1897,13 +1892,9 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   seguem o que o G108 decidir.
 - o fluxo completo do `docs/arch/seguranca-lgpd.md` §16.4.1: senha para confirmar
   e saída da conta na hora; e-mail *"Sua conta foi excluída"*; **aguardando Pix conta como
-  reserva futura ativa**, e a recusa lista as saídas; **o tutor bloqueado pode excluir**.
+  reserva futura ativa**, e a recusa lista as saídas *(o tutor bloqueado é step 2 desde 09/12/2026)*.
   - testes: excluir exige a senha; aguardando Pix impede a exclusão; o e-mail sai antes da
     anonimização.
-- *(T-069, 09/12/2026)* a anonimização chama `fornecedores.services.apagar_texto_dos_motivos_do_cliente`:
-  o texto livre do motivo de bloquear/desbloquear o tutor é apagado; a linha e a categoria ficam
-  (`docs/arch/seguranca-lgpd.md` §16.4). Teste: depois de excluir, o motivo está vazio e a
-  categoria continua.
 - tela: `conta-tutor.html` (22–28) e `conta-tutor-tablet-desktop.html` (K20, K21) — pendência
   **17** *(resolvida)*.
 

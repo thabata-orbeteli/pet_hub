@@ -636,8 +636,9 @@ Solução: confirmar o peso antes de cada agendamento enquanto for filhote — e
  
 **Multa é instrumento do lado do cliente; distribuição é do lado do fornecedor.**
  
-**Quem pode ser bloqueado, no MVP, é só o cliente.** Com pouca oferta, suspender um pet
-shop pode significar zero cobertura numa região.
+**Bloquear (banir) cliente ou fornecedor é step 2** *(09/12/2026)*. No MVP a equipe só pausa,
+reativa e recusa fornecedor; como banir, de quem e com que regras se pensa no step 2, olhando
+como outras plataformas fazem.
  
 **Remarcar antes de estornar** — a tela oferece, nesta ordem: outros horários do mesmo
 fornecedor · outros pet shops na região · cancelar e receber o estorno. **Sugerir, não
@@ -1199,6 +1200,9 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 - **Ida e volta do taxi dog como serviços separados** — só a ida, só a volta, ou endereços
   diferentes para buscar e entregar.
 - **Ordenar a busca por disponibilidade** — *"Próxima vaga"* continua no cartão.
+- **Bloquear (banir) cliente e fornecedor** — quem pode ser bloqueado, o que acontece com as
+  reservas, o motivo e a LGPD dele; pensado a partir de como outras plataformas fazem
+  *(09/12/2026)*. No MVP só existem pausar, reativar e recusar fornecedor.
 - **Filtrar a busca por data** — mostrar só quem tem horário no dia escolhido. No MVP aparece
   todo fornecedor aprovado, com catálogo, que atende a região, com ou sem vaga aberta; o tutor
   abre a agenda e escolhe *(09/12/2026)*.

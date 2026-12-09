@@ -68,12 +68,6 @@ dois se resolvem assim:
   (`Reserva.endereco_bairro_escolhido_pelo_tutor`, `docs/arch/modelagem-dados.md` §3.8.1, §3.8.4) —
   não é dado pessoal sozinha, mas descreve o endereço e é zerada **junto** com os seis: volta a
   `False` (é `NOT NULL`, fora do CHECK; T-062). A T-042, que executa a anonimização, a inclui;
-- no histórico de ações administrativas (`AcaoAdministrativa`), as linhas de **bloquear e
-  desbloquear** o tutor **permanecem**, mas o **texto livre do motivo é apagado**
-  (`fornecedores.services.apagar_texto_dos_motivos_do_cliente`) — ele pode trazer dado pessoal. A
-  ação, a data, quem fez e a **categoria do motivo** (lista fixa, sem dado pessoal) ficam; é o que
-  guarda, por exemplo, o registro de um bloqueio por fraude (§16.4.1 item 5). É a única escrita
-  que o trigger do histórico aceita depois do INSERT *(09/12/2026, T-069)*. A T-042 a chama;
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
 #### 16.4.1 O fluxo da exclusão (pendência 17) → **T-042**
@@ -89,7 +83,7 @@ dois se resolvem assim:
    §17.11.19 H). **Sem prometer recuperação.** Texto em `notificacoes.md` §10.1.
 3. **Reserva aguardando Pix conta como reserva futura ativa e impede a exclusão.** A recusa
    lista: confirmada → *"Cancelar ou remarcar"*; aguardando Pix → *"Cancelar (sem custo)"*.
-4. **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
+4. *(Bloquear tutor é step 2 desde 09/12/2026 — a regra abaixo fica para lá.)* **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
    item 19).
 5. **Retenção:** guarda o histórico anonimizado (permitido, LGPD art. 16, IV). **O que precisa
    continuar identificável, e por quanto tempo, depende do advogado (G60).** Exemplos a validar:

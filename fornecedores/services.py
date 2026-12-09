@@ -359,16 +359,3 @@ def pausar(fornecedor, ator, motivo=""):
 
 def reativar(fornecedor, ator, motivo=""):
     return mudar_status(fornecedor, Status.APROVADO, ator=ator, motivo=motivo)
-
-
-# ─── Histórico e LGPD (§16.4 — T-069, decidido em 09/12/2026) ───
-
-
-def apagar_texto_dos_motivos_do_cliente(cliente):
-    """Esvazia o texto livre do motivo nas linhas de bloquear/desbloquear deste
-    cliente — o texto pode trazer dado pessoal, e a conta excluída não deixa
-    rastro dele. A linha continua: ação, data, ator e `motivo_categoria` (que
-    nunca tem dado pessoal). É a única escrita que o trigger do histórico aceita
-    depois do INSERT. Quem chama é a exclusão de conta (T-042). Devolve quantas
-    linhas mudaram."""
-    return AcaoAdministrativa.objects.filter(cliente=cliente).exclude(motivo="").update(motivo="")
