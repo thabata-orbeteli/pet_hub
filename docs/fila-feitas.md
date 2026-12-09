@@ -36,4 +36,5 @@
 - T-016 · meus agendamentos: lista + detalhe, leitura · #104
 - T-062 · endereços do tutor: vários salvos, com apelido · #106
 - T-037 · serviço bloqueado ou indisponível, com o motivo + `Pet.sexo` nos textos · #105
+- T-083 · bairro em uso nunca é desativado (G79) · #107
 - T-065 · Painel da equipe (monitoramento) · #109

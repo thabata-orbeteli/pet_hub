@@ -1,6 +1,8 @@
+from django import forms
 from django.contrib import admin
 
 from .models import BairroNaoReconhecido, ConsultaViaCep, Regiao, RegiaoApelido, RegiaoFaixaCep
+from .services import BairroEmUso, conferir_desativacao_regiao, desativar_regiao
 
 
 class RegiaoFaixaCepInline(admin.TabularInline):
@@ -13,12 +15,55 @@ class RegiaoApelidoInline(admin.TabularInline):
     extra = 0
 
 
+class RegiaoForm(forms.ModelForm):
+    """G79 (T-083) — desativar um bairro em uso é recusado, com o motivo em
+    `ativa`, em vez de 500. A regra consulta outras linhas e não trava, então o
+    form a chama no `clean()` (`architecture.md` §4.1.1); o `save_model` confere
+    de novo pelo serviço. Reativar não passa por aqui."""
+
+    class Meta:
+        model = Regiao
+        fields = "__all__"
+
+    @property
+    def desativando(self):
+        return (
+            self.instance.pk is not None
+            and "ativa" in self.changed_data
+            and self.cleaned_data.get("ativa") is False
+        )
+
+    def clean(self):
+        dados = super().clean()
+        if self.desativando:
+            try:
+                conferir_desativacao_regiao(self.instance)
+            except BairroEmUso as erro:
+                self.add_error("ativa", str(erro))
+        return dados
+
+
 @admin.register(Regiao)
 class RegiaoAdmin(admin.ModelAdmin):
+    """⚠️ A única porta do Admin que muda `ativa` é o formulário (G79). Edição na
+    lista (`list_editable`) e ação em lote que mexa em `ativa` passariam por fora
+    do `RegiaoForm` — quem criar uma precisa passar pelo serviço, e o teste das
+    portas (`tests/test_bairro_em_uso.py`) falha até lá."""
+
+    form = RegiaoForm
     list_display = ("nome", "uf", "tipo", "pai", "ativa")
     list_filter = ("tipo", "uf", "ativa")
     search_fields = ("nome",)
     inlines = [RegiaoFaixaCepInline, RegiaoApelidoInline]
+
+    def save_model(self, request, obj, form, change):
+        if form.desativando:
+            # G79 — bairro em uso nunca é desativado. Uma fonte gravada entre o
+            # `clean()` e aqui faz o serviço levantar `BairroEmUso` sem form para
+            # mostrar: o Admin devolve 500 e nada muda (G109 a).
+            desativar_regiao(obj)
+        else:
+            super().save_model(request, obj, form, change)
 
 
 @admin.register(BairroNaoReconhecido)

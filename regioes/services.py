@@ -1,7 +1,8 @@
+import dataclasses
 import re
 import uuid
 
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from .models import Regiao, RegiaoFaixaCep
 
@@ -101,3 +102,91 @@ def resolver_regiao_por_cep(cep):
         .first()
     )
     return faixa.regiao if faixa else None
+
+
+# ─── G79 (T-083): bairro em uso nunca é desativado ───
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class UsoDoBairro:
+    """Uma fonte que aponta para o bairro e quantas linhas dela apontam."""
+
+    fonte: str
+    quantidade: int
+
+    def __str__(self):
+        return f"{self.fonte} ({self.quantidade})"
+
+
+class BairroEmUso(Exception):
+    """G79 — desativar um bairro em uso tiraria da busca o que aponta para ele
+    (o Pet Shop gravado ali some, a área do taxi dog e a do Pet Móvel deixam de
+    cobrir, G78). A correção de nome errado, duplicado ou aposentado é o apelido."""
+
+    def __init__(self, bairro, usos):
+        self.bairro = bairro
+        self.usos = tuple(usos)
+        super().__init__(
+            f"{bairro} está em uso e não pode ser desativado: "
+            f"{', '.join(str(uso) for uso in self.usos)}. "
+            "Nome errado, duplicado ou aposentado se corrige por apelido."
+        )
+
+
+ENDERECO_DE_TUTOR = "endereço de tutor"
+ENDERECO_DE_FORNECEDOR = "endereço de fornecedor"
+AREA_DE_TAXI_DOG = "área de taxi dog"
+AREA_DE_PET_MOVEL = "área de Pet Móvel"
+
+
+def bairro_em_uso(bairro):
+    """G79 — a regra única de "bairro em uso" (`docs/arch/modelagem-dados.md`
+    §3.8.2): as fontes que apontam **direto** para ele — endereço de tutor,
+    endereço de fornecedor, área de taxi dog, área de Pet Móvel —, na ordem
+    fixa, só as que têm alguma linha. Vazio = livre.
+
+    Toda linha conta, de qualquer fornecedor ou tutor, ativo ou não: a regra é
+    "aponta para ele", e quem decide o resto é a curadoria (G73), que reusa esta
+    função. Linha que aponta para a cidade-pai **não** conta — ela não muda
+    quando o bairro sai.
+
+    Pelas relações reversas de `Regiao`, sem importar `contas` nem
+    `fornecedores`: `regioes` é a camada de baixo, e eles a importam."""
+    Tipo = bairro.atendimentos.model.Tipo
+    por_tipo = dict(
+        bairro.atendimentos.order_by().values_list("tipo").annotate(quantidade=Count("pk"))
+    )
+    contagens = (
+        (ENDERECO_DE_TUTOR, bairro.enderecos.count()),
+        (ENDERECO_DE_FORNECEDOR, bairro.fornecedores.count()),
+        (AREA_DE_TAXI_DOG, por_tipo.get(Tipo.TAXI_DOG, 0)),
+        (AREA_DE_PET_MOVEL, por_tipo.get(Tipo.ATENDIMENTO_MOVEL, 0)),
+    )
+    return tuple(UsoDoBairro(fonte, quantidade) for fonte, quantidade in contagens if quantidade)
+
+
+def conferir_desativacao_regiao(regiao):
+    """Sem salvar: recusa com `BairroEmUso` se a região, como está no banco, é um
+    bairro **ativo** em uso (G79). Cidade e região já inativa não têm o que
+    conferir aqui — reativar nunca é barrado.
+
+    ⚠️ **Sem lock, de propósito (G109).** As FKs do Django no Postgres são
+    `DEFERRABLE INITIALLY DEFERRED`: quem grava um endereço ou uma área só toca a
+    linha da região no commit, então um FOR UPDATE aqui não faria ninguém esperar.
+    Fechar a corrida é dos caminhos que gravam, não deste."""
+    atual = Regiao.objects.get(pk=regiao.pk)
+    if atual.tipo != Regiao.Tipo.BAIRRO or not atual.ativa:
+        return
+    usos = bairro_em_uso(atual)
+    if usos:
+        raise BairroEmUso(atual, usos)
+
+
+def desativar_regiao(regiao):
+    """Salva a instância recebida com `ativa=False` (o Admin já pôs nela os
+    outros campos editados), depois de `conferir_desativacao_regiao`.
+    Idempotente."""
+    conferir_desativacao_regiao(regiao)
+    regiao.ativa = False
+    regiao.save()
+    return regiao
