@@ -97,7 +97,7 @@ def horarios_reservaveis_fixo(fornecedor, data_local, pedidos, *, taxi_dog=False
     em que pelo menos um pet cabe. `taxi_dog`: o tutor escolheu busca e entrega —
     a janela começa depois do deslocamento médio (§3.5.7).
 
-    Fornecedor inativo ou dia fora da janela de antecedência: `()`, sem
+    Fornecedor não `APROVADO` (T-069) ou dia fora da janela de antecedência: `()`, sem
     compor e sem ler a agenda. Serviço que o fornecedor não oferece ao pet, ou
     condição que ele não atende na data, levanta a `ReservaInvalida` da
     composição — a mesma mensagem que o checkout daria. Fornecedor móvel,
@@ -109,7 +109,7 @@ def horarios_reservaveis_fixo(fornecedor, data_local, pedidos, *, taxi_dog=False
         raise ValueError("Sem pet não há o que reservar.")
     if len({pet.pk for pet in pets}) != len(pets):
         raise ValueError("Cada pet entra uma vez — como em criar_reserva.")
-    if not fornecedor.ativo:
+    if not fornecedor.aprovado:
         return ()
     primeiro, ultimo = janela_de_antecedencia(fornecedor, taxi_dog=taxi_dog)
     if not _dia_toca_a_janela(data_local, primeiro, ultimo):

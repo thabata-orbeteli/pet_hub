@@ -969,7 +969,7 @@ def test_fornecedor_inativo_e_404(horario, abertas, metodo, sufixo, corpo, esper
     _escolher(horario, abertas.terca, horario.pet)
     assert _chamar(horario, abertas.terca, metodo, sufixo, corpo).status_code == esperado  # controle
 
-    Fornecedor.objects.filter(pk=horario.fornecedor.pk).update(ativo=False)
+    Fornecedor.objects.filter(pk=horario.fornecedor.pk).update(status=Fornecedor.Status.PAUSADO)
 
     assert _chamar(horario, abertas.terca, metodo, sufixo, corpo).status_code == 404
 

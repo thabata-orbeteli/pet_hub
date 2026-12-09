@@ -83,7 +83,7 @@ dois se resolvem assim:
    §17.11.19 H). **Sem prometer recuperação.** Texto em `notificacoes.md` §10.1.
 3. **Reserva aguardando Pix conta como reserva futura ativa e impede a exclusão.** A recusa
    lista: confirmada → *"Cancelar ou remarcar"*; aguardando Pix → *"Cancelar (sem custo)"*.
-4. **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
+4. *(Bloquear tutor é step 2 desde 09/12/2026 — a regra abaixo fica para lá.)* **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
    item 19).
 5. **Retenção:** guarda o histórico anonimizado (permitido, LGPD art. 16, IV). **O que precisa
    continuar identificável, e por quanto tempo, depende do advogado (G60).** Exemplos a validar:

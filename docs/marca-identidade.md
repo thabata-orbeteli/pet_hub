@@ -396,7 +396,7 @@ cancelar sem custo até {data_limite}."*).
 | Pet não atendido *(pendência 20)* | **"Não disponível."** + "Esse lugar não atende o perfil {da/do/de} {pet}." |
 | Endereço fora da área *(pendência 20)* | **"Fora da área."** + "Esse lugar não atende {região}." (no taxi dog, o texto da L21) |
 | Nenhum pet / endereço *(pendência 20)* | "Nenhum dos seus pets pode ser atendido aqui." · "Nenhum endereço salvo fica na área deste pet shop." + "Ver outros lugares" / "Adicionar endereço" |
-| Tutor bloqueado *(pendência 25)* | "Sua conta está bloqueada para novos agendamentos." + "As reservas que você já tem continuam valendo." + "Fale com a equipe" |
+| Tutor bloqueado *(pendência 25 — step 2 desde 09/12/2026)* | "Sua conta está bloqueada para novos agendamentos." + "As reservas que você já tem continuam valendo." + "Fale com a equipe" |
 
 ### 6.8 Escolher horário ✅
 

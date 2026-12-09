@@ -38,7 +38,7 @@ from agendamentos.services.reserva import (
     criar_reserva,
 )
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from fornecedores.models import PoliticaCondicao, Profissional
+from fornecedores.models import Fornecedor, PoliticaCondicao, Profissional
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.services import ErroDeReserva
 from nucleo.tempo import fuso_parede, hoje_parede
@@ -845,8 +845,8 @@ def test_fornecedor_inativo_nao_tem_horario(fixo):
     banho = _cadastrar_banho(fixo.fornecedor)
     assert _reservaveis(fixo, banho, [fixo.thor]) != ()  # controle positivo
 
-    fixo.fornecedor.ativo = False
-    fixo.fornecedor.save(update_fields=["ativo"])
+    fixo.fornecedor.status = Fornecedor.Status.PAUSADO
+    fixo.fornecedor.save(update_fields=["status"])
 
     assert _reservaveis(fixo, banho, [fixo.thor]) == ()
 

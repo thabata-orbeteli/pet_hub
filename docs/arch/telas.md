@@ -775,7 +775,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 > ✅ ***É o back-office da dona, com ações*** (§17.11.19 E). O que
 > está abaixo continua valendo como o bloco **"Hoje"** do back-office; o *"somente leitura"* e o
 > *"leva ao Admin filtrado"* valem só para esse bloco, e o **Django Admin fica só para
-> emergência**. Aprovar, recusar, pausar e bloquear são do back-office (T-072, T-073).
+> emergência**. Aprovar, recusar e pausar são do back-office (T-072, T-073); bloquear é step 2.
 
 Tela da equipe da plataforma (superusuário), **somente leitura**: a equipe **só olha e liga** —
 quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é interna). Mock:
@@ -837,8 +837,14 @@ pessoa da plataforma com acesso ao back-office.
    status. **CNPJ, razão social e chave Pix moram na `Empresa`** (o titular da chave é o CNPJ);
    **endereço e coordenada, no `Fornecedor`**. **Cada mudança pendente fica junto do campo que ela
    muda** (item 16). Tabela em `docs/arch/modelagem-dados.md` §3.9.1. → **T-069**.
-6. **Aparece na busca só quem está `APROVADO`, tem catálogo e tem vaga aberta.** Enquanto faltar
-   algo, o painel do dono mostra *"Para aparecer na busca falta: catálogo, vagas"*.
+6. **Aparece na busca só quem está `APROVADO` e tem catálogo — com ou sem vaga aberta.**
+   *(09/12/2026, Thábata — Dúvida 1 da T-069.)* O tutor vê quem atende a região dele (o Pet Móvel
+   que cobre o endereço e o Pet Shop da cidade), abre a agenda e escolhe o horário; o móvel sem vaga
+   continua na lista com *"sem vaga aberta ainda"* (`docs/arch/modelagem-dados.md` §3.5.5.8).
+   "Catálogo" = ao menos uma célula vendável (item ativo, serviço ativo, cobrado ou incluso).
+   Enquanto faltar catálogo, o painel do dono mostra *"Para aparecer na busca falta: catálogo"*;
+   vaga aberta não é condição para aparecer. **Filtrar a busca por data é step 2**
+   (`architecture.md` §6, 09/12/2026).
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
    Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
    `notificacoes.md` §10.1), e o estado aparece no painel.
@@ -878,25 +884,22 @@ pessoa da plataforma com acesso ao back-office.
 17. **Endereço da loja aprovado** → as reservas futuras mostram o endereço novo, e cada tutor com
     reserva recebe o aviso de endereço novo (`notificacoes.md` §10, *"Endereço novo da loja"*).
 
-**D. Pausa, bloqueio e histórico** → **T-069, T-072**
+**D. Pausa e histórico** → **T-069, T-072**
 
 18. **Pausar fornecedor só tira da busca e impede reservas novas. Não mexe nas reservas
     existentes**: o dono pausado continua atendendo. A confirmação mostra o impacto (*"{N}
     reservas futuras e {M} aguardando Pix continuam valendo"*). **Cancelamento pela plataforma
     fica para o step 2** (`docs/arch/roadmap.md` §8.25).
-19. **Bloquear cliente impede reservas novas, com recusa no serviço, não só na tela.**
-    - Não mexe nas reservas existentes. Uma reserva já criada e aguardando Pix continua valendo e
-      pode ser paga.
-    - O tutor bloqueado entra, vê, cancela e paga o que já tem.
-    - O carrinho montado continua guardado; o aviso fica no lugar do botão de continuar.
-    - **O motivo é obrigatório e só a equipe vê.**
-    - O tutor bloqueado pode excluir a conta, pela mesma regra de qualquer tutor
-      (`docs/arch/seguranca-lgpd.md` §16.4).
+19. **Bloquear (banir) cliente ou fornecedor é step 2** *(09/12/2026, Thábata)*. Como banir, de
+    quem, o que acontece com as reservas, o motivo e a LGPD dele se pensam no step 2, olhando
+    outras plataformas (`produto.md`, step 2). As regras que estavam aqui (recusa no serviço, tutor
+    bloqueado vê e paga o que tem, motivo só da equipe) ficam de ponto de partida para lá.
 20. **Histórico único de ações administrativas:** ator, ação, alvo, motivo, data. **Só aceita
     inserção, nunca edição nem exclusão.** Cobre aprovar, recusar, pausar, reativar, aprovar e
-    recusar mudança pendente, bloquear e desbloquear. A ficha mostra o histórico.
+    recusar mudança pendente. A ficha mostra o histórico. *(Bloquear e desbloquear entram no
+    step 2; o modelo já tem o espaço.)*
 
-**E. Back-office da dona** (amplia o §17.11.18; pendências 15 e 25) → **T-072, T-073, T-074**
+**E. Back-office da dona** (amplia o §17.11.18; pendência 15; a 25, do tutor bloqueado, é step 2) → **T-072, T-073, T-074**
 
 21. **Back-office próprio, com ações. O Django Admin fica só para emergência**, fora do dia a dia.
     Toda pessoa da equipe usa o back-office.

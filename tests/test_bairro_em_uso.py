@@ -42,6 +42,7 @@ def mapa(db):
 
     def fornecedor(tipo, nome, regiao=None):
         return Fornecedor.objects.create(
+            status=Fornecedor.Status.APROVADO,
             empresa=empresa,
             nome=nome,
             tipo=tipo,
@@ -124,7 +125,7 @@ def test_fornecedor_e_tutor_inativos_tambem_contam(mapa):
     """Toda linha conta: o fornecedor desativado volta a aparecer quando
     reativado, e o bairro dele precisa estar lá."""
     loja = FONTES[ENDERECO_DE_FORNECEDOR](mapa, mapa.bairro)
-    Fornecedor.objects.filter(pk=loja.pk).update(ativo=False)
+    Fornecedor.objects.filter(pk=loja.pk).update(status=Fornecedor.Status.PAUSADO)
 
     assert bairro_em_uso(mapa.bairro) == (UsoDoBairro(ENDERECO_DE_FORNECEDOR, 1),)
 

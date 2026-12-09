@@ -298,11 +298,12 @@ def _bairro_da_busca(preenchimento, cidade):
     return regiao
 
 
-def _fornecedor_ativo(fornecedor_uuid):
+def _fornecedor_aprovado(fornecedor_uuid):
     """Pelo `uuid` público, nunca pela PK sequencial (§4.2) — o conversor da rota
     já recusa o que não é uuid. Inativo e inexistente são a mesma coisa para o
-    tutor: 404."""
-    return get_object_or_404(Fornecedor, uuid=fornecedor_uuid, ativo=True)
+    tutor: 404. Só `APROVADO` (§17.11.19 A6, T-069): em análise, recusado ou
+    pausado é o mesmo 404 — pausado não recebe reserva nova (D18)."""
+    return get_object_or_404(Fornecedor, uuid=fornecedor_uuid, status=Fornecedor.Status.APROVADO)
 
 
 def _perfil(request):
@@ -355,7 +356,7 @@ def carrinho(request, fornecedor_uuid):
     sessão junto do carrinho (C4) — é o padrão da escolha de horário, onde o
     tutor ainda pode trocá-lo. Pet e endereço são conferidos ANTES de qualquer
     escrita: um 404 não deixa o carrinho pela metade."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
 
     if request.GET:
@@ -381,7 +382,7 @@ def carrinho(request, fornecedor_uuid):
 @exige_cliente
 @require_POST
 def carrinho_adicionar_pet(request, fornecedor_uuid):
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     pet = _pet_do_tutor(_perfil(request), request.POST.get("pet"))
     adicionar_pet(request.session, fornecedor, pet)
     return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
@@ -396,7 +397,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
     HTMX recebe só o preview (a caixa de texto fica fora do swap, para o que o
     tutor digita não se perder) e o rodapé por out-of-band; sem HTMX, volta ao
     carrinho. Observação acima do limite não é gravada e vira aviso no bloco."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
     pet = get_object_or_404(Pet, pk=pet_pk, cliente=perfil)
 
@@ -427,7 +428,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
 @exige_cliente
 @require_POST
 def carrinho_remover_pet(request, fornecedor_uuid, pet_pk):
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     pet = get_object_or_404(Pet, pk=pet_pk, cliente=_perfil(request))
     remover_pet(request.session, fornecedor, pet)
     return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
@@ -449,7 +450,7 @@ def carrinho_ida_e_volta(request, fornecedor_uuid):
     sempre. Relido só com o carrinho pronto: pet sem serviço não derruba o horário.
     HTMX recebe `HX-Redirect` — a opção muda o carrinho inteiro (endereços, total,
     botão), e o aviso precisa da página."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
     taxi_dog = OPCOES_IDA_E_VOLTA.get(request.POST.get("taxi_dog"))
     if taxi_dog is None:
@@ -492,7 +493,7 @@ def carrinho_endereco(request, fornecedor_uuid):
     nada guardado (§16.1). Escolher aqui vale só para esta reserva — **não muda o
     padrão** (`docs/arch/telas.md` §17.11.8). Se está na área, `montar` relê a cada
     tela; a escolha de horário feita para outro endereço cai (`guardar_endereco`)."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     if not _pede_endereco(fornecedor):
         raise Http404
     endereco = endereco_ou_404(_perfil(request), request.POST.get("endereco"))
@@ -529,7 +530,7 @@ def carrinho_endereco_novo(request, fornecedor_uuid):
     formulário da conta, com a recusa da cidade que este fornecedor não atende. O
     endereço é sempre salvo na conta (a reserva copia o salvo) e fica escolhido para
     esta reserva; o primeiro vira o padrão, os outros não mudam o padrão."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     if not _pede_endereco(fornecedor):
         raise Http404
     perfil = _perfil(request)
@@ -550,8 +551,8 @@ def _sem_grade(fornecedor, endereco, carrinho_atual):
     (`cabe_na_vaga`, a mesma do checkout). Em todos os casos a tela não mostra
     horário: a plataforma não sabe, então não promete (§3.8.2).
 
-    `cobre_a_cidade` não olha `Fornecedor.ativo` (a busca soma o filtro): aqui
-    quem garante é o chamador, que recebe o fornecedor de `_fornecedor_ativo`."""
+    `cobre_a_cidade` não olha `Fornecedor.status` (a busca soma o filtro): aqui
+    quem garante é o chamador, que recebe o fornecedor de `_fornecedor_aprovado`."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise ValueError("_sem_grade é do móvel; o Pet Shop tem a própria grade (T-007).")
     if endereco is None:
@@ -596,7 +597,7 @@ def escolher_horario(request, fornecedor_uuid):
     GET `?endereco=` guarda o endereço (404 se não é do tutor, §16.1) e
     redireciona para a URL limpa. A escolha vive na sessão e é reconferida contra
     a grade a cada leitura: ela pode ter lotado entre uma tela e outra (§10.6)."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
     carrinho_atual = montar(request.session, fornecedor, perfil)
     if not carrinho_atual.pronto:
@@ -787,7 +788,7 @@ def meu_agendamento(request, reserva_uuid):
 def confirmar(request, fornecedor_uuid):
     """Placeholder da C5 (revisão e checkout). Só abre com carrinho pronto e uma
     escolha que ainda vale — reconferida aqui, não confiada à sessão."""
-    fornecedor = _fornecedor_ativo(fornecedor_uuid)
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
     carrinho_atual = montar(request.session, fornecedor, perfil)
     if not carrinho_atual.pronto:
