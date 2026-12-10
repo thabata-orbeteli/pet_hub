@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import ValidationError
 
 from fornecedores.models import Fornecedor
 from fornecedores.services import TipoFornecedorInvalido
@@ -30,6 +31,8 @@ from .services.parada_movel import (
     conferir_parada,
     declarar_parada,
     editar_parada,
+    salvar_padrao,
+    validar_declaracao_movel,
 )
 from .services.remanejo import RemanejoInvalido, conferir_remanejo, remanejar
 from .services.reserva import HorarioOcupado
@@ -106,7 +109,8 @@ class BloqueioAdmin(admin.ModelAdmin):
 
 
 class ParadaMovelForm(forms.ModelForm):
-    """O teto (3.5.5.6) e "agenda livre, reserva travada" (§3.5.3) moram no
+    """A declaração (só móvel, com duração, região coberta — §4.1.1, G39(a)),
+    o teto (3.5.5.6) e "agenda livre, reserva travada" (§3.5.3) moram no
     serviço; o form confere pelo MESMO caminho para devolver a mensagem no
     campo, em vez de 500. É `_post_clean`, não `clean()`: só depois do
     `full_clean` do model (clean() + CHECKs + UNIQUE) a instância existe
@@ -124,6 +128,15 @@ class ParadaMovelForm(forms.ModelForm):
             return
         try:
             conferir_parada(self.instance)
+        except ValidationError as erro:
+            # Campo que não está no form (o `fornecedor` é readonly na edição)
+            # vai para o erro geral — `add_error` recusaria e a tela viraria 500.
+            if not hasattr(erro, "error_dict"):
+                self.add_error(None, erro)
+                return
+            for campo, mensagens in erro.message_dict.items():
+                for mensagem in mensagens:
+                    self.add_error(campo if campo in self.fields else None, mensagem)
         except TetoDeVansEstourado as erro:
             self.add_error("vagas", str(erro))
         except ParadaComReserva as erro:
@@ -347,17 +360,38 @@ class AgendamentoEventoAdmin(admin.ModelAdmin):
         return False
 
 
+class PadraoParadaMovelForm(forms.ModelForm):
+    """A declaração do roteiro passa pela MESMA regra do serviço
+    (`validar_declaracao_movel`, §4.1.1, G39(a)). No `clean()`, porque não
+    trava: o teto é conferido em cada parada gerada, não aqui (3.5.5.9)."""
+
+    class Meta:
+        model = PadraoParadaMovel
+        fields = "__all__"
+
+    def clean(self):
+        cleaned = super().clean()
+        fornecedor = cleaned.get("fornecedor")
+        if fornecedor is not None:
+            validar_declaracao_movel(fornecedor, cleaned.get("regiao"))
+        return cleaned
+
+
 @admin.register(PadraoParadaMovel)
 class PadraoParadaMovelAdmin(admin.ModelAdmin):
-    """Só o model na E2.3 (3.5.5.9): o ModelForm dispara
-    `PadraoParadaMovel.clean()` sozinho, e o teto é conferido em cada parada
-    gerada, não aqui."""
+    """O roteiro semanal (3.5.5.5). O gerador do horizonte
+    (`services.horizonte`, T-018) cria as paradas a partir dele."""
 
+    form = PadraoParadaMovelForm
     list_display = ("fornecedor", "regiao", "dia_semana", "horario_inicio", "vagas", "ativo")
     list_filter = ("dia_semana", "ativo", "fornecedor")
     list_select_related = ("fornecedor", "regiao")
     ordering = ("fornecedor", "dia_semana", "horario_inicio")
     autocomplete_fields = ["regiao"]
+
+    def save_model(self, request, obj, form, change):
+        # §4.1.1 — salva pelo serviço: nunca obj.save().
+        salvar_padrao(obj)
 
 
 @admin.register(BuscaSemResultado)

@@ -328,7 +328,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — *10/12/2026: parada gerada movida para outra semana volta no lugar antigo; Dúvida 1 no PR* |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)

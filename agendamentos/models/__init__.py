@@ -1,7 +1,7 @@
 from .busca import BuscaSemResultado
 from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
 from .eventos import AgendamentoEvento, AtorTipo, MotivoCancelamento, Origem, TipoEvento
-from .parada_movel import PadraoParadaMovel, ParadaMovel, validar_declaracao_movel
+from .parada_movel import PadraoParadaMovel, ParadaMovel
 from .reserva import (
     MODOS_DO_ITEM,
     STATUS_ATIVOS,
@@ -31,5 +31,4 @@ __all__ = [
     "Reserva",
     "StatusAgendamento",
     "TipoEvento",
-    "validar_declaracao_movel",
 ]

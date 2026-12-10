@@ -28,6 +28,12 @@ REGISTRO = {
     "ANTECEDENCIA_MAXIMA_DIAS": Parametro(
         30, "docs/arch/modelagem-dados.md §3.5.7 · docs/arch/concorrencia-agenda.md §10.9 D", "'1 mês' à frente — o horizonte de agendamento"
     ),
+    "HORIZONTE_MINIMO_DIAS": Parametro(
+        28,
+        "docs/arch/modelagem-dados.md §3.5.5.5 · architecture.md §4.23.1 caso 4 · T-018",
+        "Alerta de horizonte curto: buraco do roteiro do móvel até hoje + isto dispara o alerta da plataforma — "
+        "o gerador diário vai até ANTECEDENCIA_MAXIMA_DIAS, e a diferença é a folga de dois dias",
+    ),
     "INTERVALO_MAXIMO_ENTRE_PETS_MINUTOS": Parametro(
         0,
         "multiplos-pets.md §3.3",

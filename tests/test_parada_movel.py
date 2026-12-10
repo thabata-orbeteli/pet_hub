@@ -1,7 +1,7 @@
 """E2.3 — disponibilidade do fornecedor MÓVEL (§3.5.5, §10.8 D3).
 
 `ParadaMovel`/`PadraoParadaMovel` com os CHECKs do banco, a validação entre
-tabelas no `clean()`, o teto Σ vagas ≤ vans com o lock do Fornecedor, o
+tabelas no serviço (§4.1.1, G39(a) — T-018), o teto Σ vagas ≤ vans com o lock do Fornecedor, o
 desativar van, o Admin passando pelo serviço, e `vagas_livres_movel` — o que
 a E2.4 consome para "o primeiro recurso livre, por ordem de cadastro" (D1).
 
@@ -25,7 +25,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from psycopg.errors import CheckViolation, UniqueViolation
 
-from agendamentos.admin import ParadaMovelAdmin, ParadaMovelForm
+from agendamentos.admin import PadraoParadaMovelAdmin, PadraoParadaMovelForm, ParadaMovelAdmin, ParadaMovelForm
 from agendamentos.models import (
     STATUS_ATIVOS,
     Agendamento,
@@ -39,11 +39,14 @@ from agendamentos.services.parada_movel import (
     TetoDeVansEstourado,
     VanComAgendamento,
     conferir_duracao_vaga,
+    conferir_padrao,
+    conferir_parada,
     conferir_teto,
     declarar_parada,
     desativar_van,
     editar_parada,
     salvar_duracao_vaga,
+    salvar_padrao,
     vagas_livres_movel,
 )
 from fornecedores.admin import FornecedorAdmin, VanAdmin, VanForm
@@ -518,7 +521,7 @@ def test_agendamento_com_van_sem_parada_e_rejeitado_tambem_pelo_full_clean(movel
     assert "van e parada" in str(excinfo.value)
 
 
-# ─── f — clean(): a regra entre tabelas, pelas três portas ───
+# ─── f — a declaração: a regra entre tabelas mora no serviço (§4.1.1, G39(a)) ───
 
 
 def parada_nova(movel, fornecedor=None, regiao=None):
@@ -537,45 +540,53 @@ def padrao_novo(movel, fornecedor=None, regiao=None):
     )
 
 
+def conferir(declaracao):
+    """A porta do serviço de cada um: `conferir_parada` (com o lock do teto) e
+    `conferir_padrao` (sem lock — o teto é da parada gerada)."""
+    if isinstance(declaracao, ParadaMovel):
+        return conferir_parada(declaracao)
+    return conferir_padrao(declaracao)
+
+
 CONSTRUTORES = [parada_nova, padrao_novo]
 CONSTRUTORES_IDS = ["parada", "padrao"]
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_recusa_fornecedor_fixo(movel, construir):
+def test_servico_recusa_fornecedor_fixo(movel, construir):
     with pytest.raises(ValidationError) as excinfo:
-        construir(movel, fornecedor=movel.fornecedor_a_fixo).full_clean()
+        conferir(construir(movel, fornecedor=movel.fornecedor_a_fixo))
     assert list(excinfo.value.error_dict) == ["fornecedor"]
     assert "fornecedor móvel" in str(excinfo.value)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_recusa_regiao_nao_coberta(movel, construir):
+def test_servico_recusa_regiao_nao_coberta(movel, construir):
     with pytest.raises(ValidationError) as excinfo:
-        construir(movel, regiao=movel.descoberta).full_clean()
+        conferir(construir(movel, regiao=movel.descoberta))
     assert list(excinfo.value.error_dict) == ["regiao"]
     assert "não declarou atender" in str(excinfo.value)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_recusa_movel_sem_duracao_da_vaga(movel, construir):
+def test_servico_recusa_movel_sem_duracao_da_vaga(movel, construir):
     Fornecedor.objects.filter(pk=movel.fornecedor.pk).update(duracao_vaga_minutos=None)
     movel.fornecedor.refresh_from_db()
 
     with pytest.raises(ValidationError) as excinfo:
-        construir(movel).full_clean()
+        conferir(construir(movel))
     assert list(excinfo.value.error_dict) == ["fornecedor"]
     assert "duração da vaga" in str(excinfo.value)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_aceita_o_caso_certo(movel, construir):
+def test_servico_aceita_o_caso_certo(movel, construir):
     """O controle: a validação não rejeita o que está certo."""
-    construir(movel).full_clean()
+    conferir(construir(movel))
 
 
 def _bairro_na_area(movel, cidade, nome="Centro", ativa=True):
@@ -589,52 +600,73 @@ def _bairro_na_area(movel, cidade, nome="Centro", ativa=True):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_aceita_a_cidade_de_quem_atende_so_alguns_bairros_dela(movel, construir):
+def test_servico_aceita_a_cidade_de_quem_atende_so_alguns_bairros_dela(movel, construir):
     """T-082, §3.8.3 — a vaga continua por cidade: quem declarou só um bairro
     ATIVO da cidade abre parada e roteiro na cidade. O controle negativo é a
     própria `descoberta`, recusada antes do bairro."""
     with pytest.raises(ValidationError):
-        construir(movel, regiao=movel.descoberta).full_clean()
+        conferir(construir(movel, regiao=movel.descoberta))
     _bairro_na_area(movel, movel.descoberta)
 
-    construir(movel, regiao=movel.descoberta).full_clean()
+    conferir(construir(movel, regiao=movel.descoberta))
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_recusa_a_cidade_de_quem_so_tem_bairro_inativo_nela(movel, construir):
+def test_servico_recusa_a_cidade_de_quem_so_tem_bairro_inativo_nela(movel, construir):
     """Só bairro ativo conta (§3.8.3): o inativo não abre a cidade."""
     _bairro_na_area(movel, movel.descoberta, ativa=False)
 
     with pytest.raises(ValidationError) as excinfo:
-        construir(movel, regiao=movel.descoberta).full_clean()
+        conferir(construir(movel, regiao=movel.descoberta))
     assert "não declarou atender" in str(excinfo.value)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
-def test_clean_recusa_parada_no_bairro_mesmo_declarado(movel, construir):
+def test_servico_recusa_parada_no_bairro_mesmo_declarado(movel, construir):
     """A vaga é por cidade: o bairro na área não vira lugar de parada."""
     bairro = _bairro_na_area(movel, movel.descoberta)
 
     with pytest.raises(ValidationError) as excinfo:
-        construir(movel, regiao=bairro).full_clean()
+        conferir(construir(movel, regiao=bairro))
     assert list(excinfo.value.error_dict) == ["regiao"]
     assert "por cidade" in str(excinfo.value)
 
 
 @pytest.mark.django_db
-def test_declarar_parada_passa_pelo_clean(movel):
-    """A porta do serviço."""
+@pytest.mark.parametrize("construir", CONSTRUTORES, ids=CONSTRUTORES_IDS)
+def test_o_model_clean_nao_carrega_mais_a_regra_entre_tabelas(movel, construir):
+    """G39(a) — a regra consulta `AtendimentoRegiao`: saiu do `Model.clean()`
+    para o serviço (§4.1.1). O `full_clean()` sozinho confere só a linha; é o
+    serviço (acima) e o form do Admin (abaixo) que recusam."""
+    construir(movel, fornecedor=movel.fornecedor_a_fixo).full_clean()
+    construir(movel, regiao=movel.descoberta).full_clean()
+
+
+@pytest.mark.django_db
+def test_declarar_parada_passa_pela_validacao_da_declaracao(movel):
+    """A porta do serviço que salva."""
     with pytest.raises(ValidationError):
         declarar_parada(parada_nova(movel, fornecedor=movel.fornecedor_a_fixo))
     with pytest.raises(ValidationError):
         declarar_parada(parada_nova(movel, regiao=movel.descoberta))
+    assert not ParadaMovel.objects.filter(data=DIA, horario_inicio=T15).exists()
+
+
+@pytest.mark.django_db
+def test_salvar_padrao_passa_pela_validacao_da_declaracao(movel):
+    with pytest.raises(ValidationError):
+        salvar_padrao(padrao_novo(movel, fornecedor=movel.fornecedor_a_fixo))
+    with pytest.raises(ValidationError):
+        salvar_padrao(padrao_novo(movel, regiao=movel.descoberta))
+    assert not PadraoParadaMovel.objects.exists()
+
+    assert salvar_padrao(padrao_novo(movel)).pk is not None
 
 
 # Admin — o ModelForm passa pela MESMA regra, e a devolve no campo certo.
 
-PadraoParadaMovelForm = forms.modelform_factory(PadraoParadaMovel, fields="__all__")
 FornecedorForm = forms.modelform_factory(Fornecedor, fields="__all__")
 
 
@@ -890,6 +922,21 @@ def test_save_model_do_admin_da_parada_passa_pelo_servico(movel):
     dentro = parada(movel, 16, 1, regiao=movel.outra)
     ParadaMovelAdmin(ParadaMovel, admin.site).save_model(None, dentro, None, change=False)
     assert dentro.pk is not None
+
+
+@pytest.mark.django_db
+def test_save_model_do_admin_do_padrao_passa_pelo_servico(movel):
+    """G39(a) — o Admin do roteiro salva por `salvar_padrao`: sem o serviço, um
+    roteiro de fornecedor fixo entraria (o `Model.clean()` não confere mais)."""
+    errado = padrao_novo(movel, fornecedor=movel.fornecedor_a_fixo)
+
+    with pytest.raises(ValidationError):
+        PadraoParadaMovelAdmin(PadraoParadaMovel, admin.site).save_model(None, errado, None, change=False)
+    assert errado.pk is None
+
+    certo = padrao_novo(movel)
+    PadraoParadaMovelAdmin(PadraoParadaMovel, admin.site).save_model(None, certo, None, change=False)
+    assert certo.pk is not None
 
 
 def dados_de_van(van, ativa):
