@@ -192,13 +192,51 @@ def test_busca_marca_o_proprio_link_no_cabecalho(client):
     assert re.search(r'<a href="/busca/"[^>]*aria-current="page"', cabecalho)
 
 
-def test_tutor_logado_ve_buscar_no_cabecalho(client, usuario, perfil_cliente):
+LINK_AGENDAMENTOS = re.compile(r'<a href="/meus-agendamentos/"[^>]*>\s*Agendamentos\s*</a>')
+LINK_MINHA_CONTA = re.compile(r'<a href="/conta/"[^>]*>\s*Minha conta\s*</a>')
+
+
+def test_tutor_logado_navega_pelo_cabecalho_e_sai_em_minha_conta(client, usuario, perfil_cliente):
+    """T-086 (decisão de 10/12/2026): o tutor logado tem *"Buscar"*, *"Agendamentos"* e
+    *"Minha conta"* no cabeçalho; *"Sair"* fica no fim de Minha conta."""
     client.force_login(usuario)
 
     cabecalho = _cabecalho(client.get("/busca/").content.decode())
 
     assert LINK_BUSCAR.search(cabecalho)
-    assert "Sair" in cabecalho
+    assert LINK_AGENDAMENTOS.search(cabecalho)
+    assert LINK_MINHA_CONTA.search(cabecalho)
+    assert "Sair" not in cabecalho and "/sair/" not in cabecalho
+    assert "/sair/" in _principal(client.get("/conta/").content.decode())
+
+
+@pytest.mark.parametrize(("url", "link"), [("/meus-agendamentos/", "/meus-agendamentos/"), ("/conta/", "/conta/")])
+def test_o_link_da_pagina_atual_e_marcado(client, usuario, perfil_cliente, url, link):
+    client.force_login(usuario)
+
+    cabecalho = _cabecalho(client.get(url).content.decode())
+
+    assert re.search(rf'<a href="{link}"[^>]*aria-current="page"', cabecalho)
+    assert not re.search(r'<a href="/busca/"[^>]*aria-current', cabecalho)
+
+
+def test_membro_na_busca_nao_tem_a_navegacao_do_tutor(client, usuario, membro):
+    """Controle: quem é só do pet shop, na busca, segue com *"Buscar"* e *"Sair"* — sem
+    Minha conta nem Agendamentos, que são do tutor (403 para ele)."""
+    client.force_login(usuario)
+
+    cabecalho = _cabecalho(client.get("/busca/").content.decode())
+
+    assert LINK_BUSCAR.search(cabecalho) and "Sair" in cabecalho
+    assert "/conta/" not in cabecalho and "/meus-agendamentos/" not in cabecalho
+
+
+@pytest.mark.django_db
+def test_visitante_nao_tem_a_navegacao_do_tutor(client):
+    cabecalho = _cabecalho(client.get("/busca/").content.decode())
+
+    assert LINK_BUSCAR.search(cabecalho) and "Entrar" in cabecalho
+    assert "/conta/" not in cabecalho and "/meus-agendamentos/" not in cabecalho and "Sair" not in cabecalho
 
 
 def test_agenda_do_dono_nao_tem_buscar_no_cabecalho(client, usuario, membro):
@@ -209,6 +247,17 @@ def test_agenda_do_dono_nao_tem_buscar_no_cabecalho(client, usuario, membro):
 
     assert "/busca/" not in html
     assert "Sair" in _cabecalho(html)
+
+
+def test_quem_e_membro_e_tutor_tem_sair_no_painel(client, usuario, membro, perfil_cliente):
+    """O *"Sair"* do tutor foi para Minha conta, mas no painel ele continua no cabeçalho —
+    inclusive para quem também é tutor, que não tem Minha conta à vista ali."""
+    client.force_login(usuario)
+
+    cabecalho = _cabecalho(client.get("/painel/agenda/").content.decode())
+
+    assert "Sair" in cabecalho and 'action="/sair/"' in cabecalho
+    assert "/conta/" not in cabecalho
 
 
 def test_pagina_logada_manda_o_csrf_em_todo_pedido_htmx(client, usuario, membro):
@@ -234,3 +283,33 @@ def test_base_mostra_as_mensagens_do_django(usuario):
 
     assert "Deu certo." in html
     assert "Deu errado." in html
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "/painel/catalogo/",
+        "/painel/catalogo/tabela/",
+        "/painel/catalogo/o-que-atendo/",
+        "/painel/catalogo/o-que-atendo/onde-atende/",
+    ],
+)
+def test_as_telas_do_catalogo_tem_sair_no_cabecalho(client, duas_empresas, url):
+    """Cada template que troca o bloco `nav` inclui o *"Sair"* (T-086) — sem ele, o dono
+    ficaria sem sair dali. *"Onde atende"* é só do Pet Móvel: a unidade vai na URL."""
+    client.force_login(duas_empresas.membro_dono_a.user)
+
+    resposta = client.get(url, {"unidade": str(duas_empresas.fornecedor_a_movel.uuid)})
+
+    assert resposta.status_code == 200
+    cabecalho = _cabecalho(resposta.content.decode())
+    assert 'action="/sair/"' in cabecalho and "/busca/" not in cabecalho
+
+
+@pytest.mark.django_db
+def test_o_painel_da_equipe_tem_sair_no_cabecalho(client):
+    client.force_login(get_user_model().objects.create_superuser(username="equipe", password=SENHA))
+
+    cabecalho = _cabecalho(client.get("/equipe/").content.decode())
+
+    assert "Painel da equipe" in cabecalho and 'action="/sair/"' in cabecalho

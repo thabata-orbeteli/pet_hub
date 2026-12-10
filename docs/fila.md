@@ -1508,6 +1508,16 @@ enche a caixa de alguém.)*
     ou `javascript:` no login e no criar conta, com o controle do `next` interno; e
     `_carrinho_guardado` mostra no login o nome do fornecedor pelo uuid sem olhar o status (um
     pet shop em `RASCUNHO` apareceria).
+- *(10/12/2026, T-086 — `docs/arch/seguranca-lgpd.md` §16.6)*: **Minha conta** (`/conta/celular/`,
+  `/conta/email/`, `/conta/senha/`) também sem limite, e por dois caminhos:
+  - **a senha atual** — com a sessão de alguém, tentar senhas por ali não passa pelo limite do
+    login;
+  - **o *"já tem conta"* com a própria senha** *(revisor de segurança da T-086)* — qualquer um cria
+    uma conta e, sabendo a própria senha, testa em `/conta/email/` e `/conta/celular/` quantos
+    e-mails e celulares quiser: *"Este e-mail já tem conta."* confirma tutor, dono e superusuário
+    (que entram no `/admin/login/`), e contorna o limite do *"Criar conta"*. O limite conta
+    **todo POST** nessas rotas, não só os de senha errada;
+  - teste de 429 nas três, com o controle abaixo do limite.
 - tela: a mensagem de limite na conta e na busca. *(pendência 12, resolvida)* na busca
   por CEP, uma linha: *"Muitas tentativas. Tente de novo em {minutos} min."* (`busca.html` 17,
   `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é

@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static conta_do_tutor %}<!DOCTYPE html>
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
@@ -18,17 +18,21 @@
                 {% if BRAND.logo %}<img src="{% static BRAND.logo %}" alt="{{ BRAND.name }}" class="h-7 w-auto">{% else %}<span class="font-display text-xl font-bold lowercase text-brand-primary" data-logo>{{ BRAND.name }}</span>{% endif %}
             </a>
             <div class="flex items-center gap-4">
-                {# O painel esvazia o bloco: a navegação do dono é outra (T-075). #}
+                {# O painel troca o bloco pelo próprio (só "Sair" por ora): a navegação do dono é outra (T-075). #}
                 {% block nav %}
                 {% url 'busca' as url_busca %}
                 <a href="{{ url_busca }}"{% if request.path == url_busca %} aria-current="page"{% endif %} class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Buscar</a>
+                {% if user|eh_tutor %}
+                {# T-086 (decisão de 10/12/2026): o tutor navega por aqui nos três tamanhos; "Sair" fica no fim de Minha conta. #}
+                {% url 'meus_agendamentos' as url_agendamentos %}
+                {% url 'minha_conta' as url_conta %}
+                <a href="{{ url_agendamentos }}"{% if request.path == url_agendamentos %} aria-current="page"{% endif %} class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Agendamentos</a>
+                <a href="{{ url_conta }}"{% if request.path == url_conta %} aria-current="page"{% endif %} class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Minha conta</a>
+                {% elif user.is_authenticated %}
+                {% include "contas/_sair.html" %}
+                {% endif %}
                 {% endblock %}
-                {% if user.is_authenticated %}
-                <form method="post" action="{% url 'sair' %}">
-                    {% csrf_token %}
-                    <button type="submit" class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm text-text-muted underline">Sair</button>
-                </form>
-                {% else %}
+                {% if not user.is_authenticated %}
                 {# T-014: "Entrar" no canto do cabeçalho do visitante (marca-identidade.md §6.6, busca.html). #}
                 {% url 'entrar' as url_entrar %}
                 {% if request.path != url_entrar %}

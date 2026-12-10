@@ -545,6 +545,28 @@ G45, G47 e G50 têm o gatilho **antes do piloto**. O `guarda-de-escopo` lê esta
   — **a sessão preserva busca e carrinho**.
 - **Minha conta:** dados editáveis, lista de pets, *"Cadastrar pet"*, *"Sair"*. **Exclusão**
   (anonimiza, `docs/arch/seguranca-lgpd.md` §16.4) **antes do oficial** *(`architecture.md` §6 — T-042)*.
+  → **T-086** *(10/12/2026, decisões da Thábata no fechamento da E3.5 — `docs/status.md` §13, A23)*:
+  - **Em `/conta/`**, na ordem do quadro 5: **Meus dados** (nome, celular com WhatsApp,
+    e-mail, senha — **cada um na própria tela**), **Meus endereços** (a lista que vivia em
+    `/conta/enderecos/`, que agora leva a Minha conta), **Meus pets** (*"{raça} · {peso} kg · pelo
+    {pelagem}"*, que abre o *"Editar pet"*), *"Cadastrar pet"* e, no fim, *"Sair"*. Tablet: uma
+    coluna; desktop: dados e endereços à esquerda, pets à direita (K12, K3).
+  - **Trocar e-mail, celular ou senha pede a senha atual**; o nome, não. O valor novo **vale na
+    hora**, com a unicidade e as mensagens da T-014 (*"Este celular já tem conta."*, *"Este e-mail
+    já tem conta."*). **A senha é conferida antes da unicidade:** sem ela, a tela nunca diz se o
+    celular ou o e-mail tem conta. Trocar a senha mantém a sessão de quem trocou e derruba as
+    outras; trocar o e-mail invalida o link de recuperação já pedido. **Confirmar o e-mail novo
+    por link, e avisar o antigo da troca, é antes do oficial — G114.** Regra em
+    `docs/arch/seguranca-lgpd.md` §16.6.
+  - **"Editar pet"** é o **mesmo formulário do cadastro** (§17.11.9), já preenchido, com o título
+    *"Editar {pet}"* e *"Salvar alterações"*; salvo, volta a Minha conta. As reservas não mudam
+    (snapshot, `docs/arch/modelagem-dados.md` §3.6.2). *"Informar que o {pet} faleceu"*, no fim
+    dele, é da **T-063**.
+  - **A navegação do tutor:** o cabeçalho do tutor logado, **nos três tamanhos**, tem os links
+    de texto **"Buscar" · "Agendamentos" · "Minha conta"**, e *"Sair"* sai do cabeçalho para o fim
+    de Minha conta. O visitante continua com *"Buscar"* e *"Entrar"*; quem é do pet shop, na busca,
+    com *"Buscar"* e *"Sair"*; o painel, com *"Sair"* (a navegação do dono é a T-075). Decisão
+    registrada sem mock novo.
 - **Endereços**: Minha conta lista os endereços salvos, com apelido (*Casa ·
   Trabalho · Outro*), para editar e apagar — apagar não mexe em reserva passada (snapshot,
   `docs/arch/modelagem-dados.md` §3.6.10). **Vários salvos já no MVP**; *"usar minha localização"* é step 2 (§17.11.2). →

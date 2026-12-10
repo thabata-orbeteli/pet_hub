@@ -48,7 +48,7 @@ def _salvar(client, url="/conta/enderecos/novo/", cep="09111-410", **dados):
 
 # ─── Acesso (§16.1) ───
 
-ROTAS_DA_CONTA = ["/conta/enderecos/", "/conta/enderecos/novo/"]
+ROTAS_DA_CONTA = ["/conta/", "/conta/enderecos/novo/"]
 
 
 @pytest.mark.django_db
@@ -88,30 +88,8 @@ def test_usar_como_padrao_so_por_post(client, tutor):
     assert client.get(f"/conta/enderecos/{casa.uuid}/padrao/").status_code == 405
 
 
-# ─── A lista (conta-tutor.html 5 e 8) ───
-
-
-@pytest.mark.django_db
-def test_sem_endereco_a_lista_explica_para_que_serve(client, tutor):
-    html = client.get("/conta/enderecos/").content.decode()
-
-    assert "Nenhum endereço salvo. Ele é usado quando o Pet Móvel ou o taxi dog vai até você." in html
-    assert 'href="/conta/enderecos/novo/"' in html and "Adicionar endereço" in html
-
-
-@pytest.mark.django_db
-def test_a_lista_tem_o_selo_do_padrao_e_usar_como_padrao_nos_outros(client, tutor):
-    casa = endereco_em(tutor, bairro("Santo André", "Vila Pires"), apelido="Casa", padrao=True, logradouro="Rua das Flores")
-    trabalho = endereco_em(tutor, cidade("Santo André"), apelido="Trabalho", logradouro="Av. Industrial")
-
-    html = client.get("/conta/enderecos/").content.decode()
-    texto = _texto(html)
-
-    assert "Casa Padrão Rua das Flores, 10 · Santo André" in texto
-    assert "Trabalho Av. Industrial, 10 · Santo André Usar como padrão" in texto
-    assert f'action="/conta/enderecos/{trabalho.uuid}/padrao/"' in html
-    assert f'action="/conta/enderecos/{casa.uuid}/padrao/"' not in html
-    assert 'aria-label="Editar Casa"' in html and 'aria-label="Apagar Trabalho"' in html
+# ─── A lista (conta-tutor.html 5 e 8) — desde a T-086 ela vive em Minha conta, ───
+# ─── e os testes dela estão em `tests/test_tela_minha_conta.py`.                ───
 
 
 @pytest.mark.django_db
@@ -121,7 +99,7 @@ def test_usar_como_padrao_troca_e_volta_a_lista(client, tutor):
 
     resposta = client.post(f"/conta/enderecos/{trabalho.uuid}/padrao/")
 
-    assert resposta.status_code == 302 and resposta["Location"] == "/conta/enderecos/"
+    assert resposta.status_code == 302 and resposta["Location"] == "/conta/#enderecos"
     casa.refresh_from_db(), trabalho.refresh_from_db()
     assert (casa.padrao, trabalho.padrao) == (False, True)
 
@@ -189,7 +167,7 @@ def test_novo_endereco_pelo_cep_salva_com_apelido_e_o_primeiro_vira_padrao(clien
     resposta = _salvar(client, salvar_como="casa", complemento=" apto 32 ")
     _salvar(client, salvar_como="outro", nome="Casa da Bia")
 
-    assert resposta.status_code == 302 and resposta["Location"] == "/conta/enderecos/"
+    assert resposta.status_code == 302 and resposta["Location"] == "/conta/#enderecos"
     casa, bia = tutor.enderecos.order_by("id")
     assert (casa.apelido, casa.complemento, casa.padrao, casa.cep) == ("Casa", "apto 32", True, CEP_SA)
     assert (bia.apelido, bia.padrao) == ("Casa da Bia", False)

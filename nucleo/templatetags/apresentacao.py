@@ -160,6 +160,16 @@ def com_de(pet):
     return f"{preposicao_de(pet)} {pet.nome}"
 
 
+@register.filter
+def resumo_do_pet(pet):
+    """`"Shih Tzu · 8 kg · pelo longo"` — a linha do pet em Minha conta
+    (`conta-tutor.html` 5, T-086). O peso como o tutor escreve (vírgula, sem zero à
+    direita); a raça "SRD" como no cadastro, *"Sem raça definida"*."""
+    raca = "Sem raça definida" if pet.raca.nome == "SRD" else pet.raca.nome
+    peso = format(pet.peso_kg.normalize(), "f").replace(".", ",")
+    return f"{raca} · {peso} kg · pelo {pet.get_pelagem_display().lower()}"
+
+
 def _lista(partes):
     if len(partes) <= 1:
         return "".join(partes)

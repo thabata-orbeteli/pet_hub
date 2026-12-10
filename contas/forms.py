@@ -80,14 +80,9 @@ class FormularioEntrar(AuthenticationForm):
         self.fields["username"].max_length = 254
 
 
-class FormularioCriarConta(forms.Form):
-    """Os quatro obrigatórios (§17.11.8). A unicidade é do serviço
-    (`conta_tutor.criar_conta_tutor`) — aqui, só formato e a senha."""
-
-    nome = forms.CharField(max_length=150, error_messages={"required": "Digite seu nome."})
-    celular = forms.CharField(max_length=20, error_messages={"required": "Digite seu celular."})
-    email = forms.CharField(max_length=254, error_messages={"required": "Digite seu e-mail."})
-    senha = forms.CharField(strip=False, max_length=128, error_messages={"required": "Crie uma senha."})
+class _FormatoDaConta:
+    """O formato de nome, celular e e-mail — o mesmo no "Criar conta" e em Minha conta.
+    Cada formulário declara só os campos que usa; o Django chama só os `clean_` deles."""
 
     def clean_nome(self):
         nome = " ".join(self.cleaned_data["nome"].split())
@@ -108,6 +103,32 @@ class FormularioCriarConta(forms.Form):
         except ValidationError:
             raise ValidationError(MENSAGEM_EMAIL_INVALIDO) from None
         return email
+
+
+def _campo_nome(rotulo):
+    return forms.CharField(label=rotulo, max_length=150, error_messages={"required": "Digite seu nome."})
+
+
+def _campo_celular():
+    return forms.CharField(
+        label="Celular com WhatsApp", max_length=20, error_messages={"required": "Digite seu celular."}
+    )
+
+
+def _campo_email():
+    return forms.CharField(label="E-mail", max_length=254, error_messages={"required": "Digite seu e-mail."})
+
+
+class FormularioCriarConta(_FormatoDaConta, forms.Form):
+    """Os quatro obrigatórios (§17.11.8). A unicidade é do serviço
+    (`conta_tutor.criar_conta_tutor`) — aqui, só formato e a senha. Rótulos do quadro 2."""
+
+    nome = _campo_nome("Seu nome")
+    celular = _campo_celular()
+    email = _campo_email()
+    senha = forms.CharField(
+        label="Senha", strip=False, max_length=128, error_messages={"required": "Crie uma senha."}
+    )
 
     def clean(self):
         dados = super().clean()
@@ -159,3 +180,47 @@ class FormularioSenhaNova(SetPasswordForm):
         if commit:
             self.user.save()
         return self.user
+
+
+# ─── Minha conta (T-086, `docs/arch/telas.md` §17.11.8, `marca-identidade.md` §6.9) ───
+#
+# Só o formato. A senha atual e a unicidade são do serviço (`conta_tutor.trocar_*`),
+# que confere a senha ANTES da unicidade.
+
+MENSAGEM_DIGITE_A_SENHA_ATUAL = "Digite sua senha atual."
+# Salvo em Minha conta: um dado, um endereço ou "Editar pet" (`pets.views`).
+MENSAGEM_ALTERACOES_SALVAS = "Alterações salvas."
+MENSAGEM_SENHA_ATUAL_INCORRETA = "Senha atual incorreta."
+
+
+def _campo_senha_atual():
+    return forms.CharField(
+        label="Senha atual",
+        strip=False,
+        max_length=128,
+        error_messages={"required": MENSAGEM_DIGITE_A_SENHA_ATUAL},
+    )
+
+
+class FormularioNome(_FormatoDaConta, forms.Form):
+    nome = _campo_nome("Nome")
+
+
+class FormularioCelular(_FormatoDaConta, forms.Form):
+    celular = _campo_celular()
+    senha_atual = _campo_senha_atual()
+
+
+class FormularioEmail(_FormatoDaConta, forms.Form):
+    email = _campo_email()
+    senha_atual = _campo_senha_atual()
+
+
+class FormularioTrocarSenha(forms.Form):
+    """Senha atual + senha nova, um campo só, com *"mostrar"* (como o quadro 12). Os
+    validadores do Django rodam no serviço, com o usuário (`conta_tutor.trocar_senha`)."""
+
+    senha_atual = _campo_senha_atual()
+    senha_nova = forms.CharField(
+        label="Senha nova", strip=False, max_length=128, error_messages={"required": "Crie uma senha nova."}
+    )

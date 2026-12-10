@@ -1,16 +1,10 @@
-{% extends "base.html" %}
-
-{% block title %}Meus endereços · {{ BRAND.name }}{% endblock %}
-
-{% block content %}
 {% comment %}
-T-062 — a lista de endereços (conta-tutor.html 5 e 8, K3–K6). Fica em /conta/enderecos/
-até a T-014 criar Minha conta e ligá-la lá (decisão de 08/12/2026).
+Meus endereços, dentro de Minha conta (T-062 → T-086 · conta-tutor.html 5 e 8, K3–K6, K12):
+o padrão com o selo, os outros com "Usar como padrão", editar e apagar com nome para leitor de
+tela, e "Adicionar endereço" (o mesmo formulário do carrinho). Variável: enderecos.
 {% endcomment %}
-<h1 class="text-titulo-pagina font-display font-bold">Meus endereços</h1>
-
 {% if enderecos %}
-<ul class="mt-4 divide-y divide-border rounded-xl border border-border bg-surface-raised">
+<ul class="mt-2 divide-y divide-border rounded-xl border border-border bg-surface-raised">
     {% for e in enderecos %}
     {% with nome=e.apelido|default:e.logradouro %}
     <li class="flex items-start gap-2 px-3 py-3">
@@ -31,8 +25,7 @@ até a T-014 criar Minha conta e ligá-la lá (decisão de 08/12/2026).
     {% endfor %}
 </ul>
 {% else %}
-<p class="mt-4 text-sm text-text-main">Nenhum endereço salvo. Ele é usado quando o Pet Móvel ou o taxi dog vai até você.</p>
+<p class="mt-2 text-sm text-text-main">Nenhum endereço salvo. Ele é usado quando o Pet Móvel ou o taxi dog vai até você.</p>
 {% endif %}
 
-<a href="{% url 'endereco_novo' %}" class="mt-4 flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Adicionar endereço</a>
-{% endblock %}
+<a href="{% url 'endereco_novo' %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Adicionar endereço</a>

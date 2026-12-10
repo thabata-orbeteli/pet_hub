@@ -536,6 +536,9 @@ continua guardado** enquanto o tutor entra ou cria a conta.
   **step 2**.
 - **Minha conta:** dados editáveis, pets, *"Cadastrar pet"*, *"Sair"*. **Exclusão** (anonimiza)
   **antes do oficial** *(T-042; só exclui conta sem reserva futura ativa)*.
+  **Trocar e-mail, celular ou senha pede a senha atual**, e o novo vale na hora, com a mesma
+  unicidade do cadastro; confirmar o e-mail novo por link é antes do oficial *(T-086, 10/12/2026)*.
+  O tutor logado chega a **Agendamentos** e **Minha conta** pelo cabeçalho.
 - ⚠️ **Política de privacidade e termos de uso:** **páginas provisórias antes do piloto,
   validação jurídica antes do oficial (G60)** — três documentos (Termos de uso, Termos para pet shops,
   Política de privacidade), aceite pelo botão, por documento e por versão.

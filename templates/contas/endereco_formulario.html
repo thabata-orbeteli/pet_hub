@@ -12,5 +12,5 @@
 {% url 'endereco_novo' as acao %}
 {% include "contas/_form_endereco.html" with acao=acao botao="Salvar endereço" %}
 {% endif %}
-<a href="{% url 'enderecos' %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar aos endereços</a>
+<a href="{% url 'minha_conta' %}#enderecos" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar para Minha conta</a>
 {% endblock %}

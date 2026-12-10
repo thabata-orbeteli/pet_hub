@@ -12,6 +12,6 @@
         {% csrf_token %}
         <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-brand-primary-fg">Apagar endereço</button>
     </form>
-    <a href="{% url 'enderecos' %}" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg px-4 font-medium text-text-main">Voltar</a>
+    <a href="{% url 'minha_conta' %}#enderecos" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg px-4 font-medium text-text-main">Voltar</a>
 </section>
 {% endblock %}

@@ -6,7 +6,7 @@
 {% block largura_cabecalho %}max-w-6xl{% endblock %}
 {% block largura %}max-w-6xl{% endblock %}
 
-{% block nav %}<span class="text-sm font-semibold text-text-muted">Painel da equipe · interno</span>{% endblock %}
+{% block nav %}<span class="text-sm font-semibold text-text-muted">Painel da equipe · interno</span>{% include "contas/_sair.html" %}{% endblock %}
 
 {% block content %}
 {% comment %}Painel da equipe (T-065, `docs/arch/telas.md` §17.11.18 · `painel-equipe.html` P1–P6, T1–T5). Só leitura, desktop e tablet. Atualiza sozinho a cada minuto (§17.11.19 item 24): o HTMX busca a própria página e troca só este bloco.{% endcomment %}
