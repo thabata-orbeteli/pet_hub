@@ -13,6 +13,8 @@ from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import mail
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from agendamentos import carrinho
 from agendamentos.regiao_da_busca import CHAVE as CHAVE_REGIAO
@@ -449,3 +451,79 @@ def test_dono_com_email_recupera_a_senha(client, duas_empresas):
     _pedir_link(client, "dono@email.com")
 
     assert [m.to for m in mail.outbox] == [["dono@email.com"]]
+
+
+# ─── O link leva o `uuid`, nunca a PK (decisão de 10/12/2026, regra da T-081) ───
+
+
+def test_o_link_leva_o_uuid_e_nao_a_pk(client, tutora):
+    _pedir_link(client, EMAIL)
+    link = _link_do_email()
+
+    assert f"/entrar/senha-nova/{tutora.uuid}/" in link
+    assert f"/{urlsafe_base64_encode(force_bytes(tutora.pk))}/" not in link
+
+
+def test_link_no_formato_antigo_do_django_nao_vale(client, tutora):
+    """O `uidb64` do Django (a PK em base64), com token válido: não acha ninguém —
+    a mesma saída do link adulterado. Controle: o mesmo token com o `uuid` vale."""
+    token = PasswordResetTokenGenerator().make_token(tutora)
+    pela_pk = reverse("senha_nova", kwargs={"uidb64": urlsafe_base64_encode(force_bytes(tutora.pk)), "token": token})
+    pelo_uuid = reverse("senha_nova", kwargs={"uidb64": str(tutora.uuid), "token": token})
+
+    assert "Este link não vale mais" in client.get(pela_pk, follow=True).content.decode()
+    assert "Este link não vale mais" not in client.get(pelo_uuid, follow=True).content.decode()
+
+
+def test_cada_conta_nasce_com_um_uuid_proprio(db):
+    uma = conta_tutor.criar_conta_tutor("Ana", "11912345671", "a@email.com", SENHA)
+    outra = conta_tutor.criar_conta_tutor("Bia", "11912345672", "b@email.com", SENHA)
+
+    assert uma.uuid and outra.uuid and uma.uuid != outra.uuid
+
+
+# ─── A equipe da plataforma fora da recuperação pública (decisão de 10/12/2026) ───
+
+
+@pytest.mark.parametrize("papel", ["is_staff", "is_superuser"])
+def test_equipe_da_plataforma_nao_recupera_a_senha_pelo_link(client, db, papel):
+    """A senha do Admin vê todas as empresas: troca por dentro, nunca por e-mail. A tela é
+    a mesma de qualquer e-mail (nada revela que a conta existe). O controle é a
+    `test_recuperacao_manda_o_email_do_quadro_15`: o tutor recebe."""
+    equipe = Usuario.objects.create_user(username="equipe", email="equipe@email.com", password=SENHA, **{papel: True})
+
+    resposta = _pedir_link(client, "equipe@email.com")
+
+    assert "Confira seu e-mail" in resposta.content.decode()
+    assert mail.outbox == []
+    # E um link feito à mão para ela, com token válido, também não vale.
+    link = reverse("senha_nova", kwargs={"uidb64": str(equipe.uuid), "token": PasswordResetTokenGenerator().make_token(equipe)})
+    assert "Este link não vale mais" in client.get(link, follow=True).content.decode()
+
+
+# ─── A migration dá um uuid diferente a cada login que já existia ───
+
+ANTES_DO_UUID = [("contas", "0006_conta_tutor_unicidade")]
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_migration_da_um_uuid_proprio_a_cada_login_que_ja_existia():
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    try:
+        executor = MigrationExecutor(connection)
+        executor.migrate(ANTES_DO_UUID)
+        apps = executor.loader.project_state(ANTES_DO_UUID).apps
+        UsuarioAntigo = apps.get_model("contas", "Usuario")
+        pks = [UsuarioAntigo.objects.create(username=f"antigo-{i}").pk for i in range(3)]
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+        uuids = list(Usuario.objects.filter(pk__in=pks).values_list("uuid", flat=True))
+        assert len(uuids) == 3 and None not in uuids
+        assert len(set(uuids)) == 3
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())

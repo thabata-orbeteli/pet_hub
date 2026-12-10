@@ -21,15 +21,14 @@ from django.contrib.auth.tokens import default_token_generator
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve, reverse, reverse_lazy
-from django.utils.encoding import force_bytes
-from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_encode
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_http_methods
 
 from fornecedores.models import Fornecedor
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
-from .conta_tutor import ContaJaExiste, criar_conta_tutor, quem_recupera_a_senha
+from .conta_tutor import ContaJaExiste, criar_conta_tutor, quem_recupera_a_senha, usuario_do_link
 from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
 
 # Chaves de sessão desta tela — o valor nunca vai para a URL.
@@ -116,7 +115,8 @@ def _mandar_link(request, email):
     for usuario in quem_recupera_a_senha(email):
         caminho = reverse(
             "senha_nova",
-            kwargs={"uidb64": urlsafe_base64_encode(force_bytes(usuario.pk)), "token": default_token_generator.make_token(usuario)},
+            # O `uuid`, nunca a PK (regra da T-081): o `uidb64` do Django é só a PK em base64.
+            kwargs={"uidb64": str(usuario.uuid), "token": default_token_generator.make_token(usuario)},
         )
         contexto = {
             "BRAND": marca(),
@@ -171,6 +171,12 @@ class SenhaNova(auth_views.PasswordResetConfirmView):
     form_class = FormularioSenhaNova
     template_name = "contas/senha_nova.html"
     success_url = reverse_lazy("senha_nova_salva")
+
+    def get_user(self, uidb64):
+        # O parâmetro da rota se chama `uidb64` porque o `PasswordResetConfirmView` exige
+        # esse nome, mas leva o `Usuario.uuid` (`_mandar_link`). A mesma guarda do envio
+        # vale aqui: um link de antes de uma conta virar equipe também não vale mais.
+        return usuario_do_link(uidb64)
 
     def get_context_data(self, **kwargs):
         contexto = super().get_context_data(**kwargs)

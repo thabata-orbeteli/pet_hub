@@ -136,6 +136,13 @@ só para marketing** — e marketing não existe no MVP.
   senha sozinho (*"Peça ao responsável pelo pet shop"*), e **a recuperação responde só pelo
   formato do que foi digitado — nunca revela se o usuário existe**. Desativar ou trocar a senha
   encerra as sessões abertas daquele login. → **T-076**.
+- **A equipe da plataforma não recupera a senha pelo link** *(10/12/2026, PR #121)*: conta com
+  `is_staff` ou `is_superuser` não recebe o e-mail do *"Esqueci a senha"* — a senha dela abre o
+  Admin, que vê todas as empresas. Troca por dentro (`manage.py changepassword`). A tela é a
+  mesma de qualquer e-mail. O link leva o `Usuario.uuid`, nunca a PK (regra da T-081).
+- **Limite de tentativas também no *"Criar conta"* e no *"Esqueci a senha"*** *(10/12/2026,
+  PR #121)* — *"Este celular já tem conta"* revela quem é tutor, e o *"Mandar de novo"* sem
+  limite enche a caixa de alguém. → **T-041**.
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em `docs/arch/hospedagem.md` §13.10.
 - **Segredo só em variável de ambiente** (`docs/arch/hospedagem.md` §13.7).
 

@@ -116,19 +116,41 @@ def campo_ja_cadastrado(celular, email):
     return None
 
 
+def pode_recuperar_a_senha(usuario):
+    """Fora da recuperação pública:
+    - o `OPERADOR`: ele não recupera a senha sozinho, quem troca é o dono (§16.6,
+      `docs/arch/telas.md` §17.11.19 item 27);
+    - a equipe da plataforma (`is_staff`/`is_superuser`): a senha dela abre o Admin, que
+      vê todas as empresas — troca por dentro (`changepassword` no terminal), nunca por
+      um link que chega a uma caixa de e-mail (decisão de 10/12/2026, PR #121)."""
+    if usuario.is_staff or usuario.is_superuser:
+        return False
+    return not Membro.objects.filter(user=usuario, papel=Membro.Papel.OPERADOR).exists()
+
+
 def quem_recupera_a_senha(email):
     """As contas que recebem o link de *"Esqueci a senha"*: ativas, com senha
     utilizável e esse e-mail sem diferença de maiúsculas (`PasswordResetForm.get_users`;
-    no máximo uma, pela constraint). Fora o `OPERADOR`: ele não recupera a senha
-    sozinho, quem troca é o dono (§16.6, `docs/arch/telas.md` §17.11.19 item 27).
-    E-mail vazio não casa com ninguém — casaria com todo login sem e-mail."""
+    no máximo uma, pela constraint), e que podem recuperar a senha por aqui
+    (`pode_recuperar_a_senha`). E-mail vazio não casa com ninguém — casaria com todo
+    login sem e-mail."""
     if not email:
         return []
-    return [
-        usuario
-        for usuario in PasswordResetForm().get_users(email)
-        if not Membro.objects.filter(user=usuario, papel=Membro.Papel.OPERADOR).exists()
-    ]
+    return [usuario for usuario in PasswordResetForm().get_users(email) if pode_recuperar_a_senha(usuario)]
+
+
+def usuario_do_link(texto):
+    """O `Usuario` do link de recuperação, pelo `uuid` — `None` se o texto não é um uuid,
+    se ninguém tem esse uuid ou se a conta não pode recuperar a senha por aqui. `None`
+    dá *"Este link não vale mais"*, a mesma saída do token vencido ou adulterado."""
+    try:
+        procurado = uuid.UUID(texto)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    usuario = get_user_model()._default_manager.filter(uuid=procurado).first()
+    if usuario is None or not pode_recuperar_a_senha(usuario):
+        return None
+    return usuario
 
 
 def validar_senha(senha, nome="", email=""):

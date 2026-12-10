@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
@@ -9,6 +11,12 @@ from regioes.model_fields import CampoCep
 
 
 class Usuario(AbstractUser):
+    # T-014 (regra da T-081, `architecture.md` §4.2): o identificador público do login —
+    # é ele que vai no link de recuperação de senha, nunca a PK sequencial. O `Usuario`
+    # herda do `AbstractUser`, não do `ModeloBase`, por isso o campo é próprio; mesma
+    # definição do `ModeloBase.uuid`. Também serve à T-076 (logins da equipe).
+    uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+
     class Meta(AbstractUser.Meta):
         constraints = [
             # T-014 (`docs/arch/telas.md` §17.11.8): o e-mail é a porta da recuperação de
