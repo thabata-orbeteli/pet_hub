@@ -1,0 +1,5 @@
+{% if faltas %}
+<div class="rounded-xl bg-danger-bg p-4 text-danger" role="alert" data-faltas>
+    <ul class="space-y-1 text-base">{% for falta in faltas %}<li><span aria-hidden="true">⚠</span> {{ falta }}</li>{% endfor %}</ul>
+</div>
+{% endif %}

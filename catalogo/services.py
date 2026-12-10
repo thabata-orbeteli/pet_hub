@@ -1,12 +1,23 @@
 import dataclasses
 from decimal import Decimal
 
+from django.db import transaction
+
 from fornecedores.models import MINUTOS_DA_GRADE, PoliticaCondicao
 from nucleo.services import ReservaInvalida
 from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, CondicaoPet
 from pets.services import condicoes_do_pet, preposicao_de
 
-from .models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
+from .models import (
+    AplicabilidadeServico,
+    ItemCatalogo,
+    LoteEspecie,
+    LotePelagem,
+    LotePorte,
+    LoteServico,
+    PrecoServico,
+    Servico,
+)
 
 
 class AncoraInvalida(Exception):
@@ -265,14 +276,269 @@ def regerar_matriz(existentes, geradas, ajustadas, recalcular_ajustadas=False):
         if existente is None:
             celulas.append(gerada)
             continue
-        if chave in ajustadas and not recalcular_ajustadas:
-            mantidas += 1
-            continue
         existente.modo = gerada.modo
+        if chave in ajustadas and not recalcular_ajustadas:
+            # O ajuste à mão é de preço e tempo; o modo segue o lote ("Cobro" →
+            # "Não faço" desliga também a célula ajustada).
+            mantidas += 1
+            celulas.append(existente)
+            continue
         existente.preco_centavos = gerada.preco_centavos
         existente.duracao_minutos = gerada.duracao_minutos
         celulas.append(existente)
     return Regeracao(celulas=celulas, mantidas=mantidas)
+
+
+class LoteInvalido(Exception):
+    """O lote não pode ser gravado como veio — a mensagem é a que a tela mostra."""
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ServicoDoLote:
+    """Uma linha do cadastro em lote (`catalogo.html` G1): o serviço, o modo
+    (*"Cobro · Incluso no banho · Não faço"*) e o preço e o tempo por porte."""
+
+    servico: Servico
+    modo: str
+    por_porte: dict
+
+
+CAMPOS_DA_CELULA = ["modo", "preco_centavos", "duracao_minutos", "ajustado_a_mao", "atualizado_em"]
+SLUG_DA_ANCORA_DO_INCLUSO = "banho"
+
+
+def _gravar_lote_especie(fornecedor, especie, cobra_por_pelagem, acrescimos):
+    lote, _ = LoteEspecie.objects.update_or_create(
+        fornecedor=fornecedor, especie=especie, defaults={"cobra_por_pelagem": cobra_por_pelagem}
+    )
+    lote.acrescimos.all().delete()
+    LotePelagem.objects.bulk_create(
+        LotePelagem(lote=lote, pelagem=pelagem, minutos=acrescimo.minutos, centavos=acrescimo.centavos)
+        for pelagem, acrescimo in acrescimos.items()
+    )
+
+
+def _gravar_lote_servico(item, especie, linha):
+    lote, _ = LoteServico.objects.update_or_create(item_catalogo=item, especie=especie, defaults={"modo": linha.modo})
+    lote.portes.all().delete()
+    LotePorte.objects.bulk_create(
+        LotePorte(lote=lote, porte=porte, preco_centavos=valor.preco_centavos, duracao_minutos=valor.duracao_minutos)
+        for porte, valor in linha.por_porte.items()
+    )
+
+
+def _ancorar_no_banho(item):
+    """"Incluso no banho" (§5.2): a âncora é o banho do próprio fornecedor, que
+    precisa estar à venda — `definir_ancora` recusa o que não está."""
+    banho = Servico.objects.get(slug=SLUG_DA_ANCORA_DO_INCLUSO)
+    if item.servico_id == banho.pk:
+        raise LoteInvalido("O banho não pode ser incluso nele mesmo: escolha Cobro ou Não faço.")
+    if item.incluido_em_id == banho.pk:
+        return
+    try:
+        definir_ancora(item, banho)
+    except AncoraInvalida:
+        raise LoteInvalido(
+            f"Para {item.servico.nome.lower()} ser incluso no banho, o banho precisa estar em Cobro."
+        ) from None
+
+
+def salvar_lote(fornecedor, especie, cobra_por_pelagem, acrescimos, linhas, recalcular_ajustadas=False):
+    """§5.6 — grava o que o dono digitou e gera a tabela (`catalogo.html` G1 → G2,
+    G11). Devolve quantas células ajustadas à mão foram MANTIDAS — o número do
+    aviso *"{N} valores ajustados à mão foram mantidos"*; com
+    `recalcular_ajustadas` ("Recalcular esses também") é sempre 0.
+
+    Tudo ou nada (`transaction.atomic`): um serviço com erro não deixa os outros
+    gravados pela metade. Por serviço:
+    - *"Não faço"*: as células que já existem viram `NAO_OFERECE`, com o preço
+      preservado (§3.4.6) — nada é apagado; serviço nunca configurado não ganha linha.
+    - *"Cobro"* / *"Incluso no banho"*: gera a matriz (`gerar_matriz`) e a mescla com
+      a que existe (`regerar_matriz`). A célula que a geração não alcança mais (o
+      porte que saiu do lote) vira `NAO_OFERECE`: tirar o porte é deixar de atendê-lo
+      (§3.4.7), e o preço fica para quando ele voltar.
+    A reserva já marcada não muda: ela congelou preço e duração (§4.7)."""
+    linhas = sorted(linhas, key=lambda linha: (linha.servico.ordem, linha.servico.slug))
+    modo_do_banho = {linha.servico.slug: linha.modo for linha in linhas}.get(SLUG_DA_ANCORA_DO_INCLUSO)
+    if modo_do_banho == PrecoServico.Modo.NAO_OFERECE and any(
+        linha.modo == PrecoServico.Modo.INCLUSO for linha in linhas
+    ):
+        # "Incluso no banho" com o banho em "Não faço" prometeria uma cortesia que
+        # nunca acontece (§5.2).
+        raise LoteInvalido("Para ter serviço incluso no banho, o banho precisa estar em Cobro.")
+    mantidas = 0
+    with transaction.atomic():
+        _gravar_lote_especie(fornecedor, especie, cobra_por_pelagem, acrescimos)
+        for linha in linhas:
+            mantidas += _salvar_linha(
+                fornecedor, especie, cobra_por_pelagem, acrescimos, linha, recalcular_ajustadas
+            )
+    return mantidas
+
+
+def _salvar_linha(fornecedor, especie, cobra_por_pelagem, acrescimos, linha, recalcular_ajustadas):
+    servico = linha.servico
+    if linha.modo == PrecoServico.Modo.NAO_OFERECE:
+        item = ItemCatalogo.objects.filter(fornecedor=fornecedor, servico=servico).first()
+        if item is None:
+            return 0
+        _gravar_lote_servico(item, especie, linha)
+        item.precos.filter(especie=especie).update(modo=PrecoServico.Modo.NAO_OFERECE)
+        return 0
+
+    if not linha.por_porte:
+        raise LoteInvalido(f"Falta o preço e o tempo de pelo menos um porte em {servico.nome.lower()}.")
+    item, _ = ItemCatalogo.objects.get_or_create(fornecedor=fornecedor, servico=servico)
+    if not item.ativo:
+        item.ativo = True
+        item.save(update_fields=["ativo", "atualizado_em"])
+    if linha.modo == PrecoServico.Modo.INCLUSO:
+        _ancorar_no_banho(item)
+    try:
+        geradas = gerar_matriz(item, especie, linha.modo, linha.por_porte, acrescimos, cobra_por_pelagem)
+    except ValueError as erro:
+        raise LoteInvalido(str(erro)) from None
+    _gravar_lote_servico(item, especie, linha)
+
+    # FOR UPDATE: um ajuste à mão feito em outra aba durante o "Gerar" espera, e
+    # entra na conta de `ajustadas` — nunca é sobrescrito sem aviso (§5.6).
+    existentes = list(item.precos.select_for_update().filter(especie=especie))
+    ajustadas = {chave_da_celula(celula) for celula in existentes if celula.ajustado_a_mao}
+    resultado = regerar_matriz(existentes, geradas, ajustadas, recalcular_ajustadas)
+    novas = [celula for celula in resultado.celulas if celula.pk is None]
+    atualizadas = [celula for celula in resultado.celulas if celula.pk is not None]
+    for celula in atualizadas:
+        if recalcular_ajustadas:
+            celula.ajustado_a_mao = False
+    alcancadas = {chave_da_celula(celula) for celula in geradas}
+    fora = [celula for celula in existentes if chave_da_celula(celula) not in alcancadas]
+    for celula in fora:
+        celula.modo = PrecoServico.Modo.NAO_OFERECE
+    PrecoServico.objects.bulk_create(novas)
+    PrecoServico.objects.bulk_update(atualizadas + fora, CAMPOS_DA_CELULA)
+    return resultado.mantidas
+
+
+class CelulaNaoEditavel(Exception):
+    """O bloqueio da plataforma (§5.7) não é editável — na tela é "—"."""
+
+
+@transaction.atomic
+def ajustar_celula(fornecedor, celula_uuid, preco_centavos, duracao_minutos):
+    """A "Tabela completa" (G2): o dono muda o preço e o tempo de UMA célula, e ela
+    fica marcada como ajustada à mão — gerar de novo a mantém (§5.6). O escopo é o
+    `fornecedor` que a view já resolveu pelo `Membro` (§16.1): célula de outro
+    fornecedor não existe para ele (`PrecoServico.DoesNotExist`)."""
+    celula = (
+        PrecoServico.objects.select_for_update(of=("self",))
+        .select_related("item_catalogo__servico")
+        .get(uuid=celula_uuid, item_catalogo__fornecedor=fornecedor)
+    )
+    if not servico_aplicavel(celula.item_catalogo.servico, celula.especie, celula.pelagem):
+        raise CelulaNaoEditavel("A plataforma bloqueia este serviço nesta pelagem — não é editável.")
+    if preco_centavos <= 0 or duracao_minutos <= 0:
+        raise LoteInvalido("Preço e tempo precisam ser maiores que zero.")
+    celula.preco_centavos = preco_centavos
+    celula.duracao_minutos = duracao_minutos
+    celula.ajustado_a_mao = True
+    celula.save(update_fields=["preco_centavos", "duracao_minutos", "ajustado_a_mao", "atualizado_em"])
+    return celula
+
+
+# ─── A leitura das telas do catálogo (`catalogo.html` G1, G2) ───
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class LinhaDoLote:
+    servico: Servico
+    modo: str
+    por_porte: dict
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class LoteDaTela:
+    especie: str
+    portes: list
+    pelagens: list
+    cobra_por_pelagem: bool
+    acrescimos: dict
+    linhas: list
+
+
+def lote_da_tela(fornecedor, especie):
+    """O que o G1 mostra: o lote como o dono deixou, cada serviço ativo da
+    plataforma numa linha. Serviço nunca configurado começa em *"Não faço"* (K1)."""
+    lote_especie = LoteEspecie.objects.filter(fornecedor=fornecedor, especie=especie).first()
+    acrescimos = {}
+    if lote_especie is not None:
+        acrescimos = {
+            a.pelagem: AcrescimoPelagem(minutos=a.minutos, centavos=a.centavos) for a in lote_especie.acrescimos.all()
+        }
+    lotes = {
+        lote.item_catalogo.servico_id: lote
+        for lote in LoteServico.objects.filter(item_catalogo__fornecedor=fornecedor, especie=especie)
+        .select_related("item_catalogo")
+        .prefetch_related("portes")
+    }
+    linhas = []
+    for servico in Servico.objects.filter(ativo=True):
+        lote = lotes.get(servico.pk)
+        if lote is None:
+            linhas.append(LinhaDoLote(servico, PrecoServico.Modo.NAO_OFERECE, {}))
+            continue
+        por_porte = {p.porte: PrecoETempo(p.preco_centavos, p.duracao_minutos) for p in lote.portes.all()}
+        linhas.append(LinhaDoLote(servico, lote.modo, por_porte))
+    return LoteDaTela(
+        especie=especie,
+        portes=list(PORTES_POR_ESPECIE[especie]),
+        pelagens=list(PELAGENS_POR_ESPECIE[especie]),
+        cobra_por_pelagem=lote_especie.cobra_por_pelagem if lote_especie else False,
+        acrescimos=acrescimos,
+        linhas=linhas,
+    )
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class TabelaDoServico:
+    """Uma tabela do G2: `linhas` é uma por pelagem, cada uma com uma entrada por
+    porte — a `PrecoServico`, `BLOQUEADA` (o "—" da plataforma) ou `None` (não faz)."""
+
+    servico: Servico
+    linhas: list
+
+
+BLOQUEADA = "bloqueada"
+
+
+def tabela_completa(fornecedor, especie):
+    """O G2: a matriz que a busca e o carrinho usam de verdade, só dos serviços
+    que o fornecedor oferece nesta espécie (alguma célula `COBRADO`/`INCLUSO`)."""
+    portes = list(PORTES_POR_ESPECIE[especie])
+    pelagens = list(PELAGENS_POR_ESPECIE[especie])
+    celulas = (
+        PrecoServico.objects.filter(item_catalogo__fornecedor=fornecedor, item_catalogo__ativo=True, especie=especie)
+        .exclude(modo=PrecoServico.Modo.NAO_OFERECE)
+        .select_related("item_catalogo__servico")
+    )
+    por_servico = {}
+    for celula in celulas:
+        por_servico.setdefault(celula.item_catalogo.servico, {})[(str(celula.porte), str(celula.pelagem))] = celula
+    bloqueios = set(
+        AplicabilidadeServico.objects.filter(especie=especie).values_list("servico_id", "pelagem")
+    )
+    tabelas = []
+    for servico in sorted(por_servico, key=lambda s: (s.ordem, s.slug)):
+        linhas = []
+        for pelagem in pelagens:
+            entradas = []
+            for porte in portes:
+                if (servico.pk, str(pelagem)) in bloqueios:
+                    entradas.append(BLOQUEADA)
+                else:
+                    entradas.append(por_servico[servico].get((str(porte), str(pelagem))))
+            linhas.append((pelagem, entradas))
+        tabelas.append(TabelaDoServico(servico, linhas))
+    return tabelas
 
 
 # ─── Composição de duração e preço do carrinho — §3.4.3, §3.4.9 (E3.1) ───
