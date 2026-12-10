@@ -46,3 +46,4 @@
 - T-014 · conta do tutor · #121
 - T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin · #126
 - T-019 · catálogo em lote sem multiplicadores + "O que atendo" · #125
+- T-017 · C6 agenda do dia · #123

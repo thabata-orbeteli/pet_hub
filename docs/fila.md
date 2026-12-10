@@ -213,40 +213,84 @@ lê as duas listas.
 
 **— Fluxo do tutor —**
 
-**— Operação —**
-
-### T-017 · C6 agenda do dia
+### T-086 · Minha conta e navegação do tutor
 
 | | |
 |---|---|
 | **Etapa** | E3.5 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `em andamento` — Dúvidas 1–3 do PR #123 respondidas em 10/12/2026; aguarda o merge |
+| **Status** | `a fazer` |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
-**Objetivo.** A primeira tela do painel: atualiza a cada 60 s com *"Sem conexão desde {hora}…"*,
-selos, por van / por profissional, três tamanhos, celular do tutor com *"Ligar"*, *"Recebi o
-Pix"* e *"Cancelar por falta de pagamento"*.
+> *(10/12/2026, bloqueante do fechamento da E3.5 — `docs/status.md` §13, A23; decidido pela
+> Thábata.)* A T-014 deixou Minha conta de fora (*"o Pronto quando não pede"*, PR #121), e
+> nenhuma tarefa nem G ficou com ela. Hoje o cabeçalho do tutor logado só tem *"Buscar"* e
+> *"Sair"*: Meus agendamentos, os endereços e *"Cadastrar pet"* só se alcançam pela URL ou pela
+> *"Reserva criada"*.
 
-**Referência.** `docs/status.md` L4 · `docs/arch/telas.md` §17.11.5, §17.11.12, `architecture.md` §4.23.1 caso 8,
-`docs/arch/modelagem-dados.md` §3.7.3 e `docs/arch/seguranca-lgpd.md` §16.2 · N3 (G56).
+**Objetivo.** **Minha conta** do tutor: os dados editáveis, a lista de pets com *"Cadastrar
+pet"*, os endereços (a lista de `/conta/enderecos/` passa a viver aqui, decisão de 08/12/2026)
+e *"Sair"*. E a **navegação do tutor**: do cabeçalho, o tutor logado chega a Minha conta e a
+Meus agendamentos.
+
+**Referência.** `docs/arch/telas.md` §17.11.8 · `docs/mocks/conta-tutor.html` e
+`conta-tutor-tablet-desktop.html` · `docs/arch/seguranca-lgpd.md` §16.1, §16.6 · a unicidade de
+e-mail e celular da T-014 (`contas/conta_tutor.py`).
 
 **Pronto quando.**
-- testes: o `OPERADOR` vê o celular e não vê valor; a empresa A não vê a agenda da B; *"Recebi o
-  Pix"* leva `AGUARDANDO_PAGAMENTO` → `AGENDADO` com evento (ator e origem); "1ª vez" só para
-  cliente novo neste pet shop; rótulos de confirmação pela tabela do `docs/arch/telas.md` §17.11.5.
-- testes *(`docs/telas.md`, pergunta 12; `docs/arch/modelagem-dados.md` §3.7.3)*: o cartão
-  pendente do **dono** mostra *"Pix de R$ X ainda não confirmado · expira às {hora}"*, e o
-  `OPERADOR` não vê nem o valor (controle); *"Recebi o Pix"* e *"Cancelar por falta de
-  pagamento"* **depois dos 20 min são recusados**, conferindo o prazo no ato, com o relógio
-  congelado em `nucleo.tempo.timezone.now` (19 min passa, 21 min recusa); reserva `EXPIRADO`
-  **não aparece na agenda** e o bloco volta a *"Livre"*. Quem expira é a T-067.
-- tela: `agenda-do-dia.html` nos três tamanhos, Pet Móvel e Pet Shop com e sem taxi dog, com o
-  estado sem conexão.
+- testes: o tutor vê e edita só os próprios dados, pets e endereços (os de outro tutor dão
+  404); trocar e-mail ou celular passa pela mesma regra de unicidade da T-014, com a mesma
+  mensagem, e com controle positivo; o cabeçalho do tutor logado tem Minha conta e Meus
+  agendamentos, e o do painel (`Membro`) e o do visitante não têm.
+- tela: `conta-tutor.html` nos três tamanhos — Minha conta, endereços nela e a navegação.
 
-**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
+(`docs/telas.md`) · a regra de **trocar e-mail ou celular** (confirmar o novo? pedir a senha?)
+não estiver decidida nos documentos — muda o que o usuário vê e a porta da recuperação de senha.
+
+### T-087 · G103 (c): o taxi dog que deixa de valer avisa
+
+| | |
+|---|---|
+| **Etapa** | E3.5 |
+| **Modelo / esforço** | `opusplan` · `high` |
+| **Revisores** | `revisor-financeiro` · `revisor-de-codigo` · `revisor-de-testes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+> *(10/12/2026, bloqueante do fechamento da E3.5 — `docs/status.md` §13, A24; decidido pela
+> Thábata.)* O G103 (c) era *"bloqueante para a T-013"* e a T-013 entrou sem ele: o teste
+> `test_taxi_dog_que_deixou_de_valer_sai_do_total_e_da_grade`
+> (`tests/test_tela_taxi_dog.py:565`) trava o comportamento calado — confere o total e não
+> confere aviso nenhum.
+
+**Objetivo.** O pedido de taxi dog guardado que deixa de valer — o pet shop deixou de oferecer,
+os bairros da área ficaram inativos, o endereço da área foi apagado — **dá aviso próprio** no
+carrinho e no confirmar e **zera o pedido** na sessão (`guardar_taxi_dog(False)`). Se isso
+acontece entre o GET e o POST do confirmar, a mensagem é a do taxi dog, e não *"o preço
+mudou"*. O mesmo, mais leve: o endereço marcado que sai da área troca para o padrão **com
+aviso**. De passagem, apagar o comentário velho de `templates/carrinho/confirmar.html:75-77`
+(*"a reserva dupla do mesmo pet ainda não é barrada no servidor"* — é barrada desde a T-013).
+
+**Referência.** `architecture.md` §7 G103 (c), §4.23, §4.18 · `docs/arch/telas.md` §17.11.19
+item 28 (carrinho em curso é reserva nova) · `docs/cancelamentos.md` §3 (o tutor que espera em
+casa vira `NAO_COMPARECEU`).
+
+**Pronto quando.**
+- testes: nos três casos, o carrinho e o confirmar mostram o aviso e o pedido sai da sessão —
+  e o controle, com o taxi dog valendo, não mostra aviso; o teste da `tests/test_tela_taxi_dog.py:565`
+  passa a conferir o aviso; o taxi dog que deixa de valer entre o GET e o POST não cria nada e
+  mostra a mensagem do taxi dog; o endereço que sai da área troca para o padrão com aviso.
+- tela: o aviso no carrinho e no confirmar (`carrinho.html`, `checkout-pix.html`), nos três
+  tamanhos.
+
+**Para se.** o texto do aviso não estiver em `docs/marca-identidade.md` — muda o que o usuário
+vê: para e pergunta.
+
+**— Operação —**
 
 ### T-047 · fechar a E3.5
 
@@ -268,13 +312,21 @@ Pix"* e *"Cancelar por falta de pagamento"*.
    roda é ela; é obrigatório, no lugar do ultrareview (`claude/orquestracao-e-modelos.md` §10.6).
 4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e arquivar a tarefa.
 
+> *(10/12/2026, primeira sessão — PR do `tarefa/T-047-fechar-e3-5`.)* **Os itens 1 e 2 foram
+> feitos** sobre o recorte **`etapa/E3.x-fechada`..`101560a`** (fixo: o que entrou depois, a
+> partir da T-019, é do recorte da E4). Os achados estão em `docs/status.md` §13. **Dois
+> bloqueantes** viraram tarefas — a **T-086** (Minha conta não existe, item 1 falhou) e a
+> **T-087** (G103 (c)) —, e os não bloqueantes têm dono. **Falta:** o item 3 (o `/code-review`
+> sobre o mesmo recorte, se ainda não estiver na §13) e o item 4 — **a tag vai em `101560a`**,
+> o commit revisado, depois de a T-086 e a T-087 entrarem.
+
 **Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
 
 **Pronto quando.**
 - a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
 - tela: não tem — processo; o item (1) confere as telas da etapa.
 
-**Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 e da T-086 e da T-087 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 ### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
 
@@ -400,6 +452,25 @@ G71.
   *"Recebi o Pix"* × expiração, sob lock, termina com um dos dois e o outro recusado — nunca os
   dois; o horário expirado volta a aparecer na grade (Pet Shop e Pet Móvel); reserva já
   `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A25, A27, A37, A38; não
+  bloqueante por decisão da Thábata)*:
+  - **o Pix vencido antes da varredura:** a *"Reserva criada"* decide só pelo status e segue
+    mostrando *"Pague até as {hora}"* e a chave Pix depois do prazo; o dono não confirma nem
+    cancela (o prazo é conferido no ato), e o horário fica preso até o worker passar — nem o
+    Admin libera. A *"Reserva criada"* e o detalhe de Meus agendamentos passam a decidir por
+    `pix_no_prazo`. **A decidir no plano (dinheiro):** o texto do tutor fora do prazo e se o
+    dono pode *"Cancelar por falta de pagamento"* depois do prazo, enquanto o status ainda for
+    `AGUARDANDO_PAGAMENTO`;
+  - **o detalhe em Aguardando Pix não leva ao Pix:** sem chave e sem *"Pague até"* — o
+    `docs/arch/telas.md` §17.11.21 (item 7) diz *"Meus agendamentos (ver, cancelar, pagar o Pix pendente)"*;
+    dentro do prazo, o detalhe reaproveita o bloco *"Pague com Pix"* da *"Reserva criada"*;
+  - **o prazo em um lugar só:** `prazo_do_pix` (`agendamentos/services/agenda_do_dia.py`) é a
+    fonte, mas a view `reserva_criada` e o `painel_equipe` refazem a conta; e o prazo de uma
+    reserva já criada é recalculado com o parâmetro de hoje — se o prazo muda num deploy, o
+    tutor que viu *"Pague até as 14h20"* recebe *"o prazo acabou às 14h15"*. **A decidir
+    (dinheiro):** congelar o prazo na reserva;
+  - **teste:** `EXPIRADO` e `CANCELADO` liberam a grade do Pet Shop fixo e o `criar_reserva`
+    do fixo (hoje só o móvel e a constraint têm teste), com o controle em `AGUARDANDO_PAGAMENTO`.
 - tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
 
 **Para se.** depois da T-021 *(09/12/2026: o worker local; antes só citava a T-021, e a fila não pulava)* · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
@@ -662,6 +733,12 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
   tutor pode escolher um bairro coberto sem morar nele; o motorista vai à rua real e o dono vê a
   marca antes. Teste: reserva com a marca mostra o aviso; sem a marca, não mostra; editar o
   `Endereco` depois não muda a marca da reserva.
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A28)* **o valor não chega ao
+  `OPERADOR`:** o `Cartao` da agenda do dia leva o `Agendamento` inteiro, e com ele
+  `valor_centavos`, `reserva.taxi_dog_valor_centavos` e o preço de cada item; só o template os
+  esconde. Ao reusar `AgendaDaUnidade.taxi_dog_hoje`, o cartão passa a expor só os campos
+  operacionais, e um teste de serviço confere que o cartão do `OPERADOR` não alcança nenhum
+  `*_centavos` (G105 (a)).
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`. Pendência 34: selo
   *"Bairro informado pelo cliente"* com o endereço completo: X1, X2, X3 e a lista do X9.
 
@@ -755,6 +832,13 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
   valores, mesmo com menos de 4h, origem `CLIENTE` (`docs/arch/modelagem-dados.md` §3.7.4); teste: reserva
   `AGUARDANDO_PAGAMENTO` com −4h cancela sem retenção, e a mesma reserva `AGENDADO` com −4h
   retém 25% (controle).
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A36)* **o valor da reserva com
+  um pet cancelado:** hoje só a reserva inteira muda de estado, e as portas batem. Com o
+  cancelamento de um pet só, a agenda do dono exclui o cancelado e a *"Reserva criada"*, o
+  painel da equipe e o *"Total da reserva"* somam todos (`minhas_reservas.py`,
+  `painel_equipe.py`). Uma função única para o valor do Pix da reserva, usada pelas portas, com
+  o teste *"o mesmo número nas quatro portas"*; e o texto do cancelado deixa de supor falta de
+  pagamento (*"o pet shop não recebeu o Pix"*) — lê `dados["motivo"]`.
 - tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
 
 **Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
@@ -800,7 +884,8 @@ devolve o Pix integral), e nenhum lembrete sai para ele.
 - seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: o cenário de
   desenvolvimento do `seed_demo` ganha um pet do `tutor` marcado como falecido, com histórico.
 
-**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
+**Para se.** depois da T-086 *(10/12/2026: o "Faleceu" fica em Minha conta, que ainda não
+existe)* · houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
@@ -855,6 +940,9 @@ quantidade) e contestação em 24 horas úteis.
     (`notificacoes.md` §10);
   - o atalho *"Fechar este dia"* na agenda do dia **só para o dono**;
   - teste: o operador não acessa fechar o dia (403).
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A36)* a reserva paga e cancelada
+  pelo *"Fechar o dia"* não pode mostrar ao tutor *"o pet shop não recebeu o Pix"* (o texto de
+  hoje da *"Reserva criada"*): o texto do cancelado lê `dados["motivo"]` — ver a T-033.
 - tela: `painel-fechar-relatorio-confiabilidade.html` — pendência **31**.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **31**.
@@ -1067,6 +1155,11 @@ empresa → onde atende → equipe e vans → catálogo → vagas → chave Pix 
   corrige e volta a `EM_ANALISE`; Pet Móvel declara, por cidade, a cidade inteira ou bairros
   (`docs/arch/modelagem-dados.md` §3.8.3); a mesma conta pode ser tutor e
   dono; os e-mails de aprovação e recusa saem (backend de teste).
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A35)* **criar o fornecedor é
+  atômico:** `Fornecedor.save()` insere o fornecedor e depois as três `PoliticaCondicao`
+  padrão; fora do `atomic` do Admin, uma falha no segundo passo deixa um fornecedor sem as
+  políticas — a linha ausente que o §4.9 proíbe. O autocadastro cria dentro de
+  `transaction.atomic()` (ou o `save()` passa a abrir uma), com teste da falha no meio.
 - tela: `/para-pet-shops` e as etapas, nos três tamanhos — pendência **14**.
 
 **Para se.** depois da T-069 e da T-080 · houver pendência aberta para esta tela em
@@ -1097,7 +1190,12 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
   - aprovar troca, recusar mantém a anterior;
   - CNPJ e endereço novos seguem a mesma regra; CNPJ novo já cadastrado é recusado na hora,
     sem virar mudança pendente (regra da T-069);
-  - o checkout mostra a razão social.
+  - o checkout mostra a razão social;
+  - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A34)* a `Empresa` criada no
+    Admin confere o `cnpj_novo` pendente das outras empresas: hoje só a unicidade de `cnpj`
+    vale ali, e o cruzamento com `cnpj_novo` mora só em `conferir_cnpj` (o serviço); quando a
+    empresa A tiver o CNPJ novo aprovado, o UNIQUE estoura em 500. O `EmpresaForm` chama o
+    mesmo serviço (§4.1.1), com teste nas duas portas.
 - tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
   painel do dono — pendências **14, 15 e 24**.
 - seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: todo fornecedor do
@@ -1135,7 +1233,14 @@ configuração** (§17.11.19 H).
   - toda ação → 403 para tutor e fornecedor;
   - recusa sem motivo é recusada;
   - toda ação gera uma linha no histórico;
-  - o link de redefinição gerado no back-office vale uma vez e expira como o do e-mail.
+  - o link de redefinição gerado no back-office vale uma vez e expira como o do e-mail;
+  - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A33)* **aprovar exige chave
+    Pix, no serviço:** `mudar_status` aprova sem conferir `empresa.chave_pix`, e quem barra o
+    pet shop sem chave é só a view do confirmar — a busca o lista, o tutor monta carrinho e
+    horário e só no fim recebe *"não está recebendo agendamentos"* (§4.18, §4.1);
+    `criar_reserva` também não confere. E o fornecedor **criado no Admin** nasce `RASCUNHO` e
+    não tem caminho para `EM_ANALISE` fora do `seed_demo` (o Admin só tem aprovar, pausar e
+    reativar).
 - tela: back-office (em análise, mudanças pendentes, ações) e a tela de pausado — pendência
   **15** *(a 25, do tutor bloqueado, é step 2)*; e a **35 (c)**: na ficha de aprovação, *"Onde atende"* por cidade, com
   *"Ver os {N} bairros"* (`painel-equipe.html` P8, P12, P13).
@@ -1317,6 +1422,10 @@ G60 · G65.
   oficial"*); o processamento fora do Brasil está declarado (§16.5); a retenção e os backups
   seguem o §16.4.1; o ViaCEP está entre os terceiros, porque o CEP do
   endereço vai a ele (§16.5).
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A32)* **o Resend também:** desde a
+  T-080, o e-mail e o primeiro nome do tutor vão ao Resend (EUA) com o link de recuperação, e o
+  inventário do `docs/arch/seguranca-lgpd.md` §16.5 lista só app, banco, Sentry e ViaCEP —
+  incluir o Resend no §16.5 e na política.
 - tela: não tem — documento.
 
 **Para se.** —
@@ -1378,6 +1487,10 @@ tutor**.
   `before_send_transaction` que tire o path do ViaCEP (A20).
 - testes: os cabeçalhos `Cf-Connecting-Ip`, `True-Client-Ip` e `X-Forwarded-For` não
   chegam ao Sentry (A22), com teste que trave isso.
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A52)* conferir no Render que o
+  `DJANGO_ALLOWED_HOSTS` não tem curinga: o link de recuperação de senha (T-014) é montado com
+  `build_absolute_uri`, que vem do cabeçalho `Host`, e um curinga deixaria o link sair
+  apontando para outro domínio. O valor não está no repositório.
 - tela: nenhuma.
 
 **Para se.** Nenhuma além da lista de parada.
@@ -1406,6 +1519,19 @@ enche a caixa de alguém.)*
   no pedido do link de recuperação; o ViaCEP corta no prazo total
   com mensagem, não 500; na tela, um 400 do ViaCEP não dispara o alarme; um 404 conta como fora
   do ar (observações do revisor na T-055).
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A29, A30, A50)*:
+  - **o `/admin/login/` também:** desde a T-014 ele aceita celular e e-mail pelo mesmo backend,
+    e um limite na view `Entrar` não o cobre — tentar senhas contra o e-mail de um superusuário
+    fica sem limite; teste de 429 também no Admin;
+  - **o tempo de resposta do *"Esqueci a senha"*:** o e-mail sai dentro do request (SMTP de até
+    10 s) só quando o e-mail tem conta, e a resposta imediata diz que não tem — um segundo
+    oráculo além do texto do *"Criar conta"*. Mandar fora do request (worker, T-021) ou
+    registrar como risco aceito, com a decisão no §16.6;
+  - **o `next` sem teste:** `_proximo` (`contas/views_conta.py`) valida com
+    `url_has_allowed_host_and_scheme`, mas nenhum teste passa `//evil.com`, `https://evil.com`
+    ou `javascript:` no login e no criar conta, com o controle do `next` interno; e
+    `_carrinho_guardado` mostra no login o nome do fornecedor pelo uuid sem olhar o status (um
+    pet shop em `RASCUNHO` apareceria).
 - tela: a mensagem de limite na conta e na busca. *(pendência 12, resolvida)* na busca
   por CEP, uma linha: *"Muitas tentativas. Tente de novo em {minutos} min."* (`busca.html` 17,
   `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é
@@ -1615,10 +1741,15 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   reserva futura ativa**, e a recusa lista as saídas *(o tutor bloqueado é step 2 desde 09/12/2026)*.
   - testes: excluir exige a senha; aguardando Pix impede a exclusão; o e-mail sai antes da
     anonimização.
+- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A31)* **o celular apagado não
+  pode colidir:** a unicidade `perfil_cliente_telefone_unico` não tem `condition` (a do e-mail
+  tem `~Q(email="")`), e a segunda conta anonimizada com `telefone=""` dá `IntegrityError` —
+  constraint parcial `~Q(telefone="")` (migration: merge manual) e o teste *"anonimizar duas
+  contas"*, nunca um telefone falso no lugar de apagar.
 - tela: `conta-tutor.html` (22–28) e `conta-tutor-tablet-desktop.html` (K20, K21) — pendência
   **17** *(resolvida)*.
 
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **17** · e-mail em produção ainda não feito: depois da T-080.
+**Para se.** depois da T-086 *(10/12/2026: a exclusão fica em Minha conta, que ainda não existe)* · Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **17** · e-mail em produção ainda não feito: depois da T-080.
 
 ### T-081 · IDs sequenciais que sobram no HTML → uuid público
 

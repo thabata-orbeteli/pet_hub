@@ -14,7 +14,9 @@
   continua `a fazer`.**
 - **E3.5 em andamento.** **O fixo agenda pela tela** desde a T-007: o Pet Shop entra na escolha
   de horário, sem o antigo `MENSAGEM_FIXO` do §1. Checkout (T-013) e agenda do dia (T-017)
-  continuam por fazer.
+  continuam por fazer. *(10/12/2026: a T-013 e a T-017 entraram; a revisão de fechamento
+  (T-047) achou dois bloqueantes — Minha conta não existe e o G103 (c) — que viraram a T-086 e
+  a T-087; a E3.5 fecha depois delas. Achados no §13.)*
 - **Próximas, na ordem física da fila:** T-062 → T-011 → T-012 → T-057 → **T-069**
   → T-013 → T-080 → T-014 → T-015 → T-016 → T-017.
 - O worker roda **só local** até o teste (T-021); nada é pago antes do teste — o
@@ -358,3 +360,69 @@ ficam registrados:
 21/11/2026 — teste 3 do fluxo `aplicar` (issue #40 → PR #41, Tipo documento, sonnet): merge feito pelo portão às 18:31, sem toque.
 
 ✅ conferido em 21/11 (teste 3). O portão mudou depois (PRs #42–#45); esta issue reconfere a versão atual (a #55 foi interrompida com o CI verde e refeita).
+
+## 13. Achados do fechamento da E3.5
+
+> **T-047, 10/12/2026.** Revisão local do recorte **`etapa/E3.x-fechada`..`101560a`** (331
+> commits; o que entrou depois, a partir da T-019, fica para o recorte da E4), com seis
+> revisores sobre o código do produto: `revisor-de-codigo` (duas metades), `revisor-de-testes`,
+> `revisor-de-agenda`, `revisor-de-seguranca` e `revisor-financeiro`. Sem
+> `revisor-de-notificacoes`: o `nucleo/email.py` é envio transacional, não o motor (E6). As
+> ferramentas do agente (`scripts/`, `.claude/`, `.github/`) ficam com o `/code-review` da
+> Thábata, que olha o recorte inteiro. Cada achado foi conferido no código antes de entrar
+> aqui. Cada PR já tinha passado pelos revisores dele; o foco foi o que só aparece com as
+> tarefas juntas.
+>
+> **Item 1 (`docs/arch/telas.md` §17.4) — falhou por uma tela.** Busca, carrinho, horário,
+> checkout com *"Reserva criada"*, cadastro do pet, entrar/criar conta/senha nova, endereços e
+> agenda do dia têm rota, template, teste de tela e mock validado, nenhum é placeholder, e não há
+> pendência aberta para o designer. **Minha conta não existe** (A23).
+>
+> **Dois bloqueantes, decididos pela Thábata em 10/12:** A23 e A24 viraram a T-086 e a T-087, e
+> a T-047 espera as duas. A25 e A26 foram apontados como bloqueantes ou quase, e ela decidiu que
+> não bloqueiam. Os demais são não bloqueantes, cada um com dono.
+
+| # | Achado | Onde | Revisor | Encaminhamento |
+|---|---|---|---|---|
+| A23 | 🔴 **Minha conta não existe, e o tutor não tem como navegar.** O mock `conta-tutor.html` (E3.5) está validado, mas a T-014 a deixou de fora (*"o Pronto quando não pede"*, PR #121), e nenhuma tarefa nem G ficou com ela. O cabeçalho do tutor logado só tem *"Buscar"* e *"Sair"*: Meus agendamentos, os endereços e *"Cadastrar pet"* só se alcançam pela URL ou pela *"Reserva criada"* | [templates/base.html:22-38] · [config/urls.py:84-90] · [contas/views.py:1-2] | código | **→ T-086** (bloqueante); a T-042 e a T-063 passam a depender dela |
+| A24 | 🔴 **O taxi dog que deixa de valer some do total sem aviso** — o G103 (c), *"bloqueante para a T-013"*, não entrou com ela. A reserva nasce sem taxi dog, o tutor fica esperando em casa e vira `NAO_COMPARECEU`; entre o GET e o POST, a mensagem é *"o preço mudou"*, o motivo errado. O teste trava o comportamento calado | [agendamentos/carrinho.py:484-489] · [tests/test_tela_taxi_dog.py:565] | financeiro | **→ T-087** (bloqueante) |
+| A25 | **O Pix vencido antes da varredura:** a *"Reserva criada"* decide só pelo status e segue mostrando *"Pague até"* e a chave depois do prazo; o dono não confirma nem cancela (o prazo é conferido no ato), e o horário fica preso até o worker — nem o Admin libera. Sem a T-067 (e com o G83), sem limite de tempo | [agendamentos/views.py:1002-1017] · [agendamentos/services/pix_do_fornecedor.py:95] | financeiro · código · agenda | **→ T-067** (não bloqueia, decisão da Thábata); o texto do tutor fora do prazo e o *"Cancelar"* depois do prazo são decisão de dinheiro no plano dela |
+| A26 | **O "segundo toque" larga pet e serviço em silêncio:** é reconhecido só por tutor, pet shop e início do pet que colidiu — *"Thor e Mel"* com o Thor já reservado leva à reserva antiga, e a Mel sai do carrinho sem ser agendada | [agendamentos/views.py:934-955] | código · testes · agenda · financeiro | **→ G110 (d)** — antes do piloto (decisão da Thábata) |
+| A27 | **O detalhe em Aguardando Pix não leva ao Pix** — sem chave e sem *"Pague até"*; o `docs/arch/telas.md` §17.11.21 diz *"Meus agendamentos (… pagar o Pix pendente)"* | [templates/agendamentos/detalhe.html] | código | **→ T-067** |
+| A28 | **O valor chega ao template do `OPERADOR`:** o `Cartao` leva o `Agendamento` inteiro (`valor_centavos`, `taxi_dog_valor_centavos`, preço dos itens), e só o template esconde; hoje não aparece, mas a tela do motorista vai reusar | [agendamentos/services/agenda_do_dia.py:88-101] | segurança | **→ T-030** (G105 (a)) |
+| A29 | **O `/admin/login/` fica fora do rate limit**, e desde a T-014 aceita celular e e-mail | [config/settings.py:225] · [config/urls.py:97] | segurança | **→ T-041** |
+| A30 | **O tempo de resposta do *"Esqueci a senha"* revela se o e-mail tem conta** (SMTP dentro do request só quando tem) | [contas/views_conta.py:115-143] · [nucleo/email.py:27] | segurança · código | **→ T-041** |
+| A31 | **A unicidade do celular quebra a anonimização:** `perfil_cliente_telefone_unico` sem `condition`, e a segunda conta anonimizada com `telefone=""` dá `IntegrityError` | [contas/models.py:46-48] | segurança | **→ T-042** |
+| A32 | **O Resend não está no inventário de terceiros** (§16.5), e a política provisória sai dele | [docs/arch/seguranca-lgpd.md:115-123] · [nucleo/email.py] | segurança | **→ T-078** |
+| A33 | **Aprovar não confere a chave Pix** (só a view do confirmar barra; a busca lista) e o **fornecedor criado no Admin não sai de `RASCUNHO`** | [fornecedores/services.py:313] · [fornecedores/admin.py:302-306] · [agendamentos/views.py:852-875] | código | **→ T-072** |
+| A34 | **A `Empresa` criada no Admin não confere o `cnpj_novo`** das outras | [fornecedores/admin.py:97-109] · [fornecedores/services.py:230-250] | código | **→ T-071** |
+| A35 | **Criar o `Fornecedor` e as políticas padrão não é atômico** fora do Admin | [fornecedores/models.py:289-299] | código | **→ T-070** |
+| A36 | **O valor e o texto da reserva supõem que ela muda inteira:** três fórmulas para o valor do Pix (a agenda exclui o cancelado; a *"Reserva criada"*, o painel da equipe e o *"Total da reserva"* somam todos) e o cancelado sempre *"o pet shop não recebeu o Pix"* | [agendamentos/services/minhas_reservas.py:171-173] · [agendamentos/services/painel_equipe.py:146] · [templates/agendamentos/reserva_criada.html:50-51] | financeiro · código | **→ T-033 · T-035** |
+| A37 | **O prazo do Pix em três lugares**, recalculado com o parâmetro de hoje para reserva já criada | [agendamentos/views.py:1016] · [agendamentos/services/painel_equipe.py:120-140] | código · financeiro | **→ T-067** (congelar o prazo: decisão de dinheiro) |
+| A38 | **A grade do Pet Shop fixo não tem teste de que `EXPIRADO` e `CANCELADO` liberam o horário** (o móvel e a constraint têm) | [agendamentos/services/disponibilidade.py:161] | testes | **→ T-067** |
+| A39 | **A regra *"preço gravado = preço visto"* mora na view**, não no `criar_reserva` | [agendamentos/views.py:918-929] | código | **→ G112 (a)** |
+| A40 | ***"Taxi dog R$ 0,00"* no diálogo do Pix** com taxi dog incluso | [templates/painel/_dialogos_pix.html:6] | financeiro | **→ G112 (b)** |
+| A41 | **O painel da equipe conta a falta de pagamento como cancelamento *"pelo cliente"*** | [agendamentos/services/painel_equipe.py:210-216] | testes | **→ G112 (c)** |
+| A42 | **Trocar a van de fornecedor no Admin passa por fora do D3** | [fornecedores/admin.py:144-172] · [fornecedores/admin.py:357-362] | agenda | **→ G111 (a)** |
+| A43 | ***"Recebi o Pix"* × remanejo no Admin: ordem de lock invertida**, deadlock em 500; e nenhum teste de *"Recebi"* × *"Cancelar"* simultâneos | [agendamentos/services/remanejo.py:113] · [agendamentos/services/pix_do_fornecedor.py:89] | agenda · testes | **→ G111 (b)** |
+| A44 | **Salvar o fornecedor no Admin pode desfazer uma pausa** | [fornecedores/admin.py:316-322] · [agendamentos/services/parada_movel.py:204-209] | agenda | **→ G111 (c)** |
+| A45 | **Editar endereço sobrescreve o padrão** (save completo da instância lida antes do lock) | [contas/services.py:160-169] | código | **→ G111 (d)** |
+| A46 | **O celular do tutor no Admin não é normalizado** nem conferido | [contas/admin.py:65-69] | código · testes | **→ G111 (e)** |
+| A47 | **O Admin grava a coordenada real do tutor** (anterior ao recorte) | [contas/admin.py:12-19] | segurança | **→ G111 (f)** |
+| A48 | **A faixa de CEP de bairro dentro da da cidade nunca decide** (latente) | [regioes/services.py:98-103] | código | **→ G111 (g)** |
+| A49 | **Listagens do Admin com N+1** | [regioes/admin.py:92] · [contas/admin.py:74,82] · [fornecedores/admin.py:289,403] | código | **→ G111 (h)** |
+| A50 | **O `next` do login e do criar conta sem teste de URL externa**; e o carrinho guardado mostra no login o nome de fornecedor fora de `APROVADO` | [contas/views_conta.py:41-61] | testes | **→ T-041** |
+| A51 | **O `fila.py --proxima` não avisa dependência aberta sem branch** (a T-017 estava `em andamento` com o PR já mergeado) | [scripts/fila.py] | — (a sessão) | **→ G113** |
+| A52 | **Conferir o `DJANGO_ALLOWED_HOSTS` do Render** (o link de recuperação usa o `Host`); não está no repositório | [config/settings.py] | segurança (não verificado) | **→ T-040** |
+| A53 | **Comentário velho no confirmar:** *"a reserva dupla do mesmo pet ainda não é barrada no servidor"* — é barrada desde a T-013 | [templates/carrinho/confirmar.html:75-77] | código | **→ T-087** (de passagem) |
+
+> **Conferido sem achado** (resumo dos revisores): o isolamento entre empresas na agenda e nas
+> ações do Pix (`.para(membro)`, 403 ao `OPERADOR`, 404 à empresa B); a posse do tutor em pet,
+> endereço e reserva; o snapshot de preço igual entre carrinho, confirmar e `criar_reserva`, em
+> centavos inteiros; o prazo do Pix conferido no ato e sob lock; `STATUS_ATIVOS` como regra
+> única de ocupação; Pet Móvel por bairro, regra B e antecedência com taxi dog pelo mesmo
+> predicado em busca, grade e reserva; o status do fornecedor (T-069) em toda porta que reserva;
+> as migrations do recorte (incluindo as duas 0008 de `fornecedores` e a uuid de `contas` em três
+> passos); nenhum segredo no repositório; o Sentry sem corpo, variáveis locais nem `DETAIL`. O
+> `seed_demo` usa celulares distintos, então a 0006 de `contas` não esbarra em duplicata no
+> banco da demonstração.
