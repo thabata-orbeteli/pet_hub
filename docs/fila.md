@@ -267,7 +267,7 @@ aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `parado` — Dúvidas 1–3 do PR: origem do evento de "Recebi o Pix", até que dia o `OPERADOR` navega a agenda, e o Pix vencido antes da T-067 |
+| **Status** | `em andamento` — Dúvidas 1–3 do PR #123 respondidas em 10/12/2026; aguarda o merge |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** A primeira tela do painel: atualiza a cada 60 s com *"Sem conexão desde {hora}…"*,

@@ -31,6 +31,11 @@ essa é a razão de o recorte ser limpo em vez de negociado.
 > do dia, com o botão *"Ligar"*. Sem chat in-app (`docs/arch/roadmap.md` §8.3) e com motorista e banhista entrando como
 > `OPERADOR`, é por ele que o balcão fala com o tutor (`notificacoes.md` §9.1). **O resto do
 > recorte não muda:** o `OPERADOR` segue sem ver extrato, comissão, custos e valor. T-017.
+>
+> ✅ ***A agenda do `OPERADOR` navega em qualquer dia, passado incluído, com os mesmos dados de
+> hoje*** *(10/12/2026, T-017)*. Celular e endereço são operacionais — é olhando o histórico que
+> o balcão vê quando o pet tomou o último banho. Restringir isso por operador é do dono, no
+> step 2 (`docs/arch/roadmap.md` §8.26).
 
 > ✅ ***O `OPERADOR` vê só agenda, fila e taxi dog*** (`docs/arch/telas.md`
 > §17.11.19 G; **T-075**). O resto do painel é só do dono — inclusive *"Fechar o dia"*, cujo

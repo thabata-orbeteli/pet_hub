@@ -205,6 +205,14 @@ conta bancária**. O CNPJ obrigatório do autocadastro já responde parte do KYC
 No MVP, pausar o fornecedor só tira da busca e impede reservas novas; **as reservas existentes
 continuam valendo** (`docs/arch/telas.md` §17.11.19 item 18). Cancelar as reservas de um
 fornecedor pausado, pela plataforma, é step 2.
+
+### 8.26 O dono escolhe o que o operador vê — **step 2** · *10/12/2026*
+
+No MVP o recorte do `OPERADOR` é fixo (`docs/arch/seguranca-lgpd.md` §16.2): vê o operacional —
+agenda, fila, taxi dog, celular e endereço do tutor, **em qualquer dia, passado incluído** — e não
+vê o gerencial (valor, extrato, comissão, custos). No step 2, o **dono configura** esse acesso por
+operador — por exemplo, limitar quantos dias para trás a agenda navega. Ideia da Thábata na T-017
+(PR #123); não fechada.
  
 ---
  
