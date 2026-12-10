@@ -47,3 +47,4 @@
 - T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin · #126
 - T-018 · gerador do horizonte + alerta de horizonte curto + G39(a) · #124
 - T-019 · catálogo em lote sem multiplicadores + "O que atendo" · #125
+- T-017 · C6 agenda do dia · #123
