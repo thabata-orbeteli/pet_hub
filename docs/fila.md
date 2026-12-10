@@ -312,7 +312,7 @@ vê: para e pergunta.
    roda é ela; é obrigatório, no lugar do ultrareview (`claude/orquestracao-e-modelos.md` §10.6).
 4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e arquivar a tarefa.
 
-> *(10/12/2026, primeira sessão — PR do `tarefa/T-047-fechar-e3-5`.)* **Os itens 1 e 2 foram
+> *(10/12/2026, primeira sessão — PR #127.)* **Os itens 1 e 2 foram
 > feitos** sobre o recorte **`etapa/E3.x-fechada`..`101560a`** (fixo: o que entrou depois, a
 > partir da T-019, é do recorte da E4). Os achados estão em `docs/status.md` §13. **Dois
 > bloqueantes** viraram tarefas — a **T-086** (Minha conta não existe, item 1 falhou) e a
