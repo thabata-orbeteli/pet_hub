@@ -299,8 +299,11 @@ agendamento e a capacidade da viagem de taxi dog.
 > `catalogo-servicos.md` §5.6): o dono digita **preço e tempo por porte** para cada serviço, e a
 > pelagem entra como **acréscimo** — tempo sempre, valor só com *"Cobro a mais por pelagem"*.
 > **O princípio desta seção continua: o dado é a célula, e a tela é só o jeito de preenchê-la.**
-> O texto abaixo descreve o gerador **como está no código hoje**; trocá-lo é a **L25**
-> (`docs/status.md` §10), junto com **manter os ajustes à mão** ao gerar de novo.
+> ✅ **Feito na T-019 (L25, 10/12/2026):** o gerador soma porte + acréscimo da pelagem, guarda o
+> lote digitado (`LoteEspecie`, `LotePelagem`, `LoteServico`, `LotePorte`) e marca a célula
+> ajustada (`PrecoServico.ajustado_a_mao`), que gerar de novo mantém (`catalogo-servicos.md` §5.6).
+> O texto abaixo é o gerador **com multiplicadores**, que ficou só como receita do `seed_demo`
+> (`_matriz_da_receita`), para não recalibrar os cenários da demonstração.
  
 **Não são persistidos.** Um multiplicador de porte e um de pelagem, combinados num fator só,
 escalam **preço e duração juntos** no gerador da matriz (`catalogo.services.gerar_matriz`) —

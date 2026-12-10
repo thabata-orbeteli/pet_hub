@@ -35,6 +35,7 @@ No fim, `_autoverificar` confere o que o cenário não pode violar e levanta
 """
 
 import datetime
+import math
 import secrets
 from types import SimpleNamespace
 
@@ -50,7 +51,7 @@ from agendamentos.services.disponibilidade import criar_regra_disponibilidade, h
 from agendamentos.services.parada_movel import TetoDeVansEstourado, conferir_teto, declarar_parada
 from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from catalogo.services import compor_atendimento, definir_ancora, gerar_matriz
+from catalogo.services import PrecoETempo, compor_atendimento, definir_ancora, gerar_matriz
 from contas.models import Membro, PerfilCliente
 from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
@@ -65,7 +66,7 @@ from fornecedores.services import (
     derivar_regiao_do_endereco,
 )
 from nucleo.tempo import hoje_parede, instante_local
-from pets.models import PORTES_POR_ESPECIE, Especie, Pelagem, Pet, Porte, Raca, Sexo
+from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, Especie, Pelagem, Pet, Porte, Raca, Sexo
 from pets.services import criar_pet
 from regioes.cep import Motivo, Preenchimento
 from regioes.models import Regiao
@@ -128,7 +129,7 @@ PRECO_TAXI_DOG_PERTINHO_CENTAVOS = 2500
 
 # As duas células de cão pedidas dos móveis antigos: pequeno de pelagem longa
 # (Shih Tzu) e médio de pelagem dupla (Spitz). Como strings — o que sai do banco
-# é `str`, e o que sai de `gerar_matriz` é o membro do enum.
+# é `str`, e o que sai de `_matriz_da_receita` é o membro do enum.
 CELULAS = [("PEQUENO", "LONGO"), ("MEDIO", "DUPLO")]
 
 # (slug, preço base em centavos, duração base em minutos) — a célula PEQUENO é a
@@ -147,8 +148,10 @@ PARADAS_DO_DIA = [(datetime.time(9), 1), (datetime.time(14), 2)]
 DIAS_A_FRENTE = 7
 
 # O catálogo "completo" dos fornecedores novos: os 11 serviços, preço (centavos)
-# e duração (min) da célula de fator 1 — cão MINI de pelo CURTO. `gerar_matriz`
-# escala os dois pelos multiplicadores abaixo (§3.4.4).
+# e duração (min) da célula de fator 1 — cão MINI de pelo CURTO. Os fatores
+# abaixo são a RECEITA da demonstração, não o cadastro do dono (que é por porte,
+# sem multiplicador, §5.6): `_matriz_da_receita` os converte, célula a célula,
+# na entrada de `gerar_matriz`, e os cenários calibrados não mudam.
 OFERTA_COMPLETA = [
     ("banho", 4500, 35),
     ("tosa-higienica", 2500, 15),
@@ -457,6 +460,44 @@ def _portao():
             "demonstração. Nada foi criado."
         )
 
+
+
+def _preco_da_receita(preco_centavos):
+    """Para cima, na dezena de centavos. `round()` primeiro: `3000 × 1.1` é
+    `3300.0000000000005` em ponto flutuante e não pode subir para 3310."""
+    centavos = round(preco_centavos)
+    resto = centavos % 10
+    return centavos if resto == 0 else centavos + (10 - resto)
+
+
+def _duracao_da_receita(duracao_minutos):
+    """Múltiplo de 5 mais próximo (empate sobe), com piso de 5 (C4)."""
+    return max(5, int(5 * math.floor(duracao_minutos / 5 + 0.5)))
+
+
+def _matriz_da_receita(item, especie, preco_centavos, duracao_minutos, *, fatores_porte, fatores_pelagem, portes):
+    """A demonstração foi calibrada com fatores (o banho que cabe ou não na vaga,
+    os preços que os testes do seed conferem). O cadastro do dono é outro: preço
+    e tempo por porte, sem multiplicador (`gerar_matriz`, §5.6). Para não
+    recalibrar os cenários, a receita vira a entrada do gerador UMA PELAGEM POR
+    VEZ — o preço e o tempo de cada porte já com o fator da pelagem, sem
+    acréscimo —, e o bloqueio da plataforma (§5.7) continua decidido por ele.
+    Só para o seed: fator é receita da demonstração, nunca dado (§3.4.4)."""
+    celulas = []
+    for pelagem in PELAGENS_POR_ESPECIE[especie]:
+        # O fator é o produto porte × pelagem ANTES de multiplicar a base — a
+        # mesma ordem de sempre, para o ponto flutuante cair igual na dezena e
+        # no meio-termo dos 5 min.
+        fatores = {porte: fatores_porte.get(porte, 1) * fatores_pelagem.get(pelagem, 1) for porte in portes}
+        por_porte = {
+            porte: PrecoETempo(_preco_da_receita(preco_centavos * fator), _duracao_da_receita(duracao_minutos * fator))
+            for porte, fator in fatores.items()
+        }
+        geradas = gerar_matriz(item, especie, PrecoServico.Modo.COBRADO, por_porte, {}, cobra_por_pelagem=False)
+        celulas.extend(celula for celula in geradas if celula.pelagem == pelagem)
+    ordem_porte = {porte: i for i, porte in enumerate(PORTES_POR_ESPECIE[especie])}
+    ordem_pelagem = {pelagem: i for i, pelagem in enumerate(PELAGENS_POR_ESPECIE[especie])}
+    return sorted(celulas, key=lambda c: (ordem_porte[c.porte], ordem_pelagem[c.pelagem]))
 
 class Command(BaseCommand):
     help = (
@@ -1169,7 +1210,7 @@ class Command(BaseCommand):
         politica.save()
 
     def _catalogar(self, fornecedor, oferta):
-        """Um `ItemCatalogo` por serviço e, dele, só as `CELULAS` — `gerar_matriz`
+        """Um `ItemCatalogo` por serviço e, dele, só as `CELULAS` — `_matriz_da_receita`
         gera a espécie inteira, e a demonstração quer duas células, não vinte.
         Célula que já existe não é tocada: o dono pode ter reajustado o preço."""
         for slug, preco_centavos, duracao_minutos in oferta:
@@ -1177,15 +1218,14 @@ class Command(BaseCommand):
             item, _ = ItemCatalogo.objects.get_or_create(fornecedor=fornecedor, servico=servico)
             geradas = {
                 (str(celula.porte), str(celula.pelagem)): celula
-                for celula in gerar_matriz(
+                for celula in _matriz_da_receita(
                     item,
                     Especie.CAO,
                     preco_centavos,
                     duracao_minutos,
-                    PrecoServico.Modo.COBRADO,
-                    multiplicadores_porte={Porte.MEDIO: 1.25},
-                    multiplicadores_pelagem={},
-                    portes_atendidos=[Porte.PEQUENO, Porte.MEDIO],
+                    fatores_porte={Porte.MEDIO: 1.25},
+                    fatores_pelagem={},
+                    portes=[Porte.PEQUENO, Porte.MEDIO],
                 )
             }
             existentes = {(str(p), str(pe)) for p, pe in item.precos.values_list("porte", "pelagem")}
@@ -1214,7 +1254,7 @@ class Command(BaseCommand):
         gato_nao_oferece=False,
         multiplicadores=(MULTIPLICADORES_PORTE, MULTIPLICADORES_PELAGEM),
     ):
-        """A matriz inteira de cada serviço da `oferta`, por `gerar_matriz`, para
+        """A matriz inteira de cada serviço da `oferta`, por `_matriz_da_receita`, para
         cão e (se `gato`) gato. `gigante=False` tira o porte da declaração
         ("não atende gigante" = sem célula dele, §3.4.7). `gato_nao_oferece`
         grava as células de gato desligadas, com o preço preservado (§3.4.6).
@@ -1233,15 +1273,14 @@ class Command(BaseCommand):
                 if especie == Especie.GATO and slug in SEM_GATO:
                     continue
                 portes = [p for p in PORTES_POR_ESPECIE[especie] if gigante or p != Porte.GIGANTE]
-                for celula in gerar_matriz(
+                for celula in _matriz_da_receita(
                     item,
                     especie,
                     preco_centavos,
                     duracao_minutos,
-                    PrecoServico.Modo.COBRADO,
-                    multiplicadores_porte=multiplicadores_porte[especie],
-                    multiplicadores_pelagem=multiplicadores_pelagem[especie],
-                    portes_atendidos=portes,
+                    fatores_porte=multiplicadores_porte[especie],
+                    fatores_pelagem=multiplicadores_pelagem[especie],
+                    portes=portes,
                 ):
                     if (str(especie), str(celula.porte), str(celula.pelagem)) in existentes:
                         continue

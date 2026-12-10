@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Tabela completa · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% endblock %}
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
+{% block content %}
+{% comment %}Catálogo · Tabela completa (T-019 · `catalogo.html` G2, G6, G8, G11). A matriz que a busca e o carrinho usam. O dono toca numa célula para ajustar preço e tempo: ela fica marcada (✎ + borda contínua + negrito, pendência 23) e gerar de novo a mantém. O bloqueio da plataforma é "—" e não é link (§5.7). Depois de "Gerar tabela", o aviso diz quantos ajustes foram mantidos e oferece "Recalcular esses também".{% endcomment %}
+{% include "catalogo/_abas.html" %}
+
+<div class="mt-4 space-y-4">
+    {% if mantidas is not None %}
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3" role="status" data-gerada>
+        <p class="text-base">{% if mantidas %}<strong class="font-semibold">Tabela gerada de novo.</strong> {% if mantidas == 1 %}1 valor ajustado à mão foi mantido.{% else %}{{ mantidas }} valores ajustados à mão foram mantidos.{% endif %}{% else %}<strong class="font-semibold">Tabela gerada.</strong>{% endif %}</p>
+        {% if mantidas %}
+        <form method="post" action="{% url 'catalogo_servicos' %}">
+            {% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <input type="hidden" name="especie" value="{{ especie }}">
+            <button type="submit" name="recalcular" value="sim" class="inline-flex min-h-toque items-center rounded-lg border-2 border-brand-primary bg-surface-raised px-4 font-semibold text-brand-primary">Recalcular esses também</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <nav class="flex gap-2" aria-label="Espécie">
+        <a href="?unidade={{ fornecedor.uuid }}&amp;especie=CAO" class="inline-flex min-h-toque items-center rounded-lg px-4 font-semibold {% if especie == 'CAO' %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if especie == 'CAO' %} aria-current="true"{% endif %}>Cão</a>
+        <a href="?unidade={{ fornecedor.uuid }}&amp;especie=GATO" class="inline-flex min-h-toque items-center rounded-lg px-4 font-semibold {% if especie == 'GATO' %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if especie == 'GATO' %} aria-current="true"{% endif %}>Gato</a>
+    </nav>
+
+    {% if em_edicao %}
+    <form method="post" class="rounded-xl border-2 border-brand-primary bg-surface-raised p-4" data-editar>
+        {% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="especie" value="{{ especie }}">
+        <input type="hidden" name="celula" value="{{ em_edicao.uuid }}">
+        <p class="font-display text-lg font-bold">{{ em_edicao.item_catalogo.servico.nome }} · {{ em_edicao.get_porte_display }} · pelo {{ em_edicao.get_pelagem_display|lower }}</p>
+        {% if erro %}<p class="mt-2 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erro }}</p>{% endif %}
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+            <label class="text-sm">Preço (R$)<input type="text" inputmode="decimal" name="preco" value="{{ preco_inicial }}" class="mt-1 block min-h-toque w-32 rounded-md border border-text-muted bg-surface-raised px-2" autofocus></label>
+            <label class="text-sm">Tempo (min)<input type="text" inputmode="numeric" name="tempo" value="{{ tempo_inicial }}" class="mt-1 block min-h-toque w-24 rounded-md border border-text-muted bg-surface-raised px-2"></label>
+            <button type="submit" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Salvar ajuste</button>
+            <a href="?unidade={{ fornecedor.uuid }}&amp;especie={{ especie }}" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Cancelar</a>
+        </div>
+        <p class="mt-2 text-sm text-text-muted">O valor ajustado à mão fica marcado com ✎ e é mantido quando você gerar a tabela de novo.</p>
+    </form>
+    {% endif %}
+
+    {% for t in tabelas %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-tabela="{{ t.servico.slug }}">
+        <h2 class="font-display text-base font-bold">{{ t.servico.nome }}</h2>
+        <div class="-mx-4 mt-2 overflow-x-auto px-4">
+        <table class="w-full border-collapse">
+            <thead><tr><td></td>{% for porte in portes %}<th scope="col" class="whitespace-nowrap border border-border px-2 py-1.5 text-center text-sm font-semibold text-text-muted">{{ porte.label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for pelagem, entradas in t.linhas %}
+            <tr>
+                <th scope="row" class="border border-border px-2 py-1.5 text-left text-sm font-semibold">{{ pelagem.label }}</th>
+                {% for c in entradas %}
+                {% if c == bloqueada %}
+                <td class="whitespace-nowrap border border-border bg-surface px-2 py-1.5 text-center text-sm text-text-muted" data-bloqueada><span aria-hidden="true">—</span><span class="sr-only">Bloqueado pela plataforma</span></td>
+                {% elif c %}
+                <td class="whitespace-nowrap {% if c.ajustado_a_mao %}border-2 border-brand-primary font-bold{% else %}border border-border{% endif %} p-0 text-center text-sm"{% if c.ajustado_a_mao %} data-ajustada{% endif %}>
+                    <a href="?unidade={{ fornecedor.uuid }}&amp;especie={{ especie }}&amp;editar={{ c.uuid }}" class="block min-h-toque px-2 py-1.5" aria-label="{{ t.servico.nome }}, {{ c.get_porte_display }}, pelo {{ c.get_pelagem_display|lower }}: {{ c.preco_centavos|reais }}, {{ c.duracao_minutos }} min{% if c.ajustado_a_mao %}, ajustado à mão{% endif %}. Ajustar">{{ c.preco_centavos|reais }}<span class="block text-xs font-normal text-text-muted">{{ c.duracao_minutos }} min</span>{% if c.ajustado_a_mao %} <span class="text-brand-primary" aria-hidden="true">✎</span>{% endif %}</a>
+                </td>
+                {% else %}
+                <td class="whitespace-nowrap border border-border px-2 py-1.5 text-center text-xs text-text-muted">Não faço</td>
+                {% endif %}
+                {% endfor %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </section>
+    {% empty %}
+    <p class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-sem-tabela>Nenhum serviço oferecido ainda. Preencha os preços em <a href="{% url 'catalogo_servicos' %}?unidade={{ fornecedor.uuid }}&amp;especie={{ especie }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Serviços e preços</a> e gere a tabela.</p>
+    {% endfor %}
+    {% if tabelas %}<p class="text-sm text-text-muted"><span aria-hidden="true">—</span> não é oferecido: a plataforma bloqueia o que faz mal ao pelo. Célula marcada com ✎ foi ajustada à mão.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,4 +1,8 @@
+import dataclasses
+
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Prefetch
 from django.db.models import Q
 
 from nucleo.marca import marca
@@ -362,3 +366,229 @@ def pausar(fornecedor, ator, motivo=""):
 
 def reativar(fornecedor, ator, motivo=""):
     return mudar_status(fornecedor, Status.APROVADO, ator=ator, motivo=motivo)
+
+
+# ─── "O que atendo" (T-019, `catalogo.html` G3, G9, G12–G14) ───
+#
+# A tela do dono que declara onde atende. Tirar um bairro ou uma cidade vale para
+# as reservas NOVAS: a já marcada congelou o endereço (§4.7) e continua valendo
+# (pendência 29) — o serviço só conta quantas são, para o aviso.
+
+
+class AreaIncompleta(Exception):
+    """O que falta para gravar a área, uma linha por cidade (`cadastro-fornecedor.html`
+    8c): `faltas` é a lista de frases que a tela mostra em cima do "Salvar"."""
+
+    def __init__(self, faltas):
+        super().__init__(" ".join(faltas))
+        self.faltas = faltas
+
+
+CIDADE_INTEIRA = "CIDADE_INTEIRA"
+SO_ALGUNS_BAIRROS = "SO_ALGUNS_BAIRROS"
+
+
+def cidades_do_piloto():
+    """As cidades ativas que a plataforma atende (§3.8.2), com os bairros ativos
+    de cada uma, na ordem do nome."""
+    return list(
+        Regiao.objects.filter(tipo=Regiao.Tipo.CIDADE, ativa=True)
+        .prefetch_related(
+            Prefetch(
+                "filhos",
+                queryset=Regiao.objects.filter(tipo=Regiao.Tipo.BAIRRO, ativa=True).order_by("nome"),
+                to_attr="bairros_ativos",
+            )
+        )
+        .order_by("nome")
+    )
+
+
+def area_declarada(fornecedor, tipo):
+    """`{cidade_id: CIDADE_INTEIRA | frozenset(ids dos bairros)}` — a área como o
+    formulário a mostra, por cidade. Lê também região inativa: a tela mostra o que
+    está gravado, e quem decide se conta é `areas_do_movel`/`areas_de_taxi_dog`."""
+    area = {}
+    linhas = AtendimentoRegiao.objects.filter(fornecedor=fornecedor, tipo=tipo).select_related("regiao")
+    for linha in linhas:
+        regiao = linha.regiao
+        if regiao.tipo == Regiao.Tipo.CIDADE:
+            area[regiao.pk] = CIDADE_INTEIRA
+        elif regiao.pai_id is not None and area.get(regiao.pai_id) != CIDADE_INTEIRA:
+            area[regiao.pai_id] = frozenset(area.get(regiao.pai_id, frozenset()) | {regiao.pk})
+    return area
+
+
+def _regioes_da_escolha(escolhas, so_bairros):
+    """Confere a escolha por cidade e devolve os ids das regiões a gravar. Cidade
+    sem resposta, ou *"Só alguns bairros"* sem bairro, é falta (8c). `so_bairros`
+    (o taxi dog): a cidade inteira não existe, só bairros."""
+    cidades = {c.pk: c for c in Regiao.objects.filter(pk__in=escolhas, tipo=Regiao.Tipo.CIDADE, ativa=True)}
+    faltas = []
+    regioes = set()
+    if not escolhas:
+        faltas.append("Falta escolher pelo menos uma cidade.")
+    for cidade_id, escolha in escolhas.items():
+        cidade = cidades.get(cidade_id)
+        if cidade is None:
+            raise AreaIncompleta(["Cidade fora das que a plataforma atende."])
+        if escolha == CIDADE_INTEIRA and not so_bairros:
+            regioes.add(cidade.pk)
+            continue
+        if not so_bairros and escolha is None:
+            faltas.append(f"Falta dizer se a van atende {cidade.nome} inteira ou só alguns bairros.")
+            continue
+        if escolha is None or escolha == CIDADE_INTEIRA:
+            # O taxi dog é só por bairro (§3.8.3): a cidade marcada sem bairro é falta.
+            faltas.append(f"Falta escolher os bairros de {cidade.nome}.")
+            continue
+        bairros = set(
+            Regiao.objects.filter(pk__in=escolha, pai=cidade, tipo=Regiao.Tipo.BAIRRO, ativa=True).values_list(
+                "pk", flat=True
+            )
+        )
+        if not bairros:
+            faltas.append(f"Falta escolher os bairros de {cidade.nome}.")
+            continue
+        regioes |= bairros
+    if faltas:
+        raise AreaIncompleta(faltas)
+    return regioes
+
+
+def _gravar_area(fornecedor, tipo, regioes):
+    with transaction.atomic():
+        AtendimentoRegiao.objects.filter(fornecedor=fornecedor, tipo=tipo).exclude(regiao__in=regioes).delete()
+        ja = set(AtendimentoRegiao.objects.filter(fornecedor=fornecedor, tipo=tipo).values_list("regiao_id", flat=True))
+        for regiao in Regiao.objects.filter(pk__in=regioes - ja):
+            criar_atendimento_regiao(fornecedor, regiao, tipo)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ReservasQueContinuam:
+    """*"As {quantas} reservas já marcadas em {lugar} continuam valendo."*"""
+
+    lugar: str
+    quantas: int
+
+
+def reservas_marcadas_fora(fornecedor, regioes, so_taxi_dog=False):
+    """As reservas FUTURAS e ativas do fornecedor cujo endereço deixa de estar na
+    área `regioes` (ids), agrupadas pelo lugar (o bairro, ou a cidade quando o
+    endereço só tem a cidade). É só o aviso: nenhuma muda (pendência 29)."""
+    from agendamentos.models import STATUS_ATIVOS, Reserva
+    from nucleo.tempo import agora
+
+    reservas = (
+        Reserva.objects.filter(
+            fornecedor=fornecedor,
+            endereco_regiao__isnull=False,
+            agendamentos__status__in=STATUS_ATIVOS,
+            agendamentos__inicio__gte=agora(),
+        )
+        .select_related("endereco_regiao")
+        .distinct()
+    )
+    if so_taxi_dog:
+        reservas = reservas.filter(taxi_dog=True)
+    por_lugar = {}
+    for reserva in reservas:
+        regiao = reserva.endereco_regiao
+        if any(regiao_esta_em(regiao, alvo) for alvo in regioes):
+            continue
+        por_lugar[regiao.nome] = por_lugar.get(regiao.nome, 0) + 1
+    return [ReservasQueContinuam(lugar, quantas) for lugar, quantas in sorted(por_lugar.items())]
+
+
+def salvar_onde_atende(fornecedor, escolhas):
+    """G12–G14 — o Pet Móvel declara, por cidade, a cidade inteira ou só alguns
+    bairros (`modelagem-dados.md` §3.8.3). `escolhas`: `{cidade_id:
+    CIDADE_INTEIRA | conjunto de ids de bairros | None (sem resposta)}`; a cidade
+    fora do dicionário sai da área. Devolve as reservas já marcadas que ficaram
+    fora — continuam valendo. As vagas continuam por cidade (§3.5.5.8)."""
+    if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
+        raise TipoFornecedorInvalido("\"Onde atende\" é do Pet Móvel (§3.8.3).")
+    regioes = _regioes_da_escolha(escolhas, so_bairros=False)
+    continuam = reservas_marcadas_fora(fornecedor, regioes)
+    _gravar_area(fornecedor, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL, regioes)
+    return continuam
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class TaxiDogDeclarado:
+    modo: str
+    preco_centavos: int | None
+    deslocamento_medio_minutos: int | None
+    teto_tempo_fora_minutos: int | None
+    bairros: dict
+
+
+def salvar_taxi_dog(fornecedor, declarado):
+    """G3 — o taxi dog do Pet Shop em três estados (G50, §4.9), com os bairros por
+    cidade (só bairro, nunca a cidade inteira — §3.8.3), o teto de tempo fora (N8) e
+    o deslocamento médio (§3.5.4.5). *"Não ofereço"* não apaga os bairros: voltar a
+    oferecer os encontra (G99, oferecer é a declaração MAIS a área). Devolve as
+    reservas com taxi dog já marcadas fora da área nova — continuam valendo."""
+    if fornecedor.tipo != Fornecedor.Tipo.FIXO:
+        raise TipoFornecedorInvalido("Taxi dog só existe no Pet Shop (§3.9.2).")
+    oferece = declarado.modo in MODOS_QUE_OFERECEM
+    faltas = []
+    if declarado.modo == Fornecedor.TaxiDogModo.COM_TAXA and not declarado.preco_centavos:
+        faltas.append("Falta o preço do taxi dog.")
+    if oferece and not declarado.deslocamento_medio_minutos:
+        faltas.append("Falta o deslocamento médio.")
+    if oferece and not declarado.teto_tempo_fora_minutos:
+        faltas.append("Falta o teto de tempo fora de casa.")
+    regioes = None
+    if oferece:
+        try:
+            regioes = _regioes_da_escolha(
+                {cidade: bairros or None for cidade, bairros in declarado.bairros.items()}, so_bairros=True
+            )
+        except AreaIncompleta as erro:
+            faltas += erro.faltas
+    if faltas:
+        raise AreaIncompleta(faltas)
+    continuam = []
+    with transaction.atomic():
+        fornecedor.taxi_dog_modo = declarado.modo
+        fornecedor.taxi_dog_preco_centavos = (
+            declarado.preco_centavos if declarado.modo == Fornecedor.TaxiDogModo.COM_TAXA else None
+        )
+        if oferece or declarado.deslocamento_medio_minutos:
+            fornecedor.deslocamento_medio_minutos = declarado.deslocamento_medio_minutos
+        if oferece or declarado.teto_tempo_fora_minutos:
+            fornecedor.teto_tempo_fora_minutos = declarado.teto_tempo_fora_minutos
+        try:
+            # Os CHECKs do taxi dog com a mensagem no campo (`_clean_taxi_dog`); o
+            # banco continua sendo o backstop (§4.19).
+            fornecedor.clean()
+        except ValidationError as erro:
+            raise AreaIncompleta(erro.messages) from None
+        fornecedor.save(
+            update_fields=[
+                "taxi_dog_modo",
+                "taxi_dog_preco_centavos",
+                "deslocamento_medio_minutos",
+                "teto_tempo_fora_minutos",
+                "atualizado_em",
+            ]
+        )
+        if regioes is not None:
+            continuam = reservas_marcadas_fora(fornecedor, regioes, so_taxi_dog=True)
+            _gravar_area(fornecedor, AtendimentoRegiao.Tipo.TAXI_DOG, regioes)
+    return continuam
+
+
+def salvar_condicoes(fornecedor, escolhas):
+    """G3 — cada condição do pet: atende ou não, e quantos minutos a mais (§3.3;
+    o acréscimo em dinheiro é step 2). `escolhas`: `{slug: (atende, minutos)}`."""
+    with transaction.atomic():
+        for politica in PoliticaCondicao.objects.filter(fornecedor=fornecedor).select_related("condicao"):
+            if politica.condicao.slug not in escolhas:
+                continue
+            atende, minutos = escolhas[politica.condicao.slug]
+            politica.atende = atende
+            politica.acrescimo_minutos = minutos if atende else 0
+            politica.full_clean()
+            politica.save()

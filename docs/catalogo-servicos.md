@@ -491,10 +491,14 @@ oferta cadastrada não há produto.** É gargalo de negócio, não detalhe de UX
 - **Os bloqueios da plataforma (§5.7) aparecem como "—" e não são editáveis.**
 - **Gato tem tabela própria** (portes e pelagens dele).
 
-> ⬜ **Consequência de construção — L25** (`docs/status.md` §10): o gerador atual
-> (`catalogo.services.gerar_matriz`, `docs/arch/modelagem-dados.md` §3.4.4) usa multiplicadores, e
-> **manter os ajustes à mão** exige o sistema saber **quais células foram ajustadas** — dado
-> que hoje não existe. Decidir o formato na sessão da tela (G24).
+> ✅ **L25 feita na T-019 (decidido com a Tata em 10/12/2026):** o gerador
+> (`catalogo.services.gerar_matriz`) é preço e tempo por porte + acréscimo por pelagem, sem
+> multiplicador. **O lote digitado fica guardado** em tabelas próprias (`LoteEspecie` com a chave
+> "Cobro a mais" e os acréscimos por pelagem; `LoteServico` com o modo e `LotePorte` com preço e
+> tempo por porte), para a tela reabrir com o que o dono digitou; e a célula ganhou
+> **`PrecoServico.ajustado_a_mao`**, ligado pela "Tabela completa" e desligado pelo "Recalcular
+> esses também". Descartado: comparar a célula com o lote anterior, sem a marca (frágil quando o
+> ajuste coincide com o lote). O lote é só entrada do gerador: busca, carrinho e reserva leem a célula.
 
 Reajuste em massa se resolve com uma ação direta sobre a matriz (*"aumentar tudo em 8%"*).
  

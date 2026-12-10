@@ -20,6 +20,7 @@ from django.urls import path
 
 from agendamentos import views as agendamentos_views
 from agendamentos import views_equipe
+from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
 from fornecedores import views as fornecedores_views
@@ -36,6 +37,10 @@ urlpatterns = [
     path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
+    path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
+    path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),
+    path('painel/catalogo/o-que-atendo/', catalogo_views.o_que_atendo, name='catalogo_o_que_atendo'),
+    path('painel/catalogo/o-que-atendo/onde-atende/', catalogo_views.onde_atende, name='catalogo_onde_atende'),
     path(
         'painel/agenda/reservas/<uuid:reserva_uuid>/recebi-o-pix/',
         fornecedores_views.recebi_o_pix,

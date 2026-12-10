@@ -1,0 +1,60 @@
+{% comment %}O formulário de área por cidade, o mesmo do cadastro (`cadastro-fornecedor.html` 8, 8b, 8c; `catalogo.html` G12, G14). Uma caixa por cidade; no Pet Móvel (`com_modo`), "Cidade inteira" ou "Só alguns bairros"; a lista de bairros com busca que só filtra (o texto nunca é gravado), sem diferença de acento nem de maiúscula, com a contagem anunciada. Bairro marcado continua marcado quando a busca o esconde. Parâmetros: cidades, prefixo, com_modo, sujeito ("a van", "o taxi dog").{% endcomment %}
+<div class="space-y-3" data-area="{{ prefixo }}">
+{% for linha in cidades %}{% with c=linha.cidade %}
+<fieldset class="rounded-xl border border-border bg-surface-raised p-4" data-cidade="{{ c.pk }}">
+    <legend class="sr-only">{{ c.nome }}</legend>
+    <label class="inline-flex min-h-toque cursor-pointer items-center gap-2 text-base font-semibold">
+        <input type="checkbox" name="{{ prefixo }}_cidade" value="{{ c.pk }}"{% if linha.marcada %} checked{% endif %} class="size-5"> {{ c.nome }}
+    </label>
+    {% if com_modo %}
+    <div class="mt-2">
+        <p class="text-sm" id="{{ prefixo }}-{{ c.pk }}-pergunta">Em {{ c.nome }}, {{ sujeito }} atende</p>
+        <div role="radiogroup" aria-labelledby="{{ prefixo }}-{{ c.pk }}-pergunta" class="mt-1 inline-flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1">
+            <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-md px-3 text-sm text-text-main has-[:checked]:bg-surface-raised has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="{{ prefixo }}_{{ c.pk }}_modo" value="CIDADE_INTEIRA"{% if linha.inteira %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Cidade inteira</label>
+            <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-md px-3 text-sm text-text-main has-[:checked]:bg-surface-raised has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="{{ prefixo }}_{{ c.pk }}_modo" value="SO_ALGUNS_BAIRROS"{% if linha.so_alguns %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Só alguns bairros</label>
+        </div>
+    </div>
+    {% endif %}
+    <div class="mt-3" data-bairros>
+        <label class="block text-sm font-semibold" for="{{ prefixo }}-{{ c.pk }}-busca">Bairros de {{ c.nome }}{% if com_modo %} <span class="font-normal text-text-muted">(só com "Só alguns bairros")</span>{% endif %}</label>
+        <input type="search" id="{{ prefixo }}-{{ c.pk }}-busca" placeholder="Digite parte do nome" autocomplete="off" data-busca-bairro class="mt-1 min-h-toque w-full rounded-md border border-text-muted bg-surface-raised px-2 md:w-80">
+        <p class="mt-1 text-sm text-text-muted" aria-live="polite" data-contagem>{{ c.bairros_ativos|length }} bairro{{ c.bairros_ativos|length|pluralize }} de {{ c.nome }}</p>
+        <ul class="mt-2 grid max-h-72 grid-cols-1 gap-1 overflow-y-auto md:grid-cols-2">
+            {% for b in c.bairros_ativos %}
+            <li data-nome="{{ b.nome }}"><label class="flex min-h-toque cursor-pointer items-center gap-2 text-sm has-[:checked]:font-semibold"><input type="checkbox" name="{{ prefixo }}_{{ c.pk }}_bairro" value="{{ b.pk }}"{% if b.pk in linha.bairros %} checked{% endif %} class="size-5"> {{ b.nome }}</label></li>
+            {% endfor %}
+        </ul>
+        {% if linha.bairros %}<p class="mt-2 text-sm" data-escolhidos>{{ linha.bairros|length }} bairro{{ linha.bairros|length|pluralize }} escolhido{{ linha.bairros|length|pluralize }}</p>{% endif %}
+    </div>
+</fieldset>
+{% endwith %}{% endfor %}
+</div>
+<script>
+(function () {
+    // A busca só filtra (8b): sem acento, sem maiúscula, qualquer parte do nome.
+    function normalizar(texto) {
+        return texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+    }
+    document.querySelectorAll("[data-area='{{ prefixo }}'] [data-bairros]").forEach(function (bloco) {
+        var busca = bloco.querySelector("[data-busca-bairro]");
+        var contagem = bloco.querySelector("[data-contagem]");
+        var cidade = contagem.textContent.split(" de ").slice(1).join(" de ");
+        busca.addEventListener("input", function () {
+            var termo = normalizar(busca.value);
+            var vistos = 0;
+            bloco.querySelectorAll("li[data-nome]").forEach(function (item) {
+                var mostra = !termo || normalizar(item.dataset.nome).indexOf(termo) !== -1;
+                item.hidden = !mostra;
+                if (mostra) { vistos += 1; }
+            });
+            if (!termo) {
+                contagem.textContent = vistos + (vistos === 1 ? " bairro de " : " bairros de ") + cidade;
+            } else if (vistos === 0) {
+                contagem.textContent = "Nenhum bairro de " + cidade + " com “" + busca.value.trim() + "”. Confira o nome ou apague a busca para ver a lista inteira.";
+            } else {
+                contagem.textContent = vistos + (vistos === 1 ? " bairro com “" : " bairros com “") + busca.value.trim() + "”";
+            }
+        });
+    });
+})();
+</script>
