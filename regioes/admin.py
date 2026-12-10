@@ -54,6 +54,7 @@ class RegiaoAdmin(admin.ModelAdmin):
     list_display = ("nome", "uf", "tipo", "pai", "ativa")
     list_filter = ("tipo", "uf", "ativa")
     search_fields = ("nome",)
+    list_select_related = ("pai",)
     inlines = [RegiaoFaixaCepInline, RegiaoApelidoInline]
 
     def save_model(self, request, obj, form, change):
@@ -75,6 +76,7 @@ class BairroNaoReconhecidoAdmin(admin.ModelAdmin):
 
     list_display = ("nome", "cidade", "contagem", "atualizado_em")
     list_filter = ("cidade",)
+    list_select_related = ("cidade",)
     search_fields = ("nome",)
 
     def has_add_permission(self, request):
@@ -90,6 +92,8 @@ class ConsultaViaCepAdmin(admin.ModelAdmin):
     para a equipe ver se o teto está perto, nunca para mexer. Sem o CEP (§16.3)."""
 
     list_display = ("criado_em", "cliente")
+    list_filter = (("criado_em", admin.DateFieldListFilter),)
+    list_select_related = ("cliente__user",)
     date_hierarchy = "criado_em"
 
     def has_add_permission(self, request):

@@ -13,6 +13,7 @@ class RacaAdmin(admin.ModelAdmin):
 @admin.register(CondicaoPet)
 class CondicaoPetAdmin(admin.ModelAdmin):
     list_display = ("nome", "slug")
+    search_fields = ("nome", "slug")
 
 
 @admin.register(Pet)
@@ -20,6 +21,7 @@ class PetAdmin(admin.ModelAdmin):
     list_display = ("nome", "cliente", "especie", "sexo", "raca", "peso_kg", "porte", "pelagem", "data_nascimento")
     list_filter = ("especie", "sexo", "porte", "pelagem")
     search_fields = ("nome", "cliente__user__username")
+    list_select_related = ("cliente__user", "raca")
     autocomplete_fields = ["raca"]
     # `porte` é derivado e recalculado no save() — editar direto no Admin
     # mentiria assim que o registro fosse salvo de novo.

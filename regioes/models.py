@@ -27,6 +27,8 @@ class Regiao(ModeloBase):
     ativa = models.BooleanField(default=True)
 
     class Meta:
+        verbose_name = "região"
+        verbose_name_plural = "regiões"
         ordering = ["uf", "nome"]
         constraints = [
             models.UniqueConstraint(
@@ -52,6 +54,8 @@ class RegiaoFaixaCep(ModeloBase):
     cep_fim = models.PositiveIntegerField()
 
     class Meta:
+        verbose_name = "faixa de CEP"
+        verbose_name_plural = "faixas de CEP"
         ordering = ["cep_inicio"]
         constraints = [
             models.CheckConstraint(
@@ -71,6 +75,8 @@ class RegiaoApelido(ModeloBase):
     nome = models.CharField(max_length=100)
 
     class Meta:
+        verbose_name = "apelido da região"
+        verbose_name_plural = "apelidos da região"
         ordering = ["nome"]
 
     def __str__(self):
@@ -93,6 +99,8 @@ class BairroNaoReconhecido(ModeloBase):
     contagem = models.PositiveIntegerField(default=0)
 
     class Meta:
+        verbose_name = "bairro não reconhecido"
+        verbose_name_plural = "bairros não reconhecidos"
         ordering = ["-contagem", "nome"]
         constraints = [
             models.UniqueConstraint(fields=["cidade", "nome"], name="bairro_nao_reconhecido_unico_por_cidade"),
@@ -124,6 +132,8 @@ class ConsultaViaCep(ModeloImutavel):
     )
 
     class Meta:
+        verbose_name = "consulta ao ViaCEP"
+        verbose_name_plural = "consultas ao ViaCEP"
         indexes = [
             # O teto global lê "quantas desde X"; o do tutor, "quantas deste tutor desde X".
             models.Index(fields=["criado_em"], name="consulta_viacep_criado_em"),
