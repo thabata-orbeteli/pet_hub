@@ -5,8 +5,8 @@ docs/mocks/carrinho.html 9–11 e 16). "Eu levo até a loja" vem marcado: ningu�
 taxi dog sem escolher. Endereço fora da área é texto, nunca opção. Sem endereço na
 área, a opção do taxi dog aparece desativada — o padrão do marca-identidade.md §7.5:
 cadeado, borda tracejada, fundo surface, texto em text-main, nunca esmaecer —, com o
-motivo embaixo, e "Eu levo até a loja" continua marcado (decisão de 10/12/2026). Sem
-formulário: não há o que mandar.
+motivo embaixo e "Adicionar endereço" como saída, e "Eu levo até a loja" continua
+marcado (decisão de 10/12/2026). Sem formulário: não há o que mandar.
 {% endcomment %}
 {% with ida=carrinho.ida_e_volta %}
 <section id="ida-e-volta" class="mt-6">
@@ -84,6 +84,8 @@ formulário: não há o que mandar.
         <li class="flex items-start gap-3 py-2">{% include "carrinho/_fora_da_area.html" %}</li>
         {% endfor %}
     </ul>
+    {# A saída (G118): para o taxi dog, o tutor preenche o endereço onde quer o atendimento. #}
+    <a href="{% url 'carrinho_endereco_novo' fornecedor.uuid %}" class="inline-flex min-h-toque items-center text-sm font-medium text-brand-primary underline">Adicionar endereço</a>
     {% endif %}
 </section>
 {% endwith %}

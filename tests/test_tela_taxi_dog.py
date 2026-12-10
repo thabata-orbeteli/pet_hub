@@ -267,6 +267,10 @@ def test_so_com_endereco_fora_do_bairro_o_taxi_dog_aparece_desativado_e_a_loja_c
     )
     assert motivo in texto
     assert texto.index("Taxi dog · busca e entrega") < texto.index(motivo)  # o motivo vem embaixo
+    # Para finalizar, o tutor preenche o endereço onde quer o atendimento — a saída
+    # vem depois do motivo (decisão de 10/12/2026, G118).
+    assert f'href="{_base(loja)}/carrinho/endereco/novo/"' in secao
+    assert texto.index(motivo) < texto.index("Adicionar endereço")
     assert "Escolher horário" in html
 
 

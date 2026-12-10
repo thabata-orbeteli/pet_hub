@@ -440,7 +440,8 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
     taxi dog, o texto é o da L21 e *"Eu levo até a loja"* continua disponível (T-011, T-037).
     **Sem nenhum endereço na área, a opção do taxi dog aparece desativada** — o padrão de
     ação desativada do `marca-identidade.md` §7.5 (cadeado, borda tracejada, nunca esmaecer) —,
-    com esse texto embaixo *(decisão de 10/12/2026)*.
+    com esse texto embaixo e *"Adicionar endereço"* como saída: para finalizar, o tutor preenche o
+    endereço onde quer o atendimento *(decisão de 10/12/2026)*.
   - **Primeira reserva sem endereço:** o botão fica desativado, com *"Falta o endereço do
     atendimento."*.
   - O carrinho **pré-seleciona o endereço padrão**; sem padrão (`docs/arch/modelagem-dados.md` §3.8.4), não pré-seleciona

@@ -537,6 +537,31 @@ def test_taxi_dog_escolhido_oferece_adicionar_endereco_e_recusa_cidade_sem_bairr
 
 
 @pytest.mark.django_db
+def test_taxi_dog_desativado_leva_a_adicionar_endereco_e_o_novo_na_area_libera(carrinho, monkeypatch):
+    """Decisão de 10/12/2026: sem endereço na área, o taxi dog aparece desativado e
+    oferece *"Adicionar endereço"* — para finalizar, o tutor preenche o endereço onde
+    quer o atendimento. O novo, num bairro da área, libera a opção."""
+    loja = carrinho.fornecedor_a_fixo
+    AtendimentoRegiao.objects.create(
+        fornecedor=loja, regiao=bairro("Santo André", "Vila Pires"), tipo=AtendimentoRegiao.Tipo.TAXI_DOG
+    )
+    declarar(loja, Fornecedor.TaxiDogModo.COM_TAXA, 4000)
+    endereco_em(carrinho.cliente, carrinho.santo_andre, apelido="Casa", padrao=True)  # sem bairro: fora da área
+
+    html = _no_carrinho(carrinho, loja)
+    assert "data-taxi-dog-desativado" in html
+    assert f'href="{_url(loja, "endereco/novo/")}"' in html
+
+    instalar_viacep(monkeypatch, bairro="Vila Pires")
+    resposta = _salvar(carrinho.client, url=_url(loja, "endereco/novo/"), salvar_como="trabalho")
+    assert resposta.status_code == 302 and resposta["Location"].startswith(_url(loja))
+
+    html = carrinho.client.get(_url(loja)).content.decode()
+    assert "data-taxi-dog-desativado" not in html
+    assert re.search(r'<input[^>]*name="taxi_dog"[^>]*value="1"(?![^>]*disabled)[^>]*>', html)
+
+
+@pytest.mark.django_db
 def test_tutor_que_e_so_membro_nao_tem_carrinho(client, duas_empresas):
     """Controle de acesso das rotas novas do carrinho (`exige_cliente`)."""
     assert Membro.objects.filter(user=duas_empresas.membro_dono_a.user).exists()
