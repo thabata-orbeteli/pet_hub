@@ -44,3 +44,4 @@
 - T-085 · tirar a coluna `Fornecedor.ativo` do banco (contract) · #119
 - T-013 · C5 checkout: cria a reserva, Pix direto ao pet shop · #120, #122
 - T-014 · conta do tutor · #121
+- T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin · #126

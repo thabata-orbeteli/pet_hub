@@ -334,28 +334,6 @@ pendência 29).
 **Para se.** depois da T-082 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **35 (a)**.
 
-### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
-
-| | |
-|---|---|
-| **Etapa** | E1 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** `validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `clean()`
-do form, e a recusa sai no campo.
-
-**Referência.** `docs/status.md` L11 · G46 · `architecture.md` §4.1.1.
-
-**Pronto quando.**
-- testes: erro no campo, não 500, nas duas portas (serviço e Admin), com controle positivo.
-- tela: o Admin (por decisão da E1).
-
-**Para se.** —
-
 ### T-064 · Admin legível
 
 | | |

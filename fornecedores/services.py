@@ -44,18 +44,21 @@ class AreaDeTaxiDogInvalida(Exception):
 
 
 def validar_van(fornecedor):
+    """O form do Admin chama antes de gravar o pai (G46): Fornecedor ainda não
+    gravado não tem Veiculo, e o related manager dele levantaria `ValueError`."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise TipoFornecedorInvalido("Van só existe em fornecedor móvel (§3.9.2).")
-    if fornecedor.veiculos.exists():
+    if fornecedor.pk is not None and fornecedor.veiculos.exists():
         raise TipoFornecedorInvalido(
             "Fornecedor já tem Veiculo cadastrado — van e veículo nunca coexistem (§3.9.2)."
         )
 
 
 def validar_veiculo(fornecedor):
+    """Mesmo cuidado de `validar_van` com o Fornecedor ainda não gravado."""
     if fornecedor.tipo != Fornecedor.Tipo.FIXO:
         raise TipoFornecedorInvalido("Veiculo de taxi dog só existe em fornecedor fixo (§3.9.2).")
-    if fornecedor.vans.exists():
+    if fornecedor.pk is not None and fornecedor.vans.exists():
         raise TipoFornecedorInvalido(
             "Fornecedor já tem Van cadastrada — van e veículo nunca coexistem (§3.9.2)."
         )
