@@ -251,46 +251,6 @@ lê as duas listas.
 
 **— Notificações —**
 
-### T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado
-
-> **O worker roda só local até o teste, sem
-> custo** (decisão com a Thábata): o `render.yaml` **não** ganha Background Worker. Pagar o worker no teste se decide na T-043
-> (G83). Merge `auto`: toca `settings.py` e `requirements.txt`, e o portão pergunta
-> no merge (*"Regras do campo `Merge`"*).
-
-| | |
-|---|---|
-| **Etapa** | E6 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** O worker (`django-q2`, `qcluster`) roda **na máquina local**, grava o sinal de vida,
-e o `/health/` passa a checá-lo **só onde a variável de ambiente `PETHUB_WORKER_ATIVO` está
-ligada** (`"True"`, como o `DJANGO_DEBUG`; **padrão desligado**). Desligada — produção e
-demonstração, que não têm worker —, o `/health/` continua checando só o banco e segue 200. O
-gerador do horizonte (T-018) e o `clearsessions` diário (A14) rodam agendados **no worker
-local**. **Nada no `render.yaml`.**
-
-**Referência.** G35 · G83 · `docs/arch/hospedagem.md` §13.2, §13.5,
-`docs/arch/concorrencia-agenda.md` §10.4.
-
-**Pronto quando.**
-- testes: com `PETHUB_WORKER_ATIVO` ligada, `/health/` responde 503 com sinal de vida de mais de
-  5 min e 200 com sinal fresco (relógio congelado em `nucleo.tempo.timezone.now`); **desligada,
-  200 sem nenhum sinal de vida** (controle); a tarefa do gerador e o `clearsessions` estão
-  agendados.
-- doc: `claude/ambiente-desenvolvimento.md` diz como subir o worker local (comando, variáveis,
-  como conferir o sinal de vida).
-- tela: nenhuma — o `/health/` local com a variável ligada.
-
-**Para se.** Nenhuma além da lista de parada.
-
-> A **T-067** (expirar o Pix em 20 min) vem logo depois desta e usa o worker que
-> ela sobe.
-
 ### T-067 · expirar o Pix em 20 min
 
 | | |
