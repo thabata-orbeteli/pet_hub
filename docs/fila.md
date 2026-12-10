@@ -211,48 +211,6 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Fluxo do tutor —**
-
-### T-087 · G103 (c): o taxi dog que deixa de valer avisa
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-financeiro` · `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-> *(10/12/2026, bloqueante do fechamento da E3.5 — `docs/status.md` §13, A24; decidido pela
-> Thábata.)* O G103 (c) era *"bloqueante para a T-013"* e a T-013 entrou sem ele: o teste
-> `test_taxi_dog_que_deixou_de_valer_sai_do_total_e_da_grade`
-> (`tests/test_tela_taxi_dog.py:565`) trava o comportamento calado — confere o total e não
-> confere aviso nenhum.
-
-**Objetivo.** O pedido de taxi dog guardado que deixa de valer — o pet shop deixou de oferecer,
-os bairros da área ficaram inativos, o endereço da área foi apagado — **dá aviso próprio** no
-carrinho e no confirmar e **zera o pedido** na sessão (`guardar_taxi_dog(False)`). Se isso
-acontece entre o GET e o POST do confirmar, a mensagem é a do taxi dog, e não *"o preço
-mudou"*. O mesmo, mais leve: o endereço marcado que sai da área troca para o padrão **com
-aviso**. De passagem, apagar o comentário velho de `templates/carrinho/confirmar.html:75-77`
-(*"a reserva dupla do mesmo pet ainda não é barrada no servidor"* — é barrada desde a T-013).
-
-**Referência.** `architecture.md` §7 G103 (c), §4.23, §4.18 · `docs/arch/telas.md` §17.11.19
-item 28 (carrinho em curso é reserva nova) · `docs/cancelamentos.md` §3 (o tutor que espera em
-casa vira `NAO_COMPARECEU`).
-
-**Pronto quando.**
-- testes: nos três casos, o carrinho e o confirmar mostram o aviso e o pedido sai da sessão —
-  e o controle, com o taxi dog valendo, não mostra aviso; o teste da `tests/test_tela_taxi_dog.py:565`
-  passa a conferir o aviso; o taxi dog que deixa de valer entre o GET e o POST não cria nada e
-  mostra a mensagem do taxi dog; o endereço que sai da área troca para o padrão com aviso.
-- tela: o aviso no carrinho e no confirmar (`carrinho.html`, `checkout-pix.html`), nos três
-  tamanhos.
-
-**Para se.** o texto do aviso não estiver em `docs/marca-identidade.md` — muda o que o usuário
-vê: para e pergunta.
-
 **— Operação —**
 
 ### T-047 · fechar a E3.5

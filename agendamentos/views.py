@@ -12,6 +12,7 @@ from django.utils.cache import patch_vary_headers
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from agendamentos.carrinho import (
+    acertar_pedido,
     adicionar_pet,
     atualizar_pet,
     descartar_escolha,
@@ -23,6 +24,7 @@ from agendamentos.carrinho import (
     guardar_taxi_dog,
     ida_e_volta,
     montar,
+    motivo_sem_taxi_dog,
     normalizar_observacao,
     remover_pet,
     servicos_validos,
@@ -37,6 +39,7 @@ from agendamentos.checkout import (
     pedidos_do_fixo,
     pedidos_do_movel,
     prazo_sem_custo,
+    precos_dos_pets,
     previa,
 )
 from agendamentos.horario import (
@@ -365,6 +368,17 @@ def _ids_numericos(valores):
     }
 
 
+def _montar_e_avisar(request, fornecedor, perfil):
+    """`montar` para uma página cheia — carrinho, grade ou confirmar, a primeira em que
+    o tutor cair: o pedido da sessão que deixou de valer sai dela com aviso (T-087,
+    G103 (c), §4.23). O `Carrinho` devolvido continua dizendo o que mudou (`aviso_do_pedido`): o
+    `confirmar` não cria reserva em cima do que o tutor não viu."""
+    carrinho_atual = montar(request.session, fornecedor, perfil)
+    if (aviso := acertar_pedido(request.session, fornecedor, carrinho_atual)) is not None:
+        messages.warning(request, aviso)
+    return carrinho_atual
+
+
 @exige_cliente
 @require_GET
 def carrinho(request, fornecedor_uuid):
@@ -395,7 +409,7 @@ def carrinho(request, fornecedor_uuid):
 
     contexto = {
         "fornecedor": fornecedor,
-        "carrinho": montar(request.session, fornecedor, perfil),
+        "carrinho": _montar_e_avisar(request, fornecedor, perfil),
         "limite": parametro("OBSERVACAO_MAX_CARACTERES"),
     }
     return render(request, "carrinho/carrinho.html", contexto)
@@ -436,6 +450,9 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
 
     if request.headers.get("HX-Request"):
         carrinho_atual = montar(request.session, fornecedor, perfil)
+        if carrinho_atual.aviso_do_pedido is not None:
+            # O total trocaria sem dizer por quê (T-087): o aviso precisa da página.
+            return HttpResponse(headers={"HX-Redirect": reverse("carrinho", args=[fornecedor.uuid])})
         bloco = next(bloco for bloco in carrinho_atual.blocos if bloco.pet.pk == pet.pk)
         contexto = {"fornecedor": fornecedor, "carrinho": carrinho_atual, "bloco": bloco, "aviso": aviso, "oob": True}
         resposta = render(request, "carrinho/_preview.html", contexto)
@@ -481,9 +498,13 @@ def carrinho_ida_e_volta(request, fornecedor_uuid):
 
     # Pedido de taxi dog onde o controle não existe (não oferece, ou só endereço
     # fora da área) não fica guardado: se o pet shop passar a oferecer, o taxi dog
-    # viria escolhido sem o tutor ter escolhido.
+    # viria escolhido sem o tutor ter escolhido. Veio de uma página velha, que ainda
+    # mostrava o taxi dog: o tutor sabe por quê (T-087).
     ida = ida_e_volta(request.session, fornecedor, perfil)
-    guardar_taxi_dog(request.session, fornecedor, taxi_dog and ida is not None and ida.disponivel)
+    motivo = motivo_sem_taxi_dog(ida)
+    guardar_taxi_dog(request.session, fornecedor, taxi_dog and motivo is None)
+    if taxi_dog and motivo is not None and fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        messages.warning(request, motivo)
     if endereco is not None:
         guardar_endereco(request.session, fornecedor, endereco)
     if fornecedor.tipo == Fornecedor.Tipo.FIXO and escolha_fixo_guardada(request.session, fornecedor) is not None:
@@ -621,7 +642,7 @@ def escolher_horario(request, fornecedor_uuid):
     a grade a cada leitura: ela pode ter lotado entre uma tela e outra (§10.6)."""
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
-    carrinho_atual = montar(request.session, fornecedor, perfil)
+    carrinho_atual = _montar_e_avisar(request, fornecedor, perfil)
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
         return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
@@ -811,8 +832,8 @@ def _selecao_do_confirmar(request, fornecedor, perfil):
     `(None, None, None, resposta)`. A escolha é RECONFERIDA aqui (§10.6), nunca
     confiada à sessão: no `POST`, a escolha guardada que não vale mais é a corrida
     perdida entre a grade e o toque (A17) — volta à grade com *"Esse horário acabou
-    de ser ocupado"*."""
-    carrinho_atual = montar(request.session, fornecedor, perfil)
+    de ser ocupado"*. O pedido de taxi dog que deixou de valer avisa aqui também (T-087)."""
+    carrinho_atual = _montar_e_avisar(request, fornecedor, perfil)
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
         return None, None, None, redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
@@ -892,7 +913,8 @@ def confirmar(request, fornecedor_uuid):
     refeita e conferida contra a `conferencia` do formulário; a reserva é criada por
     `criar_reserva` e conferida de novo, NA MESMA TRANSAÇÃO, contra o que o tutor
     viu (G103 (a)): preço que mudou → nada é criado e o confirmar volta com o valor
-    novo. Corrida perdida → a grade recarregada com *"Esse horário acabou de ser
+    novo. Taxi dog que saiu ou endereço da busca que mudou → o mesmo, com o aviso
+    próprio (T-087, G103 (c)). Corrida perdida → a grade recarregada com *"Esse horário acabou de ser
     ocupado"*, nunca 500 (§10.6). Deu certo: os pets reservados saem do carrinho, os
     de fora ficam, e a *"Reserva criada"* leva o `uuid` deles (nunca a PK, T-081)."""
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
@@ -909,6 +931,14 @@ def confirmar(request, fornecedor_uuid):
     if previa_atual.recusa or _sem_chave_pix(fornecedor):
         return _render_confirmar(request, contexto, previa_atual, pedidos)
     vista = request.POST.get("conferencia", "")
+    if carrinho_atual.aviso_do_pedido is not None:
+        # T-087 — o taxi dog saiu, ou a busca mudou de endereço, desde a tela: o aviso já
+        # está na página (e diz o motivo, não *"o preço mudou"*), e nada é criado em cima
+        # do que o tutor não viu (§4.18). Ele confirma de novo, vendo o que vale. Se o
+        # preço de um serviço também mudou, isso também é dito (G103 (a)).
+        if precos_dos_pets(vista) != precos_dos_pets(previa_atual.conferencia):
+            messages.warning(request, MENSAGEM_PRECO_MUDOU)
+        return _render_confirmar(request, contexto, previa_atual, pedidos)
     if vista != previa_atual.conferencia:
         messages.warning(request, MENSAGEM_PRECO_MUDOU)
         return _render_confirmar(request, contexto, previa_atual, pedidos)
