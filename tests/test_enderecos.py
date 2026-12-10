@@ -28,11 +28,12 @@ from regioes.cep import Motivo, preencher_por_cep
 from regioes.models import BairroNaoReconhecido, Regiao
 from regioes.viacep import ViaCepIndisponivel
 from tests.apoio_enderecos import CEP_SA, CEP_SCS, bairro, cidade, instalar_viacep
+from tests.apoio_celular import celular_unico
 
 
 def _tutor(nome):
     user = get_user_model().objects.create_user(username=nome)
-    return PerfilCliente.objects.create(user=user, telefone="11999990000")
+    return PerfilCliente.objects.create(user=user, telefone=celular_unico())
 
 
 @pytest.fixture

@@ -1,0 +1,14 @@
+{% comment %}
+Um campo da conta do tutor (T-014): rótulo, entrada, dica e erro.
+Variáveis: campo (BoundField), tipo, autocomplete, inputmode, placeholder, dica.
+{% endcomment %}
+<div>
+    <label for="{{ campo.id_for_label }}" class="block text-sm font-medium text-text-main">{{ campo.label }}</label>
+    <input type="{{ tipo|default:'text' }}" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" value="{{ campo.value|default:'' }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if campo.errors %} aria-invalid="true" aria-describedby="erro-{{ campo.html_name }}"{% elif dica %} aria-describedby="dica-{{ campo.html_name }}"{% endif %}
+           class="mt-1 block min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+    {% if campo.errors %}
+    <p id="erro-{{ campo.html_name }}" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ campo.errors|first }}</p>
+    {% elif dica %}
+    <p id="dica-{{ campo.html_name }}" class="mt-1 text-sm text-text-muted">{{ dica }}</p>
+    {% endif %}
+</div>

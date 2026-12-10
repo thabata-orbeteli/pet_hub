@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block title %}Senha nova salva · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{# Quadro 13 de conta-tutor.html (T-014): o tutor entra de novo com a senha nova. #}
+<p class="text-sm text-text-muted">Senha nova</p>
+<h1 class="mt-4 text-xl font-semibold">Senha nova salva</h1>
+<p class="mt-3 text-sm text-text-main">Agora é só entrar com ela.</p>
+<a href="{% url 'entrar' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Entrar</a>
+{% endblock %}

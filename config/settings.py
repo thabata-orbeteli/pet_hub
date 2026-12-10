@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -81,6 +82,30 @@ def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
     return breadcrumb
 
 
+# A21 (`docs/status.md` §12) — o texto de um erro do Postgres traz a linha: o `DETAIL:
+# Key (telefone)=(…)` de uma unicidade, o `Failing row contains (…)` de um CHECK (o
+# endereço da reserva). O `include_local_variables=False` não pega isso: está no
+# `value` da própria exceção. O filtro corta do `DETAIL` em diante — a constraint, que
+# vem antes, continua dizendo o que bateu.
+# `DETALHE:` é o mesmo campo com o Postgres em português (`lc_messages`). Vale também
+# para a mensagem de um log (`logger.exception("… %s", erro)`).
+_DETALHE_DO_POSTGRES = re.compile(r"\s*(DETAIL|DETALHE):.*", re.S)
+
+
+def _sem_detalhe_do_postgres(event, _hint):
+    for excecao in (event.get("exception") or {}).get("values") or []:
+        valor = excecao.get("value")
+        if isinstance(valor, str):
+            excecao["value"] = _DETALHE_DO_POSTGRES.sub("", valor)
+    logentry = event.get("logentry") or {}
+    for chave in ("message", "formatted"):
+        if isinstance(logentry.get(chave), str):
+            logentry[chave] = _DETALHE_DO_POSTGRES.sub("", logentry[chave])
+    if isinstance(event.get("message"), str):
+        event["message"] = _DETALHE_DO_POSTGRES.sub("", event["message"])
+    return event
+
+
 # Sentry vira no-op quando SENTRY_DSN não está no ambiente — dev local não manda evento.
 # G51 — o CEP do visitante (§3.8.7, §16.3) não pode ir ao Sentry, e
 # `send_default_pii=False` NÃO basta: ele esconde cookie, usuário e IP, mas o
@@ -88,7 +113,8 @@ def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
 #   - `max_request_body_size="never"`: nenhum corpo de request (o `cep` vem no POST);
 #   - `include_local_variables=False`: nenhuma variável local (`cep`, `endereco`,
 #     `perfil`, a observação do tutor) — o traceback continua, sem os valores;
-#   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP.
+#   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP;
+#   - `before_send`: tira o `DETAIL` do Postgres do texto da exceção (A21, T-014).
 # Testes: `tests/test_settings.py`, seção "O CEP não chega ao Sentry".
 # `environment` (T-005): demonstração e produção mandam ao mesmo projeto, e é
 # ele que separa os eventos.
@@ -102,6 +128,7 @@ if SENTRY_DSN:
         max_request_body_size="never",
         include_local_variables=False,
         before_breadcrumb=_sem_breadcrumb_do_viacep,
+        before_send=_sem_detalhe_do_postgres,
     )
 
 # T-080 — e-mail (`docs/arch/hospedagem.md` §13.1, §13.10). Resend por SMTP, com o
@@ -192,6 +219,17 @@ AUTH_USER_MODEL = 'contas.Usuario'
 LOGIN_URL = 'entrar'
 LOGIN_REDIRECT_URL = 'inicio'
 LOGOUT_REDIRECT_URL = 'entrar'
+
+# T-014 — entrar com celular, e-mail ou usuário da equipe (`docs/arch/seguranca-lgpd.md`
+# §16.6). Um backend só: ele herda do `ModelBackend` e também atende o Admin.
+AUTHENTICATION_BACKENDS = ['contas.backends.CelularEmailOuUsuario']
+
+# T-014 — o link de recuperação vale 1 hora (`docs/arch/telas.md` §17.11.8), no lugar
+# dos 3 dias do padrão. Uso único vem do próprio token, que muda com a senha.
+PASSWORD_RESET_TIMEOUT = 3600
+
+# T-014, A14 [D3] — a sessão dura 14 dias, escrito em vez de herdado do padrão do Django.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

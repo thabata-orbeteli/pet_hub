@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Criar conta · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{# Quadros 2 e 4 de conta-tutor.html (T-014, docs/arch/telas.md §17.11.8). Sem endereço e sem CPF. #}
+<h1 class="text-xl font-semibold">Criar conta</h1>
+{% include "contas/_carrinho_guardado.html" %}
+
+<form method="post" action="{% url 'criar_conta' %}" class="mt-4 space-y-4" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% include "contas/_campo.html" with campo=form.nome autocomplete="name" placeholder="Ana Souza" %}
+    {% include "contas/_campo.html" with campo=form.celular tipo="tel" autocomplete="tel-national" inputmode="tel" placeholder="(11) 91234-5678" dica="É por aqui que chegam a confirmação e os lembretes do banho." %}
+    {% if ja_tem_conta == "celular" %}
+    <a href="{% url 'entrar' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Entrar com este celular</a>
+    {% endif %}
+    {% include "contas/_campo.html" with campo=form.email tipo="email" autocomplete="email" inputmode="email" placeholder="ana.souza@email.com" dica="Para recuperar a senha, se precisar." %}
+    {% if ja_tem_conta == "email" %}
+    <a href="{% url 'entrar' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Entrar com este e-mail</a>
+    {% endif %}
+    {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="new-password" dica="Pelo menos 8 caracteres." %}
+
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Criar conta</button>
+</form>
+
+<p class="mt-6 text-center text-sm text-text-main">Já tem conta?</p>
+<a href="{% url 'entrar' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Entrar</a>
+{% endblock %}

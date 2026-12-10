@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Senha nova · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{# Quadros 12 e 14 de conta-tutor.html (T-014). Vencido, usado ou adulterado: a mesma saída. #}
+<p class="text-sm text-text-muted">Senha nova</p>
+{% if validlink %}
+<p class="mt-4 text-sm text-text-main">Conta de <strong>{{ conta_de }}</strong></p>
+<form method="post" class="mt-4 space-y-4" novalidate>
+    {% csrf_token %}
+    {% include "contas/_campo_senha.html" with campo=form.new_password1 autocomplete="new-password" dica="Use pelo menos 8 caracteres." %}
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Salvar senha nova</button>
+</form>
+{% else %}
+<h1 class="mt-4 text-xl font-semibold" data-link-invalido>Este link não vale mais</h1>
+<p class="mt-3 text-sm text-text-main">O link vale por 1 hora e só funciona uma vez. Peça um novo para criar sua senha.</p>
+<a href="{% url 'esqueci_a_senha' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Pedir um link novo</a>
+<p class="mt-4 text-center">
+    <a href="{% url 'entrar' %}" class="inline-flex min-h-toque items-center justify-center text-sm font-semibold text-brand-primary underline">Voltar para entrar</a>
+</p>
+{% endif %}
+{% endblock %}

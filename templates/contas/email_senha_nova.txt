@@ -1,0 +1,10 @@
+{% autoescape off %}Oi, {{ primeiro_nome }}.
+
+Recebemos um pedido para criar uma senha nova na sua conta.
+
+Criar senha nova: {{ link }}
+
+O link vale por 1 hora e só funciona uma vez. Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma.
+
+{{ BRAND.name }}
+{% endautoescape %}
