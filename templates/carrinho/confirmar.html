@@ -72,8 +72,7 @@
     <p class="text-sm text-text-muted">Depois de confirmar, você vê a chave Pix do pet shop.</p>
 </form>
 <script>
-// Um toque só: o segundo envio do mesmo formulário não sai (a reserva dupla do mesmo
-// pet ainda não é barrada no servidor — Dúvida 1 do PR da T-013).
+// Um toque só: o segundo envio do mesmo formulário não sai.
 document.querySelectorAll("[data-confirmar]").forEach(function (form) {
     form.addEventListener("submit", function (evento) {
         if (form.dataset.enviado) { evento.preventDefault(); return; }

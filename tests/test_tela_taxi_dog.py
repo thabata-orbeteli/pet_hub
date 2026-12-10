@@ -10,6 +10,8 @@
 - **Sem endereço**, o botão fica desativado com *"Falta o endereço do atendimento."*.
 - **A antecedência soma o deslocamento** na grade, e trocar a opção revalida o
   horário escolhido.
+- **O pedido que deixa de valer avisa** (T-087, G103 (c)): o taxi dog sai com o
+  motivo, uma vez, e o endereço marcado que sai da área troca para o padrão com aviso.
 
 Relógio em 16/09/2026 (quarta) às 9h de parede.
 """
@@ -22,6 +24,7 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.auth import get_user_model
 
+from agendamentos.carrinho import MENSAGEM_TAXI_DOG_NAO_OFERECE, MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA
 from agendamentos.views import MENSAGEM_ESCOLHA_PERDIDA, MENSAGEM_HORARIO_PERDIDO
 from contas.models import Endereco, PerfilCliente
 from fornecedores.models import AtendimentoRegiao, Fornecedor
@@ -29,7 +32,7 @@ from fornecedores.services import area_de_taxi_dog
 from nucleo.tempo import fuso_parede
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE, endereco_em
-from tests.apoio_taxi_dog import declarar, montar_loja
+from tests.apoio_taxi_dog import CASOS_QUE_DEIXAM_DE_VALER, declarar, deixar_de_valer, montar_loja
 
 COM_TAXA = Fornecedor.TaxiDogModo.COM_TAXA
 INCLUSO = Fornecedor.TaxiDogModo.INCLUSO
@@ -559,28 +562,246 @@ def test_o_proximo_dia_com_vaga_usa_a_antecedencia_do_taxi_dog(loja):
     assert f'data-inicio="{_utc(_local(9, dia=datetime.date(2026, 9, 21)))}"' in com
 
 
-# ─── O pedido guardado deixa de valer ───
+# ─── O pedido guardado deixa de valer (T-087, G103 (c)) ───
+#
+# Perder o taxi dog está certo — carrinho em curso é reserva nova (§17.11.19 item 28);
+# calado, não (§4.23): com o checkout ligado, a reserva nasceria sem taxi dog e o tutor
+# ficaria esperando em casa. O aviso diz o motivo, uma vez, e o pedido sai da sessão.
+
+def _sessao(loja):
+    return loja.client.session.get(f"carrinho:{loja.fornecedor.uuid}", {})
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("caso", ["deixou_de_oferecer", "bairros_inativos", "endereco_da_area_apagado"])
-def test_taxi_dog_que_deixou_de_valer_sai_do_total_e_da_grade(loja, caso):
-    """O pedido fica na sessão, mas o carrinho relê tudo: sem taxi dog de verdade,
-    nada de R$ 40,00 no total, e a grade volta à antecedência de 30 min."""
+@pytest.mark.parametrize("caso, aviso", CASOS_QUE_DEIXAM_DE_VALER)
+def test_taxi_dog_que_deixou_de_valer_sai_do_total_e_da_grade(loja, caso, aviso):
+    """O carrinho relê tudo: sem taxi dog de verdade, nada de R$ 40,00 no total, e a
+    grade volta à antecedência de 30 min — com o aviso do motivo, e o pedido sai da
+    sessão (se o pet shop voltar a oferecer, o taxi dog não volta escolhido)."""
     _no_carrinho(loja, loja.pet)
     _ida_e_volta(loja, True)
-    assert "Taxi dog (busca e entrega)" in _rodape(_pagina(loja))  # controle
+    controle = _pagina(loja)
+    assert "Taxi dog (busca e entrega)" in _rodape(controle)  # controle
+    assert "O taxi dog saiu" not in _texto(controle)
 
-    if caso == "deixou_de_oferecer":
-        declarar(loja.fornecedor, NAO_OFERECE)
-    elif caso == "bairros_inativos":
-        Regiao.objects.filter(pk__in=[loja.centro.pk, loja.jardim.pk]).update(ativa=False)
-    else:
-        Endereco.objects.filter(pk=loja.casa.pk).delete()
+    deixar_de_valer(loja, caso)
 
     html = _pagina(loja)
+    assert aviso in _texto(html)
+    assert _sessao(loja).get("taxi_dog") is False
     assert _rodape(html).startswith("Total R$ 90,00 Escolher horário")
     assert f'data-inicio="{_utc(_local(9, 30))}"' in _horario(loja)
+    assert "O taxi dog saiu" not in _texto(_pagina(loja))  # uma vez só
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("caso, aviso", CASOS_QUE_DEIXAM_DE_VALER)
+def test_a_grade_tambem_avisa_quando_e_a_primeira_pagina_depois_da_mudanca(loja, caso, aviso):
+    """Quem cai direto na grade (aba aberta, botão de voltar) não perde o aviso: a
+    página cheia em que ele chegar primeiro diz o motivo e zera o pedido."""
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True)
+
+    deixar_de_valer(loja, caso)
+
+    html = _horario(loja)
+    assert aviso in _texto(html)
+    assert f'data-inicio="{_utc(_local(9, 30))}"' in html
+    assert _sessao(loja).get("taxi_dog") is False
+    assert aviso not in _texto(_horario(loja))  # uma vez só
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("caso, aviso", CASOS_QUE_DEIXAM_DE_VALER)
+def test_confirmar_com_taxi_dog_que_deixou_de_valer_avisa_e_mostra_o_total_sem_ele(loja, caso, aviso):
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True)
+    _escolher(loja, _local(10))
+    antes = _texto(loja.client.get(f"{_base(loja)}/confirmar/").content.decode())
+    assert "Taxi dog (busca e entrega) R$ 40,00" in antes  # controle
+    assert "O taxi dog saiu" not in antes
+
+    deixar_de_valer(loja, caso)
+    resposta = loja.client.get(f"{_base(loja)}/confirmar/")
+
+    assert resposta.status_code == 200
+    texto = _texto(resposta.content.decode())
+    assert aviso in texto
+    assert "Taxi dog (busca e entrega)" not in texto
+    assert "Buscar e entregar em" not in texto
+    assert "Total R$ 90,00" in texto
+    assert _sessao(loja).get("taxi_dog") is False
+    assert aviso not in _texto(loja.client.get(f"{_base(loja)}/confirmar/").content.decode())  # uma vez só
+
+
+@pytest.mark.django_db
+def test_htmx_do_bloco_com_taxi_dog_que_deixou_de_valer_recarrega_a_pagina(loja):
+    """O total que o HTMX troca perderia os R$ 40,00 sem dizer por quê: o aviso precisa
+    da página, como na troca da opção."""
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True)
+    declarar(loja.fornecedor, NAO_OFERECE)
+
+    resposta = loja.client.post(
+        f"{_base(loja)}/carrinho/pets/{loja.pet.pk}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
+    )
+
+    assert resposta["HX-Redirect"] == f"{_base(loja)}/carrinho/"
+    assert MENSAGEM_TAXI_DOG_NAO_OFERECE in _texto(_pagina(loja))
+
+
+@pytest.mark.django_db
+def test_htmx_do_bloco_com_endereco_que_saiu_da_area_tambem_recarrega_a_pagina(loja):
+    """O endereço da busca trocaria calado no próximo carrinho inteiro: o HTMX navega para
+    ele, e o aviso sai lá. Controle do HTMX que devolve o fragmento:
+    `test_o_rodape_do_htmx_traz_a_linha_do_taxi_dog`."""
+    trabalho = _trabalho(loja)
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True, trabalho)
+    Regiao.objects.filter(pk=loja.jardim.pk).update(ativa=False)
+
+    resposta = loja.client.post(
+        f"{_base(loja)}/carrinho/pets/{loja.pet.pk}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
+    )
+
+    assert resposta["HX-Redirect"] == f"{_base(loja)}/carrinho/"
+    assert "não busca no endereço Trabalho" in _texto(_pagina(loja))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("taxi_dog, avisa", [(True, True), (False, False)])
+def test_pedir_taxi_dog_numa_pagina_velha_avisa_o_motivo(loja, taxi_dog, avisa):
+    """A página ainda mostrava o taxi dog; o pet shop deixou de oferecer antes do toque.
+    O pedido não fica guardado (T-011) e o tutor sabe por quê. Controle: quem escolhe
+    *"Eu levo até a loja"* não recebe aviso nenhum."""
+    _no_carrinho(loja, loja.pet)
+    declarar(loja.fornecedor, NAO_OFERECE)
+
+    resposta = _ida_e_volta(loja, taxi_dog)
+
+    mensagens = [str(m) for m in resposta.wsgi_request._messages]
+    assert (MENSAGEM_TAXI_DOG_NAO_OFERECE in mensagens) is avisa
+    assert _sessao(loja).get("taxi_dog") is False
+
+
+@pytest.mark.django_db
+def test_pedir_taxi_dog_numa_pagina_velha_sem_endereco_na_area_diz_esse_motivo(loja):
+    """O outro motivo: o tutor apagou a Casa noutra aba e sobraram só endereços fora."""
+    _no_carrinho(loja, loja.pet)
+    _so_com(loja, loja.na_vila)
+
+    resposta = _ida_e_volta(loja, True)
+
+    mensagens = [str(m) for m in resposta.wsgi_request._messages]
+    assert mensagens == [MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA]
+    assert _sessao(loja).get("taxi_dog") is False
+
+
+@pytest.mark.django_db
+def test_pet_movel_nao_recebe_aviso_de_taxi_dog(loja):
+    """O Pet Móvel não tem taxi dog: nem o POST forjado nem um pedido velho na sessão
+    viram o texto do pet shop (o endereço que sai da área do móvel é a G117)."""
+    movel = loja.fornecedor_a_movel
+    sessao = loja.client.session
+    sessao[f"carrinho:{movel.uuid}"] = {"pets": [], "taxi_dog": True}
+    sessao.save()
+
+    pagina = _texto(_pagina(loja, movel))
+    post = loja.client.post(f"{_base(loja, movel)}/carrinho/ida-e-volta/", {"taxi_dog": "1"})
+
+    assert "O taxi dog saiu" not in pagina
+    assert [str(m) for m in post.wsgi_request._messages] == []
+    # Controle: o mesmo pedido velho na sessão do Pet Shop avisa.
+    deixar_de_valer(loja, "deixou_de_oferecer")
+    sessao = loja.client.session
+    sessao[f"carrinho:{loja.fornecedor.uuid}"] = {"pets": [], "taxi_dog": True}
+    sessao.save()
+    assert MENSAGEM_TAXI_DOG_NAO_OFERECE in _texto(_pagina(loja))
+
+
+# ─── O endereço marcado sai da área, e o taxi dog continua (T-087) ───
+
+
+def _trabalho(loja):
+    """Um segundo endereço na área — no Jardim, sem ser o padrão."""
+    return endereco_em(loja.cliente, loja.jardim, apelido="Trabalho", logradouro="Rua do Trabalho", numero="20")
+
+
+def _marcado(secao, endereco):
+    return re.search(rf'name="endereco" value="{endereco.pk}"[^>]*checked', secao) is not None
+
+
+@pytest.mark.django_db
+def test_endereco_marcado_que_sai_da_area_troca_para_o_padrao_com_aviso(loja):
+    trabalho = _trabalho(loja)
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True, trabalho)
+    controle = _pagina(loja)
+    assert _marcado(_secao(controle), trabalho)  # controle: no Jardim, ainda na área
+    assert "não busca no endereço" not in _texto(controle)
+
+    Regiao.objects.filter(pk=loja.jardim.pk).update(ativa=False)
+
+    html = _pagina(loja)
+    aviso = "O taxi dog deste pet shop não busca no endereço Trabalho. A busca e entrega fica no endereço Casa."
+    assert aviso in _texto(html)
+    assert _marcado(_secao(html), loja.casa)
+    assert _sessao(loja).get("endereco") == loja.casa.pk
+    assert _sessao(loja).get("taxi_dog") is True  # o taxi dog continua
+    assert "não busca no endereço Trabalho" not in _texto(_pagina(loja))  # uma vez só
+
+
+@pytest.mark.django_db
+def test_endereco_marcado_que_sai_da_area_sem_padrao_na_area_pede_para_escolher(loja):
+    trabalho = _trabalho(loja)
+    Endereco.objects.filter(pk=loja.casa.pk).update(padrao=False)
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True, trabalho)
+
+    Regiao.objects.filter(pk=loja.jardim.pk).update(ativa=False)
+
+    html = _pagina(loja)
+    texto = _texto(html)
+    assert (
+        "O taxi dog deste pet shop não busca no endereço Trabalho. Escolha outro endereço para a busca e entrega."
+        in texto
+    )
+    assert not _marcado(_secao(html), loja.casa)
+    assert "Falta escolher o endereço do atendimento." in _rodape(html)
+    assert "endereco" not in _sessao(loja)
+
+
+@pytest.mark.django_db
+def test_endereco_marcado_apagado_pelo_tutor_cai_no_padrao_sem_aviso(loja):
+    """Foi o próprio tutor que apagou, e não há mais nome para dizer: vale o padrão."""
+    trabalho = _trabalho(loja)
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True, trabalho)
+
+    Endereco.objects.filter(pk=trabalho.pk).delete()
+
+    html = _pagina(loja)
+    assert _marcado(_secao(html), loja.casa)
+    assert "não busca no endereço" not in _texto(html)
+
+
+@pytest.mark.django_db
+def test_endereco_fora_guardado_sem_taxi_dog_nao_avisa(loja):
+    """Quem vai levar até a loja não precisa saber onde o taxi dog buscaria: o endereço
+    guardado fora da área (o da busca, por exemplo) não dá aviso. Controle: o mesmo
+    endereço, com o taxi dog escolhido, avisa e a busca fica na Casa."""
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, False, loja.na_vila)
+
+    assert "não busca no endereço" not in _texto(_pagina(loja))
+    assert _sessao(loja).get("endereco") == loja.na_vila.pk
+
+    _ida_e_volta(loja, True)
+    html = _pagina(loja)
+    assert "O taxi dog deste pet shop não busca no endereço Vila. A busca e entrega fica no endereço Casa." in _texto(
+        html
+    )
+    assert _marcado(_secao(html), loja.casa)
 
 
 @pytest.mark.django_db

@@ -84,6 +84,13 @@ def _conferencia(valores, taxi_dog_valor_centavos):
     return f"{pets}|taxi:{taxi}"
 
 
+def precos_dos_pets(conferencia):
+    """A parte dos pets de uma `conferencia`, sem o taxi dog. Quando o taxi dog sai (T-087),
+    ele tem aviso próprio; o preço de serviço que mudou junto também precisa ser dito, senão
+    a conta do tutor não fecha (§4.20)."""
+    return conferencia.rpartition("|taxi:")[0]
+
+
 def conferencia_da_reserva(reserva):
     """A `conferencia` do que `criar_reserva` GRAVOU — o snapshot, não uma releitura
     do catálogo (§3.6.1)."""

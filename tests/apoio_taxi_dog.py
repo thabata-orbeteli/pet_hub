@@ -4,9 +4,13 @@
 import datetime
 from types import SimpleNamespace
 
+import pytest
+
+from agendamentos.carrinho import MENSAGEM_TAXI_DOG_NAO_OFERECE, MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA
 from agendamentos.models import DiaSemana
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
+from contas.models import Endereco
 from fornecedores.models import AtendimentoRegiao, Fornecedor
 from pets.models import Raca
 from pets.services import criar_pet
@@ -27,6 +31,32 @@ def declarar(fornecedor, modo, preco=None, deslocamento=DESLOCAMENTO):
         taxi_dog_modo=modo, taxi_dog_preco_centavos=preco, deslocamento_medio_minutos=deslocamento
     )
     fornecedor.refresh_from_db()
+
+
+# T-087 (G103 (c)) — cada jeito de o taxi dog pedido deixar de valer, com o aviso dele
+# (para `parametrize("caso, aviso", ...)`; o id do teste é o caso).
+CASOS_QUE_DEIXAM_DE_VALER = [
+    pytest.param(caso, aviso, id=caso)
+    for caso, aviso in (
+        ("deixou_de_oferecer", MENSAGEM_TAXI_DOG_NAO_OFERECE),
+        ("bairros_inativos", MENSAGEM_TAXI_DOG_NAO_OFERECE),
+        ("endereco_da_area_apagado", MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA),
+    )
+]
+
+
+def deixar_de_valer(loja, caso):
+    """O taxi dog pedido na loja de `montar_loja` deixa de valer: o pet shop deixa de
+    oferecer; os bairros da área ficam inativos (área vazia é não oferecer); ou a Casa, o
+    único endereço do tutor na área, é apagada (sobram os de fora)."""
+    if caso == "deixou_de_oferecer":
+        declarar(loja.fornecedor, Fornecedor.TaxiDogModo.NAO_OFERECE)
+    elif caso == "bairros_inativos":
+        Regiao.objects.filter(pk__in=[loja.centro.pk, loja.jardim.pk]).update(ativa=False)
+    elif caso == "endereco_da_area_apagado":
+        Endereco.objects.filter(pk=loja.casa.pk).delete()
+    else:
+        raise ValueError(caso)
 
 
 def montar_loja(agenda):
