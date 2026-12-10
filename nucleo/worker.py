@@ -60,6 +60,11 @@ def limpar_sessoes():
 AGENDAMENTOS = (
     {"nome": "Sinal de vida do worker", "func": FUNCAO_DO_SINAL, "minutos": 1},
     {
+        "nome": "Expirar o Pix vencido",
+        "func": "agendamentos.services.expiracao_pix.tarefa_de_expirar_pix",
+        "minutos": 1,
+    },
+    {
         "nome": "Gerador do horizonte de vagas",
         "func": "agendamentos.services.horizonte.tarefa_do_horizonte",
         "hora": datetime.time(3, 0),

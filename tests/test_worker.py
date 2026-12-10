@@ -126,6 +126,7 @@ def test_garantir_agendamentos_agenda_sinal_de_vida_gerador_e_clearsessions(relo
     agendados = _por_nome()
     assert {agendado.func for agendado in agendados.values()} == {
         "nucleo.worker.gravar_sinal_de_vida",
+        "agendamentos.services.expiracao_pix.tarefa_de_expirar_pix",
         "agendamentos.services.horizonte.tarefa_do_horizonte",
         "nucleo.worker.limpar_sessoes",
     }

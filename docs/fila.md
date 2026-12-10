@@ -259,7 +259,7 @@ lê as duas listas.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — o motor de tempo, o detalhe que leva ao Pix e os testes estão na branch; esperam a Thábata decidir as três Dúvidas de dinheiro do PR (texto do tutor fora do prazo, cancelar depois do prazo, congelar o prazo) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > O Pix do MVP tem 20 min, o mesmo prazo do gateway no step 2 (`docs/telas.md`, pergunta 12).

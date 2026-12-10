@@ -32,6 +32,7 @@ from agendamentos.models import (
     StatusAgendamento,
     TipoEvento,
 )
+from agendamentos.services.agenda_do_dia import prazo_do_pix
 from contas.models import PerfilCliente
 from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
@@ -44,7 +45,9 @@ PERIODOS_DIAS = (7, 30)
 # Bloco (ou linha de bloco) sem origem de dado ainda → o que falta, na voz do
 # mock (`painel-equipe.html` P2). A tarefa que constrói a origem apaga a linha.
 AINDA_NAO_DISPONIVEL = {
-    "expiradas": "Aparece quando a expiração automática do Pix (T-067) estiver no ar.",
+    # A T-067 construiu a expiração, mas ela roda no worker, que ainda não sobe no
+    # Render (G83, decisão na T-043): sem ele o número seria um zero falso.
+    "expiradas": "Aparece quando o worker que expira o Pix (T-067) estiver rodando em produção (G83).",
     "fornecedores": (
         "Aparece quando as vagas abertas e o alerta de horizonte curto (T-018) e a "
         "confiabilidade (T-035) estiverem no ar."
@@ -113,9 +116,9 @@ def pix_aguardando(momento=None):
     primeiro no topo** (`docs/arch/modelagem-dados.md` §3.7.3).
 
     O prazo conta da criação da reserva, e quem passou dele sai da lista: depois
-    dos 20 min não há confirmação (§3.7.3). Quem leva a reserva a `EXPIRADO` é a
-    T-067; até lá ela some daqui sem aparecer em "Expiradas sem Pix" — por isso
-    essa linha está em `AINDA_NAO_DISPONIVEL`."""
+    dos 20 min não há confirmação (§3.7.3). Quem leva a reserva a `EXPIRADO` é o
+    worker (T-067, `expiracao_pix`); sem ele no ar ela some daqui sem aparecer em
+    "Expiradas sem Pix" — por isso essa linha segue em `AINDA_NAO_DISPONIVEL`."""
     momento = momento or agora()
     prazo = datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS"))
     selo = datetime.timedelta(minutes=parametro("PIX_SELO_EXPIRANDO_MINUTOS"))
@@ -137,7 +140,7 @@ def pix_aguardando(momento=None):
     lista = []
     for reserva in reservas:
         agendamentos = list(reserva.agendamentos.all())
-        expira_em = reserva.criado_em + prazo
+        expira_em = prazo_do_pix(reserva)
         falta = expira_em - momento
         lista.append(
             PixAguardando(

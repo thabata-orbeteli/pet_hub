@@ -57,6 +57,7 @@ from agendamentos.horario import (
 )
 from agendamentos.models import ParadaMovel, StatusAgendamento
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
+from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
 from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, reservas_do_tutor
 from agendamentos.services.reserva import (
@@ -823,7 +824,15 @@ def meu_agendamento(request, reserva_uuid):
     reserva = reserva_do_tutor(_perfil(request), reserva_uuid)
     if reserva is None:
         raise Http404
-    return render(request, "agendamentos/detalhe.html", {"r": reserva})
+    # Dentro do prazo, o detalhe leva ao Pix (§17.11.21 item 7, A27): o mesmo bloco
+    # "Pague com Pix" da "Reserva criada". Fora do prazo, nada de chave — o que o
+    # tutor lê ali é Dúvida da T-067 (dinheiro).
+    pagar = reserva.situacao == StatusAgendamento.AGUARDANDO_PAGAMENTO and pix_no_prazo(reserva.reserva)
+    contexto = {"r": reserva}
+    if pagar:
+        fornecedor = reserva.reserva.fornecedor
+        contexto.update(pagar_pix=True, empresa=fornecedor.empresa, pague_ate=prazo_do_pix(reserva.reserva))
+    return render(request, "agendamentos/detalhe.html", contexto)
 
 
 def _selecao_do_confirmar(request, fornecedor, perfil):
@@ -1043,7 +1052,7 @@ def reserva_criada(request, reserva_uuid):
         "r": r,
         "fornecedor": fornecedor,
         "empresa": fornecedor.empresa,
-        "pague_ate": r.reserva.criado_em + datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS")),
+        "pague_ate": prazo_do_pix(r.reserva),
         "prazo_pix_minutos": parametro("PIX_PRAZO_MINUTOS"),
         "fora": fora,
         "agendar_de_novo": _agendaveis(fornecedor, r.animais) if r.expirada else [],
