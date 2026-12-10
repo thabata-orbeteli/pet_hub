@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{% if r.expirada %}Reserva expirada{% elif r.cancelada %}Reserva cancelada{% elif r.situacao == "AGENDADO" %}Confirmado{% else %}Reserva criada{% endif %} · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}"Reserva criada" (T-013 · `checkout-pix.html` R1–R5, C1–C3, X1–X3, E1–E3, S4–S10 · `marca-identidade.md` §6.2). O Pix vem primeiro: é a única coisa que o tutor precisa fazer agora. A chave é dos dados de recebimento da Empresa (§3.9.1) e a razão social só aparece aqui, para conferir no banco. O bloco "fica fora desta reserva" só existe em Aguardando Pix e Confirmado (§17.10 d).{% endcomment %}
+{% with reserva=r.reserva f=fornecedor %}
+<div class="space-y-4">
+    {% if r.situacao == "AGUARDANDO_PAGAMENTO" %}
+    <section>
+        <h1 class="font-display text-xl font-bold">Reserva criada</h1>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+            {% include "agendamentos/_selo.html" with situacao=r.situacao texto="Aguardando confirmação do Pix" %}
+            <span class="text-base">Falta pagar o Pix para o {{ f.nome }}.</span>
+        </div>
+        <p class="mt-2 inline-flex items-center gap-1 rounded-lg bg-warning-bg px-2 py-1 text-sm font-semibold text-warning" data-pague-ate><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Pague até as {{ pague_ate|hora }}</p>
+    </section>
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" aria-labelledby="pague-com-pix">
+        <h2 id="pague-com-pix" class="font-display text-lg font-bold">Pague com Pix</h2>
+        <dl class="mt-2 space-y-2">
+            <div><dt class="text-sm text-text-muted">Valor</dt><dd class="font-display text-xl font-bold">{{ r.total_centavos|reais }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Chave Pix</dt><dd class="select-all break-all text-base font-semibold" data-chave-pix>{{ empresa.chave_pix }}</dd></div>
+        </dl>
+        <button type="button" data-copiar="{{ empresa.chave_pix }}" class="mt-3 inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg><span data-rotulo>Copiar chave Pix</span></button>
+        <p class="mt-3 text-base">Confira se o recebedor é <strong class="font-semibold">{{ empresa.razao_social }}</strong>.</p>
+        <p class="mt-2 text-sm text-text-main">Faça o Pix até as {{ pague_ate|hora }} para garantir o horário. O pet shop confirma o recebimento, e a reserva passa para Confirmado. Se o Pix não for confirmado até lá, a reserva é cancelada e o horário fica livre.</p>
+    </section>
+
+    {% elif r.situacao == "AGENDADO" %}
+    <section>
+        <h1 class="font-display text-xl font-bold">Tudo certo, {% if r.animais|length > 1 %}os banhos {{ r.animais|nomes_com_de }} estão confirmados{% else %}o banho {{ r.animais|nomes_com_de }} está confirmado{% endif %}</h1>
+        <div class="mt-2">{% include "agendamentos/_selo.html" with situacao=r.situacao texto="Confirmado" %}</div>
+        <p class="mt-2 text-base">{{ r.data|dia|capfirst }}, {{ r.inicio|entre }} · {{ f.nome }}. Você recebe um lembrete na véspera.</p>
+        <p class="mt-2 text-base">O {{ f.nome }} confirmou o Pix.</p>
+        <p class="mt-1 text-base text-text-muted">Pode relaxar. {% if r.animais|length > 1 %}Seus pets estão{% else %}Seu pet está{% endif %} em boas mãos.</p>
+    </section>
+
+    {% else %}
+    <section>
+        <h1 class="font-display text-xl font-bold">{% if r.expirada %}Reserva expirada{% else %}Reserva cancelada{% endif %}</h1>
+        <div class="mt-2">{% include "agendamentos/_selo.html" with situacao=r.situacao texto=r.selo %}</div>
+        {% if r.expirada %}
+        <p class="mt-2 text-base">O Pix não foi confirmado em {{ prazo_pix_minutos }} minutos, e o horário ficou livre. Se quiser, agende de novo.</p>
+        {% if agendar_de_novo %}
+        <a href="{% url 'carrinho_agendar' f.uuid %}?{% for pet in agendar_de_novo %}pet={{ pet.uuid }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Agendar de novo</a>
+        {% endif %}
+        <p class="mt-3 text-base">Se você já fez o Pix, fale com o {{ f.nome }}.</p>
+        {% else %}
+        <p class="mt-2 text-base">Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {{ f.nome }}.</p>
+        {% endif %}
+        {% if f.telefone_contato %}
+        <a href="tel:{{ f.telefone_contato|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-ligar><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Ligar para o {{ f.nome }}</a>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-resumo>
+        <p class="font-display text-lg font-bold">{{ f.nome }}</p>
+        <p class="text-base">{% if r.cancelada %}Era {{ r.data|dia }}{% else %}{{ r.data|dia|capfirst }}{% endif %} · {{ r.animais|nomes_dos_pets }} {{ r.inicio|entre }}</p>
+        {% if f.tipo == "MOVEL" %}
+        {% if reserva.endereco_logradouro %}<p class="text-sm text-text-main">{% if r.cancelada %}A van ia até{% else %}A van vai até{% endif %} {{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>{% endif %}
+        {% elif reserva.taxi_dog %}
+        <p class="text-sm text-text-main">Taxi dog em {{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>
+        {% else %}
+        <p class="text-sm text-text-main">{% if r.cancelada %}Você levaria à loja{% else %}Você leva à loja{% endif %} · {{ f.endereco_logradouro }}, {{ f.endereco_numero }}{% if f.endereco_bairro_texto %} · {{ f.endereco_bairro_texto }}{% endif %}</p>
+        {% endif %}
+        {% if r.total_centavos is not None %}
+        <div class="mt-3 space-y-2 border-t border-border pt-3 text-base">
+            {% for p in r.pets %}
+            <div class="flex justify-between gap-4"><span>{{ p.agendamento.pet.nome }} · {% for item in p.agendamento.itens.all %}{{ item.nome|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}</span><span class="font-semibold">{{ p.agendamento.valor_centavos|reais }}</span></div>
+            {% endfor %}
+            {% if reserva.taxi_dog %}<div class="flex justify-between gap-4"><span>Taxi dog</span><span class="font-semibold">{{ reserva.taxi_dog_valor_centavos|preco_taxi_dog }}</span></div>{% endif %}
+            <div class="flex justify-between gap-4 border-t border-border pt-2"><span class="font-semibold">Total</span><span class="font-display text-lg font-bold">{{ r.total_centavos|reais }}</span></div>
+        </div>
+        {% endif %}
+        {% if r.prazo_sem_custo %}<p class="mt-3 text-sm text-text-main">Cancelamento sem custo até {{ r.prazo_sem_custo|ate_o_dia }}.</p>{% endif %}
+    </section>
+
+    {% if fora %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-fora>
+        <p class="text-base">{{ fora|nomes_com_artigo|capfirst }} {% if fora|length > 1 %}ficam{% else %}fica{% endif %} fora desta reserva.</p>
+        <a href="{% url 'carrinho_agendar' f.uuid %}?{% for pet in fora %}pet={{ pet.uuid }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 py-2 text-center font-semibold text-brand-primary">Agendar {{ fora|nomes_com_artigo }}</a>
+    </section>
+    {% endif %}
+
+    <a href="{% url 'meus_agendamentos' %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Ver meus agendamentos</a>
+</div>
+{% endwith %}
+
+{% if r.situacao == "AGUARDANDO_PAGAMENTO" %}
+<script>
+// "Copiar chave Pix" → "Chave copiada" por alguns segundos (`checkout-pix.html` R2). Só
+// retorno visual: nada é gravado. Sem a API do navegador, a chave continua selecionável.
+document.querySelectorAll("[data-copiar]").forEach(function (botao) {
+    botao.addEventListener("click", function () {
+        if (!navigator.clipboard) return;
+        navigator.clipboard.writeText(botao.dataset.copiar).then(function () {
+            var rotulo = botao.querySelector("[data-rotulo]");
+            rotulo.textContent = "Chave copiada";
+            setTimeout(function () { rotulo.textContent = "Copiar chave Pix"; }, 3000);
+        });
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

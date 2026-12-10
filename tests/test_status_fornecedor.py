@@ -215,9 +215,12 @@ def _ida_e_volta_da_migration():
 
     executor = MigrationExecutor(connection)
     executor.migrate(DEPOIS)
+    # O model histórico de DEPOIS, não o atual: colunas de migrations posteriores
+    # (ex.: `telefone_contato`, T-013) ainda não existem neste ponto do grafo.
+    FornecedorDepois = executor.loader.project_state(DEPOIS).apps.get_model("fornecedores", "Fornecedor")
 
-    assert Fornecedor.objects.get(pk=ligado.pk).status == Status.APROVADO
-    assert Fornecedor.objects.get(pk=desligado.pk).status == Status.PAUSADO
+    assert FornecedorDepois.objects.get(pk=ligado.pk).status == Status.APROVADO
+    assert FornecedorDepois.objects.get(pk=desligado.pk).status == Status.PAUSADO
 
     # O caminho de volta recompõe `ativo`: APROVADO → True, o resto → False.
     executor = MigrationExecutor(connection)

@@ -160,6 +160,27 @@ def com_de(pet):
     return f"{preposicao_de(pet)} {pet.nome}"
 
 
+def _lista(partes):
+    if len(partes) <= 1:
+        return "".join(partes)
+    return f"{', '.join(partes[:-1])} e {partes[-1]}"
+
+
+@register.filter
+def nomes_com_artigo(pets):
+    """`"a Lulu"` · `"a Lulu e a Mel"` · `"o Thor, a Lulu e Mel"` — cada pet com o
+    artigo do PRÓPRIO sexo, sem artigo quando não há (`marca-identidade.md` §5.2.1,
+    G54; `checkout-pix.html` S10). O começo de frase usa `capfirst`."""
+    return _lista([com_artigo(pet) for pet in pets])
+
+
+@register.filter
+def nomes_com_de(pets):
+    """`"do Thor"` · `"do Thor e da Lulu"` · `"do Thor, da Lulu e de Mel"` — o título
+    do "Confirmado" (`marca-identidade.md` §6.2), cada pet com o seu "de"."""
+    return _lista([com_de(pet) for pet in pets])
+
+
 @register.filter
 def dia(data):
     """`quinta, 17/09` — o dia local da grade de horários, sempre com a data

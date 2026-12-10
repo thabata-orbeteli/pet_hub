@@ -1,9 +1,11 @@
 import datetime
 import logging
+import uuid
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.http import Http404, HttpResponse
+from django.db import transaction
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.cache import patch_vary_headers
@@ -25,6 +27,18 @@ from agendamentos.carrinho import (
     remover_pet,
     servicos_validos,
 )
+from agendamentos.checkout import (
+    MENSAGEM_HORARIO_OCUPADO,
+    MENSAGEM_PRECO_MUDOU,
+    PAGAMENTO_PIX,
+    PAGAMENTOS_EM_BREVE,
+    conferencia_da_reserva,
+    itens_da_reserva,
+    pedidos_do_fixo,
+    pedidos_do_movel,
+    prazo_sem_custo,
+    previa,
+)
 from agendamentos.horario import (
     ARRANJOS_FIXO,
     dia_fixo,
@@ -38,12 +52,20 @@ from agendamentos.horario import (
     proximo_dia_com_vaga,
     servicos_do_bloco,
 )
-from agendamentos.models import ParadaMovel
+from agendamentos.models import ParadaMovel, StatusAgendamento
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
-from agendamentos.services.minhas_reservas import reserva_do_tutor, reservas_do_tutor
-from agendamentos.services.reserva import cabe_na_vaga, mensagem_movel_fora_da_area
-from catalogo.services import servicos_aplicaveis
+from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, reservas_do_tutor
+from agendamentos.services.reserva import (
+    HorarioIndisponivel,
+    HorarioOcupado,
+    PetJaAgendado,
+    ReservaInvalida,
+    cabe_na_vaga,
+    criar_reserva,
+    mensagem_movel_fora_da_area,
+)
+from catalogo.services import servicos_aplicaveis, servicos_oferecidos
 from contas.acesso import exige_cliente
 from contas.models import Endereco, PerfilCliente
 from contas.views import endereco_ou_404, formulario_de_endereco
@@ -783,40 +805,243 @@ def meu_agendamento(request, reserva_uuid):
     return render(request, "agendamentos/detalhe.html", {"r": reserva})
 
 
-@exige_cliente
-@require_GET
-def confirmar(request, fornecedor_uuid):
-    """Placeholder da C5 (revisão e checkout). Só abre com carrinho pronto e uma
-    escolha que ainda vale — reconferida aqui, não confiada à sessão."""
-    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
-    perfil = _perfil(request)
+def _selecao_do_confirmar(request, fornecedor, perfil):
+    """O carrinho e a escolha que ainda valem para o confirmar — ou o redirect que
+    a tela devolve no lugar. `(carrinho, pedidos, contexto, None)` ou
+    `(None, None, None, resposta)`. A escolha é RECONFERIDA aqui (§10.6), nunca
+    confiada à sessão: no `POST`, a escolha guardada que não vale mais é a corrida
+    perdida entre a grade e o toque (A17) — volta à grade com *"Esse horário acabou
+    de ser ocupado"*."""
     carrinho_atual = montar(request.session, fornecedor, perfil)
     if not carrinho_atual.pronto:
         messages.warning(request, "Marque ao menos um serviço para cada pet antes de escolher o horário.")
-        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+        return None, None, None, redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
     if carrinho_atual.falta:
         messages.warning(request, carrinho_atual.falta)
-        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+        return None, None, None, redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
         # "Onde" é a loja (T-007), e o profissional do plano nunca aparece
         # (§3.5.6). Com taxi dog (T-011), a linha dele e onde buscar, do carrinho.
+        guardada = escolha_fixo_guardada(request.session, fornecedor) is not None
         selecao = escolha_vigente_fixo(request.session, fornecedor, carrinho_atual)
-        if selecao is None:
-            messages.warning(request, "Escolha um horário para continuar.")
-            return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
         contexto = {"fornecedor": fornecedor, "selecao_fixo": selecao, "carrinho": carrinho_atual}
-        return render(request, "carrinho/confirmar.html", contexto)
+        pedidos = pedidos_do_fixo(carrinho_atual, selecao) if selecao is not None else None
+    else:
+        if carrinho_atual.sem_saida:
+            return None, None, None, redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
+        guardada = escolha_guardada(request.session, fornecedor) is not None
+        endereco = carrinho_atual.endereco
+        mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
+        selecao = (
+            None if mensagem else escolha_vigente(request.session, fornecedor, carrinho_atual, endereco, cidade)
+        )
+        contexto = {"fornecedor": fornecedor, "endereco": endereco, "selecao": selecao, "carrinho": carrinho_atual}
+        pedidos = pedidos_do_movel(carrinho_atual, selecao) if selecao is not None else None
 
-    if carrinho_atual.sem_saida:
-        return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
-    endereco = carrinho_atual.endereco
-    mensagem, cidade = _sem_grade(fornecedor, endereco, carrinho_atual)
-    selecao = (
-        None if mensagem else escolha_vigente(request.session, fornecedor, carrinho_atual, endereco, cidade)
-    )
-    if selecao is None:
-        messages.warning(request, "Escolha um horário para continuar.")
+    if pedidos is None:
+        if request.method == "POST" and guardada:
+            descartar_escolha(request.session, fornecedor)
+            messages.warning(request, MENSAGEM_HORARIO_OCUPADO)
+        else:
+            messages.warning(request, "Escolha um horário para continuar.")
+        return None, None, None, redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
+    return carrinho_atual, pedidos, contexto, None
+
+
+def _sem_chave_pix(fornecedor):
+    """Sem chave Pix o tutor não tem como pagar, e a reserva só prenderia o horário
+    até expirar. Estado que a aprovação do cadastro não deixa existir (T-071): é
+    alarme (§4.23), e a tela recusa como recusa o pet shop que não recebe."""
+    if fornecedor.empresa.chave_pix:
+        return False
+    logger.error("Fornecedor aprovado sem chave Pix na Empresa (§3.9.1): fornecedor id=%s.", fornecedor.pk)
+    return True
+
+
+def _render_confirmar(request, contexto, previa_atual, pedidos, *, status=200):
+    contexto = {
+        **contexto,
+        "previa": previa_atual,
+        "prazo_sem_custo": prazo_sem_custo(pedidos),
+        "pagamentos_em_breve": PAGAMENTOS_EM_BREVE,
+        "pagamento_pix": PAGAMENTO_PIX,
+        "sem_chave_pix": _sem_chave_pix(contexto["fornecedor"]),
+        "mensagem_sem_chave": MENSAGEM_NAO_RECEBE,
+    }
+    return render(request, "carrinho/confirmar.html", contexto, status=status)
+
+
+MENSAGEM_NAO_RECEBE = "Esse pet shop não está recebendo agendamentos."
+
+
+class _PrecoMudou(Exception):
+    """Sinal interno: o valor gravado não é o que o tutor viu — desfaz a reserva."""
+
+
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def confirmar(request, fornecedor_uuid):
+    """A C5 (T-013): revisão, seletor de pagamento e o `POST` que cria a reserva.
+
+    GET: só abre com carrinho pronto e escolha vigente. Mostra a prévia composta na
+    data do atendimento (A7), o pet de fora num `[Só X]` (§17.10 e), o Pix ativo e
+    cartão/carteiras com "Em breve".
+
+    POST: `pagamento` tem de ser Pix (os outros não submetem — 400). A prévia é
+    refeita e conferida contra a `conferencia` do formulário; a reserva é criada por
+    `criar_reserva` e conferida de novo, NA MESMA TRANSAÇÃO, contra o que o tutor
+    viu (G103 (a)): preço que mudou → nada é criado e o confirmar volta com o valor
+    novo. Corrida perdida → a grade recarregada com *"Esse horário acabou de ser
+    ocupado"*, nunca 500 (§10.6). Deu certo: os pets reservados saem do carrinho, os
+    de fora ficam, e a *"Reserva criada"* leva o `uuid` deles (nunca a PK, T-081)."""
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
+    perfil = _perfil(request)
+    carrinho_atual, pedidos, contexto, resposta = _selecao_do_confirmar(request, fornecedor, perfil)
+    if resposta is not None:
+        return resposta
+    previa_atual = previa(fornecedor, carrinho_atual, pedidos)
+    if request.method == "GET":
+        return _render_confirmar(request, contexto, previa_atual, pedidos)
+
+    if request.POST.get("pagamento") != PAGAMENTO_PIX:
+        return HttpResponseBadRequest("Forma de pagamento indisponível.")
+    if previa_atual.recusa or _sem_chave_pix(fornecedor):
+        return _render_confirmar(request, contexto, previa_atual, pedidos)
+    vista = request.POST.get("conferencia", "")
+    if vista != previa_atual.conferencia:
+        messages.warning(request, MENSAGEM_PRECO_MUDOU)
+        return _render_confirmar(request, contexto, previa_atual, pedidos)
+
+    taxi_dog = carrinho_atual.taxi_dog
+    endereco = carrinho_atual.endereco if fornecedor.tipo == Fornecedor.Tipo.MOVEL or taxi_dog else None
+    try:
+        with transaction.atomic():
+            reserva = criar_reserva(
+                perfil, fornecedor, itens_da_reserva(fornecedor, pedidos), endereco=endereco, taxi_dog=taxi_dog
+            )
+            if conferencia_da_reserva(reserva) != vista:
+                raise _PrecoMudou
+    except _PrecoMudou:
+        # O catálogo mudou entre a prévia acima e a composição sob a transação: o
+        # confirmar relê e mostra o valor que vale agora.
+        messages.warning(request, MENSAGEM_PRECO_MUDOU)
+        return _render_confirmar(request, contexto, previa(fornecedor, carrinho_atual, pedidos), pedidos)
+    except (HorarioOcupado, HorarioIndisponivel):
+        descartar_escolha(request.session, fornecedor)
+        messages.warning(request, MENSAGEM_HORARIO_OCUPADO)
         return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
-    contexto = {"fornecedor": fornecedor, "endereco": endereco, "selecao": selecao, "carrinho": carrinho_atual}
-    return render(request, "carrinho/confirmar.html", contexto)
+    except PetJaAgendado as erro:
+        existente = erro.existente.reserva
+        if (existente.cliente_id, existente.fornecedor_id, erro.existente.inicio) != (
+            perfil.pk,
+            fornecedor.pk,
+            erro.inicio,
+        ):
+            descartar_escolha(request.session, fornecedor)
+            messages.warning(request, str(erro))
+            return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
+        # T-013 (Dúvida 1) — o segundo toque em "Confirmar": a reserva já existe,
+        # com este pet, neste pet shop e neste início. O navegador mostra a
+        # resposta do último toque, então ela leva à reserva que deu certo (com
+        # a chave Pix), e a sessão sai daqui como a do primeiro toque saiu.
+        reserva = existente
+    except ReservaInvalida as erro:
+        descartar_escolha(request.session, fornecedor)
+        messages.warning(request, str(erro))
+        return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
+
+    for pedido in pedidos:
+        remover_pet(request.session, fornecedor, pedido.bloco.pet)
+    url = reverse("reserva_criada", args=[reserva.uuid])
+    if previa_atual.fora:
+        url += "?" + urlencode([("fora", str(pet.uuid)) for pet in previa_atual.fora])
+    return redirect(url)
+
+
+def _agendaveis(fornecedor, pets):
+    """Os pets que este pet shop atende em algum serviço — o *"Agendar {o pet}"*
+    não aparece nem recoloca pet que não teria o que escolher aqui. (Pet falecido
+    entra nesta regra com a T-063.)"""
+    return [pet for pet in pets if servicos_oferecidos(fornecedor, pet).exists()]
+
+
+# Teto de pets por link: nenhum tutor tem mais que isso num carrinho, e um `uuid__in`
+# sem teto é custo de banco que o próprio usuário controla.
+PETS_POR_LINK = 20
+
+
+def _uuids(valores):
+    """Os valores que são uuid (`None` se algum não é, ou se passam do teto)."""
+    if len(valores) > PETS_POR_LINK:
+        return None
+    resultado = []
+    for valor in valores:
+        try:
+            resultado.append(uuid.UUID(valor))
+        except (TypeError, ValueError, AttributeError):
+            return None
+    return resultado
+
+
+@exige_cliente
+@require_GET
+def reserva_criada(request, reserva_uuid):
+    """A *"Reserva criada"* (T-013, `checkout-pix.html`): Aguardando confirmação do
+    Pix, Confirmado, cancelada e expirada, pelo `uuid` (§4.2). Reserva de outro tutor
+    é 404, igual à que não existe (§16.1).
+
+    `?fora=<uuid>` são os pets que ficaram fora num `[Só X]` (§17.10 a, d): só
+    nesta tela, só em Aguardando Pix e Confirmado — a reserva não guarda quem ficou
+    de fora. Uuid que não é pet do tutor, que está na reserva ou que este pet shop
+    não atende é ignorado: a tela não oferece agendar o que não daria."""
+    perfil = _perfil(request)
+    r = reserva_do_tutor(perfil, reserva_uuid)
+    if r is None:
+        raise Http404
+    situacao = r.situacao
+    if situacao not in (StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO, CANCELADA):
+        return redirect("meu_agendamento", reserva_uuid=r.reserva.uuid)
+    fornecedor = r.reserva.fornecedor
+    fora = []
+    if situacao != CANCELADA:
+        uuids = [u for valor in request.GET.getlist("fora")[:PETS_POR_LINK] if (u := (_uuids([valor]) or [None])[0])]
+        na_reserva = {pet.pk for pet in r.animais}
+        candidatos = Pet.objects.filter(cliente=perfil, uuid__in=uuids).exclude(pk__in=na_reserva).order_by("nome", "id")
+        fora = _agendaveis(fornecedor, candidatos)
+    contexto = {
+        "r": r,
+        "fornecedor": fornecedor,
+        "empresa": fornecedor.empresa,
+        "pague_ate": r.reserva.criado_em + datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS")),
+        "prazo_pix_minutos": parametro("PIX_PRAZO_MINUTOS"),
+        "fora": fora,
+        "agendar_de_novo": _agendaveis(fornecedor, r.animais) if r.expirada else [],
+    }
+    return render(request, "agendamentos/reserva_criada.html", contexto)
+
+
+@exige_cliente
+@require_GET
+def carrinho_agendar(request, fornecedor_uuid):
+    """*"Agendar {o pet}"* e *"Agendar de novo"* (§17.10 c; `checkout-pix.html` S4, E1):
+    recoloca os pets no carrinho DESTE pet shop. GET, como o link da busca — funciona
+    com o carrinho da sessão expirado, e o login no meio do caminho volta para cá.
+
+    `?pet=<uuid>` (regra da T-081: nunca a PK). O servidor confere de novo que TODOS
+    são do tutor antes de escrever: um uuid alheio ou malformado é 404 e nada entra
+    (§16.1). Pet que este pet shop não atende não entra; pet que já está no carrinho
+    não duplica, e os serviços e a observação guardados voltam (`adicionar_pet`).
+    Carrinho de outro pet shop não muda — a chave da sessão é por fornecedor."""
+    fornecedor = _fornecedor_aprovado(fornecedor_uuid)
+    perfil = _perfil(request)
+    uuids = _uuids(request.GET.getlist("pet"))
+    if not uuids:
+        raise Http404
+    pets = list(Pet.objects.filter(cliente=perfil, uuid__in=uuids))
+    if len(pets) != len(set(uuids)):
+        raise Http404
+    por_uuid = {pet.uuid: pet for pet in pets}
+    for pet in _agendaveis(fornecedor, [por_uuid[u] for u in dict.fromkeys(uuids)]):
+        adicionar_pet(request.session, fornecedor, pet)
+    return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)

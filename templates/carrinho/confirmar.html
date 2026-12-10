@@ -29,7 +29,59 @@
 </dl>
 {% endif %}
 
-<p class="mt-4 text-text-muted">Confirmação e pagamento em construção.</p>
+{% comment %}C5 (T-013, `checkout-pix.html` K1–K3, S1–S3, S11): os preços compostos na data do atendimento (A7), o pet de fora num `[Só X]` (§17.10 e: uma linha, sem serviços e fora do total), o Pix ativo e cartão/carteiras desativados com "Em breve" (§7.5: borda tracejada, cadeado, texto em text-main).{% endcomment %}
+{% if previa.recusa %}
+<p class="mt-4 rounded-lg bg-warning-bg px-4 py-3 text-base text-text-main" role="status">{{ previa.recusa }}</p>
+{% elif sem_chave_pix %}
+<p class="mt-4 rounded-lg bg-warning-bg px-4 py-3 text-base text-text-main" role="status">{{ mensagem_sem_chave }}</p>
+{% else %}
+<form method="post" action="{% url 'confirmar' fornecedor.uuid %}" class="mt-4 space-y-4" data-confirmar>
+    {% csrf_token %}
+    <input type="hidden" name="conferencia" value="{{ previa.conferencia }}">
+    <fieldset class="rounded-lg border border-border bg-surface-raised p-4">
+        <legend class="px-1 font-display text-base font-bold">Como pagar</legend>
+        <label class="flex min-h-toque items-center gap-3 rounded-lg border-2 border-brand-primary px-3 py-2">
+            <input type="radio" name="pagamento" value="{{ pagamento_pix }}" checked class="size-5">
+            <span><span class="block font-semibold">Pix</span><span class="block text-sm text-text-muted">Direto para o {{ fornecedor.nome }}</span></span>
+        </label>
+        {% for valor, rotulo in pagamentos_em_breve %}
+        <label class="mt-2 flex min-h-toque items-center justify-between gap-3 rounded-lg border-2 border-dashed border-text-muted px-3 py-2 text-text-main" aria-disabled="true">
+            <span class="flex items-center gap-3"><input type="radio" name="pagamento" value="{{ valor }}" disabled class="size-5"><span>{{ rotulo }}</span></span>
+            <span class="inline-flex items-center gap-1 text-sm font-semibold"><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Em breve</span>
+        </label>
+        {% endfor %}
+    </fieldset>
+
+    {% if prazo_sem_custo %}<p class="text-sm text-text-main">Cancelamento sem custo até {{ prazo_sem_custo|ate_o_dia }}.</p>{% endif %}
+
+    <section class="rounded-lg border border-border bg-surface-raised p-4 text-base" data-resumo-precos>
+        {% for linha in previa.linhas %}
+        <div class="{% if not forloop.first %}mt-2 {% endif %}flex justify-between gap-4"><span>{{ linha.pet.nome }} · {% for l in linha.composicao.linhas %}{{ l.nome|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}</span><span class="font-semibold">{{ linha.composicao.preco_centavos|reais }}</span></div>
+        {% endfor %}
+        {% for pet in previa.fora %}
+        <p class="mt-2 flex items-center gap-2 text-text-main" data-fora><svg class="size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="8" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="17" cy="8" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/></svg>{{ pet.nome }} · fica fora desta reserva</p>
+        {% endfor %}
+        {% if previa.taxi_dog_valor_centavos is not None %}
+        <div class="mt-2 flex justify-between gap-4"><span>Taxi dog (busca e entrega)</span><span class="font-semibold">{{ previa.taxi_dog_valor_centavos|preco_taxi_dog }}</span></div>
+        {% if previa.fora %}<p class="text-sm text-text-main">O taxi dog desta reserva leva só {{ previa.pets|nomes_com_artigo }}.</p>{% endif %}
+        {% endif %}
+        <div class="mt-3 flex justify-between gap-4 border-t border-border pt-3"><span class="font-semibold">Total</span><span class="font-display text-lg font-bold">{{ previa.total_centavos|reais }}</span></div>
+    </section>
+
+    <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Confirmar agendamento</button>
+    <p class="text-sm text-text-muted">Depois de confirmar, você vê a chave Pix do pet shop.</p>
+</form>
+<script>
+// Um toque só: o segundo envio do mesmo formulário não sai (a reserva dupla do mesmo
+// pet ainda não é barrada no servidor — Dúvida 1 do PR da T-013).
+document.querySelectorAll("[data-confirmar]").forEach(function (form) {
+    form.addEventListener("submit", function (evento) {
+        if (form.dataset.enviado) { evento.preventDefault(); return; }
+        form.dataset.enviado = "1";
+    });
+});
+</script>
+{% endif %}
 
 <a href="{% url 'escolher_horario' fornecedor.uuid %}" class="mt-2 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar aos horários</a>
 {% endblock %}

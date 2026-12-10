@@ -18,7 +18,7 @@ from django.core.management import CommandError, call_command
 from django.db import connection
 from django.urls import reverse
 
-from agendamentos.models import Agendamento, ParadaMovel, RegraDisponibilidade, Reserva
+from agendamentos.models import Agendamento, Bloqueio, ParadaMovel, RegraDisponibilidade, Reserva
 from agendamentos.services.busca import buscar_fornecedores
 from agendamentos.services.disponibilidade import horarios_livres_fixo
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
@@ -511,6 +511,15 @@ def _motorista_atendendo():
     motorista = Profissional.objects.get(fornecedor=_fornecedor(BANHO_E_CIA), funcao=Profissional.Funcao.DIRIGE)
     agendamento = Agendamento.objects.filter(profissional__fornecedor=_fornecedor(BANHO_E_CIA)).first()
     Agendamento.objects.filter(pk=agendamento.pk).update(profissional=motorista)
+    # O horário que a Tânia perdeu fica fechado: sem isso a segunda carga o lotaria de
+    # novo com a Cacau, que já está nele (com o Jorge) — e desde a T-013 o mesmo pet não
+    # entra duas vezes no mesmo horário, então a carga cairia antes da autoverificação.
+    Bloqueio.objects.create(
+        fornecedor=agendamento.profissional.fornecedor,
+        profissional=agendamento.profissional,
+        inicio=agendamento.inicio,
+        fim=agendamento.fim,
+    )
 
 
 def _preco_em_matriz_vazia():
@@ -878,6 +887,31 @@ def test_os_enderecos_do_tutor_cobrem_as_tres_cidades_e_um_cep_de_fora(db, relog
     regioes = [e.regiao.nome if e.regiao else None for e in tutor.enderecos.order_by("id")]
     assert regioes == ["São Bernardo do Campo", "Santo André", "São Caetano do Sul", None, "Vila Bastos", "Utinga"]
     assert tutor.enderecos.filter(padrao=True).count() == 1
+
+
+@pytest.mark.parametrize("opcoes", TODAS_AS_OPCOES)
+def test_todo_fornecedor_tem_telefone_de_contato_e_toda_empresa_a_chave_pix(db, relogio, liberado, opcoes):
+    """T-013 — o checkout mostra a chave Pix da `Empresa` e a reserva cancelada, o
+    telefone do `Fornecedor` (§3.9.1). O seed preenche os dois em qualquer cenário."""
+    _rodar(**opcoes)
+
+    assert not Fornecedor.objects.filter(telefone_contato="").exists()
+    assert not Empresa.objects.filter(chave_pix__isnull=True).exists()
+    assert not Empresa.objects.filter(chave_pix="").exists()
+    assert Fornecedor.objects.exists() and Empresa.objects.exists()
+
+
+def test_o_seed_nao_sobrescreve_o_telefone_nem_a_chave_que_ja_existiam(db, relogio, liberado):
+    _rodar()
+    fornecedor = Fornecedor.objects.order_by("id").first()
+    Fornecedor.objects.filter(pk=fornecedor.pk).update(telefone_contato="11999990000")
+    Empresa.objects.filter(pk=fornecedor.empresa_id).update(chave_pix="pix@dono.test")
+
+    _rodar()
+
+    fornecedor.refresh_from_db()
+    assert fornecedor.telefone_contato == "11999990000"
+    assert Empresa.objects.get(pk=fornecedor.empresa_id).chave_pix == "pix@dono.test"
 
 
 # ─── O que só aparece na tela (§17.1) ───
