@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load apresentacao %}
 
 {% block title %}Agenda do dia · {{ BRAND.name }}{% endblock %}
 
@@ -6,7 +7,169 @@
 
 {% block nav %}{% endblock %}
 
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
 {% block content %}
-<h1 class="text-xl font-semibold">Agenda do dia</h1>
-<p class="mt-2 text-text-muted">Em construção.</p>
+{% comment %}C6 · Agenda do dia (T-017, `docs/arch/telas.md` §17.11.5, §17.11.12 · `agenda-do-dia.html` M1–S5, D1–D5, E1, E2 · textos em `marca-identidade.md` §7.2). Leitura, menos o Pix do dono. Atualiza a cada 60 s pedindo de novo esta URL e trocando só o `#agenda`; se a atualização falhar, a faixa "Sem conexão desde {hora}" — nunca a agenda velha como se fosse a atual (`architecture.md` §4.23.1, caso 8). Tablet e desktop: a grade, uma coluna por van ou profissional. Celular, e um recurso só: a lista pela hora. A escolha do recurso fica guardada no aparelho.{% endcomment %}
+<div id="faixa-sem-conexao" class="mb-4 hidden rounded-xl bg-danger-bg p-4 text-danger" role="alert" data-sem-conexao>
+    <p class="text-base"><strong class="font-semibold">Sem conexão desde <span data-desde></span>.</strong> A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar.</p>
+    <p class="mt-1 text-base font-semibold">Atualizado às <span data-atualizado-faixa>{{ atualizado_em|hora }}</span></p>
+    <a href="{{ request.get_full_path }}" class="mt-2 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-danger bg-surface-raised px-4 font-semibold text-danger">Atualizar</a>
+</div>
+
+<div id="agenda" hx-get="{{ request.get_full_path }}" hx-trigger="every 60s" hx-select="#agenda" hx-swap="outerHTML" data-atualizado="{{ atualizado_em|hora }}">
+{% for u in unidades %}{% with a=u.agenda %}
+<section class="{% if not forloop.first %}mt-8 {% endif %}space-y-4" data-unidade="{{ a.fornecedor.uuid }}">
+    <header class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+            <h1 class="font-display text-titulo-pagina font-bold">{{ a.fornecedor.nome }}</h1>
+            <div class="mt-1 flex items-center gap-1">
+                <a href="?dia={{ dia_anterior }}{% if recurso %}&amp;recurso={{ recurso }}{% endif %}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border text-brand-primary" aria-label="Dia anterior"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+                <p class="px-2 text-base">{% if hoje %}<strong class="font-semibold">Hoje</strong> {% endif %}{{ dia|dia }}</p>
+                <a href="?dia={{ dia_seguinte }}{% if recurso %}&amp;recurso={{ recurso }}{% endif %}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border text-brand-primary" aria-label="Dia seguinte"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+            </div>
+        </div>
+        <div class="text-sm">
+            {% if a.cartoes %}
+            <p data-resumo>{% if u.escolhido %}{{ u.cartoes|length }} agendamento{{ u.cartoes|length|pluralize }} {% if a.movel %}na{% else %}de{% endif %} {{ u.escolhido }}{% else %}{{ a.cartoes|length }} agendamento{{ a.cartoes|length|pluralize }}{% if a.movel %} · {{ a.recursos|length }} van{{ a.recursos|length|pluralize }}{% endif %} · {{ a.confirmados }} confirmado{{ a.confirmados|pluralize }} · {{ a.sem_resposta }} sem resposta{% endif %}</p>
+            {% else %}
+            <p data-resumo>Nenhum agendamento {% if hoje %}hoje{% else %}neste dia{% endif %}</p>
+            {% endif %}
+            <p class="text-text-muted" data-atualizado-cabecalho>Atualizado às {{ atualizado_em|hora }}</p>
+        </div>
+    </header>
+
+    {% if a.recursos|length > 1 %}
+    <nav class="-mx-4 flex gap-2 overflow-x-auto px-4" aria-label="{% if a.movel %}Vans{% else %}Profissionais{% endif %}">
+        <a href="?dia={{ dia.isoformat }}&amp;recurso=" data-filtro="" class="inline-flex min-h-toque shrink-0 items-center rounded-lg px-4 font-semibold {% if not u.escolhido %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if not u.escolhido %} aria-current="true"{% endif %}>{% if a.movel %}Todas{% else %}Todos{% endif %}</a>
+        {% for r in a.recursos %}
+        <a href="?dia={{ dia.isoformat }}&amp;recurso={{ r.uuid }}" data-filtro="{{ r.uuid }}" class="inline-flex min-h-toque shrink-0 items-center rounded-lg px-4 font-semibold {% if u.escolhido == r %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if u.escolhido == r %} aria-current="true"{% endif %}>{{ r }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
+
+    {% if a.taxi_dog_hoje %}
+    <p class="rounded-xl border border-border bg-surface-raised p-3 text-base" data-taxi-dog-hoje><strong class="font-semibold">Taxi dog hoje:</strong> {% for c in a.taxi_dog_hoje %}{{ c.inicio|hora }} ({{ c.pet.nome }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    {% endif %}
+
+    {% if not a.cartoes %}
+    <div class="rounded-xl border border-border bg-surface-raised p-4" data-dia-vazio>
+        <p class="font-display text-lg font-bold">Nenhum agendamento {% if hoje %}hoje{% else %}neste dia{% endif %}</p>
+        {% if a.movel %}
+        {% if a.vagas_abertas %}<p class="mt-1 text-base">Você tem {{ a.vagas_abertas }} vaga{{ a.vagas_abertas|pluralize }} aberta{{ a.vagas_abertas|pluralize }} {% if hoje %}hoje {% endif %}em {{ a.cidades|join:" e " }}.</p>{% else %}<p class="mt-1 text-base">Você não abriu vagas para {% if hoje %}hoje{% else %}este dia{% endif %}.</p>{% endif %}
+        {% endif %}
+        <a href="?dia={{ dia_seguinte }}" class="mt-3 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Ver amanhã</a>
+    </div>
+    {% else %}
+
+    {% if not u.escolhido and a.linhas %}
+    {# Tablet e desktop: a grade. #}
+    <div class="hidden overflow-x-auto md:block" data-grade>
+        <table class="w-full table-fixed border-separate border-spacing-2">
+            <thead>
+                <tr><th scope="col" class="w-16"><span class="sr-only">Hora</span></th>{% for r in a.recursos %}<th scope="col" class="text-left font-display text-lg font-bold">{{ r }}</th>{% endfor %}</tr>
+            </thead>
+            <tbody>
+                {% for linha in a.linhas %}
+                {% if linha.faixa %}<tr><th colspan="{{ a.recursos|length|add:1 }}" scope="colgroup" class="pt-2 text-left text-base font-semibold" data-faixa>{{ linha.faixa }}</th></tr>{% endif %}
+                <tr data-linha="{{ linha.inicio|hora }}">
+                    <th scope="row" class="align-top pt-3 text-left font-display text-lg font-bold">{{ linha.inicio|hora }}</th>
+                    {% for celula in linha.celulas %}
+                    <td class="align-top">
+                        {% if celula.tipo == "cartao" %}{% include "painel/_cartao.html" with c=celula.cartao com_hora=False com_recurso=False %}
+                        {% elif celula.tipo == "livre" %}<p class="rounded-xl border-2 border-dashed border-border p-3 text-base" data-livre>Livre</p>
+                        {% elif celula.tipo == "continua" %}<p class="p-3 text-base" data-continua>↳ continua</p>{% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {# Celular, e qualquer tamanho com um recurso só: a lista pela hora. #}
+    <div class="space-y-3 {% if not u.escolhido and a.linhas %}md:hidden{% endif %}" data-lista>
+        {% for c in u.cartoes %}{% include "painel/_cartao.html" with com_hora=True com_recurso=u.escolhido|yesno:",1" %}{% endfor %}
+    </div>
+    {# As confirmações do Pix, uma vez por cartão: fora da grade e da lista, que repetem o cartão e escondem uma das duas conforme o tamanho — dentro de um bloco escondido a janela não abriria. #}
+    {% for c in a.cartoes %}{% if c.pix %}{% include "painel/_dialogos_pix.html" %}{% endif %}{% endfor %}
+    {% endif %}
+</section>
+{% endwith %}{% empty %}
+<h1 class="font-display text-titulo-pagina font-bold">Agenda do dia</h1>
+<p class="mt-2 text-base">Nenhuma unidade cadastrada ainda.</p>
+{% endfor %}
+</div>
+
+<script>
+// A agenda do dia (T-017): o filtro guardado no aparelho, a faixa "Sem conexão" e as
+// confirmações do Pix. O htmx pede a mesma URL a cada 60 s e troca só o `#agenda`.
+(function () {
+    var CHAVE = "agenda-recurso";
+    var params = new URLSearchParams(location.search);
+    // A escolha do recurso fica guardada no aparelho (§17.11.12): o tablet da Van 1
+    // abre sempre na Van 1. Sem `recurso` na URL, usa a guardada; "Todas" guarda "".
+    if (!params.has("recurso")) {
+        var guardado = localStorage.getItem(CHAVE);
+        if (guardado) {
+            params.set("recurso", guardado);
+            location.replace("?" + params.toString());
+            return;
+        }
+    }
+    document.addEventListener("click", function (evento) {
+        var filtro = evento.target.closest("[data-filtro]");
+        if (filtro) localStorage.setItem(CHAVE, filtro.dataset.filtro);
+    });
+
+    var faixa = document.getElementById("faixa-sem-conexao");
+    var semConexao = false;
+    function hora(d) {
+        return d.getMinutes() ? d.getHours() + "h" + String(d.getMinutes()).padStart(2, "0") : d.getHours() + "h";
+    }
+    function mostrarFaixa() {
+        if (!semConexao) {
+            semConexao = true;
+            faixa.querySelector("[data-desde]").textContent = hora(new Date());
+            var agenda = document.getElementById("agenda");
+            faixa.querySelector("[data-atualizado-faixa]").textContent = agenda.dataset.atualizado;
+        }
+        faixa.classList.remove("hidden");
+        // O "Atualizado às" do cabeçalho sai enquanto a faixa está na tela (E2).
+        document.querySelectorAll("[data-atualizado-cabecalho]").forEach(function (p) { p.classList.add("hidden"); });
+    }
+    function esconderFaixa() {
+        semConexao = false;
+        faixa.classList.add("hidden");
+    }
+    document.body.addEventListener("htmx:sendError", mostrarFaixa);
+    document.body.addEventListener("htmx:responseError", mostrarFaixa);
+    document.body.addEventListener("htmx:afterSwap", function (evento) {
+        if (evento.detail.target && evento.detail.target.id === "agenda") esconderFaixa();
+    });
+    // Com uma confirmação aberta, a atualização espera: trocar a agenda fecharia a janela.
+    document.body.addEventListener("htmx:beforeRequest", function (evento) {
+        if (document.querySelector("dialog[open]")) evento.preventDefault();
+    });
+    // Sem conexão, os dois botões do Pix não respondem: o toque mostra a faixa,
+    // nunca uma confirmação falsa (E2).
+    document.addEventListener("click", function (evento) {
+        var botao = evento.target.closest("[data-abrir]");
+        if (!botao) return;
+        if (semConexao || !navigator.onLine) { mostrarFaixa(); return; }
+        var dialogo = document.getElementById(botao.dataset.abrir);
+        if (dialogo) dialogo.showModal();
+    });
+    document.addEventListener("submit", function (evento) {
+        var form = evento.target.closest("[data-acao-pix]");
+        if (!form) return;
+        if (semConexao || !navigator.onLine) { evento.preventDefault(); mostrarFaixa(); return; }
+        // Um toque só: o segundo envio do mesmo formulário não sai.
+        if (form.dataset.enviado) { evento.preventDefault(); return; }
+        form.dataset.enviado = "1";
+    });
+})();
+</script>
 {% endblock %}

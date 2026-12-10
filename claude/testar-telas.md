@@ -138,8 +138,10 @@ Banho & Cia (três Shih Tzu de 6 kg) —, para nenhum pet ter agendamentos sobre
 populado antes dessa mudança mantém a Pipoca nas reservas que já existiam: o seed não altera reserva
 existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 
-> ⚠️ **A agenda do dia ainda é um placeholder** (`fornecedores/views.py`): os logins por unidade
-> (`dono.patinhas.sa`, `op.frota.scs`) só provam o vínculo e o redirecionamento, não o escopo na tela.
+> **A agenda do dia** (`/painel/agenda/`, T-017) mostra as unidades do login: o dono da empresa vê
+> todas, uma abaixo da outra; o `op.frota.scs` só a unidade dele. *"Recebi o Pix"* e *"Cancelar por
+> falta de pagamento"* só aparecem para o dono e só nos 20 min do Pix — para testar, crie a reserva
+> pelo tutor e abra a agenda logo em seguida. *"?dia=AAAA-MM-DD"* abre outro dia.
 
 ---
 
