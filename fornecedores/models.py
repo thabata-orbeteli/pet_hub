@@ -52,6 +52,7 @@ class Empresa(ModeloBase):
     chave_pix_nova = models.CharField("chave Pix nova (pendente)", max_length=77, null=True, blank=True)
 
     class Meta:
+        verbose_name = "empresa"
         verbose_name_plural = "empresas"
         constraints = [
             # Pendente igual ao aprovado não é mudança — é uma linha que a dona
@@ -193,6 +194,7 @@ class Fornecedor(ModeloBase):
     objects = QuerySetDoFornecedor.as_manager()
 
     class Meta:
+        verbose_name = "fornecedor"
         verbose_name_plural = "fornecedores"
         constraints = [
             models.CheckConstraint(
@@ -322,6 +324,10 @@ class Van(ModeloBase):
 
     objects = QuerySetComFornecedorComoDono.as_manager()
 
+    class Meta:
+        verbose_name = "van"
+        verbose_name_plural = "vans"
+
     def __str__(self):
         return self.apelido
 
@@ -336,6 +342,10 @@ class Veiculo(ModeloBase):
     capacidade_pets = models.PositiveIntegerField()
 
     objects = QuerySetComFornecedorComoDono.as_manager()
+
+    class Meta:
+        verbose_name = "veículo do taxi dog"
+        verbose_name_plural = "veículos do taxi dog"
 
     def __str__(self):
         return self.apelido
@@ -365,6 +375,10 @@ class Profissional(ModeloBase):
 
     objects = QuerySetComFornecedorComoDono.as_manager()
 
+    class Meta:
+        verbose_name = "profissional"
+        verbose_name_plural = "profissionais"
+
     def __str__(self):
         return self.nome
 
@@ -386,6 +400,8 @@ class AtendimentoRegiao(ModeloBase):
     objects = QuerySetComFornecedorComoDono.as_manager()
 
     class Meta:
+        verbose_name = "região atendida"
+        verbose_name_plural = "regiões atendidas"
         constraints = [
             models.UniqueConstraint(
                 fields=["fornecedor", "regiao", "tipo"],

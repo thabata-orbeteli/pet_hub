@@ -38,11 +38,32 @@ class ItemCatalogoForm(forms.ModelForm):
         servico = cleaned.get("servico")
         incluido_em = cleaned.get("incluido_em")
         if fornecedor and servico and incluido_em:
+            if fornecedor.pk is None:
+                # No inline da página do fornecedor novo ainda não existe item
+                # nenhum para servir de âncora (e o filtro com instância não
+                # salva levanta ValueError): a regra recusa, com a saída.
+                raise forms.ValidationError(
+                    {"incluido_em": "Salve o fornecedor com o catálogo antes de escolher a âncora."}
+                )
             try:
                 validar_ancora(fornecedor, servico, incluido_em)
             except AncoraInvalida as erro:
                 raise forms.ValidationError({"incluido_em": str(erro)}) from erro
         return cleaned
+
+
+class ItemCatalogoInline(admin.TabularInline):
+    """O catálogo na página do fornecedor (T-064). Mesmo form da tela própria —
+    a âncora passa por `validar_ancora`. Sem apagar: o item sai de circulação
+    por `ativo` (os preços dele vão junto no CASCADE). Os preços se editam na
+    página do item (o link da linha)."""
+
+    model = ItemCatalogo
+    form = ItemCatalogoForm
+    extra = 0
+    can_delete = False
+    fields = ("servico", "incluido_em", "ativo")
+    show_change_link = True
 
 
 @admin.register(ItemCatalogo)

@@ -291,32 +291,6 @@ vê: para e pergunta.
 
 **Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 e da T-086 e da T-087 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-### T-064 · Admin legível
-
-| | |
-|---|---|
-| **Etapa** | E1 |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | `revisor-de-codigo` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** O Django Admin em português e útil para operar: nomes de modelos e campos em
-português; colunas úteis em cada lista (`list_display`), filtros e busca; inlines (o fornecedor
-com vans, profissionais, regiões e catálogo na mesma página; a reserva com os agendamentos e os
-eventos); índice agrupado por assunto (**Fornecedores**, **Clientes e pets**, **Agenda**,
-**Catálogo**, **Plataforma**).
-
-**Referência.** T-020 · `architecture.md` §4.1.1 (o Admin também é porta das regras).
-
-**Pronto quando.**
-- testes: cada modelo do Admin tem `verbose_name` em português, `list_display` e pelo menos um
-  filtro ou busca; teste que falha se um modelo novo entrar no Admin sem isso.
-- tela: o Admin.
-
-**Para se.** —
-
 **— Notificações —**
 
 ### T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado

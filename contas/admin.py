@@ -65,6 +65,7 @@ class UsuarioAdmin(UserAdmin):
 @admin.register(PerfilCliente)
 class PerfilClienteAdmin(admin.ModelAdmin):
     list_display = ("user", "telefone")
+    list_select_related = ("user",)
     search_fields = ("user__username", "user__email", "telefone")
     inlines = [EnderecoInline]
 
@@ -73,6 +74,8 @@ class PerfilClienteAdmin(admin.ModelAdmin):
 class MembroAdmin(admin.ModelAdmin):
     list_display = ("user", "empresa", "fornecedor", "papel")
     list_filter = ("papel",)
+    search_fields = ("user__username", "empresa__razao_social", "fornecedor__nome")
+    list_select_related = ("user", "empresa", "fornecedor")
     autocomplete_fields = ["empresa", "fornecedor"]
 
 
@@ -81,4 +84,6 @@ class EnderecoAdmin(admin.ModelAdmin):
     form = EnderecoForm
     list_display = ("cliente", "logradouro", "numero", "regiao", "padrao")
     list_filter = ("padrao",)
+    search_fields = ("cliente__user__username",)
+    list_select_related = ("cliente__user", "regiao")
     autocomplete_fields = ["regiao"]
