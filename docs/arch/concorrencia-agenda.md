@@ -129,7 +129,7 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
 - **inserção:** `(inicio, recurso_id)` — o que duas transações concorrentes disputam é o par
   recurso × horário;
 - **linhas existentes** (`FOR UPDATE`): `(inicio, id)`;
-- **entre tabelas:** `Fornecedor` → `ParadaMovel` → `Agendamento` — cadeia completa em §10.9.
+- **entre tabelas:** `Pet` → `Fornecedor` → `ParadaMovel` → `Agendamento` — cadeia completa em §10.9.
  
 ### 10.8 Decisões de abertura da E2 ✅
  
@@ -169,8 +169,21 @@ nunca "erro interno".
   outra van escolhida** — a van que já está no endereço ganha da escolha da vaga, se estiver
   livre (`docs/arch/modelagem-dados.md` §3.5.5.10).
 - **G** — Remanejo e `AgendamentoEvento` são E2.5.
-- **Ordem de lock completa:** `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
-  recursos em ordem de `(inicio, id)`. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
+- **Ordem de lock completa:** `Pet` → `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
+  recursos em ordem de `(inicio, id)`. ✅ **O pet não está em dois lugares** *(09/12/2026, T-013,
+  opção 1 da Dúvida 1 do PR #120)*: `criar_reserva` trava os `Pet` da reserva (`FOR UPDATE`, em
+  ordem de id) **antes do primeiro INSERT** e, com eles travados, recusa o pet que já tem
+  agendamento ativo sobreposto, em qualquer pet shop. Fecha os dois toques em *"Confirmar"*:
+  numa parada de 2 vagas com 2 vans, o mesmo pet entrava na van 1 e na van 2 — recursos
+  diferentes, que nenhuma exclusion constraint compara. Ninguém mais trava `Pet` (a edição do
+  pet só pega a linha no UPDATE), então o topo novo não cria espera circular. **Descartada por
+  ora:** exclusion constraint por pet (`pet_id WITH =`, intervalo `&&`, status ativos) — é a
+  invariante no banco (`architecture.md` §4.19), mas é migration em tabela da agenda; volta à
+  mesa se a regra do serviço um dia não bastar (`architecture.md` G110). ⚠️ **Contrato:** toda
+  porta nova que gravar `inicio`/`fim` de um `Agendamento` ou reativar um (remarcação, pedido de
+  remarcação) trava o `Pet` e confere o pet livre, como `criar_reserva`. **O segundo toque** —
+  mesmo tutor, mesmo pet shop, mesmo início — não vira erro: o confirmar leva à *"Reserva
+  criada"* da reserva que já existe, porque o navegador mostra a resposta do último toque. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
   teto. No **móvel** o lock da van candidata vive num **savepoint**: desfeito, solta o lock e tenta
   a próxima. No **fixo** não há candidato: o profissional é o do plano,
   travado com a query escopada no fornecedor, e plano que não vale mais derruba a reserva com a

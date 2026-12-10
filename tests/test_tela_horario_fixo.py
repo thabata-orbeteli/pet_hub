@@ -37,7 +37,7 @@ from nucleo.templatetags.apresentacao import faixa_horario
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from pets.services import criar_pet
-from tests.apoio_agenda import criar_agendamento
+from tests.apoio_agenda import criar_agendamento, ocupar
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
 
@@ -222,7 +222,7 @@ def test_amigo_fiel_a_sequencia_aparece_com_o_thor_primeiro_e_e_guardada_assim(f
     Thor primeiro — e é essa a ordem que a tela mostra, guarda e confirma."""
     maria, joao = fixo.a, fixo.a2
     criar_regra_disponibilidade(fixo.fornecedor, DiaSemana.SEGUNDA, datetime.time(9), datetime.time(13), profissional=maria)
-    criar_agendamento(fixo, local_(12), local_(13), profissional=joao, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(12), local_(13), profissional=joao, status=StatusAgendamento.AGENDADO)
     _pronto(fixo, fixo.mel, fixo.thor)
 
     trecho = _texto(_li(_pagina(fixo, DIA), local_(12)))
