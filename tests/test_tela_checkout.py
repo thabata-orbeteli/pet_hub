@@ -791,3 +791,50 @@ def test_a_chave_mostrada_e_a_da_empresa_do_fornecedor_nos_dois_sentidos(movel):
     assert "Chave Pix pix@empresa-b.test" in texto
     assert "Confira se o recebedor é Empresa B Ltda" in texto
     assert "11.111.111/0001-11" not in texto and "Empresa A" not in texto
+
+
+# ─── O pet não está em dois lugares (T-013, Dúvida 1) ───
+
+
+@pytest.mark.django_db
+def test_segundo_toque_em_confirmar_leva_a_reserva_que_ja_deu_certo(movel):
+    """Os dois toques levam a MESMA sessão; o navegador mostra a resposta do
+    último. Parada de 2 vagas e 2 vans: o segundo POST não cria outra reserva do
+    Thor — leva à "Reserva criada" da primeira, e o Thor não volta ao carrinho."""
+    ParadaMovel.objects.filter(pk=movel.parada_a.pk).update(vagas=2)
+    _pronto(movel, movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+    conferencia = _conferencia(_confirmar(movel))
+    chave = f"carrinho:{movel.fornecedor.uuid}"
+    antes_do_toque = movel.client.session[chave]
+
+    primeira = _reserva_criada(_postar(movel, conferencia=conferencia))
+    sessao = movel.client.session
+    sessao[chave] = antes_do_toque  # o segundo toque leu a sessão antes do primeiro gravar
+    sessao.save()
+    resposta = _postar(movel, conferencia=conferencia)
+
+    assert _reserva_criada(resposta) == primeira
+    assert Agendamento.objects.filter(pet=movel.thor).count() == 1
+    assert movel.thor.pk not in [e["pet"] for e in _sessao(movel).get("pets", [])]
+
+
+@pytest.mark.django_db
+def test_pet_ja_agendado_em_outro_pet_shop_volta_a_grade_com_a_mensagem(movel):
+    """Fora do segundo toque, a recusa do pet é a grade com o motivo — nunca 500."""
+    criar_agendamento(
+        movel,
+        datetime.datetime.combine(DIA, datetime.time(11), tzinfo=fuso_parede()),
+        datetime.datetime.combine(DIA, datetime.time(12), tzinfo=fuso_parede()),
+        profissional=movel.profissional_a,
+        status=StatusAgendamento.AGENDADO,
+    )
+    _pronto(movel, movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+
+    resposta = _postar(movel)
+
+    assert resposta.status_code == 302 and resposta["Location"].endswith("/horario/")
+    pagina = _texto(movel.client.get(resposta["Location"]).content.decode())
+    assert "Thor já tem um agendamento às 11h nesse dia." in pagina
+    assert not _novas(movel).exists()
