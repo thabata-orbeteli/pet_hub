@@ -5,6 +5,7 @@ sexo opcional e a recusa de sexo fora das opções (A12)."""
 
 import datetime
 import re
+from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -12,7 +13,8 @@ from django.contrib.auth import get_user_model
 from contas.models import PerfilCliente
 from nucleo.tempo import hoje_parede
 from pets.models import Pet, Raca
-from pets.services import SexoInvalido, criar_pet
+from pets.services import PelagemObrigatoria, SexoInvalido, atualizar_pet, criar_pet
+from tests.apoio_agenda import criar_agendamento
 
 
 @pytest.fixture
@@ -212,3 +214,166 @@ def test_visitante_nao_posta_nem_ve_o_porte(client, db):
 
 def test_srd_aparece_como_sem_raca_definida(tutor, client):
     assert "Sem raça definida</option>" in client.get("/pets/novo/").content.decode()
+
+
+# ─── Editar pet (T-086 · conta-tutor.html 5 e 16 — o mesmo formulário, já preenchido) ───
+
+
+def _thor(perfil, **campos):
+    dados = {
+        "cliente": perfil,
+        "nome": "Thor",
+        "especie": "CAO",
+        "raca": _raca("Shih Tzu"),
+        "peso_kg": Decimal("4.5"),
+        "data_nascimento": datetime.date(2019, 3, 1),
+        "sexo": "MACHO",
+        "castrado": True,
+        "agressivo": False,
+        "necessidades_especiais": True,
+        "observacoes_permanentes": "Fica nervoso com secador.",
+    }
+    dados.update(campos)
+    return criar_pet(**dados)
+
+
+def test_editar_abre_o_cadastro_preenchido(tutor, client):
+    thor = _thor(tutor)
+
+    html = client.get(f"/pets/{thor.uuid}/").content.decode()
+
+    assert re.search(r"<h1[^>]*>\s*Editar Thor\s*</h1>", html)
+    assert f'action="/pets/{thor.uuid}/"' in html and "Salvar alterações" in html
+    assert 'href="/conta/#pets"' in html and "Voltar para Minha conta" in html
+    assert 'value="Thor"' in html and 'value="4,5"' in html
+    assert re.search(rf'<option value="{thor.raca.pk}"[^>]*selected', html)
+    assert re.search(r'name="especie" value="CAO" checked', html)
+    assert re.search(r'name="pelagem" value="LONGO" checked', html)
+    assert re.search(r'<option value="3" selected>Março', html) and 'value="2019"' in html
+    for nome, valor in (("sexo", "MACHO"), ("castrado", "SIM"), ("agressivo", "NAO"), ("necessidades_especiais", "SIM"), ("acostumado_banho", "NAO")):
+        assert re.search(rf'name="{nome}" value="{valor}" checked', html), nome
+    assert "Fica nervoso com secador." in html
+    assert "Porte <strong>mini (até 5 kg)</strong>" in html  # o porte do peso gravado, já na abertura
+
+
+def test_salvar_alteracoes_grava_e_recalcula_o_porte(tutor, client):
+    thor = _thor(tutor)
+    assert thor.porte == "MINI"  # controle: 4,5 kg, antes
+
+    resposta = client.post(f"/pets/{thor.uuid}/", _dados(peso_kg="12", nome="Thor Bravo", agressivo="SIM"))
+
+    assert resposta.status_code == 302 and resposta["Location"] == "/conta/#pets"
+    thor.refresh_from_db()
+    assert (thor.nome, thor.peso_kg, thor.porte, thor.agressivo) == ("Thor Bravo", Decimal("12.00"), "MEDIO", True)
+    assert Pet.objects.count() == 1
+    assert "Alterações salvas." in client.get("/conta/").content.decode()
+
+
+def test_editar_com_erro_mantem_o_que_foi_digitado_e_nao_grava(tutor, client):
+    thor = _thor(tutor)
+
+    html = client.post(f"/pets/{thor.uuid}/", _dados(nome="Thor Novo", peso_kg="x")).content.decode()
+
+    assert "Informe o peso em kg." in html and 'value="Thor Novo"' in html
+    assert re.search(r"<h1[^>]*>\s*Editar Thor\s*</h1>", html)  # o título é do pet gravado
+    thor.refresh_from_db()
+    assert (thor.nome, thor.peso_kg) == ("Thor", Decimal("4.50"))
+
+
+def test_pet_de_outro_tutor_e_404_e_nada_muda(tutor, client):
+    outro = PerfilCliente.objects.create(
+        user=get_user_model().objects.create_user(username="outro"), telefone="11999990002"
+    )
+    rex = _thor(outro, nome="Rex")
+
+    assert client.get(f"/pets/{rex.uuid}/").status_code == 404
+    assert client.post(f"/pets/{rex.uuid}/", _dados(nome="Meu agora")).status_code == 404
+    rex.refresh_from_db()
+    assert (rex.nome, rex.cliente) == ("Rex", outro)
+
+
+def test_editar_nao_troca_o_dono_por_um_campo(tutor, client):
+    thor = _thor(tutor)
+    outro = PerfilCliente.objects.create(
+        user=get_user_model().objects.create_user(username="outro"), telefone="11999990002"
+    )
+
+    client.post(f"/pets/{thor.uuid}/", _dados(cliente=outro.pk))
+
+    thor.refresh_from_db()
+    assert thor.cliente == tutor
+
+
+def test_editar_pet_exige_tutor(client, duas_empresas, tutor):
+    thor = _thor(tutor)
+    client.logout()
+    assert client.get(f"/pets/{thor.uuid}/").status_code == 302
+    client.force_login(duas_empresas.membro_dono_a.user)
+    assert client.get(f"/pets/{thor.uuid}/").status_code == 403
+
+
+@pytest.mark.parametrize("caminho", ["/pets/123/", "/pets/nao-e-uuid/"])
+def test_editar_com_id_que_nao_e_uuid_e_404(tutor, client, caminho):
+    _thor(tutor)
+
+    assert client.get(caminho).status_code == 404
+
+
+def test_atualizar_pet_recusa_sexo_fora_das_opcoes_na_porta_do_servico(tutor):
+    thor = _thor(tutor)
+
+    with pytest.raises(SexoInvalido):
+        atualizar_pet(thor, nome="Thor", especie="CAO", raca=_raca("Shih Tzu"), peso_kg=Decimal("8"),
+                      data_nascimento=datetime.date(2019, 3, 1), pelagem="LONGO", sexo="OUTRO")  # fmt: skip
+
+    thor.refresh_from_db()
+    assert thor.sexo == "MACHO"
+
+
+def test_atualizar_pet_exige_pelagem_quando_a_raca_nao_sugere(tutor):
+    thor = _thor(tutor)
+
+    with pytest.raises(PelagemObrigatoria):
+        atualizar_pet(thor, nome="Thor", especie="CAO", raca=_raca("SRD"), peso_kg=Decimal("8"),
+                      data_nascimento=datetime.date(2019, 3, 1), pelagem=None)  # fmt: skip
+
+    thor.refresh_from_db()
+    assert thor.raca == _raca("Shih Tzu")
+
+
+def test_atualizar_pet_nunca_troca_o_dono(tutor):
+    """O dono do pet não é um campo da edição (§16.1): a porta do serviço recusa."""
+    thor = _thor(tutor)
+    outro = PerfilCliente.objects.create(
+        user=get_user_model().objects.create_user(username="outro"), telefone="11999990002"
+    )
+
+    with pytest.raises(TypeError):
+        atualizar_pet(thor, nome="Thor", especie="CAO", raca=_raca("Shih Tzu"), peso_kg=Decimal("8"),
+                      data_nascimento=datetime.date(2019, 3, 1), pelagem="LONGO", cliente=outro)  # fmt: skip
+
+    thor.refresh_from_db()
+    assert thor.cliente == tutor
+
+
+def test_editar_o_pet_nao_muda_a_reserva_ja_feita(client, agenda):
+    """A âncora é o que foi combinado (§4.17): a reserva guarda o snapshot do atendimento
+    (§3.6.2) — editar o peso, o porte e a pelagem depois não muda o que ela diz nem o valor."""
+    inicio = datetime.datetime(2026, 9, 21, 14, tzinfo=datetime.UTC)
+    agendamento = criar_agendamento(
+        agenda, inicio, inicio + datetime.timedelta(hours=1), profissional=agenda.profissional_a, valor_centavos=9000
+    )
+    agendamento.refresh_from_db()  # o que o banco guardou, não o que o helper passou
+    antes = (agendamento.peso_kg, agendamento.porte, agendamento.pelagem, agendamento.valor_centavos)
+    client.force_login(agenda.cliente.user)
+
+    resposta = client.post(
+        f"/pets/{agenda.pet.uuid}/",
+        _dados(raca=_raca("Labrador Retriever").pk, peso_kg="8", pelagem="DUPLO", nome="Thor"),
+    )
+
+    assert resposta.status_code == 302
+    agenda.pet.refresh_from_db()
+    assert (agenda.pet.peso_kg, agenda.pet.porte) == (Decimal("8.00"), "PEQUENO")  # controle: o pet mudou
+    agendamento.refresh_from_db()
+    assert (agendamento.peso_kg, agendamento.porte, agendamento.pelagem, agendamento.valor_centavos) == antes

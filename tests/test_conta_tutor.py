@@ -106,6 +106,15 @@ def _criar(client, **mudancas):
     return client.post(reverse("criar_conta"), dados)
 
 
+def test_criar_conta_tem_os_rotulos_do_quadro_2(client, db):
+    """`conta-tutor.html` 2: *"Seu nome"*, *"Celular com WhatsApp"*, *"E-mail"*, *"Senha"* —
+    não os rótulos que o Django tira do nome do campo ("Celular", "Email"). T-086."""
+    html = client.get(reverse("criar_conta")).content.decode()
+
+    for campo, rotulo in (("nome", "Seu nome"), ("celular", "Celular com WhatsApp"), ("email", "E-mail"), ("senha", "Senha")):
+        assert re.search(rf'<label for="id_{campo}"[^>]*>{rotulo}</label>', html), rotulo
+
+
 def test_criar_conta_grava_o_celular_so_com_digitos_entra_e_segue_para_o_pet(client, db):
     resposta = _criar(client)
 

@@ -148,6 +148,18 @@ só para marketing** — e marketing não existe no MVP.
 - **Limite de tentativas também no *"Criar conta"* e no *"Esqueci a senha"*** *(10/12/2026,
   PR #121)* — *"Este celular já tem conta"* revela quem é tutor, e o *"Mandar de novo"* sem
   limite enche a caixa de alguém. → **T-041**.
+- **Trocar e-mail, celular ou senha em Minha conta pede a senha atual** *(10/12/2026, decisão
+  da Thábata — T-086; `docs/arch/telas.md` §17.11.8)*. A regra mora no serviço
+  (`contas.conta_tutor.trocar_*`), para valer em qualquer porta:
+  - **a senha atual vem antes da unicidade** — sessão roubada sem a senha não descobre quem
+    tem conta pelo *"Este e-mail já tem conta."*;
+  - **trocar a senha mantém a sessão de quem trocou e derruba as outras** (o hash da senha está
+    na sessão do Django);
+  - **trocar o e-mail invalida o link de recuperação já pedido** (o token do Django leva o
+    e-mail);
+  - o valor novo vale na hora; **confirmar o e-mail novo por link e avisar o e-mail antigo da
+    troca: antes do oficial — G114**;
+  - **o limite de tentativas da senha atual** entra com os outros da **T-041**.
 - **HTTPS obrigatório**, `SECURE_*` ligados — implementado em `docs/arch/hospedagem.md` §13.10.
 - **Segredo só em variável de ambiente** (`docs/arch/hospedagem.md` §13.7).
 

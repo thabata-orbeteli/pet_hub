@@ -19,7 +19,7 @@
     {% if ja_tem_conta == "email" %}
     <a href="{% url 'entrar' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Entrar com este e-mail</a>
     {% endif %}
-    {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="new-password" dica="Pelo menos 8 caracteres." %}
+    {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="new-password" dica=dica_senha %}
 
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Criar conta</button>
 </form>

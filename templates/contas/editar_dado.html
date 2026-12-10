@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} · Minha conta · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}
+T-086 — um dado de Minha conta na própria tela (conta-tutor.html 5: "cada um editável na
+própria tela"). Nome, celular, e-mail e senha usam este mesmo template; trocar celular, e-mail
+ou senha pede a senha atual (decisão de 10/12/2026, docs/arch/telas.md §17.11.8).
+{% endcomment %}
+<h1 class="text-titulo-pagina font-display font-bold">{{ titulo }}</h1>
+
+<form method="post" action="{{ request.path }}" class="mt-4 space-y-4" novalidate>
+    {% csrf_token %}
+    {% for c in campos %}
+    {% if c.senha %}
+    {% include "contas/_campo_senha.html" with campo=c.campo autocomplete=c.autocomplete dica=c.dica %}
+    {% else %}
+    {% include "contas/_campo.html" with campo=c.campo tipo=c.tipo autocomplete=c.autocomplete inputmode=c.inputmode dica=c.dica %}
+    {% endif %}
+    {% endfor %}
+
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Salvar alterações</button>
+</form>
+
+<a href="{% url 'minha_conta' %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar para Minha conta</a>
+{% endblock %}

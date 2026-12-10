@@ -17,12 +17,14 @@ Including another URLconf
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
 from agendamentos import views_equipe
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
+from contas import views_minha_conta
 from fornecedores import views as fornecedores_views
 from nucleo import views as nucleo_views
 from pets import views as pets_views
@@ -53,6 +55,7 @@ urlpatterns = [
     ),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
+    path('pets/<uuid:pet_uuid>/', pets_views.editar_pet, name='editar_pet'),
     path('busca/', agendamentos_views.busca, name='busca'),
     path('busca/regiao/', agendamentos_views.escolher_regiao, name='busca_regiao'),
     path('fornecedores/<uuid:fornecedor_uuid>/carrinho/', agendamentos_views.carrinho, name='carrinho'),
@@ -86,7 +89,13 @@ urlpatterns = [
         name='carrinho_agendar',
     ),
     path('reservas/<uuid:reserva_uuid>/', agendamentos_views.reserva_criada, name='reserva_criada'),
-    path('conta/enderecos/', contas_views.enderecos, name='enderecos'),
+    path('conta/', views_minha_conta.minha_conta, name='minha_conta'),
+    path('conta/nome/', views_minha_conta.editar_nome, name='editar_nome'),
+    path('conta/celular/', views_minha_conta.editar_celular, name='editar_celular'),
+    path('conta/email/', views_minha_conta.editar_email, name='editar_email'),
+    path('conta/senha/', views_minha_conta.trocar_senha, name='trocar_senha'),
+    # T-086: a lista de endereços foi para Minha conta; o endereço antigo leva até ela.
+    path('conta/enderecos/', RedirectView.as_view(pattern_name='minha_conta'), name='enderecos'),
     path('conta/enderecos/novo/', contas_views.endereco_novo, name='endereco_novo'),
     path('conta/enderecos/<uuid:endereco_uuid>/', contas_views.endereco_editar, name='endereco_editar'),
     path('conta/enderecos/<uuid:endereco_uuid>/apagar/', contas_views.endereco_apagar, name='endereco_apagar'),

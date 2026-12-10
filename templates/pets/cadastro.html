@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 
-{% block title %}Cadastrar pet · {{ BRAND.name }}{% endblock %}
+{% block title %}{% if pet %}Editar {{ pet.nome }}{% else %}Cadastrar pet{% endif %} · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
-<h1 class="text-titulo-pagina font-display font-bold">Cadastrar pet</h1>
+{# T-086: com `pet`, é o "Editar pet" (conta-tutor.html 5 e 16) — o mesmo formulário, já preenchido. #}
+<h1 class="text-titulo-pagina font-display font-bold">{% if pet %}Editar {{ pet.nome }}{% else %}Cadastrar pet{% endif %}</h1>
 <p class="mt-1 text-sm text-text-muted">Com o perfil do pet, os preços aparecem certos para ele.</p>
 
 {% if form and not form.valido %}
 <p class="mt-4 rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger" role="alert" id="faltas"><span aria-hidden="true">⚠</span> <strong>Faltam {{ form.n_faltas }} respostas.</strong> Elas estão marcadas abaixo.</p>
 {% endif %}
 
-<form method="post" action="{% url 'cadastro_pet' %}" class="mt-4 space-y-6" id="form-pet" novalidate>
+<form method="post" action="{% if pet %}{% url 'editar_pet' pet.uuid %}{% else %}{% url 'cadastro_pet' %}{% endif %}" class="mt-4 space-y-6" id="form-pet" novalidate>
     {% csrf_token %}
 
     <section class="space-y-4">
@@ -127,10 +128,14 @@
         </div>
     </section>
 
-    <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-base font-semibold text-brand-primary-fg">Salvar pet</button>
+    <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-base font-semibold text-brand-primary-fg">{% if pet %}Salvar alterações{% else %}Salvar pet{% endif %}</button>
 </form>
 
+{% if pet %}
+<a href="{% url 'minha_conta' %}#pets" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar para Minha conta</a>
+{% else %}
 <a href="{% url 'busca' %}" class="mt-4 inline-flex min-h-toque items-center text-sm text-brand-primary underline">Voltar à busca</a>
+{% endif %}
 
 <script>
 /* Só conveniência: o servidor valida tudo de novo. Filtra raça e pelagem pela espécie e

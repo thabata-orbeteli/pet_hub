@@ -1,5 +1,6 @@
-"""Os endereços do tutor (T-062) — `/conta/enderecos/` enquanto Minha conta não
-existe (decisão de 08/12/2026; a T-014 liga a lista em Minha conta).
+"""Os endereços do tutor (T-062). A lista vive em Minha conta desde a T-086
+(`contas.views_minha_conta`, decisão de 08/12/2026); aqui ficam adicionar, editar,
+apagar e *"Usar como padrão"*, que voltam para ela.
 
 Camada HTTP: a regra está em `contas.services` (padrão, bairro da lista, número
 `S/N`) e em `regioes.cep` (o preenchimento pelo CEP, com o teto de consultas). O
@@ -13,14 +14,17 @@ import uuid
 
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST
 
 from regioes.cep import CepInvalido, Motivo, preencher_por_cep
 from regioes.services import normalizar_cep
 
 from .acesso import exige_cliente
+from .acesso import perfil_do_tutor as _perfil
 from .forms import SALVAR_COMO, FormularioEndereco, salvar_como_do_apelido
-from .models import Endereco, PerfilCliente
+from .models import Endereco
 from .services import (
     NAO_ESTA_NA_LISTA,
     DadosDoEndereco,
@@ -34,10 +38,6 @@ from .services import (
 MENSAGEM_CEP_INVALIDO = "Digite um CEP com 8 números."
 MENSAGEM_CEP_FORA_DAS_REGIOES = "Ainda não atendemos aqui."
 MENSAGEM_CEP_NAO_ENCONTRADO = "CEP não encontrado. Confira os números."
-
-
-def _perfil(request):
-    return PerfilCliente.objects.get(user=request.user)
 
 
 def _cep_formatado(cep):
@@ -171,16 +171,12 @@ def _endereco_do_tutor(perfil, endereco_uuid):
     return get_object_or_404(Endereco.objects.select_related("regiao__pai"), uuid=endereco_uuid, cliente=perfil)
 
 
-@exige_cliente
-@require_GET
-def enderecos(request):
-    """*"Meus endereços"* (`conta-tutor.html` 5 e 8): o padrão com o selo, os outros
-    com *"Usar como padrão"*, editar, apagar e *"Adicionar endereço"*."""
-    perfil = _perfil(request)
-    lista = perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id")
-    return render(request, "contas/enderecos.html", {"enderecos": lista})
+def _volta_aos_enderecos():
+    """Para *"Meus endereços"*, dentro de Minha conta (T-086)."""
+    return redirect(f"{reverse('minha_conta')}#enderecos")
 
 
+@never_cache
 @exige_cliente
 @require_http_methods(["GET", "POST"])
 def endereco_novo(request):
@@ -188,10 +184,11 @@ def endereco_novo(request):
     perfil = _perfil(request)
     salvo, contexto = formulario_de_endereco(request, perfil)
     if salvo is not None:
-        return redirect("enderecos")
+        return _volta_aos_enderecos()
     return render(request, "contas/endereco_formulario.html", {**contexto, "titulo": "Adicionar endereço"})
 
 
+@never_cache
 @exige_cliente
 @require_http_methods(["GET", "POST"])
 def endereco_editar(request, endereco_uuid):
@@ -201,12 +198,13 @@ def endereco_editar(request, endereco_uuid):
     endereco = _endereco_do_tutor(perfil, endereco_uuid)
     salvo, contexto = formulario_de_endereco(request, perfil, endereco=endereco)
     if salvo is not None:
-        return redirect("enderecos")
+        return _volta_aos_enderecos()
     return render(
         request, "contas/endereco_formulario.html", {**contexto, "titulo": "Editar endereço", "endereco": endereco}
     )
 
 
+@never_cache
 @exige_cliente
 @require_http_methods(["GET", "POST"])
 def endereco_apagar(request, endereco_uuid):
@@ -215,7 +213,7 @@ def endereco_apagar(request, endereco_uuid):
     endereco = _endereco_do_tutor(perfil, endereco_uuid)
     if request.method == "POST":
         apagar_endereco(perfil, endereco)
-        return redirect("enderecos")
+        return _volta_aos_enderecos()
     return render(request, "contas/endereco_apagar.html", {"endereco": endereco})
 
 
@@ -225,7 +223,7 @@ def endereco_padrao(request, endereco_uuid):
     """*"Usar como padrão"* — a única porta que troca o padrão."""
     perfil = _perfil(request)
     usar_como_padrao(perfil, _endereco_do_tutor(perfil, endereco_uuid))
-    return redirect("enderecos")
+    return _volta_aos_enderecos()
 
 
 def endereco_ou_404(perfil, valor):
