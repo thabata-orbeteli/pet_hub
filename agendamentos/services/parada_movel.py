@@ -1,6 +1,7 @@
 """Disponibilidade do fornecedor MÓVEL — §3.5.5, §10.8 D3 (E2.3).
 
-Declarar e editar `ParadaMovel`, desativar `Van`, o teto Σ vagas ≤ vans
+Declarar e editar `ParadaMovel` e o roteiro (`PadraoParadaMovel`), a
+validação da declaração (§4.1.1, G39(a)), desativar `Van`, o teto Σ vagas ≤ vans
 (3.5.5.6) e a leitura de vagas livres. Sem HTTP (§4.1): o Admin, a E2.4 e o
 gerador do horizonte (E4) chamam daqui.
 
@@ -24,13 +25,15 @@ import dataclasses
 import datetime
 from collections import defaultdict
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel
-from fornecedores.models import Fornecedor, Van
+from fornecedores.models import AtendimentoRegiao, Fornecedor, Van
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import agora, fuso_parede, hoje_parede, hora_parede
+from regioes.models import Regiao
 
 # O que `editar_parada` aceita mudar. `fornecedor` nunca — a parada é dele.
 CAMPOS_EDITAVEIS = ("vagas", "horario_inicio", "data", "regiao", "ativa")
@@ -145,6 +148,53 @@ def _pico_de_vagas(fornecedor, candidata=None):
     return max(somas, key=lambda par: par[1])
 
 
+# ─── A declaração: só móvel, com duração, na região coberta (§4.1.1) ───
+
+
+def _declarou_a_cidade(fornecedor, cidade):
+    """T-082 — a cidade inteira ou algum bairro ATIVO dela na área
+    (`AtendimentoRegiao` ATENDIMENTO_MOVEL). A vaga continua por cidade (§3.8.3).
+    Diferente do primeiro corte da busca (`busca.cobre_a_cidade`), a linha na
+    própria cidade não olha `ativa` — é o comportamento de antes da T-082, e a
+    busca nem roda em cidade inativa."""
+    return AtendimentoRegiao.objects.filter(
+        Q(regiao=cidade) | Q(regiao__pai=cidade, regiao__ativa=True),
+        fornecedor=fornecedor,
+        tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL,
+    ).exists()
+
+
+def validar_declaracao_movel(fornecedor, regiao):
+    """Comum à parada e ao padrão: só fornecedor MOVEL, com `duracao_vaga_minutos`
+    (o teto precisa dela, 3.5.5.6), e a região é uma CIDADE declarada em
+    `AtendimentoRegiao` ATENDIMENTO_MOVEL — inteira ou por algum bairro ativo dela
+    (T-082) —: cobertura vem antes da agenda (3.5.5.8). Regra entre tabelas: não
+    cabe em CHECK (§4.19) e, por consultar outras linhas, mora no serviço, não no
+    `Model.clean()` (§4.1.1, G39(a), T-018) — `conferir_parada`, `conferir_padrao`
+    e o form do Admin do padrão chamam daqui. Erros por campo, para o Admin
+    devolver no lugar certo."""
+    if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
+        raise ValidationError(
+            {
+                "fornecedor": "Parada e roteiro só existem em fornecedor móvel — "
+                "no fixo a agenda é a regra de disponibilidade (§3.5.5.1)."
+            }
+        )
+    erros = {}
+    if fornecedor.duracao_vaga_minutos is None:
+        erros["fornecedor"] = (
+            "Informe a duração da vaga do fornecedor antes de abrir horários — é ela que dá o teto (§3.5.5.6)."
+        )
+    if regiao is not None and regiao.tipo != Regiao.Tipo.CIDADE:
+        erros["regiao"] = "A vaga do Pet Móvel é por cidade (§3.8.3) — escolha a cidade, não o bairro."
+    elif regiao is not None and not _declarou_a_cidade(fornecedor, regiao):
+        erros["regiao"] = (
+            "O fornecedor não declarou atender essa região (§3.8.3) — cobertura vem antes da agenda (3.5.5.8)."
+        )
+    if erros:
+        raise ValidationError(erros)
+
+
 # ─── O teto (3.5.5.6) ───
 
 
@@ -229,12 +279,29 @@ def _conferir_reservas(parada, atual):
         )
 
 
+MENSAGEM_GERADA_FORA_DA_SEMANA = "Para mudar de semana, feche esta vaga e abra outra no dia novo."
+
+
+def _conferir_semana_da_gerada(parada, atual):
+    """Parada gerada pelo roteiro (`origem_padrao`) muda de dia só dentro da
+    semana ISO dela (T-018, Dúvida 1 — opção 1, decidida em 10/12/2026). O
+    gerador do horizonte sabe que uma data do roteiro está coberta pela semana
+    da parada gerada; movida para outra semana, a data antiga renasceria e a
+    semana de destino ficaria sem geração, sem o alarme ver. A comparação é com
+    a data da linha travada no banco, nunca com a da memória."""
+    if atual.origem_padrao_id is None:
+        return
+    if parada.data.isocalendar()[:2] != atual.data.isocalendar()[:2]:
+        raise ValidationError({"data": MENSAGEM_GERADA_FORA_DA_SEMANA})
+
+
 @transaction.atomic
 def conferir_parada(parada):
     """Tudo que decide se `parada` pode ser salva assim, SEM salvar: trava o
     Fornecedor (D3) e, se ela já existe, a própria linha (§10.7); compara com o
-    que está no banco (reservas, dono); `full_clean()` — clean() do model
-    (MOVEL, duração, região coberta), CHECKs e UNIQUE — e, se ativa, o teto.
+    que está no banco (reservas, dono); `full_clean()` — CHECKs e UNIQUE —,
+    `validar_declaracao_movel` (MOVEL, duração, região coberta) e, se ativa, o
+    teto.
     `declarar_parada`/`editar_parada` são isto + save; o form do Admin chama
     só isto, dentro da transação da view, e o lock vale até o commit."""
     fornecedor = _travar(parada.fornecedor_id)
@@ -244,7 +311,9 @@ def conferir_parada(parada):
         if atual.fornecedor_id != fornecedor.pk:
             raise ValueError("A parada não muda de fornecedor.")
         _conferir_reservas(parada, atual)
+        _conferir_semana_da_gerada(parada, atual)
     parada.full_clean()
+    validar_declaracao_movel(fornecedor, parada.regiao if parada.regiao_id is not None else None)
     if parada.ativa:
         conferir_teto(fornecedor, parada)
     return parada
@@ -274,6 +343,27 @@ def editar_parada(parada, **mudancas):
     conferir_parada(parada)
     parada.save()
     return parada
+
+
+# ─── O roteiro semanal (3.5.5.5) ───
+
+
+def conferir_padrao(padrao):
+    """Tudo que decide se `padrao` pode ser salvo, SEM salvar: `full_clean()`
+    (CHECKs e UNIQUE) e `validar_declaracao_movel`. Sem lock: o teto não é
+    conferido no padrão — é conferido em cada parada que o gerador cria a
+    partir dele, com o lock da D3 (3.5.5.9)."""
+    padrao.full_clean()
+    validar_declaracao_movel(padrao.fornecedor, padrao.regiao if padrao.regiao_id is not None else None)
+    return padrao
+
+
+@transaction.atomic
+def salvar_padrao(padrao):
+    """Conferir + salvar. O Admin salva por aqui, nunca por `save()` direto."""
+    conferir_padrao(padrao)
+    padrao.save()
+    return padrao
 
 
 # ─── Desativar van (§3.9.2, D3) ───

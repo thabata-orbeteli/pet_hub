@@ -110,6 +110,14 @@ def test_parametro_devolve_o_valor_registrado():
     assert parametro("CANCELAMENTO_SEM_CUSTO_HORAS") == 4  # cancelamentos.md §3 (T-016)
 
 
+def test_horizonte_minimo_cabe_dentro_da_antecedencia_maxima():
+    """T-018 — o alarme olha até hoje + HORIZONTE_MINIMO_DIAS, e o gerador vai
+    até hoje + ANTECEDENCIA_MAXIMA_DIAS: se o mínimo alcançar o máximo, o
+    alarme dispara todo dia para todo móvel. A diferença é a folga do gerador
+    diário."""
+    assert parametro("HORIZONTE_MINIMO_DIAS") < parametro("ANTECEDENCIA_MAXIMA_DIAS")
+
+
 def test_parametro_desconhecido_e_erro_barulhento():
     """§4.23 — nome fora do registro é bug de quem chama, nunca um default."""
     with pytest.raises(ParametroDesconhecido):

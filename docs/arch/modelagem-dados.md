@@ -655,6 +655,23 @@ vaga concreta.** Editar uma semana não mexe nas outras.
  
 ⚠️ **A geração precisa de alarme** — se parar, o horizonte encolhe em silêncio e o cliente
 vê *"sem horários"* em vez de erro. `architecture.md` §4.23.1, caso 4.
+
+> ✅ **Construído (T-018):** `agendamentos/services/horizonte.py`. O gerador cria, para cada
+> linha ativa do roteiro, a parada de cada data até hoje + `ANTECEDENCIA_MAXIMA_DIAS` que ainda
+> não está coberta — **só cria, nunca altera**: parada editada, fechada ou declarada à mão fica
+> como está. **Coberta** = já há parada com a chave do UNIQUE (fornecedor, região, data,
+> horário) **ou** a linha do roteiro já gerou parada naquela **semana ISO** (`origem_padrao`) —
+> assim a parada que o dono mudou de horário, cidade ou dia dentro da semana não volta no lugar
+> antigo. **Parada gerada não muda de semana** (decidido em 10/12/2026): `editar_parada` recusa
+> levá-la para outra semana ISO — *"Para mudar de semana, feche esta vaga e abra outra no dia
+> novo."* — e o Admin não apaga parada (fecha-se com `ativa=False`), porque a apagada renasceria
+> na geração seguinte. Pelo mesmo motivo, a linha do roteiro se desliga (`ativo=False`) e não se
+> apaga, e a `origem_padrao` só o gerador escreve (no Admin é sempre só leitura). Cada parada nasce por `declarar_parada`, com o `Fornecedor`
+> travado antes de ler o que existe (D3). Linha que estoura o teto ou perdeu a cobertura é
+> **recusada naquela data e a geração segue**. O alarme: buraco do roteiro até hoje +
+> **`HORIZONTE_MINIMO_DIAS` (28)** em fornecedor `APROVADO` vira `logger.error` (Sentry),
+> uma vez por fornecedor; linha criada ou mudada há menos de 1 dia fica de fora.
+> `tarefa_do_horizonte` gera e confere — o worker a agenda, diária (T-021).
  
 ##### 3.5.5.6 ⚠️ O teto: vagas simultâneas ≤ vans ativas
  

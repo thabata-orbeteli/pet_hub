@@ -123,7 +123,7 @@ um monitor de uptime bate no /health/ e avisa
 | **`/health/`** — banco na E0, sinal de vida do worker na E5 (G35) | **E0** (banco) |
 | **Monitor de uptime** | **antes do oficial** (`docs/status.md` §11) |
 | **Alerta de `pg_dump` que falhou** | **antes do oficial, com o worker (T-021)** |
-| **Alerta de horizonte de vagas curto** | **E4** |
+| **Alerta de horizonte de vagas curto** | **E4** — ✅ construído na T-018 (`logger.error` → Sentry); roda quando o worker roda (T-021) |
 | **Alerta de reconciliação com divergência** | **step 2** *(sem gateway no MVP)* |
 | **Taxa de falha de entrega de mensagem** | **E6** |
  
