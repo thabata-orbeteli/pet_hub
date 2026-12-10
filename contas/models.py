@@ -42,6 +42,8 @@ class PerfilCliente(ModeloBase):
     telefone = models.CharField(max_length=20)
 
     class Meta:
+        verbose_name = "tutor"
+        verbose_name_plural = "tutores"
         constraints = [
             # T-014: uma conta por celular, sem exceção (§17.11.8) — a corrida de dois
             # cadastros pega aqui; o serviço confere antes para dar a mensagem certa.
@@ -74,6 +76,8 @@ class Membro(ModeloBase):
     objects = QuerySetComDono.as_manager()
 
     class Meta:
+        verbose_name = "membro da equipe"
+        verbose_name_plural = "membros da equipe"
         constraints = [
             models.UniqueConstraint(fields=["user", "empresa"], name="membro_unico_por_user_empresa"),
         ]
@@ -123,6 +127,8 @@ class Endereco(ModeloBase):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
     class Meta:
+        verbose_name = "endereço"
+        verbose_name_plural = "endereços"
         constraints = [
             # Índice parcial (skill migration-segura) — só um padrão por
             # cliente. NÃO é DEFERRABLE: trocar o padrão é duas instruções

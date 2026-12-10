@@ -1,6 +1,9 @@
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.utils.formats import date_format
+from django.utils.html import format_html, format_html_join
+from django.utils.timezone import localtime
 
 from fornecedores.models import Fornecedor
 from fornecedores.services import TipoFornecedorInvalido
@@ -17,6 +20,7 @@ from .models import (
     ParadaMovel,
     RegraDisponibilidade,
     Reserva,
+    TipoEvento,
 )
 from .services.disponibilidade import (
     BloqueioComReserva,
@@ -266,6 +270,35 @@ class AgendamentoForm(forms.ModelForm):
             self.add_error(campo, str(erro))
 
 
+class SoLeituraInline(admin.TabularInline):
+    """Inline de registro: mostra, nunca cria, edita nem apaga — o que o banco
+    recusaria (ou o que só o serviço escreve) não aparece como opção."""
+
+    extra = 0
+    can_delete = False
+
+    def get_readonly_fields(self, request, obj=None):
+        return self.fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class AgendamentoEventoInline(SoLeituraInline):
+    """O histórico do atendimento na página dele (T-064) — §3.7.5, só leitura
+    como o `AgendamentoEventoAdmin`."""
+
+    model = AgendamentoEvento
+    fields = ("criado_em", "tipo", "de_status", "para_status", "ator_tipo", "ator_user", "origem", "motivo")
+    ordering = ("criado_em", "id")
+
+
 @admin.register(Agendamento)
 class AgendamentoAdmin(admin.ModelAdmin):
     """A tela de remanejo do MVP (§3.9.3: "o remanejo no painel do dia tem que
@@ -274,7 +307,7 @@ class AgendamentoAdmin(admin.ModelAdmin):
     — `Agendamento` é registro financeiro e permanece."""
 
     form = AgendamentoForm
-    inlines = [ItemAgendamentoInline]
+    inlines = [ItemAgendamentoInline, AgendamentoEventoInline]
     list_display = ("pet", "inicio", "status", "confirmacao", "profissional", "van")
     list_filter = ("status", "confirmacao", "reserva__fornecedor")
     list_select_related = ("pet", "profissional", "van", "reserva__fornecedor")
@@ -320,6 +353,29 @@ CAMPOS_DA_RESERVA = (
 )
 
 
+class AgendamentoNaReservaInline(SoLeituraInline):
+    """Os atendimentos da reserva, um por pet (T-064). Só leitura: o remanejo é
+    na página do atendimento — o link da linha —, que passa por `remanejar`."""
+
+    model = Agendamento
+    fields = ("pet", "inicio", "fim", "status", "confirmacao", "profissional", "van")
+    ordering = ("inicio", "id")
+    show_change_link = True
+
+
+def _descricao_do_evento(evento):
+    if evento.tipo == TipoEvento.TRANSICAO:
+        o_que = f"{evento.get_de_status_display()} → {evento.get_para_status_display()}"
+    elif evento.tipo == TipoEvento.CRIADO:
+        o_que = f"{evento.get_tipo_display()} ({evento.get_para_status_display()})"
+    else:
+        o_que = evento.get_tipo_display()
+    partes = [o_que, f"{evento.get_ator_tipo_display()} / {evento.get_origem_display()}"]
+    if evento.motivo:
+        partes.append(evento.get_motivo_display())
+    return " · ".join(partes)
+
+
 @admin.register(Reserva)
 class ReservaAdmin(admin.ModelAdmin):
     """A reserva só para leitura (T-011): o taxi dog e o valor congelado, o
@@ -329,10 +385,35 @@ class ReservaAdmin(admin.ModelAdmin):
 
     list_display = ("uuid", "fornecedor", "cliente", "taxi_dog", "criado_em")
     list_filter = ("taxi_dog", "fornecedor")
+    search_fields = ("uuid", "cliente__user__username", "fornecedor__nome")
     list_select_related = ("fornecedor", "cliente__user")
     ordering = ("-criado_em",)
-    fields = CAMPOS_DA_RESERVA
-    readonly_fields = CAMPOS_DA_RESERVA
+    date_hierarchy = "criado_em"
+    fields = (*CAMPOS_DA_RESERVA, "eventos")
+    readonly_fields = (*CAMPOS_DA_RESERVA, "eventos")
+    inlines = [AgendamentoNaReservaInline]
+
+    @admin.display(description="eventos dos atendimentos")
+    def eventos(self, reserva):
+        """Os eventos de todos os atendimentos da reserva numa linha do tempo só
+        (T-064). O evento pertence ao atendimento, não à reserva (§3.7.5), e o
+        Django não aninha inline — por isso a lista, e não um inline."""
+        eventos = (
+            AgendamentoEvento.objects.filter(agendamento__reserva=reserva)
+            .select_related("agendamento__pet")
+            .order_by("criado_em", "id")
+        )
+        if not eventos:
+            return "—"
+        linhas = format_html_join(
+            "",
+            "<li>{} · {} · {}</li>",
+            (
+                (date_format(localtime(evento.criado_em), "d/m/Y H:i"), evento.agendamento.pet, _descricao_do_evento(evento))
+                for evento in eventos
+            ),
+        )
+        return format_html("<ul>{}</ul>", linhas)
 
     def has_add_permission(self, request):
         return False

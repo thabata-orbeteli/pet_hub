@@ -49,3 +49,4 @@
 - T-019 · catálogo em lote sem multiplicadores + "O que atendo" · #125
 - T-017 · C6 agenda do dia · #123
 - T-086 · Minha conta e navegação do tutor · #129
+- T-064 · Admin legível · #128

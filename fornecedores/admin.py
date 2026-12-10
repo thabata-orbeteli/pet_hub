@@ -10,6 +10,7 @@ from agendamentos.services.parada_movel import (
     desativar_van,
     salvar_duracao_vaga,
 )
+from catalogo.admin import ItemCatalogoInline
 
 from .models import (
     AcaoAdministrativa,
@@ -288,7 +289,8 @@ class FornecedorAdmin(admin.ModelAdmin):
     form = FornecedorForm
     list_display = ("nome", "empresa", "tipo", "status", "endereco_regiao")
     list_filter = ("tipo", "status")
-    search_fields = ("nome",)
+    search_fields = ("nome", "empresa__razao_social")
+    list_select_related = ("empresa", "endereco_regiao")
     # `status` muda pelas ações (histórico com ator); o endereço novo pendente,
     # pelo fluxo da T-071.
     readonly_fields = (
@@ -309,6 +311,7 @@ class FornecedorAdmin(admin.ModelAdmin):
         VeiculoInline,
         ProfissionalInline,
         AtendimentoRegiaoInline,
+        ItemCatalogoInline,
         PoliticaCondicaoInline,
         AcaoAdministrativaInline,
     ]
@@ -353,6 +356,9 @@ class FornecedorAdmin(admin.ModelAdmin):
 class VanAdmin(admin.ModelAdmin):
     form = VanForm
     list_display = ("apelido", "fornecedor", "placa", "ativa")
+    list_filter = ("ativa",)
+    search_fields = ("apelido", "placa", "fornecedor__nome")
+    list_select_related = ("fornecedor",)
 
     def save_model(self, request, obj, form, change):
         validar_van(obj.fornecedor)
@@ -366,6 +372,8 @@ class VanAdmin(admin.ModelAdmin):
 class VeiculoAdmin(admin.ModelAdmin):
     form = VeiculoForm
     list_display = ("apelido", "fornecedor", "placa", "capacidade_pets")
+    search_fields = ("apelido", "placa", "fornecedor__nome")
+    list_select_related = ("fornecedor",)
 
     def save_model(self, request, obj, form, change):
         validar_veiculo(obj.fornecedor)
@@ -376,12 +384,15 @@ class VeiculoAdmin(admin.ModelAdmin):
 class ProfissionalAdmin(admin.ModelAdmin):
     list_display = ("nome", "fornecedor", "funcao", "ativo")
     list_filter = ("funcao", "ativo")
+    search_fields = ("nome", "fornecedor__nome")
+    list_select_related = ("fornecedor",)
 
 
 @admin.register(PoliticaCondicao)
 class PoliticaCondicaoAdmin(admin.ModelAdmin):
     list_display = ("fornecedor", "condicao", "atende", "acrescimo_minutos")
     list_filter = ("condicao", "atende")
+    list_select_related = ("fornecedor", "condicao")
 
 
 @admin.register(AtendimentoRegiao)
@@ -389,6 +400,8 @@ class AtendimentoRegiaoAdmin(admin.ModelAdmin):
     form = AtendimentoRegiaoForm
     list_display = ("fornecedor", "regiao", "tipo")
     list_filter = ("tipo",)
+    search_fields = ("fornecedor__nome", "regiao__nome")
+    list_select_related = ("fornecedor", "regiao")
     autocomplete_fields = ["regiao"]
 
     def save_model(self, request, obj, form, change):
@@ -402,6 +415,7 @@ class AcaoAdministrativaAdmin(admin.ModelAdmin):
 
     list_display = ("criado_em", "acao", "mudanca", "fornecedor", "cliente", "ator")
     list_filter = ("acao",)
+    list_select_related = ("fornecedor", "cliente__user", "ator")
     readonly_fields = ("criado_em", "ator", "acao", "mudanca", "fornecedor", "cliente", "motivo")
 
     def has_add_permission(self, request):

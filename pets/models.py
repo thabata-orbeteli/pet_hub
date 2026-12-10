@@ -71,6 +71,8 @@ class Raca(ModeloBase):
     ativa = models.BooleanField(default=True)
 
     class Meta:
+        verbose_name = "raça"
+        verbose_name_plural = "raças"
         constraints = [
             models.UniqueConstraint(fields=["nome", "especie"], name="raca_unica_por_especie"),
         ]
@@ -148,6 +150,10 @@ class Pet(ModeloBase):
         if self.sexo == "":
             self.sexo = None
         super().save(*args, **kwargs)
+
+    class Meta:
+        verbose_name = "pet"
+        verbose_name_plural = "pets"
 
     def __str__(self):
         return self.nome
