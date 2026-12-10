@@ -276,30 +276,6 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 
 **Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-### T-018 · gerador do horizonte + alerta de horizonte curto + G39(a)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Padrão → paradas, sob o lock do teto; alerta de horizonte curto; G39(a)
-(`validar_declaracao_movel` vai para o serviço).
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.5.5.5, §3.5.5.6, `docs/arch/hospedagem.md` §13.5, `architecture.md` §4.23.1 caso 4 · G39.
-
-**Pronto quando.**
-- testes: gerar duas vezes não duplica; padrão que estoura o teto é recusado sob lock, também
-  em duas gerações concorrentes; editar uma semana não mexe nas outras; o alerta dispara abaixo
-  do horizonte mínimo; G39(a) com as duas portas.
-- tela: nenhuma própria — *"Vagas abertas até {data}"* aparece na T-023.
-
-**Para se.** —
-
 ### T-019 · catálogo em lote sem multiplicadores + "O que atendo"
 
 | | |

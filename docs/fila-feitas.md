@@ -45,3 +45,4 @@
 - T-013 · C5 checkout: cria a reserva, Pix direto ao pet shop · #120, #122
 - T-014 · conta do tutor · #121
 - T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin · #126
+- T-018 · gerador do horizonte + alerta de horizonte curto + G39(a) · #124
