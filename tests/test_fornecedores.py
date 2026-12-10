@@ -4,6 +4,7 @@ import pytest
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
+from django.urls import reverse
 
 from fornecedores.admin import (
     AtendimentoRegiaoInline,
@@ -439,3 +440,252 @@ def test_apagar_profissional_sem_agendamento_apaga(agenda, request_de_superuser)
     FornecedorAdmin(Fornecedor, admin.site).save_formset(request_de_superuser, None, formset, change=True)
 
     assert not Profissional.objects.filter(pk=agenda.profissional_a2.pk).exists()
+
+
+# ─── G46 — Van, Veiculo e AtendimentoRegiao: a recusa sai no form, não em 500 ───
+#
+# A regra mora no serviço (§3.9.2, §4.1.1); as duas portas são o serviço e o
+# Admin (tela própria e inline do Fornecedor). Cada recusa tem o seu controle
+# positivo: o erro vem da regra, não de um form que recusa tudo.
+
+
+@pytest.mark.django_db
+def test_servico_aceita_van_veiculo_e_area_no_tipo_certo(duas_empresas):
+    """Controle positivo dos `test_criar_*_falha_*` acima — a porta do serviço."""
+    d = duas_empresas
+
+    assert criar_van(d.fornecedor_a_movel, apelido="Van 2", placa="AAA2A22").pk
+    assert criar_veiculo(d.fornecedor_a_fixo, apelido="Fusca 2", placa="AAA3A33", capacidade_pets=2).pk
+    assert criar_atendimento_regiao(d.fornecedor_a_movel, _bairro(d.regiao), AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL).pk
+
+
+def _form_proprio(modelo, request, dados):
+    return admin.site._registry[modelo].get_form(request)(dados)
+
+
+@pytest.mark.django_db
+def test_form_proprio_da_van_recusa_fornecedor_fixo_no_campo(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    dados = {"apelido": "Van 2", "placa": "AAA2A22", "ativa": "on"}
+
+    no_fixo = _form_proprio(Van, request_de_superuser, {**dados, "fornecedor": str(d.fornecedor_a_fixo.pk)})
+    assert not no_fixo.is_valid()
+    assert list(no_fixo.errors) == ["fornecedor"]
+    assert "Van só existe em fornecedor móvel" in no_fixo.errors["fornecedor"][0]
+
+    no_movel = _form_proprio(Van, request_de_superuser, {**dados, "fornecedor": str(d.fornecedor_a_movel.pk)})
+    assert no_movel.is_valid(), no_movel.errors
+
+
+@pytest.mark.django_db
+def test_form_proprio_do_veiculo_recusa_fornecedor_movel_no_campo(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    dados = {"apelido": "Fusca 2", "placa": "AAA3A33", "capacidade_pets": "2"}
+
+    no_movel = _form_proprio(Veiculo, request_de_superuser, {**dados, "fornecedor": str(d.fornecedor_a_movel.pk)})
+    assert not no_movel.is_valid()
+    assert list(no_movel.errors) == ["fornecedor"]
+    assert "Veiculo de taxi dog só existe em fornecedor fixo" in no_movel.errors["fornecedor"][0]
+
+    no_fixo = _form_proprio(Veiculo, request_de_superuser, {**dados, "fornecedor": str(d.fornecedor_a_fixo.pk)})
+    assert no_fixo.is_valid(), no_fixo.errors
+
+
+@pytest.mark.django_db
+def test_form_proprio_do_veiculo_recusa_quem_ja_tem_van(duas_empresas, request_de_superuser):
+    """Van e veículo nunca coexistem (§3.9.2): o móvel que virou fixo com a van
+    antiga não ganha veículo."""
+    d = duas_empresas
+    Fornecedor.objects.filter(pk=d.fornecedor_a_movel.pk).update(tipo=Fornecedor.Tipo.FIXO, duracao_vaga_minutos=None)
+
+    form = _form_proprio(
+        Veiculo,
+        request_de_superuser,
+        {"fornecedor": str(d.fornecedor_a_movel.pk), "apelido": "Fusca 2", "placa": "AAA3A33", "capacidade_pets": "2"},
+    )
+
+    assert not form.is_valid()
+    assert "van e veículo nunca coexistem" in form.errors["fornecedor"][0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "fornecedor, tipo",
+    [("fornecedor_a_movel", AtendimentoRegiao.Tipo.TAXI_DOG), ("fornecedor_a_fixo", AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)],
+)
+def test_form_proprio_da_area_recusa_tipo_que_nao_bate_com_o_fornecedor(
+    duas_empresas, request_de_superuser, fornecedor, tipo
+):
+    d = duas_empresas
+    bairro = _bairro(d.regiao)
+    errado = getattr(d, fornecedor)
+    certo = d.fornecedor_a_fixo if errado == d.fornecedor_a_movel else d.fornecedor_a_movel
+
+    recusado = _form_proprio(
+        AtendimentoRegiao, request_de_superuser, {"fornecedor": str(errado.pk), "regiao": str(bairro.pk), "tipo": tipo}
+    )
+    assert not recusado.is_valid()
+    assert list(recusado.errors) == ["tipo"]
+
+    aceito = _form_proprio(
+        AtendimentoRegiao, request_de_superuser, {"fornecedor": str(certo.pk), "regiao": str(bairro.pk), "tipo": tipo}
+    )
+    assert aceito.is_valid(), aceito.errors
+
+
+def _formset_do_fornecedor(inline, request, fornecedor, linhas, iniciais=0):
+    """O formset do inline como o `changeform_view` o monta: `instance` é o
+    Fornecedor com o que veio no POST, gravado ou não."""
+    FormSet = inline(Fornecedor, admin.site).get_formset(request, fornecedor)
+    prefixo = FormSet.get_default_prefix()
+    dados = {
+        f"{prefixo}-TOTAL_FORMS": str(len(linhas)),
+        f"{prefixo}-INITIAL_FORMS": str(iniciais),
+        f"{prefixo}-MIN_NUM_FORMS": "0",
+        f"{prefixo}-MAX_NUM_FORMS": "1000",
+    }
+    for i, linha in enumerate(linhas):
+        dados.update({f"{prefixo}-{i}-{campo}": valor for campo, valor in linha.items()})
+    return FormSet(dados, instance=fornecedor)
+
+
+@pytest.mark.django_db
+def test_inline_da_van_recusa_fornecedor_fixo_na_linha(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    linha = {"apelido": "Van 2", "placa": "AAA2A22", "ativa": "on"}
+
+    no_fixo = _formset_do_fornecedor(VanInline, request_de_superuser, d.fornecedor_a_fixo, [linha])
+    assert not no_fixo.is_valid()
+    # O campo `fornecedor` do inline é o pai, oculto: o erro sai na linha.
+    assert "Van só existe em fornecedor móvel" in no_fixo.forms[0].non_field_errors()[0]
+
+    # Controle — a linha existente (Van A) e a nova passam no móvel.
+    no_movel = _formset_do_fornecedor(
+        VanInline,
+        request_de_superuser,
+        d.fornecedor_a_movel,
+        [{"id": str(d.van_a.pk), "apelido": "Van A", "placa": "AAA0A00", "ativa": "on"}, linha],
+        iniciais=1,
+    )
+    assert no_movel.is_valid(), no_movel.errors
+    FornecedorAdmin(Fornecedor, admin.site).save_formset(request_de_superuser, None, no_movel, change=True)
+    assert d.fornecedor_a_movel.vans.count() == 2
+
+
+@pytest.mark.django_db
+def test_inline_da_area_recusa_tipo_errado_no_campo(duas_empresas, request_de_superuser):
+    d = duas_empresas
+    bairro = _bairro(d.regiao)
+
+    no_movel = _formset_do_fornecedor(
+        AtendimentoRegiaoInline,
+        request_de_superuser,
+        d.fornecedor_a_movel,
+        [{"regiao": str(bairro.pk), "tipo": AtendimentoRegiao.Tipo.TAXI_DOG}],
+    )
+    assert not no_movel.is_valid()
+    assert list(no_movel.errors[0]) == ["tipo"]
+
+    no_fixo = _formset_do_fornecedor(
+        AtendimentoRegiaoInline,
+        request_de_superuser,
+        d.fornecedor_a_fixo,
+        [{"regiao": str(bairro.pk), "tipo": AtendimentoRegiao.Tipo.TAXI_DOG}],
+    )
+    assert no_fixo.is_valid(), no_fixo.errors
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("apagando", [False, True])
+def test_veiculo_antigo_do_fornecedor_que_virou_movel_e_acusado_ao_salvar(
+    duas_empresas, request_de_superuser, apagando
+):
+    """Falha barulhenta (§4.23): a linha que não mudou também passa pela regra;
+    marcar "apagar" resolve."""
+    d = duas_empresas
+    fornecedor = d.fornecedor_a_fixo
+    fornecedor.tipo = Fornecedor.Tipo.MOVEL  # o que veio no POST, ainda não gravado
+    linha = {"id": str(d.veiculo_a.pk), "apelido": "Fusca A", "placa": "AAA1A11", "capacidade_pets": "2"}
+    if apagando:
+        linha["DELETE"] = "on"
+
+    formset = _formset_do_fornecedor(VeiculoInline, request_de_superuser, fornecedor, [linha], iniciais=1)
+
+    assert formset.is_valid() is apagando, formset.errors
+    if not apagando:
+        assert "Veiculo de taxi dog só existe em fornecedor fixo" in formset.forms[0].non_field_errors()[0]
+
+
+@pytest.mark.django_db
+def test_inline_com_fornecedor_ainda_nao_gravado_nao_quebra(duas_empresas, request_de_superuser):
+    """No "adicionar fornecedor", o pai ainda não tem pk quando o inline valida:
+    a regra confere o tipo e não consulta van nem veículo de quem não existe."""
+    d = duas_empresas
+    novo = Fornecedor(empresa=d.fornecedor_a_movel.empresa, nome="Novo", tipo=Fornecedor.Tipo.MOVEL)
+    linha = {"apelido": "Van N", "placa": "NNN0N00", "ativa": "on"}
+
+    assert _formset_do_fornecedor(VanInline, request_de_superuser, novo, [linha]).is_valid()
+
+    novo.tipo = Fornecedor.Tipo.FIXO
+    recusado = _formset_do_fornecedor(VanInline, request_de_superuser, novo, [linha])
+    assert not recusado.is_valid()
+    assert "Van só existe em fornecedor móvel" in recusado.forms[0].non_field_errors()[0]
+
+
+@pytest.fixture
+def equipe_g46(client, request_de_superuser):
+    client.force_login(request_de_superuser.user)
+    return client
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "modelo, dados, fornecedor_errado, fornecedor_certo, mensagem",
+    [
+        (Van, {"apelido": "Van 2", "placa": "AAA2A22", "ativa": "on"}, "fornecedor_a_fixo", "fornecedor_a_movel",
+         "Van só existe em fornecedor móvel"),
+        (Veiculo, {"apelido": "Fusca 2", "placa": "AAA3A33", "capacidade_pets": "2"}, "fornecedor_a_movel",
+         "fornecedor_a_fixo", "Veiculo de taxi dog só existe em fornecedor fixo"),
+        (AtendimentoRegiao, {"tipo": AtendimentoRegiao.Tipo.TAXI_DOG}, "fornecedor_a_movel", "fornecedor_a_fixo",
+         "Taxi dog só existe em fornecedor fixo"),
+    ],
+)
+def test_tela_do_admin_devolve_a_recusa_na_pagina_e_nao_500(
+    duas_empresas, equipe_g46, modelo, dados, fornecedor_errado, fornecedor_certo, mensagem
+):
+    d = duas_empresas
+    if modelo is AtendimentoRegiao:
+        dados = {**dados, "regiao": str(_bairro(d.regiao).pk)}
+    url = reverse(f"admin:fornecedores_{modelo._meta.model_name}_add")
+    antes = modelo.objects.count()
+
+    recusa = equipe_g46.post(url, {**dados, "fornecedor": str(getattr(d, fornecedor_errado).pk)})
+
+    assert recusa.status_code == 200  # a página volta com o erro, sem redirect
+    assert mensagem in recusa.content.decode()
+    assert modelo.objects.count() == antes
+
+    aceite = equipe_g46.post(url, {**dados, "fornecedor": str(getattr(d, fornecedor_certo).pk)})
+
+    assert aceite.status_code == 302, aceite.content.decode()[:2000]
+    assert modelo.objects.count() == antes + 1
+
+
+@pytest.mark.django_db
+def test_movel_que_vira_fixo_com_van_e_barrado_na_linha_da_van(duas_empresas, request_de_superuser):
+    """A van não se apaga (histórico, `can_delete=False`): o móvel com van não
+    vira fixo pelo Admin, e o erro diz por quê na linha da van — a saída é
+    manter o tipo (§3.9.2). O `changeform_view` monta o formset com o mesmo
+    `form.instance` que o form do Fornecedor preenche com o POST, então o tipo
+    novo é o que o inline confere."""
+    d = duas_empresas
+    fornecedor = d.fornecedor_a_movel
+    linha = {"id": str(d.van_a.pk), "apelido": "Van A", "placa": "AAA0A00", "ativa": "on"}
+
+    fornecedor.tipo = Fornecedor.Tipo.FIXO
+    barrado = _formset_do_fornecedor(VanInline, request_de_superuser, fornecedor, [linha], iniciais=1)
+    assert not barrado.is_valid()
+    assert "Van só existe em fornecedor móvel" in barrado.forms[0].non_field_errors()[0]
+
+    fornecedor.tipo = Fornecedor.Tipo.MOVEL
+    assert _formset_do_fornecedor(VanInline, request_de_superuser, fornecedor, [linha], iniciais=1).is_valid()
