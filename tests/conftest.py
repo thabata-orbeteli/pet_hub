@@ -39,6 +39,14 @@ def sem_variaveis_do_rodar_fila(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _worker_desligado(settings):
+    """`PETHUB_WORKER_ATIVO` ligada no `.env` de quem roda o worker local (T-021)
+    deixaria todo `/health/` da suíte em 503. Nenhum teste herda: quem testa o
+    sinal de vida liga a sua (`tests/test_worker.py`)."""
+    settings.PETHUB_WORKER_ATIVO = False
+
+
+@pytest.fixture(autouse=True)
 def _viacep_do_endereco_sem_rede(monkeypatch):
     """Gravar endereço consulta o ViaCEP pelo bairro (§3.8.1, T-009). Nenhum teste
     vai à rede: o falso responde "CEP desconhecido", e o endereço fica na cidade

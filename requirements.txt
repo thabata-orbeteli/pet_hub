@@ -5,3 +5,7 @@ python-dotenv==1.2.3
 whitenoise==6.12.0
 gunicorn==26.2.0
 sentry-sdk==2.69.1
+# T-021 — o worker (motor de tempo, broker no próprio Postgres: docs/arch/concorrencia-agenda.md §10.4).
+# O django-picklefield é dependência obrigatória do django-q2, fixada aqui como as outras.
+django-q2==1.11.1
+django-picklefield==3.4.0

@@ -135,6 +135,9 @@ não ter health check. *(Vale a partir da E5 — antes disso não existe worker;
 > ambiente tem worker. **Ligada**, o `/health/` responde 503 com sinal de vida de mais de 5 min.
 > **Desligada**, continua conferindo só o banco — produção e demonstração, sem worker, seguem 200.
 > A regra acima vale onde há worker. Construção: T-021.
+> ✅ **Construído (T-021, 10/12/2026):** o sinal de vida é a última execução bem-sucedida da
+> tarefa `nucleo.worker.gravar_sinal_de_vida` (a cada minuto) que o django-q2 grava; como subir
+> e conferir: `claude/ambiente-desenvolvimento.md`, *Worker local*.
  
 ### 13.6 Backup — o G1, mais uma segunda linha
  

@@ -5,6 +5,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 
 from contas.models import Membro, PerfilCliente
+from nucleo.worker import worker_vivo
 from regioes.services import cep_valido, normalizar_cep
 from regioes.viacep import consultar_cep
 
@@ -14,11 +15,17 @@ class ErroControlado(Exception):
 
 
 def health(request):
+    """O banco sempre; o sinal de vida do worker só onde `PETHUB_WORKER_ATIVO`
+    está ligada (`docs/arch/hospedagem.md` §13.5, T-021) — produção e
+    demonstração, sem worker, seguem 200 só com o banco."""
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
+        sem_worker = settings.PETHUB_WORKER_ATIVO and not worker_vivo()
     except OperationalError:
         return JsonResponse({"status": "erro", "banco": "indisponivel"}, status=503)
+    if sem_worker:
+        return JsonResponse({"status": "erro", "worker": "sem_sinal_de_vida"}, status=503)
     return JsonResponse({"status": "ok"})
 
 
