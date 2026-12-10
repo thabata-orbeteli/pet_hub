@@ -71,6 +71,18 @@ GRUPOS_DO_ADMIN = (
             "agendamentos.BuscaSemResultado",
         ),
     ),
+    (
+        # T-021 — as telas do django-q2: agendamentos, tarefas que falharam ou deram
+        # certo (o sinal de vida do worker é a última "Sinal de vida do worker" aqui)
+        # e a fila.
+        "Worker",
+        (
+            "django_q.Schedule",
+            "django_q.Failure",
+            "django_q.Success",
+            "django_q.OrmQ",
+        ),
+    ),
 )
 
 GRUPO_SEM_ASSUNTO = "Outros"

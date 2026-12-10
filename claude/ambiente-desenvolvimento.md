@@ -32,7 +32,7 @@
 
 | Item | Quando |
 |---|---|
-| Background Worker | **G35** — o worker roda só local (T-021); o que liga no teste se decide na T-043 (`docs/produto.md`, Infraestrutura) |
+| Background Worker | **G35** — o worker roda só local (T-021, seção *Worker local*); o que liga no teste se decide na T-043 (`docs/produto.md`, Infraestrutura) |
 | Cloudflare R2 | vai junto com o worker |
 | Monitor de uptime | antes do oficial (`docs/status.md` §11) |
 | Gateway de pagamento | **step 2** — critérios eliminatórios em `docs/arch/roadmap.md` §9.3 |
@@ -609,6 +609,41 @@ Três decisões sustentam o recorte:
   invariante de soma zero de `MovimentoFinanceiro` (`docs/arch/financeiro.md` §14.2).
 
 ⚠️ **`nucleo` não aceita model concreto** — só abstrações compartilhadas.
+
+## Worker local (T-021)
+
+O motor de tempo (`docs/arch/concorrencia-agenda.md` §10.4) é o `qcluster` do **django-q2**,
+com a fila no próprio Postgres — sem Redis. Até o teste ele roda **só na máquina local**:
+o `render.yaml` não tem Background Worker (G35, G83; `docs/arch/hospedagem.md` §13.2).
+
+**Subir**, num terminal à parte do `runserver`, com o `.venv` ativo:
+
+```bash
+python manage.py migrate          # uma vez: cria as tabelas do django-q2 (django_q_*)
+python manage.py worker           # garante os agendamentos e sobe o qcluster; Ctrl+C para
+```
+
+O `worker` cria ou corrige, pelo nome, os três agendamentos (`nucleo/worker.py`,
+`AGENDAMENTOS`): **sinal de vida** a cada minuto, **gerador do horizonte de vagas** (T-018)
+diário às 3h e **`clearsessions`** diário às 4h (hora de São Paulo). `catch_up` desligado: a
+máquina que ficou dias desligada não volta disparando cada passada perdida.
+
+**Variáveis:** as mesmas do web (`DATABASE_URL` etc., no `.env`) e, para o `/health/`
+conferir o worker, **`PETHUB_WORKER_ATIVO=True`** no `.env`. Falta = desligada: o `/health/`
+confere só o banco — é o caso de produção e demonstração, que não têm worker.
+
+**Conferir o sinal de vida:**
+
+- `curl -s localhost:8000/health/` com a variável ligada: `{"status": "ok"}` com o worker
+  de pé; `503 {"status": "erro", "worker": "sem_sinal_de_vida"}` depois de 5 min sem ele
+  (ou antes do primeiro sinal);
+- no Admin, grupo **Worker**: em *Successful tasks*, a última "Sinal de vida do worker"
+  (ou função `nucleo.worker.gravar_sinal_de_vida`) tem no máximo um minuto; o que falhou
+  fica em *Failed tasks*.
+
+O sinal de vida não tem tabela própria: é a última execução bem-sucedida da tarefa do sinal
+que o django-q2 grava (`Success.stopped`). ⚠️ Em teste, `tests/conftest.py` desliga a
+variável para todos: quem a tem ligada no `.env` não vê a suíte do `/health/` em 503.
 
 ## Git hooks
 

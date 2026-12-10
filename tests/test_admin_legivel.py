@@ -20,9 +20,10 @@ from nucleo.admin import GRUPO_SEM_ASSUNTO, GRUPOS_DO_ADMIN, agrupar_por_assunto
 from tests.apoio_agenda import criar_agendamento
 
 # O que vem pronto do Django e não é nosso para traduzir ou arrumar.
-DO_DJANGO = {"auth.Group"}
+# As telas do django-q2 (T-021) também: vêm da biblioteca, só entram num grupo.
+DO_DJANGO = {"auth.Group", "django_q.Schedule", "django_q.Failure", "django_q.Success", "django_q.OrmQ"}
 
-GRUPOS_ESPERADOS = ["Fornecedores", "Clientes e pets", "Agenda", "Catálogo", "Plataforma"]
+GRUPOS_ESPERADOS = ["Fornecedores", "Clientes e pets", "Agenda", "Catálogo", "Plataforma", "Worker"]
 
 
 def _do_projeto(modelo):

@@ -210,6 +210,7 @@ INSTALLED_APPS = [
     'agendamentos',
     'financeiro',
     'notificacoes',
+    'django_q',
 ]
 
 AUTH_USER_MODEL = 'contas.Usuario'
@@ -336,3 +337,36 @@ STORAGES = {
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# T-021 — o worker (`docs/arch/hospedagem.md` §13.2, §13.5; G35, G83). Até o teste ele roda
+# só na máquina local (`python manage.py worker`), sem Background Worker no `render.yaml`.
+# `PETHUB_WORKER_ATIVO` diz se ESTE ambiente tem worker: ligada (`"True"`, como o
+# `DJANGO_DEBUG`), o `/health/` responde 503 quando o sinal de vida passa de 5 min; falta
+# no ambiente = desligada — produção e demonstração, sem worker, seguem 200 só com o banco.
+PETHUB_WORKER_ATIVO = os.environ.get("PETHUB_WORKER_ATIVO", "False") == "True"
+
+# O broker é o próprio Postgres (`docs/arch/concorrencia-agenda.md` §10.4): nada de Redis.
+#   - `catch_up=False`: a máquina local desligada por dias não volta disparando cada minuto
+#     perdido — o agendamento pula para a próxima hora futura e roda uma vez.
+#   - `max_attempts=1` e `ack_failures=True`: tarefa que falha vira um `Failure` (Admin) e
+#     não volta à fila para sempre (o padrão, 0, tenta de novo sem limite). As tarefas são
+#     agendadas: a próxima passada é a nova tentativa.
+#   - `timeout` < `retry`, como a biblioteca exige; `poll` de 2 s em vez de 0,2 s: o
+#     intervalo mais curto do worker é de 1 minuto.
+Q_CLUSTER = {
+    "name": "pet_hub",
+    "orm": "default",
+    "workers": 2,
+    "timeout": 300,
+    "retry": 360,
+    "max_attempts": 1,
+    "ack_failures": True,
+    "catch_up": False,
+    # O sinal de vida é a última execução de `nucleo.worker.gravar_sinal_de_vida` entre as
+    # tarefas que deram certo (`Success`): por função, para ele — 1.440 por dia — não
+    # empurrar para fora o histórico das outras.
+    "save_limit": 250,
+    "save_limit_per": "func",
+    "poll": 2,
+}
