@@ -2,8 +2,11 @@
 {% comment %}
 "Ida e volta" do Pet Shop que oferece taxi dog (T-011, docs/arch/telas.md §17.11.2,
 docs/mocks/carrinho.html 9–11 e 16). "Eu levo até a loja" vem marcado: ninguém paga
-taxi dog sem escolher. Endereço fora da área é texto, nunca opção; sem endereço na
-área, o taxi dog inteiro vira texto e "Eu levo até a loja" continua.
+taxi dog sem escolher. Endereço fora da área é texto, nunca opção. Sem endereço na
+área, a opção do taxi dog aparece desativada — o padrão do marca-identidade.md §7.5:
+cadeado, borda tracejada, fundo surface, texto em text-main, nunca esmaecer —, com o
+motivo embaixo e "Adicionar endereço" como saída, e "Eu levo até a loja" continua
+marcado (decisão de 10/12/2026). Sem formulário: não há o que mandar.
 {% endcomment %}
 {% with ida=carrinho.ida_e_volta %}
 <section id="ida-e-volta" class="mt-6">
@@ -61,17 +64,28 @@ taxi dog sem escolher. Endereço fora da área é texto, nunca opção; sem ende
     </form>
     {% if ida.escolhido %}<a href="{% url 'carrinho_endereco_novo' fornecedor.uuid %}" class="mt-2 inline-flex min-h-toque items-center text-sm font-medium text-brand-primary underline">Adicionar endereço</a>{% endif %}
     {% else %}
-    <div class="mt-2 space-y-2">
-        <div class="flex min-h-toque items-center gap-3 rounded-xl border-2 border-brand-primary bg-surface-raised px-3 py-3">
+    <fieldset class="mt-2 space-y-2">
+        <legend class="sr-only">Ida e volta</legend>
+        <label class="flex min-h-toque items-center gap-3 rounded-xl border-2 border-brand-primary bg-surface-raised px-3 py-3">
+            <input type="radio" name="taxi_dog" value="0" checked class="size-5 shrink-0 accent-brand-primary">
             <span class="min-w-0 flex-1">
                 <span class="block font-medium">Eu levo até a loja</span>
                 <span class="block text-sm text-text-muted">{% include "carrinho/_endereco_da_loja.html" %}</span>
             </span>
-        </div>
+        </label>
+        <label data-taxi-dog-desativado aria-disabled="true" class="flex min-h-toque items-center gap-3 rounded-xl border-2 border-dashed border-text-muted bg-surface px-3 py-3 text-text-main">
+            <input type="radio" name="taxi_dog" value="1" disabled aria-describedby="taxi-dog-sem-area" class="size-5 shrink-0">
+            <span class="min-w-0 flex-1 font-medium">Taxi dog · busca e entrega</span>
+            <span class="inline-flex items-center gap-1 font-semibold"><svg data-cadeado class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{ ida.valor_centavos|preco_taxi_dog }}</span>
+        </label>
+    </fieldset>
+    <ul id="taxi-dog-sem-area" class="mt-1" aria-label="Por que o taxi dog não está disponível">
         {% for fora in ida.fora_da_area %}
-        <p class="flex items-start gap-3 rounded-xl bg-surface px-3 py-2">{% include "carrinho/_fora_da_area.html" %}</p>
+        <li class="flex items-start gap-3 py-2">{% include "carrinho/_fora_da_area.html" %}</li>
         {% endfor %}
-    </div>
+    </ul>
+    {# A saída (G118): para o taxi dog, o tutor preenche o endereço onde quer o atendimento. #}
+    <a href="{% url 'carrinho_endereco_novo' fornecedor.uuid %}" class="inline-flex min-h-toque items-center text-sm font-medium text-brand-primary underline">Adicionar endereço</a>
     {% endif %}
 </section>
 {% endwith %}

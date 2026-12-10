@@ -87,7 +87,8 @@ class IdaEVolta:
     def disponivel(self):
         """O controle do taxi dog existe: há endereço na área, ou o tutor ainda não
         tem nenhum (ele nasce na primeira reserva que precisa dele — T-062). Só com
-        endereços fora da área, o taxi dog vira texto e *"Eu levo até a loja"* fica."""
+        endereços fora da área, a opção do taxi dog aparece desativada, com o motivo
+        embaixo, e *"Eu levo até a loja"* fica (decisão de 10/12/2026)."""
         return bool(self.na_area) or not self.fora_da_area
 
 

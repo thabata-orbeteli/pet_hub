@@ -6,7 +6,9 @@
 - O taxi dog entra numa **linha própria do total, uma vez por reserva**.
 - **Endereço fora da área vira texto, sem controle**, e *"Eu levo até a loja"*
   continua disponível: bairro fora → *"Taxi dog fora do seu bairro."* com o bairro e
-  o endereço; sem bairro → *"Fora da área."* (decisão de 07/12/2026).
+  o endereço; sem bairro → *"Fora da área."* (decisão de 07/12/2026). **Sem nenhum
+  endereço na área, a opção do taxi dog aparece desativada**, com o motivo embaixo
+  (decisão de 10/12/2026).
 - **Sem endereço**, o botão fica desativado com *"Falta o endereço do atendimento."*.
 - **A antecedência soma o deslocamento** na grade, e trocar a opção revalida o
   horário escolhido.
@@ -85,6 +87,24 @@ def _rodape(html):
     return _texto(depois_da_tag.split("Voltar à busca", 1)[0])
 
 
+def _taxi_dog_desativado(secao):
+    """A opção do taxi dog desativada (decisão de 10/12/2026): o `<label>` com
+    `data-taxi-dog-desativado` e `aria-disabled="true"`, com o rádio desligado e
+    ligado ao motivo (`aria-describedby`, para o leitor de tela dizer o porquê);
+    *"Eu levo até a loja"* marcado e nenhum formulário (não há o que mandar)."""
+    achado = re.search(r"<label[^>]*data-taxi-dog-desativado[^>]*>.*?</label>", secao, re.S)
+    assert achado, "a opção desativada do taxi dog não está na seção"
+    opcao = achado.group(0)
+    assert 'aria-disabled="true"' in opcao.split(">", 1)[0]
+    radio = re.search(r'<input[^>]*name="taxi_dog"[^>]*value="1"[^>]*>', opcao)
+    assert radio and " disabled" in radio.group(0)
+    motivo = re.search(r'aria-describedby="([^"]+)"', radio.group(0))
+    assert motivo and re.search(rf'<ul[^>]*id="{motivo.group(1)}"', secao)
+    assert re.search(r'name="taxi_dog" value="0"[^>]*checked', secao)
+    assert "<form" not in secao
+    return opcao
+
+
 def _so_com(loja, *enderecos):
     """O tutor fica só com estes endereços — os outros do cenário saem."""
     Endereco.objects.filter(cliente=loja.cliente).exclude(pk__in=[e.pk for e in enderecos]).delete()
@@ -141,6 +161,7 @@ def test_oferece_mostra_as_duas_opcoes_com_a_loja_marcada(loja):
     assert re.search(r'name="taxi_dog" value="0"[^>]*checked', secao)
     assert not re.search(r'name="taxi_dog" value="1"[^>]*checked', secao)
     assert "Buscar e entregar em" not in secao  # o bloco do endereço só abre com o taxi dog
+    assert "data-taxi-dog-desativado" not in secao  # com endereço na área, a opção vale
     assert _rodape(html).startswith("Total R$ 90,00")
 
 
@@ -220,23 +241,36 @@ def test_endereco_fora_do_bairro_sai_da_lista_e_vira_texto(loja):
 
 
 @pytest.mark.django_db
-def test_so_com_endereco_fora_do_bairro_o_taxi_dog_vira_texto_e_a_loja_continua(loja):
-    """Mock 10: sem endereço na área, a opção do taxi dog não aparece — aparece o
-    motivo, sem controle tracejado, e *"Eu levo até a loja"* continua."""
+def test_so_com_endereco_fora_do_bairro_o_taxi_dog_aparece_desativado_e_a_loja_continua(loja):
+    """Mock 10, decisão de 10/12/2026: sem endereço na área, a opção do taxi dog
+    aparece desativada — o padrão do `marca-identidade.md` §7.5 (cadeado, borda
+    tracejada em `text-muted`, fundo `surface`, texto em `text-main`, nunca
+    esmaecer) —, o motivo vem embaixo e *"Eu levo até a loja"* continua marcado."""
     _so_com(loja, loja.na_vila)
     _no_carrinho(loja, loja.pet)
 
     html = _pagina(loja)
 
     secao = _secao(html)
-    assert 'name="taxi_dog"' not in secao
-    assert "border-dashed" not in secao
+    opcao = _taxi_dog_desativado(secao)
+    assert "Taxi dog · busca e entrega R$ 40,00" in _texto(opcao)
+    classes = re.search(r'class="([^"]*)"', opcao).group(1).split()
+    for classe in ("border-dashed", "border-text-muted", "bg-surface", "text-text-main"):
+        assert classe in classes
+    assert "data-cadeado" in opcao
+    assert "opacity" not in secao and "bg-border" not in secao  # §7.5: nunca esmaecer
     texto = _texto(secao)
     assert "Eu levo até a loja" in texto
-    assert (
+    motivo = (
         "Taxi dog fora do seu bairro. O taxi dog deste pet shop não busca no bairro Vila Assunção, "
-        "onde fica o endereço Vila." in texto
+        "onde fica o endereço Vila."
     )
+    assert motivo in texto
+    assert texto.index("Taxi dog · busca e entrega") < texto.index(motivo)  # o motivo vem embaixo
+    # Para finalizar, o tutor preenche o endereço onde quer o atendimento — a saída
+    # vem depois do motivo (decisão de 10/12/2026, G118).
+    assert f'href="{_base(loja)}/carrinho/endereco/novo/"' in secao
+    assert texto.index(motivo) < texto.index("Adicionar endereço")
     assert "Escolher horário" in html
 
 
@@ -249,7 +283,7 @@ def test_so_com_endereco_sem_bairro_mostra_fora_da_area_e_a_loja_continua(loja):
 
     secao = _secao(_pagina(loja))
 
-    assert 'name="taxi_dog"' not in secao
+    _taxi_dog_desativado(secao)
     texto = _texto(secao)
     assert "Eu levo até a loja" in texto
     assert "Fora da área. O taxi dog deste pet shop busca por bairro, e o endereço Rua do Tutor, 10 está sem bairro." in texto
@@ -264,7 +298,7 @@ def test_endereco_em_bairro_inativo_da_area_conta_como_fora(loja):
 
     secao = _secao(_pagina(loja))
 
-    assert 'name="taxi_dog"' not in secao
+    _taxi_dog_desativado(secao)
     assert "não busca no bairro Centro, onde fica o endereço Casa." in _texto(secao)
 
 
@@ -274,7 +308,10 @@ def test_sem_endereco_o_taxi_dog_existe_e_o_botao_fica_desativado(loja):
     botão diz o que falta. *"Adicionar endereço"* é a T-062."""
     _so_com(loja)
     _no_carrinho(loja, loja.pet)
-    assert 'name="taxi_dog" value="1"' in _secao(_pagina(loja))
+    secao = _secao(_pagina(loja))
+    assert 'name="taxi_dog" value="1"' in secao
+    assert "data-taxi-dog-desativado" not in secao  # sem endereço nenhum, a opção vale
+    assert "<form" in secao
 
     _ida_e_volta(loja, True)
     html = _pagina(loja)
@@ -592,6 +629,23 @@ def test_taxi_dog_que_deixou_de_valer_sai_do_total_e_da_grade(loja, caso, aviso)
     assert _rodape(html).startswith("Total R$ 90,00 Escolher horário")
     assert f'data-inicio="{_utc(_local(9, 30))}"' in _horario(loja)
     assert "O taxi dog saiu" not in _texto(_pagina(loja))  # uma vez só
+
+
+@pytest.mark.django_db
+def test_com_o_endereco_da_area_apagado_o_aviso_vem_com_o_taxi_dog_desativado(loja):
+    """Decisão de 10/12/2026: o pet shop segue oferecendo, e só o endereço saiu —
+    junto com o aviso da T-087, a opção do taxi dog fica na tela, desativada, com o
+    motivo do endereço que sobrou embaixo."""
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True)
+
+    deixar_de_valer(loja, "endereco_da_area_apagado")
+
+    html = _pagina(loja)
+    assert MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA in _texto(html)
+    secao = _secao(html)
+    _taxi_dog_desativado(secao)
+    assert "não busca no bairro Vila Assunção, onde fica o endereço Vila." in _texto(secao)
 
 
 @pytest.mark.django_db
