@@ -21,6 +21,7 @@ from types import SimpleNamespace
 import pytest
 from django.contrib.auth import get_user_model
 
+from agendamentos.carrinho import MENSAGEM_TAXI_DOG_NAO_OFERECE
 from agendamentos.checkout import MENSAGEM_HORARIO_OCUPADO, MENSAGEM_PRECO_MUDOU
 from agendamentos.models import Agendamento, ParadaMovel, Reserva, StatusAgendamento
 from agendamentos.services.reserva import HorarioOcupado
@@ -32,8 +33,9 @@ from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede
 from pets.models import Pet, Raca, Sexo
 from pets.services import criar_pet, pet_e_idoso
+from regioes.models import Regiao
 from tests.apoio_agenda import criar_agendamento, endereco_em
-from tests.apoio_taxi_dog import PRECO_DO_TAXI_DOG, declarar, montar_loja
+from tests.apoio_taxi_dog import PRECO_DO_TAXI_DOG, CASOS_QUE_DEIXAM_DE_VALER, declarar, deixar_de_valer, montar_loja
 
 DIA = datetime.date(2026, 9, 21)  # segunda — o dia da `parada_a`
 
@@ -682,6 +684,116 @@ def test_g103_taxi_dog_que_deixou_de_ser_incluso_entre_o_confirmar_e_o_post_recu
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("caso, aviso", CASOS_QUE_DEIXAM_DE_VALER)
+def test_g103_taxi_dog_que_deixou_de_valer_entre_o_confirmar_e_o_post_nao_cria_e_diz_o_motivo(loja_so_um, caso, aviso):
+    """T-087 — o total mudou porque o taxi dog saiu, e a mensagem é a do taxi dog, não
+    *"o preço mudou"*: o tutor precisa saber que ninguém vai buscar. Nada é criado; o
+    confirmar volta com o total sem o taxi dog, e confirmar de novo cria sem ele."""
+    loja = loja_so_um
+    _pronto(loja, loja.pet)
+    _taxi_dog(loja)
+    _escolher_fixo(loja, 10, loja.pet)
+    vista = _conferencia(_confirmar(loja))
+
+    deixar_de_valer(loja, caso)
+    resposta = _postar(loja, conferencia=vista)
+
+    assert resposta.status_code == 200
+    texto = _texto(resposta.content.decode())
+    assert aviso in texto
+    assert MENSAGEM_PRECO_MUDOU not in texto
+    assert "Taxi dog (busca e entrega)" not in texto and "Total R$ 90,00" in texto
+    assert not Agendamento.objects.filter(pet=loja.pet).exists()
+    assert _sessao(loja).get("taxi_dog") is False
+
+    reserva = _reserva_criada(_postar(loja))  # controle: o total que ele viu agora
+    assert not reserva.taxi_dog and reserva.endereco_logradouro is None
+    pix = _texto(loja.client.get(f"/reservas/{reserva.uuid}/").content.decode())
+    assert "Valor R$ 90,00" in pix  # o Pix sai do snapshot (G103 (b)), sem o taxi dog
+
+
+@pytest.mark.django_db
+def test_g103_taxi_dog_que_saiu_e_preco_que_mudou_juntos_dizem_as_duas_causas(loja_so_um):
+    """T-087 × G103 (a) — o tutor viu R$ 130,00 (90 + 40). O taxi dog sai e o banho vai a
+    R$ 95,00: só o aviso do taxi dog faria a conta dele (130 − 40 = 90) não bater com os
+    R$ 95,00 sem dizer por quê (§4.20). As duas causas aparecem; nada é criado."""
+    loja = loja_so_um
+    _pronto(loja, loja.pet)
+    _taxi_dog(loja)
+    _escolher_fixo(loja, 10, loja.pet)
+    vista = _conferencia(_confirmar(loja))
+
+    deixar_de_valer(loja, "deixou_de_oferecer")
+    PrecoServico.objects.filter(item_catalogo__fornecedor=loja.fornecedor, porte="GRANDE").update(preco_centavos=9500)
+    resposta = _postar(loja, conferencia=vista)
+
+    assert resposta.status_code == 200
+    texto = _texto(resposta.content.decode())
+    assert MENSAGEM_TAXI_DOG_NAO_OFERECE in texto
+    assert MENSAGEM_PRECO_MUDOU in texto
+    assert "Total R$ 95,00" in texto
+    assert not Agendamento.objects.filter(pet=loja.pet).exists()
+
+
+@pytest.mark.django_db
+def test_endereco_do_taxi_dog_que_saiu_da_area_entre_o_confirmar_e_o_post_nao_cria(loja_so_um):
+    """T-087 — o taxi dog continua, mas a busca seria noutro endereço: a reserva não nasce
+    num endereço que o tutor não viu (§4.18). Confirmar de novo, vendo a Casa, cria."""
+    loja = loja_so_um
+    trabalho = endereco_em(loja.cliente, loja.jardim, apelido="Trabalho", logradouro="Rua do Trabalho", numero="20")
+    _pronto(loja, loja.pet)
+    loja.client.post(
+        f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(trabalho.pk)}
+    )
+    _escolher_fixo(loja, 10, loja.pet)
+    html = _confirmar(loja)
+    assert "Buscar e entregar em Trabalho · Rua do Trabalho, 20" in _texto(html)  # controle
+    vista = _conferencia(html)
+
+    Regiao.objects.filter(pk=loja.jardim.pk).update(ativa=False)
+    resposta = _postar(loja, conferencia=vista)
+
+    assert resposta.status_code == 200
+    texto = _texto(resposta.content.decode())
+    assert "O taxi dog deste pet shop não busca no endereço Trabalho. A busca e entrega fica no endereço Casa." in texto
+    assert MENSAGEM_PRECO_MUDOU not in texto
+    assert "Buscar e entregar em Casa · Rua do Tutor, 10" in texto
+    assert not Agendamento.objects.filter(pet=loja.pet).exists()
+
+    reserva = _reserva_criada(_postar(loja))
+    assert reserva.taxi_dog and reserva.endereco_logradouro == "Rua do Tutor"
+    assert reserva.taxi_dog_valor_centavos == PRECO_DO_TAXI_DOG
+    pix = _texto(loja.client.get(f"/reservas/{reserva.uuid}/").content.decode())
+    assert "Valor R$ 130,00" in pix  # o Pix sai do snapshot (G103 (b)), com o taxi dog
+
+
+@pytest.mark.django_db
+def test_endereco_do_taxi_dog_que_saiu_da_area_sem_padrao_na_area_volta_ao_carrinho_sem_criar(loja_so_um):
+    """T-087 — sem outro endereço da área para marcar, o POST não cria reserva com taxi dog
+    e sem endereço: volta ao carrinho, com o aviso e o que falta escolher."""
+    loja = loja_so_um
+    trabalho = endereco_em(loja.cliente, loja.jardim, apelido="Trabalho", logradouro="Rua do Trabalho", numero="20")
+    Endereco.objects.filter(pk=loja.casa.pk).update(padrao=False)
+    _pronto(loja, loja.pet)
+    loja.client.post(
+        f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(trabalho.pk)}
+    )
+    _escolher_fixo(loja, 10, loja.pet)
+    vista = _conferencia(_confirmar(loja))
+
+    Regiao.objects.filter(pk=loja.jardim.pk).update(ativa=False)
+    resposta = _postar(loja, conferencia=vista)
+
+    assert resposta.status_code == 302 and resposta["Location"] == f"{_base(loja.fornecedor)}/carrinho/"
+    mensagens = [str(m) for m in resposta.wsgi_request._messages]
+    assert "O taxi dog deste pet shop não busca no endereço Trabalho. Escolha outro endereço para a busca e entrega." in (
+        mensagens
+    )
+    assert "Falta escolher o endereço do atendimento." in mensagens
+    assert not Agendamento.objects.filter(pet=loja.pet).exists()
+
+
+@pytest.mark.django_db
 def test_g103_preco_do_servico_que_mudou_recusa_e_o_igual_cria(loja_so_um):
     loja = loja_so_um
     _pronto(loja, loja.pet)
@@ -759,6 +871,9 @@ def test_taxi_dog_incluso_que_nao_mudou_cria_a_reserva(loja_so_um):
     reserva = _reserva_criada(_postar(loja))
 
     assert reserva.taxi_dog and reserva.taxi_dog_valor_centavos == 0
+    pix = loja.client.get(f"/reservas/{reserva.uuid}/").content.decode()
+    assert "Valor R$ 90,00" in _texto(pix)  # G103 (b): o Pix do snapshot, com o taxi dog incluso
+    assert "R$ 0,00" not in pix
 
 
 @pytest.mark.django_db

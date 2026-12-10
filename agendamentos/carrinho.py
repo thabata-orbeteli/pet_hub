@@ -34,6 +34,7 @@ from fornecedores.services import (
     valor_do_taxi_dog,
 )
 from nucleo.services import ReservaInvalida
+from nucleo.templatetags.apresentacao import nome_do_endereco
 from nucleo.tempo import hoje_parede
 from pets.models import Pet
 from regioes.models import Regiao
@@ -128,6 +129,25 @@ class Carrinho:
     endereco_do_atendimento: EnderecoDoAtendimento | None = None  # só o Pet Móvel
     # O pet que este pet shop não atende em perfil nenhum: texto com saída, nunca o "+ Nome".
     pets_nao_atendidos: tuple[Pet, ...] = ()
+    # T-087 (G103 (c)) — o que a sessão pedia e não vale mais. `taxi_dog_perdido`: o motivo
+    # de o taxi dog pedido ter saído. `endereco_fora`: o endereço guardado que ficou fora
+    # da área com o taxi dog ainda valendo (o marcado já é outro). Excludentes.
+    taxi_dog_perdido: str | None = None
+    endereco_fora: Endereco | None = None
+
+    @property
+    def aviso_do_pedido(self):
+        """O aviso do pedido da sessão que deixou de valer (§4.23) — `None` se nada mudou.
+        Quem mostra é a página; quem tira o pedido da sessão é `acertar_pedido`."""
+        if self.taxi_dog_perdido is not None:
+            return self.taxi_dog_perdido
+        if self.endereco_fora is None:
+            return None
+        fora = nome_do_endereco(self.endereco_fora)
+        marcado = self.ida_e_volta.endereco
+        if marcado is None:
+            return MENSAGEM_ENDERECO_FORA_ESCOLHA.format(fora=fora)
+        return MENSAGEM_ENDERECO_FORA_TROCADO.format(fora=fora, marcado=nome_do_endereco(marcado))
 
     @property
     def nenhum_pet_atendido(self):
@@ -197,6 +217,23 @@ class Carrinho:
 
 MENSAGEM_FALTA_ESCOLHER_ENDERECO = "Falta escolher o endereço do atendimento."
 MENSAGEM_FALTA_ENDERECO = "Falta o endereço do atendimento."
+
+# T-087 (G103 (c)) — o pedido guardado que deixou de valer avisa, uma vez (§4.23). Textos
+# decididos em 10/12/2026 (`marca-identidade.md` §6.7).
+MENSAGEM_TAXI_DOG_NAO_OFERECE = (
+    "O taxi dog saiu deste agendamento: este pet shop não faz mais busca e entrega. "
+    "O atendimento passa a ser na loja. Confira o novo total."
+)
+MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA = (
+    "O taxi dog saiu deste agendamento: nenhum endereço salvo fica na área de busca deste pet shop. "
+    "O atendimento passa a ser na loja. Confira o novo total."
+)
+MENSAGEM_ENDERECO_FORA_TROCADO = (
+    "O taxi dog deste pet shop não busca no endereço {fora}. A busca e entrega fica no endereço {marcado}."
+)
+MENSAGEM_ENDERECO_FORA_ESCOLHA = (
+    "O taxi dog deste pet shop não busca no endereço {fora}. Escolha outro endereço para a busca e entrega."
+)
 
 
 def normalizar_observacao(texto):
@@ -338,14 +375,18 @@ def _enderecos_do_tutor(perfil):
     return list(perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id"))
 
 
+def _guardado(sessao, fornecedor, enderecos):
+    """O endereço guardado na sessão, se está entre `enderecos` (que são do tutor —
+    id de outro tutor na sessão não entra, §16.1); senão `None`."""
+    guardado = _ids([_estado(sessao, fornecedor).get("endereco")])
+    return next((e for e in enderecos if guardado and e.pk == guardado[0]), None)
+
+
 def _marcado(sessao, fornecedor, na_area):
     """O endereço que vem marcado: o guardado na sessão, se está entre `na_area`;
     senão o padrão, se está; senão nenhum — sem padrão o sistema não palpita
-    (`docs/arch/telas.md` §17.11.8). O guardado é relido contra os endereços do
-    tutor: id de outro tutor na sessão não entra (§16.1)."""
-    guardado = _ids([_estado(sessao, fornecedor).get("endereco")])
-    marcado = next((e for e in na_area if guardado and e.pk == guardado[0]), None)
-    return marcado or next((e for e in na_area if e.padrao), None)
+    (`docs/arch/telas.md` §17.11.8)."""
+    return _guardado(sessao, fornecedor, na_area) or next((e for e in na_area if e.padrao), None)
 
 
 def _regiao_fora_do_movel(area, regiao):
@@ -448,6 +489,13 @@ def descartar_escolha(sessao, fornecedor):
         sessao[_chave(fornecedor)] = estado
 
 
+def esquecer_endereco(sessao, fornecedor):
+    """Tira o endereço guardado: o marcado volta a ser o padrão da área, ou nenhum."""
+    estado = dict(_estado(sessao, fornecedor))
+    if estado.pop("endereco", None) is not None:
+        sessao[_chave(fornecedor)] = estado
+
+
 # ─── Ida e volta do Pet Shop (T-011) ───
 #
 # A sessão guarda só o pedido (`taxi_dog`: bool) e, no `endereco` de sempre, onde
@@ -490,12 +538,68 @@ def ida_e_volta(sessao, fornecedor, perfil):
     )
 
 
+# ─── O pedido que deixa de valer (T-087, G103 (c)) ───
+#
+# Perder o taxi dog está certo — carrinho em curso é reserva nova (`docs/arch/telas.md`
+# §17.11.19 item 28); calado, não (§4.23): a reserva nasceria sem taxi dog, o tutor
+# esperaria em casa e viraria `NAO_COMPARECEU`. `montar` diz o que mudou; a página cheia
+# avisa e `acertar_pedido` tira da sessão, para o aviso sair uma vez.
+
+
+def motivo_sem_taxi_dog(ida):
+    """Por que o taxi dog do Pet Shop não pode ser escolhido agora; `None` se pode. Sem
+    `IdaEVolta` o pet shop não oferece (área vazia é não oferecer); com ela e sem o
+    controle, nenhum endereço do tutor fica na área.
+
+    ⚠️ Só para o Pet Shop (FIXO): no Pet Móvel `ida` também é `None`, e o texto de pet
+    shop não serve — quem chama confere o tipo antes de mostrar (G117)."""
+    if ida is None:
+        return MENSAGEM_TAXI_DOG_NAO_OFERECE
+    if not ida.disponivel:
+        return MENSAGEM_TAXI_DOG_SEM_ENDERECO_NA_AREA
+    return None
+
+
+def _taxi_dog_perdido(sessao, fornecedor, ida):
+    """O motivo, se a sessão pede taxi dog e ele não vale mais; `None` senão."""
+    if fornecedor.tipo != Fornecedor.Tipo.FIXO or _estado(sessao, fornecedor).get("taxi_dog") is not True:
+        return None
+    return motivo_sem_taxi_dog(ida)
+
+
+def _endereco_fora(sessao, fornecedor, ida):
+    """O endereço guardado que ficou fora da área com o taxi dog ainda escolhido — o
+    `_marcado` já caiu no padrão (ou em nenhum). Endereço guardado que não é mais do
+    tutor (apagado) não entra: não há nome para dizer, e quem apagou foi ele."""
+    if ida is None or not ida.escolhido:
+        return None
+    return _guardado(sessao, fornecedor, [fora.endereco for fora in ida.fora_da_area])
+
+
+def acertar_pedido(sessao, fornecedor, carrinho):
+    """Tira da sessão o pedido que deixou de valer e devolve o aviso que a página mostra
+    (`Carrinho.aviso_do_pedido`); `None` quando nada mudou. O taxi dog perdido zera o pedido — se o
+    pet shop voltar a oferecer, ele não volta escolhido sem o tutor escolher. O endereço
+    fora da área dá lugar ao marcado, ou sai quando não há marcado. Depois disto a sessão
+    diz o que a tela mostra, e o aviso não repete."""
+    if carrinho.taxi_dog_perdido is not None:
+        guardar_taxi_dog(sessao, fornecedor, False)
+    elif carrinho.endereco_fora is not None:
+        marcado = carrinho.ida_e_volta.endereco
+        if marcado is not None:
+            guardar_endereco(sessao, fornecedor, marcado)
+        else:
+            esquecer_endereco(sessao, fornecedor)
+    return carrinho.aviso_do_pedido
+
+
 def montar(sessao, fornecedor, perfil):
     """O carrinho pronto para a tela: um `Bloco` por pet do tutor que está na
     sessão (na ordem de entrada), com a composição ou a recusa dela, e o "Ida e
     volta" do Pet Shop que oferece taxi dog. Recusa de regra de domínio
     (`ReservaInvalida`, ex.: condição não atendida) é conteúdo do bloco, nunca
-    erro 500; qualquer outra exceção é bug e estoura."""
+    erro 500; qualquer outra exceção é bug e estoura. Só lê: o pedido que deixou de
+    valer vem em `aviso_do_pedido`, e quem o tira da sessão é `acertar_pedido` (T-087)."""
     entradas = _entradas(sessao, fornecedor)
     do_tutor = {pet.pk: pet for pet in perfil.pets.select_related("raca").filter(pk__in=[e["pet"] for e in entradas])}
     data = hoje_parede()  # a reserva reconfere na data real do atendimento (R4)
@@ -529,10 +633,13 @@ def montar(sessao, fornecedor, perfil):
     pets_fora, pets_nao_atendidos = [], []
     for pet in perfil.pets.exclude(pk__in=no_carrinho).order_by("nome", "id"):
         (pets_fora if servicos_oferecidos(fornecedor, pet).exists() else pets_nao_atendidos).append(pet)
+    ida = ida_e_volta(sessao, fornecedor, perfil)
     return Carrinho(
         blocos=tuple(blocos),
         pets_fora=tuple(pets_fora),
-        ida_e_volta=ida_e_volta(sessao, fornecedor, perfil),
+        ida_e_volta=ida,
         pets_nao_atendidos=tuple(pets_nao_atendidos),
         endereco_do_atendimento=endereco_do_atendimento(sessao, fornecedor, perfil),
+        taxi_dog_perdido=_taxi_dog_perdido(sessao, fornecedor, ida),
+        endereco_fora=_endereco_fora(sessao, fornecedor, ida),
     )
