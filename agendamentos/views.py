@@ -59,6 +59,7 @@ from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, r
 from agendamentos.services.reserva import (
     HorarioIndisponivel,
     HorarioOcupado,
+    PetJaAgendado,
     ReservaInvalida,
     cabe_na_vaga,
     criar_reserva,
@@ -930,6 +931,21 @@ def confirmar(request, fornecedor_uuid):
         descartar_escolha(request.session, fornecedor)
         messages.warning(request, MENSAGEM_HORARIO_OCUPADO)
         return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
+    except PetJaAgendado as erro:
+        existente = erro.existente.reserva
+        if (existente.cliente_id, existente.fornecedor_id, erro.existente.inicio) != (
+            perfil.pk,
+            fornecedor.pk,
+            erro.inicio,
+        ):
+            descartar_escolha(request.session, fornecedor)
+            messages.warning(request, str(erro))
+            return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
+        # T-013 (Dúvida 1) — o segundo toque em "Confirmar": a reserva já existe,
+        # com este pet, neste pet shop e neste início. O navegador mostra a
+        # resposta do último toque, então ela leva à reserva que deu certo (com
+        # a chave Pix), e a sessão sai daqui como a do primeiro toque saiu.
+        reserva = existente
     except ReservaInvalida as erro:
         descartar_escolha(request.session, fornecedor)
         messages.warning(request, str(erro))

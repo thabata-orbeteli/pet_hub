@@ -42,3 +42,4 @@
 - T-069 · status do fornecedor, campos da empresa e histórico administrativo · #117
 - T-080 · e-mail em produção (Resend) · #118
 - T-085 · tirar a coluna `Fornecedor.ativo` do banco (contract) · #119
+- T-013 · C5 checkout: cria a reserva, Pix direto ao pet shop · #120, #122

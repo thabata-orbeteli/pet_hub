@@ -18,7 +18,7 @@ from django.core.management import CommandError, call_command
 from django.db import connection
 from django.urls import reverse
 
-from agendamentos.models import Agendamento, ParadaMovel, RegraDisponibilidade, Reserva
+from agendamentos.models import Agendamento, Bloqueio, ParadaMovel, RegraDisponibilidade, Reserva
 from agendamentos.services.busca import buscar_fornecedores
 from agendamentos.services.disponibilidade import horarios_livres_fixo
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
@@ -511,6 +511,15 @@ def _motorista_atendendo():
     motorista = Profissional.objects.get(fornecedor=_fornecedor(BANHO_E_CIA), funcao=Profissional.Funcao.DIRIGE)
     agendamento = Agendamento.objects.filter(profissional__fornecedor=_fornecedor(BANHO_E_CIA)).first()
     Agendamento.objects.filter(pk=agendamento.pk).update(profissional=motorista)
+    # O horário que a Tânia perdeu fica fechado: sem isso a segunda carga o lotaria de
+    # novo com a Cacau, que já está nele (com o Jorge) — e desde a T-013 o mesmo pet não
+    # entra duas vezes no mesmo horário, então a carga cairia antes da autoverificação.
+    Bloqueio.objects.create(
+        fornecedor=agendamento.profissional.fornecedor,
+        profissional=agendamento.profissional,
+        inicio=agendamento.inicio,
+        fim=agendamento.fim,
+    )
 
 
 def _preco_em_matriz_vazia():

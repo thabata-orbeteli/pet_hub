@@ -29,8 +29,13 @@ A observação do atendimento (E3.x4, `catalogo-servicos.md` §6.2) entra no
 `ItemFixo`/`ItemMovel`, é conferida contra `OBSERVACAO_MAX_CARACTERES` antes de
 qualquer lock (regra de entrada, §4.19 — sem CHECK) e gravada sem as bordas.
 
-Ordem de lock (§10.9): Fornecedor → ParadaMovel → Van/Profissional →
-Agendamento; recursos em (inicio, id). A reserva não pede FOR UPDATE no
+Ordem de lock (§10.9): Pet → Fornecedor → ParadaMovel → Van/Profissional →
+Agendamento; recursos em (inicio, id). Os `Pet` da reserva vêm primeiro, em
+ordem de id (T-013, Dúvida 1): duas reservas do MESMO pet — dois toques em
+"Confirmar" — se serializam ali, e a segunda acorda vendo o agendamento da
+primeira (`_conferir_pet_livre`). Sem isso, numa parada de 2 vagas com 2 vans,
+o Thor entrava na van 1 e de novo na van 2: recursos diferentes, nenhuma
+exclusion constraint pega. A reserva não pede FOR UPDATE no
 Fornecedor — não mexe no teto —, mas a FK da Reserva o segura em KEY SHARE
 desde o primeiro INSERT, e é isso que a mantém na ordem da cadeia (ver
 `constraints_imediatas`). O mesmo INSERT segura em KEY SHARE a `Regiao` do
@@ -71,6 +76,7 @@ from fornecedores.services import (
 from nucleo.parametros import parametro
 from nucleo.services import ErroDeReserva, ReservaInvalida
 from nucleo.tempo import agora, fuso_parede, hora_parede
+from pets.models import Pet
 from regioes.services import regiao_esta_em
 
 MENSAGEM_HORARIO_OCUPADO = "Esse horário acabou de ser ocupado."
@@ -80,6 +86,7 @@ __all__ = [
     "ReservaInvalida",
     "HorarioIndisponivel",
     "HorarioOcupado",
+    "PetJaAgendado",
     "ItemFixo",
     "ItemMovel",
     "criar_reserva",
@@ -101,6 +108,18 @@ class HorarioOcupado(ErroDeReserva):
     """§10.6 — `ExclusionViolation` ou `DeadlockDetected` que escapou, ou o
     plano do fixo que não vale mais sob o lock (T-060): outra reserva ganhou a
     corrida. A tela recarrega a grade, sem o horário."""
+
+
+class PetJaAgendado(ReservaInvalida):
+    """T-013 (Dúvida 1) — o pet já tem agendamento ativo sobreposto, em
+    qualquer pet shop. `existente` é esse agendamento e `inicio` o que esta
+    reserva tentou: a view reconhece o segundo toque em "Confirmar" (mesmo
+    tutor, mesmo pet shop, mesmo início) e leva à reserva que já deu certo."""
+
+    def __init__(self, mensagem, existente, inicio):
+        super().__init__(mensagem)
+        self.existente = existente
+        self.inicio = inicio
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -187,8 +206,11 @@ def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False):
         _conferir_contiguidade(
             [(*_intervalo(item, fornecedor, composicoes[id(item)]), item.pet) for item in itens]
         )
-        # O PRIMEIRO INSERT, antes de qualquer lock explícito: com a FK imediata,
-        # é aqui que o Fornecedor entra na cadeia (KEY SHARE) — §10.9.
+        # T-013 (Dúvida 1) — o topo da cadeia (§10.9): os pets, antes do primeiro
+        # INSERT. A duplicata espera aqui sem segurar nada do fornecedor.
+        _travar_pets(cliente, itens)
+        # O PRIMEIRO INSERT: com a FK imediata, é aqui que o Fornecedor entra na
+        # cadeia (KEY SHARE) — §10.9.
         reserva = Reserva.objects.create(
             fornecedor=fornecedor,
             cliente=cliente,
@@ -550,6 +572,54 @@ def _conferir_antecedencia(inicios, fornecedor=None, *, taxi_dog=False):
         raise ReservaInvalida(f"Só dá para agendar até {dias} dias à frente.")
 
 
+# ─── O pet não está em dois lugares (T-013, Dúvida 1) ───
+
+
+def _travar_pets(cliente, itens):
+    """O topo da cadeia do §10.9: `FOR UPDATE` nos `Pet` da reserva, em ordem de
+    id — duas reservas com pets em comum travam na mesma ordem, sem deadlock
+    entre elas. Escopado no tutor (`_validar` já recusou pet alheio; o filtro
+    garante que o lock nunca alcança linha de outro tutor).
+
+    Fora da reserva ninguém trava `Pet`: a edição do pet pega a linha só no
+    UPDATE e não segura nada da agenda. O INSERT do `Agendamento` (FK imediata)
+    pega KEY SHARE no pet — a mesma linha que esta transação já travou.
+    ⚠️ Toda porta nova que gravar `inicio`/`fim` de um `Agendamento` ou
+    reativar um (remarcação, pedido de remarcação) trava o pet e chama
+    `_conferir_pet_livre` — §10.9."""
+    ids = sorted(item.pet.pk for item in itens)
+    travados = list(
+        Pet.objects.select_for_update()
+        .filter(pk__in=ids, cliente_id=cliente.pk)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    if travados != ids:  # apagado entre o carrinho e o confirmar
+        raise ReservaInvalida("Um dos pets não está mais na sua conta.")
+
+
+def _conferir_pet_livre(pet, inicio, fim):
+    """§4.19, camada de serviço — o mesmo pet não tem dois agendamentos ativos
+    sobrepostos, em pet shop nenhum. Roda com o pet travado (`_travar_pets`):
+    a reserva concorrente do mesmo pet já comitou ou ainda não começou. O
+    intervalo é o que vai ser gravado — no móvel, a vaga inteira (A). Sem
+    constraint no banco: a exclusion por pet é a alternativa registrada, se o
+    serviço um dia não bastar."""
+    existente = (
+        Agendamento.objects.filter(pet_id=pet.pk, status__in=STATUS_ATIVOS, inicio__lt=fim, fim__gt=inicio)
+        .select_related("reserva")
+        .order_by("inicio", "id")
+        .first()
+    )
+    if existente is not None:
+        raise PetJaAgendado(
+            f"{pet.nome} já tem um agendamento às {hora_parede(existente.inicio)} nesse dia. "
+            "Confira em Meus agendamentos.",
+            existente,
+            inicio,
+        )
+
+
 # ─── FIXO — D1, D2, E ───
 
 
@@ -589,6 +659,9 @@ def _agendar_fixo(reserva, fornecedor, itens, composicoes):
     for item in sorted(itens, key=lambda i: (i.inicio, i.profissional.pk, i.pet.pk)):  # D4
         data_local = item.inicio.astimezone(fuso).date()
         composicao = composicoes[id(item)]
+        # T-013 — o pet antes do recurso: no segundo toque o profissional também
+        # está ocupado, e é o pet que diz à view que a reserva já existe.
+        _conferir_pet_livre(item.pet, item.inicio, item.inicio + datetime.timedelta(minutes=composicao.duracao_minutos))
         profissional = _travar_profissional(item.profissional, fornecedor)
         livres = _profissionais_livres(fornecedor, data_local, item.inicio, composicao.duracao_minutos)
         if profissional is None or profissional not in livres:
@@ -690,6 +763,11 @@ def _agendar_movel(reserva, fornecedor, itens, composicoes, endereco):
     # com ela a política e a duração — que a vaga (B) precisa reconferir.
     composicoes = _recompor_na_data_travada(fornecedor, itens, travadas, composicoes)
     _validar_vaga_movel(fornecedor, itens, composicoes)
+    # 1d. T-013 — o pet antes da vaga: no segundo toque a parada de 1 vaga já
+    # está cheia, e é o pet que diz à view que a reserva já existe. O intervalo
+    # é o da parada TRAVADA, a vaga inteira (A) — o que vai ser gravado.
+    for item in itens:
+        _conferir_pet_livre(item.pet, *travadas[item.parada.pk].intervalo(minutos))
     # 2. Conta +N de uma vez (D3b): multi-pet na mesma parada não entra pela metade.
     pets_por_parada = defaultdict(list)
     for item in itens:

@@ -44,7 +44,7 @@ from nucleo.services import ErroDeReserva
 from nucleo.tempo import fuso_parede, hoje_parede
 from pets.models import Raca
 from pets.services import condicoes_do_pet, criar_pet
-from tests.apoio_agenda import HOJE, criar_agendamento
+from tests.apoio_agenda import HOJE, criar_agendamento, ocupar
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
 ULTIMO_DIA = HOJE + datetime.timedelta(days=30)  # 16/10, sexta — ANTECEDENCIA_MAXIMA_DIAS
@@ -332,7 +332,7 @@ def test_o_servico_e_o_checkout_respondem_igual_em_todo_inicio_do_dia(fixo):
     antes da antecedência e depois, nenhum."""
     banho = _cadastrar_banho(fixo.fornecedor, grande=90, pequeno=60)
     _regra(fixo.fornecedor, DiaSemana.QUARTA, 8, 12)
-    criar_agendamento(
+    ocupar(
         fixo, local_(10, 30, HOJE), local_(11, 30, HOJE), profissional=fixo.a2, status=StatusAgendamento.AGENDADO
     )
 
@@ -361,7 +361,7 @@ def test_um_profissional_ocupado_cabe_cada_um_sozinho_e_nao_os_dois(fixo):
     """§10.5 — às 14h só há um recurso: a tela oferece `[Só o Thor]` e
     `[Só a Mel]`, nunca os dois. O checkout concorda nas três respostas."""
     banho = _cadastrar_banho(fixo.fornecedor)
-    criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(14), local_(15), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
 
     horario = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(14))
 
@@ -502,7 +502,7 @@ def test_plano_cujo_profissional_foi_ocupado_e_recusado_mesmo_com_outro_livre(fi
     assert _plano(sozinho) == ((fixo.thor, local_(10), fixo.a),)
     assert _plano(horario.para_todos) == ((fixo.thor, local_(10), fixo.a), (fixo.mel, local_(10), fixo.a2))
 
-    criar_agendamento(fixo, local_(10), local_(11), profissional=fixo.a, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(10), local_(11), profissional=fixo.a, status=StatusAgendamento.AGENDADO)
     antes = (Reserva.objects.count(), Agendamento.objects.count())
 
     for plano in (sozinho, horario.para_todos):
@@ -567,8 +567,8 @@ def test_com_dois_profissionais_ocupados_em_turnos_a_sequencia_troca_de_profissi
     não cabem, mas Thor com o Rafael e Mel com a Amanda cabem, e é esse o
     plano. Exigir o mesmo esconderia o que o checkout aceita."""
     banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
-    criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.a, status=StatusAgendamento.AGENDADO)
-    criar_agendamento(fixo, local_(15), local_(16, 30), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(14), local_(15), profissional=fixo.a, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(15), local_(16, 30), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
 
     horario = _no(_reservaveis(fixo, banho, [fixo.thor, fixo.mel]), local_(14))
 
@@ -705,7 +705,7 @@ def test_amigo_fiel_a_sequencia_procura_a_ordem_que_cabe(fixo):
     banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
     maria, joao = fixo.a, fixo.a2
     _regra(fixo.fornecedor, DiaSemana.SEGUNDA, 9, 13, profissional=maria)
-    criar_agendamento(fixo, local_(12), local_(13), profissional=joao, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(12), local_(13), profissional=joao, status=StatusAgendamento.AGENDADO)
 
     horario = _no(_reservaveis(fixo, banho, [fixo.mel, fixo.thor]), local_(12))
 
@@ -729,7 +729,7 @@ def test_tres_pets_a_sequencia_acha_uma_ordem_do_meio(fixo):
     criar_regra_disponibilidade(
         fixo.fornecedor, DiaSemana.SEGUNDA, datetime.time(9), datetime.time(10, 30), profissional=fixo.a
     )
-    criar_agendamento(fixo, local_(9), local_(10, 30), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(9), local_(10, 30), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
     rex = _mel(fixo.cliente)
     carrinho = [(fixo.mel, 60), (fixo.thor, 90), (rex, 60)]
 
@@ -796,7 +796,7 @@ def test_amigo_fiel_a_sequencia_e_o_checkout_respondem_igual_em_todo_inicio(fixo
     cabe — e em todos a grade e a força bruta do checkout concordam."""
     banho = _cadastrar_banho(fixo.fornecedor, grande=60, pequeno=90)
     _regra(fixo.fornecedor, DiaSemana.SEGUNDA, 9, 13, profissional=fixo.a)
-    criar_agendamento(fixo, local_(12), local_(13), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(12), local_(13), profissional=fixo.a2, status=StatusAgendamento.AGENDADO)
 
     ofertas = _varrer_sequencia(fixo, banho, [(fixo.mel, 90), (fixo.thor, 60)], DIA, _meias_horas(DIA, 9, 16))
 

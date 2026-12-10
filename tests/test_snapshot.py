@@ -36,7 +36,7 @@ from fornecedores.models import PoliticaCondicao, Profissional
 from nucleo.tempo import fuso_parede
 from pets.models import CondicaoPet, Raca
 from pets.services import criar_pet
-from tests.apoio_agenda import criar_agendamento, deve_falhar_com
+from tests.apoio_agenda import criar_agendamento, deve_falhar_com, ocupar
 
 COBRADO = PrecoServico.Modo.COBRADO
 INCLUSO = PrecoServico.Modo.INCLUSO
@@ -422,7 +422,7 @@ def test_reserva_desfeita_no_meio_nao_deixa_item_nenhum(fixo):
     ocupado às 14h, e a reserva de dois pets cai inteira — inclusive o Thor,
     que a Amanda chegou a receber."""
     mel = segundo_pet(fixo.cliente)
-    criar_agendamento(fixo, local_(14), local_(15), profissional=fixo.profissional_a2, status=StatusAgendamento.AGENDADO)
+    ocupar(fixo, local_(14), local_(15), profissional=fixo.profissional_a2, status=StatusAgendamento.AGENDADO)
 
     with pytest.raises(HorarioOcupado):
         criar_reserva(

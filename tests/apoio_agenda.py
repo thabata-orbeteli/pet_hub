@@ -169,10 +169,39 @@ def criar_agendamento(agenda, inicio, fim, **campos):
     # aí toda fixture teria de ter `reserva_a_fixo` (a da busca não tem).
     if "reserva" not in campos:
         campos["reserva"] = agenda.reserva_a_fixo
+    pet = campos.pop("pet", agenda.pet)
     campos.setdefault("valor_centavos", 9000)
-    campos.setdefault("porte", agenda.pet.porte)
-    campos.setdefault("pelagem", agenda.pet.pelagem)
-    campos.setdefault("peso_kg", agenda.pet.peso_kg)
+    campos.setdefault("porte", pet.porte)
+    campos.setdefault("pelagem", pet.pelagem)
+    campos.setdefault("peso_kg", pet.peso_kg)
     campos.setdefault("condicoes_aplicadas", [])
     campos.setdefault("buffer_minutos", 0)
-    return Agendamento.objects.create(pet=agenda.pet, inicio=inicio, fim=fim, **campos)
+    return Agendamento.objects.create(pet=pet, inicio=inicio, fim=fim, **campos)
+
+
+def ocupar(agenda, inicio, fim, **campos):
+    """O recurso ocupado por um pet de OUTRO tutor — o "ocupante". Desde a T-013
+    o mesmo pet não tem dois agendamentos ativos sobrepostos (`criar_reserva`
+    recusa): o teste que quer só o profissional ou a van ocupados não pode usar
+    o pet que ele mesmo vai reservar."""
+    return criar_agendamento(agenda, inicio, fim, pet=pet_do_ocupante(), **campos)
+
+
+def pet_do_ocupante():
+    """O Bob, do tutor "ocupante" — um só por teste, criado na primeira chamada."""
+    from django.contrib.auth import get_user_model
+
+    from contas.models import PerfilCliente
+    from pets.models import Pet, Raca
+    from pets.services import criar_pet
+
+    usuario, _ = get_user_model().objects.get_or_create(username="ocupante")
+    cliente, _ = PerfilCliente.objects.get_or_create(user=usuario, defaults={"telefone": "11977777777"})
+    return Pet.objects.filter(cliente=cliente).first() or criar_pet(
+        cliente=cliente,
+        nome="Bob",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
+        peso_kg="30.00",
+        data_nascimento=datetime.date(2022, 1, 1),
+    )
