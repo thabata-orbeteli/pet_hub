@@ -1,0 +1,4 @@
+{# "Seu carrinho no {pet shop} continua guardado." (marca-identidade.md §6.9) — só quando o tutor chegou no meio do agendamento. #}
+{% if carrinho_guardado %}
+<p class="mt-3 rounded-lg border border-border bg-surface-raised px-4 py-3 text-sm text-text-main" data-carrinho-guardado>Seu carrinho no <strong>{{ carrinho_guardado }}</strong> continua guardado.</p>
+{% endif %}

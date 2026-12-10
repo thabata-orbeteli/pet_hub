@@ -28,6 +28,12 @@
                     {% csrf_token %}
                     <button type="submit" class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm text-text-muted underline">Sair</button>
                 </form>
+                {% else %}
+                {# T-014: "Entrar" no canto do cabeçalho do visitante (marca-identidade.md §6.6, busca.html). #}
+                {% url 'entrar' as url_entrar %}
+                {% if request.path != url_entrar %}
+                <a href="{{ url_entrar }}" data-entrar class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Entrar</a>
+                {% endif %}
                 {% endif %}
             </div>
         </div>

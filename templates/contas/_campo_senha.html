@@ -1,0 +1,31 @@
+{% comment %}
+A senha com "mostrar" (quadros 2 e 12) — um campo só, sem digitar duas vezes.
+Variáveis: campo (BoundField), autocomplete, dica. Sem JavaScript, o botão some e o campo funciona.
+{% endcomment %}
+<div>
+    <label for="{{ campo.id_for_label }}" class="block text-sm font-medium text-text-main">{{ campo.label }}</label>
+    <div class="mt-1 flex gap-2">
+        <input type="password" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" autocomplete="{{ autocomplete }}"{% if campo.errors %} aria-invalid="true" aria-describedby="erro-{{ campo.html_name }}"{% else %} aria-describedby="dica-{{ campo.html_name }}"{% endif %}
+               class="block min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+        <button type="button" data-mostrar-senha="{{ campo.id_for_label }}" aria-pressed="false" hidden
+                class="inline-flex min-h-toque shrink-0 items-center rounded-lg border border-brand-primary px-3 text-sm font-medium text-brand-primary">Mostrar</button>
+    </div>
+    {% if campo.errors %}
+    <p id="erro-{{ campo.html_name }}" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ campo.errors|first }}</p>
+    {% else %}
+    <p id="dica-{{ campo.html_name }}" class="mt-1 text-sm text-text-muted">{{ dica }}</p>
+    {% endif %}
+</div>
+<script>
+    (function () {
+        var botao = document.querySelector('[data-mostrar-senha="{{ campo.id_for_label }}"]');
+        var campo = document.getElementById("{{ campo.id_for_label }}");
+        botao.hidden = false;
+        botao.addEventListener("click", function () {
+            var mostrando = campo.type === "text";
+            campo.type = mostrando ? "password" : "text";
+            botao.textContent = mostrando ? "Mostrar" : "Esconder";
+            botao.setAttribute("aria-pressed", String(!mostrando));
+        });
+    })();
+</script>

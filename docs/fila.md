@@ -320,7 +320,7 @@ social).
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — o link de recuperação leva a PK do `Usuario` (uidb64 do Django), e a regra da T-081 pede `uuid`; `Usuario` não tem `uuid` (Dúvida no PR, 10/12/2026) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;

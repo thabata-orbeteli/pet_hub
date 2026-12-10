@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower
 
 from nucleo.managers import QuerySetComDono
 from nucleo.models import ModeloBase
@@ -8,7 +9,18 @@ from regioes.model_fields import CampoCep
 
 
 class Usuario(AbstractUser):
-    pass
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            # T-014 (`docs/arch/telas.md` §17.11.8): o e-mail é a porta da recuperação de
+            # senha — dois donos do mesmo e-mail e o link iria para os dois. Sem diferença
+            # de maiúsculas, e só onde há e-mail: o login da equipe (`OPERADOR`) não tem
+            # (§17.11.19 item 27). Índice parcial com o mesmo `WHERE` (migration-segura).
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=~models.Q(email=""),
+                name="usuario_email_unico",
+            ),
+        ]
 
 
 class PerfilCliente(ModeloBase):
@@ -18,7 +30,15 @@ class PerfilCliente(ModeloBase):
     chamada da fila) — sem ele nenhuma mensagem sai."""
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="perfil_cliente")
+    # Só dígitos, DDD + 9 + oito números (`contas.conta_tutor.normalizar_celular`).
     telefone = models.CharField(max_length=20)
+
+    class Meta:
+        constraints = [
+            # T-014: uma conta por celular, sem exceção (§17.11.8) — a corrida de dois
+            # cadastros pega aqui; o serviço confere antes para dar a mensagem certa.
+            models.UniqueConstraint(fields=["telefone"], name="perfil_cliente_telefone_unico"),
+        ]
 
     def __str__(self):
         return self.user.get_full_name() or self.user.get_username()
