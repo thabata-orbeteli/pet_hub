@@ -36,6 +36,16 @@ urlpatterns = [
     path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
+    path(
+        'painel/agenda/reservas/<uuid:reserva_uuid>/recebi-o-pix/',
+        fornecedores_views.recebi_o_pix,
+        name='agenda_recebi_o_pix',
+    ),
+    path(
+        'painel/agenda/reservas/<uuid:reserva_uuid>/cancelar-por-falta-de-pagamento/',
+        fornecedores_views.cancelar_falta_de_pagamento,
+        name='agenda_cancelar_falta_de_pagamento',
+    ),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('busca/', agendamentos_views.busca, name='busca'),

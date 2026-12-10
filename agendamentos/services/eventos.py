@@ -35,9 +35,14 @@ from nucleo.tempo import agora
 # atende a porta — o prazo do cliente (`cancelamentos.md` §4.1) vence depois
 # disso. Os quatro estados terminais aparecem com conjunto vazio, em vez de
 # ficarem de fora: "não sai daqui" é uma resposta, e `KeyError` não é.
+#
+# `AGUARDANDO_PAGAMENTO → CANCELADO` é o *"Cancelar por falta de pagamento"* do
+# dono (T-017) e, adiante, o tutor que cancela antes do Pix (T-033) —
+# `docs/arch/modelagem-dados.md` §3.7.3, decisão de 09/12/2026. Separado de
+# `EXPIRADO`, que é do motor de tempo (T-067).
 TRANSICOES = {
     StatusAgendamento.AGUARDANDO_PAGAMENTO: frozenset(
-        {StatusAgendamento.AGENDADO, StatusAgendamento.EXPIRADO}
+        {StatusAgendamento.AGENDADO, StatusAgendamento.EXPIRADO, StatusAgendamento.CANCELADO}
     ),
     StatusAgendamento.AGENDADO: frozenset(
         {StatusAgendamento.EM_ANDAMENTO, StatusAgendamento.CANCELADO, StatusAgendamento.NAO_COMPARECEU}

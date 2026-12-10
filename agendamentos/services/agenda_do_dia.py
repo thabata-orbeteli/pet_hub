@@ -1,0 +1,418 @@
+"""Agenda do dia do pet shop — C6 (T-017, `docs/arch/telas.md` §17.11.5, §17.11.12).
+
+Leitura do painel, por `Membro` (§16.1): toda consulta passa por `.para(membro)`,
+e o que o `OPERADOR` não vê (§16.2 — o valor) **não sai daqui**: o cartão dele
+nasce sem `pix`, em vez de o template esconder. Sem HTTP (§4.1).
+
+O que entra: os agendamentos do dia LOCAL (§4.3) de cada unidade do membro, menos
+os que saíram da agenda — `CANCELADO` e `EXPIRADO` (§3.7.3: *"ao expirar, o cartão
+sai da agenda"*). O bloco deles volta a **Livre**. O Pix que passou do prazo e
+ainda não é `EXPIRADO` (quem grava é a T-067) **continua na agenda** como
+*Pagamento pendente*, sem valor nem botões: ele ainda ocupa o horário na
+constraint e na busca (§3.7.3), e "Livre" ali seria um número que vai mudar (§4.18).
+
+A grade (tablet e desktop) é uma linha por início e uma coluna por recurso:
+- **Pet Shop** — linha a cada passo de 30 min (§3.5.1), coluna por profissional
+  `ATENDE`; *Livre* é o passo dentro da jornada dele (§10.8 D2: a regra própria
+  ou a da loja) que nenhum bloqueio nem cartão ocupa; *↳ continua* é o passo
+  coberto por um cartão que começou antes.
+- **Pet Móvel** — linha por parada (a vaga, §3.5.5), coluna por van; *Livre* são
+  as vagas da parada que nenhum cartão ocupa (`vagas − cartões`); as paradas
+  seguidas na mesma cidade formam a faixa *"{cidade} · {hora} às {hora}"*.
+"""
+
+import dataclasses
+import datetime
+from collections import defaultdict
+
+from django.db.models import Prefetch
+
+from agendamentos.models import (
+    Agendamento,
+    Bloqueio,
+    Confirmacao,
+    ItemAgendamento,
+    ParadaMovel,
+    RegraDisponibilidade,
+    StatusAgendamento,
+)
+from contas.models import Membro
+from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
+from nucleo.parametros import parametro
+from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
+
+# §17.11.5 — o rótulo da confirmação, literal à tabela. A chave é a do ícone no
+# template. "Não confirmado", nunca "Aguardando" (`marca-identidade.md` §7.2).
+ROTULO_DA_CONFIRMACAO = {
+    Confirmacao.CONFIRMADO: "Confirmado",
+    Confirmacao.AGUARDANDO: "Não confirmado",
+    Confirmacao.NAO_RESPONDEU: "Sem resposta",
+}
+PAGAMENTO_PENDENTE = "Pagamento pendente"
+
+# Saem da agenda: o horário volta a ficar livre (§3.7.3).
+_FORA_DA_AGENDA = (StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO)
+
+
+def prazo_do_pix(reserva):
+    """Até quando o Pix da reserva pode ser confirmado ou cancelado — da criação
+    da reserva, `PIX_PRAZO_MINUTOS` (§3.7.3). Fonte única: a tela e as duas
+    ações conferem pelo mesmo instante."""
+    return reserva.criado_em + datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS"))
+
+
+def pix_no_prazo(reserva, momento=None):
+    """Dentro do prazo é ANTES dele: no instante do prazo já expirou — a mesma
+    borda do "Pix aguardando" do Painel da equipe."""
+    return (momento or agora()) < prazo_do_pix(reserva)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class LinhaDoPix:
+    rotulo: str
+    valor_centavos: int
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class PixDoCartao:
+    """Só o DONO recebe (§16.2): o valor e o prazo do Pix da reserva inteira —
+    com dois pets, os dois e o taxi dog numa conta só (`agenda-do-dia.html` D1, D2)."""
+
+    reserva_uuid: str
+    valor_centavos: int
+    expira_em: datetime.datetime
+    linhas: list
+    pets: list  # o cancelamento é da reserva inteira: a confirmação nomeia todos (D3)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Cartao:
+    agendamento: Agendamento
+    recurso: object  # a `Van` ou o `Profissional`
+    tutor: str  # primeiro nome, sem artigo (`marca-identidade.md` §7.2)
+    telefone: str
+    servicos: list
+    pagamento_pendente: bool
+    selo: str  # "Pagamento pendente" ou o rótulo da confirmação
+    chave_do_selo: str  # PAGAMENTO_PENDENTE ou o valor de `Confirmacao`
+    primeira_vez: bool
+    endereco: str  # "Rua Itu, 40" — vazio quando ninguém vai até o tutor
+    taxi_dog: bool
+    pix: PixDoCartao | None  # None para o OPERADOR e para quem não está pendente
+
+    @property
+    def pet(self):
+        return self.agendamento.pet
+
+    @property
+    def inicio(self):
+        return self.agendamento.inicio
+
+    @property
+    def fim(self):
+        return self.agendamento.fim
+
+    @property
+    def leva_a_loja(self):
+        return self.agendamento.van_id is None and not self.taxi_dog
+
+    @property
+    def observacao(self):
+        return self.agendamento.observacao_atendimento
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Celula:
+    tipo: str  # "cartao" · "livre" · "continua" · "vazio"
+    cartao: Cartao | None = None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Linha:
+    inicio: datetime.datetime  # UTC (§4.3)
+    celulas: list  # uma por recurso, na ordem de `AgendaDaUnidade.recursos`
+    faixa: str = ""  # Pet Móvel: "{cidade} · {hora} às {hora}" na primeira linha da cidade
+
+    @property
+    def livres(self):
+        return sum(1 for celula in self.celulas if celula.tipo == "livre")
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class AgendaDaUnidade:
+    fornecedor: Fornecedor
+    recursos: list  # vans (Pet Móvel) ou profissionais (Pet Shop), por cadastro
+    cartoes: list  # pela hora — a lista do celular e a de um recurso só
+    linhas: list  # a grade do tablet e do desktop
+    vagas_abertas: int  # Pet Móvel: vagas livres no dia, para o "dia sem agendamento"
+    cidades: list  # Pet Móvel: as cidades das paradas do dia
+
+    @property
+    def movel(self):
+        return self.fornecedor.tipo == Fornecedor.Tipo.MOVEL
+
+    @property
+    def taxi_dog_hoje(self):
+        """A faixa *"Taxi dog hoje"* (§17.11.12): os cartões com taxi dog, pela hora.
+        As viagens montadas (ida, volta, veículo) entram com a T-030."""
+        return [cartao for cartao in self.cartoes if cartao.taxi_dog]
+
+    @property
+    def confirmados(self):
+        return sum(1 for c in self.cartoes if c.chave_do_selo == Confirmacao.CONFIRMADO)
+
+    @property
+    def sem_resposta(self):
+        return sum(1 for c in self.cartoes if c.chave_do_selo == Confirmacao.NAO_RESPONDEU)
+
+    def do_recurso(self, recurso):
+        return [cartao for cartao in self.cartoes if cartao.recurso == recurso]
+
+
+def unidades_do_membro(membro):
+    """As unidades que o membro enxerga (§16.1) — todas da empresa, ou a dele.
+    Pela ordem de cadastro: o seletor de unidade é step 2 (`roadmap.md` §8.19)."""
+    return list(Fornecedor.objects.para(membro).order_by("id"))
+
+
+def agenda_do_dia(membro, dia, momento=None):
+    """Uma `AgendaDaUnidade` por unidade do membro, no dia LOCAL `dia`."""
+    momento = momento or agora()
+    return [_agenda_da_unidade(membro, fornecedor, dia, momento) for fornecedor in unidades_do_membro(membro)]
+
+
+def _agenda_da_unidade(membro, fornecedor, dia, momento):
+    janela_inicio = instante_local(dia, datetime.time.min)
+    janela_fim = instante_local(dia + datetime.timedelta(days=1), datetime.time.min)
+    agendamentos = [
+        agendamento
+        for agendamento in (
+            Agendamento.objects.para(membro)
+            .filter(reserva__fornecedor=fornecedor, inicio__lt=janela_fim, fim__gt=janela_inicio)
+            .exclude(status__in=_FORA_DA_AGENDA)
+            .select_related("reserva", "reserva__cliente__user", "pet__raca", "van", "profissional", "parada_movel")
+            .prefetch_related(Prefetch("itens", queryset=ItemAgendamento.objects.order_by("id")))
+            .order_by("inicio", "id")
+        )
+    ]
+    ja_atendidos = set(
+        Agendamento.objects.para(membro)
+        .filter(reserva__fornecedor=fornecedor, status=StatusAgendamento.CONCLUIDO, inicio__lt=janela_inicio)
+        .values_list("reserva__cliente_id", flat=True)
+    )
+    dono = membro.papel == Membro.Papel.DONO
+    pix_das_reservas = _pix_das_reservas(membro, agendamentos, momento) if dono else {}
+    cartoes = [_cartao(a, ja_atendidos, pix_das_reservas) for a in agendamentos]
+
+    if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
+        recursos = _recursos(Van.objects.para(membro).filter(fornecedor=fornecedor, ativa=True), cartoes)
+        linhas, vagas_abertas, cidades = _grade_movel(membro, fornecedor, dia, recursos, cartoes)
+    else:
+        profissionais = Profissional.objects.para(membro).filter(
+            fornecedor=fornecedor, ativo=True, funcao=Profissional.Funcao.ATENDE
+        )
+        recursos = _recursos(profissionais, cartoes)
+        linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
+        vagas_abertas, cidades = 0, []
+    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades)
+
+
+def _recursos(ativos, cartoes):
+    """Os ativos, mais o recurso inativo que ainda tem cartão no dia — a coluna
+    não some com o atendimento dentro."""
+    recursos = {recurso.pk: recurso for recurso in ativos}
+    for cartao in cartoes:
+        recursos.setdefault(cartao.recurso.pk, cartao.recurso)
+    return [recursos[pk] for pk in sorted(recursos)]
+
+
+def _pix_das_reservas(membro, agendamentos, momento):
+    """O Pix de cada reserva pendente DENTRO do prazo: TODOS os pets dela, inclusive
+    o que cai em outro dia ou recurso, e o taxi dog — é o Pix que o tutor deve (D2).
+    Fora do prazo não há confirmação nem cancelamento (§3.7.3): sem `pix`, o
+    cartão fica só com o selo."""
+    reservas = {
+        a.reserva_id: a.reserva
+        for a in agendamentos
+        if a.status == StatusAgendamento.AGUARDANDO_PAGAMENTO and pix_no_prazo(a.reserva, momento)
+    }
+    if not reservas:
+        return {}
+    por_reserva = defaultdict(list)
+    for agendamento in (
+        Agendamento.objects.para(membro)
+        .filter(reserva_id__in=reservas)
+        .exclude(status__in=_FORA_DA_AGENDA)
+        .select_related("pet")
+        .prefetch_related(Prefetch("itens", queryset=ItemAgendamento.objects.order_by("id")))
+        .order_by("inicio", "id")
+    ):
+        por_reserva[agendamento.reserva_id].append(agendamento)
+    pix = {}
+    for reserva_id, reserva in reservas.items():
+        linhas = [LinhaDoPix(_rotulo_do_pet(a), a.valor_centavos) for a in por_reserva[reserva_id]]
+        if reserva.taxi_dog:
+            linhas.append(LinhaDoPix("Taxi dog", reserva.taxi_dog_valor_centavos))
+        pix[reserva_id] = PixDoCartao(
+            reserva_uuid=str(reserva.uuid),
+            valor_centavos=sum(linha.valor_centavos for linha in linhas),
+            expira_em=prazo_do_pix(reserva),
+            linhas=linhas,
+            pets=[a.pet.nome for a in por_reserva[reserva_id]],
+        )
+    return pix
+
+
+def _rotulo_do_pet(agendamento):
+    """"Lulu · banho, tosa na tesoura" (D1)."""
+    servicos = ", ".join(item.nome.lower() for item in agendamento.itens.all())
+    return f"{agendamento.pet.nome} · {servicos}" if servicos else agendamento.pet.nome
+
+
+def _cartao(agendamento, ja_atendidos, pix_das_reservas):
+    reserva = agendamento.reserva
+    pendente = agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO
+    if pendente:
+        selo, chave = PAGAMENTO_PENDENTE, PAGAMENTO_PENDENTE
+    else:
+        selo, chave = ROTULO_DA_CONFIRMACAO[agendamento.confirmacao], agendamento.confirmacao
+    usuario = reserva.cliente.user
+    endereco = (
+        f"{reserva.endereco_logradouro}, {reserva.endereco_numero}" if reserva.endereco_logradouro else ""
+    )
+    return Cartao(
+        agendamento=agendamento,
+        recurso=agendamento.van or agendamento.profissional,
+        tutor=usuario.first_name or usuario.get_full_name() or usuario.get_username(),
+        telefone=reserva.cliente.telefone,
+        servicos=[item.nome for item in agendamento.itens.all()],
+        pagamento_pendente=pendente,
+        selo=selo,
+        chave_do_selo=chave,
+        primeira_vez=reserva.cliente_id not in ja_atendidos,
+        endereco=endereco,
+        taxi_dog=reserva.taxi_dog,
+        pix=pix_das_reservas.get(reserva.pk) if pendente else None,
+    )
+
+
+# ─── a grade ───
+
+
+def _celulas(recursos, inicio, fim, cartoes_do, livre, *, parada=None):
+    """Uma célula por recurso para a linha `[inicio, fim)`. No Pet Móvel o cartão é
+    da PARADA dele, nunca só do horário: duas paradas no mesmo horário em cidades
+    diferentes existem (unicidade por região, §3.5.5.6)."""
+    celulas = []
+    for recurso in recursos:
+        if parada is None:
+            comeca = next((c for c in cartoes_do[recurso.pk] if inicio <= c.inicio < fim), None)
+        else:
+            comeca = next((c for c in cartoes_do[recurso.pk] if c.agendamento.parada_movel_id == parada.pk), None)
+        if comeca is not None:
+            celulas.append(Celula("cartao", comeca))
+        elif any(c.inicio < inicio < c.fim for c in cartoes_do[recurso.pk]):
+            celulas.append(Celula("continua"))
+        elif livre(recurso):
+            celulas.append(Celula("livre"))
+        else:
+            celulas.append(Celula("vazio"))
+    return celulas
+
+
+def _por_recurso(cartoes):
+    cartoes_do = defaultdict(list)
+    for cartao in cartoes:
+        cartoes_do[cartao.recurso.pk].append(cartao)
+    return cartoes_do
+
+
+def _grade_fixo(membro, fornecedor, dia, recursos, cartoes):
+    """Passos de 30 min da primeira jornada (ou cartão) à última. Uma query para
+    as regras do dia e outra para os bloqueios; o resto é Python (§2.3)."""
+    fuso = fuso_parede()
+    passo = datetime.timedelta(minutes=MINUTOS_DA_GRADE)
+    regras_do = defaultdict(list)  # None = a loja
+    for regra in RegraDisponibilidade.objects.para(membro).filter(fornecedor=fornecedor, dia_semana=dia.weekday()):
+        regras_do[regra.profissional_id].append(
+            (
+                datetime.datetime.combine(dia, regra.hora_inicio, tzinfo=fuso).astimezone(datetime.UTC),
+                datetime.datetime.combine(dia, regra.hora_fim, tzinfo=fuso).astimezone(datetime.UTC),
+            )
+        )
+    janela_inicio = instante_local(dia, datetime.time.min)
+    janela_fim = instante_local(dia + datetime.timedelta(days=1), datetime.time.min)
+    bloqueios_do = defaultdict(list)  # None = a loja inteira
+    for bloqueio in Bloqueio.objects.para(membro).filter(
+        fornecedor=fornecedor, inicio__lt=janela_fim, fim__gt=janela_inicio
+    ):
+        bloqueios_do[bloqueio.profissional_id].append((bloqueio.inicio, bloqueio.fim))
+
+    jornada_do = {r.pk: regras_do.get(r.pk) or regras_do.get(None, []) for r in recursos}
+    limites = [i for intervalos in jornada_do.values() for intervalo in intervalos for i in intervalo]
+    limites += [c.inicio for c in cartoes] + [c.fim for c in cartoes]
+    if not limites:
+        return []
+    primeiro, ultimo = max(min(limites), janela_inicio), min(max(limites), janela_fim)
+    cartoes_do = _por_recurso(cartoes)
+
+    linhas = []
+    inicio = primeiro
+    while inicio < ultimo:
+        fim = inicio + passo
+
+        def livre(recurso, inicio=inicio, fim=fim):
+            dentro = any(j_inicio <= inicio and fim <= j_fim for j_inicio, j_fim in jornada_do[recurso.pk])
+            ocupado = bloqueios_do.get(None, []) + bloqueios_do.get(recurso.pk, [])
+            return dentro and not any(o_inicio < fim and o_fim > inicio for o_inicio, o_fim in ocupado)
+
+        linhas.append(Linha(inicio, _celulas(recursos, inicio, fim, cartoes_do, livre)))
+        inicio = fim
+    return linhas
+
+
+def _grade_movel(membro, fornecedor, dia, recursos, cartoes):
+    """Uma linha por parada do dia — a ativa, e a inativa que ainda tem cartão."""
+    minutos = fornecedor.duracao_vaga_minutos or MINUTOS_DA_GRADE
+    com_cartao = {c.agendamento.parada_movel_id for c in cartoes}
+    paradas = [
+        parada
+        for parada in ParadaMovel.objects.para(membro)
+        .filter(fornecedor=fornecedor, data=dia)
+        .select_related("regiao")
+        .order_by("horario_inicio", "regiao__nome", "id")
+        if parada.ativa or parada.pk in com_cartao
+    ]
+    cartoes_do = _por_recurso(cartoes)
+    linhas, vagas_abertas, cidades = [], 0, []
+    grupo = []  # paradas seguidas na mesma cidade, para a faixa
+
+    def fechar_faixa():
+        if grupo:
+            regiao, primeira, ultima = grupo[0][0], grupo[0][1], grupo[-1][2]
+            linhas[len(linhas) - len(grupo)] = dataclasses.replace(
+                linhas[len(linhas) - len(grupo)], faixa=f"{regiao.nome} · {hora_parede(primeira)} às {hora_parede(ultima)}"
+            )
+            grupo.clear()
+
+    for parada in paradas:
+        inicio, fim = parada.intervalo(minutos)
+        ocupadas = sum(1 for c in cartoes if c.agendamento.parada_movel_id == parada.pk)
+        sobrando = [max(parada.vagas - ocupadas, 0) if parada.ativa else 0]
+        vagas_abertas += sobrando[0]
+
+        def livre(recurso, sobrando=sobrando):
+            if sobrando[0] <= 0:
+                return False
+            sobrando[0] -= 1
+            return True
+
+        if grupo and grupo[-1][0] != parada.regiao:
+            fechar_faixa()
+        if parada.regiao.nome not in cidades:
+            cidades.append(parada.regiao.nome)
+        linhas.append(Linha(inicio, _celulas(recursos, inicio, fim, cartoes_do, livre, parada=parada)))
+        grupo.append((parada.regiao, inicio, fim))
+    fechar_faixa()
+    return linhas, vagas_abertas, cidades
+
