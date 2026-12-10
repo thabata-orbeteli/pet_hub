@@ -21,11 +21,12 @@ from regioes.cep import CepInvalido, Motivo, preencher_por_cep
 from regioes.models import ConsultaViaCep
 from tests.apoio_agenda import AGORA
 from tests.apoio_enderecos import CEP_FORA, CEP_SA, bairro, cidade, instalar_viacep
+from tests.apoio_celular import celular_unico
 
 
 def _tutor(nome):
     user = get_user_model().objects.create_user(username=nome)
-    return PerfilCliente.objects.create(user=user, telefone="11999990000")
+    return PerfilCliente.objects.create(user=user, telefone=celular_unico())
 
 
 @pytest.fixture

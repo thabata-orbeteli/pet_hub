@@ -40,6 +40,7 @@ from pets.models import Raca
 from pets.services import criar_pet
 from regioes.models import Regiao
 from tests.apoio_agenda import AGORA, HOJE
+from tests.apoio_celular import celular_unico
 
 URL = "/equipe/"
 URL_PIX = "/equipe/pix/"
@@ -88,9 +89,9 @@ def _evento(agendamento, de, para, origem, *, ator=AtorTipo.CLIENTE):
     )
 
 
-def _tutor(nome, telefone="11999990000"):
+def _tutor(nome, telefone=None):
     Usuario = get_user_model()
-    cliente = PerfilCliente.objects.create(user=Usuario.objects.create_user(username=nome), telefone=telefone)
+    cliente = PerfilCliente.objects.create(user=Usuario.objects.create_user(username=nome), telefone=telefone or celular_unico())
     pet = criar_pet(
         cliente=cliente,
         nome=f"Pet de {nome}",

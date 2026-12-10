@@ -123,7 +123,7 @@ G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum códig
 | G44 | só no doc | `services/remarcacao.py` (1 linha) | remarcação não existe |
 | G45 | **feito** | `agendamentos/services/horarios_fixo.py` · `tests/test_horarios_fixo.py` | ✅ *T-006*: (a)(b)(c) fechados; G66 registra o limite da atribuição |
 | G66 | **feito** | `agendamentos/services/horarios_fixo.py` (`_plano_paralelo`, `_plano_sequencial`) · `_agendar_fixo` em `agendamentos/services/reserva.py` · `tests/test_horarios_fixo.py` | ✅ *T-060*: a grade devolve o plano; o checkout confere o plano exato |
-| G46 | só no doc | [fornecedores/admin.py:158-200] fora do form · modelo certo em [agendamentos/admin.py:37-55] | sem teste de "erro no campo, não 500" |
+| G46 | **feito** | `conferir_tipo_do_fornecedor`, `VeiculoForm` e `AtendimentoRegiaoForm.clean` em `fornecedores/admin.py` · `tests/test_fornecedores.py` (seção G46) | ✅ *T-020*: recusa no campo (form próprio) ou na linha (inline), 200 e não 500 |
 | G47 | **feito** | `regioes/services.py` (`regiao_esta_em`, `q_regiao_esta_em`) · `tests/test_regiao_esta_em.py` | ✅ *T-010*: a busca, a reserva e `_sem_grade` usam a regra única |
 | G49 | só no doc | [reserva.py:183] | `ultima_observacao` sem filtro de fornecedor |
 | G50 | só no doc | `architecture.md:1698` · `orquestracao` §10 | sem branch protection, sem workflow de merge — a regra é do agente |
@@ -249,7 +249,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | L8 → **T-003** | ✅ **feito** — 115 classes cruas (a contagem de 15/11 era 91) viram token; `test_frontend.py` vigia a ausência | `marca-identidade.md` §3 | — |
 | L9 → **T-003** | ✅ **feito** — token `min-h-toque`, valor decidido pelo `data-registro` do `<body>` | `ambiente-desenvolvimento.md` (frontend) | — |
 | L10 → **T-004 · T-026** | **`deslocamento_medio_minutos` para o móvel**: comentário, validação no `clean`, seed dos móveis | `docs/arch/modelagem-dados.md` §3.5.4 | só se virar obrigatório (aí é constraint) |
-| L11 → **T-020** | **G46**: validação do Admin de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` + teste "erro no campo, não 500" | G46 | — |
+| L11 → **T-020** | ✅ **feito** — **G46**: `validar_van`/`validar_veiculo`/`validar_atendimento_regiao` no `clean()` dos forms do Admin + teste "erro no campo, não 500" | G46 | — |
 | L12 → **T-010** | ✅ **feito** — `regioes.services.regiao_esta_em` e `q_regiao_esta_em` | G47 | — |
 | L13 · *gatilho, sem tarefa* | **G49**: filtro de `ultima_observacao` por fornecedor | G49 | gatilho: **durante o piloto**, no primeiro relato de texto fora de contexto |
 | L14 | ✅ **resolvido** — o registro de uso passa a ser o campo **"Revisores"** de cada tarefa da fila | orquestração §9 | — |

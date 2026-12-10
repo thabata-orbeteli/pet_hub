@@ -1,0 +1,190 @@
+"""A conta do tutor (T-014): entrar, criar conta e recuperar a senha.
+
+Regra em `docs/arch/telas.md` §17.11.8 e `docs/arch/seguranca-lgpd.md` §16.6; textos em
+`marca-identidade.md` §6.9; telas em `conta-tutor.html` 1–4 e 10–15.
+
+- **A sessão preserva busca e carrinho.** O `login()` do Django troca a chave da sessão
+  e mantém os dados quando ela ainda não tinha usuário — é isso que guarda a região
+  da busca e o carrinho. Nenhuma view daqui chama `flush()`.
+- **Nada de celular ou e-mail na URL** (o log de acesso grava a URL, §16.3): o que
+  vai de uma tela para a outra (o celular de *"Entrar com este celular"*, o e-mail de
+  *"Confira seu e-mail"*) passa pela sessão.
+- **Nenhuma tela revela se o e-mail tem conta** na recuperação: a mesma resposta
+  exista ou não, e o e-mail sai pelo `nucleo.email.enviar_email`, que nunca levanta.
+"""
+
+from urllib.parse import urlencode, urlsplit
+
+from django.contrib.auth import login
+from django.contrib.auth import views as auth_views
+from django.contrib.auth.tokens import default_token_generator
+from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.urls import Resolver404, resolve, reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_GET, require_http_methods
+
+from fornecedores.models import Fornecedor
+from nucleo.email import enviar_email
+from nucleo.marca import marca
+
+from .conta_tutor import ContaJaExiste, criar_conta_tutor, quem_recupera_a_senha, usuario_do_link
+from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
+
+# Chaves de sessão desta tela — o valor nunca vai para a URL.
+SESSAO_ENTRAR_COM = "conta_entrar_com"
+SESSAO_LINK_PEDIDO_PARA = "conta_link_pedido_para"
+
+BACKEND = "contas.backends.CelularEmailOuUsuario"
+
+
+def _proximo(request):
+    """O `next` seguro (mesmo host), ou vazio."""
+    proximo = request.POST.get("next") or request.GET.get("next") or ""
+    if proximo and url_has_allowed_host_and_scheme(proximo, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        return proximo
+    return ""
+
+
+def _carrinho_guardado(proximo):
+    """O nome do pet shop quando o tutor chegou aqui no meio do agendamento: *"Seu
+    carrinho no {pet shop} continua guardado."* — pelo `uuid` da rota (§4.2)."""
+    if not proximo:
+        return None
+    try:
+        rota = resolve(urlsplit(proximo).path)
+    except Resolver404:
+        return None
+    fornecedor_uuid = rota.kwargs.get("fornecedor_uuid")
+    if fornecedor_uuid is None:
+        return None
+    return Fornecedor.objects.filter(uuid=fornecedor_uuid).values_list("nome", flat=True).first()
+
+
+class Entrar(auth_views.LoginView):
+    form_class = FormularioEntrar
+    template_name = "registration/login.html"
+
+    def get_initial(self):
+        inicial = super().get_initial()
+        if self.request.method == "GET" and (preenchido := self.request.session.pop(SESSAO_ENTRAR_COM, None)):
+            inicial["username"] = preenchido
+        return inicial
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto["carrinho_guardado"] = _carrinho_guardado(_proximo(self.request))
+        return contexto
+
+
+@require_http_methods(["GET", "POST"])
+def criar_conta(request):
+    """Quadros 2 e 4. Criada, a conta já entra e segue para o cadastro do pet."""
+    if request.user.is_authenticated:
+        return redirect("inicio")
+    proximo = _proximo(request)
+    formulario = FormularioCriarConta(request.POST or None)
+    ja_tem_conta = None
+    if request.method == "POST" and formulario.is_valid():
+        dados = formulario.cleaned_data
+        try:
+            usuario = criar_conta_tutor(dados["nome"], dados["celular"], dados["email"], dados["senha"])
+        except ContaJaExiste as erro:
+            ja_tem_conta = erro.campo
+            # *"Entrar com este celular"*, já preenchido — pela sessão, não pela URL.
+            request.session[SESSAO_ENTRAR_COM] = dados[erro.campo]
+            formulario.add_error(erro.campo, MENSAGEM_JA_TEM_CONTA[erro.campo])
+        else:
+            login(request, usuario, backend=BACKEND)
+            return redirect("cadastro_pet")
+    return render(
+        request,
+        "contas/criar_conta.html",
+        {
+            "form": formulario,
+            "next": proximo,
+            "ja_tem_conta": ja_tem_conta,
+            "carrinho_guardado": _carrinho_guardado(proximo),
+        },
+    )
+
+
+def _mandar_link(request, email):
+    """O e-mail do quadro 15 para quem pode recuperar a senha com esse e-mail
+    (`conta_tutor.quem_recupera_a_senha`). Ninguém: nada sai, e a tela é a mesma."""
+    for usuario in quem_recupera_a_senha(email):
+        caminho = reverse(
+            "senha_nova",
+            # O `uuid`, nunca a PK (regra da T-081): o `uidb64` do Django é só a PK em base64.
+            kwargs={"uidb64": str(usuario.uuid), "token": default_token_generator.make_token(usuario)},
+        )
+        contexto = {
+            "BRAND": marca(),
+            "primeiro_nome": usuario.first_name or "",
+            "link": request.build_absolute_uri(caminho),
+        }
+        assunto = f"Crie uma senha nova {marca()['em']}"
+        enviar_email(
+            assunto,
+            render_to_string("contas/email_senha_nova.txt", contexto),
+            usuario.email,
+            html=render_to_string("contas/email_senha_nova.html", contexto),
+        )
+
+
+@require_http_methods(["GET", "POST"])
+def esqueci_a_senha(request):
+    """Quadro 10. Só e-mail; e-mail mal escrito e usuário da equipe respondem pelo
+    formato. O resto vai para *"Confira seu e-mail"*, exista ou não a conta."""
+    proximo = _proximo(request)
+    formulario = FormularioPedirLink(request.POST or None)
+    if request.method == "POST" and formulario.is_valid():
+        email = formulario.cleaned_data["email"]
+        _mandar_link(request, email)
+        request.session[SESSAO_LINK_PEDIDO_PARA] = email
+        destino = reverse("link_enviado")
+        return redirect(f"{destino}?{urlencode({'next': proximo})}" if proximo else destino)
+    return render(
+        request,
+        "contas/esqueci_a_senha.html",
+        {"form": formulario, "next": proximo, "carrinho_guardado": _carrinho_guardado(proximo)},
+    )
+
+
+@require_GET
+def link_enviado(request):
+    """Quadro 11 — a mesma tela para e-mail com e sem conta. *"Mandar de novo"* é um
+    POST para o pedido, com o mesmo e-mail."""
+    email = request.session.get(SESSAO_LINK_PEDIDO_PARA)
+    if not email:
+        return redirect("esqueci_a_senha")
+    proximo = _proximo(request)
+    return render(request, "contas/link_enviado.html", {"email": email, "next": proximo})
+
+
+class SenhaNova(auth_views.PasswordResetConfirmView):
+    """Quadros 12 e 14. O token do Django vale `PASSWORD_RESET_TIMEOUT` (1 hora) e
+    morre quando a senha muda — o link funciona uma vez só. Vencido, usado ou
+    adulterado: a mesma saída, *"Este link não vale mais"*. Não entra sozinho
+    (`post_reset_login = False`, o padrão): o tutor entra de novo com a senha nova."""
+
+    form_class = FormularioSenhaNova
+    template_name = "contas/senha_nova.html"
+    success_url = reverse_lazy("senha_nova_salva")
+
+    def get_user(self, uidb64):
+        # O parâmetro da rota se chama `uidb64` porque o `PasswordResetConfirmView` exige
+        # esse nome, mas leva o `Usuario.uuid` (`_mandar_link`). A mesma guarda do envio
+        # vale aqui: um link de antes de uma conta virar equipe também não vale mais.
+        return usuario_do_link(uidb64)
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        if contexto.get("validlink"):
+            contexto["conta_de"] = self.user.email
+        return contexto
+
+
+class SenhaNovaSalva(auth_views.PasswordResetCompleteView):
+    template_name = "contas/senha_nova_salva.html"
+
