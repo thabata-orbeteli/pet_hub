@@ -352,7 +352,7 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — o gerador novo e o regerar estão na branch; a tela espera duas decisões (formato da marca "ajustado à mão" e onde nasce o formulário "Onde atende"), no PR |
 | **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
 
 > Não espera o **G5** nem o **K7** — os dois são observados no teste, no
