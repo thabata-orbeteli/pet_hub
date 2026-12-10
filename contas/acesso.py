@@ -31,6 +31,12 @@ exige_membro = _exige(Membro)
 exige_cliente = _exige(PerfilCliente)
 
 
+def perfil_do_tutor(request):
+    """O `PerfilCliente` do tutor logado — nas views com `exige_cliente`, que já
+    garantiu que ele existe. Nunca de um id da requisição (§16.1)."""
+    return PerfilCliente.objects.select_related("user").get(user=request.user)
+
+
 def exige_superusuario(view):
     """O Painel da equipe (`docs/arch/telas.md` §17.11.18, T-065) é só do
     superusuário — a equipe da plataforma. Tutor, dono e `OPERADOR` levam 403,

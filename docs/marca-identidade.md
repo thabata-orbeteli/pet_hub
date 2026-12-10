@@ -435,7 +435,10 @@ Regra em `docs/arch/telas.md` §17.11.8.
 | Muitas tentativas | *"Muitas tentativas. Tente de novo em {minutos} min."* |
 | Celular já cadastrado | *"Este celular já tem conta."* + **"Entrar com este celular"** |
 | Entrou no meio do agendamento | *"Seu carrinho no {pet shop} continua guardado."* |
-| Minha conta | dados editáveis · pets · **"Cadastrar pet"** · **"Sair"** |
+| Minha conta | dados editáveis · pets · **"Cadastrar pet"** · **"Sair"** — *(T-086)* **"Meus dados"** ("Nome" · "Celular com WhatsApp" · "E-mail" · "Senha" + "Trocar senha") · **"Meus endereços"** · **"Meus pets"**: "{pet}" + "{raça} · {peso} kg · pelo {pelagem}" (SRD: "Sem raça definida") |
+| Navegação do tutor *(T-086)* | cabeçalho do tutor logado: **"Buscar" · "Agendamentos" · "Minha conta"**; *"Sair"* no fim de Minha conta |
+| Trocar um dado *(T-086)* | título **"Nome"** · **"Celular com WhatsApp"** · **"E-mail"** · **"Trocar senha"** · campos "Senha atual" e "Senha nova" · **"Salvar alterações"** · "Voltar para Minha conta" · erros *"Digite sua senha atual."* · *"Senha atual incorreta."* · *"Este celular já tem conta."* / *"Este e-mail já tem conta."* (sem o *"Entrar com…"*) · salvo: *"Alterações salvas."* |
+| Editar pet *(T-086)* | título **"Editar {pet}"** · **"Salvar alterações"** · "Voltar para Minha conta" · salvo: *"Alterações salvas."* |
 | Frase do "Criar conta" — desktop *(provisórias — G70)* | A frase grande **varia a cada visita** entre: "Cheirinho de banho, sem complicação." · "Cada pet do seu jeito, cada banho no seu tempo." · "Banho e tosa na palma da mão." · "Agendar o banho do seu pet ficou simples." · "Banho e tosa na sua porta ou perto de você." Melhorar antes do oficial, com o branding (`conta-tutor-tablet-desktop.html` K2) |
 
 *Política e termos: páginas

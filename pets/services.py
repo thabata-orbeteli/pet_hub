@@ -104,16 +104,22 @@ class SexoInvalido(Exception):
     (§4.23). Vazio e `None` são o "não informado" e passam."""
 
 
-def criar_pet(cliente, nome, especie, raca, peso_kg, data_nascimento, pelagem=None, **campos_opcionais):
-    """Pelagem: usa a sugerida pela raça se o chamador não informar uma. Se a
-    raça também não sugere (SRD, Outro), é obrigatório informar — nunca se
-    adivinha o eixo que decide quais serviços existem (§3.3)."""
-    sexo = campos_opcionais.get("sexo")
+def _conferir(raca, pelagem, sexo):
+    """As portas que gravam o pet (`criar_pet`, `atualizar_pet`) recusam o sexo fora
+    das opções (A12) e devolvem a pelagem: a informada, ou a sugerida pela raça."""
     if sexo not in (None, "", *Sexo.values):
         raise SexoInvalido(f"Sexo '{sexo}' não é uma das opções.")
     pelagem = pelagem or raca.pelagem_sugerida
     if pelagem is None:
         raise PelagemObrigatoria(f"A raça '{raca.nome}' não sugere pelagem — informe explicitamente.")
+    return pelagem
+
+
+def criar_pet(cliente, nome, especie, raca, peso_kg, data_nascimento, pelagem=None, **campos_opcionais):
+    """Pelagem: usa a sugerida pela raça se o chamador não informar uma. Se a
+    raça também não sugere (SRD, Outro), é obrigatório informar — nunca se
+    adivinha o eixo que decide quais serviços existem (§3.3)."""
+    pelagem = _conferir(raca, pelagem, campos_opcionais.get("sexo"))
 
     pet = Pet(
         cliente=cliente,
@@ -125,6 +131,29 @@ def criar_pet(cliente, nome, especie, raca, peso_kg, data_nascimento, pelagem=No
         pelagem=pelagem,
         **campos_opcionais,
     )
+    pet.save()
+    return pet
+
+
+# O que o tutor edita além dos obrigatórios — o perfil do `FormularioPet`. `cliente`
+# fica de fora: o dono do pet nunca muda por uma edição (§16.1).
+_CAMPOS_OPCIONAIS = frozenset(
+    {"sexo", "castrado", "acostumado_banho", "agressivo", "necessidades_especiais", "problema_saude", "observacoes_permanentes"}
+)
+
+
+def atualizar_pet(pet, nome, especie, raca, peso_kg, data_nascimento, pelagem=None, **campos_opcionais):
+    """*"Editar pet"* (T-086): as mesmas guardas do `criar_pet`, sobre o pet que já
+    existe. O dono (`cliente`) não muda por aqui. O porte se recalcula no `save()`; as
+    reservas não mudam, porque guardam o snapshot do atendimento (§3.6.2, §4.7)."""
+    fora = set(campos_opcionais) - _CAMPOS_OPCIONAIS
+    if fora:
+        raise TypeError(f"atualizar_pet não muda {sorted(fora)}.")
+    pelagem = _conferir(raca, pelagem, campos_opcionais.get("sexo"))
+    pet.nome, pet.especie, pet.raca = nome, especie, raca
+    pet.peso_kg, pet.data_nascimento, pet.pelagem = peso_kg, data_nascimento, pelagem
+    for campo, valor in campos_opcionais.items():
+        setattr(pet, campo, valor)
     pet.save()
     return pet
 

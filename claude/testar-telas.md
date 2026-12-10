@@ -348,6 +348,17 @@ traz. Quando a tarefa entrar, o passo deixa de ser "ainda não".
    - **Ainda não:** a tela mostra *"ainda não recebe agendamento"*; a grade do fixo é a **T-007**.
 9. **Ainda não:** *Meus agendamentos*, com as reservas que o seed criou para o tutor, é a
    **T-016**.
+10. **Minha conta e a navegação** (T-086 · `conta-tutor.html` 5, 8 e 16, K3, K12):
+    - o cabeçalho tem **Buscar · Agendamentos · Minha conta**, sem *"Sair"*; cabe numa linha no
+      celular de 390 px;
+    - em **Minha conta**, cada dado abre a própria tela; e-mail, celular e senha pedem a senha
+      atual (errada: *"Senha atual incorreta."*);
+    - os endereços com o selo *"Padrão"* e *"Usar como padrão"*; *"Adicionar endereço"* e editar
+      voltam para Minha conta;
+    - cada pet abre **"Editar {pet}"** já preenchido; *"Salvar alterações"* volta com *"Alterações
+      salvas."*;
+    - *"Sair"* é o último item. **Tablet:** uma coluna; **desktop:** dados e endereços à
+      esquerda, pets à direita.
 
 **Dono e operador do Studio** (`dono.studio` e `op.studio` · tablet de 1024 px e celular)
 1. Entrar leva a `/painel/agenda/`.

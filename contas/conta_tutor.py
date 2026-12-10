@@ -5,6 +5,8 @@
   `perfil_cliente_telefone_unico` e `usuario_email_unico`.
 - **Entrar** com celular, e-mail ou usuário da equipe (`contas.backends`): o servidor
   descobre qual é pelo formato do que foi digitado.
+- **Trocar** nome, celular, e-mail e senha em Minha conta (T-086): os três últimos pedem
+  a senha atual, conferida antes da unicidade.
 
 A21 (`docs/status.md` §12): o `IntegrityError` de unicidade nunca sobe — vira
 `ContaJaExiste` com o NOME do campo, `from None`, sem o `DETAIL` do Postgres, que
@@ -16,7 +18,12 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.password_validation import (
+    MinimumLengthValidator,
+    get_default_password_validators,
+    validate_password,
+)
+from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 
@@ -35,7 +42,10 @@ _USUARIO_DA_EQUIPE = re.compile(r"^[\w-]+(\.[\w-]+)+$")
 
 
 class CelularInvalido(ValueError):
-    pass
+    """Mensagem fixa, nunca o número digitado: exceção que sobe vai ao Sentry (A21, §16.3)."""
+
+    def __init__(self):
+        super().__init__("celular fora do formato")
 
 
 class ContaJaExiste(Exception):
@@ -55,9 +65,9 @@ def normalizar_celular(texto):
     if len(digitos) == 13 and digitos.startswith("55"):
         digitos = digitos[2:]
     if not (digitos.isascii() and digitos.isdigit()) or len(digitos) != 11:
-        raise CelularInvalido(texto)
+        raise CelularInvalido
     if digitos[0] == "0" or digitos[1] == "0" or digitos[2] != "9":
-        raise CelularInvalido(texto)
+        raise CelularInvalido
     return digitos
 
 
@@ -160,6 +170,15 @@ def validar_senha(senha, nome="", email=""):
     validate_password(senha, user=Usuario(first_name=nome, email=email))
 
 
+def dica_da_senha():
+    """*"Pelo menos {n} caracteres."* — o `n` do `MinimumLengthValidator` do
+    `AUTH_PASSWORD_VALIDATORS`, para a dica nunca contradizer a regra (§4.12)."""
+    for validador in get_default_password_validators():
+        if isinstance(validador, MinimumLengthValidator):
+            return f"Pelo menos {validador.min_length} caracteres."
+    return ""
+
+
 def separar_nome(nome):
     """`"Ana Souza Lima"` → `("Ana", "Souza Lima")`. O e-mail de recuperação usa só o
     primeiro nome (`marca-identidade.md` §6.9)."""
@@ -200,6 +219,95 @@ def criar_conta_tutor(nome, celular, email, senha):
             raise IntegrityError(f"conta do tutor: violação em {_constraint(erro) or 'constraint desconhecida'}") from None
         raise ContaJaExiste(campo) from None
     return usuario
+
+
+# ─── Trocar os dados em Minha conta (T-086, decisão de 10/12/2026) ───
+#
+# Trocar e-mail, celular ou senha pede a SENHA ATUAL, e ela é conferida ANTES da
+# unicidade: sem a senha, a resposta nunca diz se o celular ou o e-mail tem conta
+# (§16.6). O valor novo vale na hora; confirmar o e-mail novo por link é o G114.
+# A regra mora aqui, e não no formulário, para valer em qualquer porta do TUTOR. O Admin
+# é da equipe da plataforma e troca sem a senha do tutor, como já fazia — a unicidade lá
+# é a das constraints do banco.
+
+
+class SenhaAtualIncorreta(Exception):
+    pass
+
+
+def ja_e_de_outra_conta(campo, valor, usuario):
+    """`campo` (`"celular"` ou `"email"`) já está noutra conta — a do próprio
+    `usuario` não conta: salvar o mesmo valor passa."""
+    if campo == "celular":
+        return PerfilCliente.objects.filter(telefone=valor).exclude(user=usuario).exists()
+    return get_user_model().objects.filter(email__iexact=valor).exclude(pk=usuario.pk).exists()
+
+
+def _conferir_senha_atual(usuario, senha_atual):
+    if not usuario.check_password(senha_atual or ""):
+        raise SenhaAtualIncorreta
+
+
+def _gravar_unico(gravar):
+    """Grava numa transação própria; a corrida que a conferência não viu vira
+    `ContaJaExiste(campo)` pela constraint — sem o `DETAIL` do Postgres (A21)."""
+    try:
+        with transaction.atomic():
+            gravar()
+    except IntegrityError as erro:
+        achado = _campo_da_violacao(erro)
+        if achado is None:
+            raise IntegrityError(f"conta do tutor: violação em {_constraint(erro) or 'constraint desconhecida'}") from None
+        raise ContaJaExiste(achado) from None
+
+
+def trocar_nome(usuario, nome):
+    primeiro, resto = separar_nome(nome)
+    usuario.first_name, usuario.last_name = primeiro[:150], resto[:150]
+    usuario.save(update_fields=["first_name", "last_name"])
+
+
+def trocar_celular(usuario, senha_atual, celular):
+    """Normaliza aqui também (`normalizar_celular`; levanta `CelularInvalido`): a
+    porta do serviço grava só dígitos, venha de onde vier."""
+    _conferir_senha_atual(usuario, senha_atual)
+    celular = normalizar_celular(celular)
+    if ja_e_de_outra_conta("celular", celular, usuario):
+        raise ContaJaExiste("celular")
+    perfil = PerfilCliente.objects.get(user=usuario)
+    perfil.telefone = celular
+    _gravar_unico(lambda: perfil.save(update_fields=["telefone", "atualizado_em"]))
+
+
+def trocar_email(usuario, senha_atual, email):
+    """Normaliza aqui também (`normalizar_email`; o formato inválido levanta
+    `ValidationError`). O link de recuperação pedido antes deixa de valer: o token do
+    Django leva o e-mail no hash."""
+    _conferir_senha_atual(usuario, senha_atual)
+    email = normalizar_email(email)
+    try:
+        validate_email(email)
+    except ValidationError:
+        # O do Django leva o e-mail em `params` — e a exceção que sobe vai ao Sentry (A21).
+        raise ValidationError("e-mail fora do formato") from None
+    if ja_e_de_outra_conta("email", email, usuario):
+        raise ContaJaExiste("email")
+    antigo = usuario.email
+    usuario.email = email
+    try:
+        _gravar_unico(lambda: usuario.save(update_fields=["email"]))
+    except ContaJaExiste:
+        usuario.email = antigo
+        raise
+
+
+def trocar_senha(usuario, senha_atual, senha_nova):
+    """Levanta `SenhaAtualIncorreta` ou o `ValidationError` dos validadores do Django.
+    Quem chama mantém a própria sessão (`update_session_auth_hash`); as outras caem."""
+    _conferir_senha_atual(usuario, senha_atual)
+    validate_password(senha_nova, user=usuario)
+    usuario.set_password(senha_nova)
+    usuario.save(update_fields=["password"])
 
 
 def _constraint(erro):

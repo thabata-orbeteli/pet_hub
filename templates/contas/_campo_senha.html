@@ -1,18 +1,18 @@
 {% comment %}
 A senha com "mostrar" (quadros 2 e 12) — um campo só, sem digitar duas vezes.
-Variáveis: campo (BoundField), autocomplete, dica. Sem JavaScript, o botão some e o campo funciona.
+Variáveis: campo (BoundField), autocomplete, dica (opcional). Sem JavaScript, o botão some e o campo funciona.
 {% endcomment %}
 <div>
     <label for="{{ campo.id_for_label }}" class="block text-sm font-medium text-text-main">{{ campo.label }}</label>
     <div class="mt-1 flex gap-2">
-        <input type="password" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" autocomplete="{{ autocomplete }}"{% if campo.errors %} aria-invalid="true" aria-describedby="erro-{{ campo.html_name }}"{% else %} aria-describedby="dica-{{ campo.html_name }}"{% endif %}
+        <input type="password" name="{{ campo.html_name }}" id="{{ campo.id_for_label }}" autocomplete="{{ autocomplete }}"{% if campo.errors %} aria-invalid="true" aria-describedby="erro-{{ campo.html_name }}"{% elif dica %} aria-describedby="dica-{{ campo.html_name }}"{% endif %}
                class="block min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
         <button type="button" data-mostrar-senha="{{ campo.id_for_label }}" aria-pressed="false" hidden
                 class="inline-flex min-h-toque shrink-0 items-center rounded-lg border border-brand-primary px-3 text-sm font-medium text-brand-primary">Mostrar</button>
     </div>
     {% if campo.errors %}
     <p id="erro-{{ campo.html_name }}" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ campo.errors|first }}</p>
-    {% else %}
+    {% elif dica %}
     <p id="dica-{{ campo.html_name }}" class="mt-1 text-sm text-text-muted">{{ dica }}</p>
     {% endif %}
 </div>

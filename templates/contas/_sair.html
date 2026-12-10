@@ -1,0 +1,5 @@
+{# "Sair" é POST (o LogoutView do Django não aceita GET). No cabeçalho de quem não é tutor e do painel; o tutor sai pelo fim de Minha conta (T-086). #}
+<form method="post" action="{% url 'sair' %}">
+    {% csrf_token %}
+    <button type="submit" class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm text-text-muted underline">Sair</button>
+</form>

@@ -213,43 +213,6 @@ lê as duas listas.
 
 **— Fluxo do tutor —**
 
-### T-086 · Minha conta e navegação do tutor
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-> *(10/12/2026, bloqueante do fechamento da E3.5 — `docs/status.md` §13, A23; decidido pela
-> Thábata.)* A T-014 deixou Minha conta de fora (*"o Pronto quando não pede"*, PR #121), e
-> nenhuma tarefa nem G ficou com ela. Hoje o cabeçalho do tutor logado só tem *"Buscar"* e
-> *"Sair"*: Meus agendamentos, os endereços e *"Cadastrar pet"* só se alcançam pela URL ou pela
-> *"Reserva criada"*.
-
-**Objetivo.** **Minha conta** do tutor: os dados editáveis, a lista de pets com *"Cadastrar
-pet"*, os endereços (a lista de `/conta/enderecos/` passa a viver aqui, decisão de 08/12/2026)
-e *"Sair"*. E a **navegação do tutor**: do cabeçalho, o tutor logado chega a Minha conta e a
-Meus agendamentos.
-
-**Referência.** `docs/arch/telas.md` §17.11.8 · `docs/mocks/conta-tutor.html` e
-`conta-tutor-tablet-desktop.html` · `docs/arch/seguranca-lgpd.md` §16.1, §16.6 · a unicidade de
-e-mail e celular da T-014 (`contas/conta_tutor.py`).
-
-**Pronto quando.**
-- testes: o tutor vê e edita só os próprios dados, pets e endereços (os de outro tutor dão
-  404); trocar e-mail ou celular passa pela mesma regra de unicidade da T-014, com a mesma
-  mensagem, e com controle positivo; o cabeçalho do tutor logado tem Minha conta e Meus
-  agendamentos, e o do painel (`Membro`) e o do visitante não têm.
-- tela: `conta-tutor.html` nos três tamanhos — Minha conta, endereços nela e a navegação.
-
-**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`) · a regra de **trocar e-mail ou celular** (confirmar o novo? pedir a senha?)
-não estiver decidida nos documentos — muda o que o usuário vê e a porta da recuperação de senha.
-
 ### T-087 · G103 (c): o taxi dog que deixa de valer avisa
 
 | | |
@@ -1508,6 +1471,16 @@ enche a caixa de alguém.)*
     ou `javascript:` no login e no criar conta, com o controle do `next` interno; e
     `_carrinho_guardado` mostra no login o nome do fornecedor pelo uuid sem olhar o status (um
     pet shop em `RASCUNHO` apareceria).
+- *(10/12/2026, T-086 — `docs/arch/seguranca-lgpd.md` §16.6)*: **Minha conta** (`/conta/celular/`,
+  `/conta/email/`, `/conta/senha/`) também sem limite, e por dois caminhos:
+  - **a senha atual** — com a sessão de alguém, tentar senhas por ali não passa pelo limite do
+    login;
+  - **o *"já tem conta"* com a própria senha** *(revisor de segurança da T-086)* — qualquer um cria
+    uma conta e, sabendo a própria senha, testa em `/conta/email/` e `/conta/celular/` quantos
+    e-mails e celulares quiser: *"Este e-mail já tem conta."* confirma tutor, dono e superusuário
+    (que entram no `/admin/login/`), e contorna o limite do *"Criar conta"*. O limite conta
+    **todo POST** nessas rotas, não só os de senha errada;
+  - teste de 429 nas três, com o controle abaixo do limite.
 - tela: a mensagem de limite na conta e na busca. *(pendência 12, resolvida)* na busca
   por CEP, uma linha: *"Muitas tentativas. Tente de novo em {minutos} min."* (`busca.html` 17,
   `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é

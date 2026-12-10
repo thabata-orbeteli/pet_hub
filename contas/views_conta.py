@@ -28,7 +28,7 @@ from fornecedores.models import Fornecedor
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
-from .conta_tutor import ContaJaExiste, criar_conta_tutor, quem_recupera_a_senha, usuario_do_link
+from .conta_tutor import ContaJaExiste, criar_conta_tutor, dica_da_senha, quem_recupera_a_senha, usuario_do_link
 from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
 
 # Chaves de sessão desta tela — o valor nunca vai para a URL.
@@ -105,6 +105,7 @@ def criar_conta(request):
             "next": proximo,
             "ja_tem_conta": ja_tem_conta,
             "carrinho_guardado": _carrinho_guardado(proximo),
+            "dica_senha": dica_da_senha(),
         },
     )
 

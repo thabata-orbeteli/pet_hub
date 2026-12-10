@@ -2,16 +2,17 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from contas.acesso import exige_cliente
-from contas.models import PerfilCliente
+from contas.acesso import exige_cliente, perfil_do_tutor
+from contas.forms import MENSAGEM_ALTERACOES_SALVAS
 
 from .forms import MESES, FormularioPet
-from .models import PELAGENS_POR_ESPECIE, Especie, Pelagem, Raca
-from .services import criar_pet, faixa_vigente
+from .models import PELAGENS_POR_ESPECIE, Especie, Pelagem, Pet, Raca
+from .services import atualizar_pet, criar_pet, faixa_vigente
 
 EXEMPLOS_DE_PELAGEM = {
     Pelagem.CURTO: ("Curto", "rente ao corpo · Labrador, Pug, Beagle"),
@@ -59,10 +60,13 @@ def _opcoes_de_pelagem(especie):
     return [(p.value, *exemplos[p]) for p in PELAGENS_POR_ESPECIE[Especie(especie)]]
 
 
-def _contexto(post=None, formulario=None):
+def _contexto(post=None, formulario=None, pet=None):
+    """`pet` é o *"Editar pet"* (T-086): o mesmo formulário, com o título, o destino e
+    o botão da edição."""
     especie = (post.get("especie") if post else None) or ""
     peso = (post.get("peso_kg") if post else None) or ""
     return {
+        "pet": pet,
         "post": post or {},
         "form": formulario,
         "erros": formulario.erros if formulario else {},
@@ -88,7 +92,7 @@ def cadastro_pet(request):
     formulario = FormularioPet(request.POST)
     if not formulario.valido:
         return render(request, "pets/cadastro.html", _contexto(request.POST, formulario))
-    perfil = PerfilCliente.objects.get(user=request.user)
+    perfil = perfil_do_tutor(request)
     pet = criar_pet(cliente=perfil, **formulario.dados)
     messages.success(request, f"{pet.nome} cadastrado. Os preços já são para ele.")
     return redirect(f"{reverse('busca')}?{urlencode({'pet': pet.pk})}")
@@ -100,3 +104,46 @@ def porte_do_peso(request):
     """Fragmento HTMX: o porte calculado embaixo do peso, com a faixa."""
     porte = descrever_porte(request.GET.get("especie"), request.GET.get("peso_kg"))
     return render(request, "pets/_porte.html", {"porte": porte})
+
+
+def _sim_nao(valor):
+    return "SIM" if valor else "NAO"
+
+
+def _respostas_do_pet(pet):
+    """O pet gravado como o formulário o devolveria — o *"já preenchido"* do quadro 5."""
+    return {
+        "especie": pet.especie,
+        "nome": pet.nome,
+        "sexo": pet.sexo or "",
+        "raca": str(pet.raca_id),
+        "peso_kg": _numero(pet.peso_kg),
+        "pelagem": pet.pelagem,
+        "nascimento_mes": str(pet.data_nascimento.month),
+        "nascimento_ano": str(pet.data_nascimento.year),
+        "agressivo": _sim_nao(pet.agressivo),
+        "necessidades_especiais": _sim_nao(pet.necessidades_especiais),
+        "castrado": _sim_nao(pet.castrado),
+        "acostumado_banho": _sim_nao(pet.acostumado_banho),
+        "problema_saude": pet.problema_saude,
+        "observacoes_permanentes": pet.observacoes_permanentes,
+    }
+
+
+@never_cache
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def editar_pet(request, pet_uuid):
+    """*"Editar pet"* (T-086, `conta-tutor.html` 5 e 16): o cadastro do pet já
+    preenchido, com *"Salvar alterações"*. O pet sai do `uuid` da rota E do tutor
+    logado — o de outro tutor é 404, nunca 403 (§16.1). Salvo, volta a Minha conta."""
+    perfil = perfil_do_tutor(request)
+    pet = get_object_or_404(Pet.objects.select_related("raca"), uuid=pet_uuid, cliente=perfil)
+    if request.method == "GET":
+        return render(request, "pets/cadastro.html", _contexto(_respostas_do_pet(pet), pet=pet))
+    formulario = FormularioPet(request.POST)
+    if not formulario.valido:
+        return render(request, "pets/cadastro.html", _contexto(request.POST, formulario, pet=pet))
+    atualizar_pet(pet, **formulario.dados)
+    messages.success(request, MENSAGEM_ALTERACOES_SALVAS)
+    return redirect(f"{reverse('minha_conta')}#pets")
