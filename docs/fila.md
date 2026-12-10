@@ -213,50 +213,6 @@ lê as duas listas.
 
 **— Fluxo do tutor —**
 
-### T-014 · conta do tutor
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Entrar com celular **ou** e-mail + senha, os dois únicos; recuperação por e-mail;
-a sessão preserva busca e carrinho. O rate limit fica na T-041.
-
-**Referência.** `docs/status.md` L24 · `docs/arch/telas.md` §17.11.8, `docs/arch/seguranca-lgpd.md` §16.6 ·
-`marca-identidade.md` §6.9.
-
-**Pronto quando.**
-- testes: entra com celular e com e-mail; celular e e-mail duplicados recusados no form e no
-  banco; a recuperação manda o e-mail; busca e carrinho sobrevivem ao login.
-- testes: tratar o A21 (`docs/status.md` §12) — o erro de unicidade não pode levar
-  celular ou e-mail para o Sentry nem para a tela.
-- testes: `SESSION_COOKIE_AGE` explícito em 14 dias [D3] (A14).
-- testes: o link de recuperação vale 1 hora e funciona uma vez só:
-  `PASSWORD_RESET_TIMEOUT = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão.
-  Link usado depois de 1 hora mostra *"link expirado"*; link já usado não troca a senha de
-  novo; dentro da hora funciona (controle). Regra em `docs/arch/telas.md` §17.11.8 e `docs/arch/seguranca-lgpd.md` §16.6.
-- testes *(`docs/telas.md`, pendência 8, resolvida)*: a tela de *"e-mail
-  enviado"* é **a mesma** para e-mail com e sem conta (nenhuma tela revela quem é cliente);
-  depois de salvar a senha nova o tutor **entra de novo**; o e-mail tem o assunto *"Crie uma
-  senha nova na {BRAND.name}"* e o botão *"Criar senha nova"* (`marca-identidade.md` §6.9).
-- testes *(`docs/arch/telas.md` §17.11.19 item 27, `docs/arch/seguranca-lgpd.md` §16.6)*:
-  *"Entrar"* aceita **e-mail, celular ou usuário da equipe (`OPERADOR`)**; a recuperação de
-  senha **responde pelo formato do que foi digitado e nunca revela se o usuário existe**; usuário
-  da equipe recebe *"Peça ao responsável pelo pet shop"*.
-- *(regra da T-081)* rota, parâmetro e campo de formulário **novos** usam
-  `ModeloBase.uuid`, nunca a PK. O que já existe continua com a T-081.
-- tela: *"Entrar"* no canto do cabeçalho do visitante
-  (`marca-identidade.md` §6.6, mock `busca.html`).
-- tela: `conta-tutor.html` e `-tablet-desktop` (recuperação: 10–15, K7–K11).
-
-**Para se.** depois da T-080 *(22/11 — a recuperação manda e-mail)* · houver pendência
-aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 **— Operação —**
 
 ### T-017 · C6 agenda do dia
@@ -377,28 +333,6 @@ pendência 29).
 
 **Para se.** depois da T-082 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **35 (a)**.
-
-### T-020 · validação de `Van`/`Veiculo`/`AtendimentoRegiao` no `clean()` do form do Admin
-
-| | |
-|---|---|
-| **Etapa** | E1 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-**Objetivo.** `validar_van`, `validar_veiculo` e `validar_atendimento_regiao` rodam no `clean()`
-do form, e a recusa sai no campo.
-
-**Referência.** `docs/status.md` L11 · G46 · `architecture.md` §4.1.1.
-
-**Pronto quando.**
-- testes: erro no campo, não 500, nas duas portas (serviço e Admin), com controle positivo.
-- tela: o Admin (por decisão da E1).
-
-**Para se.** —
 
 ### T-064 · Admin legível
 
@@ -1482,7 +1416,7 @@ tutor**.
 
 **Para se.** Nenhuma além da lista de parada.
 
-### T-041 · rate limit no login e em `/busca/regiao/` + prazo total do ViaCEP
+### T-041 · rate limit no login, criar conta, esqueci a senha e `/busca/regiao/` + prazo total do ViaCEP
 
 | | |
 |---|---|
@@ -1493,13 +1427,17 @@ tutor**.
 | **Status** | `a fazer` |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
-**Objetivo.** Limite de tentativas no login e na busca por região, e prazo total (DNS incluído)
-na consulta ao ViaCEP.
+**Objetivo.** Limite de tentativas no login, no *"Criar conta"* (`POST /criar-conta/`), no
+*"Esqueci a senha"* (`POST /entrar/esqueci-a-senha/`, o *"Mandar de novo"* incluído) e na busca
+por região, e prazo total (DNS incluído) na consulta ao ViaCEP. *(10/12/2026, decisão no PR #121
+da T-014: "Este celular já tem conta" revela quem é tutor, e o "Mandar de novo" sem limite
+enche a caixa de alguém.)*
 
 **Referência.** G52 · `docs/arch/seguranca-lgpd.md` §16.6, `docs/arch/modelagem-dados.md` §3.8.7 · `docs/status.md` §12 A18.
 
 **Pronto quando.**
-- testes: passar do limite → 429, abaixo dele passa (controle); o ViaCEP corta no prazo total
+- testes: passar do limite → 429, abaixo dele passa (controle) — no login, no criar conta e
+  no pedido do link de recuperação; o ViaCEP corta no prazo total
   com mensagem, não 500; na tela, um 400 do ViaCEP não dispara o alarme; um 404 conta como fora
   do ar (observações do revisor na T-055).
 - tela: a mensagem de limite na conta e na busca. *(pendência 12, resolvida)* na busca

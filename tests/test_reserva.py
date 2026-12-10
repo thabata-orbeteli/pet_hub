@@ -58,6 +58,7 @@ from pets.models import Raca
 from pets.services import criar_pet, pet_e_idoso
 from regioes.models import Regiao
 from tests.apoio_agenda import HOJE, corrida, em_thread, endereco_em, ocupar
+from tests.apoio_celular import celular_unico
 
 DIA = datetime.date(2026, 9, 21)  # segunda-feira
 
@@ -137,7 +138,7 @@ def outro_cliente(username="tutor2", regiao=None):
     `regiao`, ganha também um endereço nela: é o que a reserva do móvel pede
     (§3.6.10); no fixo o endereço não existe."""
     cliente = PerfilCliente.objects.create(
-        user=get_user_model().objects.create_user(username=username), telefone="11988888888"
+        user=get_user_model().objects.create_user(username=username), telefone=celular_unico()
     )
     endereco = endereco_em(cliente, regiao) if regiao is not None else None
     return SimpleNamespace(cliente=cliente, pet=segundo_pet(cliente, nome="Rex"), endereco=endereco)

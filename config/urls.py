@@ -21,13 +21,19 @@ from django.urls import path
 from agendamentos import views as agendamentos_views
 from agendamentos import views_equipe
 from contas import views as contas_views
+from contas import views_conta
 from fornecedores import views as fornecedores_views
 from nucleo import views as nucleo_views
 from pets import views as pets_views
 
 urlpatterns = [
     path('', nucleo_views.inicio, name='inicio'),
-    path('entrar/', auth_views.LoginView.as_view(), name='entrar'),
+    path('entrar/', views_conta.Entrar.as_view(), name='entrar'),
+    path('criar-conta/', views_conta.criar_conta, name='criar_conta'),
+    path('entrar/esqueci-a-senha/', views_conta.esqueci_a_senha, name='esqueci_a_senha'),
+    path('entrar/esqueci-a-senha/enviado/', views_conta.link_enviado, name='link_enviado'),
+    path('entrar/senha-nova/<uidb64>/<token>/', views_conta.SenhaNova.as_view(), name='senha_nova'),
+    path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
     path(

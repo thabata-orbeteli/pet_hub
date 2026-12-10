@@ -408,3 +408,74 @@ def test_o_filtro_de_breadcrumb_so_descarta_o_viacep(reload_settings):
     assert filtro(de_outro, {}) == de_outro
     assert filtro(de_log, {}) == de_log
     assert filtro(sem_data, {}) == sem_data
+
+
+# ─── A21: o erro do Postgres não leva celular nem e-mail ao Sentry (T-014) ───
+
+CELULAR_DUPLICADO = "11912345678"
+
+
+def _unicidade_escapa_como_500(eventos, monkeypatch):
+    """O pior caso: um `IntegrityError` de unicidade que nenhum código tratou sobe
+    do request — o texto do psycopg traz `DETAIL: Key (telefone)=(…)`."""
+    from contas import views_conta
+    from contas.models import PerfilCliente
+
+    Usuario = get_user_model()
+    PerfilCliente.objects.create(user=Usuario.objects.create_user("ana"), telefone=CELULAR_DUPLICADO)
+
+    def cadastro_sem_tratar(*_args, **_kwargs):
+        PerfilCliente.objects.create(user=Usuario.objects.create_user("bia"), telefone=CELULAR_DUPLICADO)
+
+    monkeypatch.setattr(views_conta, "criar_conta_tutor", cadastro_sem_tratar)
+    dados = {"nome": "Bia", "celular": CELULAR_DUPLICADO, "email": "bia@email.com", "senha": "cachorro-feliz-2026"}
+
+    resposta = Client(raise_request_exception=False).post("/criar-conta/", dados)
+
+    assert resposta.status_code == 500
+    assert any("perfil_cliente_telefone_unico" in json.dumps(evento) for evento in eventos)  # o 500 chegou
+
+
+@pytest.mark.django_db
+def test_unicidade_que_escapa_vai_ao_sentry_sem_o_celular(eventos_do_sentry, monkeypatch):
+    _unicidade_escapa_como_500(eventos_do_sentry, monkeypatch)
+
+    assert _onde_aparece(eventos_do_sentry, CELULAR_DUPLICADO) == []
+
+
+@pytest.mark.django_db
+def test_sem_o_filtro_o_celular_vaza_pelo_texto_da_excecao(eventos_do_sentry, monkeypatch):
+    """Controle positivo: sem o `before_send`, o mesmo cenário leva o celular no
+    `value` da exceção — a ausência acima vem do filtro."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "before_send", None)
+
+    _unicidade_escapa_como_500(eventos_do_sentry, monkeypatch)
+
+    assert "exception" in " ".join(_onde_aparece(eventos_do_sentry, CELULAR_DUPLICADO))
+
+
+def test_o_filtro_do_postgres_corta_so_o_detail(reload_settings):
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    evento = {
+        "exception": {
+            "values": [
+                {"type": "UniqueViolation", "value": 'duplicate key value violates unique constraint "x"\nDETAIL:  Key (telefone)=(11912345678) already exists.'},
+                {"type": "IntegrityError", "value": 'new row violates check constraint "y"\nDETAIL:  Failing row contains (Rua A, 10).'},
+                {"type": "UniqueViolation", "value": 'duplicar valor da chave viola a restrição de unicidade "x"\nDETALHE:  Chave (telefone)=(11912345678) já existe.'},
+                {"type": "RuntimeError", "value": "o banco caiu"},
+            ]
+        },
+        "logentry": {"message": 'erro: viola "x"\nDETAIL:  Key (email)=(ana@email.com) already exists.'},
+    }
+
+    filtrado = fresh._sem_detalhe_do_postgres(evento, {})
+    valores = [e["value"] for e in filtrado["exception"]["values"]]
+
+    assert valores == [
+        'duplicate key value violates unique constraint "x"',
+        'new row violates check constraint "y"',
+        'duplicar valor da chave viola a restrição de unicidade "x"',
+        "o banco caiu",
+    ]
+    assert filtrado["logentry"]["message"] == 'erro: viola "x"'
+    assert fresh._sem_detalhe_do_postgres({"message": "sem exceção"}, {}) == {"message": "sem exceção"}

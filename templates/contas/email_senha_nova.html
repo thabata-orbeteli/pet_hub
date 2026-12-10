@@ -1,0 +1,11 @@
+{# Quadro 15 de conta-tutor.html (T-014, marca-identidade.md §6.9): só o primeiro nome, o link só no botão. Estilo inline: cliente de e-mail não lê o output.css — as cores copiam os tokens do @theme (static/css/input.css: brand-primary, text-main). #}
+<!DOCTYPE html>
+<html lang="pt-br">
+<body style="font-family: Arial, sans-serif; color: #17201F;">
+    <p style="font-size: 20px; font-weight: bold;">{{ BRAND.name }}</p>
+    <p>Oi, {{ primeiro_nome }}.</p>
+    <p>Recebemos um pedido para criar uma senha nova na sua conta.</p>
+    <p><a href="{{ link }}" class="min-h-toque" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0E5A5C; color: #ffffff; font-weight: bold; text-decoration: none;">Criar senha nova</a></p>
+    <p style="font-size: 14px;">O link vale por 1 hora e só funciona uma vez. Se não foi você que pediu, ignore este e-mail. Sua senha continua a mesma.</p>
+</body>
+</html>

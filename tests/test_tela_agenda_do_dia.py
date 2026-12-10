@@ -45,6 +45,7 @@ from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from pets.services import criar_pet
 from tests.apoio_agenda import AGORA, HOJE
+from tests.apoio_celular import celular_unico
 
 URL = "/painel/agenda/"
 
@@ -53,7 +54,9 @@ def local_(hora, minuto=0, dia=HOJE):
     return datetime.datetime.combine(dia, datetime.time(hora, minuto), tzinfo=fuso_parede())
 
 
-def _tutor(nome, telefone="11987654321"):
+def _tutor(nome, telefone=None):
+    # Celular único por tutor: `perfil_cliente_telefone_unico` (T-014).
+    telefone = telefone or celular_unico()
     usuario = get_user_model().objects.create_user(username=nome, first_name=nome.capitalize())
     cliente = PerfilCliente.objects.create(user=usuario, telefone=telefone)
     pet = criar_pet(
@@ -106,8 +109,8 @@ def d(duas_empresas, relogio):
     return duas_empresas
 
 
-def _pendente_no_fixo(d, nome="lulu", valor=23000, inicio=None):
-    cliente, pet = _tutor(nome)
+def _pendente_no_fixo(d, nome="lulu", valor=23000, inicio=None, telefone=None):
+    cliente, pet = _tutor(nome, telefone)
     reserva = _reserva(d.fornecedor_a_fixo, cliente)
     agendamento = _agendar(
         reserva, pet, inicio or local_(10), status=StatusAgendamento.AGUARDANDO_PAGAMENTO, valor=valor,
@@ -130,7 +133,7 @@ def _html(client, **params):
 
 
 def test_operador_ve_o_celular_e_ligar_mas_nao_o_valor_nem_os_botoes(client, d):
-    _pendente_no_fixo(d, valor=23000)
+    _pendente_no_fixo(d, valor=23000, telefone="11987654321")
     _entrar(client, d.membro_operador_a_fixo)
 
     html = _html(client)

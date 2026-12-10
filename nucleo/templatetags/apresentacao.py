@@ -248,8 +248,9 @@ def dia_e_hora(inicio):
 @register.filter
 def telefone(numero):
     """`11988881234` → `(11) 98888-1234`; `1144445555` → `(11) 4444-5555`. O
-    `PerfilCliente.telefone` é texto livre (até a conta do tutor, T-014, validar
-    o formato): o que não for 10 ou 11 dígitos sai como está, nunca adivinhado."""
+    `PerfilCliente.telefone` nasce só com dígitos no "Criar conta" (T-014), mas o
+    Admin e as linhas antigas não passam por ali: o que não for 10 ou 11 dígitos sai
+    como está, nunca adivinhado."""
     digitos = "".join(c for c in numero if c not in " -()")
     if not (digitos.isascii() and digitos.isdigit()) or len(digitos) not in (10, 11):
         return numero

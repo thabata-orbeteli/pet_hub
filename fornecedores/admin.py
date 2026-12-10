@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
+from django.forms.models import InlineForeignKeyField
 
 from agendamentos.services.parada_movel import (
     TetoDeVansEstourado,
@@ -26,8 +27,8 @@ from .services import (
     aprovar,
     pausar,
     reativar,
+    TipoFornecedorInvalido,
     derivar_regiao_do_endereco,
-    validar_area_de_taxi_dog,
     validar_atendimento_regiao,
     validar_van,
     validar_veiculo,
@@ -122,6 +123,24 @@ class EmpresaAdmin(admin.ModelAdmin):
         formset.save_m2m()
 
 
+def conferir_tipo_do_fornecedor(form, dados, validar):
+    """G46 — `validar_van`/`validar_veiculo` (§3.9.2) rodam no `clean()` do
+    form, para a recusa sair como mensagem e não como 500 no `save_model`/
+    `save_formset`. É a mesma regra do serviço, chamada pelo mesmo caminho
+    (§4.1.1). No form próprio o erro sai no campo `fornecedor`; no inline o
+    campo é o pai, oculto, e o erro sai na linha. Roda também na linha que não
+    mudou: Fornecedor que trocou de tipo com van ou veículo antigo é acusado ao
+    salvar (§4.23), e o Veiculo se apaga na própria linha."""
+    fornecedor = dados.get("fornecedor")
+    if fornecedor is None:
+        return
+    try:
+        validar(fornecedor)
+    except TipoFornecedorInvalido as erro:
+        campo = None if isinstance(form.fields.get("fornecedor"), InlineForeignKeyField) else "fornecedor"
+        form.add_error(campo, str(erro))
+
+
 class VanForm(forms.ModelForm):
     """Desativar van passa pelo lock do teto (§3.9.2, D3) e por "tem
     atendimento marcado?" — regras do serviço. O form confere pelo mesmo
@@ -137,6 +156,11 @@ class VanForm(forms.ModelForm):
     @property
     def desativando(self):
         return self.instance.pk is not None and "ativa" in self.changed_data and not self.instance.ativa
+
+    def clean(self):
+        dados = super().clean()
+        conferir_tipo_do_fornecedor(self, dados, validar_van)
+        return dados
 
     def _post_clean(self):
         super()._post_clean()
@@ -157,8 +181,20 @@ class VanInline(admin.TabularInline):
     can_delete = False
 
 
+class VeiculoForm(forms.ModelForm):
+    class Meta:
+        model = Veiculo
+        fields = "__all__"
+
+    def clean(self):
+        dados = super().clean()
+        conferir_tipo_do_fornecedor(self, dados, validar_veiculo)
+        return dados
+
+
 class VeiculoInline(admin.TabularInline):
     model = Veiculo
+    form = VeiculoForm
     extra = 0
 
 
@@ -168,8 +204,9 @@ class ProfissionalInline(admin.TabularInline):
 
 
 class AtendimentoRegiaoForm(forms.ModelForm):
-    """A recusa da cidade no taxi dog (§3.8.3) aparece no campo, em vez de 500 —
-    na tela própria e no inline do Fornecedor."""
+    """`validar_atendimento_regiao` inteira no `clean()` (G46): o tipo que não
+    bate com o fornecedor (§3.9.2) sai em `tipo`, a cidade no taxi dog (§3.8.3)
+    sai em `regiao` — na tela própria e no inline do Fornecedor, em vez de 500."""
 
     class Meta:
         model = AtendimentoRegiao
@@ -177,10 +214,12 @@ class AtendimentoRegiaoForm(forms.ModelForm):
 
     def clean(self):
         dados = super().clean()
-        regiao, tipo = dados.get("regiao"), dados.get("tipo")
-        if regiao and tipo:
+        fornecedor, regiao, tipo = dados.get("fornecedor"), dados.get("regiao"), dados.get("tipo")
+        if fornecedor and regiao and tipo:
             try:
-                validar_area_de_taxi_dog(regiao, tipo)
+                validar_atendimento_regiao(fornecedor, regiao, tipo)
+            except TipoFornecedorInvalido as erro:
+                self.add_error("tipo", str(erro))
             except AreaDeTaxiDogInvalida as erro:
                 self.add_error("regiao", str(erro))
         return dados
@@ -293,6 +332,9 @@ class FornecedorAdmin(admin.ModelAdmin):
         # Van saindo de ativa → inativa passa pelo serviço (3.5.5.9), nunca por
         # save() direto: é o lock do teto e a checagem de atendimento marcado.
         desativando = {f.instance.pk for f in formset.forms if isinstance(f, VanForm) and f.desativando}
+        # Os `validar_*` abaixo já rodaram no `clean()` dos forms (G46), onde a
+        # recusa vira mensagem; aqui ficam como última guarda de quem salva sem
+        # passar pelo form.
         for instancia in instancias:
             if isinstance(instancia, Van):
                 validar_van(instancia.fornecedor)
@@ -322,6 +364,7 @@ class VanAdmin(admin.ModelAdmin):
 
 @admin.register(Veiculo)
 class VeiculoAdmin(admin.ModelAdmin):
+    form = VeiculoForm
     list_display = ("apelido", "fornecedor", "placa", "capacidade_pets")
 
     def save_model(self, request, obj, form, change):

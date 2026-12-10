@@ -3,31 +3,38 @@
 {% block title %}Entrar · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
+{# Quadros 1 e 3 de conta-tutor.html (T-014, docs/arch/telas.md §17.11.8). #}
 <h1 class="text-xl font-semibold">Entrar</h1>
+<p class="mt-1 text-sm text-text-muted">Entre para agendar. Leva menos de um minuto.</p>
+{% include "contas/_carrinho_guardado.html" %}
 
-<form method="post" action="{% url 'entrar' %}" class="mt-4 space-y-4">
+<form method="post" action="{% url 'entrar' %}" class="mt-4 space-y-4" novalidate>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
 
-    {% if form.errors %}
-    <p class="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger">
-        Usuário ou senha incorretos. Confira e tente de novo.
+    {% if form.non_field_errors %}
+    <p class="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">
+        {{ form.non_field_errors|first }} Confira e tente de novo.
     </p>
     {% endif %}
 
     <div>
-        <label for="id_username" class="block text-sm font-medium text-text-main">Usuário</label>
-        <input type="text" name="username" id="id_username" autocomplete="username" autofocus required
+        <label for="id_username" class="block text-sm font-medium text-text-main">{{ form.username.label }}</label>
+        <input type="text" name="username" id="id_username" value="{{ form.username.value|default:'' }}" autocomplete="username" placeholder="(11) 91234-5678 ou nome@email.com" autofocus required
                class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
     </div>
     <div>
         <label for="id_password" class="block text-sm font-medium text-text-main">Senha</label>
         <input type="password" name="password" id="id_password" autocomplete="current-password" required
                class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
+        <a href="{% url 'esqueci_a_senha' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="mt-1 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Esqueci a senha</a>
     </div>
 
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Entrar</button>
 </form>
+
+<p class="mt-6 text-center text-sm text-text-main">Primeira vez aqui?</p>
+<a href="{% url 'criar_conta' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Criar conta</a>
 
 {# A busca não pede conta (14/11): o visitante que caiu aqui chega a ela sem digitar a URL (T-056). #}
 <p class="mt-4 text-center">
