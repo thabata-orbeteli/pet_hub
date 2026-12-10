@@ -1,0 +1,8 @@
+{% comment %}Seletor de uma escolha (pendências 19 e 23): faixa em bg-surface sólido com borda; opções não escolhidas em text-main; a escolhida em verde com ✓ antes da palavra, para não depender só de cor. `radiogroup` com o rótulo do grupo. Parâmetros: nome, valor, opcoes (lista de pares), rotulo.{% endcomment %}
+<div role="radiogroup" aria-label="{{ rotulo }}" class="inline-flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1">
+    {% for v, r in opcoes %}
+    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-md px-3 text-sm text-text-main has-[:checked]:bg-surface-raised has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+        <input type="radio" name="{{ nome }}" value="{{ v }}"{% if valor == v %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ r }}
+    </label>
+    {% endfor %}
+</div>

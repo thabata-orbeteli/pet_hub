@@ -1,0 +1,11 @@
+{% comment %}O topo das três abas do catálogo (`catalogo.html` G1–G3). A unidade vai junto em todo link: o dono de duas unidades não troca de unidade sem querer.{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">Catálogo</h1>
+    <p class="text-sm text-text-muted">{% if aba == "o_que_atendo" %}O que você atende vira filtro da busca{% else %}Serviços, preço e duração por porte e pelagem{% endif %}</p>
+</header>
+<nav class="-mx-4 mt-3 flex overflow-x-auto border-b border-border px-4" aria-label="Catálogo">
+    <a href="{% url 'catalogo_servicos' %}?unidade={{ fornecedor.uuid }}" class="inline-flex min-h-toque shrink-0 items-center px-4 text-base font-semibold {% if aba == 'servicos' %}border-b-2 border-brand-primary text-brand-primary{% else %}text-text-muted{% endif %}"{% if aba == 'servicos' %} aria-current="page"{% endif %}>Serviços e preços</a>
+    <a href="{% url 'catalogo_tabela' %}?unidade={{ fornecedor.uuid }}" class="inline-flex min-h-toque shrink-0 items-center px-4 text-base font-semibold {% if aba == 'tabela' %}border-b-2 border-brand-primary text-brand-primary{% else %}text-text-muted{% endif %}"{% if aba == 'tabela' %} aria-current="page"{% endif %}>Tabela completa</a>
+    <a href="{% url 'catalogo_o_que_atendo' %}?unidade={{ fornecedor.uuid }}" class="inline-flex min-h-toque shrink-0 items-center px-4 text-base font-semibold {% if aba == 'o_que_atendo' %}border-b-2 border-brand-primary text-brand-primary{% else %}text-text-muted{% endif %}"{% if aba == 'o_que_atendo' %} aria-current="page"{% endif %}>O que atendo</a>
+</nav>

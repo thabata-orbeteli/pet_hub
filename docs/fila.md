@@ -276,40 +276,6 @@ Pix"* e *"Cancelar por falta de pagamento"*.
 
 **Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-### T-019 · catálogo em lote sem multiplicadores + "O que atendo"
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-> Não espera o **G5** nem o **K7** — os dois são observados no teste, no
-> catálogo que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
-
-**Objetivo.** Preço e tempo **por porte** + acréscimo por pelagem (tempo sempre, valor só com
-*"Cobro a mais por pelagem"*); regerar mantém os ajustes à mão; tela *"O que atendo"*, com o
-bloco **"Onde atende"** do Pet Móvel (`catalogo.html` G9, G12–G14): o mesmo formulário do
-cadastro, por cidade *"Cidade inteira"* ou *"Só alguns bairros"*; tirar bairro ou cidade vale para
-reservas novas — *"As {N} reservas já marcadas em {bairro} continuam valendo."* (regra da
-pendência 29).
-
-**Referência.** `docs/status.md` L25 · G24 · `catalogo-servicos.md` §5.6, §5.7 ·
-`docs/arch/modelagem-dados.md` §3.4.4, `docs/arch/telas.md` §17.11.14.
-
-**Pronto quando.**
-- testes: gerar → ajustar uma célula → gerar de novo mantém o ajuste e avisa; *"Recalcular esses
-  também"* sobrescreve; bloqueio da plataforma não é editável; sem *"Cobro a mais"* a pelagem
-  soma só tempo; o teste existente do gerador segue a regra nova (revê o K6).
-- testes: tirar um bairro de *"Onde atende"* não altera reserva marcada nele.
-- tela: `catalogo.html`.
-
-**Para se.** depois da T-082 · houver pendência aberta para esta tela em *"Pendências para o
-designer"* (`docs/telas.md`) — **35 (a)**.
-
 ### T-064 · Admin legível
 
 | | |

@@ -137,6 +137,11 @@ class PrecoServico(ModeloBase):
     # avulso quando o âncora não está no carrinho (§5.2).
     preco_centavos = models.PositiveIntegerField()
     duracao_minutos = models.PositiveSmallIntegerField()
+    # T-019 (§5.6, decidido com a Tata em 10/12) — a célula que o dono mudou na
+    # "Tabela completa". Gerar a tabela de novo a mantém (`regerar_matriz`) até o
+    # "Recalcular esses também". `db_default`: coluna nova sem reescrever a tabela,
+    # e toda célula que já existe nasce "gerada".
+    ajustado_a_mao = models.BooleanField(default=False, db_default=False)
 
     objects = QuerySetDoPrecoServico.as_manager()
 
@@ -169,3 +174,101 @@ class PrecoServico(ModeloBase):
 
     def __str__(self):
         return f"{self.item_catalogo} · {self.especie}/{self.porte}/{self.pelagem}"
+
+
+# ─── O cadastro em lote (T-019, §5.6, K6 revisto) ───
+#
+# O que o dono DIGITOU, guardado para a tela reabrir com os valores dele (G1) e
+# para gerar a tabela de novo. A célula (`PrecoServico`) continua sendo o dado que
+# a busca, o carrinho e a reserva leem: o lote é só a entrada do gerador, nunca
+# lido fora do catálogo. Sem multiplicador nenhum (§3.4.4).
+
+
+class LoteEspecie(ModeloBase):
+    """O que vale para TODOS os serviços de uma espécie no fornecedor: a chave
+    "Cobro a mais por pelagem" e, em `acrescimos`, o tempo e o valor a mais de
+    cada pelagem. Gato tem o dele (tabela própria, §5.6)."""
+
+    fornecedor = models.ForeignKey(Fornecedor, on_delete=models.CASCADE, related_name="lotes_especie")
+    especie = models.CharField(max_length=4, choices=Especie.choices)
+    cobra_por_pelagem = models.BooleanField(default=False)
+
+    objects = QuerySetComFornecedorComoDono.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["fornecedor", "especie"], name="lote_especie_unico"),
+        ]
+        verbose_name = "lote da espécie"
+        verbose_name_plural = "lotes da espécie"
+
+    def __str__(self):
+        return f"{self.fornecedor} · {self.especie}"
+
+
+class LotePelagem(ModeloBase):
+    """O acréscimo de uma pelagem sobre o pelo curto: `minutos` vale sempre (é
+    agenda); `centavos` só entra com `cobra_por_pelagem`."""
+
+    lote = models.ForeignKey(LoteEspecie, on_delete=models.CASCADE, related_name="acrescimos")
+    pelagem = models.CharField(max_length=12, choices=Pelagem.choices)
+    minutos = models.PositiveSmallIntegerField(default=0)
+    centavos = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["lote", "pelagem"], name="lote_pelagem_unica"),
+        ]
+        verbose_name = "acréscimo de pelagem"
+        verbose_name_plural = "acréscimos de pelagem"
+
+    def __str__(self):
+        return f"{self.lote} · {self.pelagem}"
+
+
+class QuerySetDoLoteServico(QuerySetComDono):
+    campo_empresa = "item_catalogo__fornecedor__empresa_id"
+    campo_fornecedor = "item_catalogo__fornecedor_id"
+
+
+class LoteServico(ModeloBase):
+    """O modo de um serviço numa espécie (*"Cobro · Incluso no banho · Não faço"*)
+    e, em `portes`, o preço e o tempo por porte da tabela de balcão."""
+
+    item_catalogo = models.ForeignKey(ItemCatalogo, on_delete=models.CASCADE, related_name="lotes")
+    especie = models.CharField(max_length=4, choices=Especie.choices)
+    modo = models.CharField(max_length=11, choices=PrecoServico.Modo.choices)
+
+    objects = QuerySetDoLoteServico.as_manager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["item_catalogo", "especie"], name="lote_servico_unico"),
+        ]
+        verbose_name = "lote do serviço"
+        verbose_name_plural = "lotes do serviço"
+
+    def __str__(self):
+        return f"{self.item_catalogo} · {self.especie} · {self.modo}"
+
+
+class LotePorte(ModeloBase):
+    """Preço e tempo de um porte, como o dono digitou. Porte sem linha = não
+    atende esse porte nesse serviço (§3.4.7)."""
+
+    lote = models.ForeignKey(LoteServico, on_delete=models.CASCADE, related_name="portes")
+    porte = models.CharField(max_length=7, choices=Porte.choices)
+    preco_centavos = models.PositiveIntegerField()
+    duracao_minutos = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["lote", "porte"], name="lote_porte_unico"),
+            models.CheckConstraint(condition=models.Q(preco_centavos__gt=0), name="lote_porte_preco_positivo"),
+            models.CheckConstraint(condition=models.Q(duracao_minutos__gt=0), name="lote_porte_duracao_positiva"),
+        ]
+        verbose_name = "porte do lote"
+        verbose_name_plural = "portes do lote"
+
+    def __str__(self):
+        return f"{self.lote} · {self.porte}"

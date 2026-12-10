@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Onde atende · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% endblock %}
+{% block largura_cabecalho %}max-w-3xl{% endblock %}
+{% block largura %}max-w-3xl{% endblock %}
+
+{% block content %}
+{% comment %}O que atendo · Onde atende (T-019 · `catalogo.html` G12, G14). O formulário do cadastro (8, 8b, 8c) com o que já está salvo. As faltas do 8c travam o "Salvar" e dizem o que falta por cidade. Tirar bairro ou cidade vale para as reservas novas; as já marcadas continuam valendo, e o aviso diz quantas e onde (pendência 29).{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }} · Catálogo · O que atendo</p>
+    <h1 class="font-display text-titulo-pagina font-bold">Onde atende</h1>
+    <p class="text-base">Cidades que a van atende. Em cada cidade, a cidade inteira ou só alguns bairros. As vagas continuam por cidade, em Vagas.</p>
+</header>
+
+<form method="post" class="mt-4 space-y-4" data-onde-atende-form>
+    {% csrf_token %}
+    <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+    {% include "catalogo/_cidades.html" with prefixo="movel" com_modo=True sujeito="a van" %}
+    <p class="text-sm text-text-muted">Tirar um bairro ou uma cidade vale para as reservas novas. As já marcadas continuam valendo.</p>
+    {% include "catalogo/_faltas.html" %}
+    <div class="flex justify-end gap-3">
+        <a href="{% url 'catalogo_o_que_atendo' %}?unidade={{ fornecedor.uuid }}" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Cancelar</a>
+        <button type="submit" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar</button>
+    </div>
+</form>
+{% endblock %}

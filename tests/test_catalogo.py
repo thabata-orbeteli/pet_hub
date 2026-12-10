@@ -8,7 +8,17 @@ from django.utils import timezone
 
 from catalogo.admin import ItemCatalogoForm
 from catalogo.models import AplicabilidadeServico, ItemCatalogo, PrecoServico, Servico
-from catalogo.services import AncoraInvalida, definir_ancora, gerar_matriz, servico_aplicavel, servicos_aplicaveis
+from catalogo.services import (
+    AcrescimoPelagem,
+    AncoraInvalida,
+    PrecoETempo,
+    chave_da_celula,
+    definir_ancora,
+    gerar_matriz,
+    regerar_matriz,
+    servico_aplicavel,
+    servicos_aplicaveis,
+)
 from pets.models import PELAGENS_POR_ESPECIE, Especie, Pelagem, Porte
 
 seed = import_module("catalogo.migrations.0002_seed_servicos").seed
@@ -356,75 +366,112 @@ def test_c4_duracao_zero_e_recusada_pelo_banco(itens_de_catalogo):
         )
 
 
-# ─── gerar_matriz — função pura (§5.6) ───
+# ─── gerar_matriz — cadastro em lote sem multiplicadores (§5.6, K6 revisto, L25) ───
 
 TODOS_OS_PORTES_DE_CAO = {Porte.MINI, Porte.PEQUENO, Porte.MEDIO, Porte.GRANDE, Porte.GIGANTE}
 TODOS_OS_PORTES_DE_GATO = {Porte.PEQUENO, Porte.MEDIO, Porte.GRANDE}
 
+# A tabela de balcão do mock (`catalogo.html` G1): banho por porte e a pelagem
+# como acréscimo.
+BANHO_POR_PORTE = {
+    Porte.MINI: PrecoETempo(5000, 40),
+    Porte.PEQUENO: PrecoETempo(6000, 50),
+    Porte.MEDIO: PrecoETempo(8000, 60),
+    Porte.GRANDE: PrecoETempo(10000, 80),
+    Porte.GIGANTE: PrecoETempo(14000, 100),
+}
+ACRESCIMO_DO_MOCK = {
+    Pelagem.CURTO: AcrescimoPelagem(minutos=0, centavos=0),
+    Pelagem.DUPLO: AcrescimoPelagem(minutos=20, centavos=2000),
+    Pelagem.LONGO: AcrescimoPelagem(minutos=15, centavos=1500),
+    Pelagem.ENCARACOLADO: AcrescimoPelagem(minutos=20, centavos=2000),
+    Pelagem.DURO: AcrescimoPelagem(minutos=15, centavos=1500),
+}
+
+
+def _gerar(item, especie=Especie.CAO, *, por_porte=None, acrescimo=None, cobra=True, modo=PrecoServico.Modo.COBRADO):
+    if por_porte is None:
+        por_porte = BANHO_POR_PORTE if especie == Especie.CAO else {p: PrecoETempo(7000, 50) for p in TODOS_OS_PORTES_DE_GATO}
+    return gerar_matriz(
+        item,
+        especie,
+        modo,
+        por_porte,
+        ACRESCIMO_DO_MOCK if acrescimo is None else acrescimo,
+        cobra_por_pelagem=cobra,
+    )
+
+
+def _por_chave(celulas):
+    return {(str(c.porte), str(c.pelagem)): c for c in celulas}
+
 
 @pytest.mark.django_db
 def test_gerar_matriz_banho_cao_cinco_portes_gera_25_celulas(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos=TODOS_OS_PORTES_DE_CAO,
-    )
-    assert len(celulas) == 25
+    assert len(_gerar(itens_de_catalogo["item_banho_a"])) == 25
 
 
 @pytest.mark.django_db
 def test_gerar_matriz_banho_gato_tres_portes_gera_6_celulas(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.GATO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos=TODOS_OS_PORTES_DE_GATO,
+    """Gato tem tabela própria: os 3 portes e as 2 pelagens dele (C1, C2)."""
+    assert len(_gerar(itens_de_catalogo["item_banho_a"], Especie.GATO, acrescimo={})) == 6
+
+
+@pytest.mark.django_db
+def test_gerar_matriz_celula_e_o_porte_mais_o_acrescimo_da_pelagem(itens_de_catalogo):
+    """O mock G1 → G2: banho mini R$ 50 / 40 min; duplo soma 20 min e R$ 20."""
+    celulas = _por_chave(_gerar(itens_de_catalogo["item_banho_a"]))
+
+    assert (celulas[("MINI", "CURTO")].preco_centavos, celulas[("MINI", "CURTO")].duracao_minutos) == (5000, 40)
+    assert (celulas[("MINI", "DUPLO")].preco_centavos, celulas[("MINI", "DUPLO")].duracao_minutos) == (7000, 60)
+    assert (celulas[("GIGANTE", "LONGO")].preco_centavos, celulas[("GIGANTE", "LONGO")].duracao_minutos) == (
+        15500,
+        115,
     )
-    assert len(celulas) == 6
+
+
+@pytest.mark.django_db
+def test_gerar_matriz_sem_cobro_a_mais_a_pelagem_soma_so_tempo(itens_de_catalogo):
+    """§5.6 — "Cobro a mais por pelagem" desligado: o tempo a mais continua
+    (é agenda), o valor a mais não entra."""
+    celulas = _por_chave(_gerar(itens_de_catalogo["item_banho_a"], cobra=False))
+
+    assert celulas[("MINI", "DUPLO")].preco_centavos == 5000
+    assert celulas[("MINI", "DUPLO")].duracao_minutos == 60
+    assert all(c.preco_centavos == BANHO_POR_PORTE[c.porte].preco_centavos for c in celulas.values())
+
+
+@pytest.mark.django_db
+def test_gerar_matriz_pelagem_sem_acrescimo_declarado_soma_zero(itens_de_catalogo):
+    celulas = _por_chave(_gerar(itens_de_catalogo["item_banho_a"], acrescimo={}))
+
+    assert all(
+        (c.preco_centavos, c.duracao_minutos)
+        == (BANHO_POR_PORTE[c.porte].preco_centavos, BANHO_POR_PORTE[c.porte].duracao_minutos)
+        for c in celulas.values()
+    )
 
 
 @pytest.mark.django_db
 def test_gerar_matriz_tosa_maquina_cao_nao_cria_curto_duplo_duro(itens_de_catalogo, duas_empresas):
+    """O bloqueio da plataforma (§5.7) nunca vira célula: na tela é "—"."""
     tosa_maquina = Servico.objects.get(slug="tosa-maquina")
     item_tosa = ItemCatalogo.objects.create(fornecedor=duas_empresas.fornecedor_a_fixo, servico=tosa_maquina)
 
-    celulas = gerar_matriz(
-        item_tosa,
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos=TODOS_OS_PORTES_DE_CAO,
-    )
+    celulas = _gerar(item_tosa)
 
-    pelagens_geradas = {c.pelagem for c in celulas}
-    assert pelagens_geradas == {Pelagem.LONGO, Pelagem.ENCARACOLADO}
+    assert {c.pelagem for c in celulas} == {Pelagem.LONGO, Pelagem.ENCARACOLADO}
     assert len(celulas) == 10
+    # O mock G2: tosa na máquina mini R$ 70 / 50 min + longo (15 min, R$ 15).
+    mini_longo = _por_chave(_gerar(item_tosa, por_porte={Porte.MINI: PrecoETempo(7000, 50)}))[("MINI", "LONGO")]
+    assert (mini_longo.preco_centavos, mini_longo.duracao_minutos) == (8500, 65)
 
 
 @pytest.mark.django_db
-def test_gerar_matriz_portes_atendidos_parcial_nao_cria_gigante(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.MINI, Porte.PEQUENO},
-    )
+def test_gerar_matriz_porte_fora_do_lote_nao_gera_celula(itens_de_catalogo):
+    por_porte = {Porte.MINI: PrecoETempo(5000, 40), Porte.PEQUENO: PrecoETempo(6000, 50)}
+
+    celulas = _gerar(itens_de_catalogo["item_banho_a"], por_porte=por_porte)
 
     assert Porte.GIGANTE not in {c.porte for c in celulas}
     assert len(celulas) == 10  # 2 portes × 5 pelagens
@@ -435,179 +482,226 @@ def test_gerar_matriz_portes_atendidos_parcial_nao_cria_gigante(itens_de_catalog
 def test_gerar_matriz_gato_com_porte_de_cao_falha_cedo_com_valueerror(itens_de_catalogo, porte_invalido):
     """C1 na porta da função (§2.2) — gato só aceita PEQUENO, MEDIO, GRANDE."""
     with pytest.raises(ValueError):
-        gerar_matriz(
+        _gerar(itens_de_catalogo["item_banho_a"], Especie.GATO, por_porte={porte_invalido: PrecoETempo(7000, 50)})
+
+
+@pytest.mark.django_db
+def test_gerar_matriz_gato_com_acrescimo_de_pelagem_de_cao_falha(itens_de_catalogo):
+    """C2 (§3.6) — gato só tem CURTO e LONGO; acréscimo de DUPLO para gato é erro
+    de quem chama, não um valor ignorado em silêncio."""
+    with pytest.raises(ValueError):
+        _gerar(
             itens_de_catalogo["item_banho_a"],
             Especie.GATO,
-            preco_base_centavos=9000,
-            duracao_base_minutos=60,
-            modo_base=PrecoServico.Modo.COBRADO,
-            multiplicadores_porte={},
-            multiplicadores_pelagem={},
-            portes_atendidos={porte_invalido},
+            acrescimo={Pelagem.DUPLO: AcrescimoPelagem(minutos=10)},
         )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("valor", [PrecoETempo(0, 40), PrecoETempo(5000, 0)])
+def test_gerar_matriz_recusa_preco_ou_tempo_zero_no_porte(itens_de_catalogo, valor):
+    """C3 e C4 na porta — o banco recusaria depois, no meio da gravação."""
+    with pytest.raises(ValueError):
+        _gerar(itens_de_catalogo["item_banho_a"], por_porte={Porte.MINI: valor})
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("acrescimo", [AcrescimoPelagem(minutos=-5), AcrescimoPelagem(centavos=-100)])
+def test_gerar_matriz_recusa_acrescimo_negativo(itens_de_catalogo, acrescimo):
+    with pytest.raises(ValueError):
+        _gerar(itens_de_catalogo["item_banho_a"], acrescimo={Pelagem.LONGO: acrescimo})
 
 
 @pytest.mark.django_db
 def test_gerar_matriz_gato_com_porte_invalido_nao_gera_celula_alguma(itens_de_catalogo):
     """A validação falha ANTES de gerar qualquer célula — nunca parcial."""
     with pytest.raises(ValueError):
-        gerar_matriz(
+        _gerar(
             itens_de_catalogo["item_banho_a"],
             Especie.GATO,
-            preco_base_centavos=9000,
-            duracao_base_minutos=60,
-            modo_base=PrecoServico.Modo.COBRADO,
-            multiplicadores_porte={},
-            multiplicadores_pelagem={},
-            portes_atendidos={Porte.MEDIO, Porte.GIGANTE},
+            por_porte={Porte.MEDIO: PrecoETempo(7000, 50), Porte.GIGANTE: PrecoETempo(9000, 70)},
         )
     assert PrecoServico.objects.count() == 0
 
 
 @pytest.mark.django_db
 def test_gerar_matriz_nao_persiste(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos=TODOS_OS_PORTES_DE_CAO,
-    )
+    celulas = _gerar(itens_de_catalogo["item_banho_a"])
 
     assert PrecoServico.objects.count() == 0
     assert all(c.pk is None for c in celulas)
 
 
 @pytest.mark.django_db
-def test_gerar_matriz_modo_base_aplicado_em_toda_celula(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.INCLUSO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos=TODOS_OS_PORTES_DE_CAO,
-    )
+def test_gerar_matriz_modo_aplicado_em_toda_celula(itens_de_catalogo):
+    """"Incluso no banho" também tem preço e tempo por porte — o preço avulso (§5.2)."""
+    celulas = _gerar(itens_de_catalogo["item_banho_a"], modo=PrecoServico.Modo.INCLUSO)
 
     assert all(c.modo == PrecoServico.Modo.INCLUSO for c in celulas)
+    assert all(c.preco_centavos > 0 for c in celulas)
+
+
+# ─── regerar_matriz — gerar de novo mantém os ajustes à mão (§5.6, G11) ───
+
+
+def _gravar(celulas):
+    PrecoServico.objects.bulk_create(celulas)
+
+
+def _do_banco(item):
+    return list(PrecoServico.objects.filter(item_catalogo=item))
 
 
 @pytest.mark.django_db
-def test_gerar_matriz_arredonda_preco_para_cima_na_dezena_de_centavos(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={Porte.GIGANTE: 1.111},  # 9000 × 1,111 = 9999
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.GIGANTE},
+def test_regerar_mantem_a_celula_ajustada_e_avisa_quantas(itens_de_catalogo):
+    """gerar → ajustar uma célula → gerar de novo (o dono mudou o preço do
+    gigante): a ajustada fica como estava, as outras seguem o lote novo, e o
+    aviso conta 1."""
+    item = itens_de_catalogo["item_banho_a"]
+    _gravar(_gerar(item))
+    PrecoServico.objects.filter(item_catalogo=item, porte="GIGANTE", pelagem="DUPLO").update(
+        preco_centavos=16000, duracao_minutos=120
+    )
+    ajustadas = {("CAO", "GIGANTE", "DUPLO")}
+    novo_lote = {**BANHO_POR_PORTE, Porte.GIGANTE: PrecoETempo(15000, 110)}
+
+    resultado = regerar_matriz(_do_banco(item), _gerar(item, por_porte=novo_lote), ajustadas)
+    PrecoServico.objects.bulk_update(resultado.celulas, ["modo", "preco_centavos", "duracao_minutos"])
+
+    assert resultado.mantidas == 1
+    celulas = _por_chave(_do_banco(item))
+    assert (celulas[("GIGANTE", "DUPLO")].preco_centavos, celulas[("GIGANTE", "DUPLO")].duracao_minutos) == (16000, 120)
+    assert (celulas[("GIGANTE", "LONGO")].preco_centavos, celulas[("GIGANTE", "LONGO")].duracao_minutos) == (16500, 125)
+    assert len(celulas) == 25
+
+
+@pytest.mark.django_db
+def test_regerar_com_recalcular_esses_tambem_sobrescreve_a_ajustada(itens_de_catalogo):
+    item = itens_de_catalogo["item_banho_a"]
+    _gravar(_gerar(item))
+    PrecoServico.objects.filter(item_catalogo=item, porte="GIGANTE", pelagem="DUPLO").update(preco_centavos=99000)
+
+    resultado = regerar_matriz(
+        _do_banco(item), _gerar(item), {("CAO", "GIGANTE", "DUPLO")}, recalcular_ajustadas=True
+    )
+    PrecoServico.objects.bulk_update(resultado.celulas, ["modo", "preco_centavos", "duracao_minutos"])
+
+    assert resultado.mantidas == 0
+    gigante_duplo = _por_chave(_do_banco(item))[("GIGANTE", "DUPLO")]
+    assert (gigante_duplo.modo, gigante_duplo.preco_centavos, gigante_duplo.duracao_minutos) == (
+        PrecoServico.Modo.COBRADO,
+        14000 + 2000,
+        100 + 20,
     )
 
-    assert all(c.preco_centavos == 10000 for c in celulas)
-
 
 @pytest.mark.django_db
-def test_gerar_matriz_preco_exato_na_dezena_nao_sobe(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={},
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.MEDIO},
+def test_regerar_cria_a_celula_do_porte_novo_e_nao_toca_a_que_ficou_de_fora(itens_de_catalogo):
+    """Porte novo no lote = células novas (sem `pk`). A célula que a geração não
+    alcança não é apagada nem mudada por regerar — tirar porte é outra decisão."""
+    item = itens_de_catalogo["item_banho_a"]
+    _gravar(_gerar(item, por_porte={Porte.MINI: PrecoETempo(5000, 40), Porte.PEQUENO: PrecoETempo(6000, 50)}))
+
+    resultado = regerar_matriz(
+        _do_banco(item), _gerar(item, por_porte={Porte.MINI: PrecoETempo(5500, 40), Porte.MEDIO: PrecoETempo(8000, 60)}), set()
     )
 
-    assert all(c.preco_centavos == 9000 for c in celulas)
+    novas = [c for c in resultado.celulas if c.pk is None]
+    assert {c.porte for c in novas} == {Porte.MEDIO}
+    assert len(novas) == 5
+    assert not any(c.porte == "PEQUENO" for c in resultado.celulas)
+    mini = {str(c.pelagem): (c.preco_centavos, c.duracao_minutos) for c in resultado.celulas if c.porte == "MINI"}
+    assert mini == {
+        str(pelagem): (5500 + acrescimo.centavos, 40 + acrescimo.minutos) for pelagem, acrescimo in ACRESCIMO_DO_MOCK.items()
+    }
+    PrecoServico.objects.bulk_update([c for c in resultado.celulas if c.pk], ["modo", "preco_centavos", "duracao_minutos"])
+    assert {(c.preco_centavos, c.duracao_minutos) for c in _do_banco(item) if c.porte == "PEQUENO" and c.pelagem == "CURTO"} == {
+        (6000, 50)
+    }
 
 
 @pytest.mark.django_db
-def test_gerar_matriz_arredonda_duracao_para_multiplo_de_5_mais_proximo(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=45,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={Porte.GIGANTE: 1.5},  # 45 × 1,5 = 67,5 → 70 (empate sobe)
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.GIGANTE},
+def test_regerar_nunca_cria_celula_bloqueada_pela_plataforma(itens_de_catalogo, duas_empresas):
+    """O bloqueio (§5.7) não é editável: nem uma chave "ajustada" que aponte
+    para a pelagem bloqueada faz a célula nascer."""
+    tosa_maquina = Servico.objects.get(slug="tosa-maquina")
+    item = ItemCatalogo.objects.create(fornecedor=duas_empresas.fornecedor_a_fixo, servico=tosa_maquina)
+
+    # Uma célula bloqueada herdada (dado antigo, anterior ao bloqueio) e marcada
+    # como ajustada: regerar não a devolve para gravar, nem recalculada.
+    herdada = PrecoServico(
+        item_catalogo=item,
+        especie=Especie.CAO,
+        porte=Porte.MINI,
+        pelagem=Pelagem.CURTO,
+        modo=PrecoServico.Modo.COBRADO,
+        preco_centavos=7000,
+        duracao_minutos=50,
     )
 
-    assert all(c.duracao_minutos == 70 for c in celulas)
+    resultado = regerar_matriz([herdada], _gerar(item), {("CAO", "MINI", "CURTO")}, recalcular_ajustadas=True)
+
+    assert {c.pelagem for c in resultado.celulas} == {Pelagem.LONGO, Pelagem.ENCARACOLADO}
+    assert herdada not in resultado.celulas
 
 
 @pytest.mark.django_db
-def test_gerar_matriz_arredonda_duracao_para_baixo_quando_mais_proximo(itens_de_catalogo):
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={Porte.MEDIO: 1.11},  # 60 × 1,11 = 66,6 → 65
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.MEDIO},
-    )
+def test_regerar_duas_vezes_da_o_mesmo_resultado_sem_celula_nova(itens_de_catalogo):
+    item = itens_de_catalogo["item_banho_a"]
+    _gravar(_gerar(item))
+    ajustadas = {("CAO", "MINI", "CURTO")}
+    PrecoServico.objects.filter(item_catalogo=item, porte="MINI", pelagem="CURTO").update(preco_centavos=5200)
 
-    assert all(c.duracao_minutos == 65 for c in celulas)
+    for _ in range(2):
+        resultado = regerar_matriz(_do_banco(item), _gerar(item), ajustadas)
+        assert all(c.pk is not None for c in resultado.celulas)
+        PrecoServico.objects.bulk_update(resultado.celulas, ["modo", "preco_centavos", "duracao_minutos"])
+        assert resultado.mantidas == 1
 
-
-@pytest.mark.django_db
-def test_gerar_matriz_duracao_nunca_cai_a_zero(itens_de_catalogo):
-    """Protege a C4 — base pequena com fator fracionário não pode zerar."""
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=9000,
-        duracao_base_minutos=10,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={Porte.MINI: 0.1},  # 10 × 0,1 = 1 → pisa em 5
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.MINI},
-    )
-
-    assert all(c.duracao_minutos == 5 for c in celulas)
-
-
-# ─── Achados do ultrareview — regressão ───
+    assert PrecoServico.objects.filter(item_catalogo=item).count() == 25
+    assert _por_chave(_do_banco(item))[("MINI", "CURTO")].preco_centavos == 5200
 
 
 @pytest.mark.django_db
+def test_regerar_nao_toca_o_banco(itens_de_catalogo, django_assert_num_queries):
+    item = itens_de_catalogo["item_banho_a"]
+    _gravar(_gerar(item))
+    existentes = _do_banco(item)
+    geradas = _gerar(item, por_porte={**BANHO_POR_PORTE, Porte.MINI: PrecoETempo(5500, 45)})
+
+    with django_assert_num_queries(0):
+        regerar_matriz(existentes, geradas, set())
+
+
+def test_chave_da_celula_casa_enum_e_str():
+    """O que sai do banco é `str`; o que sai de `gerar_matriz` é o membro do enum."""
+    do_banco = PrecoServico(especie="CAO", porte="MINI", pelagem="CURTO")
+    gerada = PrecoServico(especie=Especie.CAO, porte=Porte.MINI, pelagem=Pelagem.CURTO)
+
+    assert chave_da_celula(do_banco) == chave_da_celula(gerada) == ("CAO", "MINI", "CURTO")
+
+
+# ─── A receita do seed — fator só na demonstração (§3.4.4) ───
+
+
 @pytest.mark.parametrize(
-    "preco_base_centavos,fator,esperado",
+    "preco_centavos,esperado",
     [
-        (3000, 1.1, 3300),  # 3000 × 1.1 = 3300.0000000000005 em float
-        (6000, 1.1, 6600),  # 6000 × 1.1 = 6600.000000000001 em float
-        (9000, 1.111, 10000),  # não-exato de verdade continua subindo
+        (3000 * 1.1, 3300),  # 3300.0000000000005 em float
+        (6000 * 1.1, 6600),  # 6600.000000000001 em float
+        (9000 * 1.111, 10000),  # não-exato de verdade continua subindo
+        (9000, 9000),
     ],
 )
-def test_gerar_matriz_preco_nao_sobe_por_ruido_de_ponto_flutuante(
-    itens_de_catalogo, preco_base_centavos, fator, esperado
-):
-    """9000 × 1.1 vira 9900.000000000002 em Python — sem normalizar para
-    inteiro antes do módulo por 10, isso empurrava o preço uma dezena
-    inteira além do que a base × fator realmente valem."""
-    celulas = gerar_matriz(
-        itens_de_catalogo["item_banho_a"],
-        Especie.CAO,
-        preco_base_centavos=preco_base_centavos,
-        duracao_base_minutos=60,
-        modo_base=PrecoServico.Modo.COBRADO,
-        multiplicadores_porte={Porte.GRANDE: fator},
-        multiplicadores_pelagem={},
-        portes_atendidos={Porte.GRANDE},
-    )
+def test_receita_do_seed_preco_nao_sobe_por_ruido_de_ponto_flutuante(preco_centavos, esperado):
+    seed_demo = import_module("nucleo.management.commands.seed_demo")
+    assert seed_demo._preco_da_receita(preco_centavos) == esperado
 
-    assert all(c.preco_centavos == esperado for c in celulas)
+
+@pytest.mark.parametrize("duracao,esperado", [(67.5, 70), (66.6, 65), (1, 5)])
+def test_receita_do_seed_duracao_no_multiplo_de_5_com_piso(duracao, esperado):
+    seed_demo = import_module("nucleo.management.commands.seed_demo")
+    assert seed_demo._duracao_da_receita(duracao) == esperado
 
 
 @pytest.mark.django_db
@@ -670,13 +764,4 @@ def test_gerar_matriz_consulta_aplicabilidade_uma_vez_por_pelagem(itens_de_catal
     gerava até 25 queries (5 portes × 5 pelagens) para uma resposta que só
     tem 5 valores possíveis."""
     with django_assert_max_num_queries(len(PELAGENS_POR_ESPECIE[Especie.CAO])):
-        gerar_matriz(
-            itens_de_catalogo["item_banho_a"],
-            Especie.CAO,
-            preco_base_centavos=9000,
-            duracao_base_minutos=60,
-            modo_base=PrecoServico.Modo.COBRADO,
-            multiplicadores_porte={},
-            multiplicadores_pelagem={},
-            portes_atendidos=TODOS_OS_PORTES_DE_CAO,
-        )
+        _gerar(itens_de_catalogo["item_banho_a"])

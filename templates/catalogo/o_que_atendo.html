@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}O que atendo · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% endblock %}
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
+{% block content %}
+{% comment %}Catálogo · O que atendo (T-019 · `catalogo.html` G3, G7, G9, G10, G13; `docs/arch/telas.md` §17.11.14). A declaração de aptidão vira filtro da busca. Espécies e portes saem do lote (atender um porte é ter preço nele, §3.4.7) e aqui são resumo. Condições: atende ou não + minutos a mais (o acréscimo em dinheiro é step 2). Pet Shop: taxi dog em três estados (G50), com bairros, teto de tempo fora (N8) e deslocamento médio. Pet Móvel: sem taxi dog; "Onde atende" uma linha por cidade, "Cidade inteira" ou "{N} bairros", e "Editar" abre o formulário do cadastro (G12–G14).{% endcomment %}
+{% include "catalogo/_abas.html" %}
+
+<div class="mt-4 space-y-4">
+    {% include "catalogo/_faltas.html" %}
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-especies>
+        <h2 class="font-display text-lg font-bold">Espécies e portes</h2>
+        <ul class="mt-2 space-y-1 text-base">
+            {% for e in especies %}<li><strong class="font-semibold">{{ e.nome }}:</strong> {% if e.portes %}{{ e.portes|join:", " }}{% else %}não atende{% endif %}</li>{% endfor %}
+        </ul>
+        <p class="mt-2 text-sm text-text-muted">Para mudar, preencha ou apague o preço do porte em <a href="{% url 'catalogo_servicos' %}?unidade={{ fornecedor.uuid }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Serviços e preços</a>.</p>
+    </section>
+
+    <form method="post" class="rounded-xl border border-border bg-surface-raised p-4" data-condicoes>
+        {% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="bloco" value="condicoes">
+        <h2 class="font-display text-lg font-bold">Condições do pet</h2>
+        <div class="mt-3 space-y-3">
+            {% for p in politicas %}
+            <div class="flex flex-wrap items-center gap-3" data-condicao="{{ p.condicao.slug }}">
+                <p class="w-48 text-base font-semibold">{{ p.condicao.nome }}</p>
+                {% if p.atende %}{% include "catalogo/_seletor.html" with nome="condicao_"|add:p.condicao.slug valor="atendo" opcoes=opcoes_condicao rotulo=p.condicao.nome %}{% else %}{% include "catalogo/_seletor.html" with nome="condicao_"|add:p.condicao.slug valor="nao" opcoes=opcoes_condicao rotulo=p.condicao.nome %}{% endif %}
+                <label class="flex items-center gap-1 text-sm">Leva <input type="text" inputmode="numeric" name="condicao_{{ p.condicao.slug }}_min" value="{{ p.acrescimo_minutos }}" class="min-h-toque w-16 rounded-md border border-text-muted bg-surface-raised px-2" aria-label="{{ p.condicao.nome }}, minutos a mais"> min a mais</label>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="mt-2 text-sm text-text-muted">O idoso é calculado pelo nascimento do pet.</p>
+        <div class="mt-3 flex justify-end"><button type="submit" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar condições</button></div>
+    </form>
+
+    {% if movel %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-onde-atende>
+        <div class="flex items-center justify-between gap-2">
+            <h2 class="font-display text-lg font-bold">Onde atende</h2>
+            <a href="{% url 'catalogo_onde_atende' %}?unidade={{ fornecedor.uuid }}" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Editar</a>
+        </div>
+        <ul class="mt-2 space-y-1 text-base">
+            {% for linha in cidades_movel %}{% if linha.marcada %}
+            <li class="flex justify-between gap-2"><span>{{ linha.cidade.nome }}</span><span class="text-text-muted">{% if linha.inteira %}Cidade inteira{% else %}{{ linha.bairros|length }} bairro{{ linha.bairros|length|pluralize }}{% endif %}</span></li>
+            {% endif %}{% empty %}{% endfor %}
+        </ul>
+        <p class="mt-2 text-sm text-text-muted">As vagas continuam por cidade, em Vagas.</p>
+    </section>
+    {% else %}
+    <form method="post" class="space-y-3 rounded-xl border border-border bg-surface-raised p-4" data-taxi-dog>
+        {% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="bloco" value="taxi_dog">
+        <h2 class="font-display text-lg font-bold">Taxi dog</h2>
+        {% include "catalogo/_seletor.html" with nome="taxi_dog_modo" valor=taxi.modo opcoes=modos_taxi rotulo="Taxi dog" %}
+        <div class="flex flex-wrap gap-4">
+            <label class="text-sm">Preço por reserva (só "Ofereço com preço")<span class="mt-1 flex items-center gap-1">R$ <input type="text" inputmode="decimal" name="taxi_dog_preco" value="{{ taxi.preco }}" class="min-h-toque w-24 rounded-md border border-text-muted bg-surface-raised px-2"></span></label>
+            <label class="text-sm">Teto de tempo fora de casa<span class="mt-1 flex items-center gap-1"><input type="text" inputmode="numeric" name="teto" value="{{ taxi.teto }}" class="min-h-toque w-20 rounded-md border border-text-muted bg-surface-raised px-2"> min</span></label>
+            <label class="text-sm">Deslocamento médio<span class="mt-1 flex items-center gap-1"><input type="text" inputmode="numeric" name="deslocamento" value="{{ taxi.deslocamento }}" class="min-h-toque w-20 rounded-md border border-text-muted bg-surface-raised px-2"> min</span></label>
+        </div>
+        <p class="text-base font-semibold">Bairros onde o taxi dog busca e leva</p>
+        {% include "catalogo/_cidades.html" with cidades=cidades_taxi prefixo="taxi" com_modo=False sujeito="o taxi dog" %}
+        <p class="text-sm text-text-muted">Tirar um bairro vale para as reservas novas; as já marcadas continuam valendo.</p>
+        <div class="flex justify-end"><button type="submit" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar taxi dog</button></div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

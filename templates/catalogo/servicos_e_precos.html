@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Catálogo · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% endblock %}
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
+{% block content %}
+{% comment %}Catálogo · Serviços e preços (T-019, `docs/arch/telas.md` §17.11.14 · `catalogo.html` G1, G4, G5). Cadastro em lote sem multiplicadores (K6 revisto): por serviço, o modo e o preço e o tempo POR PORTE; a pelagem é acréscimo — tempo sempre, valor só com "Cobro a mais por pelagem". "Gerar tabela" grava o lote e monta a matriz (`catalogo.services.salvar_lote`); os ajustes à mão são mantidos. Gato tem tabela própria (`?especie=GATO`).{% endcomment %}
+{% include "catalogo/_abas.html" %}
+
+<div class="mt-4 space-y-4">
+    <p class="flex gap-2 rounded-xl border border-border bg-surface-raised px-4 py-3 text-base">
+        <span>Para cada serviço, o preço e o tempo <strong class="font-semibold">por porte</strong>, como na sua tabela de balcão. A pelagem entra como tempo a mais e, se você cobra, valor a mais. A gente monta a tabela inteira; depois você ajusta só o que for diferente.</span>
+    </p>
+
+    <nav class="flex gap-2" aria-label="Espécie">
+        <a href="?unidade={{ fornecedor.uuid }}&amp;especie=CAO" class="inline-flex min-h-toque items-center rounded-lg px-4 font-semibold {% if especie == 'CAO' %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if especie == 'CAO' %} aria-current="true"{% endif %}>Cão</a>
+        <a href="?unidade={{ fornecedor.uuid }}&amp;especie=GATO" class="inline-flex min-h-toque items-center rounded-lg px-4 font-semibold {% if especie == 'GATO' %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if especie == 'GATO' %} aria-current="true"{% endif %}>Gato</a>
+    </nav>
+    {% if especie == 'GATO' %}<p class="text-sm text-text-muted">Gato tem tabela própria, com os portes e as pelagens de gato.</p>{% endif %}
+
+    {% include "catalogo/_faltas.html" with faltas=erros %}
+
+    <form method="post" class="space-y-4" data-lote>
+        {% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="especie" value="{{ especie }}">
+
+        {% for linha in campos.linhas %}
+        <fieldset class="rounded-xl border border-border bg-surface-raised p-4" data-servico="{{ linha.servico.slug }}">
+            <legend class="sr-only">{{ linha.servico.nome }}</legend>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="font-display text-lg font-bold" aria-hidden="true">{{ linha.servico.nome }}</p>
+                {% if linha.incluso_possivel %}
+                {% include "catalogo/_seletor.html" with nome=linha.nome_modo valor=linha.modo opcoes=modos rotulo="Como cobra "|add:linha.servico.nome %}
+                {% else %}
+                {% include "catalogo/_seletor.html" with nome=linha.nome_modo valor=linha.modo opcoes=modos_banho rotulo="Como cobra "|add:linha.servico.nome %}
+                {% endif %}
+            </div>
+            {% if linha.modo == 'INCLUSO' %}<p class="mt-1 text-sm text-text-muted">Com banho: não cobra, só soma o tempo. Sozinho: cobra o preço abaixo.</p>{% endif %}
+            <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+                {% for p in linha.portes %}
+                <div class="rounded-lg border border-border p-2">
+                    <p class="text-sm font-semibold text-text-muted">{{ p.label }}</p>
+                    <label class="mt-1 flex items-center gap-1 text-sm">R$ <input type="text" inputmode="decimal" name="{{ p.nome_preco }}" value="{{ p.preco }}" aria-label="{{ linha.servico.nome }}, {{ p.label }}, preço em reais" class="min-h-toque w-full rounded-md border border-text-muted bg-surface-raised px-2"></label>
+                    <label class="mt-1 flex items-center gap-1 text-sm"><input type="text" inputmode="numeric" name="{{ p.nome_tempo }}" value="{{ p.tempo }}" aria-label="{{ linha.servico.nome }}, {{ p.label }}, tempo em minutos" class="min-h-toque w-full rounded-md border border-text-muted bg-surface-raised px-2"> min</label>
+                </div>
+                {% endfor %}
+            </div>
+        </fieldset>
+        {% endfor %}
+
+        <fieldset class="rounded-xl border border-border bg-surface-raised p-4" data-pelagem>
+            <legend class="font-display text-lg font-bold">Pelagem</legend>
+            <p class="mt-1 text-base">Quanto tempo a mais cada pelagem leva, em relação ao pelo curto. Isso vale para a agenda, mesmo que você não cobre a mais.</p>
+            <label class="mt-3 inline-flex min-h-toque cursor-pointer items-center gap-2 text-base font-semibold">
+                <input type="checkbox" name="cobra_por_pelagem" value="sim"{% if campos.cobra %} checked{% endif %} class="size-5"> Cobro a mais por pelagem
+            </label>
+            <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-5">
+                {% for p in campos.pelagens %}
+                <div class="rounded-lg border border-border p-2">
+                    <p class="text-sm font-semibold">{{ p.label }}</p>
+                    <label class="mt-1 flex items-center gap-1 text-sm">+ <input type="text" inputmode="numeric" name="{{ p.nome_min }}" value="{{ p.min }}" aria-label="{{ p.label }}, tempo a mais em minutos" class="min-h-toque w-full rounded-md border border-text-muted bg-surface-raised px-2"> min</label>
+                    <label class="mt-1 flex items-center gap-1 text-sm">+ R$ <input type="text" inputmode="decimal" name="{{ p.nome_valor }}" value="{{ p.valor }}" aria-label="{{ p.label }}, valor a mais em reais, só com Cobro a mais por pelagem" class="min-h-toque w-full rounded-md border border-text-muted bg-surface-raised px-2"></label>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="mt-2 text-sm text-text-muted">O valor a mais só entra com "Cobro a mais por pelagem" marcado.</p>
+        </fieldset>
+
+        <div class="flex flex-wrap items-center justify-end gap-3">
+            {% if especie == 'CAO' %}<a href="?unidade={{ fornecedor.uuid }}&amp;especie=GATO" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Configurar gato</a>{% endif %}
+            <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Gerar tabela</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
