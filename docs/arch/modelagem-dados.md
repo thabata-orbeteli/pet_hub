@@ -659,7 +659,11 @@ vê *"sem horários"* em vez de erro. `architecture.md` §4.23.1, caso 4.
 > como está. **Coberta** = já há parada com a chave do UNIQUE (fornecedor, região, data,
 > horário) **ou** a linha do roteiro já gerou parada naquela **semana ISO** (`origem_padrao`) —
 > assim a parada que o dono mudou de horário, cidade ou dia dentro da semana não volta no lugar
-> antigo. ⚠️ Mover para **outra semana** ainda escapa da regra — Dúvida aberta no PR da T-018. Cada parada nasce por `declarar_parada`, com o `Fornecedor`
+> antigo. **Parada gerada não muda de semana** (decidido em 10/12/2026): `editar_parada` recusa
+> levá-la para outra semana ISO — *"Para mudar de semana, feche esta vaga e abra outra no dia
+> novo."* — e o Admin não apaga parada (fecha-se com `ativa=False`), porque a apagada renasceria
+> na geração seguinte. Pelo mesmo motivo, a linha do roteiro se desliga (`ativo=False`) e não se
+> apaga, e a `origem_padrao` só o gerador escreve (no Admin é sempre só leitura). Cada parada nasce por `declarar_parada`, com o `Fornecedor`
 > travado antes de ler o que existe (D3). Linha que estoura o teto ou perdeu a cobertura é
 > **recusada naquela data e a geração segue**. O alarme: buraco do roteiro até hoje +
 > **`HORIZONTE_MINIMO_DIAS` (28)** em fornecedor `APROVADO` vira `logger.error` (Sentry),

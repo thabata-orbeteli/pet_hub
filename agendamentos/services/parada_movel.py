@@ -279,6 +279,22 @@ def _conferir_reservas(parada, atual):
         )
 
 
+MENSAGEM_GERADA_FORA_DA_SEMANA = "Para mudar de semana, feche esta vaga e abra outra no dia novo."
+
+
+def _conferir_semana_da_gerada(parada, atual):
+    """Parada gerada pelo roteiro (`origem_padrao`) muda de dia só dentro da
+    semana ISO dela (T-018, Dúvida 1 — opção 1, decidida em 10/12/2026). O
+    gerador do horizonte sabe que uma data do roteiro está coberta pela semana
+    da parada gerada; movida para outra semana, a data antiga renasceria e a
+    semana de destino ficaria sem geração, sem o alarme ver. A comparação é com
+    a data da linha travada no banco, nunca com a da memória."""
+    if atual.origem_padrao_id is None:
+        return
+    if parada.data.isocalendar()[:2] != atual.data.isocalendar()[:2]:
+        raise ValidationError({"data": MENSAGEM_GERADA_FORA_DA_SEMANA})
+
+
 @transaction.atomic
 def conferir_parada(parada):
     """Tudo que decide se `parada` pode ser salva assim, SEM salvar: trava o
@@ -295,6 +311,7 @@ def conferir_parada(parada):
         if atual.fornecedor_id != fornecedor.pk:
             raise ValueError("A parada não muda de fornecedor.")
         _conferir_reservas(parada, atual)
+        _conferir_semana_da_gerada(parada, atual)
     parada.full_clean()
     validar_declaracao_movel(fornecedor, parada.regiao if parada.regiao_id is not None else None)
     if parada.ativa:

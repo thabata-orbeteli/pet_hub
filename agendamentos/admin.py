@@ -153,9 +153,11 @@ class ParadaMovelAdmin(admin.ModelAdmin):
     autocomplete_fields = ["regiao"]
 
     def get_readonly_fields(self, request, obj=None):
-        # A parada não muda de fornecedor (3.5.5.9); a origem é registro de
-        # qual linha do roteiro a gerou.
-        return ("fornecedor", "origem_padrao") if obj else ()
+        # A parada não muda de fornecedor (3.5.5.9). A origem é registro de
+        # qual linha do roteiro a gerou, e só o gerador a escreve: escolhida à
+        # mão, cobriria uma semana que o roteiro nunca gerou e o alarme do
+        # horizonte não veria o buraco (§4.23.1 caso 4).
+        return ("fornecedor", "origem_padrao") if obj else ("origem_padrao",)
 
     def save_model(self, request, obj, form, change):
         # 3.5.5.9 — salva pelo serviço, com o lock do teto: nunca obj.save().
@@ -163,6 +165,11 @@ class ParadaMovelAdmin(admin.ModelAdmin):
             editar_parada(obj)
         else:
             declarar_parada(obj)
+
+    def has_delete_permission(self, request, obj=None):
+        # Parada se fecha (`ativa=False`, §3.5.3), não se apaga: a apagada
+        # renasceria na geração seguinte do roteiro (T-018, Dúvida 1).
+        return False
 
 
 # §10.10, decisão 4 — a ordem em que a tela mostra; tudo menos o recurso é
@@ -392,6 +399,12 @@ class PadraoParadaMovelAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         # §4.1.1 — salva pelo serviço: nunca obj.save().
         salvar_padrao(obj)
+
+    def has_delete_permission(self, request, obj=None):
+        # A linha do roteiro se desliga (`ativo=False`), não se apaga: apagada,
+        # as paradas que gerou perdem a `origem_padrao` (SET_NULL) e a semana
+        # que o dono mexeu volta a ser gerada no lugar antigo.
+        return False
 
 
 @admin.register(BuscaSemResultado)

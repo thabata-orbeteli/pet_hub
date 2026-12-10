@@ -13,8 +13,11 @@ import threading
 from types import SimpleNamespace
 
 import pytest
+from django.contrib import admin
+from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from agendamentos.admin import PadraoParadaMovelAdmin, ParadaMovelAdmin
 from agendamentos.models import DiaSemana, PadraoParadaMovel, ParadaMovel
 from agendamentos.services import horizonte
 from agendamentos.services.horizonte import (
@@ -24,7 +27,12 @@ from agendamentos.services.horizonte import (
     horizontes_curtos,
     tarefa_do_horizonte,
 )
-from agendamentos.services.parada_movel import editar_parada, salvar_padrao
+from agendamentos.services.parada_movel import (
+    MENSAGEM_GERADA_FORA_DA_SEMANA,
+    declarar_parada,
+    editar_parada,
+    salvar_padrao,
+)
 from fornecedores.models import AtendimentoRegiao, Fornecedor, Van
 from nucleo.parametros import parametro
 from regioes.models import Regiao
@@ -442,3 +450,97 @@ def test_tarefa_alerta_mesmo_quando_o_gerador_quebra(movel, monkeypatch, caplog)
     mensagens = [r.getMessage() for r in erros(caplog)]
     assert any("quebrou" in m for m in mensagens)
     assert any("Horizonte de vagas curto" in m for m in mensagens)
+
+
+
+# ─── Dúvida 1 (opção 1, 10/12/2026): parada gerada não muda de semana ───
+
+
+@pytest.mark.django_db
+def test_parada_gerada_nao_muda_de_semana_e_a_data_antiga_nao_renasce(movel):
+    """Mover a gerada de segunda 21/09 para terça 29/09 (outra semana ISO) é
+    recusado no campo `data`, e o banco fica como estava: a geração seguinte
+    não tem buraco nem duplicata."""
+    roteiro(movel)
+    gerar_horizonte()
+    gerada = paradas(movel, data=SEGUNDAS[0]).get()
+
+    with pytest.raises(ValidationError) as recusa:
+        editar_parada(gerada, data=datetime.date(2026, 9, 29))
+
+    assert recusa.value.message_dict == {"data": [MENSAGEM_GERADA_FORA_DA_SEMANA]}
+    gerada.refresh_from_db()
+    assert gerada.data == SEGUNDAS[0]
+    passar_dias(movel, 2)
+    assert gerar_horizonte().criadas == 0
+    assert list(paradas(movel).values_list("data", flat=True)) == SEGUNDAS
+    assert horizontes_curtos() == []
+
+
+@pytest.mark.django_db
+def test_parada_gerada_muda_de_dia_dentro_da_semana_ate_o_domingo(movel):
+    """Controle: a borda é a semana ISO (segunda a domingo), não "mudou de dia"."""
+    roteiro(movel)
+    gerar_horizonte()
+
+    domingo = editar_parada(paradas(movel, data=SEGUNDAS[0]).get(), data=datetime.date(2026, 9, 27))
+
+    domingo.refresh_from_db()
+    assert domingo.data == datetime.date(2026, 9, 27)
+
+
+@pytest.mark.django_db
+def test_parada_declarada_a_mao_muda_de_semana(movel):
+    """Controle: a regra é da parada GERADA; a declarada à mão não tem semana
+    de roteiro para cobrir."""
+    gerada_a_mao = declarar_parada(
+        ParadaMovel(fornecedor=movel.fornecedor, regiao=movel.cidade, data=SEGUNDAS[0], horario_inicio=T15, vagas=1)
+    )
+
+    editar_parada(gerada_a_mao, data=datetime.date(2026, 9, 29))
+
+    gerada_a_mao.refresh_from_db()
+    assert gerada_a_mao.data == datetime.date(2026, 9, 29)
+
+
+@pytest.mark.django_db
+def test_form_do_admin_recusa_mudar_a_gerada_de_semana_no_campo_data(movel, rf, django_user_model):
+    """No Admin a recusa sai no campo, não em 500 (`ParadaMovelForm._post_clean`)."""
+    roteiro(movel)
+    gerar_horizonte()
+    gerada = paradas(movel, data=SEGUNDAS[0]).get()
+    request = rf.get("/admin/")
+    request.user = django_user_model.objects.create_superuser(username="equipe_t018")
+    Form = ParadaMovelAdmin(ParadaMovel, admin.site).get_form(request, obj=gerada, change=True)
+    dados = {"regiao": movel.cidade.pk, "horario_inicio": "15:00", "vagas": 1, "ativa": "on"}
+
+    outra_semana = Form(data={**dados, "data": "2026-09-29"}, instance=gerada)
+    assert not outra_semana.is_valid()
+    assert outra_semana.errors == {"data": [MENSAGEM_GERADA_FORA_DA_SEMANA]}
+
+    gerada.refresh_from_db()
+    mesma_semana = Form(data={**dados, "data": "2026-09-22"}, instance=gerada)
+    assert mesma_semana.is_valid(), mesma_semana.errors
+
+
+@pytest.mark.parametrize("modelo, classe", [(ParadaMovel, ParadaMovelAdmin), (PadraoParadaMovel, PadraoParadaMovelAdmin)])
+def test_admin_da_parada_e_do_roteiro_nao_oferece_apagar(rf, modelo, classe):
+    """Parada se fecha (`ativa=False`) e a linha do roteiro se desliga
+    (`ativo=False`), nenhuma se apaga: a parada apagada renasceria na geração
+    seguinte, e o roteiro apagado deixaria as geradas sem `origem_padrao`. Sem a
+    permissão, some também a ação "apagar selecionados"."""
+    request = rf.get("/admin/")
+    request.user = SimpleNamespace(is_active=True, is_staff=True, is_superuser=True, has_perm=lambda *a, **k: True)
+    modelo_admin = classe(modelo, admin.site)
+
+    assert modelo_admin.has_delete_permission(request) is False
+    assert "delete_selected" not in modelo_admin.get_actions(request)
+
+
+def test_origem_da_parada_nunca_se_escolhe_no_admin():
+    """Só o gerador grava `origem_padrao`: na criação à mão ela também é
+    só leitura, para não cobrir uma semana que o roteiro nunca gerou."""
+    modelo_admin = ParadaMovelAdmin(ParadaMovel, admin.site)
+
+    assert "origem_padrao" in modelo_admin.get_readonly_fields(None, obj=None)
+    assert "origem_padrao" in modelo_admin.get_readonly_fields(None, obj=ParadaMovel(pk=1))
