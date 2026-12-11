@@ -689,6 +689,28 @@ vê *"sem horários"* em vez de erro. `architecture.md` §4.23.1, caso 4.
 > `parada_movel_fechada_pelo_roteiro_so_fechada`: parada aberta nunca está marcada — reabrir por
 > qualquer caminho (`editar_parada`) apaga o marcador. Com cliente, a parada não fecha: o aviso ao
 > tutor é o pedido de remarcação (T-024, §17.11.11).
+>
+> ✅ **A parada que fica só para quem já está (G122 (b), T-024; decidido pela Thábata em
+> 11/12/2026).** A parada que a mudança do roteiro tirou do lugar (*"Tirar"*, mudar a linha ou
+> *"Só por um período"*) e que tem cliente — **Pix pendente conta** — ganha
+> **`so_quem_ja_esta`**: **sai da venda na hora** (busca, grade, `vagas_livres_movel`, reserva e
+> remarcação a recusam), as vagas descem ao que os clientes usam (o teto não conta vaga que
+> ninguém pode ocupar) e ela **fecha sozinha quando esvazia** (`fechar_esvaziadas`: depois da
+> resposta ao pedido, da expiração do Pix e no horizonte diário, travando Fornecedor → parada e
+> reconferindo). CHECK `parada_movel_so_quem_ja_esta_so_aberta`; fechar ou mudar de lugar
+> (`editar_parada`) zera. A linha que volta tira a marca e devolve a parada à venda — e o
+> pedido aberto dos clientes dela fica `SEM_EFEITO`. Fecha com `fechada_pelo_roteiro` só quando
+> a linha de origem está desligada; a soltada da linha fecha como à mão.
+>
+> ✅ **`PedidoRemarcacao` (T-024, §17.11.11)** — tabela própria, **um aberto por reserva**
+> (UNIQUE parcial `estado = ABERTO`): `pedido_por` (o dono), `alcance` `PARA_SEMPRE | PERIODO`
+> (+ `periodo_de`/`periodo_ate`, CHECK), `mudanca` (a frase), `sugestoes` (os 2 horários
+> enviados, foto), `estado` `ABERTO | REMARCADO | CANCELADO | SEM_EFEITO` (+ `respondido_em`,
+> CHECK), **`inicio_atingido`** (o horário que a mudança atingiu — o pedido só vale enquanto a
+> reserva tem pet nele e ele não começou: o pedido velho não vira remarcação de graça) e
+> `fechar_ao_sair` (Pet Shop, período: o pedaço por profissional que ficou aberto só por este
+> cliente e fecha quando ele sai). Nasce **depois** do commit da mudança do dono, uma transação
+> por reserva, Reserva → Pedido; a resposta trava Pet → Reserva → Pedido (§10.9).
  
 ##### 3.5.5.6 ⚠️ O teto: vagas simultâneas ≤ vans ativas
  

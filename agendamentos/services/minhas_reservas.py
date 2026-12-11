@@ -20,7 +20,7 @@ import datetime
 
 from django.db.models import Min, Prefetch
 
-from agendamentos.models import Agendamento, Reserva, StatusAgendamento
+from agendamentos.models import Agendamento, PedidoRemarcacao, Reserva, StatusAgendamento
 from agendamentos.services.agenda_do_dia import pix_no_prazo
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
@@ -76,6 +76,9 @@ class ReservaDoTutor:
     expirada: bool  # todos os pets EXPIRADO — "Reserva expirada" (`marca-identidade.md` §6.2)
     prazo_sem_custo: datetime.datetime | None  # "Você pode cancelar sem custo até …"
     total_centavos: int | None  # "Total da reserva"; None na reserva cancelada (`tutor-agendamentos.html` K)
+    # T-024 — o pedido de remarcação que ainda espera resposta (selo "Remarcação
+    # pedida" e "Escolher outro horário", `tutor-agendamentos.html` A), ou None.
+    pedido_de_remarcacao: object = None
 
     @property
     def selo(self):
@@ -110,7 +113,14 @@ def _consulta(cliente):
         .annotate(primeiro_inicio=Min("agendamentos__inicio"))
         .filter(primeiro_inicio__isnull=False)
         .select_related("fornecedor", "endereco_regiao__pai")
-        .prefetch_related(Prefetch("agendamentos", queryset=agendamentos))
+        .prefetch_related(
+            Prefetch("agendamentos", queryset=agendamentos),
+            Prefetch(
+                "pedidos_de_remarcacao",
+                queryset=PedidoRemarcacao.objects.filter(estado=PedidoRemarcacao.Estado.ABERTO),
+                to_attr="pedidos_abertos",
+            ),
+        )
     )
 
 
@@ -195,4 +205,8 @@ def _montar(reserva):
         # O Pix vencido já não é cancelável para o tutor (expirou pelo relógio).
         prazo_sem_custo=prazo_sem_custo([a for a, status in vistos if status == a.status]),
         total_centavos=total,
+        # Aberto e ainda antes do horário: depois dele, não há o que responder.
+        pedido_de_remarcacao=next(
+            (p for p in getattr(reserva, "pedidos_abertos", []) if valendo and inicio > momento), None
+        ),
     )

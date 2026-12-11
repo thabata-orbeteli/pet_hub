@@ -696,7 +696,8 @@ def _conferir_vagas(parada, pets):
     `pets` são os desta reserva nessa parada; quem "ficou sem" é o primeiro
     que não cabe, por ordem de cadastro."""
     reservados = parada.agendamentos.filter(status__in=STATUS_ATIVOS).count()
-    restantes = parada.vagas - reservados
+    # G122 (b), T-024 — a parada que o dono tirou ou mudou fica só para quem já está.
+    restantes = 0 if parada.so_quem_ja_esta else parada.vagas - reservados
     if len(pets) <= restantes:
         return
     sem_vaga = sorted(pets, key=lambda pet: pet.pk)[max(restantes, 0)]

@@ -294,6 +294,22 @@ def tarefa_do_horizonte():
     acontecer com a geração, confere o horizonte — o alarme existe justamente
     para o dia em que o gerador quebra."""
     resultado = None
+    # G122 (b), T-024 — a rede: parada que só ficou por cliente e esvaziou por um
+    # caminho que não fechou na hora (cancelamento, não comparecimento). ANTES
+    # de gerar: a vaga que fecha aqui libera o teto para a parada que o gerador
+    # cria (revisor de agenda).
+    # E o pedaço do Pet Shop que ficou aberto só pelo cliente de um período e
+    # que ele deixou por outro caminho que não o pedido (T-024).
+    from agendamentos.services.pedido_remarcacao import fechar_buracos_do_periodo, fechar_esvaziadas
+
+    try:
+        fechar_esvaziadas()
+    except Exception:
+        logger.exception("Fechar as paradas esvaziadas (G122 b) falhou.")
+    try:
+        fechar_buracos_do_periodo()
+    except Exception:
+        logger.exception("Fechar os pedaços do período (T-024) falhou.")
     try:
         resultado = gerar_horizonte()
     except Exception:

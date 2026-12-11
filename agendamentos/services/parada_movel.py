@@ -346,6 +346,17 @@ def editar_parada(parada, **mudancas):
         if campo not in CAMPOS_EDITAVEIS:
             raise ValueError(f"'{campo}' não é editável — só {', '.join(CAMPOS_EDITAVEIS)}.")
         setattr(parada, campo, valor)
+    antes = ParadaMovel.objects.filter(pk=parada.pk).values("data", "horario_inicio", "regiao_id").first()
+    mudou_de_lugar = antes is not None and (antes["data"], antes["horario_inicio"], antes["regiao_id"]) != (
+        parada.data,
+        parada.horario_inicio,
+        parada.regiao_id,
+    )
+    if not parada.ativa or mudou_de_lugar:
+        # A marca do G122 (b) é da parada que ficou de pé só para quem já
+        # estava NAQUELE lugar: fechada ou mudada de lugar, ela deixa de valer
+        # (e o CHECK do model só a aceita aberta).
+        parada.so_quem_ja_esta = False
     if parada.ativa:
         # Reaberta (pela tela, pelo Admin ou pela linha que volta): já não é a
         # fechada pelo "Tirar do roteiro" — o CHECK do model exige.
@@ -451,7 +462,10 @@ def vagas_livres_movel(fornecedor, regiao, data_local, *, ignorar=()):
     """
     minutos = _duracao(fornecedor)
     paradas = list(
-        ParadaMovel.objects.filter(fornecedor=fornecedor, regiao=regiao, data=data_local, ativa=True)
+        # `so_quem_ja_esta` (G122 (b), T-024): de pé só para quem já tem horário nela.
+        ParadaMovel.objects.filter(
+            fornecedor=fornecedor, regiao=regiao, data=data_local, ativa=True, so_quem_ja_esta=False
+        )
         .annotate(
             reservados=Count(
                 "agendamentos",

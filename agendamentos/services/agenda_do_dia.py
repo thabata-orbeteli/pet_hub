@@ -31,6 +31,7 @@ from agendamentos.models import (
     Agendamento,
     AgendamentoEvento,
     Bloqueio,
+    PedidoRemarcacao,
     Confirmacao,
     ItemAgendamento,
     ParadaMovel,
@@ -100,6 +101,7 @@ class Cartao:
     selo: str  # "Pagamento pendente" ou o rótulo da confirmação
     chave_do_selo: str  # PAGAMENTO_PENDENTE ou o valor de `Confirmacao`
     primeira_vez: bool
+    remarcacao_pedida: bool  # T-024 — selo "Remarcação pedida" (§17.11.12)
     endereco: str  # "Rua Itu, 40" — vazio quando ninguém vai até o tutor
     taxi_dog: bool
     pix: PixDoCartao | None  # None para o OPERADOR e para quem não está pendente
@@ -238,7 +240,13 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
     dono = membro.papel == Membro.Papel.DONO
     pix_das_reservas = _pix_das_reservas(membro, agendamentos, momento) if dono else {}
     previstos = _previstos(membro, fornecedor, agendamentos)
-    cartoes = [_cartao(a, ja_atendidos, pix_das_reservas, momento, previstos) for a in agendamentos]
+    # T-024 — selo "Remarcação pedida": a reserva tem pedido de remarcação esperando o tutor.
+    com_pedido = set(
+        PedidoRemarcacao.objects.filter(
+            reserva_id__in={a.reserva_id for a in agendamentos}, estado=PedidoRemarcacao.Estado.ABERTO
+        ).values_list("reserva_id", flat=True)
+    )
+    cartoes = [_cartao(a, ja_atendidos, pix_das_reservas, momento, previstos, com_pedido) for a in agendamentos]
 
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         recursos = _recursos(Van.objects.para(membro).filter(fornecedor=fornecedor, ativa=True), cartoes)
@@ -337,7 +345,7 @@ def _previstos(membro, fornecedor, agendamentos):
     return {agendamento_id: recursos.get(pk) for agendamento_id, pk in primeiro.items()}
 
 
-def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos):
+def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos, com_pedido=frozenset()):
     reserva = agendamento.reserva
     pendente = agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO
     if pendente:
@@ -358,6 +366,7 @@ def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos):
         selo=selo,
         chave_do_selo=chave,
         primeira_vez=reserva.cliente_id not in ja_atendidos,
+        remarcacao_pedida=reserva.pk in com_pedido,
         endereco=endereco,
         taxi_dog=reserva.taxi_dog,
         pix=pix_das_reservas.get(reserva.pk) if pendente else None,

@@ -8,8 +8,8 @@ abre à direita com a semana visível.
 
 As regras moram em `agendamentos.services.vagas_e_horarios` e nos serviços que ele
 chama (`parada_movel`, `disponibilidade`); a view lê o formulário, chama e
-desenha (§4.1). Fica de fora, por tarefa: o pedido de remarcação (*"Salvar e
-avisar {n} clientes"*, T-024) e *"Qual van vai?"* (T-028).
+desenha (§4.1). O pedido de remarcação (*"Salvar e avisar {n} clientes"*,
+§17.11.11) é da T-024; fica de fora *"Qual van vai?"* (T-028).
 """
 
 import datetime
@@ -26,8 +26,17 @@ from agendamentos.models import DiaSemana, PadraoParadaMovel, ParadaMovel
 from agendamentos.services.disponibilidade import BloqueioComReserva
 from agendamentos.services.parada_movel import ParadaComReserva
 from agendamentos.services.reserva import HorarioOcupado
+from agendamentos.services.pedido_remarcacao import (
+    frase_da_mudanca_fixo,
+    frase_da_mudanca_movel,
+    previa_do_texto,
+)
 from agendamentos.services.vagas_e_horarios import (
     MOTIVO_MAX,
+    PARA_SEMPRE,
+    PERIODO,
+    atingidos_pelo_horario,
+    atingidos_pelo_roteiro,
     FechamentoComCliente,
     HorarioInvalido,
     Intervalo,
@@ -319,11 +328,28 @@ def salvar_roteiro(request):
     dia = linha.dia_semana if linha else _dia_semana(request.POST.get("dia"))
     if dia is None:
         raise Http404
+    confirmado = request.POST.get("confirmar") == "1"
+    try:
+        alcance, de, ate = _alcance(request.POST)
+    except CampoInvalido as erro:
+        valores = {k: request.POST.get(k, "") for k in ("cidade", "horario", "vagas")}
+        return _tela_movel(request, fornecedor, _painel_linha(fornecedor, dia, linha, valores, erro=str(erro)))
     if request.POST.get("acao") == "tirar" and linha is not None:
-        resultado = tirar_do_roteiro(linha)
-        _aviso_do_roteiro(request, linha, resultado, saiu=True)
+        if not confirmado:
+            lista = atingidos_pelo_roteiro(linha, tirar=True, alcance=alcance, de=de, ate=ate)
+            if lista:
+                mudanca = frase_da_mudanca_movel(linha.regiao, linha.dia_semana, linha.horario_inicio, alcance, de, ate)
+                painel = _painel_avisar(request, _painel_linha(fornecedor, dia, linha), lista, mudanca)
+                return _tela_movel(request, fornecedor, painel)
+        try:
+            resultado = tirar_do_roteiro(linha, pedido_por=request.user, alcance=alcance, de=de, ate=ate)
+        except (TetoNaTela, HorarioInvalido, ValidationError, ParadaComReserva) as erro:
+            texto = erro.mensagem if isinstance(erro, TetoNaTela) else _texto(erro)
+            return _tela_movel(request, fornecedor, _painel_linha(fornecedor, dia, linha, erro=texto))
+        _aviso_do_roteiro(request, linha, resultado, saiu=alcance == PARA_SEMPRE)
+        _avisados(request, resultado.avisados)
         return redirect(_url(fornecedor, aba="roteiro"))
-    valores = {k: request.POST.get(k, "") for k in ("cidade", "horario", "vagas")}
+    valores = {k: request.POST.get(k, "") for k in ("cidade", "horario", "vagas", "alcance", "periodo_de", "periodo_ate")}
     try:
         cidade = _cidade(fornecedor, valores["cidade"])
         horario = _hora(valores["horario"], "o horário")
@@ -333,16 +359,57 @@ def salvar_roteiro(request):
     # Cópia: em caso de recusa, a folha volta com o título da linha como está salva.
     alvo = PadraoParadaMovel.objects.get(pk=linha.pk) if linha else PadraoParadaMovel(fornecedor=fornecedor, dia_semana=dia)
     alvo.regiao, alvo.horario_inicio, alvo.vagas = cidade, horario, vagas
+    if alvo.pk is not None and not confirmado:
+        lista = atingidos_pelo_roteiro(alvo, tirar=False, alcance=alcance, de=de, ate=ate)
+        if lista:
+            mudanca = frase_da_mudanca_movel(linha.regiao, linha.dia_semana, linha.horario_inicio, alcance, de, ate)
+            painel = _painel_avisar(request, _painel_linha(fornecedor, dia, linha, valores), lista, mudanca)
+            return _tela_movel(request, fornecedor, painel)
     try:
-        resultado = salvar_linha_do_roteiro(alvo)
+        resultado = salvar_linha_do_roteiro(alvo, pedido_por=request.user, alcance=alcance, de=de, ate=ate)
     except TetoNaTela as erro:
         painel = _painel_linha(fornecedor, dia, linha, valores, erro=erro.mensagem, colisao=erro.colisao, teto=True)
         return _tela_movel(request, fornecedor, painel)
-    except (ValidationError, ParadaComReserva) as erro:
+    except (HorarioInvalido, ValidationError, ParadaComReserva) as erro:
         painel = _painel_linha(fornecedor, dia, linha, valores, erro=_texto(erro))
         return _tela_movel(request, fornecedor, painel)
     _aviso_do_roteiro(request, alvo, resultado, saiu=False)
+    _avisados(request, resultado.avisados)
     return redirect(_url(fornecedor, aba="roteiro"))
+
+
+def _alcance(post):
+    """*"Essa mudança vale"* (§17.11.11): `("PARA_SEMPRE", None, None)` ou
+    `("PERIODO", de, até)`."""
+    if post.get("alcance") != PERIODO:
+        return PARA_SEMPRE, None, None
+    de, ate = _data(post.get("periodo_de")), _data(post.get("periodo_ate"))
+    if de is None or ate is None:
+        raise CampoInvalido("Diga de quando até quando.")
+    if ate < de:
+        raise CampoInvalido("O fim do período precisa ser depois do começo.")
+    return PERIODO, de, ate
+
+
+def _painel_avisar(request, painel, lista, mudanca):
+    """A folha de *"Salvar e avisar {n} clientes"* (mock: o roteiro e o horário
+    da loja): quem foi atingido, a mensagem exata, e o mesmo formulário de volta
+    com `confirmar=1`. Nada foi salvo ainda."""
+    campos = [(k, v) for k in request.POST for v in request.POST.getlist(k) if k not in ("csrfmiddlewaretoken", "confirmar")]
+    return {
+        **painel,
+        "tipo": "avisar",
+        "acao_url": request.path,
+        "campos": campos,
+        "atingidos": lista,
+        "previa": previa_do_texto(lista[0], mudanca),
+        "periodo": request.POST.get("alcance") == PERIODO,
+    }
+
+
+def _avisados(request, n):
+    if n:
+        messages.info(request, f"{n} cliente{'s' if n > 1 else ''} avisado{'s' if n > 1 else ''}. Até responderem, o agendamento continua valendo.")
 
 
 def _texto(erro):
@@ -506,9 +573,22 @@ def salvar_horario_da_loja(request):
         except CampoInvalido as erro:
             return _tela_fixo(request, fornecedor, _painel_dia_da_loja(fornecedor, dia, linhas, erro=str(erro)))
     try:
-        continuam = salvar_horario_do_dia(fornecedor, dia, intervalos)
+        alcance, de, ate = _alcance(request.POST)
+        lista = atingidos_pelo_horario(fornecedor, dia, intervalos, alcance, de, ate)
+    except (CampoInvalido, HorarioInvalido) as erro:
+        return _tela_fixo(request, fornecedor, _painel_dia_da_loja(fornecedor, dia, linhas, erro=str(erro)))
+    if lista and request.POST.get("confirmar") != "1":
+        painel = _painel_avisar(request, _painel_dia_da_loja(fornecedor, dia, linhas), lista, frase_da_mudanca_fixo(alcance, de, ate))
+        return _tela_fixo(request, fornecedor, painel)
+    try:
+        continuam = salvar_horario_do_dia(fornecedor, dia, intervalos, pedido_por=request.user, alcance=alcance, de=de, ate=ate)
     except (HorarioInvalido, HorarioOcupado, ValidationError) as erro:
         return _tela_fixo(request, fornecedor, _painel_dia_da_loja(fornecedor, dia, linhas, erro=_texto(erro)))
+    if alcance == PERIODO:
+        messages.success(request, f"Horário salvo de {de:%d/%m} a {ate:%d/%m}. Depois, volta o horário de sempre.")
+        _avisados(request, len(lista))
+        return redirect(_url(fornecedor, aba="loja"))
+    _avisados(request, len(lista))
     messages.success(request, "Horário salvo. Já vale para as próximas semanas.")
     if continuam:
         datas = [f"{d:%d/%m}" for d in continuam]

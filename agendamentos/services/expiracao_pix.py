@@ -102,4 +102,18 @@ def _expirar_reserva(reserva_id, momento):
 def tarefa_de_expirar_pix():
     """O que o worker agenda, a cada minuto (§10.4). Devolve quantos expiraram —
     o django-q2 guarda o retorno no `Success`."""
-    return len(expirar_pix_vencidos())
+    expirados = expirar_pix_vencidos()
+    if expirados:
+        # G122 (b), T-024 — a parada que só ficou de pé por este Pix fecha agora,
+        # numa transação própria, depois da expiração (ordem de lock do D3).
+        from agendamentos.services.pedido_remarcacao import fechar_buracos_do_periodo, fechar_esvaziadas
+
+        try:
+            fechar_esvaziadas()
+        except Exception:
+            logger.exception("Fechar as paradas esvaziadas (G122 b) falhou depois da expiração do Pix.")
+        try:
+            fechar_buracos_do_periodo()
+        except Exception:
+            logger.exception("Fechar os pedaços do período (T-024) falhou depois da expiração do Pix.")
+    return len(expirados)

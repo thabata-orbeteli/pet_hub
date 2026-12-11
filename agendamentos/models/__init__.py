@@ -3,6 +3,7 @@ from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
 from .eventos import AgendamentoEvento, AtorTipo, MotivoAtraso, MotivoCancelamento, Origem, TipoEvento
 from .fila import TransitoPesado
 from .parada_movel import PadraoParadaMovel, ParadaMovel
+from .pedido_remarcacao import PedidoRemarcacao
 from .reserva import (
     MODOS_DO_ITEM,
     STATUS_ATIVOS,
@@ -31,6 +32,7 @@ __all__ = [
     "PadraoParadaMovel",
     "ParadaMovel",
     "ParadaTaxiDog",
+    "PedidoRemarcacao",
     "RegraDisponibilidade",
     "Reserva",
     "ResultadoContato",

@@ -654,6 +654,17 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   origem própria `MUDANCA_AGENDA_FORNECEDOR` (`docs/arch/modelagem-dados.md` §3.7.4) — estorno integral, fora da
   confiabilidade do fornecedor, separada nos relatórios; remarcar **não consome** as 2 remarcações
   tardias.
+- ✅ **Como foi construído (T-024, 11/12/2026; decisões da Thábata):** o pedido é a tabela
+  `PedidoRemarcacao` (`docs/arch/modelagem-dados.md` §3.5.5.5); no Pet Móvel a parada com cliente
+  fica de pé **só para quem já está** (sai da venda, fecha quando esvazia); **"Só por um período"
+  no Pet Shop só fecha horas** — `Bloqueio` por profissional em volta de quem está agendado, e o
+  buraco dele fecha quando ele sai; **abrir hora nova por um período é step 2** (a tela recusa
+  com a mensagem). Depois de remarcar pelo pedido, **nenhuma mensagem nova** (G125 (a), T-033).
+  Sugestões: a mesma hora do dia, nas datas mais perto, uma por dia, dentro da janela de
+  antecedência. *"Ver outros horários"* abre uma **lista** de horários parecidos na própria
+  página, não a tela de horário do carrinho — **G128 (e)**. Origem: ator CLIENTE, origem
+  `MUDANCA_AGENDA_FORNECEDOR`; o painel da equipe a mostra como *"por mudança na agenda do pet
+  shop"*.
 
 #### 17.11.12 Agenda do dia e fila do dia — E3.5 (leitura) · E4 (ações)
 
