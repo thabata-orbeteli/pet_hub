@@ -23,13 +23,15 @@ O volume é minúsculo; a query roda no worker (`docs/arch/concorrencia-agenda.m
 ```
 MensagemEnviada
   reserva_id · agendamento_id      ← nulo quando é por reserva (notificacoes.md §1.1)
-  tipo            M1 | M2 | M3 | M4 | CHAMADA_FILA | CHAMADA_TAXI
+  tipo            M1 | M2 | M3 | M4 | PIX_CONFIRMADO | FALTA_PAGAMENTO
+                  | CHAMADA_FILA | CHAMADA_TAXI
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
   status_entrega  SIMULADA | ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
-  motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO   ← só na SUPRIMIDA (CHECK)
+  motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO | PRAZO_DO_PIX
+                                                             ← só na SUPRIMIDA (CHECK)
   faixa           0, salvo no DESLIZE_FILA (abaixo)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
@@ -39,6 +41,22 @@ MensagemEnviada
 > (`agendamento_id` nulo × preenchido), porque `NULL` não colide com `NULL` num `UNIQUE` comum.
 > `PASSOU_DO_MOMENTO` registra a varredura que chegou mais de `NOTIFICACAO_ATRASO_MAXIMO_MINUTOS`
 > depois do momento devido (worker parado): o texto já não vale, e o não-envio fica escrito (§4.23).
+
+> ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
+> as transições do último dia) — quem o grava não chama ninguém. `→ AGENDADO` é o
+> `PIX_CONFIRMADO`; `→ EXPIRADO` e `→ CANCELADO` com o motivo da falta de pagamento são o
+> `FALTA_PAGAMENTO` — **um tipo só**, porque a expirada usa o mesmo template (`notificacoes.md` §10;
+> a causa fica no evento); `→ CONCLUIDO` e `→ NAO_COMPARECEU` são por pet (§1.1, `agendamento`
+> preenchido; a conclusão com taxi dog grava o template `CONCLUIDO_TAXI_DOG`); e a conclusão de um
+> pet da van grava o `CHAMADA_FILA` do **seguinte imediato da fila da van no dia**, se a van ainda
+> não o alcançou (`notificacoes.md` §6.1; o primeiro do dia e o buraco no roteiro são o **G125**). O
+> momento da mensagem é o do evento; a janela é a do cabeçalho de cada template; a regra 4 (§15.3)
+> vale só no *Pix confirmado*, a única que é aviso antes do atendimento. `PRAZO_DO_PIX` é a M1 que
+> chegaria depois de `pix_expira_em` (o atraso máximo, 30 min, é maior que o prazo do Pix, 20 min):
+> nunca a chave Pix vencida (`docs/arch/modelagem-dados.md` §3.7.3). **Uma reserva não derruba a
+> passada:** cada reserva da régua e cada evento calculam num `try` próprio, o erro vai ao log com o
+> id da reserva, o resto é gravado e a passada termina com erro — a `Failure` do worker que o G120
+> conta.
  
 O `UNIQUE` é o que torna a varredura **idempotente**: rodar de minuto em minuto não manda
 duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.

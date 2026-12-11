@@ -1,4 +1,4 @@
-"""O motor de notificações — `docs/arch/motor-notificacoes.md` §15 (T-022).
+"""O motor de notificações — `docs/arch/motor-notificacoes.md` §15 (T-022, T-088).
 
 **O motor varre, não agenda** (§15.1): a cada minuto ele olha o estado ATUAL e
 pergunta *"quais reservas precisam de qual mensagem agora?"*. Reserva cancelada
@@ -9,38 +9,104 @@ desfazer (§4.17). A idempotência é do banco — o `UNIQUE` de `MensagemEnviad
 **No MVP nada sai para a Meta** (`docs/produto.md`, *Notificações*): a mensagem que
 o motor decide fica no log com `SIMULADA`. Envio real é step 2.
 
-Aqui mora só a **régua de confirmação** (`docs/notificacoes.md` §2): M1 a M4, uma
-mensagem por reserva (§1.1). As outras mensagens do §15.2 (fila, taxi dog,
-deslize, atraso...) são das tarefas da E4. Sem HTTP (§4.1): quem chama é o worker.
+Aqui moram:
+- a **régua de confirmação** (`docs/notificacoes.md` §2, T-022): M1 a M4, uma
+  mensagem por reserva (§1.1);
+- as **mensagens que nascem de um evento** (§10, T-088): *Pix confirmado*, *Reserva
+  cancelada por falta de pagamento* (que sai também quando o Pix expira), *Serviço
+  concluído*, *Não comparecimento declarado* e *Móvel — sua vez*. O motor **lê o
+  evento** (`AgendamentoEvento`) — quem o grava (o *"Recebi o Pix"*, a expiração, a
+  fila do dia) não chama ninguém, e a mesma trava do banco segura a repetição.
+
+O deslize da fila tem produtor próprio (`deslize_da_fila`, T-026). Sem HTTP (§4.1):
+quem chama é o worker.
+
+**Uma reserva não derruba a passada** (§4.23): cada reserva da régua e cada evento
+calculam num `try` próprio; o erro vai ao log com o id da reserva, as outras são
+gravadas, e só depois a passada termina com erro — a `Failure` do worker.
 """
 
 import dataclasses
 import datetime
+import logging
 
 from django.db.models import Prefetch, Q
 
-from agendamentos.models import Agendamento, Confirmacao, Reserva, StatusAgendamento
+from agendamentos.models import (
+    Agendamento,
+    AgendamentoEvento,
+    Confirmacao,
+    Reserva,
+    StatusAgendamento,
+    TipoEvento,
+)
+from agendamentos.services.agenda_do_dia import pix_no_prazo
+from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van
+from agendamentos.services.fila_do_dia import dia_do_atendimento
+from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, instante_local
 
 from .models import MensagemEnviada, MotivoSupressao, StatusEntrega, TipoMensagem
 
-# Até onde para trás a varredura olha reservas criadas, para a M1 — limite
-# operacional da QUERY, não regra de negócio (§4.12), como o `SINAL_DE_VIDA_MAXIMO`
-# do worker. Quem decide se a M1 ainda sai é o `NOTIFICACAO_ATRASO_MAXIMO_MINUTOS`;
-# esta janela só garante que a M1 de um worker parado ganhe a linha SUPRIMIDA
-# (PASSOU_DO_MOMENTO) em vez de sumir sem registro.
-RECUPERACAO_M1 = datetime.timedelta(days=1)
+logger = logging.getLogger(__name__)
+
+# Até onde para trás a varredura olha — reservas criadas, para a M1, e eventos,
+# para as mensagens por evento. Limite operacional da QUERY, não regra de negócio
+# (§4.12), como o `SINAL_DE_VIDA_MAXIMO` do worker. Quem decide se a mensagem
+# ainda sai é o `NOTIFICACAO_ATRASO_MAXIMO_MINUTOS`; esta janela só garante que a
+# mensagem de um worker parado ganhe a linha SUPRIMIDA (PASSOU_DO_MOMENTO) em vez
+# de sumir sem registro. Um dia cobre o deslize da janela de silêncio (21h → 7h).
+RECUPERACAO = datetime.timedelta(days=1)
+
+# `notificacoes.md` §10, *Serviço concluído*: "Com taxi dog, trocar por: '…e já
+# está a caminho de casa.'" — a variante vai no `template` (§15.2).
+TEMPLATE_CONCLUIDO_TAXI_DOG = "CONCLUIDO_TAXI_DOG"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Devida:
-    """Uma mensagem da régua que já chegou no momento dela."""
+    """Uma mensagem que já chegou no momento dela."""
 
     tipo: str
     template: str
-    calculada: datetime.datetime  # o momento da régua, antes da janela
+    calculada: datetime.datetime  # o momento da régua ou do evento, antes da janela
     respeita_janela: bool
+    # O pet, nas mensagens de um pet só (§1.1); `None` nas da reserva.
+    agendamento: Agendamento | None = None
+    # Só a M1: o texto pede o Pix, e o prazo dele já acabou (`docs/arch/modelagem-dados.md`
+    # §3.7.3, decisão (2): nunca a chave Pix vencida).
+    pix_vencido: bool = False
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class PorEvento:
+    """O que um evento pede — `notificacoes.md` §10, o cabeçalho de cada template."""
+
+    tipo: str
+    por_pet: bool  # §1.1: só os eventos que acontecem com um pet
+    respeita_janela: bool
+
+
+# A chave é o status de destino da transição. O `CANCELADO` só conta com o motivo
+# da falta de pagamento (o filtro de `_eventos_recentes`): o tutor que desiste antes
+# do Pix (T-033) não recebe "o pet shop não recebeu o Pix". O `AGENDADO` só nasce de
+# `AGUARDANDO_PAGAMENTO` (§3.7.2): é o *"Recebi o Pix"*.
+POR_EVENTO = {
+    StatusAgendamento.AGENDADO: PorEvento(TipoMensagem.PIX_CONFIRMADO, por_pet=False, respeita_janela=True),
+    StatusAgendamento.CANCELADO: PorEvento(TipoMensagem.FALTA_PAGAMENTO, por_pet=False, respeita_janela=False),
+    StatusAgendamento.EXPIRADO: PorEvento(TipoMensagem.FALTA_PAGAMENTO, por_pet=False, respeita_janela=False),
+    StatusAgendamento.CONCLUIDO: PorEvento(TipoMensagem.CONCLUIDO, por_pet=True, respeita_janela=True),
+    StatusAgendamento.NAO_COMPARECEU: PorEvento(TipoMensagem.NAO_COMPARECEU, por_pet=True, respeita_janela=True),
+}
+
+# Os status de quem passou pelo *"Recebi o Pix"* e não saiu da agenda (§3.7.2).
+_PIX_CONFIRMADO = (
+    StatusAgendamento.AGENDADO,
+    StatusAgendamento.EM_ANDAMENTO,
+    StatusAgendamento.CONCLUIDO,
+    StatusAgendamento.NAO_COMPARECEU,
+)
 
 
 def deslizar_para_janela(momento):
@@ -115,16 +181,18 @@ def regua_da_reserva(reserva, agendados, momento):
     return devidas
 
 
-def _linha(reserva, devida, inicio, momento):
-    """Decide o destino de uma mensagem devida: simulada, ou suprimida com motivo."""
+def _linha(reserva_id, devida, inicio, momento):
+    """Decide o destino de uma mensagem devida: simulada, ou suprimida com motivo.
+    `inicio` é o do atendimento, para a regra 4 da janela (§3) — `None` na mensagem
+    que não é lembrete antes dele (a conclusão, a ausência, o *"sua vez"*...)."""
     real = (
         deslizar_para_janela(devida.calculada)
         if devida.respeita_janela
         else devida.calculada
     )
     base = {
-        "reserva": reserva,
-        "agendamento": None,
+        "reserva_id": reserva_id,
+        "agendamento": devida.agendamento,
         "tipo": devida.tipo,
         "template": devida.template,
     }
@@ -145,19 +213,42 @@ def _linha(reserva, devida, inicio, momento):
             status_entrega=StatusEntrega.SUPRIMIDA,
             motivo_supressao=MotivoSupressao.PASSOU_DO_MOMENTO,
         )
+    if devida.pix_vencido:
+        # A M1 pede o Pix até o prazo congelado; o atraso máximo é maior que ele,
+        # então o PASSOU_DO_MOMENTO acima não basta.
+        return MensagemEnviada(
+            **base,
+            status_entrega=StatusEntrega.SUPRIMIDA,
+            motivo_supressao=MotivoSupressao.PRAZO_DO_PIX,
+        )
     return MensagemEnviada(
         **base, status_entrega=StatusEntrega.SIMULADA, enviada_em=momento
     )
 
 
 def varrer(momento=None):
-    """Uma passada da régua. Devolve as linhas que esta passada TENTOU gravar — a
-    que conflitou com uma varredura concorrente volta na lista, sem pk.
+    """Uma passada: a régua e as mensagens por evento. Devolve as linhas que esta
+    passada TENTOU gravar — a que conflitou com uma varredura concorrente volta na
+    lista, sem pk.
 
-    Lê reservas com atendimento ainda por vir; grava com `ON CONFLICT DO
-    NOTHING` (`ignore_conflicts`), então a linha que outra varredura já gravou —
-    nesta passada ou numa concorrente — não duplica nem levanta erro."""
+    Grava com `ON CONFLICT DO NOTHING` (`ignore_conflicts`), então a linha que
+    outra varredura já gravou — nesta passada ou numa concorrente — não duplica nem
+    levanta erro. A reserva ou o evento que estoura vai ao log com o id da reserva
+    e não segura os outros; gravado o resto, a passada levanta (§4.23)."""
     momento = momento or agora()
+    falhas = []
+    novas = _linhas_da_regua(momento, falhas) + _linhas_por_evento(momento, falhas)
+    gravadas = MensagemEnviada.objects.bulk_create(novas, ignore_conflicts=True) if novas else []
+    if falhas:
+        raise RuntimeError(
+            f"Motor de notificações: {len(set(falhas))} reserva(s) falharam: {sorted(set(falhas))}."
+        )
+    return gravadas
+
+
+def _linhas_da_regua(momento, falhas):
+    """M1 a M4 (T-022): as reservas com atendimento ainda por vir. Uma reserva que
+    estoura entra em `falhas` e não segura as outras."""
     ja_gravadas = Prefetch(
         "mensagens", queryset=MensagemEnviada.objects.filter(agendamento__isnull=True)
     )
@@ -178,7 +269,7 @@ def varrer(momento=None):
         Reserva.objects.filter(agendamentos__inicio__gt=momento)
         .filter(
             Q(agendamentos__inicio__lte=horizonte)
-            | Q(criado_em__gte=momento - RECUPERACAO_M1)
+            | Q(criado_em__gte=momento - RECUPERACAO)
         )
         .distinct()
     )
@@ -186,28 +277,168 @@ def varrer(momento=None):
 
     novas = []
     for reserva in reservas:
-        if not reserva.vivos:
+        try:
+            novas += _regua_da_passada(reserva, momento)
+        except Exception:
+            logger.exception("Motor de notificações: a régua da reserva %s falhou.", reserva.pk)
+            falhas.append(reserva.pk)
+    return novas
+
+
+def _regua_da_passada(reserva, momento):
+    gravadas = {m.tipo for m in reserva.mensagens.all()}
+    # A M1 olha a reserva toda; a régua, só os pets com o Pix confirmado — e o
+    # "início do atendimento" da janela (§3, regra 4) é o mesmo que a régua usou.
+    # A borda do prazo do Pix é a das ações do dono (`pix_no_prazo`).
+    pix_vencido = not pix_no_prazo(reserva, momento)
+    m1 = Devida(TipoMensagem.M1, "M1", reserva.criado_em, False, pix_vencido=pix_vencido)
+    if not reserva.vivos:
+        # Saiu da agenda (§15.1). Se o Pix venceu antes de a M1 ter linha — worker
+        # parado mais que o prazo —, o não-envio fica escrito (§4.23); a M1 não
+        # respeita a janela, então não há início a comparar.
+        linha = _linha(reserva.pk, m1, None, momento) if pix_vencido and TipoMensagem.M1 not in gravadas else None
+        return [linha] if linha is not None else []
+    devidas = [(m1, reserva.vivos[0].inicio)]
+    agendados = [a for a in reserva.vivos if a.status == StatusAgendamento.AGENDADO]
+    if agendados:
+        inicio = min(a.inicio for a in agendados)
+        devidas += [(d, inicio) for d in regua_da_reserva(reserva, agendados, momento)]
+    linhas = []
+    for devida, inicio in devidas:
+        if devida.tipo in gravadas:
             continue
-        gravadas = {m.tipo for m in reserva.mensagens.all()}
-        # A M1 olha a reserva toda; a régua, só os pets com o Pix confirmado — e o
-        # "início do atendimento" da janela (§3, regra 4) é o mesmo que a régua usou.
-        m1 = Devida(TipoMensagem.M1, "M1", reserva.criado_em, False)
-        devidas = [(m1, reserva.vivos[0].inicio)]
-        agendados = [a for a in reserva.vivos if a.status == StatusAgendamento.AGENDADO]
-        if agendados:
-            inicio = min(a.inicio for a in agendados)
-            devidas += [
-                (d, inicio) for d in regua_da_reserva(reserva, agendados, momento)
-            ]
-        for devida, inicio in devidas:
-            if devida.tipo in gravadas:
-                continue
-            linha = _linha(reserva, devida, inicio, momento)
-            if linha is not None:
-                novas.append(linha)
-    if not novas:
+        linha = _linha(reserva.pk, devida, inicio, momento)
+        if linha is not None:
+            linhas.append(linha)
+    return linhas
+
+
+# ─── as mensagens por evento (§10, T-088) ───
+
+
+def _linhas_por_evento(momento, falhas):
+    """As mensagens que nascem de um evento, lidas das transições dos últimos
+    `RECUPERACAO`: o momento da mensagem é o do evento, e a janela, o atraso máximo
+    e a trava do banco são os mesmos da régua. Um evento que estoura entra em
+    `falhas` com o id da reserva dele e não segura os outros."""
+    filas = {}  # (van_id, dia) → a fila da van: uma consulta por van na passada
+    linhas = []
+    for evento in _eventos_recentes(momento):
+        try:
+            linhas += _linhas_do_evento(evento, momento, filas)
+        except Exception:
+            reserva_id = evento.agendamento.reserva_id
+            logger.exception(
+                "Motor de notificações: o evento %s da reserva %s falhou.", evento.pk, reserva_id
+            )
+            falhas.append(reserva_id)
+    return _ainda_nao_gravadas(linhas)
+
+
+def _eventos_recentes(momento):
+    """As transições que pedem mensagem (`POR_EVENTO`), da mais antiga para a mais
+    nova — a primeira de cada reserva dá o momento da mensagem da reserva.
+
+    ⚠️ Plataforma inteira, sem `.para(membro)`, de propósito: quem chama é o worker,
+    não um membro de empresa (§16.1 vale para tela de fornecedor)."""
+    return (
+        AgendamentoEvento.objects.filter(
+            tipo=TipoEvento.TRANSICAO,
+            criado_em__gt=momento - RECUPERACAO,
+            criado_em__lte=momento,
+        )
+        .filter(
+            Q(
+                para_status__in=(
+                    StatusAgendamento.AGENDADO,
+                    StatusAgendamento.EXPIRADO,
+                    StatusAgendamento.CONCLUIDO,
+                    StatusAgendamento.NAO_COMPARECEU,
+                )
+            )
+            | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
+        )
+        .select_related("agendamento__reserva")
+        .prefetch_related("agendamento__reserva__agendamentos")
+        .order_by("criado_em", "id")
+    )
+
+
+def _linhas_do_evento(evento, momento, filas):
+    """A mensagem do evento e, na conclusão de um pet da van, o *"sua vez"* do
+    seguinte (§6.1). Ainda sem conferir o que já está no log."""
+    agendamento = evento.agendamento
+    reserva = agendamento.reserva
+    regra = POR_EVENTO[evento.para_status]
+    inicio = None
+    if regra.tipo == TipoMensagem.PIX_CONFIRMADO:
+        # §3, regra 4: é informação antes do atendimento — o deslize da janela que
+        # passa do início não envia. O início é o dos pets que passaram pelo Pix e
+        # não foram cancelados depois; sem nenhum (o tutor desistiu), a mensagem não
+        # tem mais o que dizer e não é selecionada (§15.1). O pet que já está no
+        # banho continua contando: a linha sai SUPRIMIDA, nunca some.
+        pagos = [a.inicio for a in reserva.agendamentos.all() if a.status in _PIX_CONFIRMADO]
+        if not pagos:
+            return []
+        inicio = min(pagos)
+    template = regra.tipo
+    if regra.tipo == TipoMensagem.CONCLUIDO and reserva.taxi_dog:
+        template = TEMPLATE_CONCLUIDO_TAXI_DOG
+    devida = Devida(
+        regra.tipo,
+        template,
+        evento.criado_em,
+        regra.respeita_janela,
+        agendamento=agendamento if regra.por_pet else None,
+    )
+    linhas = [_linha(reserva.pk, devida, inicio, momento)]
+    if evento.para_status == StatusAgendamento.CONCLUIDO and agendamento.van_id is not None:
+        linhas.append(_chamada_da_fila(evento, momento, filas))
+    return [linha for linha in linhas if linha is not None]
+
+
+def _chamada_da_fila(evento, momento, filas):
+    """*"Móvel — sua vez"* (§6.1): *"Pet 1 conclui → chamada do Pet 2"*. De um pet
+    (§1.1), e operacional — não espera a janela (§15.3). Quem é chamado decide
+    `chamado_pela_conclusao`, a mesma regra da folha *"Concluir e chamar o
+    {próximo}"*."""
+    agendamento = evento.agendamento
+    chave = (agendamento.van_id, dia_do_atendimento(agendamento))
+    if chave not in filas:
+        filas[chave] = fila_da_van(*chave)
+    chamado = chamado_pela_conclusao(filas[chave], agendamento)
+    if chamado is None:
+        return None
+    devida = Devida(
+        TipoMensagem.CHAMADA_FILA,
+        TipoMensagem.CHAMADA_FILA,
+        evento.criado_em,
+        False,
+        agendamento=chamado,
+    )
+    return _linha(chamado.reserva_id, devida, None, momento)
+
+
+def _ainda_nao_gravadas(linhas):
+    """Tira o que já está no log, e a repetida na passada: os pets de uma reserva
+    pedem a mesma mensagem da reserva (§1.1), e fica a do primeiro evento. A trava
+    do banco seguraria as duas sozinha, mas a passada recalcularia a mensagem a
+    cada minuto e a devolveria como nova."""
+    if not linhas:
         return []
-    return MensagemEnviada.objects.bulk_create(novas, ignore_conflicts=True)
+    ja = set(
+        MensagemEnviada.objects.filter(
+            reserva_id__in={linha.reserva_id for linha in linhas},
+            tipo__in={linha.tipo for linha in linhas},
+        ).values_list("reserva_id", "agendamento_id", "tipo")
+    )
+    novas = []
+    for linha in linhas:
+        chave = (linha.reserva_id, linha.agendamento_id, linha.tipo)
+        if chave not in ja:
+            ja.add(chave)
+            novas.append(linha)
+    return novas
 
 
 def tarefa_de_varrer():
