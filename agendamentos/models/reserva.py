@@ -176,6 +176,10 @@ class Confirmacao(models.TextChoices):
 
     `NAO_RESPONDEU` é MATERIALIZADO, não derivado. Quem escreve aqui é o motor
     de notificações (E6, §15); a E2.5 só dá o default (§10.10, decisão 5).
+    **No MVP ninguém escreve** (11/12/2026, Thábata — G121 (f)): o WhatsApp é
+    simulado e o tutor não tem como responder, e gravar na M4 poria "Sem
+    resposta" em toda reserva. O selo fica "Não confirmado" até existir a
+    resposta do tutor (envio real, step 2 — G2).
     """
 
     AGUARDANDO = "AGUARDANDO", "Aguardando"

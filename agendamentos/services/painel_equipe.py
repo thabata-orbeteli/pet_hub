@@ -12,7 +12,7 @@ este módulo: o isolamento do §16.1 continua valendo para elas.
 **"Ainda não disponível"** (§17.11.18): bloco cuja origem de dado ainda não
 existe diz o que falta e **nunca mostra zero** — zero quer dizer "não
 aconteceu". `AINDA_NAO_DISPONIVEL` é a lista do que falta, e quem constrói a
-origem tira a linha daqui junto (T-067, T-018/T-035, T-022, T-021).
+origem tira a linha daqui junto (T-067, T-018/T-035, G120).
 """
 
 import dataclasses
@@ -52,8 +52,13 @@ AINDA_NAO_DISPONIVEL = {
         "Aparece quando as vagas abertas e o alerta de horizonte curto (T-018) e a "
         "confiabilidade (T-035) estiverem no ar."
     ),
-    "mensagens": "Aparece quando o motor de notificações (T-022) começar a gravar o log.",
-    "saude": "Aparece quando o worker (T-021) e o sinal de vida no /health/ estiverem no ar.",
+    # O motor grava o log e o worker dá o sinal de vida; falta ligar os dois
+    # blocos ao dado (G120, fechamento da E6).
+    "mensagens": "Aparece quando este bloco for ligado ao log do motor (G120). Até lá, o log está no Admin.",
+    "saude": (
+        "Aparece quando este bloco for ligado ao sinal de vida e aos erros do worker (G120). "
+        "Até lá, o /health/ diz só se o worker está de pé, não se as tarefas dele falham."
+    ),
 }
 
 # "Reservas para hoje": as que estão de pé e já com o Pix confirmado. A que
