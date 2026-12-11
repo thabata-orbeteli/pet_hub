@@ -65,6 +65,8 @@ AGENDAMENTOS = (
         "hora": datetime.time(3, 0),
     },
     {"nome": "Limpar sessões expiradas", "func": "nucleo.worker.limpar_sessoes", "hora": datetime.time(4, 0)},
+    # §15.1 — a régua de notificações (T-022): a varredura do estado atual.
+    {"nome": "Varrer a régua de notificações", "func": "notificacoes.services.tarefa_de_varrer", "minutos": 1},
 )
 
 
