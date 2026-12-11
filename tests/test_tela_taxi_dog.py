@@ -901,3 +901,39 @@ def test_area_de_outro_pet_shop_nao_faz_este_oferecer(loja):
     # Controle: o carrinho do A está montado, e a área do B é válida — o B oferece.
     assert _rodape(html).startswith("Total R$ 90,00")
     assert area_de_taxi_dog(loja.fornecedor_b_fixo) == {loja.centro.pk}
+
+
+# ─── P5 — a pergunta da volta (G58, T-030 · `carrinho.html` 9 e 11) ───
+
+
+@pytest.mark.django_db
+def test_p5_a_pergunta_so_aparece_com_dois_pets_e_taxi_dog(loja):
+    _no_carrinho(loja, loja.pet)
+    _ida_e_volta(loja, True)
+    assert "data-volta-dos-pets" not in _pagina(loja)  # um pet só
+
+    _no_carrinho(loja, loja.mel)
+    secao = _secao(_pagina(loja))
+    assert "Na volta, se um pet ficar pronto muito antes do outro" in _texto(secao)
+    assert re.search(r'name="volta_dos_pets" value="JUNTOS"[^>]*checked', secao)  # o padrão vem marcado
+
+    _ida_e_volta(loja, False)
+    assert "data-volta-dos-pets" not in _pagina(loja)  # sem taxi dog
+
+
+@pytest.mark.django_db
+def test_p5_a_resposta_fica_guardada_e_vai_para_a_reserva(loja):
+    from agendamentos.carrinho import montar
+    from agendamentos.models import VoltaDosPets
+
+    _no_carrinho(loja, loja.pet, loja.mel)
+    resposta = loja.client.post(
+        f"{_base(loja)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "volta_dos_pets": "SEPARADO"}
+    )
+    assert resposta.status_code == 302
+    assert re.search(r'name="volta_dos_pets" value="SEPARADO"[^>]*checked', _secao(_pagina(loja)))
+    sessao = loja.client.session
+    perfil = PerfilCliente.objects.get(user=loja.cliente.user)
+    assert montar(sessao, loja.fornecedor, perfil).volta_dos_pets == VoltaDosPets.SEPARADO
+
+    assert loja.client.post(f"{_base(loja)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "volta_dos_pets": "X"}).status_code == 404

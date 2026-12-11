@@ -1,0 +1,41 @@
+{% load apresentacao %}
+{% comment %}Um pet na montagem (`taxi-dog.html` X1–X3). `p` é um `PetNaViagem`; `v` a viagem (ou nada, em "Sem viagem ainda"). O endereço completo e o selo só com a marca do bairro (pendência 34): selo em texto, borda text-muted, sem cor de alerta.{% endcomment %}
+<li class="flex items-start justify-between gap-2 border-t border-border py-2.5 first:border-t-0" data-pet="{{ p.agendamento_uuid }}">
+    <div class="min-w-0">
+        <p class="text-lg font-semibold">{{ p.pet }}</p>
+        {% if p.fora_da_agenda %}
+        <p class="text-sm font-semibold text-text-main" data-fora-da-agenda>Não está mais na agenda · não ocupa lugar</p>
+        {% elif v and not v.ida %}
+        <p class="text-sm text-text-muted">pronto por volta das {{ p.fim|hora }}{% if p.com_os_pets %} · reserva com {{ p.com_os_pets|join:" e " }}{% endif %}</p>
+        {% if p.com_os_pets %}<p class="text-sm text-text-muted" data-volta-do-tutor>{{ p.tutor }} escolheu "{{ p.rotulo_da_volta|lower }}"</p>{% endif %}
+        {% else %}
+        <p class="text-sm text-text-muted">atendimento {{ p.inicio|hora }}</p>
+        {% endif %}
+        {% if p.bairro_do_cliente %}
+        {% if p.endereco %}<p class="mt-1 text-sm text-text-main">{{ p.endereco }}</p>{% endif %}
+        <p class="mt-1 inline-flex items-start gap-1 rounded-lg border border-text-muted px-2 py-0.5 text-sm font-semibold text-text-main" data-bairro-do-cliente>Bairro informado pelo cliente</p>
+        {% endif %}
+        {% if p.fora_de_casa and not p.fora_da_agenda %}
+        {% if p.acima_do_teto %}
+        <p class="text-sm font-semibold text-warning" data-acima-do-teto>fora de casa {{ p.fora_de_casa }} · acima do seu teto de {{ montagem.teto }}</p>
+        {% else %}
+        <p class="text-sm text-text-muted">fora de casa {{ p.fora_de_casa }}{% if v.ida and p.retorno %} · volta ~{{ p.retorno|hora }}{% endif %}</p>
+        {% endif %}
+        {% endif %}
+    </div>
+    <div class="flex shrink-0 flex-col items-end gap-1">
+        {% if p.espera is None %}
+        <span class="text-base font-semibold text-text-muted">espera —</span>
+        {% elif p.acima_do_teto and v.ida %}
+        <span class="text-base font-semibold text-warning">⚠ espera {{ p.espera }}</span>
+        {% else %}
+        <span class="text-base font-semibold text-text-muted">espera {{ p.espera }}</span>
+        {% endif %}
+        {% if p.parada_uuid %}
+        <form method="post" action="{% url 'taxi_dog_tirar_pet' p.parada_uuid %}">{% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <button type="submit" class="inline-flex min-h-toque items-center px-2 text-sm font-semibold text-brand-primary underline" aria-label="Tirar {{ p.pet }} desta viagem">Tirar</button>
+        </form>
+        {% endif %}
+    </div>
+</li>

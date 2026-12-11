@@ -61,7 +61,7 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
 > faixa não corre). `enviada_em` = agora deslizado para a janela; se o deslize passar do
 > horário atingido, **`SUPRIMIDA` com `JANELA_DE_SILENCIO`**, sem `enviada_em`. No MVP a
 > `enviada_em` futura (deslizada) fica no log como `SIMULADA`; com o envio real (G2, step 2)
-> ela precisa de um estado *"agendada"* e de quem envie na hora — **G128 (d)**.
+> ela precisa de um estado *"agendada"* e de quem envie na hora — **G129 (d)**.
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  

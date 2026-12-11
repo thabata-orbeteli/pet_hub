@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("agendamentos", "0016_deslize_da_fila"),
+        ("agendamentos", "0017_volta_dos_pets"),
     ]
 
     operations = [

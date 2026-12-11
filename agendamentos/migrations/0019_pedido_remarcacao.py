@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("agendamentos", "0017_origem_mudanca_agenda_fornecedor"),
+        ("agendamentos", "0018_origem_mudanca_agenda_fornecedor"),
         ("fornecedores", "0010_alter_atendimentoregiao_options_and_more"),
         ("regioes", "0006_alter_bairronaoreconhecido_options_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),

@@ -968,7 +968,7 @@ def _horario_no_periodo(fornecedor, dia_semana, novos, de, ate):
     pedaço em que ele atende fica aberto só por esse cliente e fecha quando ele
     sai pelo pedido (`fechar_ao_sair`, `pedido_remarcacao._depois_da_resposta`).
     O profissional com regra própria naquele dia (D2) não segue o horário da
-    loja e fica de fora (G128).
+    loja e fica de fora (G129).
 
     Devolve as datas com cliente fora (`continuam`) e o aviso a fazer depois do
     commit."""

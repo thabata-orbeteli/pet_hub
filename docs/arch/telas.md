@@ -662,7 +662,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   com a mensagem). Depois de remarcar pelo pedido, **nenhuma mensagem nova** (G125 (a), T-033).
   Sugestões: a mesma hora do dia, nas datas mais perto, uma por dia, dentro da janela de
   antecedência. *"Ver outros horários"* abre uma **lista** de horários parecidos na própria
-  página, não a tela de horário do carrinho — **G128 (e)**. Origem: ator CLIENTE, origem
+  página, não a tela de horário do carrinho — **G129 (e)**. Origem: ator CLIENTE, origem
   `MUDANCA_AGENDA_FORNECEDOR`; o painel da equipe a mostra como *"por mudança na agenda do pet
   shop"*.
 
