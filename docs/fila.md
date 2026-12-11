@@ -211,44 +211,6 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Operação —**
-
-### T-047 · fechar a E3.5
-
-| | |
-|---|---|
-| **Etapa** | E3.5 |
-| **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — ver Objetivo (2) |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.**
-1. Conferir que a etapa tem tela (`docs/arch/telas.md` §17.4).
-2. Revisão local sobre o recorte **da última tag `etapa/*` até a `main` atual**, com os
-   revisores do projeto aplicáveis ao que a etapa tocou: agenda, financeiro, notificações ou
-   segurança, além de `revisor-de-codigo` e `revisor-de-testes`.
-3. Pedir à Thábata o `/code-review` local sobre o mesmo recorte e esperar o resultado — quem
-   roda é ela; é obrigatório, no lugar do ultrareview (`claude/orquestracao-e-modelos.md` §10.6).
-4. Sem achado bloqueante: criar a tag `etapa/E3.5-fechada` e arquivar a tarefa.
-
-> *(10/12/2026, primeira sessão — PR #127.)* **Os itens 1 e 2 foram
-> feitos** sobre o recorte **`etapa/E3.x-fechada`..`101560a`** (fixo: o que entrou depois, a
-> partir da T-019, é do recorte da E4). Os achados estão em `docs/status.md` §13. **Dois
-> bloqueantes** viraram tarefas — a **T-086** (Minha conta não existe, item 1 falhou) e a
-> **T-087** (G103 (c)) —, e os não bloqueantes têm dono. **Falta:** o item 3 (o `/code-review`
-> sobre o mesmo recorte, se ainda não estiver na §13) e o item 4 — **a tag vai em `101560a`**,
-> o commit revisado, depois de a T-086 e a T-087 entrarem.
-
-**Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.x-fechada`.
-
-**Pronto quando.**
-- a revisão sai sem achado bloqueante e a tag está criada e no GitHub.
-- tela: não tem — processo; o item (1) confere as telas da etapa.
-
-**Para se.** depois da T-013 e da T-080 e da T-014 e da T-017 e da T-037 e da T-083 e da T-084 e da T-065 e da T-086 e da T-087 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
-
 **— Notificações —**
 
 ### T-067 · expirar o Pix em 20 min
