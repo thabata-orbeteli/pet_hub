@@ -467,14 +467,22 @@ Veiculo           fornecedor_id, apelido, placa, capacidade_pets
 ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional com DIRIGE),
                   data, sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
-                  janela_inicio, janela_fim, [posicao ← nulo no MVP]
+                  janela_inicio, janela_fim
                   chegada_real, saida_real      ← 3.7.7
-                  + tentativa de contato        ← registro (G63) — forma na construção
+TentativaContato  parada_id, ligou_em, resultado, resultado_em, registrada_por_id
+                  ← registro (G63): uma linha por ligação, nunca reescrita
  
 Fornecedor        + deslocamento_medio_minutos
                   + teto_tempo_fora_minutos      ← minutos absolutos (N8)
 ```
  
+> ✅ **Fechado com a Thábata em 11/12/2026 (T-029, PR #137).** (1) **`posicao` fica fora do MVP.**
+> Nenhum documento dizia o tipo, e `ordem` já é a posição na rota; criar com tipo chutado reservaria
+> o espaço errado. Entra quando o rastreio do motorista (step 2) definir o que é, como coluna
+> anulável — migration barata. (2) **A tentativa de contato é tabela própria**, uma linha por
+> ligação: é a evidência da contestação (`cancelamentos.md` §4.4, regra 5), e duas colunas na parada
+> perderiam a primeira ligação quando há uma segunda.
+
 **O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
 atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
  

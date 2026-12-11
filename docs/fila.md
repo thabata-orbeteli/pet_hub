@@ -490,7 +490,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — as três tabelas, as travas do banco, a conta da capacidade e a tentativa de contato estão na branch; esperam a Thábata decidir as duas Dúvidas do PR (o campo `posicao` da parada e a forma da tentativa de contato) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** As duas tabelas com exclusion constraints (dependem de
