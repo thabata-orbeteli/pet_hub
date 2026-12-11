@@ -26,6 +26,7 @@ import datetime
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from agendamentos.models import (
     Agendamento,
@@ -46,7 +47,7 @@ from notificacoes.models import MensagemEnviada, StatusEntrega, TipoMensagem
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from pets.services import criar_pet
-from tests.apoio_agenda import HOJE
+from tests.apoio_agenda import HOJE, travado_por_outra_conexao
 from tests.apoio_celular import celular_unico
 
 URL = "/painel/agenda/"
@@ -451,3 +452,16 @@ def test_tela_sem_van_escolhida_nao_mostra_os_controles_do_trajeto(client, d):
     html = _html(client, d, recurso="")
     assert "Trânsito pesado hoje" not in html
     assert "Vai atrasar no trajeto?" not in html
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_a_varredura_trava_a_van_e_nao_o_fornecedor(d):
+    """G111 (b), §10.7 — a varredura roda a cada minuto. Se o `select_related`
+    travasse o fornecedor junto com a van, toda reserva do móvel (que trava o
+    fornecedor, D3b) esperaria por ela, e o `desativar_van` (Fornecedor → Van)
+    se cruzaria com ela na ordem inversa."""
+    d.relogio.momento = local_(9, 30)
+    with transaction.atomic():
+        deslize.andar_fila_da_van(d.van_a.pk, HOJE, d.relogio.momento)
+        assert travado_por_outra_conexao(Van, d.van_a.pk)
+        assert not travado_por_outra_conexao(Fornecedor, d.fornecedor_a_movel.pk)

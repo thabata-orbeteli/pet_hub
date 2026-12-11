@@ -43,6 +43,10 @@ class TipoEvento(models.TextChoices):
     # `dados = {motivo, minutos}`. Não muda status, origem nem `inicio` — só
     # registra a mensagem que saiu (`notificacoes.md` §6.4).
     ATRASO_INFORMADO = "ATRASO_INFORMADO", "Atraso informado"
+    # G122 (k), T-026 — *"Chegou"* na fila do dia: não é status (§3.7.2), mas numa
+    # contestação de ausência é preciso saber quem tocou e quando
+    # (`cancelamentos.md` §4.2 item 3). O horário fica em `chegada_real`.
+    CHEGADA = "CHEGADA", "Chegada marcada"
 
 
 class MotivoAtraso(models.TextChoices):
@@ -153,7 +157,12 @@ class AgendamentoEvento(ModeloImutavel):
                         & ~Q(de_status=F("para_status"))
                     )
                     | Q(
-                        tipo__in=[TipoEvento.REMANEJADO, TipoEvento.REAGENDADO, TipoEvento.ATRASO_INFORMADO],
+                        tipo__in=[
+                            TipoEvento.REMANEJADO,
+                            TipoEvento.REAGENDADO,
+                            TipoEvento.ATRASO_INFORMADO,
+                            TipoEvento.CHEGADA,
+                        ],
                         de_status__isnull=True,
                         para_status__isnull=True,
                     )
@@ -161,7 +170,7 @@ class AgendamentoEvento(ModeloImutavel):
                 name="evento_status_coerente_com_tipo",
                 violation_error_message=(
                     "CRIADO tem só o status de destino; TRANSICAO tem os dois, diferentes; "
-                    "REMANEJADO, REAGENDADO e ATRASO_INFORMADO não mudam status."
+                    "REMANEJADO, REAGENDADO, ATRASO_INFORMADO e CHEGADA não mudam status."
                 ),
             ),
             # `cancelamentos.md` §9 — motivo é "nulo exceto em cancelamento".

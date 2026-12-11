@@ -44,7 +44,7 @@ from fornecedores.models import Profissional, Van
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from pets.services import criar_pet
-from tests.apoio_agenda import HOJE
+from tests.apoio_agenda import HOJE, corrida
 from tests.apoio_celular import celular_unico
 
 URL = "/painel/agenda/"
@@ -266,9 +266,14 @@ def test_chegou_comecar_e_concluir_gravam_os_horarios_reais_e_o_peso_como_medica
     conclusao = AgendamentoEvento.objects.get(agendamento=bob, para_status=StatusAgendamento.CONCLUIDO)
     assert conclusao.ator_user == d.membro_operador_a_fixo.user
     assert conclusao.dados == {"peso_aferido_kg": "32.50"}
+    # O log conta a fila inteira: a chegada (G122 k, sem status) e as duas transições.
     assert list(
-        AgendamentoEvento.objects.filter(agendamento=bob).order_by("id").values_list("para_status", flat=True)
-    ) == [StatusAgendamento.EM_ANDAMENTO, StatusAgendamento.CONCLUIDO]
+        AgendamentoEvento.objects.filter(agendamento=bob).order_by("id").values_list("tipo", "para_status")
+    ) == [
+        (TipoEvento.CHEGADA, None),
+        (TipoEvento.TRANSICAO, StatusAgendamento.EM_ANDAMENTO),
+        (TipoEvento.TRANSICAO, StatusAgendamento.CONCLUIDO),
+    ]
 
 
 def test_concluir_sem_preencher_nada(d, bob):
@@ -455,3 +460,41 @@ def test_dois_operadores_da_mesma_empresa_veem_a_mesma_tela(client, d, bob):
     assert primeiro == segundo
     assert "1 atendimento de Amanda" in primeiro
     assert "seus" not in primeiro.lower() and "você está" not in primeiro.lower()
+
+
+# ─── G122 (k), T-026: o "Chegou" registra quem tocou ───
+
+
+def test_chegou_registra_quem_tocou(d, bob):
+    """`cancelamentos.md` §4.2 item 3 — numa contestação de ausência é preciso
+    saber quem marcou a chegada. Evento `CHEGADA`, sem mudar status."""
+    d.relogio.momento = local_(10, 2)
+
+    fila.marcar_chegada(d.membro_operador_a_fixo, bob.uuid)
+
+    evento = AgendamentoEvento.objects.get(agendamento=bob, tipo=TipoEvento.CHEGADA)
+    assert (evento.de_status, evento.para_status) == (None, None)
+    assert evento.ator_user == d.membro_operador_a_fixo.user
+    assert (evento.ator_tipo, evento.origem) == (AtorTipo.FORNECEDOR, Origem.FORNECEDOR)
+
+
+# ─── G111 (b), T-026: dois toques de verdade, em duas conexões ───
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_concorrencia_nao_compareceu_e_chegou_tem_uma_vencedora(d, bob):
+    """Dois tablets: um declara a ausência às 11h20 enquanto o outro toca
+    *"Chegou"*. A linha travada serializa os dois: o "Chegou" espera, acorda com
+    o NAO_COMPARECEU já gravado e é recusado com mensagem — nunca uma chegada
+    gravada num atendimento que já é ausência."""
+    d.relogio.momento = local_(11, 20)
+
+    de_t1, de_t2 = corrida(
+        lambda: fila.declarar_nao_comparecimento(d.membro_dono_a, bob.uuid),
+        lambda: fila.marcar_chegada(d.membro_operador_a_fixo, bob.uuid),
+    )
+
+    assert isinstance(de_t1, Agendamento), de_t1
+    assert isinstance(de_t2, fila.AcaoRecusada), de_t2
+    bob.refresh_from_db()
+    assert (bob.status, bob.chegada_real) == (StatusAgendamento.NAO_COMPARECEU, None)

@@ -7,10 +7,12 @@ import uuid
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import OperationalError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
+from psycopg.errors import DeadlockDetected
 
 from agendamentos.models import Agendamento, Reserva
 from agendamentos.services.agenda_do_dia import agenda_do_dia as montar_agenda
@@ -109,6 +111,9 @@ def _voltar(request):
         return url
 
 
+MENSAGEM_PIX_EM_CORRIDA = "Outra ação mudou esta reserva agora. Confira a agenda e tente de novo."
+
+
 def _acao_do_pix(request, reserva_uuid, acao, aviso):
     membro = _membro(request.user)
     try:
@@ -123,6 +128,13 @@ def _acao_do_pix(request, reserva_uuid, acao, aviso):
         # Outro caminho mudou o status no meio (o Admin hoje; a T-033 e a T-067
         # adiante): a reserva já não aguarda o Pix — §10.6, nunca um 500.
         messages.error(request, "Esta reserva não está mais aguardando o Pix.")
+    except OperationalError as erro:
+        # G111 (b), §10.6 — o deadlock com outra ação na mesma reserva: o Postgres
+        # desfez esta, nada mudou, e o dono tenta de novo. Outro OperationalError
+        # é falha de verdade e sobe (§4.23).
+        if not isinstance(erro.__cause__, DeadlockDetected):
+            raise
+        messages.error(request, MENSAGEM_PIX_EM_CORRIDA)
     else:
         messages.success(request, aviso(agendamentos))
     return redirect(_voltar(request))

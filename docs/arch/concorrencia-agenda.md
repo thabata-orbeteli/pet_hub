@@ -130,6 +130,13 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
   recurso × horário;
 - **linhas existentes** (`FOR UPDATE`): `(inicio, id)`;
 - **entre tabelas:** `Pet` → `Fornecedor` → `ParadaMovel` → `Agendamento` — cadeia completa em §10.9.
+- ✅ ***A `Reserva` vem antes do `Agendamento`*** *(11/12/2026, T-026 — G111 b)*: *"Recebi o Pix"*
+  e *"Cancelar por falta de pagamento"* travam a reserva e depois cada agendamento dela. Quem
+  trava um agendamento sem passar pela reserva (o remanejo, as ações da fila do dia, o deslize)
+  usa `select_for_update(of=("self",))`: o `select_related` lê a reserva e o fornecedor, não os
+  trava — sem isso a ordem se inverte e os dois se travam um ao outro. O deadlock que ainda
+  sobrar vira mensagem (§10.6), nunca 500: no Pix, *"Outra ação mudou esta reserva agora.
+  Confira a agenda e tente de novo."*
  
 ### 10.8 Decisões de abertura da E2 ✅
  

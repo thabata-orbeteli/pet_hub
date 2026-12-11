@@ -14,7 +14,8 @@ EM_ANDAMENTO, só no Pet Móvel ──"Não compareceu" (mesmo prazo)──► N
 
 - **"Chegou" não é status** (§3.7.2 não tem esse estado): é `AGENDADO` com a
   chegada gravada. Os horários reais são colunas (§3.7.7); quem clicou fica no
-  log das transições (`AgendamentoEvento`).
+  log (`AgendamentoEvento`): as transições, e o *"Chegou"* no evento `CHEGADA`
+  (G122 k).
 - **Só no dia do atendimento**, em hora de parede (§4.3): o painel navega em
   qualquer dia (T-017), mas *"Chegou"* amanhã seria um horário real que mente.
 - **"Não compareceu"** só depois de `fim + TOLERANCIA_NAO_COMPARECIMENTO_MINUTOS`
@@ -43,8 +44,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
-from agendamentos.models import STATUS_ATIVOS, Agendamento, AtorTipo, Origem, StatusAgendamento
-from agendamentos.services.eventos import transicionar
+from agendamentos.models import STATUS_ATIVOS, Agendamento, AtorTipo, Origem, StatusAgendamento, TipoEvento
+from agendamentos.services.eventos import registrar_evento, transicionar
 from agendamentos.services.remanejo import RemanejoInvalido, remanejar
 from agendamentos.services.reserva import HorarioOcupado
 from fornecedores.models import Fornecedor, Profissional, Van
@@ -175,6 +176,13 @@ def marcar_chegada(membro, agendamento_uuid, momento=None):
         raise AcaoRecusada(f"A chegada de {agendamento.pet.nome} já não pode ser marcada.")
     agendamento.chegada_real = momento
     agendamento.save(update_fields=["chegada_real", "atualizado_em"])
+    registrar_evento(
+        agendamento,
+        TipoEvento.CHEGADA,
+        ator_user=membro.user,
+        ator_tipo=AtorTipo.FORNECEDOR,
+        origem=Origem.FORNECEDOR,
+    )
     return agendamento
 
 

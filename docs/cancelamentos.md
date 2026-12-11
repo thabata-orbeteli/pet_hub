@@ -555,7 +555,7 @@ cliente está mais desamparado.
 > à mão, para um atendimento que ele já sabe que vai atrasar. Ele decide se o `OPERADOR` também
 > pode mandar (permissão que o dono libera ou não). A pergunta enviada à mão tem o mesmo efeito
 > da automática (§7.3: recusar não é cancelar, estorno integral), e a automática não repete a
-> pergunta para quem já foi consultado. Tarefa: T-088.
+> pergunta para quem já foi consultado. Tarefa: T-089.
  
 ### 7.6 ✅ C8 — aviso prévio ao fornecedor: **sim, a 1h de atraso**
  

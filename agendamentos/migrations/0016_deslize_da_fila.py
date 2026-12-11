@@ -59,6 +59,7 @@ class Migration(migrations.Migration):
                     ("REMANEJADO", "Recurso remanejado"),
                     ("REAGENDADO", "Reagendado"),
                     ("ATRASO_INFORMADO", "Atraso informado"),
+                    ("CHEGADA", "Chegada marcada"),
                 ],
                 max_length=16,
             ),
@@ -81,12 +82,12 @@ class Migration(migrations.Migration):
                     models.Q(
                         ("de_status__isnull", True),
                         ("para_status__isnull", True),
-                        ("tipo__in", ["REMANEJADO", "REAGENDADO", "ATRASO_INFORMADO"]),
+                        ("tipo__in", ["REMANEJADO", "REAGENDADO", "ATRASO_INFORMADO", "CHEGADA"]),
                     ),
                     _connector="OR",
                 ),
                 name="evento_status_coerente_com_tipo",
-                violation_error_message="CRIADO tem só o status de destino; TRANSICAO tem os dois, diferentes; REMANEJADO, REAGENDADO e ATRASO_INFORMADO não mudam status.",
+                violation_error_message="CRIADO tem só o status de destino; TRANSICAO tem os dois, diferentes; REMANEJADO, REAGENDADO, ATRASO_INFORMADO e CHEGADA não mudam status.",
             ),
         ),
         migrations.AddField(

@@ -18,7 +18,8 @@ depois do `save_model` do Admin, fora de qualquer tradução, virando "erro
 interno" contra §10.6.
 
 Ordem de lock: `Van`/`Profissional` → `Agendamento` (§10.9), subconjunto da
-cadeia na mesma ordem. Não trava `Fornecedor` nem `ParadaMovel` — o remanejo
+cadeia na mesma ordem. Não trava `Fornecedor`, `Reserva` nem `ParadaMovel` — o
+`select_related` lê a reserva e o fornecedor com `of=("self",)` (G111 b) — o remanejo
 não mexe no teto Σ vagas ≤ vans nem na contagem de vagas da parada. O lock da
 `Van` é o que o faz correr direito com `desativar_van`, que trava a mesma
 linha.
@@ -110,7 +111,13 @@ def conferir_remanejo(agendamento, recurso):
     em memória de quem chamou — mesma regra de `editar_parada`.
     """
     travado = _travar_recurso(recurso)  # o recurso ANTES do agendamento (§10.9)
-    atual = Agendamento.objects.select_for_update().select_related("reserva__fornecedor").get(pk=agendamento.pk)
+    # `of=("self",)` (G111 b): o join só LÊ a reserva e o fornecedor. Travá-los
+    # inverteria a ordem com o "Recebi o Pix" (Reserva → Agendamento, §10.7).
+    atual = (
+        Agendamento.objects.select_for_update(of=("self",))
+        .select_related("reserva__fornecedor")
+        .get(pk=agendamento.pk)
+    )
     campo = validar_recurso(atual, travado)
     conflitante = (
         Agendamento.objects.filter(
@@ -156,7 +163,7 @@ def remanejar_em_lote(pares, *, ator_user, ator_tipo, origem):
 def _remanejar_um(agendamento, recurso, *, ator_user, ator_tipo, origem):
     travado = _travar_recurso(recurso)  # o recurso ANTES do agendamento (§10.9)
     atual = (
-        Agendamento.objects.select_for_update()
+        Agendamento.objects.select_for_update(of=("self",))  # só a linha dele (G111 b)
         .select_related("reserva__fornecedor")
         .get(pk=agendamento.pk)
     )

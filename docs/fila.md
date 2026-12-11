@@ -60,8 +60,8 @@ física); depois **T-060 → T-007 → …** na ordem física, com **T-062** log
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
 **T-066** fica no fim do *"— Endurecimento —"*,
 logo antes da T-051 — antes do piloto (T-043). **T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
-lê o `EXPIRADO` que ela grava. **T-088** *(11/12/2026)* fica **logo depois da T-032**, antes da T-033:
-a T-033 responde à consulta que a T-088 produz.
+lê o `EXPIRADO` que ela grava. **T-089** *(11/12/2026)* fica **logo depois da T-032**, antes da T-033:
+a T-033 responde à consulta que a T-089 produz.
 
 **T-068** *(sobra do recorte do `architecture.md`)* fica no
 fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os documentos que ela
@@ -427,7 +427,7 @@ plataforma — status, origem e antecedência são gravados.
 
 **Para se.** Dinheiro sem regra escrita nos docs (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-088 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8)
+### T-089 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8)
 
 | | |
 |---|---|
@@ -682,7 +682,7 @@ sem divisão"**.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-088 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-089 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Busca completa —**
 

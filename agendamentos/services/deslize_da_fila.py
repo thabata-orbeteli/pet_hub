@@ -194,7 +194,9 @@ def andar_fila_da_van(van_id, dia, momento=None, *, avisar=True):
     muda nada nem avisa duas vezes."""
     momento = momento or agora()
     # Van antes dos agendamentos — a ordem do remanejo (recurso → agendamento, §10.9).
-    van = Van.objects.select_for_update().select_related("fornecedor").get(pk=van_id)
+    # `of=("self",)`: o fornecedor é só lido — travá-lo a cada minuto seguraria as
+    # reservas do móvel (D3b) e cruzaria com o `desativar_van` (G111 b).
+    van = Van.objects.select_for_update(of=("self",)).select_related("fornecedor").get(pk=van_id)
     if van.fornecedor.deslocamento_medio_minutos is None:
         # O `clean()` exige no móvel (§3.5.4.5), mas um cadastro antigo pode não
         # ter: a previsão sai sem o trajeto e "trânsito" nunca confirma. Barulho,
