@@ -376,7 +376,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` *(11/12/2026, `docs/status.md` §14 A77)* |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — *(11/12/2026)* feita na branch; espera 2 Dúvidas no PR: o valor da folga da previsão de retorno (nenhum documento define) e se as travas de motorista e veículo viram `DEFERRABLE` (A77 (d)) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e

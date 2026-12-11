@@ -62,6 +62,13 @@ REGISTRO = {
         "cancelamentos.md §2.4 · docs/produto.md (remarcação tardia)",
         "Até quantos dias depois da data ORIGINAL da reserva a remarcação em cima da hora pode levar o horário",
     ),
+    # ─── A montagem das viagens do taxi dog (T-030) ───
+    "TAXI_DOG_FOLGA_VOLTA_MINUTOS": Parametro(
+        0,
+        "notificacoes.md §5.5 · Dúvida da T-030",
+        "A 'folga' da previsão de retorno sem volta montada: fim do atendimento + isto + deslocamento. "
+        "0 até a Thábata fechar o valor — nenhum documento o define",
+    ),
     "FAIXA_HORARIO_MINUTOS": Parametro(
         10,
         "architecture.md §4.18",

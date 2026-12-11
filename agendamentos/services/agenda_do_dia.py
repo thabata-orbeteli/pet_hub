@@ -180,7 +180,8 @@ class AgendaDaUnidade:
     @property
     def taxi_dog_hoje(self):
         """A faixa *"Taxi dog hoje"* (§17.11.12): os cartões com taxi dog, pela hora.
-        As viagens montadas (ida, volta, veículo) entram com a T-030."""
+        As viagens montadas (ida, volta, veículo) moram na tela da montagem (T-030),
+        que o dono abre por aqui."""
         return [cartao for cartao in self.cartoes if cartao.taxi_dog]
 
     @property

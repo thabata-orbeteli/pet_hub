@@ -26,6 +26,16 @@ from pets.models import Pelagem, Porte
 from regioes.model_fields import CampoCep
 
 
+class VoltaDosPets(models.TextChoices):
+    """P5 (`multiplos-pets.md` §3.2.2, G58) — o que o tutor prefere na volta do
+    taxi dog quando um pet fica pronto muito antes do outro. Só é perguntado em
+    reserva com 2+ pets e taxi dog, e só decide alguma coisa se voltar juntos
+    estourar o teto de tempo fora de casa do pet shop (`modelagem-dados.md` §3.5.4.2)."""
+
+    JUNTOS = "JUNTOS", "Esperar e trazer juntos"
+    SEPARADO = "SEPARADO", "Trazer cada um quando ficar pronto"
+
+
 class Reserva(ModeloBase):
     """§3.6.2 — o dinheiro e a ida: uma reserva é uma ida a um pet shop só
     (§3.6.4), e agrupa N `Agendamento`, um por pet. O `criada_em` do §3.6.2 é
@@ -80,6 +90,18 @@ class Reserva(ModeloBase):
     # com o taxi dog que foi comprado.
     taxi_dog = models.BooleanField(default=False)
     taxi_dog_valor_centavos = models.PositiveIntegerField(null=True, blank=True)
+    # P5 (G58, T-030) — a volta é da RESERVA, não do pet. "Juntos" é o padrão
+    # (`multiplos-pets.md` §3.2.2), e é o que vale também na reserva de um pet só ou
+    # sem taxi dog, onde a pergunta não aparece e a coluna não decide nada — por isso
+    # sem CHECK cruzando com `taxi_dog`: a regra "só com 2+ pets" conta agendamentos.
+    # `db_default`: o INSERT à mão dos testes de banco não precisa conhecê-la.
+    volta_dos_pets = models.CharField(
+        "volta dos pets (P5)",
+        max_length=8,
+        choices=VoltaDosPets.choices,
+        default=VoltaDosPets.JUNTOS,
+        db_default=VoltaDosPets.JUNTOS,
+    )
 
     # ─── O prazo do Pix, congelado na criação (T-067, A37) ───
     # "A âncora é o que foi combinado" (§4.17, §4.7): o tutor leu "Pague até as

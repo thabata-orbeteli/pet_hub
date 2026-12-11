@@ -36,6 +36,8 @@ from agendamentos.services.taxi_dog import (
     pets_na_viagem,
     registrar_tentativa_contato,
     responder_tentativa_contato,
+    validar_parada,
+    validar_viagem,
 )
 from fornecedores.models import Profissional, Veiculo
 from nucleo.tempo import instante_local
@@ -257,7 +259,7 @@ def test_resposta_sem_horario_ou_antes_da_ligacao_e_recusada_pelo_banco(taxi):
         )
 
 
-# ─── O que o banco não enxerga numa linha: o `clean` ───
+# ─── O que o banco não enxerga numa linha: o serviço (§4.1.1, T-030 A77 (c)) ───
 
 
 @pytest.mark.django_db
@@ -273,18 +275,18 @@ def test_clean_recusa_motorista_que_atende_e_recurso_de_outro_pet_shop(taxi):
         janela_fim=as_(14),
     )
     with pytest.raises(ValidationError) as erro:
-        v.full_clean()
+        validar_viagem(v)
     assert set(erro.value.message_dict) == {"veiculo", "motorista"}
 
     v.veiculo, v.motorista = a.veiculo_a, Profissional.objects.create(
         fornecedor=a.fornecedor_b_fixo, nome="Zé", funcao=Profissional.Funcao.DIRIGE
     )
     with pytest.raises(ValidationError) as erro:
-        v.full_clean()
+        validar_viagem(v)
     assert set(erro.value.message_dict) == {"motorista"}
 
     v.motorista = taxi["jorge"]
-    v.full_clean()  # controle: tudo do mesmo pet shop passa
+    validar_viagem(v)  # controle: tudo do mesmo pet shop passa
 
 
 @pytest.mark.django_db
@@ -300,12 +302,12 @@ def test_clean_recusa_data_de_outro_dia_e_pet_movel(taxi):
         janela_fim=as_(14),
     )
     with pytest.raises(ValidationError) as erro:
-        v.full_clean()
+        validar_viagem(v)
     assert set(erro.value.message_dict) == {"data"}
 
     v.data, v.fornecedor = DIA, a.fornecedor_a_movel
     with pytest.raises(ValidationError) as erro:
-        v.full_clean()
+        validar_viagem(v)
     assert "fornecedor" in erro.value.message_dict
 
 
@@ -326,12 +328,12 @@ def test_clean_da_parada_exige_reserva_com_taxi_dog_do_mesmo_pet_shop(taxi):
     for agendamento in (sem_taxi, de_outro):
         p = ParadaTaxiDog(viagem=v, agendamento=agendamento, ordem=1, janela_inicio=as_(13), janela_fim=as_(13, 10))
         with pytest.raises(ValidationError) as erro:
-            p.full_clean()
+            validar_parada(p)
         assert set(erro.value.message_dict) == {"agendamento"}
 
-    ParadaTaxiDog(
-        viagem=v, agendamento=taxi["thor"], ordem=1, janela_inicio=as_(13), janela_fim=as_(13, 10)
-    ).full_clean()
+    validar_parada(
+        ParadaTaxiDog(viagem=v, agendamento=taxi["thor"], ordem=1, janela_inicio=as_(13), janela_fim=as_(13, 10))
+    )
 
 
 @pytest.mark.django_db

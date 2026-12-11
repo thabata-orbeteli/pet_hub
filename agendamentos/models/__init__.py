@@ -11,6 +11,7 @@ from .reserva import (
     ItemAgendamento,
     Reserva,
     StatusAgendamento,
+    VoltaDosPets,
 )
 from .taxi_dog import ParadaTaxiDog, ResultadoContato, SentidoViagem, TentativaContato, ViagemTaxiDog
 
@@ -40,4 +41,5 @@ __all__ = [
     "TipoEvento",
     "TransitoPesado",
     "ViagemTaxiDog",
+    "VoltaDosPets",
 ]
