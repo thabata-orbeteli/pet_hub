@@ -12,7 +12,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("agendamentos", "0011_reserva_endereco_bairro_escolhido_pelo_tutor"),
+        ("agendamentos", "0012_agendamento_fila_do_dia"),
         ("fornecedores", "0010_alter_atendimentoregiao_options_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
