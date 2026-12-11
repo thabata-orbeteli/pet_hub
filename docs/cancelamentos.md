@@ -548,6 +548,14 @@ e que segue em `AGENDADO` dispara a consulta.
  
 **Funciona mesmo quando o fornecedor não atualiza status** — exatamente o caso em que o
 cliente está mais desamparado.
+
+> ✅ ***O dono pode antecipar*** *(11/12/2026, Thábata, na Dúvida 3 da T-026)*. A consulta
+> automática de 1h30 continua sendo a garantia do tutor, e não pode ser desligada. Antes
+> dela, o **dono** (o responsável pela administração do negócio) pode mandar a mesma pergunta
+> à mão, para um atendimento que ele já sabe que vai atrasar. Ele decide se o `OPERADOR` também
+> pode mandar (permissão que o dono libera ou não). A pergunta enviada à mão tem o mesmo efeito
+> da automática (§7.3: recusar não é cancelar, estorno integral), e a automática não repete a
+> pergunta para quem já foi consultado. Tarefa: T-088.
  
 ### 7.6 ✅ C8 — aviso prévio ao fornecedor: **sim, a 1h de atraso**
  
