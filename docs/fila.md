@@ -465,30 +465,6 @@ Foi"* no painel.
 
 **— Taxi dog completo —**
 
-### T-029 · `ViagemTaxiDog` e `ParadaTaxiDog` + tentativa de contato
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `parado` — as três tabelas, as travas do banco, a conta da capacidade e a tentativa de contato estão na branch; esperam a Thábata decidir as duas Dúvidas do PR (o campo `posicao` da parada e a forma da tentativa de contato) |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As duas tabelas com exclusion constraints (dependem de
-`agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.5.4, `docs/arch/concorrencia-agenda.md` §10.2 · G34 · G63.
-
-**Pronto quando.**
-- testes: veículo ou motorista em duas viagens sobrepostas recusado pelo banco (`SET
-  CONSTRAINTS … IMMEDIATE`, com controle que falha); capacidade conta pets; a tentativa de
-  contato fica gravada.
-- tela: nenhuma própria — T-030 e T-031.
-
-**Para se.** — *(tabela nova passa)*
-
 ### T-030 · montagem das viagens (dono) + preferência de volta P5
 
 | | |
