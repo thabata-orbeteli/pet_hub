@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from agendamentos.models import (
@@ -208,26 +208,71 @@ def test_tirar_do_roteiro_fecha_o_que_esta_livre_e_mantem_o_que_tem_cliente(move
 
 
 @pytest.mark.django_db
-def test_a_linha_tirada_volta_sem_reabrir_semana_fechada(movel):
-    """O UNIQUE do roteiro não olha `ativo`: adicionar de novo a mesma linha
-    reativa a tirada. A semana que ela deixou FECHADA continua fechada — a
-    fechada pelo "Tirar" e o feriado fechado à mão não se distinguem, e reabrir
-    o feriado venderia um dia sem van (revisor de agenda; Dúvida da T-023). As
-    semanas sem parada nascem."""
+def test_a_linha_tirada_volta_e_reabre_o_que_o_roteiro_fechou(movel):
+    """Tirar e devolver a linha não é "big deal" (Thábata, 11/12/2026): o UNIQUE
+    do roteiro não olha `ativo`, então adicionar de novo a mesma linha reativa a
+    tirada e REABRE as semanas que o "Tirar" fechou, com as vagas de agora. O
+    feriado fechado à mão continua fechado — reabri-lo venderia um dia sem van
+    (revisor de agenda). As semanas sem parada nascem."""
     linha(movel, vagas=2)
     fechar_vaga_do_dia(parada_em(movel, SEGUNDA))  # o "feriado"
     ultima = ParadaMovel.objects.filter(origem_padrao=padrao(movel)).order_by("-data").first()
     ultima.delete()  # uma semana que a linha ainda não tinha gerado
     tirar_do_roteiro(padrao(movel))
+    assert parada_em(movel, SEGUNDA_2).fechada_pelo_roteiro is True
+    assert parada_em(movel, SEGUNDA).fechada_pelo_roteiro is False
 
     linha(movel, vagas=1)
 
     assert PadraoParadaMovel.objects.filter(fornecedor=movel.fornecedor).count() == 1
     assert padrao(movel).ativo is True
-    assert parada_em(movel, SEGUNDA).ativa is False
-    assert parada_em(movel, SEGUNDA_2).ativa is False
+    feriado = parada_em(movel, SEGUNDA)
+    assert (feriado.ativa, feriado.fechada_pelo_roteiro) == (False, False)
+    reaberta = parada_em(movel, SEGUNDA_2)
+    assert (reaberta.ativa, reaberta.vagas, reaberta.fechada_pelo_roteiro) == (True, 1, False)
     renascida = parada_em(movel, ultima.data)
     assert (renascida.ativa, renascida.vagas) == (True, 1)
+    assert not ParadaMovel.objects.filter(origem_padrao=padrao(movel), fechada_pelo_roteiro=True).exists()
+
+
+@pytest.mark.django_db
+def test_a_linha_que_volta_bate_no_teto_e_nada_reabre(movel):
+    """Reabrir passa pelo teto (D3): se, enquanto a linha estava fora, o dono
+    abriu o mesmo horário em outra cidade com as vans todas, a linha que volta é
+    recusada inteira com a colisão — nada reabre, e o marcador fica."""
+    linha(movel, vagas=2)
+    tirar_do_roteiro(padrao(movel))
+    linha(movel, vagas=3, regiao=movel.outra)
+
+    with pytest.raises(TetoNaTela):
+        linha(movel, vagas=2)
+
+    tirada = PadraoParadaMovel.objects.get(fornecedor=movel.fornecedor, regiao=movel.cidade)
+    assert tirada.ativo is False
+    fechada = ParadaMovel.objects.get(fornecedor=movel.fornecedor, regiao=movel.cidade, data=SEGUNDA_2)
+    assert (fechada.ativa, fechada.fechada_pelo_roteiro) == (False, True)
+
+
+@pytest.mark.django_db
+def test_reabrir_a_parada_a_mao_apaga_o_marcador(movel):
+    """O marcador é só da fechada pelo "Tirar": reaberta por qualquer caminho
+    (a folha do dia, o Admin), deixa de ser — e o CHECK do banco garante que
+    parada aberta nunca está "fechada pelo roteiro"."""
+    linha(movel, vagas=2)
+    tirar_do_roteiro(padrao(movel))
+    parada = parada_em(movel, SEGUNDA_2)
+
+    salvar_vaga_do_dia(_com(parada, ativa=True))
+
+    assert parada_em(movel, SEGUNDA_2).fechada_pelo_roteiro is False
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ParadaMovel.objects.filter(pk=parada.pk).update(fechada_pelo_roteiro=True)
+
+
+def _com(parada, **mudancas):
+    for campo, valor in mudancas.items():
+        setattr(parada, campo, valor)
+    return parada
 
 
 @pytest.mark.django_db

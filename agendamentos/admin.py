@@ -161,7 +161,8 @@ class ParadaMovelAdmin(admin.ModelAdmin):
         # qual linha do roteiro a gerou, e só o gerador a escreve: escolhida à
         # mão, cobriria uma semana que o roteiro nunca gerou e o alarme do
         # horizonte não veria o buraco (§4.23.1 caso 4).
-        return ("fornecedor", "origem_padrao") if obj else ("origem_padrao",)
+        # `fechada_pelo_roteiro` é do "Tirar do roteiro": reabrir a parada o apaga.
+        return ("fornecedor", "origem_padrao", "fechada_pelo_roteiro") if obj else ("origem_padrao", "fechada_pelo_roteiro")
 
     def save_model(self, request, obj, form, change):
         # 3.5.5.9 — salva pelo serviço, com o lock do teto: nunca obj.save().

@@ -358,28 +358,6 @@ processo.
 
 **— Agenda viva —**
 
-### T-023 · Vagas (Pet Móvel) e Horários (Pet Shop)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `parado` — as duas telas, o serviço e os testes estão na branch; espera a Thábata decidir a Dúvida do PR: a linha tirada do roteiro que volta reabre ou não as semanas fechadas (o modelo não distingue a fechada pelo "Tirar" do feriado fechado à mão) |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
-
-**Referência.** `docs/arch/telas.md` §17.11.10, `docs/arch/modelagem-dados.md` §3.5.5 · `marca-identidade.md` §7.3.
-
-**Pronto quando.**
-- testes: o teto bloqueia com a mensagem e a linha da colisão; sem van → *"Cadastre suas vans
-  primeiro"*; exceção de um dia só onde não há reserva; com cliente só muda o nº de vagas.
-- tela: `vagas-e-horarios.html`, três tamanhos.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
 
 | | |
@@ -393,6 +371,11 @@ processo.
 
 **Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
 origem própria.
+
+> *(11/12/2026, Thábata, na Dúvida da T-023)* **Fechar onde atende é leve, mas o tutor afetado
+> sempre fica sabendo.** Tirar uma linha do roteiro, fechar um dia ou mudar o horário com cliente
+> agendado não pode terminar só no aviso para o dono (*"continua aberta em 1 dia com cliente"*,
+> o que a T-023 entrega): é aqui que sai o *"Salvar e avisar {n} clientes"* e a mensagem ao tutor.
 
 **Referência.** `docs/arch/telas.md` §17.11.11, `docs/arch/modelagem-dados.md` §3.7.4 · `docs/status.md` L26 · G61 ·
 `cancelamentos.md` §5.5 · `notificacoes.md` N13.

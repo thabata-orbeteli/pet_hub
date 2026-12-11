@@ -369,6 +369,8 @@ def _aplicar_nas_semanas(padrao, foto, resultado):
             # Mudou para um dia desta semana que já passou: esta semana fica sem.
             editar_parada(parada, ativa=False)
             continue
+        # Fechada pelo "Tirar do roteiro": a linha que volta a reabre.
+        parada.fechada_pelo_roteiro = not padrao.ativo
         editar_parada(
             parada,
             regiao=padrao.regiao,
@@ -408,6 +410,23 @@ def _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento):
                     )
                 )
         data += datetime.timedelta(days=7)
+
+
+def _reabrir_o_que_o_roteiro_fechou(padrao):
+    """A linha tirada que volta: reabre, daqui em diante, as paradas que o
+    *"Tirar do roteiro"* fechou, com as vagas da linha. O teto é conferido em
+    cada uma (`editar_parada`, sob o lock da D3): estourou, nada é salvo e a
+    tela mostra a colisão (mock 3)."""
+    momento = agora()
+    fechadas = (
+        ParadaMovel.objects.select_for_update()
+        .filter(origem_padrao=padrao, fechada_pelo_roteiro=True, ativa=False, data__gte=hoje_parede())
+        .order_by("data", "horario_inicio", "id")  # D4: (início, id)
+    )
+    for parada in fechadas:
+        if parada.intervalo(0)[0] <= momento:
+            continue  # já começou: o passado não se reescreve
+        editar_parada(parada, ativa=True, vagas=padrao.vagas)
 
 
 def _com_colisao(fornecedor, funcao, *, excluir_do_padrao=None, excluir=(), por_dia_da_semana):
@@ -463,6 +482,7 @@ def salvar_linha_do_roteiro(padrao):
                 alvo = tirada
             foto = None
         else:
+            tirada = None
             antes = PadraoParadaMovel.objects.select_for_update().get(pk=padrao.pk)
             if antes.fornecedor_id != fornecedor.pk:
                 raise ValueError("A linha do roteiro não muda de fornecedor.")
@@ -476,11 +496,13 @@ def salvar_linha_do_roteiro(padrao):
         alvo.save()
         resultado = ResultadoDoRoteiro()
         if foto is None:
-            # Linha nova, ou a tirada que volta: só cria as semanas que ela ainda
-            # não cobre. A semana em que a linha deixou parada FECHADA continua
-            # fechada — a fechada pelo "Tirar do roteiro" e o feriado fechado à
-            # mão não se distinguem no modelo, e reabrir o feriado venderia um
-            # dia em que a van não sai (Dúvida da T-023).
+            # Linha nova, ou a tirada que volta. A que volta reabre as paradas
+            # que o "Tirar do roteiro" fechou (com as vagas de agora); a fechada
+            # à mão — o feriado — continua fechada, senão venderia um dia em que
+            # a van não sai (decisão da Thábata, 11/12/2026). Depois, cria as
+            # semanas que a linha ainda não cobre.
+            if tirada is not None:
+                _reabrir_o_que_o_roteiro_fechou(alvo)
             semanas = {
                 p.isocalendar()[:2]
                 for p in ParadaMovel.objects.filter(origem_padrao_id=alvo.pk).values_list("data", flat=True)

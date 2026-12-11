@@ -680,6 +680,15 @@ vê *"sem horários"* em vez de erro. `architecture.md` §4.23.1, caso 4.
 > **`HORIZONTE_MINIMO_DIAS` (28)** em fornecedor `APROVADO` vira `logger.error` (Sentry),
 > uma vez por fornecedor; linha criada ou mudada há menos de 1 dia fica de fora.
 > `tarefa_do_horizonte` gera e confere — o worker a agenda, diária (T-021).
+>
+> ✅ **Tirar e devolver a linha do roteiro (T-023; decidido pela Thábata em 11/12/2026).** Abrir
+> ou fechar onde a van atende **não é "big deal"**: *"Tirar do roteiro"* desliga a linha e fecha
+> as paradas livres dela marcando **`fechada_pelo_roteiro`**; adicionar de novo a mesma linha a
+> reativa e **reabre só as marcadas**, com as vagas de agora e conferindo o teto. A fechada à mão
+> (o feriado) não tem o marcador e continua fechada. CHECK
+> `parada_movel_fechada_pelo_roteiro_so_fechada`: parada aberta nunca está marcada — reabrir por
+> qualquer caminho (`editar_parada`) apaga o marcador. Com cliente, a parada não fecha: o aviso ao
+> tutor é o pedido de remarcação (T-024, §17.11.11).
  
 ##### 3.5.5.6 ⚠️ O teto: vagas simultâneas ≤ vans ativas
  
