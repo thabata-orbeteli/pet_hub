@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Taxi dog · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
+{% block content %}
+{% comment %}Montagem das viagens do taxi dog — T-030 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X1 (desktop: "Sem viagem ainda" e as viagens em três colunas), X2 (tablet: duas colunas, "Sem viagem ainda" embaixo), X3 (celular: lista, "Sem viagem ainda" em cima). O dono monta; o sistema mostra a espera e o tempo fora de casa de cada pet e alerta — teto (N8), volta separada (P3) com a preferência do tutor (P5). Nada é bloqueado. Nome do tutor sem artigo (`marca-identidade.md` §7.2). Ficam para depois: os cartões da busca e da entrega (X5–X9, T-031/T-032) e o menu lateral (T-075).{% endcomment %}
+<header class="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
+    <div>
+        <p class="text-base text-text-muted">{{ fornecedor.nome }}</p>
+        <div class="mt-1 flex items-center gap-2">
+            <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ dia_anterior }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-xl border border-border bg-surface-raised text-brand-primary" aria-label="Dia anterior"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>
+            <div class="text-center">
+                {% if hoje %}<p class="font-display text-2xl font-bold leading-tight">Hoje</p>{% endif %}
+                <p class="text-base {% if hoje %}text-text-muted{% else %}font-semibold{% endif %}">{{ dia|dia }}</p>
+            </div>
+            <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ dia_seguinte }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-xl border border-border bg-surface-raised text-brand-primary" aria-label="Próximo dia"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+        </div>
+    </div>
+    <div class="text-right">
+        <p class="text-lg text-text-main" data-resumo>{{ montagem.viagens|length }} viage{{ montagem.viagens|length|pluralize:"m,ns" }}<span class="hidden md:inline"> · {{ montagem.total_de_pets }} pet{{ montagem.total_de_pets|pluralize }} com taxi dog</span></p>
+        <p class="text-base text-text-muted">Atualizado às {{ atualizado_em|hora }}</p>
+    </div>
+</header>
+
+<div class="mt-5 flex flex-wrap items-start justify-between gap-3">
+    <div>
+        <h1 class="font-display text-titulo-pagina font-bold">Taxi dog · viagens {% if hoje %}de hoje{% else %}do dia{% endif %}</h1>
+        <p class="text-sm text-text-muted">Você monta; o sistema mostra a espera e o tempo fora de casa de cada pet. Nada é bloqueado.</p>
+    </div>
+    <a href="#nova-viagem" class="inline-flex min-h-toque items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Nova viagem</a>
+</div>
+
+{% if montagem.teto_minutos is None %}
+<p class="mt-3 rounded-xl border border-border bg-surface-raised p-3 text-base text-text-main" data-sem-teto>Sem teto de tempo fora de casa declarado: a tela mostra o tempo de cada pet, sem o alerta do teto.</p>
+{% endif %}
+
+<div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <section class="order-first rounded-xl border border-dashed border-border bg-surface-raised p-4 md:order-last md:col-span-2 xl:order-first xl:col-span-1" data-sem-viagem>
+        <h2 class="font-display text-lg font-bold">Sem viagem ainda</h2>
+        {% if montagem.sem_viagem %}
+        <ul class="mt-2">{% for p in montagem.sem_viagem %}{% include "taxi_dog/_pet.html" with v=None %}{% endfor %}</ul>
+        <p class="mt-2 text-sm text-text-muted">Pets com taxi dog {% if hoje %}hoje{% else %}neste dia{% endif %} que ainda não estão em nenhuma viagem.</p>
+        {% else %}
+        <p class="mt-2 text-base text-text-main" data-todos-em-viagem>{% if montagem.total_de_pets %}Todos os pets com taxi dog estão em alguma viagem.{% else %}Nenhum pet com taxi dog {% if hoje %}hoje{% else %}neste dia{% endif %}.{% endif %}</p>
+        {% endif %}
+    </section>
+
+    {% for v in montagem.viagens %}
+    <section class="rounded-xl {% if v.ida %}border-2 border-brand-primary{% else %}border border-border{% endif %} bg-surface-raised p-4" data-viagem="{{ v.uuid }}">
+        <div class="flex items-start justify-between gap-2">
+            <div>
+                <h2 class="font-display text-lg font-bold">{% if v.ida %}Ida · busca entre {{ v.janela_inicio|hora }} e {{ v.janela_fim|hora }}{% else %}Volta · saída {{ v.janela_inicio|hora }}{% endif %}</h2>
+                <p class="text-sm text-text-muted">{{ v.veiculo }} · {{ v.placa }} · {{ v.motorista }}</p>
+            </div>
+            <span class="shrink-0 rounded-lg bg-surface px-2.5 py-1 text-base font-semibold{% if v.passou %} text-warning{% endif %}" data-capacidade>{{ v.ocupados }} de {{ v.capacidade }} pets</span>
+        </div>
+        {% if v.pets %}
+        <ul class="mt-2">{% for p in v.pets %}{% include "taxi_dog/_pet.html" %}{% endfor %}</ul>
+        {% else %}
+        <p class="mt-2 text-base text-text-main">Nenhum pet nesta viagem.</p>
+        {% endif %}
+        {% if v.passou %}
+        <div class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-base text-text-main" data-alerta-capacidade>{{ v.ocupados }} pets para {{ v.capacidade }} lugares no {{ v.veiculo }}. Dá para manter assim; considere outra viagem.</div>
+        {% endif %}
+        {% if v.ida and v.acima_do_teto %}
+        <div class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-base text-text-main" data-alerta-teto>{% if v.acima_do_teto == 1 %}1 pet fica{% else %}{{ v.acima_do_teto }} pets ficam{% endif %} fora de casa mais que o seu teto de {{ montagem.teto }}. Dá para manter assim; considere uma segunda ida mais tarde.</div>
+        {% endif %}
+        {% for a in v.alertas_da_volta %}
+        <div class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-base text-text-main" data-alerta-volta>{{ a.pets|join:" e " }} voltam em viagens diferentes: {% for r in a.retornos %}{{ r|hora }}{% if not forloop.last %} e {% endif %}{% endfor %}. {{ a.tutor }} escolheu "{{ a.rotulo_da_volta|lower }}".{% if a.estoura %} Juntos, {{ a.estoura_pet }} ficaria {{ a.estoura }} fora de casa, acima do seu teto de {{ montagem.teto }}: {{ a.tutor }} aceitou essa espera.{% endif %}</div>
+        {% endfor %}
+        {% if v.candidatos %}
+        <form method="post" action="{% url 'taxi_dog_adicionar_pet' v.uuid %}" class="mt-2 flex flex-wrap items-end gap-2">{% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <label class="min-w-0 flex-1"><span class="block text-sm font-semibold">Adicionar pet</span>
+                <select name="agendamento" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">
+                    {% for c in v.candidatos %}<option value="{{ c.agendamento_uuid }}">{{ c.pet }} · atendimento {{ c.inicio|hora }}</option>{% endfor %}
+                </select>
+            </label>
+            <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Adicionar</button>
+        </form>
+        {% endif %}
+        {# Decisão de 11/12/2026: trocar num passo só, sem desfazer a viagem. #}
+        <details class="mt-2" data-trocar>
+            <summary class="inline-flex min-h-toque cursor-pointer items-center text-sm font-semibold text-brand-primary underline">Trocar motorista ou veículo</summary>
+            <form method="post" action="{% url 'taxi_dog_trocar' v.uuid %}" class="mt-2 grid gap-2">{% csrf_token %}
+                <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+                <label><span class="block text-sm font-semibold">Veículo</span>
+                    <select name="veiculo" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for ve in veiculos %}<option value="{{ ve.uuid }}"{% if ve.uuid|stringformat:"s" == v.veiculo_uuid %} selected{% endif %}>{{ ve.apelido }} · {{ ve.placa }} · {{ ve.capacidade_pets }} pets</option>{% endfor %}</select>
+                </label>
+                <label><span class="block text-sm font-semibold">Motorista</span>
+                    <select name="motorista" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for mo in motoristas %}<option value="{{ mo.uuid }}"{% if mo.uuid|stringformat:"s" == v.motorista_uuid %} selected{% endif %}>{{ mo.nome }}</option>{% endfor %}</select>
+                </label>
+                <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Salvar troca</button>
+            </form>
+        </details>
+        {% if not v.pets %}
+        <form method="post" action="{% url 'taxi_dog_desfazer_viagem' v.uuid %}" class="mt-2">{% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <button type="submit" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Desfazer viagem</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endfor %}
+</div>
+
+<section id="nova-viagem" class="mt-6 rounded-xl border border-border bg-surface-raised p-4">
+    <h2 class="font-display text-lg font-bold">Nova viagem</h2>
+    {% if veiculos and motoristas %}
+    <form method="post" action="{% url 'taxi_dog_nova_viagem' %}" class="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="dia" value="{{ dia.isoformat }}">
+        <fieldset class="md:col-span-2 xl:col-span-3"><legend class="text-sm font-semibold">Sentido</legend>
+            <div class="mt-1 flex gap-2">
+                {% for valor, rotulo in sentidos %}
+                <label class="inline-flex min-h-toque items-center gap-2 rounded-lg border border-border px-3"><input type="radio" name="sentido" value="{{ valor }}"{% if forloop.first %} checked{% endif %} class="size-5 accent-brand-primary">{{ rotulo }}</label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <label><span class="block text-sm font-semibold">Veículo</span>
+            <select name="veiculo" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for ve in veiculos %}<option value="{{ ve.uuid }}">{{ ve.apelido }} · {{ ve.placa }} · {{ ve.capacidade_pets }} pets</option>{% endfor %}</select>
+        </label>
+        <label><span class="block text-sm font-semibold">Motorista</span>
+            <select name="motorista" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for m in motoristas %}<option value="{{ m.uuid }}">{{ m.nome }}</option>{% endfor %}</select>
+        </label>
+        <div class="flex gap-2">
+            <label class="flex-1"><span class="block text-sm font-semibold">Início</span><input type="time" name="inicio" step="300" required class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3"></label>
+            <label class="flex-1"><span class="block text-sm font-semibold">Fim</span><input type="time" name="fim" step="300" required class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3"></label>
+        </div>
+        <p class="text-sm text-text-muted md:col-span-2 xl:col-span-3">Na ida, o início e o fim são a janela de busca. Na volta, o início é a saída da loja.</p>
+        <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg md:col-span-2 xl:col-span-1">Criar viagem</button>
+    </form>
+    {% else %}
+    <p class="mt-2 text-base text-text-main" data-sem-veiculo>Para montar uma viagem, cadastre um veículo e um motorista.</p>
+    {% endif %}
+</section>
+{% endblock %}

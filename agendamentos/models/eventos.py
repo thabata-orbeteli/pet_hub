@@ -82,6 +82,11 @@ class Origem(models.TextChoices):
     FORNECEDOR = "FORNECEDOR", "Fornecedor"
     PLATAFORMA = "PLATAFORMA", "Plataforma"
     SISTEMA = "SISTEMA", "Sistema"
+    # G61 (T-024, L26) — o cliente cancela ou remarca por um PEDIDO DE REMARCAÇÃO:
+    # o dono mudou o horário ou o roteiro (`cancelamentos.md` §5.5). Nem CLIENTE
+    # nem FORNECEDOR: estorno integral, fora da confiabilidade do fornecedor,
+    # separada nos relatórios, e a remarcação não consome as 2 tardias.
+    MUDANCA_AGENDA_FORNECEDOR = "MUDANCA_AGENDA_FORNECEDOR", "Mudança na agenda do fornecedor"
 
 
 class MotivoCancelamento(models.TextChoices):
@@ -134,7 +139,7 @@ class AgendamentoEvento(ModeloImutavel):
     )
     ator_tipo = models.CharField(max_length=10, choices=AtorTipo.choices)
     # §4.6 — campo PRÓPRIO, nunca derivado de `ator_tipo`.
-    origem = models.CharField(max_length=10, choices=Origem.choices)
+    origem = models.CharField(max_length=25, choices=Origem.choices)
     motivo = models.CharField(max_length=30, choices=MotivoCancelamento.choices, null=True, blank=True)
     # `antecedencia_minutos`, `motivo_texto`, o de/para do remanejo e o
     # `{motivo, minutos}` do ATRASO_INFORMADO.

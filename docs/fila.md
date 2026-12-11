@@ -298,48 +298,6 @@ processo.
 
 **— Agenda viva —**
 
-### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
-origem própria.
-
-> *(11/12/2026, Thábata, na Dúvida da T-023)* **Fechar onde atende é leve, mas o tutor afetado
-> sempre fica sabendo.** Tirar uma linha do roteiro, fechar um dia ou mudar o horário com cliente
-> agendado não pode terminar só no aviso para o dono (*"continua aberta em 1 dia com cliente"*,
-> o que a T-023 entrega): é aqui que sai o *"Salvar e avisar {n} clientes"* e a mensagem ao tutor.
-
-**Referência.** `docs/arch/telas.md` §17.11.11, `docs/arch/modelagem-dados.md` §3.7.4 · `docs/status.md` L26 · G61 ·
-`cancelamentos.md` §5.5 · `notificacoes.md` N13.
-
-**Pronto quando.**
-- testes: sem resposta, o horário antigo vale; remarcar pelo pedido não consome as 2 tardias;
-  cancelar pelo pedido tem origem `MUDANCA_AGENDA_FORNECEDOR` e fica fora da confiabilidade;
-  sugestão ocupada → *"acabou de ser ocupado"*.
-- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A59, A73–A75; G122 (a)–(d); a (a) por
-  decisão da Thábata)* **a tela das vagas, que esta tarefa reabre:** (a) **fechar não confere
-  a cobertura** — a cidade que saiu de *"Onde atende"* deixa paradas e linha do roteiro
-  ativas, e *"Tirar do roteiro"* e *"Fechar este horário"* dão 500 (o `conferir_parada` roda o
-  `validar_declaracao_movel` também ao fechar, e as views não tratam o `ValidationError`); (b)
-  **o Pix pendente conta como cliente** no *"Tirar do roteiro"* e na mudança de horário: a
-  parada fica, e quando o Pix expira ela segue aberta e vendendo no lugar antigo; (c) **o
-  deadlock** da reserva do tutor com *"Horário da loja"* e *"Fechar horário"* (ordem de lock por
-  id × por sequência) chega à tela como 500 — traduzir, como o §10.8 pede; (d) *"Fechar o dia
-  todo"* com cliente em andamento oferece o pedaço que já passou, e o fechamento inteiro falha.
-  Teste de cada um, vermelho antes.
-- tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
-  agenda.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-028 · van escolhida na vaga
 
 | | |
@@ -367,59 +325,6 @@ Foi"* no painel.
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`). *(tabela nova passa)*
 
 **— Taxi dog completo —**
-
-### T-030 · montagem das viagens (dono) + preferência de volta P5
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` *(11/12/2026, `docs/status.md` §14 A77)* |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** O dono monta as viagens; o sistema mostra a espera por pet e os alertas de teto e
-de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
-
-**Referência.** G58 · `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.5.4.1, §3.5.4.2, `architecture.md` §4.19 ·
-`multiplos-pets.md` §3.2.2.
-
-**Pronto quando.**
-- testes: as três linhas da tabela P5 dão o alerta certo; nada é bloqueado; capacidade em pets.
-- *(pendência 6, resolvida)* no painel do dono, o nome do tutor sem artigo e sem gênero
-  (*"Ligar para Carla"*, *"Tata escolheu"*); botão desabilitado com cadeado e borda tracejada
-  (`docs/arch/telas.md` §17.11.13; `marca-identidade.md` §7.5).
-- *(sem bairro reconhecido, `docs/arch/modelagem-dados.md` §3.8.1)* na montagem das
-  viagens, o endereço de bairro escolhido pelo tutor (ViaCEP com bairro fora da lista, vazio ou
-  fora do ar) aparece **completo**, com a marca *"bairro
-  informado pelo cliente"*, lida do **snapshot da `Reserva`** (a marca da T-062). Risco aceito: o
-  tutor pode escolher um bairro coberto sem morar nele; o motorista vai à rua real e o dono vê a
-  marca antes. Teste: reserva com a marca mostra o aviso; sem a marca, não mostra; editar o
-  `Endereco` depois não muda a marca da reserva.
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A28)* **o valor não chega ao
-  `OPERADOR`:** o `Cartao` da agenda do dia leva o `Agendamento` inteiro, e com ele
-  `valor_centavos`, `reserva.taxi_dog_valor_centavos` e o preço de cada item; só o template os
-  esconde. Ao reusar `AgendaDaUnidade.taxi_dog_hoje`, o cartão passa a expor só os campos
-  operacionais, e um teste de serviço confere que o cartão do `OPERADOR` não alcança nenhum
-  `*_centavos` (G105 (a)).
-- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A77–A80)* **o que a T-029 deixa para
-  a primeira tela que lê a viagem:** (a) **isolamento** — `ParadaTaxiDog` e `TentativaContato`
-  nasceram sem manager de escopo, e a `ViagemTaxiDog` tem `.para()` sem teste A×B; esta tela
-  mostra o endereço completo do tutor: manager com escopo, teste A×B e o
-  `revisor-de-seguranca` nesta tarefa (§16.1); (b) `incluir_parada` aceita agendamento
-  `EXPIRADO` ou `CANCELADO` e não confere data nem janela contra a viagem, e a viagem só com pet
-  expirado segue prendendo motorista e veículo; teste de que `EXPIRADO` e `NAO_COMPARECEU`
-  liberam o lugar (hoje só `CANCELADO`); (c) as regras que o `clean()` da viagem e da parada
-  leem por FK vão para o serviço (§4.1.1), e o `IntegrityError` das exclusion constraints vira
-  mensagem; (d) decidir se as constraints de motorista e veículo viram `DEFERRABLE` (trocar o
-  motorista entre duas viagens sobrepostas falha no estado intermediário) — antes de existir
-  dado; (e) as reservas com taxi dog vendidas antes de o dono marcar *"Não ofereço"* aparecem
-  no dia, para a busca acontecer (hoje só sai *"Taxi dog salvo."*).
-- tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`. Pendência 34: selo
-  *"Bairro informado pelo cliente"* com o endereço completo: X1, X2, X3 e a lista do X9.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **34**. *(coluna nova passa)*
 
 ### T-031 · tela do motorista
 

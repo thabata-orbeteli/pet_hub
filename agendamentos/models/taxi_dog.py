@@ -25,9 +25,24 @@ from django.db import models
 from django.db.models import F, Q
 
 from nucleo.expressoes import TsTzRange
-from nucleo.managers import QuerySetComFornecedorComoDono
+from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
 from nucleo.tempo import fuso_parede
+
+
+class QuerySetDaParada(QuerySetComDono):
+    """§16.1 — a parada chega à empresa pela viagem (T-030, A77 (a)): ela mostra o
+    endereço completo do tutor, e só se consulta por `.para(membro)`."""
+
+    campo_empresa = "viagem__fornecedor__empresa_id"
+    campo_fornecedor = "viagem__fornecedor_id"
+
+
+class QuerySetDaTentativa(QuerySetComDono):
+    """§16.1 — a tentativa de contato chega à empresa pela parada e pela viagem."""
+
+    campo_empresa = "parada__viagem__fornecedor__empresa_id"
+    campo_fornecedor = "parada__viagem__fornecedor_id"
 
 
 class SentidoViagem(models.TextChoices):
@@ -90,25 +105,12 @@ class ViagemTaxiDog(ModeloBase):
         ]
 
     def clean(self):
-        """O que o banco não enxerga numa linha só: o veículo e o motorista são
-        do MESMO fornecedor da viagem (isolamento, `docs/arch/seguranca-lgpd.md`
-        §16.1), o motorista é quem DIRIGE (§3.2) e só Pet Shop tem taxi dog."""
-        from fornecedores.models import Fornecedor, Profissional
-
-        erros = {}
-        if self.fornecedor_id and self.fornecedor.tipo != Fornecedor.Tipo.FIXO:
-            erros["fornecedor"] = "Taxi dog é só do Pet Shop."
-        if self.veiculo_id and self.veiculo.fornecedor_id != self.fornecedor_id:
-            erros["veiculo"] = "O veículo é de outro pet shop."
-        if self.motorista_id:
-            if self.motorista.fornecedor_id != self.fornecedor_id:
-                erros["motorista"] = "O motorista é de outro pet shop."
-            elif self.motorista.funcao != Profissional.Funcao.DIRIGE:
-                erros["motorista"] = "Só quem dirige pode ser motorista."
+        """Só a regra da própria linha (`architecture.md` §4.1.1): a data é o dia
+        de parede em que a janela começa. O que lê outra linha pela FK — veículo e
+        motorista do mesmo pet shop, motorista que DIRIGE, só Pet Shop — mora em
+        `agendamentos.services.taxi_dog.validar_viagem` (T-030, A77 (c))."""
         if self.janela_inicio and self.data and self.janela_inicio.astimezone(fuso_parede()).date() != self.data:
-            erros["data"] = "A data é o dia em que a janela começa."
-        if erros:
-            raise ValidationError(erros)
+            raise ValidationError({"data": "A data é o dia em que a janela começa."})
 
     def __str__(self):
         return f"{self.get_sentido_display()} · {self.data:%d/%m} · {self.veiculo}"
@@ -122,7 +124,11 @@ class ParadaTaxiDog(ModeloBase):
     distintos, não paradas.
 
     `chegada_real` e `saida_real` são coluna porque vão ser calculadas em
-    massa (§3.7.7); quem marcou fica no log de eventos."""
+    massa (§3.7.7); quem marcou fica no log de eventos.
+
+    O pet ser de uma reserva com taxi dog, do mesmo pet shop, no dia da viagem e
+    ainda na agenda lê outras linhas: mora em `services.taxi_dog.validar_parada`
+    (§4.1.1)."""
 
     viagem = models.ForeignKey(ViagemTaxiDog, on_delete=models.PROTECT, related_name="paradas")
     ordem = models.PositiveSmallIntegerField()
@@ -133,6 +139,8 @@ class ParadaTaxiDog(ModeloBase):
     janela_fim = models.DateTimeField()
     chegada_real = models.DateTimeField(null=True, blank=True)
     saida_real = models.DateTimeField(null=True, blank=True)
+
+    objects = QuerySetDaParada.as_manager()
 
     class Meta:
         verbose_name = "parada do taxi dog"
@@ -152,18 +160,6 @@ class ParadaTaxiDog(ModeloBase):
                 violation_error_message="A saída vem depois da chegada.",
             ),
         ]
-
-    def clean(self):
-        """O pet é de uma reserva COM taxi dog, do mesmo pet shop da viagem."""
-        erros = {}
-        if self.viagem_id and self.agendamento_id:
-            reserva = self.agendamento.reserva
-            if reserva.fornecedor_id != self.viagem.fornecedor_id:
-                erros["agendamento"] = "O agendamento é de outro pet shop."
-            elif not reserva.taxi_dog:
-                erros["agendamento"] = "A reserva deste pet não tem taxi dog."
-        if erros:
-            raise ValidationError(erros)
 
     def __str__(self):
         return f"Parada {self.ordem} · {self.viagem}"
@@ -197,6 +193,8 @@ class TentativaContato(ModeloBase):
         blank=True,
         related_name="tentativas_contato_registradas",
     )
+
+    objects = QuerySetDaTentativa.as_manager()
 
     class Meta:
         verbose_name = "tentativa de contato"

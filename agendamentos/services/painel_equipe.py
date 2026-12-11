@@ -77,6 +77,8 @@ _POR_QUEM = {
     Origem.FORNECEDOR: "pelo pet shop",
     Origem.PLATAFORMA: "pela plataforma",
     Origem.SISTEMA: "pelo sistema",
+    # G61 — separada nos relatórios: não é o cliente nem o pet shop cancelando.
+    Origem.MUDANCA_AGENDA_FORNECEDOR: "por mudança na agenda do pet shop",
 }
 
 

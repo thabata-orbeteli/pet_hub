@@ -71,6 +71,7 @@ def grade(fornecedor, cidade, n_pets):
             fornecedor=fornecedor,
             regiao=cidade,
             ativa=True,
+            so_quem_ja_esta=False,
             data__gte=primeiro.astimezone(fuso).date(),
             data__lte=ultimo.astimezone(fuso).date(),
         )

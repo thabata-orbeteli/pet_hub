@@ -22,6 +22,7 @@ from agendamentos.carrinho import (
     guardar_escolha,
     guardar_escolha_fixo,
     guardar_taxi_dog,
+    guardar_volta_dos_pets,
     ida_e_volta,
     montar,
     motivo_sem_taxi_dog,
@@ -55,7 +56,7 @@ from agendamentos.horario import (
     proximo_dia_com_vaga,
     servicos_do_bloco,
 )
-from agendamentos.models import ParadaMovel, StatusAgendamento
+from agendamentos.models import ParadaMovel, StatusAgendamento, VoltaDosPets
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
@@ -508,6 +509,11 @@ def carrinho_ida_e_volta(request, fornecedor_uuid):
         messages.warning(request, motivo)
     if endereco is not None:
         guardar_endereco(request.session, fornecedor, endereco)
+    # P5 (T-030) — a resposta da volta vem no mesmo formulário; fora das opções: 404.
+    if (volta := request.POST.get("volta_dos_pets")) is not None:
+        if volta not in VoltaDosPets.values:
+            raise Http404
+        guardar_volta_dos_pets(request.session, fornecedor, volta)
     if fornecedor.tipo == Fornecedor.Tipo.FIXO and escolha_fixo_guardada(request.session, fornecedor) is not None:
         carrinho_atual = montar(request.session, fornecedor, perfil)
         if carrinho_atual.pronto and escolha_vigente_fixo(request.session, fornecedor, carrinho_atual) is None:
@@ -957,7 +963,9 @@ def confirmar(request, fornecedor_uuid):
     try:
         with transaction.atomic():
             reserva = criar_reserva(
-                perfil, fornecedor, itens_da_reserva(fornecedor, pedidos), endereco=endereco, taxi_dog=taxi_dog
+                perfil, fornecedor, itens_da_reserva(fornecedor, pedidos), endereco=endereco,
+                taxi_dog=taxi_dog,
+                volta_dos_pets=carrinho_atual.volta_dos_pets,
             )
             if conferencia_da_reserva(reserva) != vista:
                 raise _PrecoMudou

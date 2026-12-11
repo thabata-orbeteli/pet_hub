@@ -144,6 +144,7 @@ def _proxima_vaga(fornecedor, regiao):
             fornecedor=fornecedor,
             regiao=regiao,
             ativa=True,
+            so_quem_ja_esta=False,
             data__gte=primeiro.astimezone(fuso).date(),
             data__lte=ultimo.astimezone(fuso).date(),
         )

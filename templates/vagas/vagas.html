@@ -122,7 +122,10 @@
         </div>
         {% endif %}
 
-        {% if painel.tipo == "linha" or painel.tipo == "vaga" %}
+        {% if painel.tipo == "avisar" %}
+        {% include "vagas/_avisar.html" %}
+
+        {% elif painel.tipo == "linha" or painel.tipo == "vaga" %}
         <form method="post" action="{% if painel.tipo == 'linha' %}{% url 'vagas_salvar_roteiro' %}{% else %}{% url 'vagas_salvar_vaga' %}{% endif %}" class="mt-3 space-y-4">
             {% csrf_token %}
             <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
@@ -164,6 +167,7 @@
                 {% endif %}
             </label>
             {% if painel.tipo == "vaga" and painel.parada and not painel.reservados %}<p class="text-sm">Nenhum cliente agendado ainda.</p>{% endif %}
+            {% if painel.tipo == "linha" and painel.linha %}{% include "vagas/_alcance.html" %}{% endif %}
 
             <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" name="acao" value="salvar" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar</button>
@@ -196,6 +200,7 @@
             </fieldset>
             {% if painel.pode_adicionar %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=loja&amp;dia={{ painel.dia_semana }}&amp;linhas={{ painel.n_linhas|add:1 }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary">Adicionar intervalo</a>{% endif %}
             <p class="text-sm text-text-muted">Horários de 30 em 30 minutos.</p>
+            {% include "vagas/_alcance.html" %}
             <div class="flex flex-wrap items-center gap-3">
                 <button type="submit" name="acao" value="salvar" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar</button>
                 <button type="submit" name="acao" value="fechado" class="inline-flex min-h-toque items-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Fechado {{ painel.nome_plural }}</button>

@@ -34,6 +34,8 @@ class TipoMensagem(models.TextChoices):
     CONCLUIDO = "CONCLUIDO", "Serviço concluído"
     NAO_COMPARECEU = "NAO_COMPARECEU", "Não comparecimento declarado"
     PESO = "PESO", "Peso corrigido pelo pet shop"
+    # N13 (T-024) — uma por pedido; a `faixa` é o número do pedido na reserva.
+    PEDIDO_REMARCAR = "PEDIDO_REMARCAR", "Pedido de remarcação (N13)"
 
 
 class StatusEntrega(models.TextChoices):
@@ -86,7 +88,8 @@ class MensagemEnviada(ModeloBase):
     )
     tipo = models.CharField("tipo", max_length=16, choices=TipoMensagem.choices)
     # §15.2: o `DESLIZE_FILA` repete a cada faixa de +30 min, e a chave inclui a
-    # faixa. Zero para todo o resto. O espaço nasce aqui; quem usa é a T-026.
+    # faixa. O `PEDIDO_REMARCAR` (T-024) conta as mudanças do dono que atingiram a
+    # reserva (1, 2, 3…). Zero para todo o resto.
     faixa = models.PositiveSmallIntegerField("faixa", default=0)
     # A variante usada (M4A × M4B; no atraso, a variante de motivo — §15.2).
     template = models.CharField("template", max_length=32, blank=True, default="")

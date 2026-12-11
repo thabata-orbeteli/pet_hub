@@ -559,3 +559,44 @@ def test_reserva_no_admin_mostra_o_taxi_dog_so_para_leitura(loja, client):
     assert post.status_code == 403
     reserva.refresh_from_db()
     assert reserva.taxi_dog_valor_centavos == 4000
+
+
+# ─── P5 — a preferência de volta na reserva (G58, T-030) ───
+
+
+@pytest.mark.django_db
+def test_p5_a_volta_escolhida_fica_na_reserva_com_taxi_dog_e_dois_pets(loja):
+    from agendamentos.models import VoltaDosPets
+
+    dois = [_item(loja, loja.pet, 10), _item(loja, loja.mel, 10, profissional=loja.profissional_a2)]
+    reserva = criar_reserva(
+        loja.cliente, loja.fornecedor, dois, endereco=loja.casa, taxi_dog=True, volta_dos_pets=VoltaDosPets.SEPARADO
+    )
+    reserva.refresh_from_db()
+    assert reserva.volta_dos_pets == VoltaDosPets.SEPARADO
+
+
+@pytest.mark.django_db
+def test_p5_sem_a_pergunta_fica_o_padrao_juntos(loja):
+    """Um pet só, ou sem taxi dog, a pergunta não existe: vale *"juntos"*."""
+    from agendamentos.models import VoltaDosPets
+
+    um = criar_reserva(
+        loja.cliente,
+        loja.fornecedor,
+        [_item(loja, loja.pet, 10)],
+        endereco=loja.casa,
+        taxi_dog=True,
+        volta_dos_pets=VoltaDosPets.SEPARADO,
+    )
+    sem_taxi = criar_reserva(
+        loja.cliente,
+        loja.fornecedor,
+        [_item(loja, loja.pet, 14), _item(loja, loja.mel, 14, profissional=loja.profissional_a2)],
+        volta_dos_pets=VoltaDosPets.SEPARADO,
+    )
+    for reserva in (um, sem_taxi):
+        reserva.refresh_from_db()
+        assert reserva.volta_dos_pets == VoltaDosPets.JUNTOS
+    with pytest.raises(ValueError):
+        criar_reserva(loja.cliente, loja.fornecedor, [_item(loja, loja.pet, 16)], volta_dos_pets="TALVEZ")

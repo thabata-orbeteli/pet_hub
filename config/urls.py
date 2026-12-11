@@ -20,7 +20,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
-from agendamentos import views_equipe, views_vagas
+from agendamentos import views_equipe, views_pedido, views_taxi_dog, views_vagas
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
@@ -44,6 +44,24 @@ urlpatterns = [
     path('painel/vagas/dia/', views_vagas.salvar_vaga, name='vagas_salvar_vaga'),
     path('painel/horarios/loja/', views_vagas.salvar_horario_da_loja, name='horarios_salvar_loja'),
     path('painel/horarios/fechar/', views_vagas.fechar_horario, name='horarios_fechar'),
+    path('painel/taxi-dog/', views_taxi_dog.taxi_dog, name='taxi_dog'),
+    path('painel/taxi-dog/viagens/', views_taxi_dog.nova_viagem, name='taxi_dog_nova_viagem'),
+    path(
+        'painel/taxi-dog/viagens/<uuid:viagem_uuid>/pets/',
+        views_taxi_dog.viagem_adicionar_pet,
+        name='taxi_dog_adicionar_pet',
+    ),
+    path(
+        'painel/taxi-dog/viagens/<uuid:viagem_uuid>/desfazer/',
+        views_taxi_dog.viagem_desfazer,
+        name='taxi_dog_desfazer_viagem',
+    ),
+    path(
+        'painel/taxi-dog/viagens/<uuid:viagem_uuid>/trocar/',
+        views_taxi_dog.viagem_trocar,
+        name='taxi_dog_trocar',
+    ),
+    path('painel/taxi-dog/paradas/<uuid:parada_uuid>/tirar/', views_taxi_dog.parada_tirar, name='taxi_dog_tirar_pet'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),
     path('painel/catalogo/o-que-atendo/', catalogo_views.o_que_atendo, name='catalogo_o_que_atendo'),
@@ -118,6 +136,7 @@ urlpatterns = [
     path('conta/enderecos/<uuid:endereco_uuid>/padrao/', contas_views.endereco_padrao, name='endereco_padrao'),
     path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
     path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
+    path('remarcacao/<uuid:pedido_uuid>/', views_pedido.escolher_outro_horario, name='escolher_outro_horario'),
     path('equipe/', views_equipe.visao_geral, name='equipe'),
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),
