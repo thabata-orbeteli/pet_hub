@@ -298,48 +298,6 @@ processo.
 
 **— Agenda viva —**
 
-### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
-origem própria.
-
-> *(11/12/2026, Thábata, na Dúvida da T-023)* **Fechar onde atende é leve, mas o tutor afetado
-> sempre fica sabendo.** Tirar uma linha do roteiro, fechar um dia ou mudar o horário com cliente
-> agendado não pode terminar só no aviso para o dono (*"continua aberta em 1 dia com cliente"*,
-> o que a T-023 entrega): é aqui que sai o *"Salvar e avisar {n} clientes"* e a mensagem ao tutor.
-
-**Referência.** `docs/arch/telas.md` §17.11.11, `docs/arch/modelagem-dados.md` §3.7.4 · `docs/status.md` L26 · G61 ·
-`cancelamentos.md` §5.5 · `notificacoes.md` N13.
-
-**Pronto quando.**
-- testes: sem resposta, o horário antigo vale; remarcar pelo pedido não consome as 2 tardias;
-  cancelar pelo pedido tem origem `MUDANCA_AGENDA_FORNECEDOR` e fica fora da confiabilidade;
-  sugestão ocupada → *"acabou de ser ocupado"*.
-- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A59, A73–A75; G122 (a)–(d); a (a) por
-  decisão da Thábata)* **a tela das vagas, que esta tarefa reabre:** (a) **fechar não confere
-  a cobertura** — a cidade que saiu de *"Onde atende"* deixa paradas e linha do roteiro
-  ativas, e *"Tirar do roteiro"* e *"Fechar este horário"* dão 500 (o `conferir_parada` roda o
-  `validar_declaracao_movel` também ao fechar, e as views não tratam o `ValidationError`); (b)
-  **o Pix pendente conta como cliente** no *"Tirar do roteiro"* e na mudança de horário: a
-  parada fica, e quando o Pix expira ela segue aberta e vendendo no lugar antigo; (c) **o
-  deadlock** da reserva do tutor com *"Horário da loja"* e *"Fechar horário"* (ordem de lock por
-  id × por sequência) chega à tela como 500 — traduzir, como o §10.8 pede; (d) *"Fechar o dia
-  todo"* com cliente em andamento oferece o pedaço que já passou, e o fechamento inteiro falha.
-  Teste de cada um, vermelho antes.
-- tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
-  agenda.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-028 · van escolhida na vaga
 
 | | |
