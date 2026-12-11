@@ -1,0 +1,803 @@
+"""Vagas (Pet Móvel) e Horários (Pet Shop) — a tela do dono (T-023, E4).
+
+`docs/arch/telas.md` §17.11.10 · `docs/arch/modelagem-dados.md` §3.5.3, §3.5.5 ·
+`marca-identidade.md` §7.3 · mock `vagas-e-horarios.html`.
+
+O que esta camada acrescenta ao que já existia (`parada_movel`, `disponibilidade`,
+`horizonte`) é o que só a tela pede:
+
+- **Editar o roteiro vale na hora** para as semanas já geradas **onde não há
+  reserva** (§17.11.10). A parada gerada pela linha (`origem_padrao`) que ainda
+  está como a linha a deixou acompanha a linha nova; a que tem cliente fica como
+  está e volta na lista `continuam` (mock 4); a que o dono mudou só naquele dia
+  (exceção de um dia) também fica — editar o roteiro não desfaz feriado.
+- **O teto com a linha da colisão** (mock 3): a `TetoDeVansEstourado` do serviço
+  ganha as paradas que já ocupavam o instante, ditas como o dono as leu.
+- **Fechar horário do Pet Shop com cliente no meio** (mock P5): o `Bloqueio` por
+  cima de agendamento continua recusado (§3.5.3, §10.9 E), e a recusa diz qual
+  cliente e oferece só os pedaços livres em volta dele.
+- **O horário da loja por dia da semana** (P1–P3): troca as
+  `RegraDisponibilidade` da loja (`profissional` nulo) de um dia. Regra por
+  profissional segue pelo Admin (§10.8 D2).
+
+Pedido de remarcação (§17.11.11) é a T-024; a van escolhida na vaga é a T-028.
+Sem HTTP (§4.1): a view lê o formulário, chama daqui e desenha.
+"""
+
+import dataclasses
+import datetime
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Count, Q
+
+from agendamentos.models import (
+    STATUS_ATIVOS,
+    Agendamento,
+    Bloqueio,
+    DiaSemana,
+    PadraoParadaMovel,
+    ParadaMovel,
+    RegraDisponibilidade,
+)
+from agendamentos.services.disponibilidade import _travar_profissionais, salvar_bloqueio, validar_declaracao
+from agendamentos.services.parada_movel import (
+    TetoDeVansEstourado,
+    conferir_padrao,
+    declarar_parada,
+    editar_parada,
+)
+from fornecedores.models import MINUTOS_DA_GRADE, AtendimentoRegiao, Fornecedor, Profissional
+from nucleo.parametros import parametro
+from nucleo.tempo import agora, fuso_parede, hoje_parede, hora_parede, instante_local
+from regioes.models import Regiao
+
+# `weekday()` começa na segunda — a mesma convenção de `DiaSemana`.
+_DIAS = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
+_MESES = (
+    "janeiro",
+    "fevereiro",
+    "março",
+    "abril",
+    "maio",
+    "junho",
+    "julho",
+    "agosto",
+    "setembro",
+    "outubro",
+    "novembro",
+    "dezembro",
+)
+
+
+def nome_do_dia(dia_semana):
+    return _DIAS[dia_semana]
+
+
+def no_dia_da_semana(dia_semana):
+    """"na segunda" · "no sábado" — segunda a sexta são femininos."""
+    return f"{'no' if dia_semana >= 5 else 'na'} {_DIAS[dia_semana]}"
+
+
+def hora_curta(hora):
+    """`datetime.time` de parede → "15h" · "14h30" (o `hora_parede` é de instante)."""
+    return f"{hora.hour}h" if hora.minute == 0 else f"{hora.hour}h{hora.minute:02d}"
+
+
+def _plural(n, singular, plural):
+    return f"{n} {singular if n == 1 else plural}"
+
+
+def _datas(datas):
+    """"23/11" · "23/11 e 30/11" · "23/11, 30/11 e 07/12"."""
+    textos = [f"{d:%d/%m}" for d in sorted(datas)]
+    return textos[0] if len(textos) == 1 else f"{', '.join(textos[:-1])} e {textos[-1]}"
+
+
+def grade_de_horarios():
+    """Os inícios possíveis na grade de 30 min (§3.5.1), de 0h a 23h30."""
+    return [datetime.time(m // 60, m % 60) for m in range(0, 24 * 60, MINUTOS_DA_GRADE)]
+
+
+def titulo_da_semana(segunda):
+    """"23 a 29 de novembro" · "30 de novembro a 6 de dezembro" · com o ano só na
+    virada (`28 de dezembro de 2026 a 3 de janeiro de 2027`)."""
+    domingo = segunda + datetime.timedelta(days=6)
+    if segunda.month == domingo.month:
+        return f"{segunda.day} a {domingo.day} de {_MESES[domingo.month - 1]}"
+    if segunda.year == domingo.year:
+        return f"{segunda.day} de {_MESES[segunda.month - 1]} a {domingo.day} de {_MESES[domingo.month - 1]}"
+    return (
+        f"{segunda.day} de {_MESES[segunda.month - 1]} de {segunda.year} a "
+        f"{domingo.day} de {_MESES[domingo.month - 1]} de {domingo.year}"
+    )
+
+
+def segunda_da_semana(data):
+    return data - datetime.timedelta(days=data.weekday())
+
+
+def ultimo_dia_do_horizonte():
+    """Hoje + `ANTECEDENCIA_MAXIMA_DIAS` (3.5.7): além disso ninguém reserva."""
+    return hoje_parede() + datetime.timedelta(days=parametro("ANTECEDENCIA_MAXIMA_DIAS"))
+
+
+def semanas_navegaveis(segunda_pedida):
+    """A semana da tela, presa entre a desta semana e a do fim do horizonte —
+    URL editada à mão não abre semana que a tela não tem. Devolve
+    `(segunda, anterior | None, seguinte | None)`."""
+    primeira = segunda_da_semana(hoje_parede())
+    ultima = segunda_da_semana(ultimo_dia_do_horizonte())
+    segunda = min(max(segunda_da_semana(segunda_pedida), primeira), ultima)
+    semana = datetime.timedelta(days=7)
+    return (
+        segunda,
+        segunda - semana if segunda > primeira else None,
+        segunda + semana if segunda < ultima else None,
+    )
+
+
+# ═══════════════════════════ Pet Móvel ═══════════════════════════
+
+
+class TetoNaTela(Exception):
+    """A `TetoDeVansEstourado` com a linha com que colidiu (mock 3): a primeira
+    linha é a do serviço (*"Você tem 3 vans, e está abrindo 4 horários às 15h."*),
+    a segunda diz o que já ocupava aquele instante."""
+
+    def __init__(self, mensagem, colisao):
+        super().__init__(mensagem)
+        self.mensagem = mensagem
+        self.colisao = colisao
+
+
+def cidades_do_movel(fornecedor):
+    """As cidades em que o Pet Móvel pode abrir vaga: a cidade inteira declarada
+    ou com algum bairro ativo dela (T-082, `parada_movel._declarou_a_cidade`)."""
+    linhas = AtendimentoRegiao.objects.filter(
+        fornecedor=fornecedor, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL
+    ).select_related("regiao__pai")
+    ids = set()
+    for linha in linhas:
+        regiao = linha.regiao
+        if regiao.tipo == Regiao.Tipo.CIDADE:
+            ids.add(regiao.pk)
+        elif regiao.ativa and regiao.pai_id is not None:
+            ids.add(regiao.pai_id)
+    return list(Regiao.objects.filter(pk__in=ids).order_by("nome"))
+
+
+def _colisao(fornecedor, instante, excluir, por_dia_da_semana):
+    """A segunda linha do teto: as paradas ativas que já cobriam `instante`
+    (menos as de `excluir`, a versão salva de quem está sendo conferido).
+    *"Na segunda às 15h já há 3 vagas em São Bernardo."* — com o horário de
+    início de cada uma, que pode não ser o do instante (uma das 14h30 também
+    cruza as 15h). No roteiro, a parada gerada é dita pelo dia da semana; a
+    declarada à mão, pela data."""
+    minutos = fornecedor.duracao_vaga_minutos
+    local = instante.astimezone(fuso_parede()).date()
+    candidatas = (
+        ParadaMovel.objects.filter(
+            fornecedor=fornecedor,
+            ativa=True,
+            data__gte=local - datetime.timedelta(days=1),
+            data__lte=local,
+        )
+        .exclude(pk__in=excluir)
+        .select_related("regiao")
+        .order_by("horario_inicio", "id")
+    )
+    cobrem = []
+    for parada in candidatas:
+        inicio, fim = parada.intervalo(minutos)
+        if inicio <= instante < fim:
+            cobrem.append(parada)
+    if not cobrem:
+        return ""
+    primeira = cobrem[0]
+    if por_dia_da_semana and primeira.origem_padrao_id is not None:
+        quando = no_dia_da_semana(primeira.data.weekday()).capitalize()
+    else:
+        quando = f"Em {primeira.data:%d/%m}"
+    partes = [
+        f"às {hora_curta(p.horario_inicio)} já há {_plural(p.vagas, 'vaga', 'vagas')} em {p.regiao.nome}"
+        for p in cobrem
+    ]
+    return f"{quando} {' e '.join(partes)}. Diminua uma delas ou cadastre outra van."
+
+
+# ─── Leitura ───
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class DiaDoRoteiro:
+    dia_semana: int
+    nome: str
+    linhas: list
+
+    @property
+    def no_dia(self):
+        """*"Sem vagas na quarta."*"""
+        return no_dia_da_semana(self.dia_semana)
+
+
+def roteiro(fornecedor):
+    """As 7 linhas da aba Roteiro (mock 1): as linhas ATIVAS de cada dia, por
+    horário. Dia sem linha é dia sem agenda (*"Sem vagas na quarta."*)."""
+    linhas = list(
+        PadraoParadaMovel.objects.filter(fornecedor=fornecedor, ativo=True)
+        .select_related("regiao")
+        .order_by("dia_semana", "horario_inicio", "id")
+    )
+    return [
+        DiaDoRoteiro(dia, _DIAS[dia], [linha for linha in linhas if linha.dia_semana == dia])
+        for dia in DiaSemana.values
+    ]
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class VagaDoDia:
+    parada: ParadaMovel
+    reservados: int
+
+    @property
+    def so_nesta_semana(self):
+        """Selo *"Só nesta semana"* — a vaga que o roteiro não gerou."""
+        return self.parada.origem_padrao_id is None
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class DiaDasVagas:
+    data: datetime.date
+    vagas: list
+    passado: bool
+
+
+def proximas_semanas_movel(fornecedor, segunda):
+    """A aba Próximas semanas (mock 5): as paradas ATIVAS da semana, cada uma com
+    quantas já têm cliente (agendamento em `STATUS_ATIVOS`)."""
+    domingo = segunda + datetime.timedelta(days=6)
+    paradas = list(
+        ParadaMovel.objects.filter(fornecedor=fornecedor, ativa=True, data__gte=segunda, data__lte=domingo)
+        .annotate(reservados=Count("agendamentos", filter=Q(agendamentos__status__in=STATUS_ATIVOS)))
+        .select_related("regiao")
+        .order_by("data", "horario_inicio", "id")
+    )
+    hoje = hoje_parede()
+    dias = []
+    for n in range(7):
+        data = segunda + datetime.timedelta(days=n)
+        dias.append(
+            DiaDasVagas(
+                data,
+                [VagaDoDia(p, p.reservados) for p in paradas if p.data == data],
+                data < hoje,
+            )
+        )
+    return dias
+
+
+def vagas_abertas_ate(fornecedor):
+    """*"Vagas abertas até {data}"* — o último dia com parada ativa de hoje em
+    diante, ou None. É o horizonte que o dono enxerga; o alerta de horizonte
+    curto é da plataforma (§17.11.10)."""
+    return (
+        ParadaMovel.objects.filter(fornecedor=fornecedor, ativa=True, data__gte=hoje_parede())
+        .order_by("-data")
+        .values_list("data", flat=True)
+        .first()
+    )
+
+
+def reservados_na_parada(parada):
+    return parada.agendamentos.filter(status__in=STATUS_ATIVOS).count()
+
+
+# ─── O roteiro (mock 2–4) ───
+
+
+@dataclasses.dataclass(slots=True)
+class ResultadoDoRoteiro:
+    """O que o aviso do mock 4 precisa: os dias que ficaram como estavam porque
+    têm cliente agendado."""
+
+    continuam: list = dataclasses.field(default_factory=list)
+
+
+def _como_a_linha_deixou(parada, foto):
+    """A parada gerada ainda está exatamente como a linha do roteiro a deixou?
+    `foto` é a linha ANTES da edição. Se não está, o dono mudou aquele dia
+    (exceção de um dia) e editar o roteiro não passa por cima."""
+    return (
+        parada.regiao_id == foto["regiao_id"]
+        and parada.horario_inicio == foto["horario_inicio"]
+        and parada.vagas == foto["vagas"]
+        and parada.data.weekday() == foto["dia_semana"]
+        and parada.ativa == foto["ativo"]
+    )
+
+
+def _foto(padrao):
+    return {
+        "regiao_id": padrao.regiao_id,
+        "horario_inicio": padrao.horario_inicio,
+        "vagas": padrao.vagas,
+        "dia_semana": padrao.dia_semana,
+        "ativo": padrao.ativo,
+    }
+
+
+def _na_mesma_semana(data, dia_semana):
+    return data + datetime.timedelta(days=dia_semana - data.weekday())
+
+
+def _aplicar_nas_semanas(padrao, foto, resultado):
+    """Leva a linha (já salva) às paradas que ela gerou, de agora em diante.
+    Sem reserva e ainda como a linha deixou: acompanha. Com reserva: fica, e
+    entra em `continuam` (só o nº de vagas acompanha, se for a única mudança e
+    couber no reservado — "com cliente, só muda o nº de vagas", §3.5.5.9).
+    Depois, cria as paradas que faltam no horizonte."""
+    momento = agora()
+    hoje = hoje_parede()
+    mudou_o_lugar = (foto["regiao_id"], foto["horario_inicio"], foto["dia_semana"], foto["ativo"]) != (
+        padrao.regiao_id,
+        padrao.horario_inicio,
+        padrao.dia_semana,
+        padrao.ativo,
+    )
+    geradas = list(
+        ParadaMovel.objects.select_for_update()
+        .filter(origem_padrao=padrao, data__gte=hoje - datetime.timedelta(days=6))
+        .order_by("data", "horario_inicio", "id")  # D4: (início, id)
+    )
+    semanas_cobertas = set()
+    for parada in geradas:
+        semanas_cobertas.add(parada.data.isocalendar()[:2])
+        if parada.intervalo(0)[0] <= momento:
+            continue  # já começou: o passado não se reescreve
+        if not _como_a_linha_deixou(parada, foto):
+            continue
+        reservados = reservados_na_parada(parada)
+        if reservados:
+            if not mudou_o_lugar and padrao.vagas != parada.vagas and padrao.vagas >= reservados:
+                editar_parada(parada, vagas=padrao.vagas)
+            elif mudou_o_lugar or padrao.vagas != parada.vagas:
+                resultado.continuam.append(parada.data)
+            continue
+        nova_data = _na_mesma_semana(parada.data, padrao.dia_semana)
+        if padrao.ativo and instante_local(nova_data, padrao.horario_inicio) <= momento:
+            # Mudou para um dia desta semana que já passou: esta semana fica sem.
+            editar_parada(parada, ativa=False)
+            continue
+        editar_parada(
+            parada,
+            regiao=padrao.regiao,
+            horario_inicio=padrao.horario_inicio,
+            data=nova_data,
+            vagas=padrao.vagas,
+            ativa=padrao.ativo,
+        )
+    if padrao.ativo:
+        _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento)
+
+
+def _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento):
+    """As datas do horizonte que a linha ainda não gerou — o mesmo critério do
+    gerador (`horizonte._coberta`: semana já gerada pela linha, ou parada com a
+    chave do UNIQUE). Aqui o teto RECUSA a linha inteira, porque o dono está na
+    tela para decidir; no gerador ele só pula a data (§4.23.1 caso 4)."""
+    ultima = ultimo_dia_do_horizonte()
+    data = hoje + datetime.timedelta(days=(padrao.dia_semana - hoje.weekday()) % 7)
+    while data <= ultima:
+        if data.isocalendar()[:2] not in semanas_cobertas and instante_local(data, padrao.horario_inicio) > momento:
+            ocupada = ParadaMovel.objects.filter(
+                fornecedor_id=padrao.fornecedor_id,
+                regiao_id=padrao.regiao_id,
+                data=data,
+                horario_inicio=padrao.horario_inicio,
+            ).exists()
+            if not ocupada:
+                declarar_parada(
+                    ParadaMovel(
+                        fornecedor_id=padrao.fornecedor_id,
+                        regiao=padrao.regiao,
+                        data=data,
+                        horario_inicio=padrao.horario_inicio,
+                        vagas=padrao.vagas,
+                        origem_padrao=padrao,
+                    )
+                )
+        data += datetime.timedelta(days=7)
+
+
+def _com_colisao(fornecedor, funcao, *, excluir_do_padrao=None, excluir=(), por_dia_da_semana):
+    """Roda `funcao` numa transação; a `TetoDeVansEstourado` vira `TetoNaTela`
+    com a linha da colisão, lida ANTES do rollback (ainda sob o lock)."""
+    with transaction.atomic():
+        try:
+            return funcao()
+        except TetoDeVansEstourado as erro:
+            excluidas = set(excluir)
+            # `excluir_do_padrao`: os pks das linhas salvas nesta transação (a
+            # lista é preenchida por `funcao`) — a colisão nunca cita a própria linha.
+            ids = [pk for pk in (excluir_do_padrao or []) if pk is not None]
+            if ids:
+                excluidas |= set(ParadaMovel.objects.filter(origem_padrao_id__in=ids).values_list("pk", flat=True))
+            raise TetoNaTela(str(erro), _colisao(fornecedor, erro.instante, excluidas, por_dia_da_semana)) from erro
+
+
+def _travar(fornecedor_id):
+    """D3 — o mesmo `FOR UPDATE` no `Fornecedor` de `parada_movel.conferir_parada`,
+    tomado ANTES de ler a linha do roteiro e as paradas dela: duas edições do
+    roteiro (ou a edição e o gerador do horizonte) se serializam aqui."""
+    return Fornecedor.objects.select_for_update().get(pk=fornecedor_id)
+
+
+def salvar_linha_do_roteiro(padrao):
+    """Linha nova ou editada (mock 2 e 4). Tudo numa transação, sob o lock do
+    teto (D3 — `declarar_parada`/`editar_parada` travam o `Fornecedor`): se uma
+    parada das semanas abertas estourar o teto, nada é salvo e a tela mostra a
+    colisão (mock 3). Linha nova com a chave de uma linha tirada do roteiro
+    reativa aquela linha — o UNIQUE do roteiro não olha `ativo`."""
+    fornecedor = padrao.fornecedor
+    alvos = []
+
+    def salvar():
+        _travar(fornecedor.pk)
+        alvo = padrao
+        if padrao.pk is None:
+            tirada = (
+                PadraoParadaMovel.objects.select_for_update()
+                .filter(
+                    fornecedor=fornecedor,
+                    regiao_id=padrao.regiao_id,
+                    dia_semana=padrao.dia_semana,
+                    horario_inicio=padrao.horario_inicio,
+                    ativo=False,
+                )
+                .first()
+            )
+            if tirada is not None:
+                tirada.vagas = padrao.vagas
+                tirada.ativo = True
+                alvo = tirada
+            foto = None
+        else:
+            antes = PadraoParadaMovel.objects.select_for_update().get(pk=padrao.pk)
+            if antes.fornecedor_id != fornecedor.pk:
+                raise ValueError("A linha do roteiro não muda de fornecedor.")
+            if not antes.ativo:
+                # Outra aba tirou a linha enquanto esta editava: salvar aqui a
+                # reativaria sem o dono pedir.
+                raise ValidationError(MENSAGEM_LINHA_TIRADA)
+            foto = _foto(antes)
+        alvos.append(alvo.pk)
+        conferir_padrao(alvo)
+        alvo.save()
+        resultado = ResultadoDoRoteiro()
+        if foto is None:
+            # Linha nova, ou a tirada que volta: só cria as semanas que ela ainda
+            # não cobre. A semana em que a linha deixou parada FECHADA continua
+            # fechada — a fechada pelo "Tirar do roteiro" e o feriado fechado à
+            # mão não se distinguem no modelo, e reabrir o feriado venderia um
+            # dia em que a van não sai (Dúvida da T-023).
+            semanas = {
+                p.isocalendar()[:2]
+                for p in ParadaMovel.objects.filter(origem_padrao_id=alvo.pk).values_list("data", flat=True)
+            }
+            _gerar_o_que_falta(alvo, semanas, hoje_parede(), agora())
+        else:
+            _aplicar_nas_semanas(alvo, foto, resultado)
+        return resultado
+
+    return _com_colisao(fornecedor, salvar, excluir_do_padrao=alvos, por_dia_da_semana=True)
+
+
+MENSAGEM_LINHA_TIRADA = "Essa linha saiu do roteiro. Abra o roteiro de novo para ver como ele está."
+
+
+def tirar_do_roteiro(padrao):
+    """*"Tirar do roteiro"* (mock 2, 4): a linha se desliga (`ativo=False` — não
+    se apaga, senão a parada dela renasceria, T-018) e fecha as paradas que ela
+    gerou de agora em diante, menos as que têm cliente — essas voltam em
+    `continuam`, e fechá-las é o cancelamento pelo fornecedor, fora desta tela."""
+    with transaction.atomic():
+        _travar(padrao.fornecedor_id)
+        antes = PadraoParadaMovel.objects.select_for_update().get(pk=padrao.pk)
+        foto = _foto(antes)
+        antes.ativo = False
+        antes.save()
+        resultado = ResultadoDoRoteiro()
+        _aplicar_nas_semanas(antes, foto, resultado)
+        # Com cliente, a parada não fecha — está em `continuam` mesmo sem mudar vagas.
+        return resultado
+
+
+# ─── Um dia só (mock 5–7) ───
+
+
+def salvar_vaga_do_dia(parada):
+    """Vaga extra (parada nova, sem `origem_padrao` → *"Só nesta semana"*) ou a
+    edição de um dia. A regra de *"com cliente, só muda o nº de vagas"* e o teto
+    são do `conferir_parada`; aqui só se acrescenta a linha da colisão."""
+    fornecedor = parada.fornecedor
+    if parada.pk is None:
+        return _com_colisao(fornecedor, lambda: declarar_parada(parada), por_dia_da_semana=False)
+    return _com_colisao(fornecedor, lambda: editar_parada(parada), excluir=[parada.pk], por_dia_da_semana=False)
+
+
+def fechar_vaga_do_dia(parada):
+    """*"Fechar este horário"* — só sem cliente (`ParadaComReserva` do serviço)."""
+    return editar_parada(parada, ativa=False)
+
+
+# ═══════════════════════════ Pet Shop ═══════════════════════════
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Intervalo:
+    inicio: datetime.time
+    fim: datetime.time
+
+    def __str__(self):
+        return f"{hora_curta(self.inicio)} às {hora_curta(self.fim)}"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class DiaDaLoja:
+    dia_semana: int
+    nome: str
+    intervalos: list
+
+    @property
+    def fechado(self):
+        return not self.intervalos
+
+
+def _intervalos_da_loja(fornecedor):
+    por_dia = {dia: [] for dia in DiaSemana.values}
+    for regra in RegraDisponibilidade.objects.filter(fornecedor=fornecedor, profissional__isnull=True).order_by(
+        "dia_semana", "hora_inicio"
+    ):
+        por_dia[regra.dia_semana].append(Intervalo(regra.hora_inicio, regra.hora_fim))
+    return por_dia
+
+
+def horario_da_loja(fornecedor):
+    """As 7 linhas da aba Horário da loja (P1): os intervalos da loja por dia da
+    semana. Sem intervalo = *"Fechado"*."""
+    por_dia = _intervalos_da_loja(fornecedor)
+    return [DiaDaLoja(dia, _DIAS[dia], por_dia[dia]) for dia in DiaSemana.values]
+
+
+def profissionais_que_atendem(fornecedor):
+    """*"3 profissionais atendem · até 3 clientes ao mesmo tempo"* — a capacidade
+    do Pet Shop é DERIVADA (§3.5.5.1, §10.8 D2): um cliente por profissional."""
+    return Profissional.objects.filter(fornecedor=fornecedor, funcao=Profissional.Funcao.ATENDE, ativo=True).count()
+
+
+class HorarioInvalido(Exception):
+    """O que o dono digitou não forma um horário (fora da grade, fim antes do
+    início, intervalos que se cruzam) — volta para a tela com o motivo."""
+
+
+def _conferir_intervalos(intervalos):
+    ordenados = sorted(intervalos, key=lambda i: i.inicio)
+    for intervalo in ordenados:
+        if intervalo.fim <= intervalo.inicio:
+            raise HorarioInvalido(f"{intervalo}: o fim precisa ser depois do início.")
+        for hora in (intervalo.inicio, intervalo.fim):
+            if hora.minute % MINUTOS_DA_GRADE or hora.second:
+                raise HorarioInvalido("Horários de 30 em 30 minutos.")
+    for anterior, seguinte in zip(ordenados, ordenados[1:], strict=False):
+        if seguinte.inicio < anterior.fim:
+            raise HorarioInvalido(f"{anterior} e {seguinte} se cruzam — junte num intervalo só.")
+    return ordenados
+
+
+def _agendamentos_da_loja(fornecedor):
+    return Agendamento.objects.filter(profissional__fornecedor=fornecedor, status__in=STATUS_ATIVOS)
+
+
+def _dentro(inicio_local, fim_local, intervalos):
+    return any(i.inicio <= inicio_local and fim_local <= i.fim for i in intervalos)
+
+
+def salvar_horario_do_dia(fornecedor, dia_semana, intervalos):
+    """P2 — troca as regras da LOJA de um dia da semana. Lista vazia = *"Fechado
+    às segundas"*. A mudança vale para as reservas novas na hora; o agendamento
+    já marcado nunca é tocado — volta em `continuam` a data de quem ficou fora do
+    horário novo (P3). Avisar esses clientes é o pedido de remarcação (T-024)."""
+    validar_declaracao(fornecedor)
+    ordenados = _conferir_intervalos(intervalos)
+    with transaction.atomic():
+        # §10.9 E — o mesmo FOR UPDATE nos ATENDE da loja que `criar_reserva` e o
+        # bloqueio da loja tomam: a reserva que leu o horário antigo comita antes
+        # e entra em `continuam`, ou espera e lê o horário novo. Nunca some.
+        _travar_profissionais(fornecedor, None)
+        RegraDisponibilidade.objects.filter(
+            fornecedor=fornecedor, profissional__isnull=True, dia_semana=dia_semana
+        ).delete()
+        for intervalo in ordenados:
+            regra = RegraDisponibilidade(
+                fornecedor=fornecedor,
+                dia_semana=dia_semana,
+                hora_inicio=intervalo.inicio,
+                hora_fim=intervalo.fim,
+            )
+            regra.full_clean()
+            regra.save()
+        fuso = fuso_parede()
+        continuam = set()
+        for agendamento in _agendamentos_da_loja(fornecedor).filter(fim__gt=agora()).only("inicio", "fim"):
+            inicio = agendamento.inicio.astimezone(fuso)
+            fim = agendamento.fim.astimezone(fuso)
+            if inicio.weekday() != dia_semana:
+                continue
+            # Atendimento que atravessa a meia-noite fica fora de qualquer intervalo do dia.
+            fim_hora = fim.time() if fim.date() == inicio.date() else datetime.time.max
+            if not _dentro(inicio.time(), fim_hora, ordenados):
+                continuam.add(inicio.date())
+        return sorted(continuam)
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FechadoNoDia:
+    """Um `Bloqueio` da loja recortado ao dia da tela."""
+
+    inicio: datetime.datetime
+    fim: datetime.datetime
+    motivo: str
+    dia_todo: bool
+
+    def __str__(self):
+        if self.dia_todo:
+            return "Fechado o dia todo"
+        return f"Fechado das {hora_parede(self.inicio)} às {hora_parede(self.fim)}"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class DiaDaSemanaDaLoja:
+    data: datetime.date
+    intervalos: list
+    agendamentos: int
+    fechados: list
+    passado: bool
+
+
+def _limites_do_dia(data):
+    return instante_local(data, datetime.time(0)), instante_local(data + datetime.timedelta(days=1), datetime.time(0))
+
+
+def proximas_semanas_fixo(fornecedor, segunda):
+    """P4 — cada dia com o horário que vale, quantos agendamentos já tem e o que
+    está fechado só naquele dia (o `Bloqueio` da loja, com o motivo que só o
+    dono vê)."""
+    por_dia = _intervalos_da_loja(fornecedor)
+    inicio_semana = _limites_do_dia(segunda)[0]
+    fim_semana = _limites_do_dia(segunda + datetime.timedelta(days=6))[1]
+    bloqueios = list(
+        Bloqueio.objects.filter(
+            fornecedor=fornecedor, profissional__isnull=True, inicio__lt=fim_semana, fim__gt=inicio_semana
+        ).order_by("inicio")
+    )
+    fuso = fuso_parede()
+    contagem = {}
+    for inicio in _agendamentos_da_loja(fornecedor).filter(
+        inicio__gte=inicio_semana, inicio__lt=fim_semana
+    ).values_list("inicio", flat=True):
+        dia = inicio.astimezone(fuso).date()
+        contagem[dia] = contagem.get(dia, 0) + 1
+    hoje = hoje_parede()
+    dias = []
+    for n in range(7):
+        data = segunda + datetime.timedelta(days=n)
+        comeco, fim = _limites_do_dia(data)
+        dias.append(
+            DiaDaSemanaDaLoja(
+                data,
+                por_dia[data.weekday()],
+                contagem.get(data, 0),
+                [
+                    FechadoNoDia(
+                        max(b.inicio, comeco), min(b.fim, fim), b.motivo, b.inicio <= comeco and b.fim >= fim
+                    )
+                    for b in bloqueios
+                    if b.inicio < fim and b.fim > comeco
+                ],
+                data < hoje,
+            )
+        )
+    return dias
+
+
+# O `max_length` de `Bloqueio.motivo` — a tela recusa em vez de cortar calada (§4.23).
+MOTIVO_MAX = Bloqueio._meta.get_field("motivo").max_length
+
+
+class FechamentoComCliente(Exception):
+    """P5 — o período pega agendamento: fechar por cima de cliente é o
+    cancelamento pelo fornecedor (`cancelamentos.md` §5.1), não esta tela. Leva
+    os agendamentos e os pedaços livres em volta deles, para o botão *"Fechar
+    das 14h às 15h e das 16h às 18h"*."""
+
+    def __init__(self, mensagem, agendamentos, livres):
+        super().__init__(mensagem)
+        self.mensagem = mensagem
+        self.agendamentos = agendamentos
+        self.livres = livres
+
+    @property
+    def texto_dos_livres(self):
+        partes = [f"das {hora_parede(i)} às {hora_parede(f)}" for i, f in self.livres]
+        if not partes:
+            return ""
+        return partes[0] if len(partes) == 1 else f"{', '.join(partes[:-1])} e {partes[-1]}"
+
+
+def _livres(inicio, fim, ocupados):
+    """`[inicio, fim)` menos a união dos ocupados — os pedaços livres, em ordem."""
+    pedacos = []
+    cursor = inicio
+    for o_inicio, o_fim in sorted(ocupados):
+        if o_inicio > cursor:
+            pedacos.append((cursor, min(o_inicio, fim)))
+        cursor = max(cursor, o_fim)
+        if cursor >= fim:
+            break
+    if cursor < fim:
+        pedacos.append((cursor, fim))
+    return [(i, f) for i, f in pedacos if f > i]
+
+
+def _mensagem_de_cliente(agendamentos):
+    if len(agendamentos) == 1:
+        a = agendamentos[0]
+        abertura = f"Às {hora_parede(a.inicio)} tem cliente agendado ({a.pet.nome})."
+    else:
+        horarios = " e ".join(
+            [", ".join(f"às {hora_parede(a.inicio)} ({a.pet.nome})" for a in agendamentos[:-1])]
+            + [f"às {hora_parede(agendamentos[-1].inicio)} ({agendamentos[-1].pet.nome})"]
+        )
+        abertura = f"Tem cliente agendado {horarios}."
+    return f"{abertura} Feche só os horários livres, ou cancele com o cliente pelo agendamento."
+
+
+def fechar_horarios(fornecedor, inicio, fim, motivo=""):
+    """P5 — fecha `[inicio, fim)` só naquele dia (o `Bloqueio` da loja). Com
+    agendamento no meio, recusa com `FechamentoComCliente`. A trava contra a
+    reserva simultânea é a do `salvar_bloqueio` (§10.9 E); a leitura daqui é só
+    para a mensagem, e ele confere de novo sob o lock."""
+    validar_declaracao(fornecedor)
+    if fim <= inicio:
+        raise HorarioInvalido("O fim precisa ser depois do início.")
+    if fim <= agora():
+        raise HorarioInvalido("Esse horário já passou.")
+    ocupados = list(
+        _agendamentos_da_loja(fornecedor)
+        .filter(inicio__lt=fim, fim__gt=inicio)
+        .select_related("pet")
+        .order_by("inicio", "id")
+    )
+    if ocupados:
+        raise FechamentoComCliente(
+            _mensagem_de_cliente(ocupados),
+            ocupados,
+            _livres(inicio, fim, [(a.inicio, a.fim) for a in ocupados]),
+        )
+    motivo = motivo.strip()
+    if len(motivo) > MOTIVO_MAX:
+        raise HorarioInvalido(f"O motivo tem no máximo {MOTIVO_MAX} letras.")
+    return salvar_bloqueio(Bloqueio(fornecedor=fornecedor, inicio=inicio, fim=fim, motivo=motivo))
+
+
+def fechar_pedacos_livres(fornecedor, inicio, fim, motivo=""):
+    """*"Fechar das 14h às 15h e das 16h às 18h"* — um `Bloqueio` por pedaço
+    livre, numa transação: se um cliente entrou no meio, nada fecha."""
+    with transaction.atomic():
+        ocupados = list(_agendamentos_da_loja(fornecedor).filter(inicio__lt=fim, fim__gt=inicio))
+        pedacos = _livres(inicio, fim, [(a.inicio, a.fim) for a in ocupados])
+        if not pedacos:
+            raise HorarioInvalido("Não sobrou horário livre nesse período.")
+        return [fechar_horarios(fornecedor, i, f, motivo) for i, f in pedacos]
+

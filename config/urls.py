@@ -20,7 +20,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
-from agendamentos import views_equipe
+from agendamentos import views_equipe, views_vagas
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
@@ -39,6 +39,11 @@ urlpatterns = [
     path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
+    path('painel/vagas/', views_vagas.vagas_e_horarios, name='vagas_e_horarios'),
+    path('painel/vagas/roteiro/', views_vagas.salvar_roteiro, name='vagas_salvar_roteiro'),
+    path('painel/vagas/dia/', views_vagas.salvar_vaga, name='vagas_salvar_vaga'),
+    path('painel/horarios/loja/', views_vagas.salvar_horario_da_loja, name='horarios_salvar_loja'),
+    path('painel/horarios/fechar/', views_vagas.fechar_horario, name='horarios_fechar'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),
     path('painel/catalogo/o-que-atendo/', catalogo_views.o_que_atendo, name='catalogo_o_que_atendo'),

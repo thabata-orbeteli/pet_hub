@@ -265,3 +265,12 @@ def telefone(numero):
     if not (digitos.isascii() and digitos.isdigit()) or len(digitos) not in (10, 11):
         return numero
     return f"({digitos[:2]}) {digitos[2:-4]}-{digitos[-4:]}"
+
+
+@register.filter
+def hora_do_dia(hora):
+    """`datetime.time` de parede → `15h` · `14h30` — a linha do roteiro e o
+    horário da loja (T-023), que não são instante. Instante é `hora`."""
+    if isinstance(hora, datetime.datetime) or not isinstance(hora, datetime.time):
+        raise ValueError("hora_do_dia exige datetime.time; para instante use `hora`.")
+    return f"{hora.hour}h" if hora.minute == 0 else f"{hora.hour}h{hora.minute:02d}"

@@ -366,7 +366,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — as duas telas, o serviço e os testes estão na branch; espera a Thábata decidir a Dúvida do PR: a linha tirada do roteiro que volta reabre ou não as semanas fechadas (o modelo não distingue a fechada pelo "Tirar" do feriado fechado à mão) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
