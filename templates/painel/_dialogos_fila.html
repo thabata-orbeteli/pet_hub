@@ -1,0 +1,60 @@
+{% load apresentacao %}
+{% comment %}As três folhas da fila do dia (T-025, `fila-do-dia.html` F2, F3, F5 · textos em `marca-identidade.md` §7.4), iguais para o dono e o `OPERADOR`. Uma vez por cartão, fora da grade e da lista, como as do Pix. No celular sobem de baixo; no tablet e no desktop, janela no meio. Sem "você": o texto fala do pet, do recurso e do pet shop.{% endcomment %}
+{% if c.passo == "pronto" %}
+<dialog id="concluir-{{ c.agendamento.uuid }}" class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="concluir-titulo-{{ c.agendamento.uuid }}">
+    <h2 id="concluir-titulo-{{ c.agendamento.uuid }}" class="font-display text-titulo font-bold">{% with a=c.pet|artigo %}{% if a == "o" %}{{ c.pet.nome }} está pronto{% elif a == "a" %}{{ c.pet.nome }} está pronta{% else %}Atendimento de {{ c.pet.nome }} pronto{% endif %}{% endwith %}</h2>
+    <form method="post" action="{% url 'fila_concluir' c.agendamento.uuid %}" class="mt-3 space-y-4" data-acao-fila>
+        {% csrf_token %}
+        <input type="hidden" name="dia" value="{{ dia.isoformat }}">
+        <div>
+            <label for="peso-{{ c.agendamento.uuid }}" class="text-base font-semibold">Peso na balança <span class="font-normal">· opcional</span></label>
+            <p class="text-sm">Cadastro: {{ c.peso_do_cadastro|floatformat:"-2" }} kg</p>
+            <div class="mt-1 flex items-center gap-2"><input id="peso-{{ c.agendamento.uuid }}" name="peso_kg" inputmode="decimal" autocomplete="off" class="min-h-toque w-32 rounded-lg border-2 border-border bg-surface-raised px-3 text-lg" aria-describedby="peso-ajuda-{{ c.agendamento.uuid }}"><span class="text-base">kg</span></div>
+            <p id="peso-ajuda-{{ c.agendamento.uuid }}" class="mt-1 text-sm">Só se for diferente do cadastro.</p>
+        </div>
+        <div>
+            <label for="feito-{{ c.agendamento.uuid }}" class="text-base font-semibold">O que foi feito <span class="font-normal">· opcional</span></label>
+            <textarea id="feito-{{ c.agendamento.uuid }}" name="registro_tecnico" rows="3" maxlength="{{ registro_tecnico_max }}" placeholder="Ex: pente 7 no corpo, tesoura na orelha" class="mt-1 w-full rounded-lg border-2 border-border bg-surface-raised p-3 text-base" aria-describedby="feito-ajuda-{{ c.agendamento.uuid }}"></textarea>
+            <p id="feito-ajuda-{{ c.agendamento.uuid }}" class="mt-1 text-sm">Fica no histórico {{ c.pet|com_de }} para o próximo atendimento, mesmo com outro profissional.</p>
+        </div>
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Concluir</button>
+        <p class="text-sm">Os dois campos são opcionais. Dá para concluir sem preencher.</p>
+    </form>
+    <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+</dialog>
+{% endif %}
+{% if c.nao_compareceu %}
+<dialog id="ausente-{{ c.agendamento.uuid }}" class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="ausente-titulo-{{ c.agendamento.uuid }}">
+    <h2 id="ausente-titulo-{{ c.agendamento.uuid }}" class="font-display text-titulo font-bold">{{ c.pet.nome }} não compareceu?</h2>
+    <p class="mt-2 text-lg">Combinado às {{ c.inicio|hora }}. O prazo do cliente terminou às {{ c.prazo_do_cliente|hora }}.</p>
+    <p class="mt-3 rounded-xl bg-surface p-3 text-base">O cliente é avisado com o valor que fica com o pet shop e pode contestar em até 24 horas úteis. Dá para declarar até o fim do dia.</p>
+    <form method="post" action="{% url 'fila_nao_compareceu' c.agendamento.uuid %}" class="mt-4" data-acao-fila>
+        {% csrf_token %}
+        <input type="hidden" name="dia" value="{{ dia.isoformat }}">
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Declarar não comparecimento</button>
+    </form>
+    <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+</dialog>
+{% endif %}
+{% if c.livres %}
+<dialog id="remanejar-{{ c.agendamento.uuid }}" class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="remanejar-titulo-{{ c.agendamento.uuid }}">
+    <h2 id="remanejar-titulo-{{ c.agendamento.uuid }}" class="font-display text-titulo font-bold">{% if c.agendamento.van_id %}Trocar a van{% else %}Trocar o profissional{% endif %} {{ c.pet|com_de }}</h2>
+    <p class="mt-1 text-base">{{ c.inicio|hora }} · {% if c.agendamento.van_id %}na {{ c.recurso }}{% else %}com {{ c.recurso }}{% endif %}</p>
+    <form method="post" action="{% url 'fila_remanejar' c.agendamento.uuid %}" class="mt-3" data-acao-fila>
+        {% csrf_token %}
+        <input type="hidden" name="dia" value="{{ dia.isoformat }}">
+        <fieldset class="space-y-2">
+            <legend class="sr-only">{% if c.agendamento.van_id %}Vans livres{% else %}Profissionais livres{% endif %}</legend>
+            {% for r in c.livres %}
+            <label class="flex min-h-toque items-center gap-3 rounded-lg border-2 border-border p-3" data-livre-para="{{ r.uuid }}">
+                <input type="radio" name="recurso" value="{{ r.uuid }}" class="size-5" required{% if forloop.first %} checked{% endif %}>
+                <span><span class="block text-base font-semibold">{{ r }}</span><span class="block text-sm">livre das {{ c.inicio|hora }} às {{ c.fim|hora }}</span></span>
+            </label>
+            {% endfor %}
+        </fieldset>
+        <p class="mt-2 text-sm">Só aparecem {% if c.agendamento.van_id %}vans livres{% else %}profissionais livres{% endif %} no horário. O tutor não vê a troca.</p>
+        <button type="submit" class="mt-4 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Trocar</button>
+    </form>
+    <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+</dialog>
+{% endif %}

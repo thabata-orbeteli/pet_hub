@@ -563,8 +563,8 @@ def test_filtro_por_profissional(client, d):
     html_rafael = _html(client, recurso=str(rafael.uuid))
     html_amanda = _html(client, recurso=str(d.profissional_a.uuid))
 
-    assert "PetOtto" not in html_rafael and "0 agendamentos de Rafael" in html_rafael
-    assert "PetOtto" in html_amanda and "1 agendamento de Amanda" in html_amanda
+    assert "PetOtto" not in html_rafael and "0 atendimentos de Rafael" in html_rafael
+    assert "PetOtto" in html_amanda and "1 atendimento de Amanda" in html_amanda
 
 
 @pytest.fixture

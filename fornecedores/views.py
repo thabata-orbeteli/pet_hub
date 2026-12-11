@@ -3,6 +3,7 @@
 escolhe o dia e o recurso e desenha (§4.1)."""
 
 import datetime
+import uuid
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -11,9 +12,18 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
-from agendamentos.models import Reserva
+from agendamentos.models import Agendamento, Reserva
 from agendamentos.services.agenda_do_dia import agenda_do_dia as montar_agenda
 from agendamentos.services.eventos import TransicaoInvalida
+from agendamentos.services.fila_do_dia import (
+    AcaoRecusada,
+    comecar_atendimento,
+    concluir_atendimento,
+    declarar_nao_comparecimento,
+    ler_peso,
+    marcar_chegada,
+    remanejar_na_fila,
+)
 from agendamentos.services.pix_do_fornecedor import (
     PixRecusado,
     SoODono,
@@ -22,8 +32,10 @@ from agendamentos.services.pix_do_fornecedor import (
 )
 from contas.acesso import exige_membro
 from contas.models import Membro
+from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, hora_parede
-from nucleo.templatetags.apresentacao import nomes_com_de
+from fornecedores.models import Profissional, Van
+from nucleo.templatetags.apresentacao import com_de, nomes_com_de
 
 
 def _membro(user):
@@ -70,6 +82,7 @@ def agenda_do_dia(request):
             "dia_seguinte": (dia + datetime.timedelta(days=1)).isoformat(),
             "atualizado_em": agora(),
             "recurso": recurso,
+            "registro_tecnico_max": parametro("REGISTRO_TECNICO_MAX_CARACTERES"),
         },
     )
 
@@ -126,3 +139,91 @@ def _de(agendamentos):
     """"da Lulu" · "do Thor e da Mel" — cada pet com o "de" do próprio artigo
     (`marca-identidade.md` §5.2.1; `agenda-do-dia.html` D5)."""
     return nomes_com_de([agendamento.pet for agendamento in agendamentos])
+
+
+# ─── a fila do dia (T-025, `docs/arch/telas.md` §17.11.12 · `fila-do-dia.html`) ───
+# Dono e `OPERADOR` fazem o mesmo (sem personalizar pela pessoa logada); o escopo
+# é o da empresa (§16.1): agendamento de outra empresa é 404.
+
+
+def _acao_da_fila(request, acao, aviso):
+    try:
+        agendamento = acao()
+    except (Agendamento.DoesNotExist, Van.DoesNotExist, Profissional.DoesNotExist):
+        raise Http404 from None
+    except (AcaoRecusada, TransicaoInvalida) as erro:
+        # Outro aparelho andou a fila no meio (dois tablets no balcão): a
+        # mensagem do serviço, nunca um 500 (§10.6).
+        messages.error(request, str(erro))
+    else:
+        messages.success(request, aviso(agendamento))
+    return redirect(_voltar(request))
+
+
+@require_POST
+@exige_membro
+def fila_chegou(request, agendamento_uuid):
+    membro = _membro(request.user)
+    return _acao_da_fila(
+        request,
+        lambda: marcar_chegada(membro, agendamento_uuid),
+        lambda ag: f"Chegada {com_de(ag.pet)} marcada às {hora_parede(ag.chegada_real)}.",
+    )
+
+
+@require_POST
+@exige_membro
+def fila_comecar(request, agendamento_uuid):
+    membro = _membro(request.user)
+    return _acao_da_fila(
+        request,
+        lambda: comecar_atendimento(membro, agendamento_uuid),
+        lambda ag: f"Banho {com_de(ag.pet)} começou às {hora_parede(ag.inicio_real)}.",
+    )
+
+
+@require_POST
+@exige_membro
+def fila_concluir(request, agendamento_uuid):
+    """F2 — os dois campos são opcionais; peso ilegível volta com a mensagem."""
+    membro = _membro(request.user)
+
+    def concluir():
+        return concluir_atendimento(
+            membro,
+            agendamento_uuid,
+            peso_kg=ler_peso(request.POST.get("peso_kg", "")),
+            registro_tecnico=request.POST.get("registro_tecnico", ""),
+        )
+
+    return _acao_da_fila(request, concluir, lambda ag: f"Atendimento {com_de(ag.pet)} concluído.")
+
+
+@require_POST
+@exige_membro
+def fila_nao_compareceu(request, agendamento_uuid):
+    """F3 — o prazo se confere de novo no serviço, com a linha travada."""
+    membro = _membro(request.user)
+    return _acao_da_fila(
+        request,
+        lambda: declarar_nao_comparecimento(membro, agendamento_uuid),
+        lambda ag: f"Não comparecimento {com_de(ag.pet)} registrado.",
+    )
+
+
+@require_POST
+@exige_membro
+def fila_remanejar(request, agendamento_uuid):
+    """F5 — o recurso escolhido vem do formulário, sempre dentro do escopo do membro."""
+    membro = _membro(request.user)
+    recurso_uuid = request.POST.get("recurso", "")
+    try:
+        uuid.UUID(recurso_uuid)
+    except ValueError:
+        messages.error(request, "Escolha para quem vai o atendimento.")
+        return redirect(_voltar(request))
+
+    def aviso(ag):
+        return f"Atendimento {com_de(ag.pet)} agora com {ag.van or ag.profissional}."
+
+    return _acao_da_fila(request, lambda: remanejar_na_fila(membro, agendamento_uuid, recurso_uuid), aviso)

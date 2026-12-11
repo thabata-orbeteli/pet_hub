@@ -52,3 +52,4 @@
 - T-064 · Admin legível · #128
 - T-087 · G103 (c): o taxi dog que deixa de valer avisa · #130
 - T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado · #131
+- T-025 · fila do dia · #136
