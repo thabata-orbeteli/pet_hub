@@ -1027,6 +1027,11 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
     vale ali, e o cruzamento com `cnpj_novo` mora só em `conferir_cnpj` (o serviço); quando a
     empresa A tiver o CNPJ novo aprovado, o UNIQUE estoura em 500. O `EmpresaForm` chama o
     mesmo serviço (§4.1.1), com teste nas duas portas.
+  - *(11/12/2026, fechamento da E3.5 — `docs/status.md` §13, A55)* a `Empresa` que já existe
+    sem chave Pix ganha uma: hoje o Admin deixa `chave_pix` só leitura em toda empresa que
+    existe, e nenhuma outra porta grava a chave — a criada sem ela só se conserta no shell, e
+    o pet shop aprovado recusa todo checkout (o A33 da T-072). Se a primeira chave passa pela
+    análise como a troca ou entra direto é decisão de dinheiro desta tarefa.
 - tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
   painel do dono — pendências **14, 15 e 24**.
 - seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: todo fornecedor do
@@ -1318,6 +1323,11 @@ tutor**.
   `before_send_transaction` que tire o path do ViaCEP (A20).
 - testes: os cabeçalhos `Cf-Connecting-Ip`, `True-Client-Ip` e `X-Forwarded-For` não
   chegam ao Sentry (A22), com teste que trave isso.
+- testes: *(11/12/2026, fechamento da E3.5 — `docs/status.md` §13, A54)* o `DETAIL` do
+  Postgres não chega ao Sentry pelos `logentry.params` nem por breadcrumb de logging: o
+  `before_send` limpa também os `params`, e o `before_breadcrumb` corta o `DETAIL` sem deixar
+  de descartar o ViaCEP. Teste com `logger.exception("… %s", erro)` de um `IntegrityError` e
+  com o mesmo log em WARNING antes de um evento.
 - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A52)* conferir no Render que o
   `DJANGO_ALLOWED_HOSTS` não tem curinga: o link de recuperação de senha (T-014) é montado com
   `build_absolute_uri`, que vem do cabeçalho `Host`, e um curinga deixaria o link sair
