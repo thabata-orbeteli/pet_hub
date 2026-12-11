@@ -53,6 +53,7 @@
 - T-087 · G103 (c): o taxi dog que deixa de valer avisa · #130
 - T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado · #131
 - T-025 · fila do dia · #136
+- T-022 · motor de notificações por varredura, envio só em log · #134
 - T-029 · viagens e paradas do taxi dog + tentativa de contato · #137
 - T-023 · Vagas (Pet Móvel) e Horários (Pet Shop) · #135
 - T-067 · expirar o Pix em 20 min · #133

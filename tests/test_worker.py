@@ -129,6 +129,7 @@ def test_garantir_agendamentos_agenda_sinal_de_vida_gerador_e_clearsessions(relo
         "agendamentos.services.expiracao_pix.tarefa_de_expirar_pix",
         "agendamentos.services.horizonte.tarefa_do_horizonte",
         "nucleo.worker.limpar_sessoes",
+        "notificacoes.services.tarefa_de_varrer",
     }
     sinal = agendados["Sinal de vida do worker"]
     assert (sinal.schedule_type, sinal.minutes, sinal.repeats) == (Schedule.MINUTES, 1, -1)
