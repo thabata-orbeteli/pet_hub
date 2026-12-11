@@ -59,7 +59,7 @@ from collections import defaultdict
 from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
-from agendamentos.models import STATUS_ATIVOS, Agendamento, ItemAgendamento, ParadaMovel, Reserva
+from agendamentos.models import STATUS_ATIVOS, Agendamento, ItemAgendamento, ParadaMovel, Reserva, VoltaDosPets
 from agendamentos.services.disponibilidade import horarios_livres_fixo
 from agendamentos.services.eventos import registrar_criacao
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
@@ -179,12 +179,14 @@ def traduzindo_concorrencia():
         raise
 
 
-def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False):
+def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False, volta_dos_pets=VoltaDosPets.JUNTOS):
     """`itens`: lista de `ItemFixo` (fornecedor FIXO) ou `ItemMovel` (MOVEL), um
     por pet. `endereco`: o `contas.Endereco` onde a van atende ou o taxi dog busca
     — obrigatório no MOVEL e no FIXO com `taxi_dog`, proibido no FIXO sem ele
     (§3.6.10). `taxi_dog` só no Pet Shop que oferece; o valor é congelado na
-    `Reserva`, uma vez por reserva (§3.5.4). Devolve a `Reserva` com os
+    `Reserva`, uma vez por reserva (§3.5.4). `volta_dos_pets` (P5, G58) só vale
+    com taxi dog e 2+ pets — onde o carrinho pergunta; fora disso fica o padrão,
+    *"juntos"* (`multiplos-pets.md` §3.2.2). Devolve a `Reserva` com os
     agendamentos criados, ou levanta `ErroDeReserva` sem deixar nada no banco."""
     with traduzindo_concorrencia(), transaction.atomic():
         constraints_imediatas()
@@ -216,6 +218,7 @@ def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False):
             cliente=cliente,
             **_campos_do_endereco(endereco),
             **_campos_do_taxi_dog(fornecedor, taxi_dog),
+            volta_dos_pets=_volta_dos_pets(taxi_dog, itens, volta_dos_pets),
         )
         # T-069 — `_validar` leu o status da instância recebida, que pode ser de
         # antes de uma pausa. Releitura DEPOIS do INSERT: o KEY SHARE da FK conflita
@@ -307,6 +310,16 @@ def _campos_do_taxi_dog(fornecedor, taxi_dog):
     if not taxi_dog:
         return {}
     return {"taxi_dog": True, "taxi_dog_valor_centavos": valor_do_taxi_dog(fornecedor)}
+
+
+def _volta_dos_pets(taxi_dog, itens, volta_dos_pets):
+    """P5 — a preferência só é guardada onde foi perguntada (taxi dog e 2+ pets);
+    valor fora das opções é bug de quem chama, não escolha do tutor."""
+    if volta_dos_pets not in VoltaDosPets.values:
+        raise ValueError(f"volta_dos_pets desconhecida: {volta_dos_pets!r}")
+    if not taxi_dog or len(itens) < 2:
+        return VoltaDosPets.JUNTOS
+    return volta_dos_pets
 
 
 def _itens_congelados(agendamento, composicao):

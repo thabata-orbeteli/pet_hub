@@ -149,8 +149,8 @@ Se um pet ficar pronto muito antes do outro:
 aparece**. Ela é atributo da **`Reserva`**, não do agendamento (é a volta da reserva), aparece
 no **painel de montagem das viagens** e entra na condição dos dois alertas — teto e P3.
 
-> ⬜ **(a) Modelagem do campo na `Reserva`** — pendência da sessão do taxi dog,
-> `docs/arch/modelagem-dados.md` §3.5.4.2 e **G58**.
+> ✅ **(a) Modelagem do campo na `Reserva`** — `Reserva.volta_dos_pets`, construído na T-030
+> (`docs/arch/modelagem-dados.md` §3.5.4.2, G58).
 >
 > ⬜ **(b) Notificação da volta separada** — conferido em `notificacoes.md`: a
 > previsão de retorno é **uma por reserva** (M1, §5.7), e a mensagem de conclusão com taxi

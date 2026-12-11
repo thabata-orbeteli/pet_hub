@@ -14,6 +14,7 @@ deixou de oferecer também (o catálogo muda entre uma visita e outra).
 import dataclasses
 import datetime
 
+from agendamentos.models import VoltaDosPets
 from agendamentos.services.reserva import ultima_observacao
 from catalogo.models import Servico
 from catalogo.services import (
@@ -82,6 +83,9 @@ class IdaEVolta:
     fora_da_area: tuple[ForaDaArea, ...]
     escolhido: bool
     endereco: Endereco | None
+    # P5 (G58, T-030) — a resposta guardada na sessão; só pergunta com 2+ pets
+    # (`Carrinho.pergunta_a_volta`). O padrão é "juntos" (`multiplos-pets.md` §3.2.2).
+    volta_dos_pets: str = VoltaDosPets.JUNTOS
 
     @property
     def disponivel(self):
@@ -175,6 +179,21 @@ class Carrinho:
         return self.ida_e_volta is not None and self.ida_e_volta.escolhido
 
     @property
+    def pergunta_a_volta(self):
+        """P5 — *"Na volta, se um pet ficar pronto muito antes do outro"* só aparece
+        em reserva com 2+ pets e taxi dog (`multiplos-pets.md` §3.2.2)."""
+        return self.taxi_dog and len(self.blocos) >= 2
+
+    @property
+    def opcoes_da_volta(self):
+        return OPCOES_DA_VOLTA
+
+    @property
+    def volta_dos_pets(self):
+        """O que vai para a `Reserva`: a resposta, onde foi perguntada; senão o padrão."""
+        return self.ida_e_volta.volta_dos_pets if self.pergunta_a_volta else VoltaDosPets.JUNTOS
+
+    @property
     def subtotal_centavos(self):
         """Só os pets — a linha que o total separa do taxi dog (§4.20)."""
         return sum(bloco.composicao.preco_centavos for bloco in self.blocos if bloco.composicao is not None)
@@ -215,6 +234,12 @@ class Carrinho:
             return self.endereco_do_atendimento.endereco
         return self.ida_e_volta.endereco if self.taxi_dog else None
 
+
+# P5 — o texto do mock (`carrinho.html` 9 e 11): a opção e a linha que diz o que ela quer dizer.
+OPCOES_DA_VOLTA = (
+    (VoltaDosPets.JUNTOS, VoltaDosPets.JUNTOS.label, "Você recebe os dois de uma vez"),
+    (VoltaDosPets.SEPARADO, VoltaDosPets.SEPARADO.label, "Ninguém fica esperando muito tempo fora de casa"),
+)
 
 MENSAGEM_FALTA_ESCOLHER_ENDERECO = "Falta escolher o endereço do atendimento."
 MENSAGEM_FALTA_ENDERECO = "Falta o endereço do atendimento."
@@ -513,6 +538,13 @@ def guardar_taxi_dog(sessao, fornecedor, taxi_dog):
     sessao[_chave(fornecedor)] = estado
 
 
+def guardar_volta_dos_pets(sessao, fornecedor, volta):
+    """P5 — a resposta da volta; só as duas opções (quem chama recusa o resto)."""
+    estado = dict(_estado(sessao, fornecedor))
+    estado["volta_dos_pets"] = VoltaDosPets(volta).value
+    sessao[_chave(fornecedor)] = estado
+
+
 def ida_e_volta(sessao, fornecedor, perfil):
     """O `IdaEVolta` do Pet Shop que oferece taxi dog; `None` no Pet Móvel e em
     quem não oferece (*"não oferece"* não mostra nada)."""
@@ -536,7 +568,13 @@ def ida_e_volta(sessao, fornecedor, perfil):
         fora_da_area=tuple(fora_da_area),
         escolhido=disponivel and _estado(sessao, fornecedor).get("taxi_dog") is True,
         endereco=marcado,
+        volta_dos_pets=_volta_guardada(sessao, fornecedor),
     )
+
+
+def _volta_guardada(sessao, fornecedor):
+    valor = _estado(sessao, fornecedor).get("volta_dos_pets")
+    return valor if valor in VoltaDosPets.values else VoltaDosPets.JUNTOS
 
 
 # ─── O pedido que deixa de valer (T-087, G103 (c)) ───

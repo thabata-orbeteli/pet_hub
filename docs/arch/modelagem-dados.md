@@ -482,6 +482,14 @@ Fornecedor        + deslocamento_medio_minutos
 > anulável — migration barata. (2) **A tentativa de contato é tabela própria**, uma linha por
 > ligação: é a evidência da contestação (`cancelamentos.md` §4.4, regra 5), e duas colunas na parada
 > perderiam a primeira ligação quando há uma segunda.
+>
+> ✅ **Fechado com a Thábata em 11/12/2026 (T-030, PR #143).** (3) **As travas de motorista e
+> veículo continuam NOT DEFERRABLE** (A77 (d)), com a condição de o dono ajustar fácil: a
+> montagem tem *"Trocar motorista ou veículo"* num passo só, sem desfazer a viagem; o conflito
+> volta como mensagem. A permuta entre duas viagens sobrepostas é o **G128**. (4) **A folga da
+> previsão de retorno** (`notificacoes.md` §5.5) é o parâmetro `TAXI_DOG_FOLGA_VOLTA_MINUTOS`,
+> **0** no ponto de partida: é o tempo entre o pet ficar pronto e o carro sair, só conta
+> enquanto a volta não está montada, e muda com dado do piloto.
 
 **O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
 atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
@@ -529,22 +537,13 @@ estourar o teto de algum pet** — e entra na condição dos dois alertas da mon
 **Nada é bloqueado** (`architecture.md` §4.19). A preferência é atributo da **`Reserva`** (a volta é da reserva,
 não do pet) e aparece no painel de montagem das viagens.
 
-> ⬜ **Pendência de modelagem — G58.** O campo não existe na `Reserva` (§3.6.2); entra na
-> sessão do taxi dog (`multiplos-pets.md` §3.2 · `docs/produto.md`, "Taxi dog").
- 
-##### 3.5.4.3 O tutor vê a previsão de retorno
- 
-> Busca entre 13h30 e 13h40 · Previsão de retorno: **por volta das 16h30**
- 
-##### 3.5.4.4 Área de atendimento do taxi dog ≠ área de busca
- 
-Fora das regiões declaradas (3.8.3), o carrinho **mostra o estado correspondente** (*"Taxi
-dog fora do seu bairro"*) em vez de esconder a opção (`docs/arch/telas.md` §17.11.2) — **o pet
-shop continua aparecendo na busca**.
- 
-##### 3.5.4.5 Deslocamento: um número, depois vários
- 
-**Um tempo médio por fornecedor** no MVP; refinado **por região** com dado real (G12).
+> ✅ **Construído (T-030, 11/12/2026).** `Reserva.volta_dos_pets` (`JUNTOS` padrão · `SEPARADO`,
+> migration `agendamentos/0017`, com `db_default`). `criar_reserva` só grava a resposta com taxi dog
+> e 2+ pets — onde o carrinho pergunta —; fora disso fica `JUNTOS`. Os dois alertas da montagem
+> (`agendamentos/services/montagem_taxi_dog.py`) leem a preferência pela tabela acima; "juntos
+> estoura" conta da ida de cada pet (sem ida montada, do atendimento menos o deslocamento) até o
+> último `fim` + folga + deslocamento. A folga é o parâmetro `TAXI_DOG_FOLGA_VOLTA_MINUTOS` (0,
+> fechado com a Thábata em 11/12/2026).
 
 > ✅ **`Fornecedor.deslocamento_medio_minutos` vale também para o móvel.** No móvel ele é a
 > **medição** que confirma "trânsito" no aviso de atraso: `agora − conclusão do atendimento
