@@ -213,6 +213,53 @@ lê as duas listas.
 
 **— Notificações —**
 
+### T-088 · mensagens por evento + a M1 com o Pix vencido + a varredura que não cai inteira
+
+| | |
+|---|---|
+| **Etapa** | E6 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-notificacoes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
+
+**Objetivo.** O motor de notificações (T-022) passa a produzir, só em log (`SIMULADA`), as
+mensagens que nascem de um evento e que a T-067, a T-025 e o *"Recebi o Pix"* deixaram para
+ele: ***Pix confirmado***, ***Reserva cancelada por falta de pagamento*** — que sai também
+quando o Pix expira —, ***Serviço concluído***, ***Não comparecimento declarado*** e ***Móvel —
+sua vez*** (`notificacoes.md` §1.1, §6.1, §10). E dois consertos da régua: a M1 com o Pix já
+vencido não sai, e a varredura não cai inteira por uma reserva.
+
+> *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A57, A60 e A61; decisão da Thábata:
+> **bloqueia a tag `etapa/E6-fechada`**.)* Cada uma das tarefas que gravam o evento diz *"a
+> mensagem ao tutor é da E6 (T-022)"*; a T-022 fez só a régua M1–M4 e deixou o resto *"para as
+> tarefas da E4"*. Nenhuma ficou com elas.
+
+**Referência.** `notificacoes.md` §1.1, §6.1, §10 · `docs/arch/motor-notificacoes.md` §15.1,
+§15.2 · `docs/arch/modelagem-dados.md` §3.7.3 (decisão (2): *"nunca a chave Pix vencida"*) ·
+`architecture.md` §4.18, §4.23 · G119 (b).
+
+**Pronto quando.**
+- testes: cada uma das cinco mensagens é gravada **uma vez** por evento (duas varreduras, uma
+  linha — a trava do banco da T-022), com a janela do template (*"respeita janela"* desliza;
+  *"não respeita"* sai na hora); a reserva expirada recebe a mesma mensagem da cancelada por
+  falta de pagamento; conclusão, não comparecimento e *"sua vez"* são **por pet** (§1.1); o
+  *"sua vez"* é só do Pet Móvel, para o próximo da fila da van quando o anterior conclui (§6.1).
+- testes: a M1 da reserva cujo `pix_expira_em` já passou grava `SUPRIMIDA` com motivo, nunca
+  `SIMULADA` pedindo o Pix vencido — o atraso máximo (30 min) é maior que o prazo do Pix
+  (20 min); com controle dentro do prazo.
+- testes: uma reserva com dado ruim não derruba a passada — as outras são gravadas e o erro vai
+  ao `logger.exception` com o id da reserva, como no `expirar_pix_vencidos`.
+- com o *"sua vez"* gravado, a folha do Pet Móvel volta a dizer *"Concluir e chamar o
+  {próximo}"* (G119 (b)).
+- os docstrings que dizem *"a mensagem é da T-022"* (`expiracao_pix.py`, `fila_do_dia.py`,
+  `pix_do_fornecedor.py`) passam a apontar para quem produz.
+- tela: não tem — o log no Admin; o bloco *"Mensagens simuladas"* do painel é o **G120**.
+
+**Para se.** a mensagem pedir regra que os documentos não decidem — ex.: o *"sua vez"* do
+primeiro pet da fila do dia (lista de parada: regra de produto) · migration: merge manual.
+
 ### T-048 · fechar a E6 (notificações)
 
 | | |
@@ -228,12 +275,22 @@ lê as duas listas.
 `etapa/*` até a `main`; `/code-review` local com esforço **alto**, rodado pela Thábata
 (obrigatório); sem bloqueante, tag `etapa/E6-fechada` e arquivar a tarefa.
 
-**Referência.** `docs/arch/telas.md` §17.4 · processo.
+> *(11/12/2026, primeira sessão.)* **Os itens 1 e 2 foram feitos** sobre o recorte
+> **`etapa/E3.5-fechada`..`b72eecf`** — inteiro, por decisão da Thábata: inclui o que já tinha
+> entrado da E4 (T-018, T-019, T-023, T-025, T-029), a T-086, a T-087 e a T-064; fixo em
+> `b72eecf`, e a T-049 começa em `etapa/E6-fechada`. Os achados estão em `docs/status.md` §14.
+> **Item 1:** os blocos *"Mensagens simuladas"* e *"Saúde"* do painel da equipe seguem *"Ainda
+> não disponível"* e **não bloqueiam** (decisão da Thábata) — **G120**. **Um bloqueante** virou
+> tarefa, a **T-088** (as mensagens por evento), e os não bloqueantes têm dono. **Falta:** o
+> item 3 (o `/code-review` alto da Thábata sobre o mesmo recorte, se ainda não estiver no §14)
+> e o item 4 — **a tag vai em `b72eecf`**, o commit revisado, depois de a T-088 entrar.
+
+**Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.5-fechada`.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** depois da T-021 e da T-067 e da T-022 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-021 e da T-067 e da T-022 e da T-088 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Agenda viva —**
 
@@ -263,6 +320,17 @@ origem própria.
 - testes: sem resposta, o horário antigo vale; remarcar pelo pedido não consome as 2 tardias;
   cancelar pelo pedido tem origem `MUDANCA_AGENDA_FORNECEDOR` e fica fora da confiabilidade;
   sugestão ocupada → *"acabou de ser ocupado"*.
+- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A59, A73–A75; G122 (a)–(d); a (a) por
+  decisão da Thábata)* **a tela das vagas, que esta tarefa reabre:** (a) **fechar não confere
+  a cobertura** — a cidade que saiu de *"Onde atende"* deixa paradas e linha do roteiro
+  ativas, e *"Tirar do roteiro"* e *"Fechar este horário"* dão 500 (o `conferir_parada` roda o
+  `validar_declaracao_movel` também ao fechar, e as views não tratam o `ValidationError`); (b)
+  **o Pix pendente conta como cliente** no *"Tirar do roteiro"* e na mudança de horário: a
+  parada fica, e quando o Pix expira ela segue aberta e vendendo no lugar antigo; (c) **o
+  deadlock** da reserva do tutor com *"Horário da loja"* e *"Fechar horário"* (ordem de lock por
+  id × por sequência) chega à tela como 500 — traduzir, como o §10.8 pede; (d) *"Fechar o dia
+  todo"* com cliente em andamento oferece o pedaço que já passou, e o fechamento inteiro falha.
+  Teste de cada um, vermelho antes.
 - tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
   agenda.
 
@@ -288,6 +356,13 @@ pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, 
 **Pronto quando.**
 - testes: `inicio` nunca muda, só `inicio_previsto`; aviso aos 20 e aos 50 min, nada abaixo de
   20; "trânsito" só com declaração **e** medição; móvel sem deslocamento recusado no `clean`.
+- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A76; decisão da Thábata)* **o G111
+  (b) entra aqui:** a T-025 levou o remanejo para a fila do dia, e o gatilho disparou. O
+  remanejo trava a reserva e o fornecedor pelo `select_related` sem `of=` — ordem invertida
+  com o *"Recebi o Pix"* e com o `criar_reserva`; o deadlock vira 500 ou um *"acabou de ser
+  ocupado"* falso. `of=("self",)`, o deadlock traduzido e testes de concorrência com
+  `corrida()` (`tests/apoio_agenda.py`): remanejo × reserva, e dois toques na mesma ação da fila
+  (*"Não compareceu"* × *"Chegou"*) — hoje a concorrência da fila só é simulada em sequência.
 - tela: `fila-do-dia.html` — *"Previsto · combinado"* e *"Trânsito pesado hoje"*.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
@@ -350,7 +425,7 @@ Foi"* no painel.
 |---|---|
 | **Etapa** | E4 |
 | **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-seguranca` *(11/12/2026, `docs/status.md` §14 A77)* |
 | **Tipo** | `código` |
 | **Status** | `a fazer` |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
@@ -379,6 +454,19 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
   esconde. Ao reusar `AgendaDaUnidade.taxi_dog_hoje`, o cartão passa a expor só os campos
   operacionais, e um teste de serviço confere que o cartão do `OPERADOR` não alcança nenhum
   `*_centavos` (G105 (a)).
+- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A77–A80)* **o que a T-029 deixa para
+  a primeira tela que lê a viagem:** (a) **isolamento** — `ParadaTaxiDog` e `TentativaContato`
+  nasceram sem manager de escopo, e a `ViagemTaxiDog` tem `.para()` sem teste A×B; esta tela
+  mostra o endereço completo do tutor: manager com escopo, teste A×B e o
+  `revisor-de-seguranca` nesta tarefa (§16.1); (b) `incluir_parada` aceita agendamento
+  `EXPIRADO` ou `CANCELADO` e não confere data nem janela contra a viagem, e a viagem só com pet
+  expirado segue prendendo motorista e veículo; teste de que `EXPIRADO` e `NAO_COMPARECEU`
+  liberam o lugar (hoje só `CANCELADO`); (c) as regras que o `clean()` da viagem e da parada
+  leem por FK vão para o serviço (§4.1.1), e o `IntegrityError` das exclusion constraints vira
+  mensagem; (d) decidir se as constraints de motorista e veículo viram `DEFERRABLE` (trocar o
+  motorista entre duas viagens sobrepostas falha no estado intermediário) — antes de existir
+  dado; (e) as reservas com taxi dog vendidas antes de o dono marcar *"Não ofereço"* aparecem
+  no dia, para a busca acontecer (hoje só sai *"Taxi dog salvo."*).
 - tela: `taxi-dog.html` (montagem) e a pergunta P5 em `carrinho.html`. Pendência 34: selo
   *"Bairro informado pelo cliente"* com o endereço completo: X1, X2, X3 e a lista do X9.
 
@@ -440,6 +528,12 @@ plataforma — status, origem e antecedência são gravados.
 - testes: sem as 4 provas não marca; 15 min sem resposta segue o não comparecimento; remarcar com
   taxi dog cria reserva nova com `originada_de`; cancelar 1 de 2 pets mantém o taxi dog e o último
   o leva com o mesmo desfecho.
+- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A81)* **o *"Não compareceu"* da fila
+  do dia (T-025) não olha o taxi dog:** reserva com taxi dog sem nenhuma `ParadaTaxiDog` nem
+  `TentativaContato` (o pet shop não foi buscar) ganha o botão 15 min depois do fim, e a
+  declaração grava `NAO_COMPARECEU` com origem `CLIENTE` — quando o caso é do fornecedor
+  (`cancelamentos.md` §4.4 itens 1 e 3; a origem decide o dinheiro, §3.7.4). Com taxi dog, a
+  ausência só se declara com a ida registrada; o desenho da trava é dinheiro (lista de parada).
 - tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
 
 **Para se.** Dinheiro sem regra escrita nos docs (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
@@ -650,6 +744,13 @@ sem divisão"**.
 **Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
 `etapa/*` até a `main`; `/code-review` local com esforço **alto**, rodado pela Thábata
 (obrigatório); sem bloqueante, tag `etapa/E4-fechada` e arquivar a tarefa.
+
+> *(11/12/2026, T-048 — decisão da Thábata.)* **O recorte da E4 começa em `etapa/E6-fechada`
+> (`b72eecf`), não em `etapa/E3.5-fechada`.** A E6 fechou primeiro e revisou o recorte inteiro
+> desde a última tag, com o que já tinha entrado da E4 — T-018, T-019, T-023, T-025 e T-029 —,
+> pelo `revisor-de-agenda` e pelo `/code-review` alto (`docs/status.md` §14). Cada commit é
+> revisado em um fechamento só. O código delas fica fora do recorte, mas é contexto: o que as
+> tarefas seguintes da E4 mudarem nele entra.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
@@ -1010,6 +1111,10 @@ dog**; e a troca *"Meus pets / Meu pet shop"* na mesma conta.
   - o operador acessa só agenda, fila e taxi dog;
   - o menu do operador não lista o resto;
   - a mesma conta troca entre tutor e dono.
+  - *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A83)* o 403 ao `OPERADOR` também
+    em **toda porta `POST`** das telas do dono (vagas e horários, catálogo, *"Onde atende"*) —
+    hoje os testes só fazem `GET` —, e o A×B no `POST` do roteiro com a `linha` de outra
+    empresa (hoje só a vaga tem).
 - tela: o menu nos três tamanhos — pendência **30**.
 
 **Para se.** depois da T-076 e da T-035 e da T-036 · houver pendência aberta para esta tela em
@@ -1071,6 +1176,9 @@ G60 · G65.
   T-080, o e-mail e o primeiro nome do tutor vão ao Resend (EUA) com o link de recuperação, e o
   inventário do `docs/arch/seguranca-lgpd.md` §16.5 lista só app, banco, Sentry e ViaCEP —
   incluir o Resend no §16.5 e na política.
+- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A82)* **o pet shop também grava dado
+  do tutor e do pet:** o *"O que foi feito"* (texto livre) e o peso medido na conclusão (T-025)
+  e a ligação ao tutor, com autor, no taxi dog (T-029) — entram no inventário e na política.
 - tela: não tem — documento.
 
 **Para se.** —
@@ -1406,6 +1514,12 @@ com dono tem teste entre empresas; G39(b) (`validar_numero` vai para o `Model.cl
   tem `~Q(email="")`), e a segunda conta anonimizada com `telefone=""` dá `IntegrityError` —
   constraint parcial `~Q(telefone="")` (migration: merge manual) e o teste *"anonimizar duas
   contas"*, nunca um telefone falso no lugar de apagar.
+- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A77 e A82)* o teste parametrizado por
+  modelo pega também `ParadaTaxiDog`, `TentativaContato` e `MensagemEnviada`, que nasceram sem
+  manager de escopo; e decidir se o `Agendamento.registro_tecnico` (texto livre que o pet shop
+  escreve na conclusão, T-025) é anonimizado como o `observacao_atendimento` — com o
+  `peso_aferido_kg` e a `TentativaContato`, na lista do §16.4. O §16.7 (*"todo dado do tutor é
+  digitado pelo próprio tutor"*) deixou de valer com a T-025 e a T-029.
 - tela: `conta-tutor.html` (22–28) e `conta-tutor-tablet-desktop.html` (K20, K21) — pendência
   **17** *(resolvida)*.
 
