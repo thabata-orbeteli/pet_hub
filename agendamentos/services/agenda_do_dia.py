@@ -29,13 +29,16 @@ from django.db.models import Prefetch
 
 from agendamentos.models import (
     Agendamento,
+    AgendamentoEvento,
     Bloqueio,
     Confirmacao,
     ItemAgendamento,
     ParadaMovel,
     RegraDisponibilidade,
     StatusAgendamento,
+    TipoEvento,
 )
+from agendamentos.services import fila_do_dia as fila
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
@@ -99,6 +102,22 @@ class Cartao:
     endereco: str  # "Rua Itu, 40" — vazio quando ninguém vai até o tutor
     taxi_dog: bool
     pix: PixDoCartao | None  # None para o OPERADOR e para quem não está pendente
+    # ─── a fila (T-025, §17.11.12) ───
+    status: str | None  # a chave de `fila.ROTULO_DO_STATUS`; None no Pix pendente
+    passo: str | None  # o botão grande: `fila.PASSO_*`, ou nenhum
+    nao_compareceu: bool  # o botão "Não compareceu" existe agora
+    prazo_do_cliente: datetime.datetime
+    previsto: object | None  # o recurso de antes do remanejo — "Previsto: Van 2 · Foi: Van 3"
+    livres: tuple = ()  # o menu "…": os recursos livres no bloco
+
+    @property
+    def rotulo_do_status(self):
+        return fila.ROTULO_DO_STATUS.get(self.status, "")
+
+    @property
+    def peso_do_cadastro(self):
+        """"Cadastro: 30 kg" na conclusão (F2) — o peso que decidiu o preço."""
+        return self.agendamento.peso_kg
 
     @property
     def pet(self):
@@ -165,6 +184,10 @@ class AgendaDaUnidade:
     def sem_resposta(self):
         return sum(1 for c in self.cartoes if c.chave_do_selo == Confirmacao.NAO_RESPONDEU)
 
+    @property
+    def prontos(self):
+        return sum(1 for c in self.cartoes if c.status == fila.PRONTO)
+
     def do_recurso(self, recurso):
         return [cartao for cartao in self.cartoes if cartao.recurso == recurso]
 
@@ -202,16 +225,24 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
     )
     dono = membro.papel == Membro.Papel.DONO
     pix_das_reservas = _pix_das_reservas(membro, agendamentos, momento) if dono else {}
-    cartoes = [_cartao(a, ja_atendidos, pix_das_reservas) for a in agendamentos]
+    previstos = _previstos(membro, fornecedor, agendamentos)
+    cartoes = [_cartao(a, ja_atendidos, pix_das_reservas, momento, previstos) for a in agendamentos]
 
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         recursos = _recursos(Van.objects.para(membro).filter(fornecedor=fornecedor, ativa=True), cartoes)
-        linhas, vagas_abertas, cidades = _grade_movel(membro, fornecedor, dia, recursos, cartoes)
     else:
         profissionais = Profissional.objects.para(membro).filter(
             fornecedor=fornecedor, ativo=True, funcao=Profissional.Funcao.ATENDE
         )
         recursos = _recursos(profissionais, cartoes)
+    # O menu "…" de cada cartão, antes da grade — ela repete os mesmos cartões.
+    cartoes = [
+        dataclasses.replace(cartao, livres=tuple(fila.recursos_livres(cartao, cartoes, recursos)))
+        for cartao in cartoes
+    ]
+    if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
+        linhas, vagas_abertas, cidades = _grade_movel(membro, fornecedor, dia, recursos, cartoes)
+    else:
         linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
         vagas_abertas, cidades = 0, []
     return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades)
@@ -269,7 +300,26 @@ def _rotulo_do_pet(agendamento):
     return f"{agendamento.pet.nome} · {servicos}" if servicos else agendamento.pet.nome
 
 
-def _cartao(agendamento, ja_atendidos, pix_das_reservas):
+def _previstos(membro, fornecedor, agendamentos):
+    """O recurso de ANTES do primeiro remanejo de cada agendamento — o
+    *"Previsto"* do *"Previsto: Van 2 · Foi: Van 3"* (F4, F5). Uma consulta para
+    os eventos e uma para os recursos, nunca uma por cartão."""
+    primeiro = {}
+    for evento in (
+        AgendamentoEvento.objects.para(membro)
+        .filter(agendamento__in=[a.pk for a in agendamentos], tipo=TipoEvento.REMANEJADO)
+        .order_by("criado_em", "id")
+        .only("agendamento_id", "dados")
+    ):
+        primeiro.setdefault(evento.agendamento_id, evento.dados.get("de"))
+    if not primeiro:
+        return {}
+    modelo = Van if fornecedor.tipo == Fornecedor.Tipo.MOVEL else Profissional
+    recursos = modelo.objects.para(membro).in_bulk([pk for pk in primeiro.values() if pk])
+    return {agendamento_id: recursos.get(pk) for agendamento_id, pk in primeiro.items()}
+
+
+def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos):
     reserva = agendamento.reserva
     pendente = agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO
     if pendente:
@@ -293,7 +343,19 @@ def _cartao(agendamento, ja_atendidos, pix_das_reservas):
         endereco=endereco,
         taxi_dog=reserva.taxi_dog,
         pix=pix_das_reservas.get(reserva.pk) if pendente else None,
+        status=fila.status_do_atendimento(agendamento),
+        passo=fila.proximo_passo(agendamento, momento),
+        nao_compareceu=fila.pode_declarar_nao_comparecimento(agendamento, momento),
+        prazo_do_cliente=fila.prazo_do_cliente(agendamento),
+        previsto=_previsto(agendamento, previstos),
     )
+
+
+def _previsto(agendamento, previstos):
+    """Só quando o recurso de hoje é outro: remanejar e voltar não deixa rastro na tela."""
+    previsto = previstos.get(agendamento.pk)
+    atual_id = agendamento.van_id or agendamento.profissional_id
+    return previsto if previsto is not None and previsto.pk != atual_id else None
 
 
 # ─── a grade ───

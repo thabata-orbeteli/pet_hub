@@ -11,6 +11,7 @@ from .reserva import (
     Reserva,
     StatusAgendamento,
 )
+from .taxi_dog import ParadaTaxiDog, ResultadoContato, SentidoViagem, TentativaContato, ViagemTaxiDog
 
 __all__ = [
     "MODOS_DO_ITEM",
@@ -27,8 +28,13 @@ __all__ = [
     "Origem",
     "PadraoParadaMovel",
     "ParadaMovel",
+    "ParadaTaxiDog",
     "RegraDisponibilidade",
     "Reserva",
+    "ResultadoContato",
+    "SentidoViagem",
     "StatusAgendamento",
+    "TentativaContato",
     "TipoEvento",
+    "ViagemTaxiDog",
 ]

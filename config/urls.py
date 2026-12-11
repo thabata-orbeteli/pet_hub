@@ -20,7 +20,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
-from agendamentos import views_equipe
+from agendamentos import views_equipe, views_vagas
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
@@ -39,6 +39,11 @@ urlpatterns = [
     path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
+    path('painel/vagas/', views_vagas.vagas_e_horarios, name='vagas_e_horarios'),
+    path('painel/vagas/roteiro/', views_vagas.salvar_roteiro, name='vagas_salvar_roteiro'),
+    path('painel/vagas/dia/', views_vagas.salvar_vaga, name='vagas_salvar_vaga'),
+    path('painel/horarios/loja/', views_vagas.salvar_horario_da_loja, name='horarios_salvar_loja'),
+    path('painel/horarios/fechar/', views_vagas.fechar_horario, name='horarios_fechar'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),
     path('painel/catalogo/o-que-atendo/', catalogo_views.o_que_atendo, name='catalogo_o_que_atendo'),
@@ -53,6 +58,15 @@ urlpatterns = [
         fornecedores_views.cancelar_falta_de_pagamento,
         name='agenda_cancelar_falta_de_pagamento',
     ),
+    path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/chegou/', fornecedores_views.fila_chegou, name='fila_chegou'),
+    path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/comecar/', fornecedores_views.fila_comecar, name='fila_comecar'),
+    path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/concluir/', fornecedores_views.fila_concluir, name='fila_concluir'),
+    path(
+        'painel/agenda/atendimentos/<uuid:agendamento_uuid>/nao-compareceu/',
+        fornecedores_views.fila_nao_compareceu,
+        name='fila_nao_compareceu',
+    ),
+    path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/remanejar/', fornecedores_views.fila_remanejar, name='fila_remanejar'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('pets/<uuid:pet_uuid>/', pets_views.editar_pet, name='editar_pet'),

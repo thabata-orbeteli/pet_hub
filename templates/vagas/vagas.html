@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{% if movel %}Vagas{% else %}Horários{% endif %} · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-6xl{% endblock %}
+{% block largura %}max-w-6xl{% endblock %}
+
+{% block content %}
+{% comment %}Vagas (Pet Móvel) e Horários (Pet Shop) — T-023 · `docs/arch/telas.md` §17.11.10 · `vagas-e-horarios.html` 1–8, T1, T2, D1, D2 (móvel) e P1–P5, T3, D3 (pet shop) · textos em `marca-identidade.md` §7.3. Celular: a lista da semana, e a folha de edição cobre a lista. Tablet e desktop: a semana em 7 colunas e a folha à direita, com a semana visível. A unidade vai em todo link e formulário. Fica para depois: *"Salvar e avisar {n} clientes"* (T-024), *"Qual van vai?"* (T-028), o menu lateral (T-075) e o cadastro de vans (T-070/T-076).{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">{% if movel %}Vagas{% else %}Horários{% endif %}</h1>
+    {% if movel %}
+    {% if vans and duracao %}<p class="text-sm text-text-muted" data-resumo-teto>{{ vans }} van{{ vans|pluralize }} · cada vaga ocupa {{ duracao }}</p>{% endif %}
+    {% else %}
+    <p class="text-sm text-text-muted" data-capacidade>{{ profissionais }} profissiona{{ profissionais|pluralize:"l,is" }} atende{{ profissionais|pluralize:",m" }} · até {{ profissionais }} cliente{{ profissionais|pluralize }} ao mesmo tempo</p>
+    {% endif %}
+</header>
+
+{% if movel and not vans %}
+{# Mock 8: sem van o teto é zero — a tela pede isso primeiro. #}
+<section class="mt-6 rounded-xl border border-border bg-surface-raised p-6" data-sem-vans>
+    <h2 class="font-display text-titulo font-bold">Cadastre suas vans primeiro</h2>
+    <p class="mt-2 text-base">O número de vans diz quantas vagas você pode abrir no mesmo horário. Basta um apelido para cada uma.</p>
+</section>
+{% elif movel and not duracao %}
+<section class="mt-6 rounded-xl border border-border bg-surface-raised p-6" data-sem-duracao>
+    <h2 class="font-display text-titulo font-bold">Diga quanto tempo dura cada vaga</h2>
+    <p class="mt-2 text-base">A duração da vaga e o número de vans dizem quantas vagas você pode abrir no mesmo horário.</p>
+</section>
+{% else %}
+
+<nav class="-mx-4 mt-3 flex overflow-x-auto border-b border-border px-4" aria-label="{% if movel %}Vagas{% else %}Horários{% endif %}">
+    {% if movel %}
+    <a href="?unidade={{ fornecedor.uuid }}&amp;aba=roteiro" class="inline-flex min-h-toque shrink-0 items-center px-4 text-base font-semibold {% if aba == 'roteiro' %}border-b-2 border-brand-primary text-brand-primary{% else %}text-text-muted{% endif %}"{% if aba == 'roteiro' %} aria-current="page"{% endif %}>Roteiro</a>
+    {% else %}
+    <a href="?unidade={{ fornecedor.uuid }}&amp;aba=loja" class="inline-flex min-h-toque shrink-0 items-center px-4 text-base font-semibold {% if aba == 'loja' %}border-b-2 border-brand-primary text-brand-primary{% else %}text-text-muted{% endif %}"{% if aba == 'loja' %} aria-current="page"{% endif %}>Horário da loja</a>
+    {% endif %}
+    <a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas" class="inline-flex min-h-toque shrink-0 items-center px-4 text-base font-semibold {% if aba == 'semanas' %}border-b-2 border-brand-primary text-brand-primary{% else %}text-text-muted{% endif %}"{% if aba == 'semanas' %} aria-current="page"{% endif %}>Próximas semanas</a>
+</nav>
+
+<div class="mt-4 {% if painel %}lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6{% endif %}">
+    {# Com a folha aberta, no celular só a folha; no tablet e no desktop, as duas. #}
+    <section class="{% if painel %}hidden lg:block{% endif %}" data-grade>
+        {% if aba == "semanas" %}
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1">
+                {% if semana_anterior %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;semana={{ semana_anterior|date:'Y-m-d' }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border text-brand-primary" aria-label="Semana anterior"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></a>{% endif %}
+                <h2 class="px-2 font-display text-titulo font-bold" data-semana>{{ titulo_semana }}</h2>
+                {% if semana_seguinte %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;semana={{ semana_seguinte|date:'Y-m-d' }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border text-brand-primary" aria-label="Semana seguinte"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>{% endif %}
+            </div>
+            {% if movel %}
+            {% if vagas_abertas_ate %}<p class="text-sm" data-horizonte>Vagas abertas até {{ vagas_abertas_ate|date:"d/m" }}.</p>{% endif %}
+            {% else %}
+            <p class="text-sm" data-horizonte>Agendamentos abertos até {{ horizonte|date:"d/m" }}.</p>
+            {% endif %}
+        </div>
+        {% elif movel %}
+        <p class="mb-3 text-base">Onde você fica em cada dia. O sistema abre as próximas semanas a partir daqui.</p>
+        {% else %}
+        <p class="mb-3 text-base">Quando a loja recebe agendamento. Os horários vendidos dependem de quantos profissionais atendem.</p>
+        {% endif %}
+
+        <ol class="space-y-4 lg:grid lg:grid-cols-7 lg:gap-2 lg:space-y-0">
+            {% for dia in dias %}
+            <li class="min-w-0 break-words rounded-xl border border-border bg-surface-raised p-3 lg:p-2 lg:text-sm" data-dia>
+                {% if movel and aba == "roteiro" %}
+                <h3 class="font-semibold">{{ dia.nome|capfirst }}</h3>
+                <ul class="mt-2 space-y-2">
+                    {% for linha in dia.linhas %}
+                    <li><a href="?unidade={{ fornecedor.uuid }}&amp;aba=roteiro&amp;linha={{ linha.uuid }}" class="flex min-h-toque flex-col justify-center rounded-lg border px-3 py-1 {% if painel.linha == linha %}border-2 border-brand-primary{% else %}border-border{% endif %}" data-linha><span class="font-semibold">{{ linha.horario_inicio|hora_do_dia }}</span> <span>{{ linha.regiao.nome }}</span> <span class="text-sm text-text-muted">{{ linha.vagas }} vaga{{ linha.vagas|pluralize }}</span></a></li>
+                    {% empty %}
+                    <li class="text-sm text-text-muted">Sem vagas {{ dia.no_dia }}.</li>
+                    {% endfor %}
+                </ul>
+                <a href="?unidade={{ fornecedor.uuid }}&amp;aba=roteiro&amp;dia={{ dia.dia_semana }}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Adicionar horário</a>
+
+                {% elif movel %}
+                <h3 class="font-semibold">{{ dia.data|dia|capfirst }}</h3>
+                <ul class="mt-2 space-y-2">
+                    {% for v in dia.vagas %}
+                    <li>{% if dia.passado %}<div class="rounded-lg border border-border px-3 py-1">{% else %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;vaga={{ v.parada.uuid }}" class="flex min-h-toque flex-col justify-center rounded-lg border px-3 py-1 {% if painel.parada == v.parada %}border-2 border-brand-primary{% else %}border-border{% endif %}" data-vaga>{% endif %}
+                        <span class="font-semibold">{{ v.parada.horario_inicio|hora_do_dia }}</span> <span>{{ v.parada.regiao.nome }}</span>
+                        <span class="text-sm">{% if v.reservados %}<svg class="mr-1 inline size-4 align-[-2px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>{{ v.reservados }} de {{ v.parada.vagas }} com cliente{% else %}nenhum cliente ainda{% endif %}</span>
+                        <span class="text-sm text-text-muted">{{ v.parada.vagas }} vaga{{ v.parada.vagas|pluralize }}</span>
+                        {% if v.so_nesta_semana %}<span class="mt-1 inline-flex w-fit rounded-md bg-warning-bg px-2 text-sm font-semibold text-warning" data-so-nesta-semana>Só nesta semana</span>{% endif %}
+                    {% if dia.passado %}</div>{% else %}</a>{% endif %}</li>
+                    {% empty %}
+                    <li class="text-sm text-text-muted">Sem vagas neste dia.</li>
+                    {% endfor %}
+                </ul>
+                {% if not dia.passado %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;data={{ dia.data|date:'Y-m-d' }}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Vaga extra neste dia</a>{% endif %}
+
+                {% elif aba == "loja" %}
+                <a href="?unidade={{ fornecedor.uuid }}&amp;aba=loja&amp;dia={{ dia.dia_semana }}" class="flex min-h-toque flex-col justify-center {% if painel.dia_semana == dia.dia_semana %}text-brand-primary{% endif %}" data-dia-da-loja>
+                    <span class="font-semibold">{{ dia.nome|capfirst }}</span>
+                    {% for i in dia.intervalos %}<span>{{ i }}</span>{% empty %}<span class="text-text-muted">Fechado</span>{% endfor %}
+                </a>
+
+                {% else %}
+                <h3 class="font-semibold">{{ dia.data|dia|capfirst }}</h3>
+                <p class="text-sm">{% if dia.agendamentos %}{{ dia.agendamentos }} agendamento{{ dia.agendamentos|pluralize }}{% else %}nenhum agendamento{% endif %}</p>
+                <p class="text-sm">{% for i in dia.intervalos %}{{ i }}{% if not forloop.last %} · {% endif %}{% empty %}Fechado{% endfor %}</p>
+                {% for f in dia.fechados %}<p class="mt-1 rounded-md bg-danger-bg px-2 py-1 text-sm text-danger" data-fechado>{{ f }}{% if f.motivo %} · {{ f.motivo }}{% endif %}</p>{% endfor %}
+                {% if not dia.passado %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;data={{ dia.data|date:'Y-m-d' }}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Mudar só neste dia</a>{% endif %}
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ol>
+    </section>
+
+    {% if painel %}
+    <aside class="rounded-xl border border-border bg-surface-raised p-4 lg:self-start" data-painel="{{ painel.tipo }}">
+        <h2 class="font-display text-titulo font-bold">{{ painel.titulo }}</h2>
+
+        {% if painel.erro %}
+        <div class="mt-3 rounded-lg bg-danger-bg p-3 text-danger" role="alert" data-erro>
+            <p class="font-semibold">{{ painel.erro }}</p>
+            {% if painel.colisao %}<p class="mt-1" data-colisao>{{ painel.colisao }}</p>{% endif %}
+        </div>
+        {% endif %}
+
+        {% if painel.tipo == "linha" or painel.tipo == "vaga" %}
+        <form method="post" action="{% if painel.tipo == 'linha' %}{% url 'vagas_salvar_roteiro' %}{% else %}{% url 'vagas_salvar_vaga' %}{% endif %}" class="mt-3 space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            {% if painel.tipo == "linha" %}
+            <input type="hidden" name="dia" value="{{ painel.dia_semana }}">
+            {% if painel.linha %}<input type="hidden" name="linha" value="{{ painel.linha.uuid }}">{% endif %}
+            {% else %}
+            <input type="hidden" name="data" value="{{ painel.data|date:'Y-m-d' }}">
+            {% if painel.parada %}<input type="hidden" name="vaga" value="{{ painel.parada.uuid }}">{% endif %}
+            {% endif %}
+
+            {% if painel.reservados %}
+            {# Mock 7: com cliente, só o número de vagas muda. #}
+            <p class="text-base" data-com-cliente>{{ painel.reservados }} cliente{{ painel.reservados|pluralize }} agendado{{ painel.reservados|pluralize }} neste horário. Dá para abrir mais vagas, ou diminuir até {{ painel.reservados }}. Para mudar o horário, a cidade ou fechar, fale com os clientes pelo agendamento.</p>
+            {% else %}
+            <fieldset>
+                <legend class="font-semibold">Cidade</legend>
+                <div class="mt-1 flex flex-wrap gap-2">
+                    {% for c in cidades %}
+                    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="cidade" value="{{ c.uuid }}"{% if painel.valores.cidade == c.uuid|stringformat:"s" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ c.nome }}</label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            <label class="block">
+                <span class="font-semibold">Horário</span>
+                <select name="horario" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">
+                    <option value="">Escolha</option>
+                    {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if painel.valores.horario == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                </select>
+            </label>
+            {% endif %}
+            <label class="block">
+                <span class="font-semibold">Vagas</span>
+                <input type="number" name="vagas" inputmode="numeric" min="{% if painel.reservados %}{{ painel.reservados }}{% else %}1{% endif %}" max="99" value="{{ painel.valores.vagas }}" class="mt-1 block min-h-toque w-32 rounded-lg border border-border bg-surface-raised px-3">
+                {% if painel.reservados %}
+                <span class="mt-1 block text-sm text-text-muted">No mínimo {{ painel.reservados }}: {% if painel.reservados == 1 %}é o cliente já agendado{% else %}são os clientes já agendados{% endif %}.</span>
+                {% else %}
+                <span class="mt-1 block text-sm text-text-muted">Quantos clientes você atende ao mesmo tempo nesse horário: uma van para cada.</span>
+                {% endif %}
+            </label>
+            {% if painel.tipo == "vaga" and painel.parada and not painel.reservados %}<p class="text-sm">Nenhum cliente agendado ainda.</p>{% endif %}
+
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" name="acao" value="salvar" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar</button>
+                {% if painel.tipo == "linha" and painel.linha %}<button type="submit" name="acao" value="tirar" class="inline-flex min-h-toque items-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Tirar do roteiro</button>{% endif %}
+                {% if painel.tipo == "vaga" and painel.parada and not painel.reservados %}<button type="submit" name="acao" value="fechar" class="inline-flex min-h-toque items-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Fechar este horário</button>{% endif %}
+                <a href="?unidade={{ fornecedor.uuid }}&amp;aba={{ painel.aba }}{% if painel.tipo == 'vaga' %}&amp;semana={{ painel.segunda|date:'Y-m-d' }}{% endif %}" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Voltar</a>
+            </div>
+        </form>
+
+        {% elif painel.tipo == "dia_da_loja" %}
+        <form method="post" action="{% url 'horarios_salvar_loja' %}" class="mt-3 space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <input type="hidden" name="dia" value="{{ painel.dia_semana }}">
+            <fieldset class="space-y-2">
+                <legend class="font-semibold">Aberto</legend>
+                {% for inicio, fim in painel.linhas %}
+                <div class="flex items-center gap-2" data-intervalo>
+                    <select name="inicio" aria-label="Abre às" class="min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+                        <option value="">—</option>
+                        {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if inicio == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                    </select>
+                    <span>às</span>
+                    <select name="fim" aria-label="Fecha às" class="min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+                        <option value="">—</option>
+                        {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if fim == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
+            </fieldset>
+            {% if painel.pode_adicionar %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=loja&amp;dia={{ painel.dia_semana }}&amp;linhas={{ painel.n_linhas|add:1 }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary">Adicionar intervalo</a>{% endif %}
+            <p class="text-sm text-text-muted">Horários de 30 em 30 minutos.</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" name="acao" value="salvar" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Salvar</button>
+                <button type="submit" name="acao" value="fechado" class="inline-flex min-h-toque items-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Fechado {{ painel.nome_plural }}</button>
+                <a href="?unidade={{ fornecedor.uuid }}&amp;aba=loja" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Voltar</a>
+            </div>
+        </form>
+
+        {% elif painel.tipo == "fechar" %}
+        {% if painel.livres %}
+        {# P5: o período pegou cliente — fechar só o que está livre em volta dele. #}
+        <form method="post" action="{% url 'horarios_fechar' %}" class="mt-3">
+            {% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <input type="hidden" name="data" value="{{ painel.data|date:'Y-m-d' }}">
+            {% for chave, valor in painel.valores.items %}<input type="hidden" name="{{ chave }}" value="{{ valor }}">{% endfor %}
+            <button type="submit" name="acao" value="livres" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-fechar-livres>Fechar {{ painel.livres }}</button>
+        </form>
+        <a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;data={{ painel.data|date:'Y-m-d' }}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Escolher outro horário</a>
+        {% else %}
+        <form method="post" action="{% url 'horarios_fechar' %}" class="mt-3 space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+            <input type="hidden" name="data" value="{{ painel.data|date:'Y-m-d' }}">
+            <fieldset>
+                <legend class="font-semibold">Fechar</legend>
+                <div class="mt-1 flex flex-wrap gap-2">
+                    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="modo" value="dia"{% if painel.valores.modo == "dia" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>O dia todo</label>
+                    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="modo" value="horarios"{% if painel.valores.modo != "dia" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Só alguns horários</label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend class="font-semibold">De / até</legend>
+                <div class="mt-1 flex items-center gap-2">
+                    <select name="de" aria-label="De" class="min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+                        <option value="">—</option>
+                        {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if painel.valores.de == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                    </select>
+                    <span>às</span>
+                    <select name="ate" aria-label="Até" class="min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+                        <option value="">—</option>
+                        {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if painel.valores.ate == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+                    </select>
+                </div>
+            </fieldset>
+            <label class="block">
+                <span class="font-semibold">Motivo · opcional</span>
+                <input type="text" name="motivo" maxlength="{{ painel.motivo_max }}" value="{{ painel.valores.motivo }}" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">
+                <span class="mt-1 block text-sm text-text-muted">Só você vê.</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-3">
+                <button type="submit" name="acao" value="fechar" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-6 font-semibold text-brand-primary-fg">Fechar</button>
+                <a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;semana={{ painel.segunda|date:'Y-m-d' }}" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Voltar</a>
+            </div>
+        </form>
+        {% endif %}
+        {% endif %}
+    </aside>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

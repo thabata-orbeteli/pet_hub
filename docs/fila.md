@@ -358,28 +358,6 @@ processo.
 
 **— Agenda viva —**
 
-### T-023 · Vagas (Pet Móvel) e Horários (Pet Shop)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As telas de padrão e de próximas semanas, para os dois tipos.
-
-**Referência.** `docs/arch/telas.md` §17.11.10, `docs/arch/modelagem-dados.md` §3.5.5 · `marca-identidade.md` §7.3.
-
-**Pronto quando.**
-- testes: o teto bloqueia com a mensagem e a linha da colisão; sem van → *"Cadastre suas vans
-  primeiro"*; exceção de um dia só onde não há reserva; com cliente só muda o nº de vagas.
-- tela: `vagas-e-horarios.html`, três tamanhos.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR`
 
 | | |
@@ -394,6 +372,11 @@ processo.
 **Objetivo.** Mudança de horário ou roteiro que atinge cliente vira pedido de remarcação, com
 origem própria.
 
+> *(11/12/2026, Thábata, na Dúvida da T-023)* **Fechar onde atende é leve, mas o tutor afetado
+> sempre fica sabendo.** Tirar uma linha do roteiro, fechar um dia ou mudar o horário com cliente
+> agendado não pode terminar só no aviso para o dono (*"continua aberta em 1 dia com cliente"*,
+> o que a T-023 entrega): é aqui que sai o *"Salvar e avisar {n} clientes"* e a mensagem ao tutor.
+
 **Referência.** `docs/arch/telas.md` §17.11.11, `docs/arch/modelagem-dados.md` §3.7.4 · `docs/status.md` L26 · G61 ·
 `cancelamentos.md` §5.5 · `notificacoes.md` N13.
 
@@ -403,35 +386,6 @@ origem própria.
   sugestão ocupada → *"acabou de ser ocupado"*.
 - tela: `vagas-e-horarios.html` (pedido e página do tutor) e o selo *"Remarcação pedida"* na
   agenda.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
-### T-025 · fila do dia
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
-compareceu no prazo e remanejo na tela.
-
-**Referência.** `docs/arch/telas.md` §17.11.12, `docs/arch/concorrencia-agenda.md` §10.10 item 4 · `cancelamentos.md` §4.1, §4.2.
-
-**Pronto quando.**
-- testes: *"Não compareceu"* só depois do fim do bloco + 15 min e até o fim do dia; remanejo só
-  para recurso livre e registra *"Previsto · Foi"*; a conclusão grava os horários reais e o peso
-  como medição.
-- *(`docs/telas.md`, pendência 6, resolvida)* **sem personalizar pela pessoa
-  logada** (`docs/arch/telas.md` §17.11.12): van e profissional são filtros guardados no aparelho;
-  resumo *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van; *"o valor
-  que fica com o pet shop"*; *"Ligar"* em todo cartão; nada esmaecido. Teste: a tela é a mesma
-  para dois `OPERADOR` da mesma empresa (nada depende de quem entrou).
-- tela: `fila-do-dia.html`, três tamanhos.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
@@ -510,30 +464,6 @@ Foi"* no painel.
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`). *(tabela nova passa)*
 
 **— Taxi dog completo —**
-
-### T-029 · `ViagemTaxiDog` e `ParadaTaxiDog` + tentativa de contato
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As duas tabelas com exclusion constraints (dependem de
-`agendamentos/0001_btree_gist`) e o registro da tentativa de contato na parada.
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.5.4, `docs/arch/concorrencia-agenda.md` §10.2 · G34 · G63.
-
-**Pronto quando.**
-- testes: veículo ou motorista em duas viagens sobrepostas recusado pelo banco (`SET
-  CONSTRAINTS … IMMEDIATE`, com controle que falha); capacidade conta pets; a tentativa de
-  contato fica gravada.
-- tela: nenhuma própria — T-030 e T-031.
-
-**Para se.** — *(tabela nova passa)*
 
 ### T-030 · montagem das viagens (dono) + preferência de volta P5
 

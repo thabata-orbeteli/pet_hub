@@ -6,9 +6,13 @@ entre empresas e o que o OPERADOR vê continuam em `.para(membro)` e
 """
 
 import functools
+import uuid
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import Http404
+
+from fornecedores.models import Fornecedor
 
 from .models import Membro, PerfilCliente
 
@@ -51,3 +55,25 @@ def exige_superusuario(view):
         return view(request, *args, **kwargs)
 
     return envolvida
+
+
+def unidade_do_dono(request):
+    """O dono e a unidade da tela do painel que é só dele (catálogo, vagas e
+    horários). `?unidade=<uuid>` escolhe entre as unidades que o `Membro`
+    alcança (`.para(membro)`, §16.1); ausente ou de fora, vale a primeira — o
+    seletor de unidade é step 2 (`roadmap.md` §8.19). O `OPERADOR` leva 403: ele
+    vê agenda, fila e taxi dog (§16.2). Nasceu no catálogo (T-019) e veio para
+    cá quando a tela de vagas (T-023) precisou do mesmo."""
+    membro = Membro.objects.select_related("empresa").filter(user=request.user).order_by("id").first()
+    if membro is None or membro.papel != Membro.Papel.DONO:
+        raise PermissionDenied
+    unidades = Fornecedor.objects.para(membro).order_by("id")
+    escolhida = request.GET.get("unidade") or request.POST.get("unidade") or ""
+    try:
+        fornecedor = unidades.filter(uuid=uuid.UUID(escolhida)).first() if escolhida else None
+    except ValueError:
+        fornecedor = None
+    fornecedor = fornecedor or unidades.first()
+    if fornecedor is None:
+        raise Http404
+    return fornecedor
