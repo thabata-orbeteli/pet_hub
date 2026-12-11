@@ -177,6 +177,13 @@ nunca "erro interno".
   livre (`docs/arch/modelagem-dados.md` §3.5.5.10).
 - **G** — Remanejo e `AgendamentoEvento` são E2.5.
 - **Ordem de lock completa:** `Pet` → `Fornecedor` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`;
+  ✅ *(11/12/2026, T-027)* **a remarcação põe a `Reserva` entre o `Pet` e a `ParadaMovel`**
+  (`Pet` → `Reserva` → `ParadaMovel` → `Van`/`Profissional` → `Agendamento`): é o que serializa
+  duas remarcações da mesma reserva, que sem isso espalhariam a reserva (cada pet conferido
+  contra a posição velha do outro). Bate com o *"Recebi o Pix"* e a expiração
+  (`Reserva` → `Agendamento`); a criação não trava `Reserva` existente. Risco registrado
+  (G125 (c)): o `remanejar_em_lote` trava intercalado, e cruzado com uma remarcação pode dar
+  deadlock, traduzido para a mensagem do §10.6;
   recursos em ordem de `(inicio, id)`. ✅ **O pet não está em dois lugares** *(09/12/2026, T-013,
   opção 1 da Dúvida 1 do PR #120)*: `criar_reserva` trava os `Pet` da reserva (`FOR UPDATE`, em
   ordem de id) **antes do primeiro INSERT** e, com eles travados, recusa o pet que já tem

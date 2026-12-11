@@ -213,9 +213,11 @@ no móvel, junto com a antecedência (§4.23: a parada pode ter sido movida no i
 > já tomada. Reconferir aqui prenderia o tutor na reserva inteira, e o cancelamento é por
 > **agendamento** (§3.5).
  
-> ⬜ **Requisito da remarcação, quando ela for construída** (`docs/arch/modelagem-dados.md` §3.7.6, G44):
-> mover um pet **é criar horário novo**, não sobra de cancelamento — a remarcação precisa
-> reconferir a contiguidade contra os **outros agendamentos da mesma reserva**.
+> ✅ **Requisito da remarcação** (`docs/arch/modelagem-dados.md` §3.7.6, G44 — construído na
+> T-027): mover um pet **é criar horário novo**, não sobra de cancelamento — a remarcação
+> reconfere a contiguidade contra os **outros agendamentos ativos da mesma reserva**, com os
+> movidos já no lugar novo. Os cancelados ficam de fora: o buraco deles está certo, mas não
+> serve para espalhar os que ficam.
  
 ### 3.4 Notificações — ⚠️ agrupar por reserva
  
