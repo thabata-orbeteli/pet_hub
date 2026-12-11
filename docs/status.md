@@ -51,7 +51,7 @@
 |---|---|---|---|
 | E0 fundação | feito | `913b5b9` `effed0f` `9ed2be2` · `render.yaml` · `.github/workflows/ci.yml` · `.githooks/pre-commit` · `nucleo/views.py:10` | monitor de uptime ⬜ (`architecture.md:2290`); `/health/` só checa o banco (G35) |
 | E1 cadastros e catálogo | feito | `a9774b8` `de2e511` `0cfd2a2` `360ca6f` · `tests/test_{contas,fornecedores,pets,regioes,catalogo}.py` | tela é o Admin, por decisão |
-| E2 agenda e concorrência | feito | `5459b25` `bfdb128` `5d64077` `26b5f65` · `tests/test_{disponibilidade,parada_movel,reserva,eventos,remanejo}.py` | `services/remarcacao.py` é só docstring (G44) |
+| E2 agenda e concorrência | feito | `5459b25` `bfdb128` `5d64077` `26b5f65` · `tests/test_{disponibilidade,parada_movel,reserva,eventos,remanejo}.py` | remarcação construída na T-027 (`services/remarcacao.py`, G44) |
 | E3 busca e reserva | feito | `399d2b3` `ea7aa56` `a27f3f8` `ac6f6f8` · `tests/test_{composicao,snapshot,busca,aceite_e3}.py` | fechada como serviço |
 | **E3.5 telas** | **parcial** | C1 `a344db8` · C2 `bd6ef3b` · C3 `c826b76` · C4 `03410fd` `d85f736` | C5 e C6 placeholders (§3) |
 | E4 vagas, fila, custos | só no doc | `PadraoParadaMovel` [agendamentos/models/parada_movel.py:73] | sem gerador de roteiro, `ordem_fila`, custos, alerta de horizonte |
@@ -122,7 +122,7 @@ G30–G32) estão **só no doc** e o gatilho ainda não chegou — nenhum códig
 | G36–G38 | só no doc | `config/settings.py:65-70,189` · `render.yaml` | batem com o doc |
 | G39 | só no doc | [agendamentos/models/parada_movel.py:32] · [contas/services.py:15] | divergência de critério presente |
 | G40 | feito (alerta) | `_post_clean` em `agendamentos/admin.py`, `fornecedores/admin.py` · [tests/test_remanejo.py:331] | alarme de versão do Django |
-| G44 | só no doc | `services/remarcacao.py` (1 linha) | remarcação não existe |
+| G44 | **feito** | `agendamentos/services/remarcacao.py` · `tests/test_remarcacao.py` | ✅ *T-027*: move a mesma linha, reconfere a contiguidade; a tela é a T-033; o que sobrou está no G125 |
 | G45 | **feito** | `agendamentos/services/horarios_fixo.py` · `tests/test_horarios_fixo.py` | ✅ *T-006*: (a)(b)(c) fechados; G66 registra o limite da atribuição |
 | G66 | **feito** | `agendamentos/services/horarios_fixo.py` (`_plano_paralelo`, `_plano_sequencial`) · `_agendar_fixo` em `agendamentos/services/reserva.py` · `tests/test_horarios_fixo.py` | ✅ *T-060*: a grade devolve o plano; o checkout confere o plano exato |
 | G46 | **feito** | `conferir_tipo_do_fornecedor`, `VeiculoForm` e `AtendimentoRegiaoForm.clean` em `fornecedores/admin.py` · `tests/test_fornecedores.py` (seção G46) | ✅ *T-020*: recusa no campo (form próprio) ou na linha (inline), 200 e não 500 |

@@ -431,7 +431,7 @@ class VagaLivre:
         return min(self.vagas_restantes, len(self.vans_livres))
 
 
-def vagas_livres_movel(fornecedor, regiao, data_local):
+def vagas_livres_movel(fornecedor, regiao, data_local, *, ignorar=()):
     """Cada parada ATIVA de (fornecedor, região, dia local) que ainda tem vaga
     (vagas − agendamentos em STATUS_ATIVOS) e pelo menos uma van ativa livre
     em [início, início + duração) — sobreposição '[)', a mesma da constraint
@@ -439,11 +439,19 @@ def vagas_livres_movel(fornecedor, regiao, data_local):
 
     Leitura sem lock: quem garante é a E2.4, com o FOR UPDATE da parada
     (D3b). Três queries; o resto é Python (§2.3).
+
+    `ignorar`: ids de `Agendamento` que não ocupam vaga nem van neste cálculo —
+    os que a remarcação está movendo (T-027).
     """
     minutos = _duracao(fornecedor)
     paradas = list(
         ParadaMovel.objects.filter(fornecedor=fornecedor, regiao=regiao, data=data_local, ativa=True)
-        .annotate(reservados=Count("agendamentos", filter=Q(agendamentos__status__in=STATUS_ATIVOS)))
+        .annotate(
+            reservados=Count(
+                "agendamentos",
+                filter=Q(agendamentos__status__in=STATUS_ATIVOS) & ~Q(agendamentos__pk__in=ignorar),
+            )
+        )
         .order_by("horario_inicio")
     )
     if not paradas:
@@ -453,7 +461,7 @@ def vagas_livres_movel(fornecedor, regiao, data_local):
     janela_fim = paradas[-1].intervalo(minutos)[1]
     ocupacoes = Agendamento.objects.filter(
         van__in=vans, status__in=STATUS_ATIVOS, inicio__lt=janela_fim, fim__gt=janela_inicio
-    ).only("van_id", "inicio", "fim")
+    ).exclude(pk__in=ignorar).only("van_id", "inicio", "fim")
     por_van = defaultdict(list)
     for ocupacao in ocupacoes:
         por_van[ocupacao.van_id].append((ocupacao.inicio, ocupacao.fim))

@@ -49,6 +49,19 @@ REGISTRO = {
         "cancelamentos.md §3 · docs/arch/telas.md §17.11.16",
         "Até quantas horas antes do horário combinado o tutor cancela sem custo — medido contra o combinado (§4.17)",
     ),
+    # ─── A remarcação tardia do MVP (T-027) — cancelamentos.md §2.4 ───
+    # "Tardia" usa o mesmo CANCELAMENTO_SEM_CUSTO_HORAS: para o fornecedor,
+    # cancelar e remarcar em cima da hora perdem o slot igual (§2.4).
+    "REMARCACOES_TARDIAS_POR_RESERVA": Parametro(
+        2,
+        "cancelamentos.md §2.4 · docs/arch/modelagem-dados.md §3.7.6",
+        "Quantas remarcações em cima da hora (origem CLIENTE) uma reserva permite — o limite que substitui a multa no MVP",
+    ),
+    "REMARCACAO_HORIZONTE_DIAS": Parametro(
+        30,
+        "cancelamentos.md §2.4 · docs/produto.md (remarcação tardia)",
+        "Até quantos dias depois da data ORIGINAL da reserva a remarcação em cima da hora pode levar o horário",
+    ),
     "FAIXA_HORARIO_MINUTOS": Parametro(
         10,
         "architecture.md §4.18",

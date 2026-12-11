@@ -128,10 +128,14 @@ def criar_bloqueio(fornecedor, inicio, fim, motivo="", profissional=None):
 # ─── O cálculo ───
 
 
-def horarios_livres_fixo(fornecedor, data_local, duracao_minutos):
+def horarios_livres_fixo(fornecedor, data_local, duracao_minutos, *, ignorar=()):
     """Para cada início livre na grade do dia LOCAL, o início em UTC e os
     profissionais livres nele, por ordem de cadastro (id). Só inícios com
     pelo menos um profissional livre entram na lista.
+
+    `ignorar`: ids de `Agendamento` que não ocupam ninguém neste cálculo — os
+    que a remarcação está movendo (T-027). Sem isso, mover o Thor das 10h para
+    as 10h30 com a Amanda esbarraria no próprio horário velho.
 
     §10.8 D2, por profissional ATENDE ativo do fornecedor:
     - com regra própria no dia da semana, valem SÓ as dele; sem, vale a da loja;
@@ -161,7 +165,7 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos):
         status__in=STATUS_ATIVOS,
         inicio__lt=janela_fim,
         fim__gt=janela_inicio,
-    ).only("profissional_id", "inicio", "fim")
+    ).exclude(pk__in=ignorar).only("profissional_id", "inicio", "fim")
 
     regras_por_dono = defaultdict(list)  # None = a loja
     for regra in regras:
