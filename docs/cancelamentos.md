@@ -124,6 +124,12 @@ vista do fornecedor — **o slot foi perdido igual**.
  
 - **Máximo de 2 remarcações tardias por reserva.**
 - **Horizonte de remarcação: 30 dias** a partir da data original.
+
+> ✅ *(11/12/2026, Thábata — PR #142, T-027)* **O horizonte vale só para a remarcação tardia**,
+> contado da data do **primeiro** horário combinado da reserva. A remarcação com mais de 4h
+> segue a antecedência máxima de qualquer agendamento (30 dias a partir de hoje). Parâmetros:
+> `REMARCACOES_TARDIAS_POR_RESERVA` e `REMARCACAO_HORIZONTE_DIAS`; "tardia" usa o mesmo
+> `CANCELAMENTO_SEM_CUSTO_HORAS`.
 **Por que o limite basta no MVP.** O que a multa impediria é a arbitragem: cancelar às
 13h um banho das 15h custa 25%, remarcar custa zero, e a tutora repete indefinidamente.
 **O teto de 2 fecha o "indefinidamente"** — depois disso ela cancela e paga os 25% do

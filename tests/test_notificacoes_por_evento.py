@@ -11,7 +11,7 @@ O que se prova, por risco:
   do Pix, da reserva — dois pets, uma mensagem;
 - **o *"sua vez"*** (§6.1, decisão da Thábata de 11/12/2026): o seguinte imediato da fila da
   van, quando o anterior conclui — nunca no Pet Shop, nunca para quem a van já alcançou, nunca
-  para o primeiro do dia (G125); e a folha da conclusão chama o mesmo pet que o motor;
+  para o primeiro do dia (G126); e a folha da conclusão chama o mesmo pet que o motor;
 - **a M1 com o Pix vencido** (A60): depois de `pix_expira_em`, `SUPRIMIDA` com motivo —
   nunca `SIMULADA` pedindo o Pix que já não vale;
 - **a varredura não cai inteira** (A61): uma reserva ou um evento que estoura vai ao log com
@@ -382,7 +382,7 @@ def test_sua_vez_chama_so_o_seguinte_da_mesma_van(van):
     [chamada] = MensagemEnviada.objects.filter(tipo=TipoMensagem.CHAMADA_FILA)
     assert (chamada.reserva, chamada.agendamento) == (van.bob.reserva, van.bob)
     assert (chamada.status_entrega, chamada.enviada_em) == (StatusEntrega.SIMULADA, local_(10, 41))
-    # O primeiro do dia não é chamado por ninguém (G125); o Rex espera o Bob; a Mel é de outra van.
+    # O primeiro do dia não é chamado por ninguém (G126); o Rex espera o Bob; a Mel é de outra van.
     assert _chamados() == [van.bob.pk]
 
 

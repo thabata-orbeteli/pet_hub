@@ -323,7 +323,7 @@ dog**.
 > conclusão chama o **seguinte imediato da fila da van no dia** (a mesma fila do deslize, §6.3),
 > se a van ainda não o alcançou — sem olhar o horário dele. A folha da conclusão diz *"Concluir e
 > chamar o {próximo}"* exatamente para esse pet (`docs/arch/telas.md` §17.11.12). **Não decidido
-> — G125:** o primeiro da fila do dia não é chamado por ninguém, e depois de um buraco no roteiro
+> — G126:** o primeiro da fila do dia não é chamado por ninguém, e depois de um buraco no roteiro
 > (9h numa cidade, 14h noutra) a chamada sai horas antes. No MVP a mensagem fica só no log.
  
 ### 6.2 Consequência para o modelo de dados

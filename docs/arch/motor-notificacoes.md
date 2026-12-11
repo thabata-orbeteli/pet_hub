@@ -49,7 +49,7 @@ MensagemEnviada
 > a causa fica no evento); `→ CONCLUIDO` e `→ NAO_COMPARECEU` são por pet (§1.1, `agendamento`
 > preenchido; a conclusão com taxi dog grava o template `CONCLUIDO_TAXI_DOG`); e a conclusão de um
 > pet da van grava o `CHAMADA_FILA` do **seguinte imediato da fila da van no dia**, se a van ainda
-> não o alcançou (`notificacoes.md` §6.1; o primeiro do dia e o buraco no roteiro são o **G125**). O
+> não o alcançou (`notificacoes.md` §6.1; o primeiro do dia e o buraco no roteiro são o **G126**). O
 > momento da mensagem é o do evento; a janela é a do cabeçalho de cada template; a regra 4 (§15.3)
 > vale só no *Pix confirmado*, a única que é aviso antes do atendimento. `PRAZO_DO_PIX` é a M1 que
 > chegaria depois de `pix_expira_em` (o atraso máximo, 30 min, é maior que o prazo do Pix, 20 min):

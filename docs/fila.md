@@ -340,30 +340,6 @@ origem própria.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-027 · remarcação que reconfere a contiguidade da reserva
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
-reserva.
-
-**Referência.** G44 · `docs/arch/modelagem-dados.md` §3.7.6 · `multiplos-pets.md` §3.3 ·
-`cancelamentos.md` §2.4.
-
-**Pronto quando.**
-- testes: mover um pet para longe dos outros é recusado; mover os dois juntos passa; move a
-  mesma linha, não recria; a tardia conta 1 de 2 e respeita os 30 dias.
-- tela: nenhuma própria — a tela é a T-033.
-
-**Para se.** —
-
 ### T-028 · van escolhida na vaga
 
 | | |

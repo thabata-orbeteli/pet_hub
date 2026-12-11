@@ -1279,8 +1279,21 @@ O mesmo `Agendamento` muda de `inicio`/`fim`/recurso, com evento `REAGENDADO`.
 **No MVP, remarcação tardia não mexe em dinheiro nenhum** — o que a limita é o **teto de 2
 por reserva** e o **horizonte de 30 dias**.
  
-> ⬜ **E ela precisa reconferir a contiguidade da reserva** (G44, `multiplos-pets.md` §3.3):
+> ✅ **E ela reconfere a contiguidade da reserva** (G44, `multiplos-pets.md` §3.3):
 > mover um pet é criar horário novo, e o horário novo não pode partir a reserva ao meio.
+>
+> ✅ **Construído (T-027, 11/12/2026):** `agendamentos/services/remarcacao.py`, `remarcar(reserva,
+> movimentos, ator_user, ator_tipo, origem)`. Move **vários pets de uma vez** (mover só um para
+> longe é recusado; os dois juntos passam). O horário novo passa pelo que a criação confere:
+> antecedência (com taxi dog, somando o deslocamento — G105 (d)), *"uma ida só"*, região do
+> endereço da reserva no móvel, pet livre (§10.9) e contiguidade contra os agendamentos
+> **ativos** da reserva. Só `AGENDADO` se remarca (aguardando o Pix *"não há o que remarcar
+> ainda"*, mock C4b). **Tardia** = origem `CLIENTE` com menos de `CANCELAMENTO_SEM_CUSTO_HORAS`
+> até o combinado; conta **1 por remarcação** (não por pet) até
+> `REMARCACOES_TARDIAS_POR_RESERVA` (2), e leva o horário até `REMARCACAO_HORIZONTE_DIAS` (30)
+> depois da data **original** da reserva — **só na tardia** (decisão da Thábata, 11/12/2026). O contador lê o log: cada `REAGENDADO` grava
+> `dados = {de, para, remarcacao, tardia, antecedencia_minutos, inicio_original}`. Pet já numa
+> viagem do taxi dog não se remarca por aqui — decisão da Thábata, 11/12/2026 (G125 (b)).
  
 #### 3.7.7 Log para auditoria, coluna para cálculo
  

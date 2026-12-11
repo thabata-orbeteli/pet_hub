@@ -344,7 +344,7 @@ def chamado_pela_conclusao(fila, agendamento):
     Literal ao §6.1, sem olhar o horário do seguinte (decisão da Thábata,
     11/12/2026): o primeiro do dia não é chamado por ninguém, e depois de um
     buraco no roteiro a chamada sai na conclusão do anterior — os dois são o
-    **G125**. Regra única do motor de notificações e da folha *"Concluir e chamar
+    **G126**. Regra única do motor de notificações e da folha *"Concluir e chamar
     o {próximo}"*, sobre a mesma consulta: o botão promete a chamada que o motor
     faz (§4.23) — salvo o estado mudar entre a tela aberta e a varredura seguinte
     (o *"Chegou"* do próximo, um cancelamento), e aí vale o estado novo."""

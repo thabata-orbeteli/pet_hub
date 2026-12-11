@@ -59,3 +59,4 @@
 - T-023 · Vagas (Pet Móvel) e Horários (Pet Shop) · #135
 - T-067 · expirar o Pix em 20 min · #133
 - T-026 · deslize da fila do móvel + motivo do atraso + deslocamento no móvel · #139
+- T-027 · remarcação que reconfere a contiguidade da reserva · #142
