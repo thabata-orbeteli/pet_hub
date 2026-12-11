@@ -41,7 +41,7 @@ from agendamentos.models import (
     TransitoPesado,
 )
 from agendamentos.services import fila_do_dia as fila
-from agendamentos.services.deslize_da_fila import minutos_de_deslize
+from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van, minutos_de_deslize
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
@@ -116,6 +116,10 @@ class Cartao:
     # *"Previsto {hora} · combinado {hora}"*: o `inicio_previsto` quando a fila
     # deslizou ao menos um minuto sobre o combinado; senão, nada a mostrar.
     previsto_fila: datetime.datetime | None = None
+    # *"Concluir e chamar o {próximo}"* (G119 (b), T-088): o `Pet` que a conclusão
+    # deste atendimento chama no Pet Móvel — o mesmo que o motor de notificações
+    # chama (`chamado_pela_conclusao`); `None` diz só *"Concluir"*.
+    chama: object | None = None
 
     @property
     def rotulo_do_status(self):
@@ -263,6 +267,7 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
     ]
     transito = frozenset()
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
+        cartoes = _com_chamada(cartoes, dia)
         linhas, vagas_abertas, cidades = _grade_movel(membro, fornecedor, dia, recursos, cartoes)
         transito = frozenset(
             TransitoPesado.objects.para(membro)
@@ -273,6 +278,30 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
         linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
         vagas_abertas, cidades = 0, []
     return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito)
+
+
+def _com_chamada(cartoes, dia):
+    """*"Concluir e chamar o {próximo}"* (G119 (b)): na folha do atendimento no
+    banho, o pet que a conclusão chama. A fila é a MESMA consulta do motor
+    (`fila_da_van`, uma por van que tem alguém no banho) e quem decide é a mesma
+    regra (`chamado_pela_conclusao`): o botão e a mensagem leem o mesmo estado.
+    A van é a do cartão, já no escopo do membro (§16.1); o pet vem do cartão,
+    que já o trouxe."""
+    pets = {cartao.agendamento.pk: cartao.pet for cartao in cartoes}
+    filas = {}
+    com_chamada = []
+    for cartao in cartoes:
+        agendamento = cartao.agendamento
+        chamado = None
+        if cartao.passo == fila.PASSO_PRONTO and agendamento.van_id is not None:
+            if agendamento.van_id not in filas:
+                filas[agendamento.van_id] = fila_da_van(agendamento.van_id, dia)
+            chamado = chamado_pela_conclusao(filas[agendamento.van_id], agendamento)
+        if chamado is None:
+            com_chamada.append(cartao)
+        else:
+            com_chamada.append(dataclasses.replace(cartao, chama=pets.get(chamado.pk) or chamado.pet))
+    return com_chamada
 
 
 def _recursos(ativos, cartoes):

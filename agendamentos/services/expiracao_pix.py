@@ -28,8 +28,9 @@ AGUARDANDO_PAGAMENTO ──(PIX_PRAZO_MINUTOS sem "Recebi o Pix", motor de tempo
   relido sob o lock; duas varreduras seguidas gravam um evento só.
 
 Dinheiro: nenhum movimento — no MVP a plataforma não toca no Pix (§3.6.5). A
-mensagem ao tutor (*notificacoes.md* §10) é do motor de notificações (T-022),
-que lê o evento.
+mensagem ao tutor — a mesma *"Reserva cancelada por falta de pagamento"*
+(*notificacoes.md* §10) — é do motor de notificações (`notificacoes.services`,
+T-088), que lê o evento `→ EXPIRADO` gravado aqui.
 """
 
 import logging

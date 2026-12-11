@@ -19,7 +19,10 @@ AGUARDANDO_PAGAMENTO ──("Recebi o Pix", dono, dentro do prazo)────�
 Dinheiro: nenhum movimento — no MVP a plataforma não toca no Pix (§3.6.5), e o
 cancelamento por falta de pagamento **não tem retenção** e **não conta na
 confiabilidade** de nenhum dos lados (§3.7.3): `dados["motivo"]` é o que as
-métricas da T-034/T-035 vão excluir. A notificação ao tutor é da E6 (T-022).
+métricas da T-034/T-035 vão excluir. A notificação ao tutor — *"Pix confirmado"* e
+*"Reserva cancelada por falta de pagamento"* — é do motor de notificações
+(`notificacoes.services`, T-088), que lê os eventos gravados aqui: o do
+cancelamento, pelo `dados["motivo"]`.
 """
 
 from django.db import transaction

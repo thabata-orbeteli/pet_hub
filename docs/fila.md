@@ -214,53 +214,6 @@ lê as duas listas.
 
 **— Notificações —**
 
-### T-088 · mensagens por evento + a M1 com o Pix vencido + a varredura que não cai inteira
-
-| | |
-|---|---|
-| **Etapa** | E6 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** O motor de notificações (T-022) passa a produzir, só em log (`SIMULADA`), as
-mensagens que nascem de um evento e que a T-067, a T-025 e o *"Recebi o Pix"* deixaram para
-ele: ***Pix confirmado***, ***Reserva cancelada por falta de pagamento*** — que sai também
-quando o Pix expira —, ***Serviço concluído***, ***Não comparecimento declarado*** e ***Móvel —
-sua vez*** (`notificacoes.md` §1.1, §6.1, §10). E dois consertos da régua: a M1 com o Pix já
-vencido não sai, e a varredura não cai inteira por uma reserva.
-
-> *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A57, A60 e A61; decisão da Thábata:
-> **bloqueia a tag `etapa/E6-fechada`**.)* Cada uma das tarefas que gravam o evento diz *"a
-> mensagem ao tutor é da E6 (T-022)"*; a T-022 fez só a régua M1–M4 e deixou o resto *"para as
-> tarefas da E4"*. Nenhuma ficou com elas.
-
-**Referência.** `notificacoes.md` §1.1, §6.1, §10 · `docs/arch/motor-notificacoes.md` §15.1,
-§15.2 · `docs/arch/modelagem-dados.md` §3.7.3 (decisão (2): *"nunca a chave Pix vencida"*) ·
-`architecture.md` §4.18, §4.23 · G119 (b).
-
-**Pronto quando.**
-- testes: cada uma das cinco mensagens é gravada **uma vez** por evento (duas varreduras, uma
-  linha — a trava do banco da T-022), com a janela do template (*"respeita janela"* desliza;
-  *"não respeita"* sai na hora); a reserva expirada recebe a mesma mensagem da cancelada por
-  falta de pagamento; conclusão, não comparecimento e *"sua vez"* são **por pet** (§1.1); o
-  *"sua vez"* é só do Pet Móvel, para o próximo da fila da van quando o anterior conclui (§6.1).
-- testes: a M1 da reserva cujo `pix_expira_em` já passou grava `SUPRIMIDA` com motivo, nunca
-  `SIMULADA` pedindo o Pix vencido — o atraso máximo (30 min) é maior que o prazo do Pix
-  (20 min); com controle dentro do prazo.
-- testes: uma reserva com dado ruim não derruba a passada — as outras são gravadas e o erro vai
-  ao `logger.exception` com o id da reserva, como no `expirar_pix_vencidos`.
-- com o *"sua vez"* gravado, a folha do Pet Móvel volta a dizer *"Concluir e chamar o
-  {próximo}"* (G119 (b)).
-- os docstrings que dizem *"a mensagem é da T-022"* (`expiracao_pix.py`, `fila_do_dia.py`,
-  `pix_do_fornecedor.py`) passam a apontar para quem produz.
-- tela: não tem — o log no Admin; o bloco *"Mensagens simuladas"* do painel é o **G120**.
-
-**Para se.** a mensagem pedir regra que os documentos não decidem — ex.: o *"sua vez"* do
-primeiro pet da fila do dia (lista de parada: regra de produto) · migration: merge manual.
-
 ### T-048 · fechar a E6 (notificações)
 
 | | |

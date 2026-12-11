@@ -13,14 +13,20 @@ from nucleo.models import ModeloBase
 
 
 class TipoMensagem(models.TextChoices):
-    """§15.2 — a lista inteira, já com o espaço das que outras tarefas produzem
-    (fila, taxi dog, deslize, atraso, conclusão, peso — E4). A T-022 produz só a
-    régua de confirmação: M1 a M4 (`docs/notificacoes.md` §2)."""
+    """§15.2 — a lista inteira, já com o espaço das que outras tarefas produzem.
+    A régua de confirmação (M1 a M4, `docs/notificacoes.md` §2) é da T-022; o
+    deslize da fila, da T-026; as mensagens que nascem de um evento — os dois do
+    Pix, a conclusão, o não comparecimento e o *"sua vez"* —, da T-088."""
 
     M1 = "M1", "M1 · reserva criada"
     M2 = "M2", "M2 · confirmação 24h"
     M3 = "M3", "M3 · lembrete da manhã"
     M4 = "M4", "M4 · 4h antes"
+    # `notificacoes.md` §10 — por reserva. A expirada usa o MESMO template da
+    # cancelada por falta de pagamento, e por isso o mesmo tipo: a causa fica no
+    # evento do agendamento (`EXPIRADO` × `CANCELADO`).
+    PIX_CONFIRMADO = "PIX_CONFIRMADO", "Pix confirmado"
+    FALTA_PAGAMENTO = "FALTA_PAGAMENTO", "Reserva cancelada por falta de pagamento"
     CHAMADA_FILA = "CHAMADA_FILA", "Móvel · sua vez"
     CHAMADA_TAXI = "CHAMADA_TAXI", "Taxi dog · motorista a caminho"
     DESLIZE_FILA = "DESLIZE_FILA", "Móvel · a fila atrasou"
@@ -52,6 +58,10 @@ class MotivoSupressao(models.TextChoices):
     )
     # A varredura chegou tarde demais (worker parado): o texto já não vale.
     PASSOU_DO_MOMENTO = "PASSOU_DO_MOMENTO", "Varredura atrasada: passou do momento"
+    # A M1 pede o Pix até `pix_expira_em`; depois dele, nunca a chave Pix vencida
+    # (`docs/arch/modelagem-dados.md` §3.7.3, decisão (2)). O atraso máximo da
+    # varredura é maior que o prazo do Pix, então o `PASSOU_DO_MOMENTO` não basta.
+    PRAZO_DO_PIX = "PRAZO_DO_PIX", "O prazo do Pix já tinha acabado"
 
 
 class MensagemEnviada(ModeloBase):

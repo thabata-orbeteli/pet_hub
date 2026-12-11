@@ -31,8 +31,12 @@ EM_ANDAMENTO, só no Pet Móvel ──"Não compareceu" (mesmo prazo)──► N
 - **Sem personalizar pela pessoa logada** (§17.11.12): nada aqui olha quem é o
   membro além do escopo da empresa (§16.1) — o `OPERADOR` e o dono fazem o mesmo.
 
-Fica de fora, por tarefa: dinheiro da ausência (retenção, E5) e a mensagem ao
-tutor (E6, T-022); *"Atrasado"* e o aviso de 1h (C8); aplicar o peso no perfil com o aviso ao tutor (com o motor, §4.5);
+As mensagens ao tutor — *"Serviço concluído"*, *"Não comparecimento declarado"* e o
+*"sua vez"* do seguinte na van — são do motor de notificações
+(`notificacoes.services`, T-088), que lê os eventos gravados aqui.
+
+Fica de fora, por tarefa: dinheiro da ausência (retenção, E5); *"Atrasado"* e o
+aviso de 1h (C8); aplicar o peso no perfil com o aviso ao tutor (com o motor, §4.5);
 *"Chegou"* vindo da viagem do taxi dog (T-031).
 
 O deslize da fila — o `inicio_previsto`, *"Trânsito pesado hoje"* e *"Vai atrasar

@@ -110,11 +110,12 @@ def transito_declarado(van, dia):
     return TransitoPesado.objects.filter(van=van, data=dia).exists()
 
 
-def _fila_da_van(van, dia, *, travar=False):
+def fila_da_van(van, dia, *, travar=False):
     """A fila da van no dia, pela hora combinada. Com `travar`, as linhas ficam
     presas até o fim da transação (`FOR UPDATE OF` agendamento, na ordem
     `(inicio, id)`, §10.7): o "Chegou" de outro tablet ou o cancelamento que
-    chega no meio espera, e o aviso nunca sai sobre um estado que já mudou."""
+    chega no meio espera, e o aviso nunca sai sobre um estado que já mudou.
+    `van` é a `Van` ou o id dela."""
     inicio_do_dia, fim_do_dia = limites_do_dia(dia)
     consulta = Agendamento.objects.filter(
         van=van, status__in=_NA_FILA, inicio__gte=inicio_do_dia, inicio__lt=fim_do_dia
@@ -203,7 +204,7 @@ def andar_fila_da_van(van_id, dia, momento=None, *, avisar=True):
         # não silêncio (§4.23).
         logger.warning("Deslize da fila: %s sem deslocamento médio — previsão sem o trajeto.", van.fornecedor)
     previsoes = calcular_fila(
-        _fila_da_van(van, dia, travar=True),
+        fila_da_van(van, dia, travar=True),
         deslocamento=van.fornecedor.deslocamento_medio_minutos,
         transito=transito_declarado(van, dia),
         momento=momento,
@@ -328,9 +329,31 @@ def _van_do_membro(membro, van_uuid):
 
 def proximo_da_van(van, dia):
     """O próximo cliente da van: o primeiro que ela ainda não alcançou."""
-    for agendamento in _fila_da_van(van, dia):
+    for agendamento in fila_da_van(van, dia):
         if agendamento.status == StatusAgendamento.AGENDADO and agendamento.chegada_real is None:
             return agendamento
+    return None
+
+
+def chamado_pela_conclusao(fila, agendamento):
+    """O *"sua vez"* (`notificacoes.md` §6.1): quem a conclusão de `agendamento`
+    chama — o **seguinte imediato** na `fila` da van (`fila_da_van`, pela hora
+    combinada), se a van ainda não o alcançou (`AGENDADO` sem *"Chegou"*). `None`
+    para o último da fila e para o seguinte que já chegou ou já está no banho.
+
+    Literal ao §6.1, sem olhar o horário do seguinte (decisão da Thábata,
+    11/12/2026): o primeiro do dia não é chamado por ninguém, e depois de um
+    buraco no roteiro a chamada sai na conclusão do anterior — os dois são o
+    **G126**. Regra única do motor de notificações e da folha *"Concluir e chamar
+    o {próximo}"*, sobre a mesma consulta: o botão promete a chamada que o motor
+    faz (§4.23) — salvo o estado mudar entre a tela aberta e a varredura seguinte
+    (o *"Chegou"* do próximo, um cancelamento), e aí vale o estado novo."""
+    posicao = next((i for i, outro in enumerate(fila) if outro.pk == agendamento.pk), None)
+    if posicao is None or posicao + 1 == len(fila):
+        return None
+    seguinte = fila[posicao + 1]
+    if seguinte.status == StatusAgendamento.AGENDADO and seguinte.chegada_real is None:
+        return seguinte
     return None
 
 

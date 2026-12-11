@@ -318,6 +318,13 @@ Pet 1 em atendimento  →  operador conclui  →  chamada do Pet 2  →  ...
  
 **GPS é irrelevante aqui.** A discussão de aproximação (§7) vale **apenas para o taxi
 dog**.
+
+> ✅ **Como foi construído (T-088, 11/12/2026 — decisão da Thábata):** ao pé da letra. A
+> conclusão chama o **seguinte imediato da fila da van no dia** (a mesma fila do deslize, §6.3),
+> se a van ainda não o alcançou — sem olhar o horário dele. A folha da conclusão diz *"Concluir e
+> chamar o {próximo}"* exatamente para esse pet (`docs/arch/telas.md` §17.11.12). **Não decidido
+> — G126:** o primeiro da fila do dia não é chamado por ninguém, e depois de um buraco no roteiro
+> (9h numa cidade, 14h noutra) a chamada sai horas antes. No MVP a mensagem fica só no log.
  
 ### 6.2 Consequência para o modelo de dados
  
@@ -716,8 +723,9 @@ mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 > *"Reserva expirada"*, com *"Se você já fez o Pix, fale com o {pet shop}."* (`marca-identidade.md`
 > §6.2). O Pix pago depois do prazo é a borda **G71**.
 
-> **As duas saem pelo motor de notificações (T-022)**, só em log no MVP, como as outras; os
-> templates entram na fila da Meta junto com os demais (**G2**).
+> **As duas saem pelo motor de notificações (T-088)**, só em log no MVP, como as outras; os
+> templates entram na fila da Meta junto com os demais (**G2**). A expirada e a cancelada são o
+> mesmo tipo no log (`FALTA_PAGAMENTO`, `docs/arch/motor-notificacoes.md` §15.2).
 
 ### 10.1 E-mails — não são WhatsApp
 

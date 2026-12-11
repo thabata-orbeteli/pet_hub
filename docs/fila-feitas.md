@@ -62,3 +62,4 @@
 - T-027 · remarcação que reconfere a contiguidade da reserva · #142
 - T-030 · montagem das viagens (dono) + preferência de volta P5 · #143
 - T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR` · #144
+- T-088 · mensagens por evento + a M1 com o Pix vencido + a varredura que não cai inteira · #145

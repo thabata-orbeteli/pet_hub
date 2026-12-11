@@ -17,7 +17,7 @@
             <textarea id="feito-{{ c.agendamento.uuid }}" name="registro_tecnico" rows="3" maxlength="{{ registro_tecnico_max }}" placeholder="Ex: pente 7 no corpo, tesoura na orelha" class="mt-1 w-full rounded-lg border-2 border-border bg-surface-raised p-3 text-base" aria-describedby="feito-ajuda-{{ c.agendamento.uuid }}"></textarea>
             <p id="feito-ajuda-{{ c.agendamento.uuid }}" class="mt-1 text-sm">Fica no histórico {{ c.pet|com_de }} para o próximo atendimento, mesmo com outro profissional.</p>
         </div>
-        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Concluir</button>
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">{% if c.chama %}Concluir e chamar {{ c.chama|com_artigo }}{% else %}Concluir{% endif %}</button>
         <p class="text-sm">Os dois campos são opcionais. Dá para concluir sem preencher.</p>
     </form>
     <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
