@@ -41,6 +41,7 @@ from agendamentos.models import (
     RegraDisponibilidade,
 )
 from agendamentos.services.disponibilidade import _travar_profissionais, salvar_bloqueio, validar_declaracao
+from agendamentos.services.reserva import traduzindo_concorrencia
 from agendamentos.services.parada_movel import (
     TetoDeVansEstourado,
     conferir_padrao,
@@ -632,7 +633,9 @@ def salvar_horario_do_dia(fornecedor, dia_semana, intervalos):
     horário novo (P3). Avisar esses clientes é o pedido de remarcação (T-024)."""
     validar_declaracao(fornecedor)
     ordenados = _conferir_intervalos(intervalos)
-    with transaction.atomic():
+    # G122 (c) — a reserva trava os profissionais na ordem do plano, e aqui é por
+    # id: o deadlock possível vira a mensagem do §10.6, nunca 500 (§10.8).
+    with traduzindo_concorrencia(), transaction.atomic():
         # §10.9 E — o mesmo FOR UPDATE nos ATENDE da loja que `criar_reserva` e o
         # bloqueio da loja tomam: a reserva que leu o horário antigo comita antes
         # e entra em `continuam`, ou espera e lê o horário novo. Nunca some.
@@ -757,8 +760,21 @@ class FechamentoComCliente(Exception):
         return partes[0] if len(partes) == 1 else f"{', '.join(partes[:-1])} e {partes[-1]}"
 
 
+def _agora_na_grade():
+    """`agora()` arredondado para cima na grade (§3.5.1): nenhum início de
+    atendimento cabe entre os dois, e a tela diz *"das 9h30"*, não *"das 9h07"*."""
+    momento = agora().replace(second=0, microsecond=0)
+    resto = momento.minute % MINUTOS_DA_GRADE
+    if resto or agora() > momento:
+        momento += datetime.timedelta(minutes=MINUTOS_DA_GRADE - resto)
+    return momento
+
+
 def _livres(inicio, fim, ocupados):
-    """`[inicio, fim)` menos a união dos ocupados — os pedaços livres, em ordem."""
+    """`[inicio, fim)` menos a união dos ocupados — os pedaços livres, em ordem.
+    Só de agora em diante (G122 (d)): com cliente em andamento, o pedaço que já
+    passou não é oferecido, e fechar os livres não falha por causa dele."""
+    inicio = max(inicio, _agora_na_grade())
     pedacos = []
     cursor = inicio
     for o_inicio, o_fim in sorted(ocupados):
@@ -810,7 +826,9 @@ def fechar_horarios(fornecedor, inicio, fim, motivo=""):
     motivo = motivo.strip()
     if len(motivo) > MOTIVO_MAX:
         raise HorarioInvalido(f"O motivo tem no máximo {MOTIVO_MAX} letras.")
-    return salvar_bloqueio(Bloqueio(fornecedor=fornecedor, inicio=inicio, fim=fim, motivo=motivo))
+    # G122 (c) — o deadlock com a reserva do tutor vira a mensagem (§10.8).
+    with traduzindo_concorrencia():
+        return salvar_bloqueio(Bloqueio(fornecedor=fornecedor, inicio=inicio, fim=fim, motivo=motivo))
 
 
 def fechar_pedacos_livres(fornecedor, inicio, fim, motivo=""):

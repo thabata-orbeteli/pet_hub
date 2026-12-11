@@ -164,7 +164,7 @@ def _declarou_a_cidade(fornecedor, cidade):
     ).exists()
 
 
-def validar_declaracao_movel(fornecedor, regiao):
+def validar_declaracao_movel(fornecedor, regiao, *, cobertura=True):
     """Comum à parada e ao padrão: só fornecedor MOVEL, com `duracao_vaga_minutos`
     (o teto precisa dela, 3.5.5.6), e a região é uma CIDADE declarada em
     `AtendimentoRegiao` ATENDIMENTO_MOVEL — inteira ou por algum bairro ativo dela
@@ -172,7 +172,11 @@ def validar_declaracao_movel(fornecedor, regiao):
     cabe em CHECK (§4.19) e, por consultar outras linhas, mora no serviço, não no
     `Model.clean()` (§4.1.1, G39(a), T-018) — `conferir_parada`, `conferir_padrao`
     e o form do Admin do padrão chamam daqui. Erros por campo, para o Admin
-    devolver no lugar certo."""
+    devolver no lugar certo.
+
+    `cobertura=False` é FECHAR (G122 (a), T-024): fechar não confere a cobertura
+    — a cidade que saiu de *"Onde atende"* precisa poder fechar o que deixou
+    aberto. Abrir de novo confere."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise ValidationError(
             {
@@ -187,7 +191,7 @@ def validar_declaracao_movel(fornecedor, regiao):
         )
     if regiao is not None and regiao.tipo != Regiao.Tipo.CIDADE:
         erros["regiao"] = "A vaga do Pet Móvel é por cidade (§3.8.3) — escolha a cidade, não o bairro."
-    elif regiao is not None and not _declarou_a_cidade(fornecedor, regiao):
+    elif regiao is not None and cobertura and not _declarou_a_cidade(fornecedor, regiao):
         erros["regiao"] = (
             "O fornecedor não declarou atender essa região (§3.8.3) — cobertura vem antes da agenda (3.5.5.8)."
         )
@@ -313,7 +317,9 @@ def conferir_parada(parada):
         _conferir_reservas(parada, atual)
         _conferir_semana_da_gerada(parada, atual)
     parada.full_clean()
-    validar_declaracao_movel(fornecedor, parada.regiao if parada.regiao_id is not None else None)
+    validar_declaracao_movel(
+        fornecedor, parada.regiao if parada.regiao_id is not None else None, cobertura=parada.ativa
+    )
     if parada.ativa:
         conferir_teto(fornecedor, parada)
     return parada

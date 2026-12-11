@@ -538,3 +538,14 @@ def test_so_a_view_do_painel_importa_o_servico_sem_escopo():
     }
 
     assert importadores <= permitidos, sorted(map(str, importadores - permitidos))
+
+
+def test_cancelamento_pelo_pedido_de_remarcacao_aparece_separado(cenario, relogio):
+    """G61 (T-024) — o cancelamento pelo pedido de remarcação não é do cliente nem
+    do pet shop: aparece separado nos relatórios."""
+    d = cenario
+    cliente, pet = _tutor("ana")
+    _, a = _reserva(d.fornecedor_a_fixo, cliente, pet, local_(dia_(3), 14), status=StatusAgendamento.CANCELADO, profissional=d.profissional_a)
+    _evento(a, StatusAgendamento.AGENDADO, StatusAgendamento.CANCELADO, Origem.MUDANCA_AGENDA_FORNECEDOR, ator=AtorTipo.CLIENTE)
+
+    assert painel.hoje().cancelamentos == [("por mudança na agenda do pet shop", 1)]

@@ -25,6 +25,7 @@ from django.views.decorators.http import require_GET, require_POST
 from agendamentos.models import DiaSemana, PadraoParadaMovel, ParadaMovel
 from agendamentos.services.disponibilidade import BloqueioComReserva
 from agendamentos.services.parada_movel import ParadaComReserva
+from agendamentos.services.reserva import HorarioOcupado
 from agendamentos.services.vagas_e_horarios import (
     MOTIVO_MAX,
     FechamentoComCliente,
@@ -373,8 +374,8 @@ def salvar_vaga(request):
     if request.POST.get("acao") == "fechar" and parada is not None:
         try:
             fechar_vaga_do_dia(parada)
-        except ParadaComReserva as erro:
-            return _tela_movel(request, fornecedor, _painel_vaga(fornecedor, data, parada, erro=str(erro)))
+        except (ParadaComReserva, ValidationError) as erro:
+            return _tela_movel(request, fornecedor, _painel_vaga(fornecedor, data, parada, erro=_texto(erro)))
         messages.success(request, f"Horário das {hora_curta(parada.horario_inicio)} fechado em {data:%d/%m}.")
         return redirect(voltar)
     valores = {k: request.POST.get(k, "") for k in ("cidade", "horario", "vagas")}
@@ -506,7 +507,7 @@ def salvar_horario_da_loja(request):
             return _tela_fixo(request, fornecedor, _painel_dia_da_loja(fornecedor, dia, linhas, erro=str(erro)))
     try:
         continuam = salvar_horario_do_dia(fornecedor, dia, intervalos)
-    except (HorarioInvalido, ValidationError) as erro:
+    except (HorarioInvalido, HorarioOcupado, ValidationError) as erro:
         return _tela_fixo(request, fornecedor, _painel_dia_da_loja(fornecedor, dia, linhas, erro=_texto(erro)))
     messages.success(request, "Horário salvo. Já vale para as próximas semanas.")
     if continuam:
@@ -546,7 +547,7 @@ def fechar_horario(request):
     except FechamentoComCliente as erro:
         painel = _painel_fechar(fornecedor, data, valores, erro=erro.mensagem, livres=erro.texto_dos_livres)
         return _tela_fixo(request, fornecedor, painel)
-    except (HorarioInvalido, BloqueioComReserva, ValidationError) as erro:
+    except (HorarioInvalido, HorarioOcupado, BloqueioComReserva, ValidationError) as erro:
         return _tela_fixo(request, fornecedor, _painel_fechar(fornecedor, data, valores, erro=_texto(erro)))
     messages.success(request, f"Horário fechado em {data:%d/%m}.")
     semana = data - datetime.timedelta(days=data.weekday())
