@@ -406,35 +406,6 @@ origem própria.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-025 · fila do dia
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Chegou → Começar banho → Pronto, conclusão (peso e *"O que foi feito"*), não
-compareceu no prazo e remanejo na tela.
-
-**Referência.** `docs/arch/telas.md` §17.11.12, `docs/arch/concorrencia-agenda.md` §10.10 item 4 · `cancelamentos.md` §4.1, §4.2.
-
-**Pronto quando.**
-- testes: *"Não compareceu"* só depois do fim do bloco + 15 min e até o fim do dia; remanejo só
-  para recurso livre e registra *"Previsto · Foi"*; a conclusão grava os horários reais e o peso
-  como medição.
-- *(`docs/telas.md`, pendência 6, resolvida)* **sem personalizar pela pessoa
-  logada** (`docs/arch/telas.md` §17.11.12): van e profissional são filtros guardados no aparelho;
-  resumo *"2 atendimentos da Amanda"*, nunca *"seus"*; o aviso de atraso fala da van; *"o valor
-  que fica com o pet shop"*; *"Ligar"* em todo cartão; nada esmaecido. Teste: a tela é a mesma
-  para dois `OPERADOR` da mesma empresa (nada depende de quem entrou).
-- tela: `fila-do-dia.html`, três tamanhos.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-026 · deslize da fila + motivo do atraso + deslocamento no móvel
 
 | | |

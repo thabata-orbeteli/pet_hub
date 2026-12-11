@@ -11,7 +11,7 @@
 {% block largura %}max-w-6xl{% endblock %}
 
 {% block content %}
-{% comment %}C6 · Agenda do dia (T-017, `docs/arch/telas.md` §17.11.5, §17.11.12 · `agenda-do-dia.html` M1–S5, D1–D5, E1, E2 · textos em `marca-identidade.md` §7.2). Leitura, menos o Pix do dono. Atualiza a cada 60 s pedindo de novo esta URL e trocando só o `#agenda`; se a atualização falhar, a faixa "Sem conexão desde {hora}" — nunca a agenda velha como se fosse a atual (`architecture.md` §4.23.1, caso 8). Tablet e desktop: a grade, uma coluna por van ou profissional. Celular, e um recurso só: a lista pela hora. A escolha do recurso fica guardada no aparelho.{% endcomment %}
+{% comment %}C6 · Agenda do dia e fila do dia (T-017, T-025 · `fila-do-dia.html` F1–F11, `docs/arch/telas.md` §17.11.5, §17.11.12 · `agenda-do-dia.html` M1–S5, D1–D5, E1, E2 · textos em `marca-identidade.md` §7.2). Leitura, menos o Pix do dono. Atualiza a cada 60 s pedindo de novo esta URL e trocando só o `#agenda`; se a atualização falhar, a faixa "Sem conexão desde {hora}" — nunca a agenda velha como se fosse a atual (`architecture.md` §4.23.1, caso 8). Tablet e desktop: a grade, uma coluna por van ou profissional. Celular, e um recurso só: a lista pela hora. A escolha do recurso fica guardada no aparelho.{% endcomment %}
 <div id="faixa-sem-conexao" class="mb-4 hidden rounded-xl bg-danger-bg p-4 text-danger" role="alert" data-sem-conexao>
     <p class="text-base"><strong class="font-semibold">Sem conexão desde <span data-desde></span>.</strong> A agenda abaixo pode estar desatualizada. Agendamentos novos aparecem quando a conexão voltar.</p>
     <p class="mt-1 text-base font-semibold">Atualizado às <span data-atualizado-faixa>{{ atualizado_em|hora }}</span></p>
@@ -32,7 +32,7 @@
         </div>
         <div class="text-sm">
             {% if a.cartoes %}
-            <p data-resumo>{% if u.escolhido %}{{ u.cartoes|length }} agendamento{{ u.cartoes|length|pluralize }} {% if a.movel %}na{% else %}de{% endif %} {{ u.escolhido }}{% else %}{{ a.cartoes|length }} agendamento{{ a.cartoes|length|pluralize }}{% if a.movel %} · {{ a.recursos|length }} van{{ a.recursos|length|pluralize }}{% endif %} · {{ a.confirmados }} confirmado{{ a.confirmados|pluralize }} · {{ a.sem_resposta }} sem resposta{% endif %}</p>
+            <p data-resumo>{% if u.escolhido %}{{ u.cartoes|length }} atendimento{{ u.cartoes|length|pluralize }} {% if a.movel %}na{% else %}de{% endif %} {{ u.escolhido }}{% else %}{{ a.cartoes|length }} atendimento{{ a.cartoes|length|pluralize }}{% if a.movel %} · {{ a.recursos|length }} van{{ a.recursos|length|pluralize }}{% endif %} · {{ a.confirmados }} confirmado{{ a.confirmados|pluralize }} · {{ a.sem_resposta }} sem resposta{% endif %}{% if a.prontos %} · {{ a.prontos }} pronto{{ a.prontos|pluralize }}{% endif %}</p>
             {% else %}
             <p data-resumo>Nenhum agendamento {% if hoje %}hoje{% else %}neste dia{% endif %}</p>
             {% endif %}
@@ -94,7 +94,7 @@
         {% for c in u.cartoes %}{% include "painel/_cartao.html" with com_hora=True com_recurso=u.escolhido|yesno:",1" %}{% endfor %}
     </div>
     {# As confirmações do Pix, uma vez por cartão: fora da grade e da lista, que repetem o cartão e escondem uma das duas conforme o tamanho — dentro de um bloco escondido a janela não abriria. #}
-    {% for c in a.cartoes %}{% if c.pix %}{% include "painel/_dialogos_pix.html" %}{% endif %}{% endfor %}
+    {% for c in u.cartoes %}{% if c.pix %}{% include "painel/_dialogos_pix.html" %}{% endif %}{% if c.passo == "pronto" or c.nao_compareceu or c.livres %}{% include "painel/_dialogos_fila.html" %}{% endif %}{% endfor %}
     {% endif %}
 </section>
 {% endwith %}{% empty %}
@@ -104,8 +104,8 @@
 </div>
 
 <script>
-// A agenda do dia (T-017): o filtro guardado no aparelho, a faixa "Sem conexão" e as
-// confirmações do Pix. O htmx pede a mesma URL a cada 60 s e troca só o `#agenda`.
+// A agenda do dia (T-017): o filtro guardado no aparelho, a faixa "Sem conexão", as
+// confirmações do Pix e as folhas da fila (T-025). O htmx pede a mesma URL a cada 60 s e troca só o `#agenda`.
 (function () {
     var CHAVE = "agenda-recurso";
     var params = new URLSearchParams(location.search);
@@ -163,7 +163,7 @@
         if (dialogo) dialogo.showModal();
     });
     document.addEventListener("submit", function (evento) {
-        var form = evento.target.closest("[data-acao-pix]");
+        var form = evento.target.closest("[data-acao-pix], [data-acao-fila]");
         if (!form) return;
         if (semConexao || !navigator.onLine) { evento.preventDefault(); mostrarFaixa(); return; }
         // Um toque só: o segundo envio do mesmo formulário não sai.
