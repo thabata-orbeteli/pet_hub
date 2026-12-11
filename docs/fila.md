@@ -306,34 +306,6 @@ G71.
 
 **Para se.** depois da T-021 *(09/12/2026: o worker local; antes só citava a T-021, e a fila não pulava)* · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
 
-### T-022 · motor de notificações por varredura, envio só em log
-
-| | |
-|---|---|
-| **Etapa** | E6 |
-| **Modelo / esforço** | `opus` · `high` *(09/12/2026: era `xhigh`; no MVP o envio é só em log)* |
-| **Revisores** | `revisor-de-notificacoes` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** O motor varre o estado atual e registra cada mensagem em `MensagemEnviada` (`UNIQUE`,
-`SUPRIMIDA` com motivo, `status_entrega`), com a janela de silêncio — **sem chamar a Meta**.
-**O motor roda de
-verdade e simula o envio:** cada mensagem fica em `MensagemEnviada` com status de simulada, e o
-Painel da equipe (T-065) mostra por reserva. **O envio real pelo WhatsApp é step 2**, porque é
-pago por mensagem.
-
-**Referência.** `docs/arch/motor-notificacoes.md` §15 · `docs/notificacoes.md`.
-
-**Pronto quando.**
-- testes: duas varreduras não geram a mesma mensagem; M4 empurrada para depois do atendimento
-  vira `SUPRIMIDA` com motivo; disparo às 21h30 desliza para as 7h, nunca para trás; confirmar
-  muda M3/M4 pelo estado atual; nenhuma chamada de rede.
-- tela: nenhuma para o tutor; o log consultável no Admin.
-
-**Para se.** — *(tabela nova passa)*
-
 ### T-048 · fechar a E6 (notificações)
 
 | | |
