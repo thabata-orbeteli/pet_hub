@@ -482,6 +482,14 @@ Fornecedor        + deslocamento_medio_minutos
 > anulável — migration barata. (2) **A tentativa de contato é tabela própria**, uma linha por
 > ligação: é a evidência da contestação (`cancelamentos.md` §4.4, regra 5), e duas colunas na parada
 > perderiam a primeira ligação quando há uma segunda.
+>
+> ✅ **Fechado com a Thábata em 11/12/2026 (T-030, PR #143).** (3) **As travas de motorista e
+> veículo continuam NOT DEFERRABLE** (A77 (d)), com a condição de o dono ajustar fácil: a
+> montagem tem *"Trocar motorista ou veículo"* num passo só, sem desfazer a viagem; o conflito
+> volta como mensagem. A permuta entre duas viagens sobrepostas é o **G128**. (4) **A folga da
+> previsão de retorno** (`notificacoes.md` §5.5) é o parâmetro `TAXI_DOG_FOLGA_VOLTA_MINUTOS`,
+> **0** no ponto de partida: é o tempo entre o pet ficar pronto e o carro sair, só conta
+> enquanto a volta não está montada, e muda com dado do piloto.
 
 **O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
 atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
@@ -535,7 +543,7 @@ não do pet) e aparece no painel de montagem das viagens.
 > (`agendamentos/services/montagem_taxi_dog.py`) leem a preferência pela tabela acima; "juntos
 > estoura" conta da ida de cada pet (sem ida montada, do atendimento menos o deslocamento) até o
 > último `fim` + folga + deslocamento. A folga é o parâmetro `TAXI_DOG_FOLGA_VOLTA_MINUTOS` (0,
-> Dúvida do PR da T-030).
+> fechado com a Thábata em 11/12/2026).
 
 > ✅ **`Fornecedor.deslocamento_medio_minutos` vale também para o móvel.** No móvel ele é a
 > **medição** que confirma "trânsito" no aviso de atraso: `agora − conclusão do atendimento

@@ -84,6 +84,20 @@
             <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Adicionar</button>
         </form>
         {% endif %}
+        {# Decisão de 11/12/2026: trocar num passo só, sem desfazer a viagem. #}
+        <details class="mt-2" data-trocar>
+            <summary class="inline-flex min-h-toque cursor-pointer items-center text-sm font-semibold text-brand-primary underline">Trocar motorista ou veículo</summary>
+            <form method="post" action="{% url 'taxi_dog_trocar' v.uuid %}" class="mt-2 grid gap-2">{% csrf_token %}
+                <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+                <label><span class="block text-sm font-semibold">Veículo</span>
+                    <select name="veiculo" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for ve in veiculos %}<option value="{{ ve.uuid }}"{% if ve.uuid|stringformat:"s" == v.veiculo_uuid %} selected{% endif %}>{{ ve.apelido }} · {{ ve.placa }} · {{ ve.capacidade_pets }} pets</option>{% endfor %}</select>
+                </label>
+                <label><span class="block text-sm font-semibold">Motorista</span>
+                    <select name="motorista" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for mo in motoristas %}<option value="{{ mo.uuid }}"{% if mo.uuid|stringformat:"s" == v.motorista_uuid %} selected{% endif %}>{{ mo.nome }}</option>{% endfor %}</select>
+                </label>
+                <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Salvar troca</button>
+            </form>
+        </details>
         {% if not v.pets %}
         <form method="post" action="{% url 'taxi_dog_desfazer_viagem' v.uuid %}" class="mt-2">{% csrf_token %}
             <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">

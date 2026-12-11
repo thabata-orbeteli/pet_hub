@@ -147,6 +147,21 @@ def incluir_parada(viagem, agendamento, **campos):
     return parada
 
 
+def trocar_motorista_e_veiculo(viagem, *, motorista, veiculo):
+    """*"Trocar motorista ou veículo"* (decisão da Thábata, 11/12/2026): num passo só,
+    sem desfazer a viagem nem tirar os pets. As travas do banco continuam rígidas
+    (NOT DEFERRABLE, A77 (d)): se o motorista ou o veículo novo já está noutra viagem
+    na mesma janela, volta a mensagem de sempre e nada muda. Trocar os dois ENTRE
+    duas viagens sobrepostas (o João passa para a viagem do Paulo e vice-versa) é o
+    G128."""
+    with traduzindo_sobreposicao(), transaction.atomic():
+        travada = _travar(ViagemTaxiDog.objects, viagem.pk)
+        travada.motorista, travada.veiculo = motorista, veiculo
+        validar_viagem(travada)
+        travada.save(update_fields=["motorista", "veiculo", "atualizado_em"])
+    return travada
+
+
 MENSAGEM_PET_JA_NO_SENTIDO = {
     "IDA": "Este pet já está numa ida.",
     "VOLTA": "Este pet já está numa volta.",

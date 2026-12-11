@@ -577,3 +577,51 @@ def test_clique_duplo_em_tirar_vira_mensagem(montagem, client):
     tirar = ParadaTaxiDog(pk=parada.pk)
     with pytest.raises(ValidationError):
         tirar_parada(tirar)
+
+
+# ─── Trocar motorista ou veículo num passo só (decisão de 11/12/2026) ───
+
+
+@pytest.mark.django_db
+def test_trocar_motorista_e_veiculo_num_passo_so_mantem_os_pets(montagem):
+    from agendamentos.services.taxi_dog import trocar_motorista_e_veiculo
+
+    m = montagem
+    v = viagem(m, SentidoViagem.IDA, as_(13), as_(13, 10))
+    adicionar_pet(v, m.thor)
+    trocar_motorista_e_veiculo(v, motorista=m.denis, veiculo=m.a.veiculo_a)
+    v.refresh_from_db()
+    assert (v.motorista, v.veiculo) == (m.denis, m.a.veiculo_a) and pets_na_viagem(v) == 1
+
+
+@pytest.mark.django_db
+def test_trocar_para_motorista_ocupado_vira_mensagem_e_nada_muda(montagem):
+    from agendamentos.services.taxi_dog import trocar_motorista_e_veiculo
+
+    m = montagem
+    viagem(m, SentidoViagem.IDA, as_(13), as_(14), motorista=m.denis, veiculo=m.a.veiculo_a)
+    v = viagem(m, SentidoViagem.IDA, as_(13, 30), as_(14, 30))
+    with pytest.raises(ValidationError) as erro:
+        trocar_motorista_e_veiculo(v, motorista=m.denis, veiculo=m.kombi)
+    assert "motorista" in erro.value.message_dict
+    v.refresh_from_db()
+    assert v.motorista == m.jorge
+    with pytest.raises(ValidationError):  # quem atende não dirige
+        trocar_motorista_e_veiculo(v, motorista=m.a.profissional_a, veiculo=m.kombi)
+
+
+@pytest.mark.django_db
+def test_trocar_pela_tela_e_isolado(montagem, client):
+    m = montagem
+    v = viagem(m, SentidoViagem.IDA, as_(13), as_(13, 10))
+    url = reverse("taxi_dog_trocar", args=[v.uuid])
+    client.force_login(dono(m).user)
+    resposta = client.post(url, {"unidade": m.f.uuid, "veiculo": m.a.veiculo_a.uuid, "motorista": m.denis.uuid}, follow=True)
+    assert "Viagem atualizada." in resposta.content.decode()
+    v.refresh_from_db()
+    assert v.motorista == m.denis
+    assert client.post(url, {"unidade": m.f.uuid, "veiculo": m.a.veiculo_b.uuid, "motorista": m.jorge.uuid}).status_code == 404
+    client.force_login(m.a.membro_dono_b.user)
+    assert client.post(url, {"unidade": m.a.fornecedor_b_fixo.uuid, "veiculo": m.a.veiculo_b.uuid, "motorista": m.jorge.uuid}).status_code == 404
+    client.force_login(m.a.membro_operador_a_fixo.user)
+    assert client.post(url, {"veiculo": m.kombi.uuid, "motorista": m.jorge.uuid}).status_code == 403

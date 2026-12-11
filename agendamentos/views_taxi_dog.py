@@ -23,7 +23,13 @@ from django.views.decorators.http import require_GET, require_POST
 
 from agendamentos.models import Agendamento, ParadaTaxiDog, SentidoViagem, ViagemTaxiDog
 from agendamentos.services.montagem_taxi_dog import montagem_do_dia
-from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem, desfazer_viagem, tirar_parada
+from agendamentos.services.taxi_dog import (
+    adicionar_pet,
+    criar_viagem,
+    desfazer_viagem,
+    tirar_parada,
+    trocar_motorista_e_veiculo,
+)
 from contas.acesso import exige_membro, unidade_do_dono
 from contas.models import Membro
 from fornecedores.models import Fornecedor, Profissional, Veiculo
@@ -110,15 +116,8 @@ def nova_viagem(request):
     sentido = request.POST.get("sentido")
     if sentido not in SentidoViagem.values:
         raise Http404
-    veiculo = Veiculo.objects.para(membro).filter(fornecedor=fornecedor, uuid=_uuid(request.POST.get("veiculo"))).first()
-    motorista = (
-        Profissional.objects.para(membro)
-        .filter(fornecedor=fornecedor, ativo=True, uuid=_uuid(request.POST.get("motorista")))
-        .first()
-    )
+    veiculo, motorista = _recursos(request, membro, fornecedor)
     inicio, fim = _hora(request.POST.get("inicio")), _hora(request.POST.get("fim"))
-    if veiculo is None or motorista is None:
-        raise Http404  # de outra unidade ou inventado (§16.1)
     if inicio is None or fim is None:
         messages.error(request, "Diga o início e o fim da janela.")
         return _volta(fornecedor, dia)
@@ -137,6 +136,36 @@ def nova_viagem(request):
     else:
         messages.success(request, "Viagem criada.")
     return _volta(fornecedor, dia)
+
+
+def _recursos(request, membro, fornecedor):
+    """O veículo e o motorista do formulário — só da unidade e pelo escopo do membro
+    (§16.1). De fora ou inventado: 404."""
+    veiculo = Veiculo.objects.para(membro).filter(fornecedor=fornecedor, uuid=_uuid(request.POST.get("veiculo"))).first()
+    motorista = (
+        Profissional.objects.para(membro)
+        .filter(fornecedor=fornecedor, ativo=True, uuid=_uuid(request.POST.get("motorista")))
+        .first()
+    )
+    if veiculo is None or motorista is None:
+        raise Http404
+    return veiculo, motorista
+
+
+@exige_membro
+@require_POST
+def viagem_trocar(request, viagem_uuid):
+    """*"Trocar motorista ou veículo"*, num passo só (decisão de 11/12/2026)."""
+    fornecedor, membro = _pet_shop_do_dono(request)
+    viagem = _viagem(membro, fornecedor, viagem_uuid)
+    veiculo, motorista = _recursos(request, membro, fornecedor)
+    try:
+        trocar_motorista_e_veiculo(viagem, motorista=motorista, veiculo=veiculo)
+    except ValidationError as erro:
+        _mensagens_de(request, erro)
+    else:
+        messages.success(request, "Viagem atualizada.")
+    return _volta(fornecedor, viagem.data)
 
 
 def _viagem(membro, fornecedor, viagem_uuid):

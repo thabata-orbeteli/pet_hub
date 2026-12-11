@@ -56,6 +56,11 @@ urlpatterns = [
         views_taxi_dog.viagem_desfazer,
         name='taxi_dog_desfazer_viagem',
     ),
+    path(
+        'painel/taxi-dog/viagens/<uuid:viagem_uuid>/trocar/',
+        views_taxi_dog.viagem_trocar,
+        name='taxi_dog_trocar',
+    ),
     path('painel/taxi-dog/paradas/<uuid:parada_uuid>/tirar/', views_taxi_dog.parada_tirar, name='taxi_dog_tirar_pet'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),

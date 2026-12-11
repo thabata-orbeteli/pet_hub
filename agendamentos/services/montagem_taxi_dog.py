@@ -19,7 +19,7 @@ As fórmulas são as do `notificacoes.md` §5.5, com o deslocamento médio do pe
                           = pronto + folga + deslocamento                (sem volta ainda)
     tempo fora de casa    = retorno − início da janela da ida
 
-A folga é o parâmetro `TAXI_DOG_FOLGA_VOLTA_MINUTOS` (Dúvida do PR da T-030).
+A folga é o parâmetro `TAXI_DOG_FOLGA_VOLTA_MINUTOS` (0, fechado em 11/12/2026).
 
 **O que o `OPERADOR` não vê não sai daqui** (§16.2, A28, G105 (a)): a tela é só do
 dono, e mesmo assim o `PetNaViagem` nasce só com os campos operacionais — nunca o
@@ -102,6 +102,8 @@ class ViagemNaTela:
     placa: str
     motorista: str
     capacidade: int
+    veiculo_uuid: str
+    motorista_uuid: str
     pets: list
     acima_do_teto: int  # quantos pets passam do teto nesta viagem
     candidatos: list  # "Adicionar pet": os pets do dia ainda sem viagem neste sentido
@@ -272,6 +274,8 @@ def montagem_do_dia(membro, fornecedor, dia):
                 placa=viagem.veiculo.placa,
                 motorista=viagem.motorista.nome,
                 capacidade=viagem.veiculo.capacidade_pets,
+                veiculo_uuid=str(viagem.veiculo.uuid),
+                motorista_uuid=str(viagem.motorista.uuid),
                 pets=pets,
                 acima_do_teto=len({p.agendamento_uuid for p in pets if p.acima_do_teto and not p.fora_da_agenda}),
                 candidatos=candidatos,
