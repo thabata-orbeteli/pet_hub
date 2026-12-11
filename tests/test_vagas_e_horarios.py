@@ -617,3 +617,139 @@ def test_pet_shop_salva_o_horario_do_dia_pela_tela(dono, loja):
     assert "Horário salvo. Já vale para as próximas semanas." in resposta.text
     regra = RegraDisponibilidade.objects.get(fornecedor=loja.fornecedor, dia_semana=DiaSemana.SABADO)
     assert (regra.hora_inicio, regra.hora_fim) == (datetime.time(8), datetime.time(12))
+
+
+# ═══════════════════════ T-024 — G122 (a)–(d) ═══════════════════════
+
+
+def _sai_de_onde_atende(movel, regiao):
+    AtendimentoRegiao.objects.filter(fornecedor=movel.fornecedor, regiao=regiao).delete()
+
+
+@pytest.mark.django_db
+def test_tirar_do_roteiro_de_cidade_que_saiu_de_onde_atende(movel):
+    """G122 (a) — fechar não confere a cobertura: a cidade que saiu de *"Onde
+    atende"* deixava a linha e as paradas presas, e *"Tirar do roteiro"* dava
+    `ValidationError` (500 na tela). Fechar é sempre possível."""
+    linha(movel, vagas=1, regiao=movel.outra)
+    _sai_de_onde_atende(movel, movel.outra)
+    tirada = PadraoParadaMovel.objects.get(fornecedor=movel.fornecedor, regiao=movel.outra)
+
+    tirar_do_roteiro(tirada)
+
+    assert not ParadaMovel.objects.filter(regiao=movel.outra, ativa=True).exists()
+
+
+@pytest.mark.django_db
+def test_fechar_vaga_de_cidade_que_saiu_de_onde_atende(movel):
+    """G122 (a) — *"Fechar este horário"* da cidade que saiu fecha."""
+    linha(movel, vagas=1, regiao=movel.outra)
+    _sai_de_onde_atende(movel, movel.outra)
+    parada = ParadaMovel.objects.filter(regiao=movel.outra).order_by("data").first()
+
+    fechar_vaga_do_dia(parada)
+
+    parada.refresh_from_db()
+    assert parada.ativa is False
+
+
+@pytest.mark.django_db
+def test_abrir_vaga_em_cidade_que_saiu_continua_recusado(movel):
+    """O outro lado do G122 (a): só FECHAR deixa de conferir a cobertura —
+    reabrir em cidade que o móvel não atende continua recusado."""
+    linha(movel, vagas=1, regiao=movel.outra)
+    parada = ParadaMovel.objects.filter(regiao=movel.outra).order_by("data").first()
+    fechar_vaga_do_dia(parada)
+    _sai_de_onde_atende(movel, movel.outra)
+
+    with pytest.raises(ValidationError):
+        salvar_vaga_do_dia(_com(ParadaMovel.objects.get(pk=parada.pk), ativa=True))
+
+
+@pytest.mark.django_db
+def test_a_tela_tira_do_roteiro_a_cidade_que_saiu(dono, movel):
+    """G122 (a), pela tela: antes, 500."""
+    linha(movel, vagas=1, regiao=movel.outra)
+    _sai_de_onde_atende(movel, movel.outra)
+    tirada = PadraoParadaMovel.objects.get(fornecedor=movel.fornecedor, regiao=movel.outra)
+
+    resposta = dono.post(
+        reverse("vagas_salvar_roteiro"),
+        {"unidade": movel.fornecedor.uuid, "linha": tirada.uuid, "acao": "tirar"},
+    )
+
+    assert resposta.status_code == 302
+    assert PadraoParadaMovel.objects.get(pk=tirada.pk).ativo is False
+
+
+def _deadlock(*args, **kwargs):
+    from django.db import OperationalError
+    from psycopg.errors import DeadlockDetected
+
+    try:
+        raise DeadlockDetected("deadlock detected")
+    except DeadlockDetected as causa:
+        raise OperationalError("deadlock detected") from causa
+
+
+@pytest.mark.django_db
+def test_deadlock_no_horario_da_loja_vira_a_mensagem(dono, loja, monkeypatch):
+    """G122 (c), §10.6/§10.8 — a reserva do tutor e o *"Horário da loja"* travam
+    os profissionais em ordens diferentes; o deadlock chega à tela como a
+    mensagem, nunca 500."""
+    monkeypatch.setattr("agendamentos.services.vagas_e_horarios._travar_profissionais", _deadlock)
+
+    resposta = dono.post(
+        reverse("horarios_salvar_loja"),
+        {"unidade": loja.fornecedor.uuid, "dia": DiaSemana.SABADO, "inicio": ["08:00"], "fim": ["12:00"]},
+    )
+
+    assert resposta.status_code == 200
+    assert "Esse horário acabou de ser ocupado." in resposta.text
+
+
+@pytest.mark.django_db
+def test_deadlock_no_fechar_horario_vira_a_mensagem(dono, loja, monkeypatch):
+    """G122 (c) — o mesmo no *"Fechar horário"* (o `salvar_bloqueio`)."""
+    monkeypatch.setattr("agendamentos.services.vagas_e_horarios.salvar_bloqueio", _deadlock)
+
+    resposta = dono.post(
+        reverse("horarios_fechar"),
+        {"unidade": loja.fornecedor.uuid, "data": "2026-09-21", "modo": "horarios", "de": "14:00", "ate": "18:00"},
+    )
+
+    assert resposta.status_code == 200
+    assert "Esse horário acabou de ser ocupado." in resposta.text
+    assert not Bloqueio.objects.exists()
+
+
+HOJE = datetime.date(2026, 9, 16)  # a quarta do `relogio`, 9h
+
+
+@pytest.mark.django_db
+def test_fechar_o_dia_todo_com_cliente_em_andamento_nao_oferece_o_que_passou(loja):
+    """G122 (d) — às 9h, com cliente das 8h30 às 9h30 (em andamento), *"Fechar o
+    dia todo"* oferecia *"das 0h às 8h30"*, que já passou, e fechar os livres
+    falhava inteiro. Os livres começam de agora para a frente."""
+    agendar_na_loja(loja, local(8, 30, dia=HOJE), local(9, 30, dia=HOJE))
+    inicio, fim = local(0, dia=HOJE), instante_local(HOJE + datetime.timedelta(days=1), datetime.time(0))
+
+    with pytest.raises(FechamentoComCliente) as erro:
+        fechar_horarios(loja.fornecedor, inicio, fim)
+    assert erro.value.texto_dos_livres == "das 9h30 às 0h"
+
+    fechar_pedacos_livres(loja.fornecedor, inicio, fim)
+
+    assert [(b.inicio, b.fim) for b in Bloqueio.objects.all()] == [(local(9, 30, dia=HOJE), fim)]
+
+
+@pytest.mark.django_db
+def test_fechar_o_dia_todo_com_cliente_mais_tarde_comeca_agora(loja):
+    """G122 (d) — o pedaço antes do cliente começa agora (na grade), não à 0h."""
+    agendar_na_loja(loja, local(15, dia=HOJE), local(16, dia=HOJE))
+    inicio, fim = local(0, dia=HOJE), instante_local(HOJE + datetime.timedelta(days=1), datetime.time(0))
+
+    with pytest.raises(FechamentoComCliente) as erro:
+        fechar_horarios(loja.fornecedor, inicio, fim)
+
+    assert erro.value.texto_dos_livres == "das 9h às 15h e das 16h às 0h"

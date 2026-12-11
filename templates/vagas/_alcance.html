@@ -1,0 +1,14 @@
+{# §17.11.11 — "Essa mudança vale": Para sempre × Só por um período (de/até). #}
+<fieldset data-alcance>
+    <legend class="font-semibold">Essa mudança vale</legend>
+    <div class="mt-1 flex flex-wrap gap-2">
+        <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="alcance" value="PARA_SEMPRE"{% if painel.valores.alcance != "PERIODO" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Para sempre</label>
+        <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="alcance" value="PERIODO"{% if painel.valores.alcance == "PERIODO" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Só por um período</label>
+    </div>
+    <div class="mt-2 flex items-center gap-2">
+        <input type="date" name="periodo_de" aria-label="De" value="{{ painel.valores.periodo_de }}" class="min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+        <span>até</span>
+        <input type="date" name="periodo_ate" aria-label="Até" value="{{ painel.valores.periodo_ate }}" class="min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+    </div>
+    <p class="mt-1 text-sm text-text-muted">Para sempre: a partir de hoje, em todas as semanas. Só por um período: depois do fim, volta o horário de sempre. Bom para fim de ano, férias e feriados longos.</p>
+</fieldset>

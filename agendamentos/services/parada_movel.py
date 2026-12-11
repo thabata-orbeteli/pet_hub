@@ -164,7 +164,7 @@ def _declarou_a_cidade(fornecedor, cidade):
     ).exists()
 
 
-def validar_declaracao_movel(fornecedor, regiao):
+def validar_declaracao_movel(fornecedor, regiao, *, cobertura=True):
     """Comum à parada e ao padrão: só fornecedor MOVEL, com `duracao_vaga_minutos`
     (o teto precisa dela, 3.5.5.6), e a região é uma CIDADE declarada em
     `AtendimentoRegiao` ATENDIMENTO_MOVEL — inteira ou por algum bairro ativo dela
@@ -172,7 +172,11 @@ def validar_declaracao_movel(fornecedor, regiao):
     cabe em CHECK (§4.19) e, por consultar outras linhas, mora no serviço, não no
     `Model.clean()` (§4.1.1, G39(a), T-018) — `conferir_parada`, `conferir_padrao`
     e o form do Admin do padrão chamam daqui. Erros por campo, para o Admin
-    devolver no lugar certo."""
+    devolver no lugar certo.
+
+    `cobertura=False` é FECHAR (G122 (a), T-024): fechar não confere a cobertura
+    — a cidade que saiu de *"Onde atende"* precisa poder fechar o que deixou
+    aberto. Abrir de novo confere."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise ValidationError(
             {
@@ -187,7 +191,7 @@ def validar_declaracao_movel(fornecedor, regiao):
         )
     if regiao is not None and regiao.tipo != Regiao.Tipo.CIDADE:
         erros["regiao"] = "A vaga do Pet Móvel é por cidade (§3.8.3) — escolha a cidade, não o bairro."
-    elif regiao is not None and not _declarou_a_cidade(fornecedor, regiao):
+    elif regiao is not None and cobertura and not _declarou_a_cidade(fornecedor, regiao):
         erros["regiao"] = (
             "O fornecedor não declarou atender essa região (§3.8.3) — cobertura vem antes da agenda (3.5.5.8)."
         )
@@ -313,7 +317,9 @@ def conferir_parada(parada):
         _conferir_reservas(parada, atual)
         _conferir_semana_da_gerada(parada, atual)
     parada.full_clean()
-    validar_declaracao_movel(fornecedor, parada.regiao if parada.regiao_id is not None else None)
+    validar_declaracao_movel(
+        fornecedor, parada.regiao if parada.regiao_id is not None else None, cobertura=parada.ativa
+    )
     if parada.ativa:
         conferir_teto(fornecedor, parada)
     return parada
@@ -340,6 +346,17 @@ def editar_parada(parada, **mudancas):
         if campo not in CAMPOS_EDITAVEIS:
             raise ValueError(f"'{campo}' não é editável — só {', '.join(CAMPOS_EDITAVEIS)}.")
         setattr(parada, campo, valor)
+    antes = ParadaMovel.objects.filter(pk=parada.pk).values("data", "horario_inicio", "regiao_id").first()
+    mudou_de_lugar = antes is not None and (antes["data"], antes["horario_inicio"], antes["regiao_id"]) != (
+        parada.data,
+        parada.horario_inicio,
+        parada.regiao_id,
+    )
+    if not parada.ativa or mudou_de_lugar:
+        # A marca do G122 (b) é da parada que ficou de pé só para quem já
+        # estava NAQUELE lugar: fechada ou mudada de lugar, ela deixa de valer
+        # (e o CHECK do model só a aceita aberta).
+        parada.so_quem_ja_esta = False
     if parada.ativa:
         # Reaberta (pela tela, pelo Admin ou pela linha que volta): já não é a
         # fechada pelo "Tirar do roteiro" — o CHECK do model exige.
@@ -445,7 +462,10 @@ def vagas_livres_movel(fornecedor, regiao, data_local, *, ignorar=()):
     """
     minutos = _duracao(fornecedor)
     paradas = list(
-        ParadaMovel.objects.filter(fornecedor=fornecedor, regiao=regiao, data=data_local, ativa=True)
+        # `so_quem_ja_esta` (G122 (b), T-024): de pé só para quem já tem horário nela.
+        ParadaMovel.objects.filter(
+            fornecedor=fornecedor, regiao=regiao, data=data_local, ativa=True, so_quem_ja_esta=False
+        )
         .annotate(
             reservados=Count(
                 "agendamentos",

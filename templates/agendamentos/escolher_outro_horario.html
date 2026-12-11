@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Escolher outro horário · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}Pedido de remarcação, a página do tutor (T-024, `docs/arch/telas.md` §17.11.11 · `marca-identidade.md` §6.11 · mock `vagas-e-horarios.html` R1–R3). Sem JS: marcar outra sugestão recarrega com `?sugestao=N`.{% endcomment %}
+{% with reserva=pedido.reserva f=pedido.reserva.fornecedor %}
+<a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<h1 class="mt-2 font-display text-xl font-bold">Escolher outro horário</h1>
+<p class="text-base text-text-muted">{{ f.nome }} · {{ r.animais|nomes_dos_pets }}</p>
+
+<div class="mt-4 max-w-xl space-y-4">
+    <div class="rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-mudanca>
+        <p>O pet shop {{ pedido.mudanca }}.</p>
+        <p class="mt-1">Seu agendamento era {{ r.data|dia }}, {{ r.inicio|entre }}.</p>
+    </div>
+
+    {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+    {% if confirmar_cancelamento %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-confirmar-cancelamento>
+        <h2 class="font-display text-lg font-bold">Cancelar o atendimento {{ r.animais|nomes_com_de }}?</h2>
+        <p class="mt-2 text-base">Não é cobrado nada: foi o pet shop que mudou o horário.</p>
+        {% if r.total_centavos %}
+        <p class="mt-3 flex items-baseline justify-between gap-3 text-base"><span>O {{ f.nome }} devolve pelo Pix</span><span class="font-display text-lg font-bold">{{ r.total_centavos|reais }}</span></p>
+        <p class="text-sm text-text-muted">Em até 24 horas, fora da {{ BRAND.name }}. Se não chegar, fale com o pet shop.</p>
+        {% endif %}
+        <form method="post" class="mt-4 flex flex-wrap items-center gap-3">
+            {% csrf_token %}
+            <button type="submit" name="acao" value="cancelar" class="inline-flex min-h-toque items-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Cancelar com estorno integral</button>
+            <a href="?" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Manter agendamento</a>
+        </form>
+    </section>
+    {% else %}
+    <form method="post" class="space-y-4">
+        {% csrf_token %}
+        {% if sugeridos or outros %}
+        <section>
+            <h2 class="font-semibold">Sugeridos para você</h2>
+            <ul class="mt-2 space-y-2">
+                {% for o in sugeridos %}{% include "agendamentos/_opcao_de_horario.html" %}{% endfor %}
+            </ul>
+            {% if outros %}
+            <h2 class="mt-4 font-semibold">Outros horários</h2>
+            <ul class="mt-2 space-y-2" data-outros>
+                {% for o in outros %}{% include "agendamentos/_opcao_de_horario.html" %}{% endfor %}
+            </ul>
+            {% elif not mostrou_outros %}
+            <a href="?outros=1" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Ver outros horários</a>
+            {% else %}
+            <p class="mt-2 text-sm text-text-muted">Não há outros horários livres parecidos agora.</p>
+            {% endif %}
+        </section>
+        {% if escolhida %}
+        <input type="hidden" name="inicio" value="{{ escolhida.valor }}">
+        <button type="submit" name="acao" value="remarcar" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-6 text-base font-semibold text-brand-primary-fg">Remarcar para {{ escolhida.dia }}</button>
+        {% endif %}
+        {% else %}
+        <p class="text-base">Não há horário livre parecido agora. {% if not mostrou_outros %}<a href="?outros=1" class="inline-flex min-h-toque items-center font-semibold text-brand-primary">Ver outros horários</a>{% endif %}</p>
+        {% endif %}
+    </form>
+    <a href="?cancelar=1" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">Cancelar com estorno integral</a>
+    {% endif %}
+
+    <p class="text-sm text-text-muted">Se não fizer nada, seu horário de {{ r.data|date:"d/m" }} continua valendo.</p>
+</div>
+{% endwith %}
+{% endblock %}

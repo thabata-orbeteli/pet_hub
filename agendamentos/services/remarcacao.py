@@ -310,8 +310,13 @@ def _destinos_movel(reserva, fornecedor, movimentos):
     travadas = {}
     for parada in sorted(distintas, key=lambda p: (p.intervalo(minutos)[0], p.pk)):
         travada = ParadaMovel.objects.select_for_update().select_related("regiao").get(pk=parada.pk)
+        # `so_quem_ja_esta` (G122 (b), T-024): a parada que saiu não recebe ninguém.
         if travada.fornecedor_id != fornecedor.pk or not travada.ativa:
             raise RemarcacaoInvalida("Esse horário não está mais aberto.")
+        if travada.so_quem_ja_esta:
+            # Saiu da venda entre a tela e o clique: para quem escolhe, é a
+            # vaga que acabou de ser ocupada (§10.6).
+            raise HorarioOcupado(MENSAGEM_HORARIO_OCUPADO)
         if reserva.endereco_regiao_id is None or not regiao_esta_em(reserva.endereco_regiao, travada.regiao_id):
             raise RemarcacaoInvalida(
                 f"A vaga é em {travada.regiao.nome}, e o endereço desta reserva fica fora de lá."

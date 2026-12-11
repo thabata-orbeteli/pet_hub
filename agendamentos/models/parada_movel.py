@@ -115,6 +115,11 @@ class ParadaMovel(ModeloBase):
     # A linha que volta reabre só estas (decisão da Thábata, 11/12/2026: abrir e
     # fechar onde atende não é "big deal"). `db_default`: INSERT fora do ORM.
     fechada_pelo_roteiro = models.BooleanField(default=False, db_default=False)
+    # G122 (b), T-024 (decisão da Thábata, 11/12/2026): a parada que o dono tirou
+    # ou mudou e que só continua aberta porque tem cliente (Pix pendente ou pago).
+    # Fica de pé para quem já está, mas SAI DA VENDA na hora, e fecha sozinha
+    # quando o último cliente sai (`pedido_remarcacao.fechar_esvaziadas`).
+    so_quem_ja_esta = models.BooleanField("só para quem já está", default=False, db_default=False)
 
     objects = QuerySetComFornecedorComoDono.as_manager()
 
@@ -126,6 +131,11 @@ class ParadaMovel(ModeloBase):
             models.CheckConstraint(
                 condition=Q(fechada_pelo_roteiro=False) | Q(ativa=False),
                 name="parada_movel_fechada_pelo_roteiro_so_fechada",
+            ),
+            # A marca é de parada aberta: fechada, já não vende para ninguém.
+            models.CheckConstraint(
+                condition=Q(so_quem_ja_esta=False) | Q(ativa=True),
+                name="parada_movel_so_quem_ja_esta_so_aberta",
             ),
             models.CheckConstraint(
                 condition=Q(vagas__gt=0),

@@ -25,12 +25,13 @@ MensagemEnviada
   reserva_id · agendamento_id      ← nulo quando é por reserva (notificacoes.md §1.1)
   tipo            M1 | M2 | M3 | M4 | CHAMADA_FILA | CHAMADA_TAXI
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
+                  | PEDIDO_REMARCAR (N13, T-024)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
   status_entrega  SIMULADA | ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
   motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO   ← só na SUPRIMIDA (CHECK)
-  faixa           0, salvo no DESLIZE_FILA (abaixo)
+  faixa           0, salvo no DESLIZE_FILA e no PEDIDO_REMARCAR (abaixo)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
 
@@ -53,6 +54,14 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
  
 ⚠️ **O `DESLIZE_FILA` é a exceção ao `UNIQUE` simples:** ele pode repetir a cada faixa de
 +30 min (`notificacoes.md` §6.3). A chave inclui a faixa.
+
+> ✅ **`PEDIDO_REMARCAR` (N13, T-024, 11/12/2026)** — a segunda exceção: **uma por mudança do
+> dono** que atinge a reserva, e a `faixa` conta (1, 2, 3…). Não é a varredura que grava: é o
+> próprio pedido de remarcação, depois do commit da mudança, com a Reserva travada (a conta da
+> faixa não corre). `enviada_em` = agora deslizado para a janela; se o deslize passar do
+> horário atingido, **`SUPRIMIDA` com `JANELA_DE_SILENCIO`**, sem `enviada_em`. No MVP a
+> `enviada_em` futura (deslizada) fica no log como `SIMULADA`; com o envio real (G2, step 2)
+> ela precisa de um estado *"agendada"* e de quem envie na hora — **G129 (d)**.
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  

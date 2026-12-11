@@ -257,16 +257,20 @@ def test_remarcar_com_mais_de_4h_nao_conta(fixo, relogio):
 
 
 @pytest.mark.django_db
-def test_em_cima_da_hora_por_outra_origem_nao_consome_o_limite(fixo, relogio):
-    """G61 e §7.3 — o pedido de remarcação do dono e a recusa por atraso não
-    são do tutor: não consomem as 2."""
+@pytest.mark.parametrize("origem", [Origem.FORNECEDOR, "MUDANCA_AGENDA_FORNECEDOR"])
+def test_em_cima_da_hora_por_outra_origem_nao_consome_o_limite(fixo, relogio, origem):
+    """G61 e §7.3 — o pedido de remarcação do dono (origem própria
+    `MUDANCA_AGENDA_FORNECEDOR`, T-024) e a recusa por atraso não são do tutor:
+    não consomem as 2."""
     reserva = pagar(criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]))
     relogio.momento = local_(8)
 
-    pelo_tutor(reserva, [mover(do_pet(reserva, fixo.pet), 12, fixo.a)], origem=Origem.FORNECEDOR)
+    pelo_tutor(reserva, [mover(do_pet(reserva, fixo.pet), 12, fixo.a)], origem=Origem(origem))
 
     assert remarcacoes_tardias(reserva) == 0
-    assert AgendamentoEvento.objects.get(tipo=TipoEvento.REAGENDADO).dados["tardia"] is False
+    evento = AgendamentoEvento.objects.get(tipo=TipoEvento.REAGENDADO)
+    assert evento.dados["tardia"] is False
+    evento.full_clean()  # o valor cabe na coluna e está nas choices
 
 
 @pytest.mark.django_db

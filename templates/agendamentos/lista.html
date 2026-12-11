@@ -19,13 +19,14 @@
         <a href="{% url 'meu_agendamento' r.reserva.uuid %}" class="block min-h-toque rounded-xl border border-border bg-surface-raised p-4" data-reserva="{{ r.reserva.uuid }}">
             <div class="flex items-start justify-between gap-2">
                 <p class="font-display text-lg font-bold">{{ r.data|dia|capfirst }}</p>
-                {% include "agendamentos/_selo.html" with situacao=r.situacao texto=r.selo %}
+                {% if r.pedido_de_remarcacao %}{% include "agendamentos/_selo.html" with situacao="REMARCACAO_PEDIDA" texto="Remarcação pedida" %}{% else %}{% include "agendamentos/_selo.html" with situacao=r.situacao texto=r.selo %}{% endif %}
             </div>
             <p class="text-base">{% if r.cancelada %}era {% endif %}{{ r.inicio|entre }}</p>
             <p class="mt-1 text-sm text-text-muted">{{ r.reserva.fornecedor.nome }} · {% if r.reserva.fornecedor.tipo == "MOVEL" %}Pet Móvel · vai até você{% else %}Pet Shop{% if r.reserva.taxi_dog %} · taxi dog{% endif %}{% endif %}</p>
             <p class="text-sm text-text-muted">{{ r.animais|nomes_dos_pets }}</p>
             {% if r.expirada %}<p class="mt-2 text-sm text-text-main">O Pix não foi confirmado a tempo.</p>{% endif %}
         </a>
+        {% if r.pedido_de_remarcacao %}<a href="{% url 'escolher_outro_horario' r.pedido_de_remarcacao.uuid %}" class="mt-2 flex min-h-toque items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary" data-escolher-outro>Escolher outro horário</a>{% endif %}
     </li>
     {% empty %}
     <li class="rounded-xl border border-border bg-surface-raised p-4 text-base">{% if anteriores %}Nenhum agendamento anterior.{% else %}Nenhum agendamento marcado.{% endif %}</li>
