@@ -746,6 +746,8 @@ def dados_de_fornecedor(empresa, tipo, duracao=""):
         "endereco_numero": "1",
         "buffer_minutos": 0,
         "duracao_vaga_minutos": duracao,
+        # Obrigatório no móvel desde a T-026 (§3.5.4.5) — o teste da duração não é sobre ele.
+        "deslocamento_medio_minutos": 15 if tipo == Fornecedor.Tipo.MOVEL else "",
         "taxi_dog_modo": Fornecedor.TaxiDogModo.NAO_OFERECE,  # o select da tela sempre manda (T-011)
     }
 
@@ -793,6 +795,9 @@ def dados_para_editar(fornecedor, **mudancas):
         "endereco_numero": fornecedor.endereco_numero or "",
         "buffer_minutos": fornecedor.buffer_minutos,
         "duracao_vaga_minutos": fornecedor.duracao_vaga_minutos or "",
+        # Obrigatório no móvel desde a T-026 (§3.5.4.5): o fornecedor de teste nasce sem.
+        "deslocamento_medio_minutos": fornecedor.deslocamento_medio_minutos
+        or (15 if fornecedor.tipo == Fornecedor.Tipo.MOVEL else ""),
         "taxi_dog_modo": fornecedor.taxi_dog_modo,
         "taxi_dog_preco_centavos": fornecedor.taxi_dog_preco_centavos or "",
     }

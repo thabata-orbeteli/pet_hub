@@ -276,7 +276,7 @@ origem própria.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — previsto, avisos N5/N9, trânsito e tela estão na branch; esperam a Thábata decidir as 4 Dúvidas do PR (só Pet Móvel, o relógio sozinho, a consulta de 1h30, o +15 como coluna) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Produtor de `inicio_previsto` com os avisos do N5; `ATRASO_INFORMADO` e *"Trânsito

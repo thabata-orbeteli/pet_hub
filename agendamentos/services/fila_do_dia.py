@@ -31,9 +31,11 @@ EM_ANDAMENTO, só no Pet Móvel ──"Não compareceu" (mesmo prazo)──► N
   membro além do escopo da empresa (§16.1) — o `OPERADOR` e o dono fazem o mesmo.
 
 Fica de fora, por tarefa: dinheiro da ausência (retenção, E5) e a mensagem ao
-tutor (E6, T-022); o deslize da fila, *"Atrasado"*, o aviso de 1h e o trajeto
-(T-026); aplicar o peso no perfil com o aviso ao tutor (com o motor, §4.5);
+tutor (E6, T-022); *"Atrasado"* e o aviso de 1h (C8); aplicar o peso no perfil com o aviso ao tutor (com o motor, §4.5);
 *"Chegou"* vindo da viagem do taxi dog (T-031).
+
+O deslize da fila — o `inicio_previsto`, *"Trânsito pesado hoje"* e *"Vai atrasar
+no trajeto?"* — mora em `deslize_da_fila.py` (T-026).
 """
 
 import datetime

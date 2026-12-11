@@ -14,6 +14,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from agendamentos.models import Agendamento, Reserva
 from agendamentos.services.agenda_do_dia import agenda_do_dia as montar_agenda
+from agendamentos.services.deslize_da_fila import (
+    AJUSTES_DE_TRAJETO,
+    AjusteRecusado,
+    atrasar_trajeto,
+    ligar_transito,
+)
 from agendamentos.services.eventos import TransicaoInvalida
 from agendamentos.services.fila_do_dia import (
     AcaoRecusada,
@@ -68,7 +74,12 @@ def agenda_do_dia(request):
         # a unidade fica em "Todas", nunca vazia por um filtro que não é dela.
         escolhido = next((r for r in agenda.recursos if str(r.uuid) == recurso), None)
         cartoes = agenda.do_recurso(escolhido) if escolhido else agenda.cartoes
-        unidades.append({"agenda": agenda, "escolhido": escolhido, "cartoes": cartoes})
+        unidade = {"agenda": agenda, "escolhido": escolhido, "cartoes": cartoes}
+        if escolhido and agenda.movel:
+            # Os controles do trajeto (§7.1) são da van escolhida, só no dia de hoje.
+            unidade["transito_ligado"] = escolhido.pk in agenda.transito
+            unidade["proximo"] = agenda.proximo_do_recurso(escolhido)
+        unidades.append(unidade)
     hoje = hoje_parede()
     return render(
         request,
@@ -83,6 +94,7 @@ def agenda_do_dia(request):
             "atualizado_em": agora(),
             "recurso": recurso,
             "registro_tecnico_max": parametro("REGISTRO_TECNICO_MAX_CARACTERES"),
+            "ajustes_de_trajeto": AJUSTES_DE_TRAJETO,
         },
     )
 
@@ -227,3 +239,47 @@ def fila_remanejar(request, agendamento_uuid):
         return f"Atendimento {com_de(ag.pet)} agora com {ag.van or ag.profissional}."
 
     return _acao_da_fila(request, lambda: remanejar_na_fila(membro, agendamento_uuid, recurso_uuid), aviso)
+
+
+# ─── o deslize da fila (T-026, `marca-identidade.md` §7.1 · `fila-do-dia.html` F1) ───
+# Os dois controles falam da VAN, nunca de quem está logado (§17.11.12).
+
+
+@require_POST
+@exige_membro
+def fila_transito(request, van_uuid):
+    """*"Trânsito pesado hoje"* — liga ou desliga para a van, só no dia de hoje."""
+    membro = _membro(request.user)
+    ligado = request.POST.get("ligado") == "1"
+    try:
+        van = ligar_transito(membro, van_uuid, ligado)
+    except Van.DoesNotExist:
+        raise Http404 from None
+    if ligado:
+        messages.success(request, f"Trânsito pesado ligado para a {van} até a meia-noite.")
+    else:
+        messages.success(request, f"Trânsito pesado desligado para a {van}.")
+    return redirect(_voltar(request))
+
+
+@require_POST
+@exige_membro
+def fila_atrasar(request, van_uuid):
+    """*"Vai atrasar no trajeto?"* — +15, +30 ou +45 min na previsão do próximo
+    cliente da van; o combinado não muda."""
+    membro = _membro(request.user)
+    try:
+        minutos = int(request.POST.get("minutos", ""))
+    except ValueError:
+        minutos = 0
+
+    try:
+        agendamento = atrasar_trajeto(membro, van_uuid, minutos)
+    except Van.DoesNotExist:
+        raise Http404 from None
+    except AjusteRecusado as erro:
+        messages.error(request, str(erro))
+    else:
+        previsao = hora_parede(agendamento.inicio_previsto)
+        messages.success(request, f"Previsão {com_de(agendamento.pet)} agora às {previsao}.")
+    return redirect(_voltar(request))

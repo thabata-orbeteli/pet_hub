@@ -1,5 +1,5 @@
 {% load apresentacao %}
-{% comment %}Um cartão da agenda do dia (`agenda-do-dia.html` M1–S5). `com_hora` põe a hora em destaque (lista do celular e de um recurso só); `com_recurso`, a van ou o profissional (lista de "Todas"). Nunca esmaecido (AAA, §17.11.12) e sem a hora em que a reserva foi feita (§17.11.5). O valor e os botões do Pix só existem se o serviço os mandou — o `OPERADOR` recebe `pix` vazio (§16.2). Fila do dia (T-025, `fila-do-dia.html` F1, F4, F5): o status do atendimento, o botão grande com o próximo passo, "Não compareceu" só no prazo e o menu "…" do remanejo — iguais para o dono e o `OPERADOR`.{% endcomment %}
+{% comment %}Um cartão da agenda do dia (`agenda-do-dia.html` M1–S5). `com_hora` põe a hora em destaque (lista do celular e de um recurso só); `com_recurso`, a van ou o profissional (lista de "Todas"). Nunca esmaecido (AAA, §17.11.12) e sem a hora em que a reserva foi feita (§17.11.5). O valor e os botões do Pix só existem se o serviço os mandou — o `OPERADOR` recebe `pix` vazio (§16.2). Fila do dia (T-025, `fila-do-dia.html` F1, F4, F5): o status do atendimento, o botão grande com o próximo passo, "Não compareceu" só no prazo e o menu "…" do remanejo — iguais para o dono e o `OPERADOR`. Deslize (T-026, F1, F4): *"Previsto {hora} · combinado {hora}"* quando a fila deslizou — o combinado nunca muda.{% endcomment %}
 <article class="rounded-xl border border-border bg-surface-raised p-3" data-cartao="{{ c.agendamento.uuid }}">
     <div class="flex flex-wrap items-baseline gap-x-2">
         {% if com_hora %}<span class="font-display text-titulo font-bold">{{ c.inicio|hora }}</span>{% endif %}
@@ -14,6 +14,7 @@
     </div>
     {% if c.servicos %}<p class="mt-2 text-base">{{ c.servicos|join:" · " }}</p>{% endif %}
     <p class="mt-1 text-sm text-text-main" data-onde>{{ c.tutor }} · {% if c.agendamento.van_id %}{{ c.endereco }}{% elif c.taxi_dog %}taxi dog{% if c.endereco %} · {{ c.endereco }}{% endif %}{% else %}leva à loja{% endif %}</p>
+    {% if c.previsto_fila %}<p class="mt-1 text-sm font-semibold text-warning" data-previsto-fila>Previsto {{ c.previsto_fila|hora }} · combinado {{ c.inicio|hora }}</p>{% endif %}
     {% if c.observacao %}<p class="mt-1 text-sm text-text-main" data-observacao>{{ c.observacao }}</p>{% endif %}
     {% if c.previsto %}<p class="mt-1 text-sm font-semibold text-text-main" data-previsto>Previsto: {{ c.previsto }} · Foi: {{ c.recurso }}</p>{% endif %}
     {% if c.passo or c.nao_compareceu or c.livres %}

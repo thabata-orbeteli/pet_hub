@@ -84,11 +84,21 @@ class FornecedorInline(admin.TabularInline):
     # Fornecedor se desativa, não se apaga (§13.8): Reserva e Agendamento
     # apontam para ele com PROTECT — é histórico.
     can_delete = False
-    # `duracao_vaga_minutos` entra porque `Fornecedor.clean()` a exige no MOVEL
-    # (3.5.5.9) — sem o campo, criar um móvel por aqui falharia sem ter onde corrigir.
+    # `duracao_vaga_minutos` e `deslocamento_medio_minutos` entram porque
+    # `Fornecedor.clean()` os exige no MOVEL (3.5.5.9, 3.5.4.5) — sem o campo,
+    # criar um móvel por aqui falharia sem ter onde corrigir.
     # `status` só se lê: muda pelas ações da lista de fornecedores, que passam por
     # `mudar_status` e gravam o histórico (§17.11.19 D20, T-069).
-    fields = ("nome", "tipo", "status", "duracao_vaga_minutos", "endereco_cep", "endereco_logradouro", "endereco_numero")
+    fields = (
+        "nome",
+        "tipo",
+        "status",
+        "duracao_vaga_minutos",
+        "deslocamento_medio_minutos",
+        "endereco_cep",
+        "endereco_logradouro",
+        "endereco_numero",
+    )
     readonly_fields = ("status",)
     show_change_link = True
 

@@ -37,8 +37,10 @@ from agendamentos.models import (
     RegraDisponibilidade,
     StatusAgendamento,
     TipoEvento,
+    TransitoPesado,
 )
 from agendamentos.services import fila_do_dia as fila
+from agendamentos.services.deslize_da_fila import minutos_de_deslize
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
@@ -108,6 +110,10 @@ class Cartao:
     prazo_do_cliente: datetime.datetime
     previsto: object | None  # o recurso de antes do remanejo — "Previsto: Van 2 · Foi: Van 3"
     livres: tuple = ()  # o menu "…": os recursos livres no bloco
+    # ─── o deslize (T-026, §3.6.9) ───
+    # *"Previsto {hora} · combinado {hora}"*: o `inicio_previsto` quando a fila
+    # deslizou ao menos um minuto sobre o combinado; senão, nada a mostrar.
+    previsto_fila: datetime.datetime | None = None
 
     @property
     def rotulo_do_status(self):
@@ -164,6 +170,8 @@ class AgendaDaUnidade:
     linhas: list  # a grade do tablet e do desktop
     vagas_abertas: int  # Pet Móvel: vagas livres no dia, para o "dia sem agendamento"
     cidades: list  # Pet Móvel: as cidades das paradas do dia
+    # Pet Móvel: as vans com *"Trânsito pesado hoje"* ligado no dia (T-026, §7.1).
+    transito: frozenset = frozenset()
 
     @property
     def movel(self):
@@ -189,6 +197,11 @@ class AgendaDaUnidade:
 
     def do_recurso(self, recurso):
         return [cartao for cartao in self.cartoes if cartao.recurso == recurso]
+
+    def proximo_do_recurso(self, recurso):
+        """O próximo cliente da van — o primeiro que ela ainda não alcançou. É a
+        quem o *"Vai atrasar no trajeto?"* soma (`marca-identidade.md` §7.1)."""
+        return next((c for c in self.do_recurso(recurso) if c.status == fila.AGUARDANDO), None)
 
 
 def unidades_do_membro(membro):
@@ -239,12 +252,18 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
         dataclasses.replace(cartao, livres=tuple(fila.recursos_livres(cartao, cartoes, recursos)))
         for cartao in cartoes
     ]
+    transito = frozenset()
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         linhas, vagas_abertas, cidades = _grade_movel(membro, fornecedor, dia, recursos, cartoes)
+        transito = frozenset(
+            TransitoPesado.objects.para(membro)
+            .filter(van__fornecedor=fornecedor, data=dia)
+            .values_list("van_id", flat=True)
+        )
     else:
         linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
         vagas_abertas, cidades = 0, []
-    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades)
+    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito)
 
 
 def _recursos(ativos, cartoes):
@@ -347,7 +366,14 @@ def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos):
         nao_compareceu=fila.pode_declarar_nao_comparecimento(agendamento, momento),
         prazo_do_cliente=fila.prazo_do_cliente(agendamento),
         previsto=_previsto(agendamento, previstos),
+        previsto_fila=_previsto_da_fila(agendamento),
     )
+
+
+def _previsto_da_fila(agendamento):
+    """Só para quem ainda está na fila — o concluído já tem o horário real."""
+    na_fila = agendamento.status in (StatusAgendamento.AGENDADO, StatusAgendamento.EM_ANDAMENTO)
+    return agendamento.inicio_previsto if na_fila and minutos_de_deslize(agendamento) >= 1 else None
 
 
 def _previsto(agendamento, previstos):

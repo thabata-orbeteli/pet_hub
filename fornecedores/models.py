@@ -179,8 +179,13 @@ class Fornecedor(ModeloBase):
         blank=True,
         help_text="Por reserva, não por pet. Só com taxa; no incluso fica em branco.",
     )
-    # Soma na antecedência mínima de quem pede taxi dog (§3.5.7) — por isso
-    # oferecer exige o campo preenchido.
+    # O tempo médio de deslocamento (§3.5.4.5) — vale para os DOIS tipos:
+    # - Pet Shop: soma na antecedência mínima de quem pede taxi dog (§3.5.7) —
+    #   por isso oferecer taxi dog exige o campo preenchido;
+    # - Pet Móvel: é a chegada prevista da van ao próximo cliente depois da
+    #   conclusão do anterior, e a MEDIÇÃO que confirma "trânsito" no aviso de
+    #   atraso (`notificacoes.md` §6.4) — por isso o móvel o exige no `clean()`.
+    # Anulável no banco: o Pet Shop sem taxi dog não precisa dele.
     deslocamento_medio_minutos = models.PositiveIntegerField(null=True, blank=True)
     teto_tempo_fora_minutos = models.PositiveIntegerField(null=True, blank=True)
     # Duração do agendamento (§3.4.3) — os dois tipos.
@@ -255,6 +260,15 @@ class Fornecedor(ModeloBase):
         if self.tipo == self.Tipo.MOVEL and self.duracao_vaga_minutos is None:
             raise ValidationError(
                 {"duracao_vaga_minutos": "Fornecedor móvel precisa da duração da vaga — é o teto das vagas (§3.5.5.6)."}
+            )
+        if self.tipo == self.Tipo.MOVEL and self.deslocamento_medio_minutos is None:
+            raise ValidationError(
+                {
+                    "deslocamento_medio_minutos": (
+                        "Fornecedor móvel precisa do deslocamento médio — é a previsão de chegada da van "
+                        "ao próximo cliente (§3.5.4.5)."
+                    )
+                }
             )
         self._clean_taxi_dog()
 

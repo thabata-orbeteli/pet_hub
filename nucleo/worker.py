@@ -72,6 +72,8 @@ AGENDAMENTOS = (
     {"nome": "Limpar sessões expiradas", "func": "nucleo.worker.limpar_sessoes", "hora": datetime.time(4, 0)},
     # §15.1 — a régua de notificações (T-022): a varredura do estado atual.
     {"nome": "Varrer a régua de notificações", "func": "notificacoes.services.tarefa_de_varrer", "minutos": 1},
+    # N5/N9 (T-026) — o deslize da fila do móvel: recalcula o previsto e avisa.
+    {"nome": "Andar o deslize da fila", "func": "agendamentos.services.deslize_da_fila.tarefa_do_deslize", "minutos": 1},
 )
 
 

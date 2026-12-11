@@ -49,6 +49,21 @@
     </nav>
     {% endif %}
 
+    {% if u.escolhido and a.movel and hoje %}
+    {# "Trânsito pesado hoje" (`marca-identidade.md` §7.1 · `fila-do-dia.html` F1): da van escolhida, vale até a meia-noite. #}
+    <form method="post" action="{% url 'fila_transito' u.escolhido.uuid %}" class="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised p-4" data-transito>{% csrf_token %}
+        <input type="hidden" name="dia" value="{{ dia.isoformat }}">
+        <input type="hidden" name="ligado" value="{% if u.transito_ligado %}0{% else %}1{% endif %}">
+        <div>
+            <p class="text-lg font-semibold" id="transito-{{ u.escolhido.uuid }}">Trânsito pesado hoje</p>
+            <p class="text-sm text-text-muted">Vale para a {{ u.escolhido }}, até a meia-noite. Se ela atrasar no trajeto, os clientes serão avisados de trânsito.</p>
+        </div>
+        <button type="submit" role="switch" aria-checked="{% if u.transito_ligado %}true{% else %}false{% endif %}" aria-labelledby="transito-{{ u.escolhido.uuid }}" class="inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center" data-transito-ligado="{{ u.transito_ligado|yesno:'1,0' }}">
+            <span class="flex h-8 w-14 items-center rounded-full border-2 {% if u.transito_ligado %}justify-end border-brand-primary bg-brand-primary{% else %}border-text-muted bg-surface{% endif %} p-1"><span class="size-5 rounded-full {% if u.transito_ligado %}bg-brand-primary-fg{% else %}bg-text-muted{% endif %}"></span></span>
+        </button>
+    </form>
+    {% endif %}
+
     {% if a.taxi_dog_hoje %}
     <p class="rounded-xl border border-border bg-surface-raised p-3 text-base" data-taxi-dog-hoje><strong class="font-semibold">Taxi dog hoje:</strong> {% for c in a.taxi_dog_hoje %}{{ c.inicio|hora }} ({{ c.pet.nome }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
     {% endif %}
@@ -93,6 +108,21 @@
     <div class="space-y-3 {% if not u.escolhido and a.linhas %}md:hidden{% endif %}" data-lista>
         {% for c in u.cartoes %}{% include "painel/_cartao.html" with com_hora=True com_recurso=u.escolhido|yesno:",1" %}{% endfor %}
     </div>
+    {% if u.proximo and hoje %}
+    {# "Vai atrasar no trajeto?" (`marca-identidade.md` §7.1 · `fila-do-dia.html` F1): soma na previsão do próximo cliente da van, nunca no combinado. #}
+    <div class="rounded-xl border border-border bg-surface-raised p-4" data-atrasar>
+        <p class="text-lg font-semibold">Vai atrasar no trajeto?</p>
+        <div class="mt-2 flex gap-2">
+            {% for minutos in ajustes_de_trajeto %}
+            <form method="post" action="{% url 'fila_atrasar' u.escolhido.uuid %}" class="flex-1">{% csrf_token %}
+                <input type="hidden" name="dia" value="{{ dia.isoformat }}">
+                <button type="submit" name="minutos" value="{{ minutos }}" class="inline-flex min-h-toque w-full items-center justify-center whitespace-nowrap rounded-lg border-2 border-brand-primary bg-surface-raised px-2 text-lg font-semibold text-brand-primary">+{{ minutos }} min</button>
+            </form>
+            {% endfor %}
+        </div>
+        <p class="mt-2 text-sm text-text-muted">Muda só a previsão do próximo cliente da {{ u.escolhido }} ({{ u.proximo.pet.nome }}), nunca o horário combinado. Toque antes de sair ou com a van parada.</p>
+    </div>
+    {% endif %}
     {# As confirmações do Pix, uma vez por cartão: fora da grade e da lista, que repetem o cartão e escondem uma das duas conforme o tamanho — dentro de um bloco escondido a janela não abriria. #}
     {% for c in u.cartoes %}{% if c.pix %}{% include "painel/_dialogos_pix.html" %}{% endif %}{% if c.passo == "pronto" or c.nao_compareceu or c.livres %}{% include "painel/_dialogos_fila.html" %}{% endif %}{% endfor %}
     {% endif %}
