@@ -385,6 +385,9 @@ ficam registrados:
 > **Fechada em 11/12/2026:** a T-086 (#129) e a T-087 (#130) entraram, o `/code-review` da
 > Thábata (item 3, abaixo da tabela) não trouxe bloqueante novo, e a tag
 > **`etapa/E3.5-fechada`** está em `101560a`, o commit revisado. O recorte da E4 começa nela.
+> *(11/12/2026, T-048 — decisão da Thábata: a E6 fechou antes e revisou o recorte inteiro desde
+> esta tag, com o que já tinha entrado da E4; o recorte da E4 passa a começar em
+> `etapa/E6-fechada` — §14.)*
 
 | # | Achado | Onde | Revisor | Encaminhamento |
 |---|---|---|---|---|
@@ -451,3 +454,87 @@ o **A55**. **Nenhum bloqueante novo:** o 1 é o A25 e o 5 é o A26, que a Thába
 | 6 | O *"Total da reserva"* soma o pet cancelado | [agendamentos/services/minhas_reservas.py:170-173] | **= A36 → T-033 · T-035** |
 | 7 | Editar um endereço pode desfazer o *"Usar como padrão"* de outra aba | [contas/services.py:160-169] | **= A45 → G111 (d)** |
 | 8 *(menor)* | Sem limite de envios no *"Esqueci a senha"* e no *"Mandar de novo"* | [contas/views_conta.py:137] | **→ T-041** (já no Objetivo dela) |
+
+## 14. Achados do fechamento da E6
+
+> **T-048, 11/12/2026.** Revisão local do recorte **`etapa/E3.5-fechada`..`b72eecf`** —
+> **inteiro, por decisão da Thábata** (`claude/orquestracao-e-modelos.md` §10.6, *"da última
+> tag até a `main`"*): 14 PRs, 136 arquivos. Entram a E6 — T-021 (#131), T-022 (#134) e
+> T-067 (#133) —, o que já tinha entrado da E4 — T-018 (#124), T-019 (#125), T-023 (#135),
+> T-025 (#136) e T-029 (#137) —, a T-086 (#129), a T-087 (#130), a T-064 (#128) e o ajuste do
+> taxi dog desativado (#132). O recorte da E4 (T-049) passa a começar em `etapa/E6-fechada`
+> (nota no §13). Sete revisores: `revisor-de-notificacoes` (obrigatório),
+> `revisor-de-agenda`, `revisor-financeiro`, `revisor-de-seguranca`, `revisor-de-codigo`
+> (duas metades) e `revisor-de-testes`. As ferramentas do agente (`scripts/`, `.claude/`,
+> `.github/`) ficam com o `/code-review` da Thábata. Cada achado foi conferido no código de
+> `b72eecf` antes de entrar aqui; cada PR já tinha passado pelos revisores dele, e o foco foi o
+> que só aparece com as tarefas juntas.
+>
+> **Item 1 (`docs/arch/telas.md` §17.4).** As telas da E6 são os blocos *"Mensagens
+> simuladas"* e *"Saúde"* do painel da equipe (§17.11.18, da T-022 e da T-021): os dois seguem
+> *"Ainda não disponível"*, com um texto que esperava as duas tarefas já entregues, e sem dono
+> (A56). **Decisão da Thábata: não bloqueia** — viram o **G120**, e o texto passa a citá-lo. A
+> *"Reserva expirada"* da T-067 tem tela e teste.
+>
+> **Um bloqueante, decidido pela Thábata em 11/12:** o A57 virou a **T-088**, e a T-048 espera
+> por ela; a tag vai em `b72eecf`, o commit revisado. Os demais são não bloqueantes, cada um
+> com dono; o A59 (500 ao fechar vaga) foi apontado como bloqueante, e ela decidiu que vai para
+> a T-024. O A76 antecipa o G111 (b) para a T-026 (decisão dela). A T-024 e a T-026 estavam em
+> andamento noutra sessão nesta data — as linhas novas nos blocos delas precisam chegar a elas.
+
+| # | Achado | Onde | Revisor | Encaminhamento |
+|---|---|---|---|---|
+| A56 | **Os blocos *"Mensagens simuladas"* e *"Saúde"* do painel da equipe seguem *"Ainda não disponível"*,** com o texto *"Aparece quando o motor (T-022) começar a gravar o log"* e *"quando o worker (T-021) … estiver no ar"* — as duas já entregues; nenhuma tarefa nem G ligava os blocos | [agendamentos/services/painel_equipe.py:55-56] · [templates/equipe/visao_geral.html:93-101] | item 1 | **→ G120** (não bloqueia, decisão da Thábata); o texto cita o G120 desde a T-048 |
+| A57 | 🔴 **As mensagens por evento não têm produtor nem dono:** *Pix confirmado*, *Reserva cancelada por falta de pagamento* (que sai também na expiração), *Serviço concluído*, *Não comparecimento declarado* e *Móvel — sua vez* (`notificacoes.md` §10, §6.1). A T-067, a T-025 e o *"Recebi o Pix"* dizem *"a mensagem é da E6 (T-022)"*; a T-022 fez só M1–M4 e deixou o resto *"para as tarefas da E4"*. O `TipoMensagem` nem tem os tipos do Pix | [notificacoes/models.py:15-30] · [agendamentos/services/expiracao_pix.py:30-32] · [agendamentos/services/fila_do_dia.py:33-34] · [agendamentos/services/pix_do_fornecedor.py:22] | notificações · testes | **→ T-088** (bloqueante, decisão da Thábata) |
+| A58 | **Ninguém grava `NAO_RESPONDEU`:** o docstring da `Confirmacao` diz que é o motor; a agenda do dia nunca mostra *"Sem resposta"*. No MVP o tutor não tem como responder | [agendamentos/models/reserva.py:177-183] · [agendamentos/services/agenda_do_dia.py:51] | notificações | **→ G121 (f)** — decisão da Thábata: não gravar no MVP; o docstring diz isso desde a T-048 |
+| A59 | **Fechar parada de cidade que saiu de *"Onde atende"* dá 500:** a linha do roteiro e as paradas ficam ativas; *"Tirar do roteiro"* e *"Fechar este horário"* passam pelo `validar_declaracao_movel` e as views não tratam o `ValidationError`; o gerador alarma todo dia | [agendamentos/services/parada_movel.py:316] · [agendamentos/views_vagas.py:321-324, 373-377] · [fornecedores/services.py:503-514] | código | **→ T-024** (decisão da Thábata: não bloqueia a E6) · G122 (a) |
+| A60 | **A M1 pede um Pix já vencido:** o atraso máximo (30 min) é maior que o prazo do Pix (20 min), e a varredura não confere o `pix_no_prazo` — com o worker atrasado, a M1 sai `SIMULADA` entre 21 e 30 min (`docs/arch/modelagem-dados.md` §3.7.3, decisão (2)); não há teste de que a reserva `EXPIRADO` não recebe a régua | [notificacoes/services.py:164-195] | notificações · financeiro · testes | **→ T-088** |
+| A61 | **A varredura não se protege por reserva:** um dado ruim derruba a passada inteira, a cada minuto; com `max_attempts=1` vira só uma `Failure` no Admin, e o `/health/` segue 200 — o sinal de vida só prova o cluster de pé (§4.23) | [notificacoes/services.py:153-216] · [nucleo/worker.py:31-50] | notificações · código · testes | **→ T-088** (o `try` por reserva) · **G120** (a `Failure` no *"Saúde"*) |
+| A62 | **O prazo do Pix congelou, o texto não:** *"não foi confirmado em {N} minutos"* e *"criadas nos últimos {N} min"* com o parâmetro de hoje; docstrings de `pix_aguardando` e `agenda_do_dia` falsos depois da T-067 | [agendamentos/views.py:1056] · [templates/agendamentos/reserva_criada.html:36] · [agendamentos/views_equipe.py:42] · [templates/equipe/pix.html:9, 49] · [agendamentos/services/painel_equipe.py:118-121] · [agendamentos/services/agenda_do_dia.py:9-10] | código · financeiro | **→ G121 (a)** |
+| A63 | **`PIX_PRAZO_MINUTOS` sem piso:** em 0, o CHECK recusa todo checkout (500) | [agendamentos/models/reserva.py:98, 145-146] · [nucleo/parametros.py:57] | código | **→ G121 (b)** |
+| A64 | **A régua tem a própria lista do que *"ainda vale"*,** fora de `STATUS_ATIVOS` | [notificacoes/services.py:164-172] | código | **→ G121 (c)** |
+| A65 | **M3 e M4 no mesmo minuto, às 7h** (atendimento 7h30–11h, sem confirmação) — falta a regra de colisão | [notificacoes/services.py] · `notificacoes.md` §2, §3 | notificações | **→ G121 (d)** — a decidir |
+| A66 | **A M4 deslizada diz *"Faltam 4h"*** quando falta 1h | `notificacoes.md` §10 (M4a) | notificações | **→ G121 (e)** — com o G2 |
+| A67 | **Worker parado por mais que a antecedência:** a M2–M4 devida de atendimento que já passou não ganha linha nenhuma | [notificacoes/services.py:177-184] | notificações | **→ G83** (worker no teste) · **G120** (o *"Saúde"*) |
+| A68 | **O CHECK `reserva_pix_expira_depois_da_criacao` não tem teste de rejeição** | [agendamentos/models/reserva.py:95-99] | testes | **→ G121 (g)** |
+| A69 | **O Admin do django-q2 executa código:** `Schedule` editável (`func="os.system"`) e `resubmit` de qualquer `func` | [config/settings.py:213] · [nucleo/admin.py:76-84] | segurança | **→ G121 (h)** — antes de o worker rodar no teste (T-043) |
+| A70 | **O `OrmQ` é pickle assinado com a `SECRET_KEY`:** com `DEBUG` (chave de dev pública) ou com a chave do G116, quem tem o banco da demonstração roda código no worker ou no Admin | django-q2 · [config/settings.py:42] | segurança | **→ G121 (h)** · G116 · G83 |
+| A71 | **O Admin do agendamento deixa editáveis os 5 campos da 0012**, e o `save_model` só remaneja: a correção some com *"salvo"* | [agendamentos/admin.py:184-210, 257, 328-338] | agenda | **→ G122 (f)** |
+| A72 | **O Admin do roteiro salva por `salvar_padrao`,** sem o D3 e sem levar a mudança às paradas geradas | [agendamentos/admin.py:481-483] · [agendamentos/services/parada_movel.py:366] | agenda · código | **→ G122 (g)** |
+| A73 | **O Pix pendente conta como cliente no *"Tirar do roteiro"*:** a parada fica e, quando o Pix expira, segue aberta e vendendo no lugar antigo | [agendamentos/services/vagas_e_horarios.py:307-317, 360-366] | agenda · testes | **→ T-024** · G122 (b) |
+| A74 | **Deadlock da reserva com *"Horário da loja"* e *"Fechar horário"*** (lock por id × por sequência) → 500 na tela | [agendamentos/views_vagas.py:507-510, 541-550] · [agendamentos/services/vagas_e_horarios.py:639, 813] | agenda | **→ T-024** · G122 (c) |
+| A75 | ***"Fechar o dia todo"* com cliente em andamento** oferece o pedaço que já passou, e o fechamento inteiro falha | [agendamentos/services/vagas_e_horarios.py:788-824] | código | **→ T-024** · G122 (d) |
+| A76 | **O gatilho do G111 (b) disparou:** a T-025 pôs o remanejo na fila do dia; o lock invertido com o *"Recebi o Pix"* e o `criar_reserva` é de uso diário. E a concorrência da fila só é testada em sequência | [agendamentos/services/fila_do_dia.py:269-290] · [agendamentos/services/remanejo.py:113, 159-161] | agenda · testes | **→ T-026** (decisão da Thábata) |
+| A77 | **Taxi dog sem isolamento testado:** `ParadaTaxiDog` e `TentativaContato` sem manager de escopo; a `ViagemTaxiDog` sem teste A×B — a T-030 mostra o endereço completo | [agendamentos/models/taxi_dog.py:59, 117, 179] | segurança · testes | **→ T-030** (com `revisor-de-seguranca`) · T-042 |
+| A78 | **`incluir_parada` aceita `EXPIRADO` e `CANCELADO`** e não confere data nem janela; só o `CANCELADO` tem teste de que libera o lugar | [agendamentos/services/taxi_dog.py:43-48] | agenda · testes | **→ T-030** |
+| A79 | **A regra do taxi dog no `clean()`** lê por FK (§4.1.1); o `IntegrityError` das constraints sai cru; `DEFERRABLE` a decidir antes de existir dado | [agendamentos/models/taxi_dog.py:92-111, 156-166] | código · agenda | **→ T-030** |
+| A80 | ***"Não ofereço"* o taxi dog com reservas futuras já vendidas** só diz *"Taxi dog salvo."* | [fornecedores/services.py:552, 577-578] · [catalogo/views.py:385-386] | financeiro | **→ T-030** |
+| A81 | **O *"Não compareceu"* não olha o taxi dog:** sem ida registrada, grava `NAO_COMPARECEU` com origem `CLIENTE` quando o caso é do fornecedor | [agendamentos/services/fila_do_dia.py:116-129] | financeiro | **→ T-032** |
+| A82 | **O pet shop passou a gravar dado do tutor e do pet** (*"O que foi feito"*, peso medido, a ligação do taxi dog), fora do inventário do §16.4 e do §16.5; o §16.7 ficou desatualizado | [agendamentos/services/fila_do_dia.py] · [agendamentos/models/taxi_dog.py:179] | segurança | **→ T-042** · **T-078** |
+| A83 | **O 403 ao `OPERADOR` só tem teste em `GET`;** falta o A×B no `POST` do roteiro | [agendamentos/views_vagas.py:306, 353, 483, 519] · [catalogo/views.py:126, 229, 330, 423] | segurança | **→ T-075** |
+| A84 | **O Admin do `Profissional` troca a função** com agenda ou viagem futura | [fornecedores/admin.py:383-388] | agenda | **→ G122 (h)** |
+| A85 | **Reabrir pelo Admin a parada fechada pelo roteiro** — o form não limpa o marcador; só a porta do serviço tem teste | [agendamentos/admin.py] (`ParadaMovelForm`) | testes | **→ G122 (i)** |
+| A86 | **Fechar não tem volta na tela** — móvel (`parada_movel_unica` conta a inativa) e Pet Shop (`Bloqueio` sem *"Reabrir"*) | [agendamentos/models/parada_movel.py:136-140] · [agendamentos/views_vagas.py:267] | agenda | **→ G122 (e)** — a decidir |
+| A87 | **Regras copiadas entre módulos de PRs diferentes** (gerador × vagas, cidades do móvel, `_travar`/`_plural`, peso, `VAGAS_MAX`, slug `"banho"`) | [agendamentos/services/vagas_e_horarios.py:386-412] · [agendamentos/services/horizonte.py:94-139] · [agendamentos/services/fila_do_dia.py:72] · [pets/forms.py:20] · [agendamentos/views_vagas.py:61-64] · [catalogo/views.py:219] | código | **→ G122 (j)** |
+| A88 | **O *"Chegou"* não registra quem clicou,** e o docstring diz que sim | [agendamentos/services/fila_do_dia.py:15-17, 167-176] | código | **→ G122 (k)** — T-026 |
+| A89 | **O histórico do pet (G119 (e))** leria o registro técnico de outra empresa se lesse `pet.agendamentos` | [templates/painel/_dialogos_fila.html] | segurança | **→ G119 (e)** (nota) |
+
+> **Conferido sem achado** (resumo dos revisores): a trava do motor — dois `UNIQUE` parciais e o
+> CHECK da `SUPRIMIDA` —, sem duplicata nem com duas varreduras; a janela de silêncio desliza
+> só para frente, e o que passa do início ou do atraso máximo vira `SUPRIMIDA` com motivo; o
+> motor lê o `inicio` combinado, e nada da E4 desloca a régua; relógio só por `nucleo.tempo` e
+> parâmetros no registro; a expiração do Pix com prazo congelado, borda única com o
+> `pix_no_prazo`, lock na ordem do §10.7, idempotente, com as duas corridas testadas em duas
+> conexões; a migration 0015 (backfill, `NOT NULL`, CHECK, nessa ordem); o worker
+> (`garantir_agendamentos` idempotente, `catch_up=False`, sinal de vida com borda de 5 min); o
+> teto `Σ vagas ≤ vans` em toda porta da tela e do gerador, com o `Fornecedor` travado; as
+> exclusion constraints de `Agendamento` intocadas, e as do taxi dog como o SQL do §10.2;
+> `STATUS_ATIVOS` como regra única em vagas, fila e parada; o isolamento das telas novas do dono
+> (`unidade_do_dono`, `.para(membro)`, 404 à empresa B) e da fila do dia; Minha conta (tudo do
+> `PerfilCliente` da sessão, senha conferida antes da unicidade, outras sessões caem, `never_cache`);
+> o `/health/` sem detalhe interno; nenhum segredo no repositório; o preço em lote (T-019) não
+> relê reserva criada; centavos inteiros; o valor do taxi dog congelado; o peso aferido só como
+> medição.
+
+**Item 3 — o `/code-review` da Thábata** *(`claude/orquestracao-e-modelos.md` §10.6; esforço
+**alto**)*: **pendente.**
