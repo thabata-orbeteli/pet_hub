@@ -1291,9 +1291,9 @@ por reserva** e o **horizonte de 30 dias**.
 > ainda"*, mock C4b). **Tardia** = origem `CLIENTE` com menos de `CANCELAMENTO_SEM_CUSTO_HORAS`
 > até o combinado; conta **1 por remarcação** (não por pet) até
 > `REMARCACOES_TARDIAS_POR_RESERVA` (2), e leva o horário até `REMARCACAO_HORIZONTE_DIAS` (30)
-> depois da data **original** da reserva. O contador lê o log: cada `REAGENDADO` grava
+> depois da data **original** da reserva — **só na tardia** (decisão da Thábata, 11/12/2026). O contador lê o log: cada `REAGENDADO` grava
 > `dados = {de, para, remarcacao, tardia, antecedencia_minutos, inicio_original}`. Pet já numa
-> viagem do taxi dog não se remarca por aqui (G125 (b)).
+> viagem do taxi dog não se remarca por aqui — decisão da Thábata, 11/12/2026 (G125 (b)).
  
 #### 3.7.7 Log para auditoria, coluna para cálculo
  
