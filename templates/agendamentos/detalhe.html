@@ -27,6 +27,10 @@
         {% endif %}
     </section>
 
+    {% if pagar_pix %}
+    {% include "agendamentos/_pague_com_pix.html" %}
+    {% endif %}
+
     {% if r.expirada %}
     <section class="rounded-xl border border-border bg-surface-raised p-4 text-base">
         <p>O Pix não foi confirmado a tempo.</p>

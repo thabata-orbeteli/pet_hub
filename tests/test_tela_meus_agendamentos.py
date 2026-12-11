@@ -30,7 +30,7 @@ from nucleo.tempo import fuso_parede
 from pets.models import Raca
 from regioes.models import Regiao
 from pets.services import criar_pet
-from tests.apoio_agenda import HOJE
+from tests.apoio_agenda import AGORA, HOJE
 
 URL_LISTA = "/meus-agendamentos/"
 
@@ -375,6 +375,40 @@ def test_aguardando_pix_tambem_mostra_o_prazo_e_o_selo(tutor, client):
 
     assert "Aguardando Pix" in html
     assert "sexta, 18/09, às 11h" in html
+
+
+@pytest.mark.django_db
+def test_aguardando_pix_no_prazo_o_detalhe_leva_ao_pix(tutor, client, relogio):
+    """A27 (T-067, §17.11.21 item 7): "pagar o Pix pendente" — dentro do prazo, o
+    detalhe traz o bloco da "Reserva criada": valor, chave e até quando."""
+    reserva = _reserva(tutor, dia_(2), 15, status=StatusAgendamento.AGUARDANDO_PAGAMENTO)
+    relogio.momento = AGORA + datetime.timedelta(minutes=19)
+
+    html = client.get(f"{URL_LISTA}{reserva.uuid}/").content.decode()
+
+    assert "Pague com Pix" in html
+    assert tutor.empresa_a.chave_pix in html and tutor.empresa_a.razao_social in html
+    assert "Faça o Pix até as 9h20" in html
+    assert "R$ 90,00" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("status", "minutos"),
+    [
+        (StatusAgendamento.AGUARDANDO_PAGAMENTO, 20),  # o prazo acabou, ainda sem a varredura
+        (StatusAgendamento.AGENDADO, 5),
+        (StatusAgendamento.EXPIRADO, 21),
+    ],
+)
+def test_fora_do_prazo_ou_sem_pix_pendente_o_detalhe_nao_mostra_a_chave(tutor, client, relogio, status, minutos):
+    reserva = _reserva(tutor, dia_(2), 15, status=status)
+    relogio.momento = AGORA + datetime.timedelta(minutes=minutos)
+
+    html = client.get(f"{URL_LISTA}{reserva.uuid}/").content.decode()
+
+    assert "Pague com Pix" not in html
+    assert tutor.empresa_a.chave_pix not in html
 
 
 @pytest.mark.django_db

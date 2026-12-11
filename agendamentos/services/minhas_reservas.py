@@ -21,6 +21,7 @@ import datetime
 from django.db.models import Min, Prefetch
 
 from agendamentos.models import Agendamento, Reserva, StatusAgendamento
+from agendamentos.services.agenda_do_dia import pix_no_prazo
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
 from regioes.models import Regiao
@@ -132,8 +133,19 @@ def reserva_do_tutor(cliente, reserva_uuid):
     return _montar(reserva) if reserva is not None else None
 
 
-def _situacao(agendamentos):
-    status = {a.status for a in agendamentos}
+def _status_visto(agendamento, reserva, momento):
+    """O status que o tutor lê. Pix vencido ainda em `AGUARDANDO_PAGAMENTO` já é
+    *"Reserva expirada"*, pelo relógio, sem esperar a varredura (T-067, A25;
+    decisão da Thábata, 11/12/2026): é o que ele leria um minuto depois, e a
+    chave Pix não aparece com o prazo vencido (§4.18). O banco não muda aqui —
+    quem leva a `EXPIRADO` é o motor (`expiracao_pix`)."""
+    if agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO and not pix_no_prazo(reserva, momento):
+        return StatusAgendamento.EXPIRADO
+    return agendamento.status
+
+
+def _situacao(status_por_agendamento):
+    status = set(status_por_agendamento)
     if status <= _ENCERRADOS_SEM_ATENDIMENTO:
         return CANCELADA
     return next(s for s in _PRIORIDADE_DO_SELO if s in status)
@@ -153,20 +165,22 @@ def prazo_sem_custo(agendamentos):
 
 def _montar(reserva):
     agendamentos = list(reserva.agendamentos.all())
-    situacao = _situacao(agendamentos)
+    momento = agora()
+    vistos = [(a, _status_visto(a, reserva, momento)) for a in agendamentos]
+    situacao = _situacao(status for _, status in vistos)
     # O horário do cartão é o do primeiro pet que ainda vale; o cancelado só manda
     # quando a reserva inteira foi cancelada ("era entre …"). A data é a mesma —
     # os pets de uma reserva são contíguos (`multiplos-pets.md` §3.3).
-    valendo = [a for a in agendamentos if a.status not in _ENCERRADOS_SEM_ATENDIMENTO]
+    valendo = [a for a, status in vistos if status not in _ENCERRADOS_SEM_ATENDIMENTO]
     inicio = (valendo or agendamentos)[0].inicio
     selo_da_reserva = SELO_DO_TUTOR[situacao]
     pets = tuple(
         PetDaReserva(
             agendamento=a,
             em_seguida=a.inicio > inicio,
-            selo=None if SELO_DO_TUTOR[a.status] == selo_da_reserva else SELO_DO_TUTOR[a.status],
+            selo=None if SELO_DO_TUTOR[status] == selo_da_reserva else SELO_DO_TUTOR[status],
         )
-        for a in agendamentos
+        for a, status in vistos
     )
     total = None
     if situacao != CANCELADA:
@@ -177,7 +191,8 @@ def _montar(reserva):
         inicio=inicio,
         data=inicio.astimezone(fuso_parede()).date(),
         situacao=situacao,
-        expirada=all(a.status == StatusAgendamento.EXPIRADO for a in agendamentos),
-        prazo_sem_custo=prazo_sem_custo(agendamentos),
+        expirada=all(status == StatusAgendamento.EXPIRADO for _, status in vistos),
+        # O Pix vencido já não é cancelável para o tutor (expirou pelo relógio).
+        prazo_sem_custo=prazo_sem_custo([a for a, status in vistos if status == a.status]),
         total_centavos=total,
     )
