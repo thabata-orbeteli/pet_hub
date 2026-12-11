@@ -67,6 +67,8 @@ urlpatterns = [
         name='fila_nao_compareceu',
     ),
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/remanejar/', fornecedores_views.fila_remanejar, name='fila_remanejar'),
+    path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
+    path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('pets/<uuid:pet_uuid>/', pets_views.editar_pet, name='editar_pet'),

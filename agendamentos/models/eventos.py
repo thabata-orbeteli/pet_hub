@@ -39,6 +39,25 @@ class TipoEvento(models.TextChoices):
     # muda `inicio`/`fim` e fica fora da E2 inteira. Adia-se a funcionalidade,
     # nunca o espaço no modelo.
     REAGENDADO = "REAGENDADO", "Reagendado"
+    # §3.7.5 (T-026) — o que o CLIENTE foi avisado sobre o deslize da fila:
+    # `dados = {motivo, minutos}`. Não muda status, origem nem `inicio` — só
+    # registra a mensagem que saiu (`notificacoes.md` §6.4).
+    ATRASO_INFORMADO = "ATRASO_INFORMADO", "Atraso informado"
+    # G122 (k), T-026 — *"Chegou"* na fila do dia: não é status (§3.7.2), mas numa
+    # contestação de ausência é preciso saber quem tocou e quando
+    # (`cancelamentos.md` §4.2 item 3). O horário fica em `chegada_real`.
+    CHEGADA = "CHEGADA", "Chegada marcada"
+
+
+class MotivoAtraso(models.TextChoices):
+    """N9 (`notificacoes.md` §6.4) — a variante do aviso de atraso, escolhida
+    pelo SISTEMA nesta ordem: trânsito confirmado → motivo deduzido → genérico.
+    Vai em `AgendamentoEvento.dados["motivo"]` e em `MensagemEnviada.template`."""
+
+    ANTERIOR_DEMOROU = "ANTERIOR_DEMOROU", "Atendimento anterior demorou"
+    TRANSITO = "TRANSITO", "Trânsito (declarado e medido)"
+    A_CAMINHO = "A_CAMINHO", "A caminho"
+    GENERICO = "GENERICO", "Sem motivo"
 
 
 class AtorTipo(models.TextChoices):
@@ -101,7 +120,7 @@ class AgendamentoEvento(ModeloImutavel):
     """
 
     agendamento = models.ForeignKey(Agendamento, on_delete=models.PROTECT, related_name="eventos")
-    tipo = models.CharField(max_length=12, choices=TipoEvento.choices)
+    tipo = models.CharField(max_length=16, choices=TipoEvento.choices)
     de_status = models.CharField(max_length=20, choices=StatusAgendamento.choices, null=True, blank=True)
     para_status = models.CharField(max_length=20, choices=StatusAgendamento.choices, null=True, blank=True)
     # PROTECT e nulável: nulo é o ator SISTEMA (expiração, varredura), que não
@@ -117,7 +136,8 @@ class AgendamentoEvento(ModeloImutavel):
     # §4.6 — campo PRÓPRIO, nunca derivado de `ator_tipo`.
     origem = models.CharField(max_length=10, choices=Origem.choices)
     motivo = models.CharField(max_length=30, choices=MotivoCancelamento.choices, null=True, blank=True)
-    # `antecedencia_minutos`, `motivo_texto` e o de/para do remanejo.
+    # `antecedencia_minutos`, `motivo_texto`, o de/para do remanejo e o
+    # `{motivo, minutos}` do ATRASO_INFORMADO.
     dados = models.JSONField(default=dict, blank=True)
 
     objects = QuerySetDoEvento.as_manager()
@@ -137,7 +157,12 @@ class AgendamentoEvento(ModeloImutavel):
                         & ~Q(de_status=F("para_status"))
                     )
                     | Q(
-                        tipo__in=[TipoEvento.REMANEJADO, TipoEvento.REAGENDADO],
+                        tipo__in=[
+                            TipoEvento.REMANEJADO,
+                            TipoEvento.REAGENDADO,
+                            TipoEvento.ATRASO_INFORMADO,
+                            TipoEvento.CHEGADA,
+                        ],
                         de_status__isnull=True,
                         para_status__isnull=True,
                     )
@@ -145,7 +170,7 @@ class AgendamentoEvento(ModeloImutavel):
                 name="evento_status_coerente_com_tipo",
                 violation_error_message=(
                     "CRIADO tem só o status de destino; TRANSICAO tem os dois, diferentes; "
-                    "REMANEJADO e REAGENDADO não mudam status."
+                    "REMANEJADO, REAGENDADO, ATRASO_INFORMADO e CHEGADA não mudam status."
                 ),
             ),
             # `cancelamentos.md` §9 — motivo é "nulo exceto em cancelamento".

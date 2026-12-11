@@ -20,6 +20,8 @@ import datetime
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import OperationalError
+from psycopg.errors import DeadlockDetected
 
 from agendamentos.models import (
     Agendamento,
@@ -40,6 +42,7 @@ from agendamentos.services.pix_do_fornecedor import (
     receber_pix,
 )
 from contas.models import PerfilCliente
+from fornecedores import views
 from fornecedores.models import Profissional
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
@@ -597,3 +600,27 @@ def agenda_movel(d, apoio_endereco):
     reserva = _reserva(d.fornecedor_a_movel, cliente, **{**apoio_endereco, "endereco_logradouro": "Rua Itu",
                                                         "endereco_numero": "40"})
     _agendar(reserva, pet, local_(14), van=d.van_a, parada=p14)
+
+
+@pytest.mark.parametrize("acao", ["recebi-o-pix", "cancelar-por-falta-de-pagamento"])
+def test_deadlock_no_pix_volta_com_mensagem_e_nao_500(client, d, monkeypatch, acao):
+    """G111 (b), §10.6 — o deadlock com outra ação sobre a mesma reserva (o remanejo
+    pelo Admin ou pela fila, a expiração) vira mensagem, nunca "erro interno". O
+    Postgres desfaz uma das duas; o dono tenta de novo."""
+    def em_deadlock(membro, reserva_uuid):
+        try:
+            raise DeadlockDetected("deadlock detected")
+        except DeadlockDetected as causa:
+            raise OperationalError("deadlock detected") from causa
+
+    monkeypatch.setattr(views, "receber_pix", em_deadlock)
+    monkeypatch.setattr(views, "cancelar_por_falta_de_pagamento", em_deadlock)
+    reserva, agendamento = _pendente_no_fixo(d)
+    _entrar(client, d.membro_dono_a)
+
+    resposta = client.post(f"{URL}reservas/{reserva.uuid}/{acao}/", {"dia": HOJE.isoformat()}, follow=True)
+
+    assert resposta.status_code == 200
+    assert "Outra ação mudou esta reserva agora. Confira a agenda e tente de novo." in resposta.content.decode()
+    agendamento.refresh_from_db()
+    assert agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO

@@ -1087,6 +1087,9 @@ class Command(BaseCommand):
             # T-069: o fornecedor nasce `RASCUNHO`; o do seed já vem aprovado,
             # salvo os do cenário de status (`_status_do_autocadastro`).
             campos.setdefault("status", Fornecedor.Status.APROVADO)
+            if tipo == Fornecedor.Tipo.MOVEL:
+                # Obrigatório no móvel desde a T-026 (`clean()`, §3.5.4.5).
+                campos.setdefault("deslocamento_medio_minutos", DESLOCAMENTO_MEDIO_MINUTOS)
             fornecedor = Fornecedor(
                 empresa=empresa,
                 nome=nome,
@@ -1117,6 +1120,8 @@ class Command(BaseCommand):
                 endereco_numero="100",
                 endereco_bairro_texto="Centro",
                 duracao_vaga_minutos=120,
+                # Obrigatório no móvel desde a T-026 (`clean()`, §3.5.4.5).
+                deslocamento_medio_minutos=DESLOCAMENTO_MEDIO_MINUTOS,
             )
             derivar_regiao_do_endereco(fornecedor)
             fornecedor.full_clean()

@@ -318,6 +318,13 @@ class Agendamento(ModeloBase):
     # `default`: o DEFAULT fica no banco, e o INSERT de quem não conhece a
     # coluna (o código velho na janela do deploy, um INSERT à mão) não quebra.
     registro_tecnico = models.TextField(blank=True, default="", db_default="")
+    # ─── O deslize da fila (T-026, `notificacoes.md` §6.4 · `marca-identidade.md` §7.1) ───
+    # O que o operador somou com *"Vai atrasar no trajeto?"* (+15 · +30 · +45)
+    # na chegada deste cliente. É ENTRADA do cálculo do `inicio_previsto` — a
+    # varredura recalcula o previsto a cada minuto e, sem esta coluna, apagaria
+    # o toque. Nunca mexe no combinado (§3.6.9). Zero = ninguém tocou;
+    # `db_default` pelo mesmo motivo do `registro_tecnico`.
+    atraso_trajeto_minutos = models.PositiveSmallIntegerField(default=0, db_default=0)
 
     objects = QuerySetDoAgendamento.as_manager()
 

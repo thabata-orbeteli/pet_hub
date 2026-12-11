@@ -127,6 +127,22 @@ REGISTRO = {
         "catalogo-servicos.md §6.3 · T-025",
         "Tamanho máximo do 'O que foi feito' da conclusão, contado depois do strip — o mesmo teto da observação do tutor",
     ),
+    # ─── O deslize da fila do móvel (T-026) — notificacoes.md §6.3 ───
+    "DESLIZE_PRIMEIRO_AVISO_MINUTOS": Parametro(
+        20,
+        "notificacoes.md §6.3 (N5)",
+        "Deslize do previsto sobre o combinado a partir do qual o tutor é avisado — abaixo disso é o colchão da grade",
+    ),
+    "DESLIZE_NOVO_AVISO_MINUTOS": Parametro(
+        30,
+        "notificacoes.md §6.3 (N5)",
+        "Depois do primeiro aviso, um novo a cada tantos minutos a mais de deslize (20 → 50 → 80)",
+    ),
+    "ATRASO_CONSULTA_MINUTOS": Parametro(
+        90,
+        "notificacoes.md §6.3 · cancelamentos.md §7",
+        "Deslize em que o aviso vira a consulta com direito de recusa — o deslize da fila para de avisar aqui",
+    ),
 }
 
 

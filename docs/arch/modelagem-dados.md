@@ -1261,6 +1261,13 @@ está indo** — o que está sendo atrasado —, não no que acabou de ser concl
 > **Onde mora a declaração "Trânsito pesado hoje"** é decisão da **tarefa** (plan mode, com o
 > código aberto), não desta seção: é **um registro por van e por data**, que desliga à
 > meia-noite, **sem coluna nova em `Agendamento`**.
+>
+> ✅ **Como foi construído (T-026, 11/12/2026):** tabela `TransitoPesado` (`van`, `data`,
+> `ligado_por`, `UNIQUE (van, data)`) — ligar cria a linha, desligar apaga; amanhã não há
+> linha. O toque *"Vai atrasar no trajeto?"* (+15/+30/+45) é a coluna
+> `Agendamento.atraso_trajeto_minutos` (entrada do cálculo do previsto, nunca do combinado).
+> O produtor do `inicio_previsto` é `agendamentos/services/deslize_da_fila.py`, no worker a
+> cada minuto, só no Pet Móvel; o `ATRASO_INFORMADO` sai junto com cada faixa do aviso.
  
 > **O dinheiro tem log próprio** — `MovimentoFinanceiro`, `docs/arch/financeiro.md` §14.2.
  

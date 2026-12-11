@@ -206,6 +206,8 @@ CAMPOS_DO_AGENDAMENTO = (
     # chama `remanejar`: campo editável aqui seria edição que some em silêncio
     # (§4.23). A única porta de escrita é `criar_reserva`.
     "observacao_atendimento",
+    # T-026 — o "Vai atrasar no trajeto?" do operador: só a fila do dia escreve.
+    "atraso_trajeto_minutos",
     "criado_em",
 )
 

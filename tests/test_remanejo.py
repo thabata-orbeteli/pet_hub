@@ -15,16 +15,18 @@ import datetime
 import pytest
 from django.contrib import admin
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.urls import reverse
 
 from agendamentos.admin import AgendamentoAdmin, CAMPOS_DO_AGENDAMENTO
-from agendamentos.models import Agendamento, AgendamentoEvento, AtorTipo, Origem, StatusAgendamento, TipoEvento
+from agendamentos.models import Agendamento, AgendamentoEvento, AtorTipo, Origem, Reserva, StatusAgendamento, TipoEvento
 from agendamentos.services.eventos import transicionar
 from agendamentos.services.parada_movel import desativar_van
+from agendamentos.services.pix_do_fornecedor import receber_pix
 from agendamentos.services.remanejo import RemanejoInvalido, conferir_remanejo, remanejar, remanejar_em_lote
 from agendamentos.services.reserva import MENSAGEM_HORARIO_OCUPADO, HorarioOcupado
-from fornecedores.models import Profissional, Van
-from tests.apoio_agenda import corrida, criar_agendamento
+from fornecedores.models import Fornecedor, Profissional, Van
+from tests.apoio_agenda import corrida, criar_agendamento, travado_por_outra_conexao
 
 
 def as_(hora, minuto=0):
@@ -106,6 +108,18 @@ def test_remanejo_nao_altera_inicio_fim_nem_parada(agenda, no_movel, van2):
 
     no_movel.refresh_from_db()
     assert (no_movel.inicio, no_movel.fim, no_movel.parada_movel_id, no_movel.status) == antes
+
+
+@pytest.mark.django_db
+def test_remanejo_de_van_zera_o_atraso_de_trajeto(agenda, no_movel, van2):
+    """T-026, Dúvida 4 — o "+15/+30/+45" é o trajeto da van antiga; na van nova
+    ele não vale, e a previsão do pet não pode carregar o atraso de outra rota."""
+    Agendamento.objects.filter(pk=no_movel.pk).update(atraso_trajeto_minutos=30)
+
+    mover(no_movel, van2)
+
+    no_movel.refresh_from_db()
+    assert (no_movel.van, no_movel.atraso_trajeto_minutos) == (van2, 0)
 
 
 @pytest.mark.django_db
@@ -456,3 +470,51 @@ def test_conferir_remanejo_segura_o_agendamento_contra_transicao_concorrente(age
     assert isinstance(de_t2, Agendamento)  # o cancelamento entrou DEPOIS, na fila
     no_fixo.refresh_from_db()
     assert no_fixo.status == StatusAgendamento.CANCELADO
+
+
+# ─── G111 (b), T-026: o remanejo trava só o agendamento ───
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_remanejo_nao_trava_a_reserva_nem_o_fornecedor(agenda, no_movel, van2):
+    """§10.7 — o *"Recebi o Pix"* trava Reserva → Agendamento. Se o remanejo
+    travasse a reserva pelo join do `select_related` (Van → Agendamento →
+    Reserva), a ordem ficaria invertida e os dois se travariam um ao outro.
+    `of=("self",)`: com o remanejo em curso, a reserva e o fornecedor seguem
+    livres para outra conexão."""
+    with transaction.atomic():
+        conferir_remanejo(no_movel, van2)
+        assert travado_por_outra_conexao(Agendamento, no_movel.pk)
+        assert not travado_por_outra_conexao(Reserva, no_movel.reserva_id)
+        assert not travado_por_outra_conexao(Fornecedor, agenda.fornecedor_a_movel.pk)
+
+    with transaction.atomic():
+        mover(no_movel, van2)
+        assert not travado_por_outra_conexao(Reserva, no_movel.reserva_id)
+        assert not travado_por_outra_conexao(Fornecedor, agenda.fornecedor_a_movel.pk)
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_concorrencia_recebi_o_pix_e_remanejo_terminam_os_dois(agenda, van2):
+    """O dono confirma o Pix enquanto outro toque remaneja o mesmo pet. O Pix
+    trava a reserva e o agendamento; o remanejo espera o agendamento e, quando
+    acorda, troca a van do atendimento já AGENDADO. Sem deadlock, sem 500."""
+    pendente = criar_agendamento(
+        agenda,
+        as_(14),
+        as_(15),
+        van=agenda.van_a,
+        parada_movel=agenda.parada_a,
+        reserva=agenda.reserva_a_movel,
+        status=StatusAgendamento.AGUARDANDO_PAGAMENTO,
+    )
+
+    de_t1, de_t2 = corrida(
+        lambda: receber_pix(agenda.membro_dono_a, agenda.reserva_a_movel.uuid),
+        lambda: mover(pendente, van2),
+    )
+
+    assert isinstance(de_t1, list), de_t1
+    assert isinstance(de_t2, Agendamento), de_t2
+    pendente.refresh_from_db()
+    assert (pendente.status, pendente.van) == (StatusAgendamento.AGENDADO, van2)
