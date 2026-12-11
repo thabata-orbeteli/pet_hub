@@ -353,6 +353,7 @@ class FornecedorAdmin(admin.ModelAdmin):
                 validar_van(instancia.fornecedor)
                 if instancia.pk in desativando:
                     desativar_van(instancia)
+                    _avisar_escolhas_retiradas(request, instancia)
                     continue
             elif isinstance(instancia, Veiculo):
                 validar_veiculo(instancia.fornecedor)
@@ -360,6 +361,18 @@ class FornecedorAdmin(admin.ModelAdmin):
                 validar_atendimento_regiao(instancia.fornecedor, instancia.regiao, instancia.tipo)
             instancia.save()
         formset.save_m2m()
+
+
+def _avisar_escolhas_retiradas(request, van):
+    """3.5.5.10 (T-028) — `desativar_van` tirou a van das vagas futuras e do
+    roteiro, que viraram "Qualquer van": o dono fica sabendo."""
+    n = getattr(van, "escolhas_retiradas", 0)
+    if n:
+        messages.info(
+            request,
+            f"A {van.apelido} estava escolhida em {n} vaga{'s' if n > 1 else ''} ou linha{'s' if n > 1 else ''} "
+            "do roteiro, que agora ficam com \"Qualquer van\".",
+        )
 
 
 @admin.register(Van)
@@ -374,6 +387,7 @@ class VanAdmin(admin.ModelAdmin):
         validar_van(obj.fornecedor)
         if form.desativando:
             desativar_van(obj)  # 3.5.5.9 — lock do teto e atendimento marcado
+            _avisar_escolhas_retiradas(request, obj)
         else:
             super().save_model(request, obj, form, change)
 
