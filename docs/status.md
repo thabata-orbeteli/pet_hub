@@ -381,6 +381,10 @@ ficam registrados:
 > **Dois bloqueantes, decididos pela Thábata em 10/12:** A23 e A24 viraram a T-086 e a T-087, e
 > a T-047 espera as duas. A25 e A26 foram apontados como bloqueantes ou quase, e ela decidiu que
 > não bloqueiam. Os demais são não bloqueantes, cada um com dono.
+>
+> **Fechada em 11/12/2026:** a T-086 (#129) e a T-087 (#130) entraram, o `/code-review` da
+> Thábata (item 3, abaixo da tabela) não trouxe bloqueante novo, e a tag
+> **`etapa/E3.5-fechada`** está em `101560a`, o commit revisado. O recorte da E4 começa nela.
 
 | # | Achado | Onde | Revisor | Encaminhamento |
 |---|---|---|---|---|
@@ -415,6 +419,8 @@ ficam registrados:
 | A51 | **O `fila.py --proxima` não avisa dependência aberta sem branch** (a T-017 estava `em andamento` com o PR já mergeado) | [scripts/fila.py] | — (a sessão) | **→ G113** |
 | A52 | **Conferir o `DJANGO_ALLOWED_HOSTS` do Render** (o link de recuperação usa o `Host`); não está no repositório | [config/settings.py] | segurança (não verificado) | **→ T-040** |
 | A53 | **Comentário velho no confirmar:** *"a reserva dupla do mesmo pet ainda não é barrada no servidor"* — é barrada desde a T-013 | [templates/carrinho/confirmar.html:75-77] | código | **→ T-087** (de passagem) |
+| A54 | **O filtro do `DETAIL` (A21) não pega os `params` do log nem os breadcrumbs de logging.** O `_sem_detalhe_do_postgres` limpa o `exception.value`, o `logentry.message`/`formatted` e o `message`, mas o `logentry.params` leva o argumento cru: um `logger.exception("… %s", erro)` com `IntegrityError` manda o `DETAIL`, com celular, e-mail ou o endereço da reserva. E o `before_breadcrumb` só descarta o ViaCEP, então o mesmo log em INFO ou WARNING vira breadcrumb com a mensagem formatada e segue no próximo evento. **Latente:** nenhum `logger` do código passa erro do Postgres como argumento, mas o comentário do próprio filtro cita esse caso como coberto | [config/settings.py:85-106] | `/code-review` | **→ T-040** |
+| A55 | **A `Empresa` criada sem chave Pix não ganha chave depois.** Na empresa que já existe, o Admin deixa `chave_pix` só leitura (a troca é mudança pendente, da T-071), e nenhuma outra porta grava a chave: só o shell conserta. Somado ao A33, o pet shop é aprovado, aparece na busca e recusa todo checkout — com `logger.error`, não em silêncio. Contorno até lá: digitar a chave ao criar a empresa | [fornecedores/admin.py:104-109] · [fornecedores/services.py:351] | `/code-review` | **→ T-071** (a primeira chave) · **T-072** (o A33) |
 
 > **Conferido sem achado** (resumo dos revisores): o isolamento entre empresas na agenda e nas
 > ações do Pix (`.para(membro)`, 403 ao `OPERADOR`, 404 à empresa B); a posse do tutor em pet,
@@ -426,3 +432,22 @@ ficam registrados:
 > passos); nenhum segredo no repositório; o Sentry sem corpo, variáveis locais nem `DETAIL`. O
 > `seed_demo` usa celulares distintos, então a 0006 de `contas` não esbarra em duplicata no
 > banco da demonstração.
+
+**Item 3 — o `/code-review` da Thábata** *(11/12/2026; `claude/orquestracao-e-modelos.md`
+§10.6)*. Esforço `medium`, sobre o mesmo recorte: uma worktree com o HEAD em
+`etapa/E3.x-fechada` e os arquivos de `101560a`, para que o diff fosse o recorte inteiro — 282
+arquivos, com `scripts/`, `.claude/` e `.github/`. Foram **oito achados**, cada um conferido
+no código de `101560a`. Seis já estavam na tabela acima, com dono. Dois são novos, o **A54** e
+o **A55**. **Nenhum bloqueante novo:** o 1 é o A25 e o 5 é o A26, que a Thábata decidiu em
+10/12 que não bloqueiam. O A54 é latente, e o A55 tem contorno.
+
+| # | Achado do `/code-review` | Onde | Encaminhamento |
+|---|---|---|---|
+| 1 | Depois do prazo do Pix, ninguém cancela: o `_pendentes` recusa *"Recebi o Pix"* e *"Cancelar por falta de pagamento"*, e sem a T-067 a reserva fica em `AGUARDANDO_PAGAMENTO` e prende o horário — e também o pet (`PetJaAgendado`) | [agendamentos/services/pix_do_fornecedor.py:95-98] | **= A25 → T-067** |
+| 2 | O `DETAIL` ainda chega ao Sentry pelos `logentry.params` e pelos breadcrumbs de logging | [config/settings.py:95-106] | **A54 → T-040** (novo) |
+| 3 | O tempo de resposta do *"Esqueci a senha"* revela quem tem conta | [contas/views_conta.py:112] | **= A30 → T-041** |
+| 4 | Um pet shop pode ser aprovado sem chave Pix — e, com a empresa criada, a chave não entra mais pelo Admin | [fornecedores/services.py:351] | **= A33 → T-072**; a segunda parte é o **A55 → T-071** (novo) |
+| 5 | O *"segundo toque"* compara só tutor, pet shop e início: o Thor com banho às 14h que volta com banho e tosa cai na reserva antiga, e a tosa some | [agendamentos/views.py:934] | **= A26 → G110 (d)** (o caso *"o Thor sozinho e outros serviços"* já está lá) |
+| 6 | O *"Total da reserva"* soma o pet cancelado | [agendamentos/services/minhas_reservas.py:170-173] | **= A36 → T-033 · T-035** |
+| 7 | Editar um endereço pode desfazer o *"Usar como padrão"* de outra aba | [contas/services.py:160-169] | **= A45 → G111 (d)** |
+| 8 *(menor)* | Sem limite de envios no *"Esqueci a senha"* e no *"Mandar de novo"* | [contas/views_conta.py:137] | **→ T-041** (já no Objetivo dela) |
