@@ -28,10 +28,17 @@ MensagemEnviada
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
-  status_entrega  ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
-  motivo_supressao
-  UNIQUE (reserva_id, agendamento_id, tipo)     ← a trava
+  status_entrega  SIMULADA | ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
+  motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO   ← só na SUPRIMIDA (CHECK)
+  faixa           0, salvo no DESLIZE_FILA (abaixo)
+  UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
+
+> ✅ **Como foi construído (T-022, 11/12/2026):** `SIMULADA` é o status do MVP — o motor decidiu
+> enviar e o envio ficou só no log (envio real é step 2). O `UNIQUE` são **dois índices parciais**
+> (`agendamento_id` nulo × preenchido), porque `NULL` não colide com `NULL` num `UNIQUE` comum.
+> `PASSOU_DO_MOMENTO` registra a varredura que chegou mais de `NOTIFICACAO_ATRASO_MAXIMO_MINUTOS`
+> depois do momento devido (worker parado): o texto já não vale, e o não-envio fica escrito (§4.23).
  
 O `UNIQUE` é o que torna a varredura **idempotente**: rodar de minuto em minuto não manda
 duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.

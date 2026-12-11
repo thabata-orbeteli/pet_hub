@@ -1,1 +1,121 @@
-# Create your models here.
+"""O log do motor de notificações — `docs/arch/motor-notificacoes.md` §15.2 (T-022).
+
+`MensagemEnviada` é a trava da varredura: o motor roda a cada minuto e o
+`UNIQUE` é o que impede a mesma mensagem duas vezes — a mesma família do
+webhook (`docs/arch/financeiro.md` §14.3). No MVP nada sai para a Meta: a linha
+nasce `SIMULADA` (`docs/produto.md`, *Notificações*; envio real é step 2).
+"""
+
+from django.db import models
+from django.db.models import Q
+
+from nucleo.models import ModeloBase
+
+
+class TipoMensagem(models.TextChoices):
+    """§15.2 — a lista inteira, já com o espaço das que outras tarefas produzem
+    (fila, taxi dog, deslize, atraso, conclusão, peso — E4). A T-022 produz só a
+    régua de confirmação: M1 a M4 (`docs/notificacoes.md` §2)."""
+
+    M1 = "M1", "M1 · reserva criada"
+    M2 = "M2", "M2 · confirmação 24h"
+    M3 = "M3", "M3 · lembrete da manhã"
+    M4 = "M4", "M4 · 4h antes"
+    CHAMADA_FILA = "CHAMADA_FILA", "Móvel · sua vez"
+    CHAMADA_TAXI = "CHAMADA_TAXI", "Taxi dog · motorista a caminho"
+    DESLIZE_FILA = "DESLIZE_FILA", "Móvel · a fila atrasou"
+    ATRASO_1H30 = "ATRASO_1H30", "Atraso acima de 1h30"
+    CONCLUIDO = "CONCLUIDO", "Serviço concluído"
+    NAO_COMPARECEU = "NAO_COMPARECEU", "Não comparecimento declarado"
+    PESO = "PESO", "Peso corrigido pelo pet shop"
+
+
+class StatusEntrega(models.TextChoices):
+    """§15.2 + o `SIMULADA` do MVP: o motor decidiu enviar, e o envio ficou só no
+    log. `SUPRIMIDA` não é enfeite — é o não-envio registrado com motivo (§4.23)."""
+
+    SIMULADA = "SIMULADA", "Simulada (só no log)"
+    ENVIADA = "ENVIADA", "Enviada"
+    ENTREGUE = "ENTREGUE", "Entregue"
+    LIDA = "LIDA", "Lida"
+    FALHOU = "FALHOU", "Falhou"
+    SUPRIMIDA = "SUPRIMIDA", "Suprimida"
+
+
+class MotivoSupressao(models.TextChoices):
+    # `docs/notificacoes.md` §3, regra 4: o deslize passou do início do atendimento.
+    JANELA_DE_SILENCIO = (
+        "JANELA_DE_SILENCIO",
+        "Janela de silêncio passou do atendimento",
+    )
+    # A varredura chegou tarde demais (worker parado): o texto já não vale.
+    PASSOU_DO_MOMENTO = "PASSOU_DO_MOMENTO", "Varredura atrasada: passou do momento"
+
+
+class MensagemEnviada(ModeloBase):
+    """Uma linha por mensagem que o motor decidiu — enviada, simulada ou
+    suprimida. `agendamento` é nulo quando a mensagem é da RESERVA
+    (`docs/notificacoes.md` §1.1: uma mensagem por reserva, mencionando os pets).
+
+    PROTECT nas duas FKs: o log é histórico e nada da agenda é apagado em
+    produção (§16.4)."""
+
+    reserva = models.ForeignKey(
+        "agendamentos.Reserva",
+        on_delete=models.PROTECT,
+        related_name="mensagens",
+        verbose_name="reserva",
+    )
+    agendamento = models.ForeignKey(
+        "agendamentos.Agendamento",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="mensagens",
+        verbose_name="agendamento",
+    )
+    tipo = models.CharField("tipo", max_length=16, choices=TipoMensagem.choices)
+    # §15.2: o `DESLIZE_FILA` repete a cada faixa de +30 min, e a chave inclui a
+    # faixa. Zero para todo o resto. O espaço nasce aqui; quem usa é a T-026.
+    faixa = models.PositiveSmallIntegerField("faixa", default=0)
+    # A variante usada (M4A × M4B; no atraso, a variante de motivo — §15.2).
+    template = models.CharField("template", max_length=32, blank=True, default="")
+    enviada_em = models.DateTimeField("enviada em", null=True, blank=True)
+    id_externo = models.CharField("id externo", max_length=128, blank=True, default="")
+    status_entrega = models.CharField(
+        "status de entrega", max_length=10, choices=StatusEntrega.choices
+    )
+    motivo_supressao = models.CharField(
+        "motivo da supressão",
+        max_length=20,
+        choices=MotivoSupressao.choices,
+        blank=True,
+        default="",
+    )
+
+    class Meta:
+        verbose_name = "mensagem enviada"
+        verbose_name_plural = "mensagens enviadas"
+        constraints = [
+            # §15.2 — a trava. Duas parciais porque NULL não colide com NULL num
+            # UNIQUE comum: sem a primeira, a M2 da reserva entraria duas vezes.
+            models.UniqueConstraint(
+                fields=["reserva", "tipo", "faixa"],
+                condition=Q(agendamento__isnull=True),
+                name="mensagem_unica_por_reserva",
+            ),
+            models.UniqueConstraint(
+                fields=["reserva", "agendamento", "tipo", "faixa"],
+                condition=Q(agendamento__isnull=False),
+                name="mensagem_unica_por_agendamento",
+            ),
+            # §4.23 — suprimida sempre diz por quê, e só ela tem motivo.
+            models.CheckConstraint(
+                condition=(Q(status_entrega="SUPRIMIDA") & ~Q(motivo_supressao=""))
+                | (~Q(status_entrega="SUPRIMIDA") & Q(motivo_supressao="")),
+                name="mensagem_suprimida_com_motivo",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · {self.get_status_entrega_display()}"
