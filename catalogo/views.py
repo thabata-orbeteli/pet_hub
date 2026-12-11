@@ -8,14 +8,12 @@ chama e desenha (§4.1)."""
 import uuid
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from contas.acesso import exige_membro
-from contas.models import Membro
+from contas.acesso import exige_membro, unidade_do_dono
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
 from fornecedores.services import (
     CIDADE_INTEIRA,
@@ -60,23 +58,7 @@ MODOS_TAXI = [
 
 
 def _painel(request):
-    """O dono e a unidade da tela. `?unidade=<uuid>` escolhe entre as unidades que
-    o `Membro` alcança (`.para(membro)`, §16.1); ausente ou de fora, vale a
-    primeira — o seletor de unidade é step 2 (`roadmap.md` §8.19)."""
-    membro = Membro.objects.select_related("empresa").filter(user=request.user).order_by("id").first()
-    if membro is None or membro.papel != Membro.Papel.DONO:
-        raise PermissionDenied
-    unidades = Fornecedor.objects.para(membro).order_by("id")
-    escolhida = request.GET.get("unidade") or request.POST.get("unidade") or ""
-    fornecedor = None
-    try:
-        fornecedor = unidades.filter(uuid=uuid.UUID(escolhida)).first() if escolhida else None
-    except ValueError:
-        fornecedor = None
-    fornecedor = fornecedor or unidades.first()
-    if fornecedor is None:
-        raise Http404
-    return fornecedor
+    return unidade_do_dono(request)
 
 
 def _especie(request):

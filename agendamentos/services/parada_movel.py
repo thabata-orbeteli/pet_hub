@@ -340,6 +340,10 @@ def editar_parada(parada, **mudancas):
         if campo not in CAMPOS_EDITAVEIS:
             raise ValueError(f"'{campo}' não é editável — só {', '.join(CAMPOS_EDITAVEIS)}.")
         setattr(parada, campo, valor)
+    if parada.ativa:
+        # Reaberta (pela tela, pelo Admin ou pela linha que volta): já não é a
+        # fechada pelo "Tirar do roteiro" — o CHECK do model exige.
+        parada.fechada_pelo_roteiro = False
     conferir_parada(parada)
     parada.save()
     return parada

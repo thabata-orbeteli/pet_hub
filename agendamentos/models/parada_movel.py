@@ -111,6 +111,10 @@ class ParadaMovel(ModeloBase):
     origem_padrao = models.ForeignKey(
         PadraoParadaMovel, on_delete=models.SET_NULL, null=True, blank=True, related_name="paradas"
     )
+    # Fechada porque o dono tirou a linha do roteiro — e não à mão (o feriado).
+    # A linha que volta reabre só estas (decisão da Thábata, 11/12/2026: abrir e
+    # fechar onde atende não é "big deal"). `db_default`: INSERT fora do ORM.
+    fechada_pelo_roteiro = models.BooleanField(default=False, db_default=False)
 
     objects = QuerySetComFornecedorComoDono.as_manager()
 
@@ -118,6 +122,11 @@ class ParadaMovel(ModeloBase):
         verbose_name = "parada do móvel"
         verbose_name_plural = "paradas do móvel"
         constraints = [
+            # Reabrir apaga o marcador: uma parada aberta nunca está "fechada pelo roteiro".
+            models.CheckConstraint(
+                condition=Q(fechada_pelo_roteiro=False) | Q(ativa=False),
+                name="parada_movel_fechada_pelo_roteiro_so_fechada",
+            ),
             models.CheckConstraint(
                 condition=Q(vagas__gt=0),
                 name="parada_movel_vagas_positiva",
