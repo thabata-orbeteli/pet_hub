@@ -282,9 +282,12 @@ primeiro pet da fila do dia (lista de parada: regra de produto) · migration: me
 > `b72eecf`, e a T-049 começa em `etapa/E6-fechada`. Os achados estão em `docs/status.md` §14.
 > **Item 1:** os blocos *"Mensagens simuladas"* e *"Saúde"* do painel da equipe seguem *"Ainda
 > não disponível"* e **não bloqueiam** (decisão da Thábata) — **G120**. **Um bloqueante** virou
-> tarefa, a **T-088** (as mensagens por evento), e os não bloqueantes têm dono. **Falta:** o
-> item 3 (o `/code-review` alto da Thábata sobre o mesmo recorte, se ainda não estiver no §14)
-> e o item 4 — **a tag vai em `b72eecf`**, o commit revisado, depois de a T-088 entrar.
+> tarefa, a **T-088** (as mensagens por evento), e os não bloqueantes têm dono — PR #140.
+>
+> *(11/12/2026, item 3.)* O `/code-review` alto da Thábata trouxe seis achados: quatro já
+> estavam no §14 e dois são novos, **A90** e **A91** (→ **G124**). **Nenhum bloqueante novo**
+> (decisão da Thábata). **Falta só o item 4:** **a tag vai em `b72eecf`**, o commit revisado,
+> depois de a T-088 entrar; e arquivar.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.5-fechada`.
 
@@ -1479,7 +1482,9 @@ lançar (`docs/status.md` §11.1, item 1).
 
 **Ligar no início do teste — decidir na hora, nada pago antes**:
 - **worker do teste** (G83): o computador da Thábata rodando o worker apontado para o banco da
-  demonstração, nos horários do teste (grátis), **ou** Render pago;
+  demonstração, nos horários do teste (grátis), **ou** Render pago; *(11/12/2026, fechamento da
+  E6)* sem ele, o Pix vencido prende o horário enquanto a tela diz *"expirada"* — o worker roda
+  sempre que o teste estiver aberto, ou a reserva expira na leitura (G83);
 - **o Render Free dorme** (~50 s na primeira visita): monitor de uptime grátis × limite de horas
   de processamento do Neon Free — conferir o limite atual; a agenda do dia atualiza a cada 60 s;
 - **e-mail a terceiros** (G82, T-080): **decidido em 09/12/2026 — sem domínio.** O e-mail só

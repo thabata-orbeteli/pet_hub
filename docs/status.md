@@ -536,5 +536,19 @@ o **A55**. **Nenhum bloqueante novo:** o 1 é o A25 e o 5 é o A26, que a Thába
 > relê reserva criada; centavos inteiros; o valor do taxi dog congelado; o peso aferido só como
 > medição.
 
-**Item 3 — o `/code-review` da Thábata** *(`claude/orquestracao-e-modelos.md` §10.6; esforço
-**alto**)*: **pendente.**
+**Item 3 — o `/code-review` da Thábata** *(11/12/2026; `claude/orquestracao-e-modelos.md`
+§10.6)*. Esforço **alto**, sobre o mesmo recorte: uma worktree com o HEAD em
+`etapa/E3.5-fechada` e os arquivos de `b72eecf`, para que o diff fosse o recorte inteiro — 136
+arquivos, com `scripts/`, `.claude/` e `.github/`. Foram **seis achados**, cada um conferido no
+código de `b72eecf` e na `main` de hoje. Três já estavam na tabela acima, com dono; o 6 também,
+com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante novo**
+(decisão da Thábata): os dois são erros barulhentos, sem dado errado, fora do código da E6.
+
+| # | Achado do `/code-review` | Onde | Encaminhamento |
+|---|---|---|---|
+| 1 | A parada fechada pelo *"Tirar do roteiro"* não reabre no Admin: o `full_clean` do form barra no CHECK `parada_movel_fechada_pelo_roteiro_so_fechada` antes de o `editar_parada` limpar a marca, e o campo é só leitura | [agendamentos/admin.py:134] | **= A85 → G122 (i)** (confirmado: o CHECK recusa) |
+| 2 | Fechar vaga de cidade que o dono deixou de atender dá 500 | [agendamentos/views_vagas.py:322, 375] | **= A59 → T-024** |
+| 3 | *"Fechar das 0h às 16h e das 17h às 0h"* sempre falha no dia de hoje | [agendamentos/services/vagas_e_horarios.py:824] | **= A75 → T-024** |
+| 4 | O *"O que foi feito"* é recusado e o texto se perde: o `maxlength` conta a quebra de linha como 1, o envio manda CRLF (2) — 495 caracteres em 8 linhas chegam com 503 | [agendamentos/services/fila_do_dia.py:221] | **A90 → G124 (a)** (novo) |
+| 5 | Minutos enormes no catálogo e nas condições dão 500 (`DataError` no `smallint` ou `ValidationError` sem tratamento), e o dono perde o que digitou | [catalogo/formularios.py:33] · [fornecedores/services.py:593] | **A91 → G124 (b)** (novo) |
+| 6 | O tutor lê que *"o horário ficou livre"*, mas ele segue preso até o worker rodar — em produção, para sempre (G83) —, e o *"Agendar de novo"* não o encontra; os minutos do texto vêm do parâmetro de hoje | [agendamentos/services/minhas_reservas.py:142] | **= G83 → T-043** (o horário preso; a alternativa de expirar na leitura vai para lá) · **= A62 → G121 (a)** (os minutos e, agora, a frase) — decisão da Thábata: não bloqueia |
