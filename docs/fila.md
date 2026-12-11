@@ -348,7 +348,7 @@ origem própria.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — *(11/12/2026)* feita no PR da branch `tarefa/T-027-remarcacao-contiguidade`; espera 2 Dúvidas (horizonte de 30 dias só na tardia? pet em viagem do taxi dog é recusado?), as duas já com a recomendada no código |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Remarcar move o agendamento e reconfere a contiguidade com os outros pets da
