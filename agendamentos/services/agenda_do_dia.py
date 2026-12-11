@@ -41,7 +41,6 @@ from agendamentos.models import (
 from agendamentos.services import fila_do_dia as fila
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
-from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
 
 # §17.11.5 — o rótulo da confirmação, literal à tabela. A chave é a do ícone no
@@ -58,10 +57,10 @@ _FORA_DA_AGENDA = (StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO)
 
 
 def prazo_do_pix(reserva):
-    """Até quando o Pix da reserva pode ser confirmado ou cancelado — da criação
-    da reserva, `PIX_PRAZO_MINUTOS` (§3.7.3). Fonte única: a tela e as duas
-    ações conferem pelo mesmo instante."""
-    return reserva.criado_em + datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS"))
+    """Até quando o Pix da reserva pode ser confirmado ou cancelado — o prazo
+    CONGELADO na criação (`Reserva.pix_expira_em`, §3.7.3). Fonte única: a tela,
+    as duas ações e a varredura conferem pelo mesmo instante."""
+    return reserva.pix_expira_em
 
 
 def pix_no_prazo(reserva, momento=None):

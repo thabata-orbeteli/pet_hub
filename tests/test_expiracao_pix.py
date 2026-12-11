@@ -43,6 +43,7 @@ from agendamentos.models import (
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade, horarios_livres_fixo
 from agendamentos.services.eventos import transicionar
 from agendamentos.services.expiracao_pix import expirar_pix_vencidos, tarefa_de_expirar_pix
+from agendamentos.services.painel_equipe import pix_aguardando
 from agendamentos.services.parada_movel import declarar_parada, vagas_livres_movel
 from agendamentos.services.pix_do_fornecedor import PixRecusado, receber_pix
 from agendamentos.services.reserva import HorarioOcupado, ItemFixo, ItemMovel, criar_reserva
@@ -166,6 +167,24 @@ def test_o_prazo_e_parametro(fixo, monkeypatch):
     assert _status(reserva) == {StatusAgendamento.AGUARDANDO_PAGAMENTO}
 
     _no_relogio(fixo, 30)
+    expirar_pix_vencidos()
+    assert _status(reserva) == {StatusAgendamento.EXPIRADO}
+
+
+@pytest.mark.django_db
+def test_o_prazo_fica_congelado_na_reserva(fixo, monkeypatch):
+    """A37 (decisão da Thábata, 11/12/2026): o tutor leu "Pague até as {hora}" na
+    criação, e é isso que vale. O parâmetro mudar depois (um deploy) não encurta
+    nem estica o prazo de quem já reservou — nem na varredura, nem no Painel."""
+    reserva = _reservar_fixo(fixo)
+    assert reserva.pix_expira_em == AGORA + 20 * MINUTO
+    monkeypatch.setitem(REGISTRO, "PIX_PRAZO_MINUTOS", Parametro(15, "teste", "prazo encurtado depois"))
+
+    _no_relogio(fixo, 16)
+    assert expirar_pix_vencidos() == []
+    assert [p.reserva.pk for p in pix_aguardando()] == [reserva.pk]
+
+    _no_relogio(fixo, 20)
     expirar_pix_vencidos()
     assert _status(reserva) == {StatusAgendamento.EXPIRADO}
 

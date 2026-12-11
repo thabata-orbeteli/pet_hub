@@ -8,6 +8,8 @@ E2.1: só o esqueleto e as travas do banco; E2.3 trouxe `parada_movel`; E2.5, a
 chega junto com a funcionalidade que a preenche.
 """
 
+import datetime
+
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import RangeBoundary, RangeOperators
 from django.db import models
@@ -18,6 +20,8 @@ from catalogo.models import PrecoServico
 from nucleo.expressoes import NumNonNulls, TsTzRange
 from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase, ModeloImutavel
+from nucleo.parametros import parametro
+from nucleo.tempo import agora
 from pets.models import Pelagem, Porte
 from regioes.model_fields import CampoCep
 
@@ -77,12 +81,23 @@ class Reserva(ModeloBase):
     taxi_dog = models.BooleanField(default=False)
     taxi_dog_valor_centavos = models.PositiveIntegerField(null=True, blank=True)
 
+    # ─── O prazo do Pix, congelado na criação (T-067, A37) ───
+    # "A âncora é o que foi combinado" (§4.17, §4.7): o tutor leu "Pague até as
+    # 14h20" e é isso que vale, mesmo que `PIX_PRAZO_MINUTOS` mude num deploy
+    # depois (decisão da Thábata, 11/12/2026). Quem grava é o `save()` da reserva
+    # nova; a tela, as ações do dono e a varredura leem daqui (`prazo_do_pix`).
+    pix_expira_em = models.DateTimeField("Pix vale até", editable=False)
+
     objects = QuerySetComFornecedorComoDono.as_manager()
 
     class Meta:
         verbose_name = "reserva"
         verbose_name_plural = "reservas"
         constraints = [
+            models.CheckConstraint(
+                condition=Q(pix_expira_em__gt=F("criado_em")),
+                name="reserva_pix_expira_depois_da_criacao",
+            ),
             # §4.19 — o endereço entra inteiro ou não entra: a van não sai com
             # meio endereço. Mesmo idioma de `busca_sem_resultado_pet_inteiro_ou_nenhum`,
             # mais uma volta: "inteiro" é também CEP, logradouro e número não
@@ -125,6 +140,11 @@ class Reserva(ModeloBase):
                 violation_error_message="O valor do taxi dog existe se e só se a reserva tem taxi dog.",
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.pix_expira_em is None:
+            self.pix_expira_em = agora() + datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS"))
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Reserva {self.uuid} · {self.fornecedor}"

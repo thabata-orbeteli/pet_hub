@@ -111,7 +111,7 @@ class PixAguardando:
 
 
 def pix_aguardando(momento=None):
-    """Reservas criadas há menos de `PIX_PRAZO_MINUTOS`, ainda com agendamento em
+    """Reservas ainda dentro do prazo do Pix (`pix_expira_em`), com agendamento em
     `AGUARDANDO_PAGAMENTO` — de qualquer dia de atendimento —, **a que expira
     primeiro no topo** (`docs/arch/modelagem-dados.md` §3.7.3).
 
@@ -120,11 +120,10 @@ def pix_aguardando(momento=None):
     worker (T-067, `expiracao_pix`); sem ele no ar ela some daqui sem aparecer em
     "Expiradas sem Pix" — por isso essa linha segue em `AINDA_NAO_DISPONIVEL`."""
     momento = momento or agora()
-    prazo = datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS"))
     selo = datetime.timedelta(minutes=parametro("PIX_SELO_EXPIRANDO_MINUTOS"))
     reservas = (
         Reserva.objects.filter(
-            criado_em__gt=momento - prazo,
+            pix_expira_em__gt=momento,
             agendamentos__status=StatusAgendamento.AGUARDANDO_PAGAMENTO,
         )
         .distinct()
@@ -135,7 +134,7 @@ def pix_aguardando(momento=None):
                 queryset=Agendamento.objects.select_related("pet").order_by("inicio", "id"),
             )
         )
-        .order_by("criado_em", "id")
+        .order_by("pix_expira_em", "id")
     )
     lista = []
     for reserva in reservas:

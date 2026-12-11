@@ -32,7 +32,6 @@ mensagem ao tutor (*notificacoes.md* §10) é do motor de notificações (T-022)
 que lê o evento.
 """
 
-import datetime
 import logging
 
 from django.db import transaction
@@ -40,7 +39,6 @@ from django.db import transaction
 from agendamentos.models import AtorTipo, Origem, Reserva, StatusAgendamento
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.eventos import transicionar
-from nucleo.parametros import parametro
 from nucleo.tempo import agora
 
 logger = logging.getLogger(__name__)
@@ -67,12 +65,11 @@ def expirar_pix_vencidos(momento=None):
 
 def _candidatas(momento):
     """Leitura sem lock — quem decide é a releitura sob o lock (`pix_no_prazo`).
-    O filtro é a mesma borda de `pix_no_prazo`: vencida é `criado_em + prazo <=
+    O filtro é a mesma borda de `pix_no_prazo`: vencida é `pix_expira_em <=
     momento`."""
-    limite = momento - datetime.timedelta(minutes=parametro("PIX_PRAZO_MINUTOS"))
     return list(
         Reserva.objects.filter(
-            criado_em__lte=limite,
+            pix_expira_em__lte=momento,
             agendamentos__status=StatusAgendamento.AGUARDANDO_PAGAMENTO,
         )
         .distinct()

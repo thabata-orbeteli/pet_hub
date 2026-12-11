@@ -251,61 +251,6 @@ lê as duas listas.
 
 **— Notificações —**
 
-### T-067 · expirar o Pix em 20 min
-
-| | |
-|---|---|
-| **Etapa** | E6 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `parado` — o motor de tempo, o detalhe que leva ao Pix e os testes estão na branch; esperam a Thábata decidir as três Dúvidas de dinheiro do PR (texto do tutor fora do prazo, cancelar depois do prazo, congelar o prazo) |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-> O Pix do MVP tem 20 min, o mesmo prazo do gateway no step 2 (`docs/telas.md`, pergunta 12).
->
-> **Sem worker no Render até o teste** — a T-021 sobe o worker só local, e pagar o
-> worker no teste se decide na T-043 (G83). **A correção não depende dele:** *"Recebi o Pix"* e
-> *"Cancelar por falta de pagamento"* conferem o prazo **no ato** (T-017).
-
-**Objetivo.** Uma tarefa do motor de tempo, a cada minuto, leva toda reserva em
-`AGUARDANDO_PAGAMENTO` há mais de **20 min** (parâmetro configurável) para **`EXPIRADO`**, com
-`ator` e `origem` **`SISTEMA`**, e o horário volta a ficar livre. A transição já existe em
-`TRANSICOES` (`agendamentos/services/eventos.py`) — não há enum novo.
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.7.3, §3.7.4, `docs/arch/concorrencia-agenda.md` §10.4, `architecture.md` §4.23.1 caso 2 ·
-`notificacoes.md` §10 (*"Reserva cancelada por falta de pagamento"* também na expiração) ·
-G71.
-
-**Pronto quando.**
-- testes: com o relógio congelado em `nucleo.tempo.timezone.now`, 19 min não expira (controle)
-  e 21 min expira; duas varreduras seguidas gravam **um** evento só (idempotente); a corrida
-  *"Recebi o Pix"* × expiração, sob lock, termina com um dos dois e o outro recusado — nunca os
-  dois; o horário expirado volta a aparecer na grade (Pet Shop e Pet Móvel); reserva já
-  `AGENDADO` não é tocada (controle); a tarefa está agendada no worker.
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A25, A27, A37, A38; não
-  bloqueante por decisão da Thábata)*:
-  - **o Pix vencido antes da varredura:** a *"Reserva criada"* decide só pelo status e segue
-    mostrando *"Pague até as {hora}"* e a chave Pix depois do prazo; o dono não confirma nem
-    cancela (o prazo é conferido no ato), e o horário fica preso até o worker passar — nem o
-    Admin libera. A *"Reserva criada"* e o detalhe de Meus agendamentos passam a decidir por
-    `pix_no_prazo`. **A decidir no plano (dinheiro):** o texto do tutor fora do prazo e se o
-    dono pode *"Cancelar por falta de pagamento"* depois do prazo, enquanto o status ainda for
-    `AGUARDANDO_PAGAMENTO`;
-  - **o detalhe em Aguardando Pix não leva ao Pix:** sem chave e sem *"Pague até"* — o
-    `docs/arch/telas.md` §17.11.21 (item 7) diz *"Meus agendamentos (ver, cancelar, pagar o Pix pendente)"*;
-    dentro do prazo, o detalhe reaproveita o bloco *"Pague com Pix"* da *"Reserva criada"*;
-  - **o prazo em um lugar só:** `prazo_do_pix` (`agendamentos/services/agenda_do_dia.py`) é a
-    fonte, mas a view `reserva_criada` e o `painel_equipe` refazem a conta; e o prazo de uma
-    reserva já criada é recalculado com o parâmetro de hoje — se o prazo muda num deploy, o
-    tutor que viu *"Pague até as 14h20"* recebe *"o prazo acabou às 14h15"*. **A decidir
-    (dinheiro):** congelar o prazo na reserva;
-  - **teste:** `EXPIRADO` e `CANCELADO` liberam a grade do Pet Shop fixo e o `criar_reserva`
-    do fixo (hoje só o móvel e a constraint têm teste), com o controle em `AGUARDANDO_PAGAMENTO`.
-- tela: nenhuma nova — a agenda (T-017) e a *"Reserva criada"* (T-013) já leem o `EXPIRADO`.
-
-**Para se.** depois da T-021 *(09/12/2026: o worker local; antes só citava a T-021, e a fila não pulava)* · a corrida exigir mudar a ordem de lock (`docs/arch/concorrencia-agenda.md` §10.7).
-
 ### T-022 · motor de notificações por varredura, envio só em log
 
 | | |

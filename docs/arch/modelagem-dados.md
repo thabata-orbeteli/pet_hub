@@ -1199,6 +1199,16 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 >   (`cancelamentos.md` §3; 3.7.4).
 > - ⚠️ **Risco, sem decisão:** o tutor faz o Pix **depois** dos 20 min, a reserva já expirou e
 >   quem devolve é o pet shop — **G71**, observar junto do G68.
+>
+> ✅ **Fechado com a Thábata em 11/12/2026 (T-067, PR #133).** (1) **O prazo é congelado na
+> reserva:** `Reserva.pix_expira_em`, gravado na criação; a tela, as ações do dono, o Painel e a
+> varredura leem dali, e mudar `PIX_PRAZO_MINUTOS` só vale para reserva nova (*"a âncora é o que
+> foi combinado"*). CHECK `reserva_pix_expira_depois_da_criacao`. (2) **O tutor lê "Reserva
+> expirada" pelo relógio**, no instante do prazo, sem esperar a varredura
+> (`minhas_reservas._status_visto`): nunca a chave Pix vencida. O banco só muda com o motor.
+> (3) **Só o sistema expira:** o dono não tem *"Cancelar por falta de pagamento"* depois do prazo —
+> um segundo caminho (CANCELADO × EXPIRADO) para o mesmo fato. Sem worker no ar o horário fica
+> preso, por isso o worker em produção (G83, T-043) é condição do piloto com cliente de verdade.
  
 #### 3.7.4 `origem` — o campo que decide dinheiro
  

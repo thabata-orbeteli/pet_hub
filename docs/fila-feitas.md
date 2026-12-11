@@ -55,3 +55,4 @@
 - T-025 · fila do dia · #136
 - T-029 · viagens e paradas do taxi dog + tentativa de contato · #137
 - T-023 · Vagas (Pet Móvel) e Horários (Pet Shop) · #135
+- T-067 · expirar o Pix em 20 min · #133

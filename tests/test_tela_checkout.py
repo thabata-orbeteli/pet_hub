@@ -184,13 +184,14 @@ def test_o_fixo_cria_a_reserva_com_o_profissional_do_plano_e_a_loja_como_onde(ag
 
 
 @pytest.mark.django_db
-def test_hora_limite_sai_do_criado_em_da_reserva(movel):
+def test_hora_limite_e_o_prazo_gravado_na_reserva(movel):
+    """A37 (T-067): o "Pague até" é o prazo congelado na criação, não um cálculo
+    de agora."""
     _pronto(movel, movel.thor)
     _escolher_parada(movel, movel.parada_a, movel.thor)
     reserva = _reserva_criada(_postar(movel))
-    Reserva.objects.filter(pk=reserva.pk).update(
-        criado_em=datetime.datetime.combine(datetime.date(2026, 9, 16), datetime.time(9, 37), tzinfo=fuso_parede())
-    )
+    criada = datetime.datetime.combine(datetime.date(2026, 9, 16), datetime.time(9, 37), tzinfo=fuso_parede())
+    Reserva.objects.filter(pk=reserva.pk).update(criado_em=criada, pix_expira_em=criada + datetime.timedelta(minutes=20))
 
     texto = _texto(movel.client.get(f"/reservas/{reserva.uuid}/").content.decode())
 
@@ -222,6 +223,24 @@ def test_reserva_expirada_mostra_o_estado_expirado_com_agendar_de_novo_e_o_conta
     assert 'href="tel:1140001234"' in html and "Ligar para o A Móvel" in texto
     assert "Pague até" not in texto and "Chave Pix" not in texto
     assert "fica fora desta reserva" not in texto and str(movel.mel.uuid) not in html  # (d): nunca na expirada
+
+
+@pytest.mark.django_db
+def test_pix_vencido_ja_mostra_reserva_expirada_antes_da_varredura(movel, relogio):
+    """A25 (T-067; decisão da Thábata, 11/12/2026): o prazo acabou e o motor
+    ainda não passou — o status segue `AGUARDANDO_PAGAMENTO`, mas o tutor já lê
+    "Reserva expirada" com "Agendar de novo", e nunca a chave Pix vencida."""
+    reserva = _reservado(movel, movel.thor)
+    relogio.momento = reserva.pix_expira_em
+
+    html = movel.client.get(f"/reservas/{reserva.uuid}/").content.decode()
+    texto = _texto(html)
+
+    assert set(reserva.agendamentos.values_list("status", flat=True)) == {StatusAgendamento.AGUARDANDO_PAGAMENTO}
+    assert "Reserva expirada" in texto
+    assert f'href="{_base(movel.fornecedor)}/carrinho/agendar/?pet={movel.thor.uuid}"' in html
+    assert "Pague até" not in texto and "Chave Pix" not in texto
+    assert "Cancelamento sem custo" not in texto
 
 
 @pytest.mark.django_db
