@@ -64,6 +64,47 @@ REGISTRO = {
         "docs/arch/telas.md §17.11.18",
         "No Painel da equipe, o Pix aguardando ganha o selo amarelo quando falta isto ou menos para expirar",
     ),
+    # ─── Motor de notificações (T-022) — docs/notificacoes.md §2 e §3 ───
+    "JANELA_SILENCIO_INICIO_HORA": Parametro(
+        7,
+        "notificacoes.md §3",
+        "Hora de parede em que a janela de envio abre — o que cai antes desliza para cá",
+    ),
+    "JANELA_SILENCIO_FIM_HORA": Parametro(
+        21,
+        "notificacoes.md §3",
+        "Hora de parede em que a janela fecha (exclusiva) — o que cai a partir dela desliza para a abertura do dia seguinte",
+    ),
+    "REGUA_M2_HORAS_ANTES": Parametro(
+        24,
+        "notificacoes.md §2",
+        "M2, a confirmação: tantas horas antes do horário combinado",
+    ),
+    "REGUA_M3_HORA": Parametro(
+        7,
+        "notificacoes.md §2",
+        "M3, o lembrete da 'manhã do dia': a hora de parede do dia do atendimento",
+    ),
+    "REGUA_M3_TARDE_A_PARTIR_HORA": Parametro(
+        12,
+        "notificacoes.md §2",
+        "M3 sai mesmo com a M2 confirmada quando o atendimento começa DEPOIS desta hora de parede ('após 12h')",
+    ),
+    "REGUA_M4_HORAS_ANTES": Parametro(
+        4, "notificacoes.md §2", "M4: tantas horas antes do horário combinado"
+    ),
+    "REGUA_PROXIMIDADE_MINUTOS": Parametro(
+        120,
+        "notificacoes.md §2.2",
+        "Supressão por proximidade: a mensagem não existe se a reserva foi criada há menos disto do momento dela "
+        "(dá os '> 26h' da M2 e os '> 6h' da M4)",
+    ),
+    "NOTIFICACAO_ATRASO_MAXIMO_MINUTOS": Parametro(
+        30,
+        "docs/arch/motor-notificacoes.md §15.2 · architecture.md §4.23",
+        "Varredura que chega mais tarde que isto depois do momento devido não envia: registra SUPRIMIDA "
+        "(PASSOU_DO_MOMENTO) — o texto ('amanhã', 'faltam 4h') já não vale",
+    ),
     "VIACEP_CONSULTAS_POR_TUTOR_POR_HORA": Parametro(
         20,
         "docs/architecture.md §7, G106 (2) · T-062",
@@ -74,6 +115,17 @@ REGISTRO = {
         "docs/architecture.md §7, G106 (2) · T-062",
         "Teto GLOBAL de consultas ao ViaCEP na última hora, das três portas (tutor, fornecedor, busca anônima) — "
         "protege o IP do servidor do bloqueio do ViaCEP",
+    ),
+    "TOLERANCIA_NAO_COMPARECIMENTO_MINUTOS": Parametro(
+        15,
+        "cancelamentos.md §4.1 · docs/arch/telas.md §17.11.12 · T-025",
+        "Prazo do cliente depois do FIM do bloco combinado: antes disso 'Não compareceu' não existe no painel — "
+        "medido contra o combinado, nunca contra o previsto (§4.17)",
+    ),
+    "REGISTRO_TECNICO_MAX_CARACTERES": Parametro(
+        500,
+        "catalogo-servicos.md §6.3 · T-025",
+        "Tamanho máximo do 'O que foi feito' da conclusão, contado depois do strip — o mesmo teto da observação do tutor",
     ),
 }
 
