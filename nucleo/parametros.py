@@ -75,6 +75,17 @@ REGISTRO = {
         "Teto GLOBAL de consultas ao ViaCEP na última hora, das três portas (tutor, fornecedor, busca anônima) — "
         "protege o IP do servidor do bloqueio do ViaCEP",
     ),
+    "TOLERANCIA_NAO_COMPARECIMENTO_MINUTOS": Parametro(
+        15,
+        "cancelamentos.md §4.1 · docs/arch/telas.md §17.11.12 · T-025",
+        "Prazo do cliente depois do FIM do bloco combinado: antes disso 'Não compareceu' não existe no painel — "
+        "medido contra o combinado, nunca contra o previsto (§4.17)",
+    ),
+    "REGISTRO_TECNICO_MAX_CARACTERES": Parametro(
+        500,
+        "catalogo-servicos.md §6.3 · T-025",
+        "Tamanho máximo do 'O que foi feito' da conclusão, contado depois do strip — o mesmo teto da observação do tutor",
+    ),
 }
 
 

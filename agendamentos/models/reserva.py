@@ -271,6 +271,30 @@ class Agendamento(ModeloBase):
     # é esquecimento (§4.23). Por isso a migration é um `AddField` sem backfill.
     observacao_atendimento = models.TextField(blank=True, default="")
 
+    # ─── A fila do dia (T-025, `docs/arch/telas.md` §17.11.12) ───
+    # Os horários REAIS de cada passo — "log para auditoria, coluna para
+    # cálculo" (§3.7.7): o tempo real por porte (G8) e o deslocamento por
+    # região (`docs/arch/roadmap.md` §8.10) são contas em massa, e o log de
+    # eventos só guarda quem clicou. Nulos até o passo acontecer; o combinado
+    # (`inicio`/`fim`) nunca muda por eles (§3.6.9).
+    # "Chegou" não é status (§3.7.2 não tem esse estado): é `AGENDADO` com a
+    # chegada gravada. "Começar banho" grava `inicio_real` e vai a
+    # `EM_ANDAMENTO`; a conclusão grava `fim_real` e vai a `CONCLUIDO`.
+    chegada_real = models.DateTimeField(null=True, blank=True)
+    inicio_real = models.DateTimeField(null=True, blank=True)
+    fim_real = models.DateTimeField(null=True, blank=True)
+    # A conclusão é "orçamento fechado": dois campos, os dois opcionais
+    # (`catalogo-servicos.md` §6.3.1). O peso é a MEDIÇÃO do pet shop, com
+    # autor e horário no evento da conclusão — não edita o perfil (§4.5).
+    # Nulo = não pesou. O `peso_kg` ao lado é o snapshot do que decidiu o preço,
+    # e os dois não se misturam.
+    peso_aferido_kg = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    # *"O que foi feito"* — o registro técnico do tosador (§6.3). Vazio é
+    # resposta legítima, como na observação do tutor. `db_default` e não só
+    # `default`: o DEFAULT fica no banco, e o INSERT de quem não conhece a
+    # coluna (o código velho na janela do deploy, um INSERT à mão) não quebra.
+    registro_tecnico = models.TextField(blank=True, default="", db_default="")
+
     objects = QuerySetDoAgendamento.as_manager()
 
     class Meta:
@@ -317,6 +341,13 @@ class Agendamento(ModeloBase):
             models.CheckConstraint(
                 condition=Q(fim__gt=F("inicio")),
                 name="agendamento_fim_depois_inicio",
+            ),
+            # Peso zero ou negativo seria um "pesei" que nenhuma balança dá —
+            # e é esse número que a plataforma vai aplicar no perfil (§4.5).
+            models.CheckConstraint(
+                condition=Q(peso_aferido_kg__isnull=True) | Q(peso_aferido_kg__gt=0),
+                name="agendamento_peso_aferido_positivo",
+                violation_error_message="O peso aferido, quando informado, é maior que zero.",
             ),
         ]
 
