@@ -165,9 +165,12 @@ def _remanejar_um(agendamento, recurso, *, ator_user, ator_tipo, origem):
     if anterior_id == travado.pk:
         return atual  # no-op silencioso: salvar o form sem mexer no campo não é erro
     setattr(atual, campo, travado)
-    # Só o campo do recurso: `inicio`, `fim` e `parada_movel` não têm como sair
-    # daqui alterados.
-    atual.save(update_fields=[campo, "atualizado_em"])
+    # O "+15/+30/+45" (T-026) é o atraso de trajeto DAQUELA van: na van nova
+    # ele não vale, e o operador dela toca de novo se precisar.
+    atual.atraso_trajeto_minutos = 0
+    # Só o campo do recurso e o ajuste do trajeto: `inicio`, `fim` e
+    # `parada_movel` não têm como sair daqui alterados.
+    atual.save(update_fields=[campo, "atraso_trajeto_minutos", "atualizado_em"])
     registrar_evento(
         atual,
         TipoEvento.REMANEJADO,

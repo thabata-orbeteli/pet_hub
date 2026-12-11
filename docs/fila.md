@@ -60,7 +60,8 @@ física); depois **T-060 → T-007 → …** na ordem física, com **T-062** log
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
 **T-066** fica no fim do *"— Endurecimento —"*,
 logo antes da T-051 — antes do piloto (T-043). **T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
-lê o `EXPIRADO` que ela grava.
+lê o `EXPIRADO` que ela grava. **T-088** *(11/12/2026)* fica **logo depois da T-032**, antes da T-033:
+a T-033 responde à consulta que a T-088 produz.
 
 **T-068** *(sobra do recorte do `architecture.md`)* fica no
 fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os documentos que ela
@@ -268,30 +269,6 @@ origem própria.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-026 · deslize da fila + motivo do atraso + deslocamento no móvel
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `parado` — previsto, avisos N5/N9, trânsito e tela estão na branch; esperam a Thábata decidir as 4 Dúvidas do PR (só Pet Móvel, o relógio sozinho, a consulta de 1h30, o +15 como coluna) |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Produtor de `inicio_previsto` com os avisos do N5; `ATRASO_INFORMADO` e *"Trânsito
-pesado hoje"*; `deslocamento_medio_minutos` valendo para o móvel (comentário, `clean`).
-
-**Referência.** `docs/status.md` L16, L10 e §8 · N5, N9 · `notificacoes.md` §6.3, §6.4 ·
-`docs/arch/modelagem-dados.md` §3.6.9, §3.5.4.5, §3.7.5.
-
-**Pronto quando.**
-- testes: `inicio` nunca muda, só `inicio_previsto`; aviso aos 20 e aos 50 min, nada abaixo de
-  20; "trânsito" só com declaração **e** medição; móvel sem deslocamento recusado no `clean`.
-- tela: `fila-do-dia.html` — *"Previsto · combinado"* e *"Trânsito pesado hoje"*.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-027 · remarcação que reconfere a contiguidade da reserva
 
 | | |
@@ -403,6 +380,12 @@ de P3; a preferência P5 mora na `Reserva` e é perguntada no carrinho.
 **Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
 horários reais.
 
+> *(11/12/2026, Thábata, na Dúvida 1 da T-026)* **O deslize da fila (T-026) é só do Pet Móvel;
+> o atraso do taxi dog é desta tarefa.** O motorista tem *"Vai atrasar no trajeto?"*
+> (`docs/arch/telas.md` §17.11.13). Os documentos não dizem o que esse toque muda para o tutor do
+> taxi dog (a janela da busca? o *"desça"*? a previsão de retorno, `notificacoes.md` §5.7?):
+> se a tarefa precisar avisar o tutor, é Dúvida, e não se copia a régua do N5 do móvel.
+
 **Referência.** `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.7.7, `docs/arch/roadmap.md` §8.3 ·
 `notificacoes.md` §5.2.
 
@@ -443,6 +426,41 @@ plataforma — status, origem e antecedência são gravados.
 - tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
 
 **Para se.** Dinheiro sem regra escrita nos docs (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+
+### T-088 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8)
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` · `revisor-de-testes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+> *(11/12/2026, Thábata, na Dúvida 3 da T-026)* Nenhuma tarefa produzia a consulta: o deslize
+> (T-026) para de avisar em 1h30, porque dali em diante quem fala é a consulta, e a T-033 só
+> constrói a tela onde o tutor responde. As duas verificações abaixo são a mesma varredura do
+> motor de tempo, por isso andam juntas — e antes da T-033.
+
+**Objetivo.** Varredura no motor de tempo: agendamento em `AGENDADO` cujo horário **combinado**
+(`inicio`, nunca o previsto) + 1h30 já passou dispara a consulta ao tutor (*"Você consegue
+aguardar?"*), uma vez; 30 min antes, o aviso ao painel (*"Você está 1h atrasado no atendimento
+do {pet}…"*) e o status *"Atrasado"* no cartão da fila do dia.
+
+**Referência.** `cancelamentos.md` §7.1, §7.2, §7.5, §7.6 (C8) · `notificacoes.md` §6.3 (o
+deslize para em 90 min) e o texto da consulta · `docs/arch/motor-notificacoes.md` §15 ·
+`fila-do-dia.html` (status *"Atrasado"*) · G119 (c).
+
+**Pronto quando.**
+- testes: mede contra o combinado, nunca contra o previsto (deslizes de 20 em 20 min cruzam a
+  1h30); dispara mesmo sem nenhum toque do fornecedor no dia (§7.5); uma consulta por reserva,
+  rodar de novo não repete; o aviso de 1h sai 30 min antes da consulta e só no painel (sem
+  WhatsApp); limites lidos de parâmetro (90 e 60 min); a empresa B não vê o aviso da A.
+- tela: `fila-do-dia.html` — *"Atrasado"* e o aviso de 1h no painel. A resposta do tutor é da
+  T-033.
+
+**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 **— Telas finais —**
 
@@ -656,7 +674,7 @@ sem divisão"**.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-088 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Busca completa —**
 

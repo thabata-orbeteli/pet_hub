@@ -109,6 +109,18 @@ def test_remanejo_nao_altera_inicio_fim_nem_parada(agenda, no_movel, van2):
 
 
 @pytest.mark.django_db
+def test_remanejo_de_van_zera_o_atraso_de_trajeto(agenda, no_movel, van2):
+    """T-026, Dúvida 4 — o "+15/+30/+45" é o trajeto da van antiga; na van nova
+    ele não vale, e a previsão do pet não pode carregar o atraso de outra rota."""
+    Agendamento.objects.filter(pk=no_movel.pk).update(atraso_trajeto_minutos=30)
+
+    mover(no_movel, van2)
+
+    no_movel.refresh_from_db()
+    assert (no_movel.van, no_movel.atraso_trajeto_minutos) == (van2, 0)
+
+
+@pytest.mark.django_db
 def test_remanejar_para_o_mesmo_recurso_e_no_op_sem_evento(agenda, no_fixo):
     """Salvar o form do Admin sem tocar no campo não é erro — e não é mudança,
     então não vira linha no log."""
