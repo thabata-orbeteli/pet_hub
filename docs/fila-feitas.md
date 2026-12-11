@@ -54,5 +54,6 @@
 - T-021 · worker local + sinal de vida no `/health/` (por variável) + gerador agendado · #131
 - T-025 · fila do dia · #136
 - T-022 · motor de notificações por varredura, envio só em log · #134
+- T-047 · fechar a E3.5 · #127, #138
 - T-029 · viagens e paradas do taxi dog + tentativa de contato · #137
 - T-023 · Vagas (Pet Móvel) e Horários (Pet Shop) · #135
