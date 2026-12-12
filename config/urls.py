@@ -20,7 +20,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
-from agendamentos import views_equipe, views_motorista, views_pedido, views_taxi_dog, views_vagas
+from agendamentos import views_avaliacao, views_equipe, views_motorista, views_pedido, views_taxi_dog, views_vagas
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
@@ -146,6 +146,16 @@ urlpatterns = [
     path('conta/enderecos/<uuid:endereco_uuid>/padrao/', contas_views.endereco_padrao, name='endereco_padrao'),
     path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
     path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
+    path(
+        'meus-agendamentos/pets/<uuid:agendamento_uuid>/avaliar/',
+        views_avaliacao.avaliar_atendimento,
+        name='avaliar_atendimento',
+    ),
+    path(
+        'meus-agendamentos/pets/<uuid:agendamento_uuid>/nao-comparecimento/',
+        views_avaliacao.contestar_nao_comparecimento,
+        name='contestar_nao_comparecimento',
+    ),
     path('remarcacao/<uuid:pedido_uuid>/', views_pedido.escolher_outro_horario, name='escolher_outro_horario'),
     path('equipe/', views_equipe.visao_geral, name='equipe'),
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),

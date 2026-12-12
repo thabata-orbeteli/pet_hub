@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Avaliar · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}Avaliar (T-034, `docs/arch/telas.md` §17.11.7, §17.11.16 · `tutor-agendamentos.html` F). Estrelas + comentário, sem NPS; uma por pet atendido, só do pet shop. Sem JS: as estrelas são `radio`, em ordem 5 → 1 no HTML e de trás para a frente na tela, para o `peer-checked` acender a escolhida e as anteriores.{% endcomment %}
+{% with pet=agendamento.pet f=agendamento.reserva.fornecedor %}
+<a href="{% url 'meu_agendamento' reserva_uuid=agendamento.reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<div class="mx-auto max-w-xl">
+<h1 class="mt-2 font-display text-xl font-bold">Avaliar</h1>
+<p class="text-sm text-text-muted">{{ data|dia|capfirst }} · {{ pet.nome }}</p>
+
+{% if erro %}<p class="mt-4 rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+<form method="post" class="mt-4 space-y-4" data-avaliar>
+    {% csrf_token %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4">
+        <fieldset>
+            <legend class="text-base font-semibold">Como foi o atendimento {{ pet|com_de }} no {{ f.nome }}?</legend>
+            <div class="mt-2 flex flex-row-reverse justify-end gap-2">
+                {% for n in notas reversed %}
+                <input type="radio" name="nota" value="{{ n }}" id="nota-{{ n }}" class="peer sr-only" required{% if nota_marcada == n|stringformat:"s" %} checked{% endif %}>
+                <label for="nota-{{ n }}" class="flex size-12 cursor-pointer items-center justify-center rounded-xl text-text-muted peer-checked:text-brand-accent peer-checked:*:fill-current peer-focus-visible:ring-2 peer-focus-visible:ring-brand-primary"><svg class="size-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg><span class="sr-only">{{ n }} estrela{{ n|pluralize }}</span></label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <label for="comentario" class="mt-3 block text-sm font-semibold">Quer contar mais? <span class="font-normal text-text-muted">· opcional</span></label>
+        <textarea id="comentario" name="comentario" rows="3" maxlength="{{ teto_comentario }}" class="mt-1.5 block min-h-20 w-full rounded-xl border border-text-muted bg-surface-raised px-3 py-2 text-base">{{ comentario }}</textarea>
+    </section>
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg">Enviar avaliação</button>
+    <p class="text-center text-sm text-text-muted">A avaliação é do pet shop, uma por pet atendido.</p>
+</form>
+</div>
+{% endwith %}
+{% endblock %}

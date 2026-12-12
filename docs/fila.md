@@ -418,7 +418,7 @@ existe)* · houver pendência aberta para esta tela em *"Pendências para o desi
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — 12/12/2026: o prazo de 24 horas úteis (contagem e âncora) e o arredondamento da retenção de 50% são Dúvidas de agenda e dinheiro no PR |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > `revisor-de-agenda`: agenda (contestação do `NAO_COMPARECEU` e o prazo de

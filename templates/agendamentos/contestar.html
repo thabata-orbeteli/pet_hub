@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Não comparecimento · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}Contestar o não comparecimento (T-034, `docs/arch/telas.md` §17.11.16 · `tutor-agendamentos.html` G · `marca-identidade.md` §6.3). Começa pelo total (`architecture.md` §4.20): com 50%, retido e devolvido são o mesmo número. No MVP o dinheiro já está com o pet shop — quem devolve é ele, pelo Pix. Prazo de 24 horas úteis da declaração; quem resolve é a equipe.{% endcomment %}
+{% with a=s.agendamento v=s.valores f=s.agendamento.reserva.fornecedor %}
+<a href="{% url 'meu_agendamento' reserva_uuid=a.reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<div class="mx-auto max-w-xl">
+<h1 class="mt-2 font-display text-xl font-bold">Não comparecimento</h1>
+
+<div class="mt-4 space-y-4">
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-valores>
+        <p class="font-display text-lg font-bold">O pet shop informou que {{ a.pet|com_artigo }} não compareceu</p>
+        <p class="mt-1 text-base">{{ data|dia|capfirst }}, às {{ a.inicio|hora }} · {{ f.nome }}</p>
+        <p class="mt-2 text-base">Do total de {{ v.total_centavos|reais }}, {{ v.retido_centavos|reais }} ({{ v.percentual }}%) ficam com o pet shop e o {{ f.nome }} devolve {{ v.devolvido_centavos|reais }} pelo Pix em até 24 horas.</p>
+    </section>
+
+    {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+    {% if s.contestacao %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-contestacao="{{ s.contestacao.estado }}">
+        {% if s.contestacao.estado == "ABERTA" %}
+        <p class="font-semibold">Contestação enviada</p>
+        <p class="mt-1">A equipe da {{ BRAND.name }} analisa e responde pelo WhatsApp. Se a contestação for aceita, o {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, em até 24 horas.</p>
+        {% elif s.contestacao.estado == "ACEITA" %}
+        <p class="font-semibold">Contestação aceita</p>
+        <p class="mt-1">O {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, em até 24 horas. Se não chegar, fale com o pet shop.</p>
+        {% else %}
+        <p class="font-semibold">Contestação recusada</p>
+        <p class="mt-1">A equipe da {{ BRAND.name }} manteve o não comparecimento.</p>
+        {% endif %}
+    </section>
+    {% elif s.pode_contestar %}
+    <form method="post" class="space-y-4" data-contestar>
+        {% csrf_token %}
+        <p class="text-lg font-semibold">Não foi isso que aconteceu?</p>
+        <div>
+            <label for="texto" class="text-sm font-semibold">Conte o que houve</label>
+            <textarea id="texto" name="texto" rows="4" required maxlength="{{ teto_texto }}" placeholder="Ex: eu estava em casa e a van não apareceu" class="mt-1.5 block min-h-24 w-full rounded-xl border border-text-muted bg-surface-raised px-3 py-2 text-base">{{ texto }}</textarea>
+        </div>
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg">Enviar contestação</button>
+        <div class="flex gap-2 rounded-xl bg-surface px-3 py-3 text-base text-text-main"><svg class="size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Você pode contestar até <strong class="font-semibold" data-prazo>{{ s.prazo|ate_o_dia }}</strong> ({{ horas_uteis }} horas úteis). A equipe da {{ BRAND.name }} analisa e responde pelo WhatsApp. Se a contestação for aceita, o {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, no mesmo prazo.</p></div>
+    </form>
+    {% elif s.prazo %}
+    <p class="rounded-xl bg-surface px-3 py-3 text-base" data-prazo-encerrado>O prazo para contestar terminou {{ s.prazo|ate_o_dia }}.</p>
+    {% else %}
+    <p class="rounded-xl bg-surface px-3 py-3 text-base" data-sem-prazo>Não foi isso que aconteceu? Fale com a equipe da {{ BRAND.name }}.</p>
+    {% endif %}
+</div>
+</div>
+{% endwith %}
+{% endblock %}
