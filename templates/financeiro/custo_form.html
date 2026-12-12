@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{% if custo %}Editar custo{% else %}Adicionar custo{% endif %} · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+
+{% block content %}
+{% comment %}Adicionar e editar custo — T-036 · `docs/arch/modelagem-dados.md` §3.9.4 · `custos-pet-shop.html` 3–5, 7, 9, 13–21, D2, T2. Nada vem marcado: frequência, van e divisão são respostas que faltam até o dono escolher. "Da empresa" abre "Dividir entre as vans?"; "Dividir entre" abre as vans (com "Todas") e "Como?". Pet Shop com taxi dog pergunta "De onde?". Categoria opcional: sem escolha, grava "Outro". No custo que repete, a edição muda o valor "a partir de qual mês" e mostra os valores deste custo (19); para onde ele vai não muda aqui. Mês que já passou: a janela de confirmação lista os meses que mudam (15, 16, 20). Coluna de até 560 px no desktop.{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{% if custo %}{{ texto_do_destino|default:"" }}{% else %}Custos de {{ nome_do_mes }}{% endif %}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">{% if custo %}Editar custo{% else %}Adicionar custo{% endif %}</h1>
+</header>
+
+{% if faltas %}
+<div class="mt-4 rounded-xl bg-danger-bg p-4 text-danger" role="alert" data-faltas>
+    <p class="text-base font-semibold">{% if faltas == 1 %}Falta 1 resposta. Ela está marcada abaixo.{% else %}Faltam {{ faltas }} respostas. Elas estão marcadas abaixo.{% endif %}</p>
+</div>
+{% endif %}
+
+<form method="post" id="custo-form" class="mt-4 space-y-5" data-custo-form novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+    <input type="hidden" name="mes_da_lista" value="{{ mes_da_lista|date:'Y-m' }}">
+
+    <div>
+        <label for="descricao" class="block font-semibold">Descrição</label>
+        <input id="descricao" name="descricao" type="text" maxlength="120" value="{{ campos.descricao }}" placeholder="Ex.: aluguel, salário, combustível" class="mt-1 min-h-toque w-full rounded-lg border {% if erros.descricao %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3"{% if erros.descricao %} aria-invalid="true" aria-describedby="erro-descricao"{% endif %}>
+        {% if erros.descricao %}<p id="erro-descricao" class="mt-1 text-sm text-danger">{{ erros.descricao }}</p>{% endif %}
+    </div>
+
+    {% if mensal_salvo and trechos|length > 1 %}
+    <section data-valores>
+        <h2 class="font-semibold">Valores deste custo</h2>
+        <ul class="mt-1 divide-y divide-border rounded-lg border border-border bg-surface-raised">
+            {% for t in trechos %}<li class="flex justify-between gap-4 px-3 py-2 text-base"><span>{{ t.periodo }}{% if t.atual %} · <strong class="font-semibold">atual</strong>{% endif %}</span><span class="font-semibold whitespace-nowrap">{{ t.valor|reais }}</span></li>{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <div>
+        <label for="valor" class="block font-semibold">Valor</label>
+        <div class="mt-1 flex items-center gap-2"><span aria-hidden="true">R$</span><input id="valor" name="valor" type="text" inputmode="decimal" value="{{ campos.valor }}" placeholder="0,00" class="min-h-toque w-full rounded-lg border {% if erros.valor %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3"{% if erros.valor %} aria-invalid="true" aria-describedby="erro-valor"{% endif %}></div>
+        {% if erros.valor %}<p id="erro-valor" class="mt-1 text-sm text-danger">{{ erros.valor }}</p>{% endif %}
+    </div>
+
+    <fieldset>
+        <legend class="font-semibold">Com que frequência?</legend>
+        {% if mensal_salvo %}
+        <p class="mt-1 text-base" data-desde>Todo mês, desde {{ desde }}</p>
+        {% else %}
+        <div class="mt-1">{% include "catalogo/_seletor.html" with nome="frequencia" valor=campos.frequencia opcoes=frequencias rotulo="Com que frequência?" %}</div>
+        {% if erros.frequencia %}<p class="mt-1 text-sm text-danger">{{ erros.frequencia }}</p>{% endif %}
+        {% endif %}
+    </fieldset>
+
+    <div>
+        <label for="mes" class="block font-semibold" data-rotulo-mes>{% if mensal_salvo or campos.frequencia == 'MENSAL' %}A partir de qual mês?{% else %}Em qual mês?{% endif %}</label>
+        <select id="mes" name="mes" class="mt-1 min-h-toque w-full rounded-lg border {% if erros.mes %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3">
+            {% for v, r in meses_da_edicao|default:meses %}<option value="{{ v }}"{% if campos.mes == v %} selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+        <p class="mt-1 text-sm text-text-muted" data-dica-mes>{% if mensal_salvo %}Vale deste mês em diante, até a próxima mudança. Os meses anteriores não mudam.{% elif campos.frequencia == 'MENSAL' %}Repete todo mês até parar.{% elif campos.frequencia == 'AVULSO' %}Entra inteiro neste mês, mesmo que dure mais.{% endif %}</p>
+        {% if erros.mes %}<p class="mt-1 text-sm text-danger">{{ erros.mes }}</p>{% endif %}
+    </div>
+
+    {% if not mensal_salvo %}
+    {% if pergunta_a_van %}
+    <fieldset>
+        <legend class="font-semibold">De qual van?</legend>
+        <div role="radiogroup" aria-label="De qual van?" class="mt-1 inline-flex flex-wrap gap-1 rounded-lg border border-border bg-surface p-1" data-onde>
+            {% for van in vans %}
+            <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-md px-3 text-sm text-text-main has-[:checked]:bg-surface-raised has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="onde" value="{{ van.uuid }}"{% if campos.onde == van.uuid|stringformat:"s" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ van.apelido }}</label>
+            {% endfor %}
+            <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-md px-3 text-sm text-text-main has-[:checked]:bg-surface-raised has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="onde" value="EMPRESA"{% if campos.onde == 'EMPRESA' %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Da empresa</label>
+        </div>
+        {% if erros.destino %}<p class="mt-1 text-sm text-danger">{{ erros.destino }}</p>{% endif %}
+    </fieldset>
+
+    <fieldset class="{% if campos.onde != 'EMPRESA' %}hidden{% endif %}" data-se-empresa>
+        <legend class="font-semibold">Dividir entre as vans?</legend>
+        <div class="mt-1">{% include "catalogo/_seletor.html" with nome="dividir" valor=campos.dividir opcoes=opcoes_dividir rotulo="Dividir entre as vans?" %}</div>
+        <p class="mt-1 text-sm text-text-muted">“Não dividir” entra só no resultado da empresa, fora da margem das vans.</p>
+        {% if erros.dividir %}<p class="mt-1 text-sm text-danger">{{ erros.dividir }}</p>{% endif %}
+
+        <div class="mt-3 space-y-3 {% if campos.dividir != 'sim' %}hidden{% endif %}" data-se-dividir>
+            <fieldset>
+                <legend class="font-semibold">Quais vans?</legend>
+                <div class="mt-1 flex flex-wrap gap-2">
+                    <button type="button" class="inline-flex min-h-toque items-center rounded-lg border border-border bg-surface-raised px-3 text-sm font-semibold text-brand-primary" data-todas>Todas</button>
+                    {% for van in vans %}
+                    <label class="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm has-[:checked]:font-semibold has-[:checked]:text-brand-primary"><input type="checkbox" name="vans" value="{{ van.uuid }}"{% if van.uuid|stringformat:"s" in campos.vans %} checked{% endif %} class="size-5"> {{ van.apelido }}</label>
+                    {% endfor %}
+                </div>
+                {% if erros.vans %}<p class="mt-1 text-sm text-danger">{{ erros.vans }}</p>{% endif %}
+            </fieldset>
+            <fieldset>
+                <legend class="font-semibold">Como?</legend>
+                <div class="mt-1">{% include "catalogo/_seletor.html" with nome="rateio" valor=campos.rateio opcoes=opcoes_rateio rotulo="Como dividir?" %}</div>
+                <p class="mt-1 text-sm text-text-muted">Divide só entre as vans marcadas. Muda só o “resultado com rateio”; a margem de cada van não muda.</p>
+                {% if erros.rateio %}<p class="mt-1 text-sm text-danger">{{ erros.rateio }}</p>{% endif %}
+            </fieldset>
+        </div>
+    </fieldset>
+    {% elif pergunta_de_onde %}
+    <fieldset>
+        <legend class="font-semibold">De onde?</legend>
+        <div class="mt-1">{% include "catalogo/_seletor.html" with nome="destino" valor=campos.destino opcoes=opcoes_de_onde rotulo="De onde?" %}</div>
+        {% if erros.destino %}<p class="mt-1 text-sm text-danger">{{ erros.destino }}</p>{% endif %}
+    </fieldset>
+    {% endif %}
+    {% endif %}
+
+    <div>
+        <label for="categoria" class="block font-semibold">Categoria <span class="font-normal text-text-muted">· opcional</span></label>
+        <select id="categoria" name="categoria" class="mt-1 min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3">
+            <option value="">Sem categoria (fica como Outro)</option>
+            {% for v, r in categorias %}<option value="{{ v }}"{% if campos.categoria == v %} selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+    </div>
+
+    <div class="space-y-2">
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-salvar>{% if mensal_salvo %}Salvar a partir do mês escolhido{% else %}Salvar custo{% endif %}</button>
+        {% if custo and mensal_salvo %}
+        <a href="{% url 'custo_parar' custo.uuid %}?unidade={{ fornecedor.uuid }}&amp;mes={{ mes_da_lista|date:'Y-m' }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger" data-parar>Parar de repetir</a>
+        {% elif custo %}
+        <a href="{% url 'custo_apagar' custo.uuid %}?unidade={{ fornecedor.uuid }}&amp;mes={{ mes_da_lista|date:'Y-m' }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger" data-apagar>Apagar custo</a>
+        {% endif %}
+        <a href="{{ url_lista }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Cancelar</a>
+    </div>
+</form>
+
+{% if confirmar %}
+<dialog class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="confirmar-titulo" data-confirmar data-abrir>
+    <h2 id="confirmar-titulo" class="font-display text-titulo font-bold">{{ confirmar.titulo }}</h2>
+    <p class="mt-2 text-base" data-meses-afetados>{{ confirmar.frase }}</p>
+    {% if confirmar.depois %}<p class="mt-1 text-base">{{ confirmar.depois }}</p>{% endif %}
+    <button type="submit" form="custo-form" name="confirmado" value="sim" class="mt-4 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-confirmar-salvar>Salvar</button>
+    <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+</dialog>
+{% endif %}
+
+<script>
+(function () {
+    var form = document.querySelector("[data-custo-form]");
+    var abrir = document.querySelector("dialog[data-abrir]");
+    if (abrir && abrir.showModal) { abrir.showModal(); }
+    if (!form) { return; }
+    function marcado(nome) {
+        var el = form.querySelector('input[name="' + nome + '"]:checked');
+        return el ? el.value : "";
+    }
+    function atualizar() {
+        var empresa = form.querySelector("[data-se-empresa]");
+        if (empresa) { empresa.classList.toggle("hidden", marcado("onde") !== "EMPRESA"); }
+        var dividir = form.querySelector("[data-se-dividir]");
+        if (dividir) { dividir.classList.toggle("hidden", marcado("dividir") !== "sim"); }
+        var frequencia = marcado("frequencia");
+        var rotulo = form.querySelector("[data-rotulo-mes]");
+        var dica = form.querySelector("[data-dica-mes]");
+        if (frequencia && rotulo && dica) {
+            rotulo.textContent = frequencia === "MENSAL" ? "A partir de qual mês?" : "Em qual mês?";
+            dica.textContent = frequencia === "MENSAL" ? "Repete todo mês até parar." : "Entra inteiro neste mês, mesmo que dure mais.";
+        }
+    }
+    form.addEventListener("change", atualizar);
+    var todas = form.querySelector("[data-todas]");
+    if (todas) {
+        todas.addEventListener("click", function () {
+            form.querySelectorAll('input[name="vans"]').forEach(function (c) { c.checked = true; });
+        });
+    }
+})();
+</script>
+{% endblock %}

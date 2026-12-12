@@ -477,7 +477,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — 6 Dúvidas de dinheiro e de regra no PR (o que entra na receita, arredondamento do rateio, van desativada na divisão) |
 | **Merge** | `manual` |
 
 > `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)

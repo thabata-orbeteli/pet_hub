@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Resultado do mês · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+{% block largura %}max-w-5xl{% endblock %}
+
+{% block content %}
+{% comment %}Resultado do mês — T-036 · `docs/arch/telas.md` §17.11.15 · `resultado-do-mes.html` R1–R7. Pet Móvel: por van, a margem (decide) separada do resultado com rateio (só fecha o total), a linha "Custos da empresa, sem dividir" e o lucro (`modelagem-dados.md` §3.9.5, `architecture.md` §4.20). Celular: um cartão por van (R3); tablet e desktop: a tabela (R1, R4). Pet Shop: a loja inteira, o taxi dog em linha própria só com custo lançado (R2, R5, R6). Mês sem custo: só a receita (R7). Só o dono (§16.2). O menu lateral é da T-075.{% endcomment %}
+<header class="flex flex-wrap items-end justify-between gap-3">
+    <div class="space-y-1">
+        <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+        <h1 class="font-display text-titulo-pagina font-bold">Resultado do mês</h1>
+        <p class="hidden text-base text-text-muted md:block">{% if movel %}Quanto sobra em cada van{% else %}Quanto sobra na loja{% endif %}</p>
+    </div>
+    <a href="{{ url_custos }}" class="inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-lancar-custos>Lançar custos</a>
+</header>
+
+<div class="mt-3">{% include "financeiro/_mes.html" %}</div>
+
+{% if not r.tem_custo %}
+{# R7 — sem custo, margem e lucro seriam a receita inteira, um número que vai mudar (§4.18). #}
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-sem-custo>
+    <p class="text-base font-semibold">Nenhum custo lançado em {{ mes_curto }}.</p>
+    <p class="mt-1 text-base">Por enquanto, {% if movel %}a margem de cada van é igual à receita dela{% else %}o resultado da loja é igual à receita{% endif %}. Lance os custos para ver quanto sobra.</p>
+    <div class="mt-4 flex items-baseline justify-between gap-4 border-t border-border pt-3">
+        <p class="text-base">Receita de {{ mes_curto }}</p>
+        <p class="font-display text-titulo font-bold whitespace-nowrap" data-receita>{{ r.receita|reais }}</p>
+    </div>
+</section>
+
+{% elif movel %}
+{# R3 — celular: um cartão por van, a margem em destaque e o rateado menor embaixo. #}
+<div class="mt-4 space-y-3 md:hidden" data-cartoes>
+    {% for c in r.colunas %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-van="{{ c.van.apelido }}">
+        <h2 class="font-display text-lg font-bold">{{ c.van.apelido }}</h2>
+        <div class="mt-2 flex items-baseline justify-between gap-4">
+            <p class="text-base">Margem da van</p>
+            <p class="font-display text-titulo font-bold whitespace-nowrap" data-margem>{{ c.margem|reais_com_sinal }}</p>
+        </div>
+        <p class="text-sm text-text-muted">decide se a van se paga</p>
+        {% if r.tem_divisao %}
+        <div class="mt-2 flex items-baseline justify-between gap-4 text-sm">
+            <p>Com a parte dos gerais</p>
+            <p class="font-semibold whitespace-nowrap" data-com-rateio>{{ c.resultado_com_rateio|reais_com_sinal }}</p>
+        </div>
+        {% endif %}
+    </section>
+    {% endfor %}
+</div>
+
+{# R1, R4 — tablet e desktop: a tabela. #}
+<div class="mt-4 hidden overflow-x-auto rounded-xl border border-border bg-surface-raised md:block">
+    <table class="w-full text-base" data-tabela>
+        <thead>
+            <tr class="border-b border-border">
+                <th scope="col" class="px-4 py-3 text-left"><span class="sr-only">Linha</span></th>
+                {% for c in r.colunas %}<th scope="col" class="px-4 py-3 text-right font-display font-bold">{{ c.van.apelido }}</th>{% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <th scope="row" class="px-4 py-2 text-left font-normal">Receita</th>
+                {% for c in r.colunas %}<td class="px-4 py-2 text-right whitespace-nowrap">{{ c.receita|reais }}</td>{% endfor %}
+            </tr>
+            <tr>
+                <th scope="row" class="px-4 py-2 text-left font-normal">− Custos da van</th>
+                {% for c in r.colunas %}<td class="px-4 py-2 text-right whitespace-nowrap">{{ c.custos_da_van|reais }}</td>{% endfor %}
+            </tr>
+            <tr class="border-t border-border bg-surface">
+                <th scope="row" class="px-4 py-3 text-left font-bold">Margem da van</th>
+                {% for c in r.colunas %}<td class="px-4 py-3 text-right font-display text-lg font-bold whitespace-nowrap">{{ c.margem|reais_com_sinal }}</td>{% endfor %}
+            </tr>
+            <tr>
+                <td colspan="{{ r.colunas|length|add:1 }}" class="px-4 pb-3 text-sm text-text-muted">↑ Este número decide se a van se paga.</td>
+            </tr>
+            {% if r.tem_divisao %}
+            <tr>
+                <th scope="row" class="px-4 py-2 text-left font-normal">− Parte dos custos gerais</th>
+                {% for c in r.colunas %}<td class="px-4 py-2 text-right whitespace-nowrap">{{ c.parte_dividida|reais }}</td>{% endfor %}
+            </tr>
+            <tr class="border-t border-border">
+                <th scope="row" class="px-4 py-2 text-left font-semibold">Resultado com rateio</th>
+                {% for c in r.colunas %}<td class="px-4 py-2 text-right font-semibold whitespace-nowrap">{{ c.resultado_com_rateio|reais_com_sinal }}</td>{% endfor %}
+            </tr>
+            <tr>
+                <td colspan="{{ r.colunas|length|add:1 }}" class="px-4 pb-3 text-sm text-text-muted">Só fecha a conta do mês. Fechar uma van não some com um custo dividido: ele passa para as outras.</td>
+            </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4">
+    {% if r.sem_divisao %}
+    <div data-sem-divisao>
+        <div class="flex items-baseline justify-between gap-4">
+            <p class="text-base">− Custos da empresa, sem dividir</p>
+            <p class="font-semibold whitespace-nowrap">{{ r.custos_sem_divisao|reais }}</p>
+        </div>
+        <p class="text-sm text-text-muted">{% for l in r.sem_divisao %}{{ l.custo.descricao }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    </div>
+    {% endif %}
+    <div class="{% if r.sem_divisao %}mt-3 border-t border-border pt-3 {% endif %}flex items-baseline justify-between gap-4">
+        <p class="font-display text-lg font-bold">Lucro do mês</p>
+        <p class="font-display text-titulo font-bold whitespace-nowrap" data-lucro>{{ r.lucro|reais_com_sinal }}</p>
+    </div>
+</section>
+
+{% else %}
+{# R2, R5, R6 — Pet Shop: a loja inteira. #}
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4 md:max-w-xl" data-loja>
+    <div class="flex items-baseline justify-between gap-4">
+        <p class="text-base">Receita</p>
+        <p class="font-semibold whitespace-nowrap" data-receita>{{ r.receita|reais }}</p>
+    </div>
+    <div class="mt-2 flex items-baseline justify-between gap-4">
+        <p class="text-base">− Custos da loja</p>
+        <p class="font-semibold whitespace-nowrap">{{ r.custos_da_loja|reais }}</p>
+    </div>
+    {% if r.tem_custo_de_taxi_dog %}
+    <div class="mt-2 flex items-baseline justify-between gap-4" data-taxi-dog>
+        <p class="text-base">− Taxi dog (veículo e motorista)</p>
+        <p class="font-semibold whitespace-nowrap">{{ r.custos_do_taxi_dog|reais }}</p>
+    </div>
+    {% endif %}
+    <div class="mt-3 flex items-baseline justify-between gap-4 border-t border-border pt-3">
+        <p class="font-display text-lg font-bold">Lucro do mês</p>
+        <p class="font-display text-titulo font-bold whitespace-nowrap" data-lucro>{{ r.lucro|reais_com_sinal }}</p>
+    </div>
+</section>
+{% endif %}
+{% endblock %}
