@@ -25,6 +25,7 @@ from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
 from contas import views_minha_conta
+from financeiro import views as financeiro_views
 from fornecedores import views as fornecedores_views
 from nucleo import views as nucleo_views
 from pets import views as pets_views
@@ -39,6 +40,12 @@ urlpatterns = [
     path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
+    path('painel/resultado/', financeiro_views.resultado, name='resultado_do_mes'),
+    path('painel/custos/', financeiro_views.custos, name='custos'),
+    path('painel/custos/novo/', financeiro_views.custo_novo, name='custo_novo'),
+    path('painel/custos/<uuid:custo_uuid>/', financeiro_views.custo_editar, name='custo_editar'),
+    path('painel/custos/<uuid:custo_uuid>/parar/', financeiro_views.custo_parar, name='custo_parar'),
+    path('painel/custos/<uuid:custo_uuid>/apagar/', financeiro_views.custo_apagar, name='custo_apagar'),
     path('painel/vagas/', views_vagas.vagas_e_horarios, name='vagas_e_horarios'),
     path('painel/vagas/roteiro/', views_vagas.salvar_roteiro, name='vagas_salvar_roteiro'),
     path('painel/vagas/dia/', views_vagas.salvar_vaga, name='vagas_salvar_vaga'),

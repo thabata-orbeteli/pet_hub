@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load apresentacao custos %}
+
+{% block title %}Custos · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+{% block largura %}max-w-5xl{% endblock %}
+
+{% block content %}
+{% comment %}Custos do pet shop — T-036 · `docs/arch/modelagem-dados.md` §3.9.4 · `custos-pet-shop.html` 1, 2, 6, 11, 12, D1, D3, T1. Agrupado como o resultado: uma caixa por van e "Da empresa" no Pet Móvel; "Da loja" e "Do taxi dog" no Pet Shop. Cada linha diz se repete ("Todo mês", com o histórico de valores) ou é de um mês só, a divisão do custo da empresa e a categoria; o lápis abre a edição. Num mês que já passou, o aviso do quadro 11. Só o dono (§16.2).{% endcomment %}
+<header class="flex flex-wrap items-end justify-between gap-3">
+    <div class="space-y-1">
+        <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+        <h1 class="font-display text-titulo-pagina font-bold">Custos</h1>
+        <p class="hidden text-base text-text-muted md:block">O que entra no resultado do mês</p>
+    </div>
+    <a href="{{ url_resultado }}" class="inline-flex min-h-toque items-center text-base font-semibold text-brand-primary underline" data-ver-resultado>Ver resultado do mês</a>
+</header>
+
+<div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+    {% include "financeiro/_mes.html" %}
+    <a href="{{ url_novo }}" class="inline-flex min-h-toque items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-adicionar>Adicionar custo{% if mes_passou %} de {{ mes_curto }}{% endif %}</a>
+</div>
+
+{% if mes_passou %}
+<p class="mt-4 rounded-xl bg-warning-bg px-4 py-3 text-base text-warning" data-mes-passou>{{ mes_curto|capfirst }} já passou. Mudar algo aqui muda o resultado de {{ mes_curto }}. Antes de salvar, o app avisa.</p>
+{% endif %}
+
+{% if not grupos %}
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-6" data-sem-custos>
+    <p class="text-base font-semibold">Nenhum custo lançado em {{ mes_curto }}.</p>
+    <p class="mt-1 text-base">Os custos que repetem todo mês, depois de lançados, aparecem sozinhos nos meses seguintes.</p>
+</section>
+{% else %}
+<div class="mt-4 space-y-4">
+    {% for g in grupos %}
+    <section class="rounded-xl border border-border bg-surface-raised" data-grupo="{{ g.titulo }}">
+        <header class="flex items-baseline justify-between gap-4 border-b border-border px-4 py-3">
+            <h2 class="font-display text-lg font-bold">{{ g.titulo }}</h2>
+            <p class="font-semibold whitespace-nowrap" data-total-grupo>{{ g.total|reais }}</p>
+        </header>
+        <ul class="divide-y divide-border">
+            {% for l in g.linhas %}
+            <li class="flex items-start justify-between gap-3 px-4 py-3" data-custo="{{ l.custo.descricao }}">
+                <div class="min-w-0 space-y-1">
+                    <p class="font-semibold">{{ l.custo.descricao }}</p>
+                    <p class="text-sm text-text-muted"><span aria-hidden="true">{% if l.custo.frequencia == 'MENSAL' %}↻{% else %}▢{% endif %}</span> {{ l.frequencia }}{% if l.divisao %} · {{ l.divisao }}{% endif %} · {{ l.custo.get_categoria_display }}</p>
+                    {% if l.trecho_anterior %}<p class="text-sm text-text-muted whitespace-nowrap" data-historico>{{ l.trecho_atual.valor_centavos|reais }} desde {{ l.trecho_atual.mes_inicio|mes_por_extenso }} · antes {{ l.trecho_anterior.valor_centavos|reais }}</p>{% endif %}
+                    {% if l.proximo_trecho %}<p class="text-sm text-text-muted whitespace-nowrap" data-proxima-mudanca>{{ l.proximo_trecho.valor_centavos|reais }} a partir de {{ l.proximo_trecho.mes_inicio|mes_por_extenso }}</p>{% endif %}
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <p class="font-semibold whitespace-nowrap">{{ l.valor_centavos|reais }}</p>
+                    <a href="{% url 'custo_editar' l.custo.uuid %}?unidade={{ fornecedor.uuid }}&amp;mes={{ mes|date:'Y-m' }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg text-brand-primary" aria-label="Editar {{ l.custo.descricao }}" data-editar>✎</a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endfor %}
+    <div class="flex items-baseline justify-between gap-4 rounded-xl border border-border bg-surface px-4 py-3">
+        <p class="font-display text-lg font-bold">Total de {{ mes_curto }}</p>
+        <p class="font-display text-titulo font-bold whitespace-nowrap" data-total>{{ total|reais }}</p>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

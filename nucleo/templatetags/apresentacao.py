@@ -40,6 +40,13 @@ def reais(centavos):
 
 
 @register.filter
+def reais_com_sinal(centavos):
+    """O resultado do mês pode ser negativo (T-036, mock R1: *"−R$ 500,00"*): o
+    sinal de menos tipográfico antes do *"R$"*, nunca o hífen dentro do número."""
+    return f"\u2212{reais(-centavos)}" if centavos < 0 else reais(centavos)
+
+
+@register.filter
 def preco_item(linha):
     """Preço de um item do carrinho, a partir do modo EFETIVO (§3.4.9): `INCLUSO`
     → `"Incluso"` (catalogo-servicos §5.3), `COBRADO` → o valor.

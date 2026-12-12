@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Parar de repetir · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+
+{% block content %}
+{% comment %}Parar de repetir — T-036 · `custos-pet-shop.html` 8, 21 · `docs/arch/modelagem-dados.md` §3.9.4 itens 6 e 7. Para um custo mensal, "apagar" é parar a partir de um mês: a frase diz até quando ele continua no resultado, os meses que já passaram e mudam, e cada mudança de valor marcada depois que sai junto. Botão vermelho, "Voltar" sem cor. Não existe "retomar": para voltar a ter o custo, cria-se outro.{% endcomment %}
+<section class="rounded-xl border border-border bg-surface-raised p-4" role="alertdialog" aria-labelledby="parar-titulo" data-parar>
+    <h1 id="parar-titulo" class="font-display text-titulo font-bold">Parar de repetir “{{ custo.descricao }}”?</h1>
+
+    <form method="get" class="mt-3" data-escolher-mes>
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="mes" value="{{ mes_da_lista|date:'Y-m' }}">
+        <label for="a_partir_de" class="block font-semibold">Parar a partir de qual mês?</label>
+        <div class="mt-1 flex gap-2">
+            <select id="a_partir_de" name="a_partir_de" class="min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3">
+                {% for v, r in meses %}<option value="{{ v }}"{% if a_partir_de == v %} selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border-2 border-border px-4 font-semibold">Ver</button>
+        </div>
+    </form>
+    {% if erro %}<p class="mt-2 text-sm text-danger" role="alert">{{ erro }}</p>{% endif %}
+
+    <div class="mt-3 space-y-1 text-base" data-efeito>
+        {% if ate %}<p>Até {{ ate }}, {% if valor_ate %}os {{ valor_ate|reais }} continuam{% else %}o custo continua{% endif %} no resultado.</p>{% else %}<p>O custo sai de todos os meses.</p>{% endif %}
+        {% if perdem %}<p data-meses-afetados>Isso muda o resultado de {{ perdem }}.</p>{% else %}<p>Os meses que já passaram não mudam.</p>{% endif %}
+        {% for mes, valor in removidos %}<p data-removido>A mudança marcada para {{ mes }} ({{ valor|reais }}) também sai.</p>{% endfor %}
+        <p class="text-text-muted">Para voltar a ter esse custo, crie um novo.</p>
+    </div>
+
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="mes_da_lista" value="{{ mes_da_lista|date:'Y-m' }}">
+        <input type="hidden" name="a_partir_de" value="{{ a_partir_de }}">
+        <button type="submit" name="confirmado" value="sim" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-surface-raised" data-confirmar-parar>Parar de repetir</button>
+    </form>
+    <a href="{{ url_voltar }}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</a>
+</section>
+{% endblock %}
