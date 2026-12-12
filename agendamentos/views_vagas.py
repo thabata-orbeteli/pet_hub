@@ -9,7 +9,8 @@ abre à direita com a semana visível.
 As regras moram em `agendamentos.services.vagas_e_horarios` e nos serviços que ele
 chama (`parada_movel`, `disponibilidade`); a view lê o formulário, chama e
 desenha (§4.1). O pedido de remarcação (*"Salvar e avisar {n} clientes"*,
-§17.11.11) é da T-024; fica de fora *"Qual van vai?"* (T-028).
+§17.11.11) é da T-024. *"Qual van vai? · opcional"* (T-028, §3.5.5.2, mock 2,
+M11, D5): botões por van, até o nº de vagas; nenhum marcado = *"Qualquer van"*.
 """
 
 import datetime
@@ -24,7 +25,12 @@ from django.views.decorators.http import require_GET, require_POST
 
 from agendamentos.models import DiaSemana, PadraoParadaMovel, ParadaMovel
 from agendamentos.services.disponibilidade import BloqueioComReserva
-from agendamentos.services.parada_movel import ParadaComReserva
+from agendamentos.services.parada_movel import (
+    ORIENTACAO_VAN_EM_OUTRO_LUGAR,
+    ParadaComReserva,
+    VanEmOutroLugar,
+    escolhidas,
+)
 from agendamentos.services.reserva import HorarioOcupado
 from agendamentos.services.pedido_remarcacao import (
     frase_da_mudanca_fixo,
@@ -99,6 +105,24 @@ def _vagas(valor):
     if not 1 <= vagas <= VAGAS_MAX:
         raise CampoInvalido("Abra pelo menos uma vaga.")
     return vagas
+
+
+def _vans(fornecedor, post):
+    """*"Qual van vai?"*: as vans ATIVAS desta unidade marcadas na folha (§16.1:
+    uuid de outra unidade é ignorado, como a cidade). Nenhuma = *"Qualquer van"*."""
+    pedidas = {u for u in (_uuid(v) for v in post.getlist("vans")) if u is not None}
+    if not pedidas:
+        return []
+    return list(fornecedor.vans.filter(ativa=True, uuid__in=pedidas).order_by("id"))
+
+
+def _erro_da_van(erro):
+    """Mock M11: a frase em cima, a orientação embaixo, e o aviso no campo."""
+    return {
+        "erro": erro.frase,
+        "colisao": ORIENTACAO_VAN_EM_OUTRO_LUGAR,
+        "erro_van": erro.van.pk,
+    }
 
 
 def _uuid(valor):
@@ -197,10 +221,12 @@ def _tela_movel(request, fornecedor, painel, *, status=200):
     aba = painel["aba"] if painel else _aba_movel(request)
     segunda = painel.get("segunda") if painel else None
     contexto = _comum(request, fornecedor, aba, painel, segunda)
-    vans = fornecedor.vans.filter(ativa=True).count()
+    lista_de_vans = list(fornecedor.vans.filter(ativa=True).order_by("id"))
+    vans = len(lista_de_vans)
     contexto.update(
         movel=True,
         vans=vans,
+        lista_de_vans=lista_de_vans,
         duracao=_duracao(fornecedor.duracao_vaga_minutos) if fornecedor.duracao_vaga_minutos else None,
         cidades=cidades_do_movel(fornecedor),
     )
@@ -220,6 +246,7 @@ def _painel_linha(fornecedor, dia_semana, linha=None, valores=None, **extra):
             "cidade": str(linha.regiao.uuid) if linha else "",
             "horario": linha.horario_inicio.strftime("%H:%M") if linha else "",
             "vagas": str(linha.vagas) if linha else "1",
+            "vans": [str(van.uuid) for van in escolhidas(linha)] if linha else [],
         }
     titulo = nome_do_dia(dia_semana).capitalize()
     titulo += f" · {hora_curta(linha.horario_inicio)} · {linha.regiao.nome}" if linha else " · novo horário"
@@ -242,6 +269,7 @@ def _painel_vaga(fornecedor, data, parada=None, valores=None, **extra):
             "cidade": str(parada.regiao.uuid) if parada else "",
             "horario": parada.horario_inicio.strftime("%H:%M") if parada else "",
             "vagas": str(parada.vagas) if parada else "1",
+            "vans": [str(van.uuid) for van in escolhidas(parada)] if parada else [],
         }
     titulo = f"{nome_do_dia(data.weekday()).capitalize()}, {data:%d/%m}"
     titulo += f" · {hora_curta(parada.horario_inicio)} · {parada.regiao.nome}" if parada else " · vaga extra"
@@ -350,6 +378,8 @@ def salvar_roteiro(request):
         _avisados(request, resultado.avisados)
         return redirect(_url(fornecedor, aba="roteiro"))
     valores = {k: request.POST.get(k, "") for k in ("cidade", "horario", "vagas", "alcance", "periodo_de", "periodo_ate")}
+    valores["vans"] = request.POST.getlist("vans")
+    vans = _vans(fornecedor, request.POST)
     try:
         cidade = _cidade(fornecedor, valores["cidade"])
         horario = _hora(valores["horario"], "o horário")
@@ -366,10 +396,12 @@ def salvar_roteiro(request):
             painel = _painel_avisar(request, _painel_linha(fornecedor, dia, linha, valores), lista, mudanca)
             return _tela_movel(request, fornecedor, painel)
     try:
-        resultado = salvar_linha_do_roteiro(alvo, pedido_por=request.user, alcance=alcance, de=de, ate=ate)
+        resultado = salvar_linha_do_roteiro(alvo, vans=vans, pedido_por=request.user, alcance=alcance, de=de, ate=ate)
     except TetoNaTela as erro:
         painel = _painel_linha(fornecedor, dia, linha, valores, erro=erro.mensagem, colisao=erro.colisao, teto=True)
         return _tela_movel(request, fornecedor, painel)
+    except VanEmOutroLugar as erro:
+        return _tela_movel(request, fornecedor, _painel_linha(fornecedor, dia, linha, valores, **_erro_da_van(erro)))
     except (HorarioInvalido, ValidationError, ParadaComReserva) as erro:
         painel = _painel_linha(fornecedor, dia, linha, valores, erro=_texto(erro))
         return _tela_movel(request, fornecedor, painel)
@@ -446,6 +478,8 @@ def salvar_vaga(request):
         messages.success(request, f"Horário das {hora_curta(parada.horario_inicio)} fechado em {data:%d/%m}.")
         return redirect(voltar)
     valores = {k: request.POST.get(k, "") for k in ("cidade", "horario", "vagas")}
+    valores["vans"] = request.POST.getlist("vans")
+    vans = _vans(fornecedor, request.POST)
     try:
         vagas = _vagas(valores["vagas"])
         if parada is not None and reservados_na_parada(parada):
@@ -461,10 +495,12 @@ def salvar_vaga(request):
     alvo = ParadaMovel.objects.get(pk=parada.pk) if parada else ParadaMovel(fornecedor=fornecedor, data=data)
     alvo.regiao, alvo.horario_inicio, alvo.vagas = cidade, horario, vagas
     try:
-        salvar_vaga_do_dia(alvo)
+        salvar_vaga_do_dia(alvo, vans)
     except TetoNaTela as erro:
         painel = _painel_vaga(fornecedor, data, parada, valores, erro=erro.mensagem, colisao=erro.colisao, teto=True)
         return _tela_movel(request, fornecedor, painel)
+    except VanEmOutroLugar as erro:
+        return _tela_movel(request, fornecedor, _painel_vaga(fornecedor, data, parada, valores, **_erro_da_van(erro)))
     except (ValidationError, ParadaComReserva) as erro:
         return _tela_movel(request, fornecedor, _painel_vaga(fornecedor, data, parada, valores, erro=_texto(erro)))
     messages.success(request, f"Vagas de {data:%d/%m} salvas. O roteiro não mudou.")

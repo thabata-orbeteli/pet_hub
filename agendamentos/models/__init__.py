@@ -2,7 +2,7 @@ from .busca import BuscaSemResultado
 from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
 from .eventos import AgendamentoEvento, AtorTipo, MotivoAtraso, MotivoCancelamento, Origem, TipoEvento
 from .fila import TransitoPesado
-from .parada_movel import PadraoParadaMovel, ParadaMovel
+from .parada_movel import PadraoParadaMovel, PadraoParadaMovelVan, ParadaMovel, ParadaMovelVan
 from .pedido_remarcacao import PedidoRemarcacao
 from .reserva import (
     MODOS_DO_ITEM,
@@ -31,7 +31,9 @@ __all__ = [
     "MotivoCancelamento",
     "Origem",
     "PadraoParadaMovel",
+    "PadraoParadaMovelVan",
     "ParadaMovel",
+    "ParadaMovelVan",
     "ParadaTaxiDog",
     "PedidoRemarcacao",
     "RegraDisponibilidade",

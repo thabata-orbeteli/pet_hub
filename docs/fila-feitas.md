@@ -63,4 +63,5 @@
 - T-030 · montagem das viagens (dono) + preferência de volta P5 · #143
 - T-024 · pedido de remarcação + origem `MUDANCA_AGENDA_FORNECEDOR` · #144
 - T-088 · mensagens por evento + a M1 com o Pix vencido + a varredura que não cai inteira · #145
+- T-028 · van escolhida na vaga · #146
 - T-031 · tela do motorista · #147

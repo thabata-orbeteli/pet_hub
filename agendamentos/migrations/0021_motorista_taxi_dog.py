@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("agendamentos", "0019_pedido_remarcacao"),
+        ("agendamentos", "0020_van_escolhida_na_vaga"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

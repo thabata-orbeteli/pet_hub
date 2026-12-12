@@ -29,6 +29,11 @@ estoura o teto, ou que perdeu a cobertura da região, fica sem aquela parada —
 recusada, contada e avisada —, e o resto segue. Parar o gerador encolheria o
 horizonte em silêncio, que é exatamente a falha do §4.23.1 caso 4.
 
+**A van escolhida na linha** (3.5.5.10, T-028) é copiada para cada parada que
+nasce; a que não cabe ali (em outro lugar no horário, inativa) fica de fora —
+a parada nasce *"Qualquer van"* para ela, a aba *"Próximas semanas"* mostra o
+alerta e a geração segue (§4.23.1 caso 4).
+
 **O alarme** é `alertar_horizonte_curto`: buraco do roteiro até
 hoje + `HORIZONTE_MINIMO_DIAS` vira `logger.error` — evento no Sentry, o
 alerta da PLATAFORMA (`docs/arch/hospedagem.md` §13.5; o dono só vê *"Vagas
@@ -46,7 +51,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from agendamentos.models import PadraoParadaMovel, ParadaMovel
-from agendamentos.services.parada_movel import TetoDeVansEstourado, declarar_parada
+from agendamentos.services.parada_movel import TetoDeVansEstourado, copiar_escolhas, declarar_parada, escolhidas
 from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, instante_local
@@ -73,6 +78,9 @@ class ResultadoDaGeracao:
     criadas: int = 0
     ja_existiam: int = 0
     recusas: list[Recusa] = dataclasses.field(default_factory=list)
+    # 3.5.5.10 — (parada, van) da van escolhida na linha que não coube na parada
+    # gerada (em outro lugar, inativa): a parada nasceu sem ela.
+    vans_de_fora: list = dataclasses.field(default_factory=list)
     # Fornecedores cuja geração quebrou por erro inesperado — logados com
     # traceback; os outros seguiram.
     falhas: list[int] = dataclasses.field(default_factory=list)
@@ -171,6 +179,7 @@ def gerar_horizonte_do_fornecedor(fornecedor_id):
         if not padroes:
             return resultado
         existentes, semanas = _cobertura([fornecedor_id], hoje, ultima)
+        vans_da_linha = {padrao.pk: escolhidas(padrao) for padrao in padroes}
         # Ordem de data, depois de horário: com duas linhas disputando o teto
         # no mesmo instante, a primeira declarada fica — sempre a mesma.
         pedidas = sorted(
@@ -199,6 +208,10 @@ def gerar_horizonte_do_fornecedor(fornecedor_id):
             except ValidationError as erro:
                 resultado.recusas.append(Recusa(padrao, data, "; ".join(erro.messages)))
                 continue
+            if vans_da_linha[padrao.pk]:
+                # 3.5.5.10 — a van que não cabe fica de fora; a geração segue.
+                for van in copiar_escolhas(parada, vans_da_linha[padrao.pk]):
+                    resultado.vans_de_fora.append((parada, van))
             existentes.add(_chave(fornecedor_id, padrao.regiao_id, data, padrao.horario_inicio))
             semanas.add((padrao.pk, _semana(data)))
             resultado.criadas += 1
@@ -214,6 +227,16 @@ def gerar_horizonte_do_fornecedor(fornecedor_id):
                 recusadas,
                 primeira.data.isoformat(),
                 primeira.motivo,
+            )
+        if resultado.vans_de_fora:
+            parada, van = resultado.vans_de_fora[0]
+            logger.warning(
+                "Gerador do horizonte (§3.5.5.10): fornecedor id=%s teve %s van(s) escolhida(s) no roteiro "
+                "que não couberam na parada gerada; a primeira, van id=%s em %s.",
+                fornecedor_id,
+                len(resultado.vans_de_fora),
+                van.pk,
+                parada.data.isoformat(),
             )
     return resultado
 
@@ -234,6 +257,7 @@ def gerar_horizonte():
         resultado.criadas += do_fornecedor.criadas
         resultado.ja_existiam += do_fornecedor.ja_existiam
         resultado.recusas.extend(do_fornecedor.recusas)
+        resultado.vans_de_fora.extend(do_fornecedor.vans_de_fora)
     return resultado
 
 

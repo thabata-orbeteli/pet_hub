@@ -8,7 +8,7 @@
 {% block largura %}max-w-6xl{% endblock %}
 
 {% block content %}
-{% comment %}Vagas (Pet Móvel) e Horários (Pet Shop) — T-023 · `docs/arch/telas.md` §17.11.10 · `vagas-e-horarios.html` 1–8, T1, T2, D1, D2 (móvel) e P1–P5, T3, D3 (pet shop) · textos em `marca-identidade.md` §7.3. Celular: a lista da semana, e a folha de edição cobre a lista. Tablet e desktop: a semana em 7 colunas e a folha à direita, com a semana visível. A unidade vai em todo link e formulário. Fica para depois: *"Salvar e avisar {n} clientes"* (T-024), *"Qual van vai?"* (T-028), o menu lateral (T-075) e o cadastro de vans (T-070/T-076).{% endcomment %}
+{% comment %}Vagas (Pet Móvel) e Horários (Pet Shop) — T-023 · `docs/arch/telas.md` §17.11.10 · `vagas-e-horarios.html` 1–8, T1, T2, D1, D2 (móvel) e P1–P5, T3, D3 (pet shop) · textos em `marca-identidade.md` §7.3. Celular: a lista da semana, e a folha de edição cobre a lista. Tablet e desktop: a semana em 7 colunas e a folha à direita, com a semana visível. A unidade vai em todo link e formulário. *"Qual van vai? · opcional"* e a etiqueta da van (T-028, mock 2, M11, D5). Fica para depois: o menu lateral (T-075) e o cadastro de vans (T-070/T-076).{% endcomment %}
 <header class="space-y-1">
     <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
     <h1 class="font-display text-titulo-pagina font-bold">{% if movel %}Vagas{% else %}Horários{% endif %}</h1>
@@ -70,7 +70,7 @@
                 <h3 class="font-semibold">{{ dia.nome|capfirst }}</h3>
                 <ul class="mt-2 space-y-2">
                     {% for linha in dia.linhas %}
-                    <li><a href="?unidade={{ fornecedor.uuid }}&amp;aba=roteiro&amp;linha={{ linha.uuid }}" class="flex min-h-toque flex-col justify-center rounded-lg border px-3 py-1 {% if painel.linha == linha %}border-2 border-brand-primary{% else %}border-border{% endif %}" data-linha><span class="font-semibold">{{ linha.horario_inicio|hora_do_dia }}</span> <span>{{ linha.regiao.nome }}</span> <span class="text-sm text-text-muted">{{ linha.vagas }} vaga{{ linha.vagas|pluralize }}</span></a></li>
+                    <li><a href="?unidade={{ fornecedor.uuid }}&amp;aba=roteiro&amp;linha={{ linha.uuid }}" class="flex min-h-toque flex-col justify-center rounded-lg border px-3 py-1 {% if painel.linha == linha %}border-2 border-brand-primary{% else %}border-border{% endif %}" data-linha><span class="font-semibold">{{ linha.horario_inicio|hora_do_dia }}</span> <span>{{ linha.regiao.nome }}</span> <span class="text-sm text-text-muted">{{ linha.vagas }} vaga{{ linha.vagas|pluralize }}</span>{% for van in linha.vans %}<span class="mt-1 inline-flex w-fit rounded-md border border-border px-2 text-sm font-semibold" data-van-escolhida>{{ van.apelido }}</span>{% endfor %}</a></li>
                     {% empty %}
                     <li class="text-sm text-text-muted">Sem vagas {{ dia.no_dia }}.</li>
                     {% endfor %}
@@ -85,7 +85,9 @@
                         <span class="font-semibold">{{ v.parada.horario_inicio|hora_do_dia }}</span> <span>{{ v.parada.regiao.nome }}</span>
                         <span class="text-sm">{% if v.reservados %}<svg class="mr-1 inline size-4 align-[-2px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>{{ v.reservados }} de {{ v.parada.vagas }} com cliente{% else %}nenhum cliente ainda{% endif %}</span>
                         <span class="text-sm text-text-muted">{{ v.parada.vagas }} vaga{{ v.parada.vagas|pluralize }}</span>
+                        {% for van in v.vans %}<span class="mt-1 inline-flex w-fit rounded-md border border-border px-2 text-sm font-semibold" data-van-escolhida>{{ van.apelido }}</span>{% endfor %}
                         {% if v.so_nesta_semana %}<span class="mt-1 inline-flex w-fit rounded-md bg-warning-bg px-2 text-sm font-semibold text-warning" data-so-nesta-semana>Só nesta semana</span>{% endif %}
+                        {% for van in v.vans_fora %}<span class="mt-1 block rounded-md bg-warning-bg px-2 text-sm text-text-main" data-van-fora>A {{ van.apelido }} do roteiro não está nesta vaga.</span>{% endfor %}
                     {% if dia.passado %}</div>{% else %}</a>{% endif %}</li>
                     {% empty %}
                     <li class="text-sm text-text-muted">Sem vagas neste dia.</li>
@@ -166,6 +168,38 @@
                 <span class="mt-1 block text-sm text-text-muted">Quantos clientes você atende ao mesmo tempo nesse horário: uma van para cada.</span>
                 {% endif %}
             </label>
+            <fieldset data-qual-van>
+                <legend class="font-semibold">Qual van vai? <span class="font-normal text-text-muted">· opcional</span></legend>
+                <div class="mt-1 flex flex-wrap gap-2">
+                    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="checkbox" data-qualquer-van{% if not painel.valores.vans %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>Qualquer van</label>
+                    {% for van in lista_de_vans %}
+                    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary {% if painel.erro_van == van.pk %}border-danger{% else %}border-border{% endif %}"><input type="checkbox" name="vans" value="{{ van.uuid }}"{% if van.uuid|stringformat:"s" in painel.valores.vans %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ van.apelido }}</label>
+                    {% endfor %}
+                </div>
+                {% if painel.erro_van %}
+                <p class="mt-1 text-sm font-semibold text-danger" data-erro-van>{% for van in lista_de_vans %}{% if painel.erro_van == van.pk %}A {{ van.apelido }} está em outro lugar nesse horário.{% endif %}{% endfor %}</p>
+                {% else %}
+                <p class="mt-1 text-sm text-text-muted">Opcional. Escolha a van se quiser montar a rota: por exemplo, a que já vai estar na cidade. Sem escolha, o sistema distribui entre as livres.</p>
+                {% endif %}
+            </fieldset>
+            <script>
+            (function () {
+                // "Qualquer van" e as vans se excluem: marcar uma desmarca a outra.
+                // Sem script, nenhuma van marcada já quer dizer "Qualquer van".
+                var grupo = document.currentScript.previousElementSibling;
+                var qualquer = grupo.querySelector("[data-qualquer-van]");
+                var vans = grupo.querySelectorAll("input[name='vans']");
+                qualquer.addEventListener("change", function () {
+                    if (qualquer.checked) { vans.forEach(function (v) { v.checked = false; }); }
+                    else if (!Array.prototype.some.call(vans, function (v) { return v.checked; })) { qualquer.checked = true; }
+                });
+                vans.forEach(function (v) {
+                    v.addEventListener("change", function () {
+                        qualquer.checked = !Array.prototype.some.call(vans, function (x) { return x.checked; });
+                    });
+                });
+            })();
+            </script>
             {% if painel.tipo == "vaga" and painel.parada and not painel.reservados %}<p class="text-sm">Nenhum cliente agendado ainda.</p>{% endif %}
             {% if painel.tipo == "linha" and painel.linha %}{% include "vagas/_alcance.html" %}{% endif %}
 

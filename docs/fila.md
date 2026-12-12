@@ -249,34 +249,6 @@ processo.
 
 **Para se.** depois da T-021 e da T-067 e da T-022 e da T-088 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-**— Agenda viva —**
-
-### T-028 · van escolhida na vaga
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** *"Qual van vai? · opcional"* na vaga, com a trava de sobreposição e o *"Previsto ·
-Foi"* no painel.
-
-**Referência.** `docs/status.md` L23 · G59 · `docs/arch/modelagem-dados.md` §3.5.5.2, §3.5.5.10, `docs/arch/concorrencia-agenda.md` §10.8 D1,
-`docs/arch/concorrencia-agenda.md` §10.9 F.
-
-**Pronto quando.**
-- testes: a mesma van em dois lugares sobrepostos é recusada com a mensagem; van escolhida
-  ocupada → a reserva vai para outra livre; `criar_reserva` em duas fases sem deadlock
-  (concorrência); o gerador copia escolhas sem falhar; `desativar_van` só mexe em escolhas
-  futuras.
-- tela: `vagas-e-horarios.html` (*"Qual van vai?"*) e *"Previsto · Foi"* na agenda.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`). *(tabela nova passa)*
-
 **— Taxi dog completo —**
 
 ### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
