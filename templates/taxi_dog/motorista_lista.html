@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Viagens de hoje · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-2xl{% endblock %}
+{% block largura %}max-w-2xl{% endblock %}
+
+{% block content %}
+{% comment %}Tela do motorista — escolher a viagem · T-031 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X13 (celular), X14 (tablet), X15 (nenhuma viagem). Login da empresa, sem personalizar pela pessoa logada: nada diz "você" nem o nome de quem entrou; o motorista que aparece é o escalado pelo dono. O aparelho guarda o CARRO escolhido e, na próxima viagem dele, abre direto. Celular e tablet, sem desktop.{% endcomment %}
+<header class="border-b border-border pb-3">
+    {% if unidade %}<p class="text-base text-text-muted">{{ unidade.nome }}</p>{% endif %}
+    <h1 class="font-display text-2xl font-bold">Viagens de hoje</h1>
+    <p class="text-lg">{{ dia|dia }}</p>
+</header>
+
+{% if viagens %}
+<div class="mt-4 space-y-2" data-viagens>
+    <p class="text-lg font-semibold">Qual viagem este aparelho vai fazer?</p>
+    {% for v in viagens %}
+    <a href="{% url 'motorista_viagem' v.uuid %}" data-carro="{{ v.veiculo_uuid }}" data-viagem="{{ v.uuid }}" class="min-h-toque flex min-h-16 items-center justify-between gap-3 rounded-xl {% if v.agora %}border-2 border-brand-primary{% else %}border border-border{% endif %} bg-surface-raised px-4 py-3">
+        <span class="min-w-0">
+            <span class="block text-xl font-semibold">{% if v.ida %}Ida · {{ v.janela_inicio|hora }} às {{ v.janela_fim|hora }}{% else %}Volta · saída {{ v.janela_inicio|hora }}{% endif %}</span>
+            <span class="block text-base text-text-muted">{{ v.veiculo }} · {{ v.placa }} · {{ v.motorista }} · {{ v.paradas }} parada{{ v.paradas|pluralize }}</span>
+        </span>
+        <span class="shrink-0 text-base font-semibold text-text-main" data-situacao>{% if v.feita %}Feita{% elif v.agora %}Agora{% else %}{{ v.janela_inicio|hora }}{% endif %}</span>
+    </a>
+    {% endfor %}
+    <p class="pt-1 text-sm text-text-muted">O aparelho guarda a escolha. Na próxima viagem do mesmo carro, ela já vem aberta.</p>
+</div>
+{% else %}
+<section class="px-4 pb-8 pt-8 text-center" data-sem-viagem>
+    <div class="mx-auto flex size-16 items-center justify-center rounded-full bg-surface-raised text-brand-primary"><svg class="size-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2M19 16v2"/><circle cx="8" cy="13" r="1"/><circle cx="16" cy="13" r="1"/></svg></div>
+    <h2 class="mt-3 font-display text-2xl font-bold">Nenhuma viagem montada para hoje</h2>
+    <p class="mt-1 text-xl text-text-muted">As viagens aparecem aqui quando o pet shop montar no painel.</p>
+    <a href="{% url 'motorista' %}?trocar=1" class="min-h-toque mx-auto mt-5 flex h-14 max-w-sm items-center justify-center gap-2 rounded-xl border-2 border-brand-primary text-xl font-semibold text-brand-primary"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>Atualizar</a>
+</section>
+{% endif %}
+
+<script>
+// O aparelho guarda o carro (X13): tocar numa viagem grava o carro dela; abrir a
+// lista sem `trocar` nem `carro` vai para a próxima viagem do carro guardado — o
+// servidor decide qual, e sem nenhuma por fazer devolve esta lista. "Trocar
+// viagem" chega com `trocar=1` e não redireciona.
+(function () {
+    var CHAVE = "motorista-carro";
+    var params = new URLSearchParams(location.search);
+    if (!params.has("trocar") && !params.has("carro")) {
+        var guardado = localStorage.getItem(CHAVE);
+        if (guardado) {
+            params.set("carro", guardado);
+            location.replace("?" + params.toString());
+            return;
+        }
+    }
+    document.addEventListener("click", function (evento) {
+        var viagem = evento.target.closest("[data-carro]");
+        if (viagem) localStorage.setItem(CHAVE, viagem.dataset.carro);
+    });
+})();
+</script>
+{% endblock %}

@@ -59,6 +59,9 @@
             </div>
             <span class="shrink-0 rounded-lg bg-surface px-2.5 py-1 text-base font-semibold{% if v.passou %} text-warning{% endif %}" data-capacidade>{{ v.ocupados }} de {{ v.capacidade }} pets</span>
         </div>
+        {% if v.atraso_minutos %}
+        <p class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-base text-text-main" data-atraso-trajeto>O motorista avisou atraso de +{{ v.atraso_minutos }} min no trajeto (às {{ v.atraso_em|hora }}). O cliente não foi avisado: ligue se precisar.</p>
+        {% endif %}
         {% if v.pets %}
         <ul class="mt-2">{% for p in v.pets %}{% include "taxi_dog/_pet.html" %}{% endfor %}</ul>
         {% else %}

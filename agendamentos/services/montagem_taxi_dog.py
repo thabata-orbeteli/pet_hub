@@ -33,6 +33,7 @@ from collections import defaultdict
 
 from agendamentos.models import Agendamento, ParadaTaxiDog, SentidoViagem, StatusAgendamento, ViagemTaxiDog
 from agendamentos.models.reserva import VoltaDosPets
+from agendamentos.services.motorista_taxi_dog import atrasos_avisados
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
 from nucleo.parametros import parametro
 from nucleo.tempo import instante_local
@@ -108,6 +109,9 @@ class ViagemNaTela:
     acima_do_teto: int  # quantos pets passam do teto nesta viagem
     candidatos: list  # "Adicionar pet": os pets do dia ainda sem viagem neste sentido
     alertas_da_volta: list = dataclasses.field(default_factory=list)  # P3 com P5, na primeira volta
+    # "Vai atrasar no trajeto?" do motorista (T-031): minutos somados e o último aviso.
+    atraso_minutos: int = 0
+    atraso_em: datetime.datetime | None = None
 
     @property
     def ida(self):
@@ -255,8 +259,10 @@ def montagem_do_dia(membro, fornecedor, dia):
         if (alerta := _alerta_da_volta(pets, ida_de, volta_de, deslocamento, folga, teto)) is not None
     ]
 
+    atrasos = atrasos_avisados(membro, viagens)
     na_tela = []
     for viagem in viagens:
+        atraso_minutos, atraso_em = atrasos.get(str(viagem.uuid), (0, None))
         pets = [pet_na_tela(p.agendamento, viagem, p) for p in paradas_da_viagem[viagem.pk]]
         ja_neste_sentido = ida_de if viagem.sentido == SentidoViagem.IDA else volta_de
         candidatos = [
@@ -280,6 +286,8 @@ def montagem_do_dia(membro, fornecedor, dia):
                 acima_do_teto=len({p.agendamento_uuid for p in pets if p.acima_do_teto and not p.fora_da_agenda}),
                 candidatos=candidatos,
                 alertas_da_volta=[a for a in alertas if a.viagem_uuid == str(viagem.uuid)],
+                atraso_minutos=atraso_minutos,
+                atraso_em=atraso_em,
             )
         )
 

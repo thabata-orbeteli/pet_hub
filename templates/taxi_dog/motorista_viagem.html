@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{% if viagem.ida %}Ida{% else %}Volta{% endif %} · {{ viagem.veiculo }} · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-2xl{% endblock %}
+{% block largura %}max-w-2xl{% endblock %}
+
+{% block content %}
+{% comment %}Tela do motorista — a viagem em curso · T-031 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X4 (celular), X10 (tablet: a mesma coluna, mais larga, toque de 56 px), X5, X11 (esperando o tutor). As paradas na ordem; "A caminho" dispara o "desça" só para os pets desta parada (`notificacoes.md` §5.2), depois "Cheguei" e "Com o pet" na ida, "Entregue" na volta. Cada toque grava o horário do servidor. A parada feita tem ícone e a palavra "feita" (AAA), sem esmaecer. "Trocar viagem" volta à lista. "Vai atrasar no trajeto?" só registra e mostra ao pet shop, sem mensagem ao tutor (decisão de 12/12/2026). Ficam para a T-032: a busca não realizada e o "Ninguém em casa".{% endcomment %}
+<header class="flex items-start justify-between gap-3 border-b border-border pb-3">
+    <div class="min-w-0">
+        <p class="text-base text-text-muted">{{ viagem.fornecedor }} · {{ viagem.veiculo }} · {{ viagem.placa }}</p>
+        <h1 class="font-display text-2xl font-bold">{% if viagem.ida %}Ida · {{ viagem.janela_inicio|hora }} às {{ viagem.janela_fim|hora }}{% else %}Volta · saída {{ viagem.janela_inicio|hora }}{% endif %}</h1>
+        <p class="text-lg" data-resumo>{{ viagem.pets }} pet{{ viagem.pets|pluralize }} · {{ viagem.paradas|length }} parada{{ viagem.paradas|length|pluralize }}</p>
+    </div>
+    <a href="{% url 'motorista' %}?trocar=1" class="min-h-toque flex h-14 shrink-0 items-center rounded-xl border border-border px-3 text-base font-semibold text-brand-primary" data-trocar>Trocar viagem</a>
+</header>
+
+{% if not viagem.hoje %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base" data-outro-dia>Esta viagem não é de hoje: os botões só aparecem no dia dela.</p>
+{% endif %}
+
+<div class="mt-4 space-y-3">
+{% for p in viagem.paradas %}
+{% if p.estado == "FEITA" %}
+<div class="rounded-xl border border-border bg-surface p-4" data-parada="{{ p.uuid }}" data-estado="{{ p.estado }}">
+    <p class="flex items-center gap-1 text-sm font-semibold text-success"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Parada {{ p.numero }} · feita</p>
+    <p class="text-xl font-semibold">{{ p.endereco }}</p>
+    <p class="text-lg">{{ p.nomes }}</p>
+</div>
+{% else %}
+<div class="rounded-xl {% if p.estado != 'PENDENTE' %}border-2 border-brand-primary{% else %}border border-border{% endif %} bg-surface-raised p-4" data-parada="{{ p.uuid }}" data-estado="{{ p.estado }}">
+    <p class="text-sm font-semibold text-text-muted">Parada {{ p.numero }}</p>
+    <p class="text-xl font-semibold">{{ p.endereco }}</p>
+    <p class="text-lg">{{ p.nomes }}</p>
+    {% if p.estado == "A_CAMINHO" %}
+    <p class="mt-1 text-base text-brand-primary">A caminho · o tutor foi avisado para descer com {{ p.nomes }}</p>
+    {% elif p.estado == "CHEGOU" %}
+    <div class="mt-3 rounded-xl bg-warning-bg px-4 py-4 text-text-main" data-espera>
+        <p class="text-lg font-semibold">Esperando há {{ p.espera_minutos }} min</p>
+        <p class="text-base">A tolerância é de {{ tolerancia }} min. Depois disso, siga a rota. Se o tutor pedir e o pet shop aceitar, este carro recebe um chamado para passar aqui de novo.</p>
+    </div>
+    {% endif %}
+    {% if viagem.hoje %}
+    <form method="post" class="mt-3 flex gap-2" data-toque>
+        {% csrf_token %}
+        {% if p.estado == "PENDENTE" %}
+        <button formaction="{% url 'motorista_a_caminho' p.uuid %}" class="min-h-toque flex h-14 flex-1 items-center justify-center whitespace-nowrap rounded-xl border-2 border-brand-primary px-4 text-lg font-semibold text-brand-primary">A caminho</button>
+        {% elif p.estado == "A_CAMINHO" %}
+        <button formaction="{% url 'motorista_cheguei' p.uuid %}" class="min-h-toque flex h-14 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Cheguei</button>
+        {% else %}
+        <button formaction="{% url 'motorista_saida' p.uuid %}" class="min-h-toque flex h-14 flex-1 items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">{% if viagem.ida %}Com o pet{% else %}Entregue{% endif %}</button>
+        {% endif %}
+    </form>
+    {% if p.estado == "CHEGOU" and p.telefone %}
+    <a href="tel:{{ p.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="min-h-toque mt-2 flex h-14 items-center justify-center gap-2 rounded-xl border-2 border-brand-primary text-lg font-semibold text-brand-primary" data-ligar><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Ligar para o tutor</a>
+    {% endif %}
+    {% endif %}
+</div>
+{% endif %}
+{% empty %}
+<p class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-sem-parada>Nenhum pet nesta viagem. O pet shop monta as paradas no painel.</p>
+{% endfor %}
+{% if viagem.hoje and viagem.pela_frente %}
+<form method="post" action="{% url 'motorista_atrasar' viagem.uuid %}" class="rounded-xl border border-border bg-surface-raised px-4 py-3" data-toque data-atrasar>
+    {% csrf_token %}
+    <p class="text-lg font-semibold">Vai atrasar no trajeto?</p>
+    <p class="text-sm text-text-muted">O pet shop vê no painel.</p>
+    <div class="mt-2 flex gap-2">
+        {% for m in ajustes_de_trajeto %}<button name="minutos" value="{{ m }}" class="min-h-toque flex h-14 flex-1 items-center justify-center whitespace-nowrap rounded-xl border-2 border-brand-primary px-4 text-lg font-semibold text-brand-primary">+{{ m }} min</button>{% endfor %}
+    </div>
+</form>
+{% endif %}
+</div>
+
+<script>
+// Um toque só: o segundo envio do mesmo formulário não sai (o servidor também
+// recusa, com mensagem — dois aparelhos na mesma viagem).
+document.addEventListener("submit", function (evento) {
+    var form = evento.target.closest("[data-toque]");
+    if (!form) return;
+    if (form.dataset.enviado) { evento.preventDefault(); return; }
+    form.dataset.enviado = "1";
+});
+</script>
+{% endblock %}

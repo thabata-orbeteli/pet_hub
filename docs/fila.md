@@ -251,46 +251,6 @@ processo.
 
 **— Taxi dog completo —**
 
-### T-031 · tela do motorista
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-notificacoes` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-> `revisor-de-notificacoes` · `revisor-de-seguranca`: notificações (o
-> *"desça"* só para os pets da viagem) e segurança (login `OPERADOR`, empresa A não vê a B).
-
-> Merge manual: revisor sensível.
-
-**Objetivo.** Login `OPERADOR` da empresa; A caminho → Cheguei → Com o pet / Entregue, com os
-horários reais.
-
-> *(11/12/2026, Thábata, na Dúvida 1 da T-026)* **O deslize da fila (T-026) é só do Pet Móvel;
-> o atraso do taxi dog é desta tarefa.** O motorista tem *"Vai atrasar no trajeto?"*
-> (`docs/arch/telas.md` §17.11.13). Os documentos não dizem o que esse toque muda para o tutor do
-> taxi dog (a janela da busca? o *"desça"*? a previsão de retorno, `notificacoes.md` §5.7?):
-> se a tarefa precisar avisar o tutor, é Dúvida, e não se copia a régua do N5 do móvel.
-
-**Referência.** `docs/arch/telas.md` §17.11.13, `docs/arch/modelagem-dados.md` §3.7.7, `docs/arch/roadmap.md` §8.3 ·
-`notificacoes.md` §5.2.
-
-**Pronto quando.**
-- testes: *"A caminho"* dispara o *"desça"* só para os pets daquela viagem; cada passo grava o
-  horário real; a empresa A não vê viagem da B.
-- *(pendência 6, resolvida; `docs/arch/telas.md` §17.11.13)* a tela abre na **lista das
-  viagens do dia** (carro, placa, motorista escalado); quem está com o aparelho escolhe, o
-  aparelho guarda a escolha, e há *"Trocar viagem"*; sem viagem: *"Nenhuma viagem montada para
-  hoje"* com *"Atualizar"*; *"este carro recebe um chamado"*, nunca *"você"*
-  (`taxi-dog.html` X4, X5, X10, X13–X15).
-- tela: `taxi-dog.html` (motorista), celular e tablet, **sem personalizar pela pessoa logada**.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
 
 | | |

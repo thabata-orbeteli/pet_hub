@@ -47,6 +47,11 @@ class TipoEvento(models.TextChoices):
     # contestação de ausência é preciso saber quem tocou e quando
     # (`cancelamentos.md` §4.2 item 3). O horário fica em `chegada_real`.
     CHEGADA = "CHEGADA", "Chegada marcada"
+    # T-031 — um toque do motorista do taxi dog numa parada: `dados = {passo,
+    # parada, viagem, sentido}` e, no `A_CAMINHO`, `vez` (a 1ª, 2ª... chamada
+    # deste pet — a faixa do *"desça"*, `MensagemEnviada`). Não é status
+    # (§3.7.2): o horário fica na coluna da `ParadaTaxiDog` (§3.7.7).
+    PASSO_TAXI_DOG = "PASSO_TAXI_DOG", "Passo do taxi dog"
 
 
 class MotivoAtraso(models.TextChoices):
@@ -167,6 +172,7 @@ class AgendamentoEvento(ModeloImutavel):
                             TipoEvento.REAGENDADO,
                             TipoEvento.ATRASO_INFORMADO,
                             TipoEvento.CHEGADA,
+                            TipoEvento.PASSO_TAXI_DOG,
                         ],
                         de_status__isnull=True,
                         para_status__isnull=True,
@@ -175,7 +181,7 @@ class AgendamentoEvento(ModeloImutavel):
                 name="evento_status_coerente_com_tipo",
                 violation_error_message=(
                     "CRIADO tem só o status de destino; TRANSICAO tem os dois, diferentes; "
-                    "REMANEJADO, REAGENDADO, ATRASO_INFORMADO e CHEGADA não mudam status."
+                    "REMANEJADO, REAGENDADO, ATRASO_INFORMADO, CHEGADA e PASSO_TAXI_DOG não mudam status."
                 ),
             ),
             # `cancelamentos.md` §9 — motivo é "nulo exceto em cancelamento".

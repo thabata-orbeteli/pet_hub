@@ -22,7 +22,13 @@ não pode ser uma lista de disparos por horário — `docs/arch/motor-notificaco
 ### 1.1 ⚠️ A régua opera sobre a **reserva**, não sobre cada agendamento
  
 **Uma mensagem por reserva**, mencionando os pets. Exceção: eventos que acontecem só com
-um pet — chamada da fila, conclusão, não comparecimento.
+um pet — chamada da fila, conclusão, não comparecimento e o *"desça"* do taxi dog
+(*"motorista a caminho"*, §10).
+
+> ✅ ***O "desça" do taxi dog sai por pet*** *(Thábata, 12/12/2026, Dúvida 2 da T-031)*: é a
+> prova *"desça enviada"* de cada pet no G63 e segue o template (*"buscar o **Thor**"*). Dois
+> pets da mesma reserva na mesma parada geram duas linhas no log; juntar numa mensagem só é do
+> template, antes da Meta (N11 (c), G2).
  
 ---
  
