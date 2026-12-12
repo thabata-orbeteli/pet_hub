@@ -67,3 +67,4 @@
 - T-031 · tela do motorista · #147
 - T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62) · #148
 - T-063 · pet que faleceu · #150
+- T-089 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8) · #149

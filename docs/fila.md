@@ -249,51 +249,6 @@ processo.
 
 **Para se.** depois da T-021 e da T-067 e da T-022 e da T-088 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-**— Taxi dog completo —**
-
-### T-089 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` · `revisor-de-testes` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-> *(11/12/2026, Thábata, na Dúvida 3 da T-026)* Nenhuma tarefa produzia a consulta: o deslize
-> (T-026) para de avisar em 1h30, porque dali em diante quem fala é a consulta, e a T-033 só
-> constrói a tela onde o tutor responde. As duas verificações abaixo são a mesma varredura do
-> motor de tempo, por isso andam juntas — e antes da T-033.
-
-**Objetivo.** Varredura no motor de tempo: agendamento em `AGENDADO` cujo horário **combinado**
-(`inicio`, nunca o previsto) + 1h30 já passou dispara a consulta ao tutor (*"Você consegue
-aguardar?"*), uma vez; 30 min antes, o aviso ao painel (*"Você está 1h atrasado no atendimento
-do {pet}…"*) e o status *"Atrasado"* no cartão da fila do dia.
-
-> *(11/12/2026, Thábata, no cartão de decisão)* **Automática, e o dono pode antecipar.** A
-> consulta de 1h30 é automática e não se desliga (§7.5). Antes dela, o dono manda a mesma
-> pergunta à mão; o `OPERADOR` só manda se o dono liberar (permissão por empresa;
-> o padrão, ligada ou desligada, é Dúvida da tarefa). Mesmo efeito da automática (§7.3), e quem já foi consultado não recebe de novo.
-
-**Referência.** `cancelamentos.md` §7.1, §7.2, §7.5 (com a antecipação pelo dono), §7.6 (C8) · `notificacoes.md` §6.3 (o
-deslize para em 90 min) e o texto da consulta · `docs/arch/motor-notificacoes.md` §15 ·
-`fila-do-dia.html` (status *"Atrasado"*) · G119 (c).
-
-**Pronto quando.**
-- testes: mede contra o combinado, nunca contra o previsto (deslizes de 20 em 20 min cruzam a
-  1h30); dispara mesmo sem nenhum toque do fornecedor no dia (§7.5); uma consulta por reserva,
-  rodar de novo não repete; o aviso de 1h sai 30 min antes da consulta e só no painel (sem
-  WhatsApp); limites lidos de parâmetro (90 e 60 min); a empresa B não vê o aviso da A.
-- testes da antecipação: o dono manda a pergunta à mão; o `OPERADOR` sem a liberação é recusado
-  e com ela manda; a automática de 1h30 não repete para quem já foi consultado à mão; a empresa B
-  não consulta o tutor da A.
-- tela: `fila-do-dia.html` — *"Atrasado"*, o aviso de 1h no painel e o botão de perguntar ao
-  tutor; a liberação para o `OPERADOR` nas configurações do dono. A resposta do tutor é da T-033.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 **— Telas finais —**
 
 ### T-033 · tutor: cancelar, remarcar, consulta por atraso
