@@ -281,7 +281,8 @@ def test_liberado_cria_o_cenario(db, relogio, settings, liberado):
     # Mais 2: os dois móveis do cenário de status (T-069) cobrem São Bernardo.
     assert contagens["AtendimentoRegiao"] == 7 + 4 + len(_taxi_dog_em_todos_os_bairros("Santo André")) + 2 + 2
     assert contagens["Membro"] == 13
-    assert contagens["Pet"] == 13  # os 10 do tutor e os 3 do ocupante: Pipoca, Lola e Cacau
+    # Os 10 do tutor, o Pingo (que faleceu, T-063) e os 3 do ocupante: Pipoca, Lola e Cacau.
+    assert contagens["Pet"] == 14
     assert contagens["Endereco"] == 8  # 6 do tutor (2 com bairro escolhido), 2 do ocupante
     assert get_user_model().objects.count() == 16
     assert get_user_model().objects.filter(is_superuser=True).count() == 1
@@ -374,7 +375,8 @@ def test_a_base_entra_com_qualquer_flag(db, relogio, liberado, opcoes):
 
     assert PerfilCliente.objects.filter(user__username__in=["tutor@pethub.test", "ocupante@pethub.test"]).count() == 2
     assert get_user_model().objects.filter(username="admin@pethub.test", is_superuser=True).exists()
-    assert Pet.objects.filter(cliente__user__username="tutor@pethub.test").count() == 10
+    # 10 + o Pingo, que faleceu (T-063) — no Histórico, mas o pet nunca é apagado.
+    assert Pet.objects.filter(cliente__user__username="tutor@pethub.test").count() == 11
     assert Endereco.objects.filter(cliente__user__username="tutor@pethub.test").count() == 6
 
 
@@ -812,12 +814,20 @@ def test_so_o_fornecedor_criado_agora_recebe_a_politica(db, relogio, liberado):
 
 
 def test_nenhuma_reserva_do_seed_e_do_tutor_e_o_ocupante_ocupa_tres_fornecedores(db, relogio, liberado):
-    """O tutor da demonstração não nasce com reserva que não fez, em nenhum
-    fornecedor. O controle positivo: o ocupante tem reserva nos três que ocupa."""
+    """O tutor da demonstração não nasce com reserva ATIVA que não fez, em nenhum
+    fornecedor. A única dele é a do Pingo, que o falecimento cancelou (T-063): é o
+    histórico em Meus agendamentos. O controle positivo: o ocupante tem reserva nos
+    três que ocupa."""
     _rodar()
 
-    assert set(Reserva.objects.values_list("cliente__user__username", flat=True)) == {"ocupante@pethub.test"}
-    assert set(Reserva.objects.values_list("fornecedor__nome", flat=True)) == {BANHO_NA_PORTA, FROTA_SCS, BANHO_E_CIA}
+    do_ocupante = Reserva.objects.filter(cliente__user__username="ocupante@pethub.test")
+    do_tutor = Agendamento.objects.filter(reserva__cliente__user__username="tutor@pethub.test")
+    assert set(Reserva.objects.values_list("cliente__user__username", flat=True)) == {
+        "ocupante@pethub.test",
+        "tutor@pethub.test",
+    }
+    assert set(do_ocupante.values_list("fornecedor__nome", flat=True)) == {BANHO_NA_PORTA, FROTA_SCS, BANHO_E_CIA}
+    assert {(a.pet.nome, a.status, a.reserva.fornecedor.nome) for a in do_tutor} == {("Pingo", "CANCELADO", PATINHAS_SA)}
 
 
 def test_o_ocupante_usa_um_pet_por_fornecedor_que_ocupa(db, relogio, liberado):
@@ -827,7 +837,8 @@ def test_o_ocupante_usa_um_pet_por_fornecedor_que_ocupa(db, relogio, liberado):
     for pet, fornecedor in Agendamento.objects.values_list("pet__nome", "reserva__fornecedor__nome"):
         onde.setdefault(pet, set()).add(fornecedor)
 
-    assert onde == {"Pipoca": {BANHO_NA_PORTA}, "Lola": {FROTA_SCS}, "Cacau": {BANHO_E_CIA}}
+    # E o Pingo do tutor, com a reserva cancelada pelo falecimento (T-063).
+    assert onde == {"Pipoca": {BANHO_NA_PORTA}, "Lola": {FROTA_SCS}, "Cacau": {BANHO_E_CIA}, "Pingo": {PATINHAS_SA}}
 
 
 def _sobreposicoes():
@@ -869,7 +880,8 @@ def test_os_pets_do_tutor_caem_nas_celulas_do_cenario(db, relogio, liberado):
         "Tobias": ("CAO", "MINI", "LONGO"),
         "Rex": ("CAO", "GRANDE", "CURTO"),
     }
-    pets = Pet.objects.filter(cliente__user__username="tutor@pethub.test")
+    # Os de Meus pets; o Pingo, no Histórico, tem o teste dele (T-063).
+    pets = Pet.objects.vivos().filter(cliente__user__username="tutor@pethub.test")
     assert {p.nome: (p.especie, p.porte, p.pelagem) for p in pets} == esperado
     assert _pet("Bidu").peso_kg == Decimal("10.00")
     assert _pet("Zeca").peso_kg == Decimal("9.99")
@@ -1593,3 +1605,30 @@ def test_o_teste_do_mvp_nao_ganha_o_cenario_de_status(db, relogio, liberado):
 
     assert not Fornecedor.objects.filter(nome__in=STATUS_DO_AUTOCADASTRO).exists()
     assert set(Fornecedor.objects.values_list("status", flat=True)) == {Fornecedor.Status.APROVADO}
+
+
+# ─── O pet que faleceu (T-063) ───
+
+
+@pytest.mark.parametrize("opcoes, com_reserva", [({}, True), ({"movel": True}, False)])
+def test_o_pingo_do_tutor_esta_no_historico(db, relogio, liberado, opcoes, com_reserva):
+    """O Pingo nasce no Histórico de Minha conta; onde há Pet Shop, com a reserva que o
+    falecimento cancelou pela porta de verdade — origem CLIENTE, motivo PET_FALECEU."""
+    from agendamentos.models import AgendamentoEvento, StatusAgendamento
+    from agendamentos.services.pet_que_faleceu import MOTIVO_PET_FALECEU
+
+    _rodar(**opcoes)
+
+    pingo = Pet.objects.get(cliente__user__username="tutor@pethub.test", nome="Pingo")
+    assert pingo.falecido_em is not None
+    agendamentos = list(pingo.agendamentos.all())
+    assert [a.status for a in agendamentos] == ([StatusAgendamento.CANCELADO] if com_reserva else [])
+    for agendamento in agendamentos:
+        evento = AgendamentoEvento.objects.get(agendamento=agendamento, para_status=StatusAgendamento.CANCELADO)
+        assert evento.dados["motivo"] == MOTIVO_PET_FALECEU
+
+
+def test_o_teste_com_o_pai_nao_tem_pet_que_faleceu(db, relogio, liberado):
+    _rodar(teste=True)
+
+    assert not Pet.objects.falecidos().exists()

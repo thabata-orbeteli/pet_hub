@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{{ pet.nome }} · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}T-063 — Desfazer (conta-tutor.html 21, K19 · marca-identidade.md §6.9). O texto diz, antes do botão, que as reservas canceladas não voltam.{% endcomment %}
+<section role="alertdialog" aria-labelledby="titulo-desfazer" aria-describedby="corpo-desfazer" class="rounded-xl border border-border bg-surface-raised p-4">
+    <h1 id="titulo-desfazer" class="text-titulo font-display font-semibold">Trazer {{ pet|com_artigo }} de volta para Meus pets?</h1>
+    <p id="corpo-desfazer" class="mt-2 text-base text-text-main">{{ pet|ele_ou_ela }} volta a aparecer para agendar, com o mesmo cadastro. As reservas que foram canceladas não voltam; se quiser, agende de novo.</p>
+    <form method="post" action="{% url 'pet_desfazer' pet.uuid %}" class="mt-4">
+        {% csrf_token %}
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Trazer de volta</button>
+    </form>
+    <a href="{% url 'minha_conta' %}#historico" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg px-4 font-medium text-text-main">Voltar</a>
+</section>
+{% endblock %}

@@ -599,6 +599,7 @@ def _travar_pets(cliente, itens):
     ids = sorted(item.pet.pk for item in itens)
     travados = list(
         Pet.objects.select_for_update()
+        .vivos()  # o pet que faleceu não entra em reserva (T-063)
         .filter(pk__in=ids, cliente_id=cliente.pk)
         .order_by("pk")
         .values_list("pk", flat=True)
