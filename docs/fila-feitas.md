@@ -66,3 +66,4 @@
 - T-028 · van escolhida na vaga · #146
 - T-031 · tela do motorista · #147
 - T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62) · #148
+- T-063 · pet que faleceu · #150

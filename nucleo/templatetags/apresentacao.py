@@ -161,6 +161,28 @@ def com_de(pet):
 
 
 @register.filter
+def com_por(pet):
+    """`"pelo Thor"` · `"pela Lulu"` · `"por Mel"` — o "por" com o artigo do pet
+    (`marca-identidade.md` §5.2.1): *"Sentimos muito pelo Thor."* (§6.9, T-063)."""
+    if pet.sexo == Sexo.MACHO:
+        return f"pelo {pet.nome}"
+    if pet.sexo == Sexo.FEMEA:
+        return f"pela {pet.nome}"
+    return f"por {pet.nome}"
+
+
+@register.filter
+def ele_ou_ela(pet):
+    """`"Ele"` · `"Ela"` · `"Mel"` — o sujeito que retoma o pet no começo da frase
+    (*"Ele não tem reservas marcadas."*, §6.9). Sem sexo, o nome: nunca um palpite (§4.9)."""
+    if pet.sexo == Sexo.MACHO:
+        return "Ele"
+    if pet.sexo == Sexo.FEMEA:
+        return "Ela"
+    return pet.nome
+
+
+@register.filter
 def resumo_do_pet(pet):
     """`"Shih Tzu · 8 kg · pelo longo"` — a linha do pet em Minha conta
     (`conta-tutor.html` 5, T-086). O peso como o tutor escreve (vírgula, sem zero à

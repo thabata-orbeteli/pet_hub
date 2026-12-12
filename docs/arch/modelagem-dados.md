@@ -163,6 +163,12 @@ do seu bairro"* da busca. Os *"o {{ pet.nome }}"* fixos nos templates de busca e
 > - **origem `CLIENTE`, sem retenção** (3.7.4); o pet shop vê *"Cancelada pelo tutor"*, igual a
 >   qualquer cancelamento do tutor, **sem o motivo**; nenhum lembrete sai para o pet.
 >
+> ✅ **"Reserva futura" é a de horário ainda por vir** *(12/12/2026, Thábata — Dúvida da T-063)*:
+> o corte é `inicio > agora`, **igual para o pet que faleceu e para os outros pets**. O
+> agendamento cujo horário já passou e não começou **fica de pé**: o pet shop pode declarar
+> não comparecimento e reter os 50%, porque o tutor deveria ter avisado antes — e haverá
+> lembretes antes do horário. Sem isso, o motivo isento viraria saída para a regra da ausência.
+>
 > ✅ **A forma** *(09/12/2026, Thábata)*: **coluna nova `Pet.falecido_em`** (data, nula = vivo;
 > desfazer volta a nula) — **sem status novo** no `Pet` nem no `Agendamento`. As reservas futuras
 > viram `CANCELADO` pela transição de sempre, com **origem `CLIENTE`** e
