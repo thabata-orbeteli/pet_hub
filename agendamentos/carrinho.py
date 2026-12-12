@@ -529,6 +529,27 @@ def esquecer_endereco(sessao, fornecedor):
 # quanto custa, é relido a cada `montar` — nada disso é confiado à sessão.
 
 
+def guardar_origem(sessao, fornecedor, reserva):
+    """G63 (T-032) — o carrinho pré-preenchido do *"Remarcar com taxi dog"*: a
+    reserva nova vai nascer com `originada_de` apontando para esta. Guarda o `uuid`
+    (nunca a PK, T-081); quem lê confere de novo que é do tutor e deste pet shop."""
+    estado = dict(_estado(sessao, fornecedor))
+    estado["originada_de"] = str(reserva.uuid)
+    sessao[_chave(fornecedor)] = estado
+
+
+def origem_guardada(sessao, fornecedor):
+    """O `uuid` guardado por `guardar_origem`, ou `None`."""
+    valor = _estado(sessao, fornecedor).get("originada_de")
+    return valor if isinstance(valor, str) else None
+
+
+def esquecer_origem(sessao, fornecedor):
+    estado = dict(_estado(sessao, fornecedor))
+    if estado.pop("originada_de", None) is not None:
+        sessao[_chave(fornecedor)] = estado
+
+
 def guardar_taxi_dog(sessao, fornecedor, taxi_dog):
     """Guarda a opção do "Ida e volta". O horário escolhido NÃO cai aqui: com
     taxi dog a antecedência muda (§3.5.7), e quem chama relê a escolha contra a
@@ -640,7 +661,7 @@ def montar(sessao, fornecedor, perfil):
     erro 500; qualquer outra exceção é bug e estoura. Só lê: o pedido que deixou de
     valer vem em `aviso_do_pedido`, e quem o tira da sessão é `acertar_pedido` (T-087)."""
     entradas = _entradas(sessao, fornecedor)
-    do_tutor = {pet.pk: pet for pet in perfil.pets.select_related("raca").filter(pk__in=[e["pet"] for e in entradas])}
+    do_tutor = {pet.pk: pet for pet in perfil.pets.vivos().select_related("raca").filter(pk__in=[e["pet"] for e in entradas])}
     data = hoje_parede()  # a reserva reconfere na data real do atendimento (R4)
 
     blocos = []
@@ -670,7 +691,7 @@ def montar(sessao, fornecedor, perfil):
 
     no_carrinho = [bloco.pet.pk for bloco in blocos]
     pets_fora, pets_nao_atendidos = [], []
-    for pet in perfil.pets.exclude(pk__in=no_carrinho).order_by("nome", "id"):
+    for pet in perfil.pets.vivos().exclude(pk__in=no_carrinho).order_by("nome", "id"):
         (pets_fora if servicos_oferecidos(fornecedor, pet).exists() else pets_nao_atendidos).append(pet)
     ida = ida_e_volta(sessao, fornecedor, perfil)
     return Carrinho(

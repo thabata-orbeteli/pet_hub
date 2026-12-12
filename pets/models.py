@@ -103,6 +103,19 @@ class CondicaoPet(ModeloBase):
         return self.nome
 
 
+class QuerySetDoPet(models.QuerySet):
+    """`vivos()` é o que aparece para agendar (busca, carrinho, reserva) e em Meus
+    pets; `falecidos()` é o *"Histórico"* de Minha conta (T-063,
+    `docs/arch/modelagem-dados.md` §3.3). O pet nunca é apagado: o histórico de
+    atendimentos continua apontando para a mesma linha."""
+
+    def vivos(self):
+        return self.filter(falecido_em__isnull=True)
+
+    def falecidos(self):
+        return self.filter(falecido_em__isnull=False)
+
+
 class Pet(ModeloBase):
     """§3.3 — pede-se o PESO, não o porte, e a DATA DE NASCIMENTO, nunca a
     idade em número: onde o preço deriva de dado declarado, pede-se o insumo,
@@ -139,6 +152,13 @@ class Pet(ModeloBase):
     # Texto livre que COMPLEMENTA a flag, nunca a substitui (§3.3).
     problema_saude = models.TextField(blank=True)
     observacoes_permanentes = models.TextField(blank=True)
+    # T-063 (§3.3, decisão de 09/12/2026): quando o tutor (ou a equipe, no Admin)
+    # informou que o pet faleceu. Nulo = vivo; "Desfazer" volta a nulo. Sem status
+    # novo no `Pet` nem no `Agendamento` — quem grava e limpa é
+    # `agendamentos.services.pet_que_faleceu`, que cancela as reservas futuras junto.
+    falecido_em = models.DateTimeField(null=True, blank=True)
+
+    objects = QuerySetDoPet.as_manager()
 
     def save(self, *args, **kwargs):
         # Import local: services importa models, e o inverso fecharia o ciclo.

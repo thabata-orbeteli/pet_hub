@@ -1,0 +1,88 @@
+{% load apresentacao %}
+{% comment %}O cartão da busca — G63, T-032 · `taxi-dog.html` X6 (tablet), X8 (celular), X9 (desktop: os cartões ativos no topo da tela de viagens). Cada estado mostra só os botões que valem nele: 1 · motorista chegou (contador dos 15 min, "Ligar", "Busca não realizada" desabilitado dizendo o que falta); 2 · 15 min vencidos ("Busca não realizada" só com as 4 provas, com confirmação); 3 · aguardando o tutor; 4 · o tutor respondeu ("Mandar o motorista de novo" / "Não consigo voltar"). O pet shop não tem "Remarcar" nem "Cancelar". Nome do tutor sem artigo (`marca-identidade.md` §7.2). Botão desabilitado: borda tracejada de 2 px, cadeado, texto em text-main (§7.5). "Problema nosso" fica para a T-035 (Dúvida 4 do PR).{% endcomment %}
+{% with b=cartao.busca p=cartao.provas %}
+<section class="rounded-xl border-2 {% if cartao.estado == 'MARCADA' %}border-border{% else %}border-warning{% endif %} bg-surface-raised p-4" data-cartao-busca="{{ cartao.estado }}">
+    {% if cartao.estado == 'ESPERANDO' %}
+    <h2 class="font-display text-lg font-bold">Esperando {{ cartao.pets }} descer</h2>
+    <p class="mt-1 text-base font-semibold" data-espera>{{ cartao.minutos_de_espera }} min de {{ tolerancia }}</p>
+    <p class="mt-1 text-base text-text-main">O motorista chegou às {{ p.chegada|hora }}.{% if p.desca %} Aviso enviado a {{ cartao.tutor }} para descer com {{ cartao.pets }}.{% endif %}</p>
+    {% elif cartao.estado == 'VENCIDA' %}
+    <h2 class="font-display text-lg font-bold">{{ cartao.pets }} não {% if cartao.plural %}desceram{% else %}desceu{% endif %}</h2>
+    <p class="mt-1 text-base text-text-main">O motorista pode seguir a rota.</p>
+    <ul class="mt-2 space-y-1 text-base text-text-main" data-provas>
+        <li>Chegada às {{ p.chegada|hora }}</li>
+        <li>{% if p.desca %}Mensagem "desça" enviada às {{ p.desca|hora }}{% else %}Mensagem "desça" ainda não saiu{% endif %}</li>
+        <li>{% if p.tentativa %}Ligação às {{ p.tentativa|hora }}{% else %}Sem ligação registrada{% endif %}</li>
+        <li>{{ tolerancia }} min de espera</li>
+    </ul>
+    {% else %}
+    {% if b.estado == 'AGUARDANDO' and not cartao.prazo_vencido %}
+    <h2 class="font-display text-lg font-bold">Aviso enviado a {{ cartao.tutor }}</h2>
+    <p class="mt-1 text-base text-text-main" data-prazo>Prazo para responder: até {{ b.prazo_resposta|hora }}.</p>
+    {% elif b.estado == 'PEDIU_VOLTA' %}
+    <h2 class="font-display text-lg font-bold">{{ cartao.tutor }} pediu nova busca</h2>
+    <p class="mt-1 text-base text-text-main">O motorista pode voltar? Você decide; não é obrigação.</p>
+    <form method="post" action="{% url 'taxi_dog_mandar_de_novo' b.uuid %}" class="mt-3">{% csrf_token %}
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-mandar-de-novo>Mandar o motorista de novo</button>
+    </form>
+    <form method="post" action="{% url 'taxi_dog_nao_consigo_voltar' b.uuid %}" class="mt-2">{% csrf_token %}
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold" data-nao-consigo-voltar>Não consigo voltar</button>
+    </form>
+    {% elif b.estado == 'VOLTA_ACEITA' %}
+    <h2 class="font-display text-lg font-bold">O motorista volta para buscar {{ cartao.pets }}</h2>
+    <p class="mt-1 text-base text-text-main">{{ cartao.pets }} entrou de novo no fim da ida. "A caminho" avisa {{ cartao.tutor }} de novo.</p>
+    {% elif b.estado == 'VOLTA_RECUSADA' %}
+    <h2 class="font-display text-lg font-bold">Você avisou que não consegue voltar</h2>
+    <p class="mt-1 text-base text-text-main">{{ cartao.tutor }} recebeu as opções de remarcar. "Não compareceu" aparece no fim do horário + 15 min, como em qualquer reserva.</p>
+    {% elif b.estado == 'REMARCOU_COM_TAXI_DOG' %}
+    <h2 class="font-display text-lg font-bold">{{ cartao.tutor }} remarcou com taxi dog</h2>
+    <p class="mt-1 text-base text-text-main" data-devolver>Devolva a {{ cartao.tutor }} o valor dos serviços desta reserva pelo Pix, em até 24 horas.{% if b.reserva.taxi_dog_valor_centavos %} O taxi dog de hoje ({{ b.reserva.taxi_dog_valor_centavos|reais }}) fica com o pet shop.{% endif %}</p>
+    {% else %}
+    <h2 class="font-display text-lg font-bold">Sem resposta de {{ cartao.tutor }}</h2>
+    <p class="mt-1 text-base text-text-main">A reserva continua. "Não compareceu" aparece no fim do horário + 15 min, como em qualquer reserva.</p>
+    {% endif %}
+    {% endif %}
+
+    {% if cartao.estado != 'MARCADA' %}
+    {% for l in cartao.ligacoes %}
+    <p class="mt-2 text-base text-text-main" data-ligacao>Ligação para {{ cartao.tutor }} às {{ l.ligou_em|hora }}{% if l.resultado %} · {{ l.resultado|lower }}{% endif %}</p>
+    {% endfor %}
+    {% with l=cartao.ligacao_sem_resposta %}{% if l %}
+    <div class="mt-2 rounded-lg border border-border p-3" data-conseguiu-falar>
+        <p class="text-base font-semibold">Conseguiu falar?</p>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+            <form method="post" action="{% url 'taxi_dog_resposta_ligacao' l.uuid %}">{% csrf_token %}<input type="hidden" name="resultado" value="ATENDEU">
+                <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Sim</button></form>
+            <form method="post" action="{% url 'taxi_dog_resposta_ligacao' l.uuid %}">{% csrf_token %}<input type="hidden" name="resultado" value="NAO_ATENDEU">
+                <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Não atendeu</button></form>
+        </div>
+        <p class="mt-1 text-sm text-text-muted">A resposta fica registrada com o horário.</p>
+    </div>
+    {% endif %}{% endwith %}
+    <div class="mt-3 grid gap-2 md:grid-cols-2">
+        <form method="post" action="{% url 'taxi_dog_ligar' cartao.parada_uuid %}">{% csrf_token %}
+            <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-ligar>Ligar para {{ cartao.tutor }}</button>
+        </form>
+        {% if p.completas %}
+        <button type="button" data-abrir="busca-{{ cartao.parada_uuid }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-busca-nao-realizada>Busca não realizada</button>
+        {% else %}
+        <div aria-disabled="true" class="flex min-h-toque flex-col justify-center rounded-lg border-2 border-dashed border-text-muted bg-surface px-3 py-2 text-text-main" data-busca-bloqueada>
+            <span class="inline-flex items-center gap-1 font-semibold"><svg data-cadeado class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Busca não realizada</span>
+            <span class="text-sm">Falta: {{ p.falta|join:", " }}</span>
+        </div>
+        {% endif %}
+    </div>
+    {% if cartao.celular %}<a href="tel:{{ cartao.celular|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="mt-2 inline-flex min-h-toque items-center text-base font-semibold text-brand-primary underline">{{ cartao.celular }}</a>{% endif %}
+    {% if p.completas %}
+    <dialog id="busca-{{ cartao.parada_uuid }}" class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="busca-titulo-{{ cartao.parada_uuid }}">
+        <h2 id="busca-titulo-{{ cartao.parada_uuid }}" class="font-display text-titulo font-bold">Marcar busca não realizada?</h2>
+        <p class="mt-2 text-base">{{ cartao.tutor }} vai receber as opções e terá {{ prazo_resposta }} min para responder. O motorista já pode seguir.</p>
+        <form method="post" action="{% url 'taxi_dog_busca_nao_realizada' cartao.parada_uuid %}" class="mt-4">{% csrf_token %}
+            <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Confirmar</button>
+        </form>
+        <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+    </dialog>
+    {% endif %}
+    {% endif %}
+</section>
+{% endwith %}

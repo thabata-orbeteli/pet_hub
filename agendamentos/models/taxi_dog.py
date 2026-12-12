@@ -215,3 +215,89 @@ class TentativaContato(ModeloBase):
 
     def __str__(self):
         return f"Ligação · {self.parada}"
+
+
+class QuerySetDaBusca(QuerySetComDono):
+    """§16.1 — a busca não realizada chega à empresa pela reserva."""
+
+    campo_empresa = "reserva__fornecedor__empresa_id"
+    campo_fornecedor = "reserva__fornecedor_id"
+
+
+class BuscaNaoRealizada(ModeloBase):
+    """G63 (`cancelamentos.md` §4.4) — o pet shop marcou *"Busca não realizada —
+    tutor não desceu"*, com as quatro provas, e o tutor tem um prazo para responder.
+
+    **Não é cancelamento** (regra 2): a reserva continua de pé. Esta linha guarda
+    o que a tela do tutor (`tutor-agendamentos.html` I1–I3) e o cartão do dono
+    (`taxi-dog.html` X6, estados 3 e 4) precisam: a resposta e a decisão do pet
+    shop sobre voltar. Uma por reserva **em cada ida** — os pets da mesma reserva
+    podem ir em idas diferentes (P3, `multiplos-pets.md` §3.2.1), e a busca vale só
+    para os pets do grupo (`provas["agendamentos"]`). Se a nova busca também falhar,
+    vale o não comparecimento de sempre.
+
+    `prazo_resposta` é **congelado** no ato (como o `pix_expira_em`, §4.17): o
+    tutor leu *"Responda até 14h05"*, e é isso que vale mesmo que o parâmetro mude.
+    `provas` é a foto das quatro provas no ato — a evidência da contestação
+    (§6.3); a linha viva de cada uma continua onde está (a parada, a mensagem, a
+    tentativa de contato)."""
+
+    class Estado(models.TextChoices):
+        AGUARDANDO = "AGUARDANDO", "Aguardando o tutor"
+        PEDIU_VOLTA = "PEDIU_VOLTA", "O tutor pediu nova busca"
+        VOLTA_ACEITA = "VOLTA_ACEITA", "O pet shop mandou o motorista de novo"
+        VOLTA_RECUSADA = "VOLTA_RECUSADA", "O pet shop não consegue voltar"
+        REMARCOU_COM_TAXI_DOG = "REMARCOU_COM_TAXI_DOG", "O tutor remarcou com taxi dog (reserva nova)"
+        # Espaço reservado (§1: adia-se a funcionalidade, nunca o espaço): o
+        # *"Remarcar sem taxi dog"* usa a remarcação da tela do tutor (T-033).
+        REMARCOU_SEM_TAXI_DOG = "REMARCOU_SEM_TAXI_DOG", "O tutor remarcou sem taxi dog"
+        SEM_RESPOSTA = "SEM_RESPOSTA", "Sem resposta do tutor no prazo"
+
+    reserva = models.ForeignKey(
+        "agendamentos.Reserva", on_delete=models.PROTECT, related_name="buscas_nao_realizadas"
+    )
+    viagem = models.ForeignKey(ViagemTaxiDog, on_delete=models.PROTECT, related_name="buscas_nao_realizadas")
+    # Quem marcou (o dono). PROTECT, como o log: conta se anonimiza (§16.4).
+    marcada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="buscas_nao_realizadas_marcadas"
+    )
+    marcada_em = models.DateTimeField()
+    prazo_resposta = models.DateTimeField()
+    provas = models.JSONField(default=dict, blank=True)
+    estado = models.CharField(max_length=22, choices=Estado.choices, default=Estado.AGUARDANDO)
+    # A última resposta do tutor; e a decisão do pet shop sobre voltar.
+    respondida_em = models.DateTimeField(null=True, blank=True)
+    decidida_em = models.DateTimeField(null=True, blank=True)
+
+    objects = QuerySetDaBusca.as_manager()
+
+    class Meta:
+        verbose_name = "busca não realizada"
+        verbose_name_plural = "buscas não realizadas"
+        constraints = [
+            models.UniqueConstraint(fields=["reserva", "viagem"], name="busca_nao_realizada_uma_por_ida"),
+            models.CheckConstraint(
+                condition=Q(prazo_resposta__gt=F("marcada_em")),
+                name="busca_nao_realizada_prazo_depois",
+                violation_error_message="O prazo de resposta vem depois da marcação.",
+            ),
+            # O estado e os horários contam o mesmo fato: quem respondeu tem quando;
+            # quem decidiu sobre voltar também.
+            models.CheckConstraint(
+                condition=(
+                    Q(estado__in=["AGUARDANDO", "SEM_RESPOSTA"], respondida_em__isnull=True, decidida_em__isnull=True)
+                    | Q(estado="PEDIU_VOLTA", respondida_em__isnull=False, decidida_em__isnull=True)
+                    | Q(
+                        estado__in=["VOLTA_ACEITA", "VOLTA_RECUSADA"],
+                        respondida_em__isnull=False,
+                        decidida_em__isnull=False,
+                    )
+                    | Q(estado__in=["REMARCOU_COM_TAXI_DOG", "REMARCOU_SEM_TAXI_DOG"], respondida_em__isnull=False)
+                ),
+                name="busca_nao_realizada_estado_coerente",
+                violation_error_message="O estado da busca não bate com os horários de resposta e decisão.",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Busca não realizada · {self.get_estado_display()}"

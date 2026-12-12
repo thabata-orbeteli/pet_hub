@@ -249,40 +249,6 @@ processo.
 
 **Para se.** depois da T-021 e da T-067 e da T-022 e da T-088 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-**— Taxi dog completo —**
-
-### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Busca não realizada só com as 4 provas, `Reserva.originada_de` e o prazo de 15 min
-no motor; taxi dog segue o último pet ativo. O dinheiro é aplicado pelo fornecedor, fora da
-plataforma — status, origem e antecedência são gravados.
-
-**Referência.** G63 · G62 · `cancelamentos.md` §4.4 · `multiplos-pets.md` §3.5.1 ·
-`architecture.md` §6 (15/11).
-
-**Pronto quando.**
-- testes: sem as 4 provas não marca; 15 min sem resposta segue o não comparecimento; remarcar com
-  taxi dog cria reserva nova com `originada_de`; cancelar 1 de 2 pets mantém o taxi dog e o último
-  o leva com o mesmo desfecho.
-- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A81)* **o *"Não compareceu"* da fila
-  do dia (T-025) não olha o taxi dog:** reserva com taxi dog sem nenhuma `ParadaTaxiDog` nem
-  `TentativaContato` (o pet shop não foi buscar) ganha o botão 15 min depois do fim, e a
-  declaração grava `NAO_COMPARECEU` com origem `CLIENTE` — quando o caso é do fornecedor
-  (`cancelamentos.md` §4.4 itens 1 e 3; a origem decide o dinheiro, §3.7.4). Com taxi dog, a
-  ausência só se declara com a ida registrada; o desenho da trava é dinheiro (lista de parada).
-- tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
-
-**Para se.** Dinheiro sem regra escrita nos docs (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 **— Telas finais —**
 
 ### T-033 · tutor: cancelar, remarcar, consulta por atraso
@@ -322,50 +288,6 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 
 **Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
 exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
-### T-063 · pet que faleceu
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** O pet ganha o estado *"faleceu"*, marcado pelo tutor em Minha conta (com
-confirmação) ou pela equipe no Admin. **O pet nunca é apagado:** some das escolhas de
-agendamento e da lista de pets ativos, e o histórico continua em Meus agendamentos. As reservas
-futuras dele são **canceladas sem custo, independentemente da antecedência** (no MVP o pet shop
-devolve o Pix integral), e nenhum lembrete sai para ele.
-
-**Referência.** `cancelamentos.md` §3 · `multiplos-pets.md` §3.5, §3.5.1 (taxi dog segue o
-último pet ativo) · `docs/arch/modelagem-dados.md` §3.7.4 (`ator` × `origem`), `docs/arch/motor-notificacoes.md` §15 · T-033.
-
-**Pronto quando.**
-- testes: marcar cancela as reservas futuras desse pet sem retenção, e as de outro pet da mesma
-  reserva seguem (controle); o pet não aparece para agendar; o histórico continua; o motor não
-  gera mensagem para ele.
-- *(`docs/telas.md`, pergunta 13 e pendência 11, resolvidas; `docs/arch/modelagem-dados.md`
-  §3.3)*: a opção fica no fim de *"Editar pet"*; o pet vai para **"Histórico"**, com
-  **"Desfazer"** — desfazer devolve o pet com o mesmo cadastro e **não** restaura as reservas
-  canceladas; numa reserva com outros pets, **o tutor escolhe quais cancelar** (o que faleceu
-  sempre; os outros desmarcados); **sem retenção mesmo com menos de 4h**, origem `CLIENTE`; o
-  pet shop vê *"Cancelada pelo tutor"*, sem o motivo; cancelar o último pet ativo com taxi dog
-  leva o taxi dog junto (P6). Testes: −4h cancela sem retenção; desfazer não recria reserva;
-  pet desmarcado da mesma reserva continua de pé (controle).
-- *(09/12/2026, Thábata — `docs/arch/modelagem-dados.md` §3.3)* coluna **`Pet.falecido_em`**, sem
-  status novo; cancelamento com origem `CLIENTE` e `dados["motivo"] = "PET_FALECEU"`, que a regra
-  de retenção isenta. Coluna nova: não para a fila.
-- tela: *"Faleceu"* em Minha conta, com confirmação; o histórico em Meus agendamentos
-  (`conta-tutor.html` 16–21, `conta-tutor-tablet-desktop.html` K16–K19).
-- seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: o cenário de
-  desenvolvimento do `seed_demo` ganha um pet do `tutor` marcado como falecido, com histórico.
-
-**Para se.** depois da T-086 *(10/12/2026: o "Faleceu" fica em Minha conta, que ainda não
-existe)* · houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`).
 
 ### T-034 · avaliação + contestação do não comparecimento
 

@@ -35,7 +35,8 @@ from .forms import (
 @exige_cliente
 @require_GET
 def minha_conta(request):
-    """Quadros 5 e 8: os quatro dados, os endereços (o padrão primeiro) e os pets."""
+    """Quadros 5 e 8: os quatro dados, os endereços (o padrão primeiro) e os pets; no
+    fim, o *"Histórico"* dos pets que faleceram, com *"Desfazer"* (T-063, quadro 20)."""
     perfil = perfil_do_tutor(request)
     return render(
         request,
@@ -43,7 +44,8 @@ def minha_conta(request):
         {
             "perfil": perfil,
             "enderecos": perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id"),
-            "pets": perfil.pets.select_related("raca").order_by("criado_em", "id"),
+            "pets": perfil.pets.vivos().select_related("raca").order_by("criado_em", "id"),
+            "historico": perfil.pets.falecidos().select_related("raca").order_by("-falecido_em", "-id"),
         },
     )
 
