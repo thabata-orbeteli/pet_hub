@@ -123,8 +123,11 @@ class ParadaTaxiDog(ModeloBase):
     `unique (viagem, agendamento)` — e a capacidade conta agendamentos
     distintos, não paradas.
 
-    `chegada_real` e `saida_real` são coluna porque vão ser calculadas em
-    massa (§3.7.7); quem marcou fica no log de eventos.
+    `a_caminho_em`, `chegada_real` e `saida_real` são os três toques do motorista
+    (*"A caminho"* → *"Cheguei"* → *"Com o pet"* / *"Entregue"*, `notificacoes.md`
+    §5.1, T-031). São coluna porque vão ser calculados em massa (§3.7.7: o
+    deslocamento, e o *"chega em cerca de 10 minutos"* da chamada); quem tocou
+    fica no log de eventos (`TipoEvento.PASSO_TAXI_DOG`).
 
     O pet ser de uma reserva com taxi dog, do mesmo pet shop, no dia da viagem e
     ainda na agenda lê outras linhas: mora em `services.taxi_dog.validar_parada`
@@ -137,6 +140,7 @@ class ParadaTaxiDog(ModeloBase):
     )
     janela_inicio = models.DateTimeField()
     janela_fim = models.DateTimeField()
+    a_caminho_em = models.DateTimeField(null=True, blank=True)
     chegada_real = models.DateTimeField(null=True, blank=True)
     saida_real = models.DateTimeField(null=True, blank=True)
 

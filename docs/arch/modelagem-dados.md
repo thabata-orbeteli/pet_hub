@@ -468,7 +468,7 @@ ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional com DIRI
                   data, sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   janela_inicio, janela_fim
-                  chegada_real, saida_real      ← 3.7.7
+                  a_caminho_em, chegada_real, saida_real   ← 3.7.7 (T-031)
 TentativaContato  parada_id, ligou_em, resultado, resultado_em, registrada_por_id
                   ← registro (G63): uma linha por ligação, nunca reescrita
  
@@ -476,6 +476,14 @@ Fornecedor        + deslocamento_medio_minutos
                   + teto_tempo_fora_minutos      ← minutos absolutos (N8)
 ```
  
+> **Os três toques do motorista (T-031).** *"A caminho"* grava `a_caminho_em`, *"Cheguei"* a
+> `chegada_real`, *"Com o pet"* (ida) e *"Entregue"* (volta) a `saida_real` — o horário do
+> servidor, nunca digitado. Quem tocou vai no log (`AgendamentoEvento` `PASSO_TAXI_DOG`, `dados
+> = {passo, parada, viagem, sentido, vez}`), e o motor de notificações lê o `A_CAMINHO` para o
+> *"desça"* (`CHAMADA_TAXI`, por pet, faixa = a vez). O toque vale para o grupo: as paradas
+> seguidas, da mesma reserva, na mesma viagem. Nenhum toque muda o status do agendamento
+> (§3.7.2). O que ficou de fora: **G131** (`architecture.md` §7).
+
 > ✅ **Fechado com a Thábata em 11/12/2026 (T-029, PR #137).** (1) **`posicao` fica fora do MVP.**
 > Nenhum documento dizia o tipo, e `ordem` já é a posição na rota; criar com tipo chutado reservaria
 > o espaço errado. Entra quando o rastreio do motorista (step 2) definir o que é, como coluna

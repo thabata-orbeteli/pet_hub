@@ -20,7 +20,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
-from agendamentos import views_equipe, views_pedido, views_taxi_dog, views_vagas
+from agendamentos import views_equipe, views_motorista, views_pedido, views_taxi_dog, views_vagas
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
@@ -62,6 +62,15 @@ urlpatterns = [
         name='taxi_dog_trocar',
     ),
     path('painel/taxi-dog/paradas/<uuid:parada_uuid>/tirar/', views_taxi_dog.parada_tirar, name='taxi_dog_tirar_pet'),
+    path('painel/motorista/', views_motorista.motorista, name='motorista'),
+    path('painel/motorista/viagens/<uuid:viagem_uuid>/', views_motorista.motorista_viagem, name='motorista_viagem'),
+    path(
+        'painel/motorista/paradas/<uuid:parada_uuid>/a-caminho/',
+        views_motorista.motorista_a_caminho,
+        name='motorista_a_caminho',
+    ),
+    path('painel/motorista/paradas/<uuid:parada_uuid>/cheguei/', views_motorista.motorista_cheguei, name='motorista_cheguei'),
+    path('painel/motorista/paradas/<uuid:parada_uuid>/saida/', views_motorista.motorista_saida, name='motorista_saida'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),
     path('painel/catalogo/o-que-atendo/', catalogo_views.o_que_atendo, name='catalogo_o_que_atendo'),

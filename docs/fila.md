@@ -287,7 +287,7 @@ Foi"* no painel.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-notificacoes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — *(12/12/2026)* feita na branch; espera 2 Dúvidas no PR: o que o *"Vai atrasar no trajeto?"* muda para o tutor do taxi dog (fora da tela), e se o *"desça"* sai por pet (feito) ou por reserva (`notificacoes.md` §1.1) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 > `revisor-de-notificacoes` · `revisor-de-seguranca`: notificações (o

@@ -33,7 +33,7 @@ MensagemEnviada
   status_entrega  SIMULADA | ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
   motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO | PRAZO_DO_PIX
                                                              ← só na SUPRIMIDA (CHECK)
-  faixa           0, salvo no DESLIZE_FILA e no PEDIDO_REMARCAR (abaixo)
+  faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR e na CHAMADA_TAXI (abaixo)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
 
@@ -80,6 +80,12 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
 > horário atingido, **`SUPRIMIDA` com `JANELA_DE_SILENCIO`**, sem `enviada_em`. No MVP a
 > `enviada_em` futura (deslizada) fica no log como `SIMULADA`; com o envio real (G2, step 2)
 > ela precisa de um estado *"agendada"* e de quem envie na hora — **G129 (d)**.
+>
+> ✅ **`CHAMADA_TAXI` (T-031, 12/12/2026)** — a terceira: o *"desça"* do taxi dog sai **por pet**,
+> e o mesmo pet é chamado na ida, na volta e na nova tentativa da entrega. A `faixa` é a **vez da
+> chamada** daquele pet (1, 2, 3…), contada pelo toque *"A caminho"* e gravada no evento
+> (`dados["vez"]`). Quem grava é a varredura, lendo o evento `PASSO_TAXI_DOG`; a variante vai no
+> `template` (`CHAMADA_TAXI_BUSCA` · `CHAMADA_TAXI_ENTREGA`). Operacional: não espera a janela.
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  

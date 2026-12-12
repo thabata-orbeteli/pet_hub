@@ -14,9 +14,10 @@ Aqui moram:
   mensagem por reserva (§1.1);
 - as **mensagens que nascem de um evento** (§10, T-088): *Pix confirmado*, *Reserva
   cancelada por falta de pagamento* (que sai também quando o Pix expira), *Serviço
-  concluído*, *Não comparecimento declarado* e *Móvel — sua vez*. O motor **lê o
-  evento** (`AgendamentoEvento`) — quem o grava (o *"Recebi o Pix"*, a expiração, a
-  fila do dia) não chama ninguém, e a mesma trava do banco segura a repetição.
+  concluído*, *Não comparecimento declarado*, *Móvel — sua vez* e *Taxi dog —
+  motorista a caminho* (T-031). O motor **lê o evento** (`AgendamentoEvento`) —
+  quem o grava (o *"Recebi o Pix"*, a expiração, a fila do dia, o motorista) não
+  chama ninguém, e a mesma trava do banco segura a repetição.
 
 O deslize da fila tem produtor próprio (`deslize_da_fila`, T-026). Sem HTTP (§4.1):
 quem chama é o worker.
@@ -43,6 +44,8 @@ from agendamentos.models import (
 from agendamentos.services.agenda_do_dia import pix_no_prazo
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van
 from agendamentos.services.fila_do_dia import dia_do_atendimento
+from agendamentos.services.motorista_taxi_dog import PassoTaxiDog
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
 from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, instante_local
@@ -59,9 +62,15 @@ logger = logging.getLogger(__name__)
 # de sumir sem registro. Um dia cobre o deslize da janela de silêncio (21h → 7h).
 RECUPERACAO = datetime.timedelta(days=1)
 
+PASSO_A_CAMINHO = PassoTaxiDog.A_CAMINHO
+
 # `notificacoes.md` §10, *Serviço concluído*: "Com taxi dog, trocar por: '…e já
 # está a caminho de casa.'" — a variante vai no `template` (§15.2).
 TEMPLATE_CONCLUIDO_TAXI_DOG = "CONCLUIDO_TAXI_DOG"
+
+# `notificacoes.md` §10, *Taxi dog — motorista a caminho*: "Variação para a entrega:
+# '…para entregar o Thor.'" — a variante pelo sentido da viagem.
+TEMPLATE_CHAMADA_TAXI = {"IDA": "CHAMADA_TAXI_BUSCA", "VOLTA": "CHAMADA_TAXI_ENTREGA"}
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -77,6 +86,8 @@ class Devida:
     # Só a M1: o texto pede o Pix, e o prazo dele já acabou (`docs/arch/modelagem-dados.md`
     # §3.7.3, decisão (2): nunca a chave Pix vencida).
     pix_vencido: bool = False
+    # A faixa da trava (§15.2) — no *"motorista a caminho"*, a vez da chamada do pet.
+    faixa: int = 0
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -195,6 +206,7 @@ def _linha(reserva_id, devida, inicio, momento):
         "agendamento": devida.agendamento,
         "tipo": devida.tipo,
         "template": devida.template,
+        "faixa": devida.faixa,
     }
     if inicio is not None and real >= inicio:
         # §3, regra 4: o deslize passou do início do atendimento — não envia, registra.
@@ -343,7 +355,7 @@ def _eventos_recentes(momento):
     não um membro de empresa (§16.1 vale para tela de fornecedor)."""
     return (
         AgendamentoEvento.objects.filter(
-            tipo=TipoEvento.TRANSICAO,
+            tipo__in=(TipoEvento.TRANSICAO, TipoEvento.PASSO_TAXI_DOG),
             criado_em__gt=momento - RECUPERACAO,
             criado_em__lte=momento,
         )
@@ -357,6 +369,7 @@ def _eventos_recentes(momento):
                 )
             )
             | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
+            | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PASSO_A_CAMINHO)
         )
         .select_related("agendamento__reserva")
         .prefetch_related("agendamento__reserva__agendamentos")
@@ -367,6 +380,8 @@ def _eventos_recentes(momento):
 def _linhas_do_evento(evento, momento, filas):
     """A mensagem do evento e, na conclusão de um pet da van, o *"sua vez"* do
     seguinte (§6.1). Ainda sem conferir o que já está no log."""
+    if evento.tipo == TipoEvento.PASSO_TAXI_DOG:
+        return [linha for linha in [_chamada_do_taxi(evento, momento)] if linha is not None]
     agendamento = evento.agendamento
     reserva = agendamento.reserva
     regra = POR_EVENTO[evento.para_status]
@@ -419,6 +434,29 @@ def _chamada_da_fila(evento, momento, filas):
     return _linha(chamado.reserva_id, devida, None, momento)
 
 
+def _chamada_do_taxi(evento, momento):
+    """*"Taxi dog — motorista a caminho"* (§10): o *"desça com o {pet}"* que o
+    toque *"A caminho"* do motorista dispara (`notificacoes.md` §5.1). **Só os pets
+    da viagem** (§5.2): o evento é de um pet de uma parada, nunca do endereço. De
+    um pet (§1.1, como a chamada da fila) e operacional — não espera a janela
+    (§15.3). A faixa é a vez da chamada (a ida, a volta, a nova tentativa), e o
+    *"chega em cerca de 10 minutos"* é a mensagem que o diz, não esta linha."""
+    agendamento = evento.agendamento
+    if agendamento.status in STATUS_FORA_DA_VIAGEM:
+        # §15.1 — o estado ATUAL decide: o pet cancelado entre o toque e a varredura
+        # não é chamado para descer.
+        return None
+    devida = Devida(
+        TipoMensagem.CHAMADA_TAXI,
+        TEMPLATE_CHAMADA_TAXI[evento.dados.get("sentido", "IDA")],
+        evento.criado_em,
+        False,
+        agendamento=agendamento,
+        faixa=int(evento.dados.get("vez", 1)),
+    )
+    return _linha(agendamento.reserva_id, devida, None, momento)
+
+
 def _ainda_nao_gravadas(linhas):
     """Tira o que já está no log, e a repetida na passada: os pets de uma reserva
     pedem a mesma mensagem da reserva (§1.1), e fica a do primeiro evento. A trava
@@ -430,11 +468,11 @@ def _ainda_nao_gravadas(linhas):
         MensagemEnviada.objects.filter(
             reserva_id__in={linha.reserva_id for linha in linhas},
             tipo__in={linha.tipo for linha in linhas},
-        ).values_list("reserva_id", "agendamento_id", "tipo")
+        ).values_list("reserva_id", "agendamento_id", "tipo", "faixa")
     )
     novas = []
     for linha in linhas:
-        chave = (linha.reserva_id, linha.agendamento_id, linha.tipo)
+        chave = (linha.reserva_id, linha.agendamento_id, linha.tipo, linha.faixa)
         if chave not in ja:
             ja.add(chave)
             novas.append(linha)
