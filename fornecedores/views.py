@@ -11,11 +11,12 @@ from django.db import OperationalError
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from psycopg.errors import DeadlockDetected
 
 from agendamentos.models import Agendamento, Reserva
 from agendamentos.services.agenda_do_dia import agenda_do_dia as montar_agenda
+from agendamentos.services.consulta_de_atraso import SemPermissao, consultar_a_mao, liberar_para_o_operador
 from agendamentos.services.deslize_da_fila import (
     AJUSTES_DE_TRAJETO,
     AjusteRecusado,
@@ -76,7 +77,7 @@ def agenda_do_dia(request):
         # a unidade fica em "Todas", nunca vazia por um filtro que não é dela.
         escolhido = next((r for r in agenda.recursos if str(r.uuid) == recurso), None)
         cartoes = agenda.do_recurso(escolhido) if escolhido else agenda.cartoes
-        unidade = {"agenda": agenda, "escolhido": escolhido, "cartoes": cartoes}
+        unidade = {"agenda": agenda, "escolhido": escolhido, "cartoes": cartoes, "avisos": agenda.avisos_do(cartoes)}
         if escolhido and agenda.movel:
             # Os controles do trajeto (§7.1) são da van escolhida, só no dia de hoje.
             unidade["transito_ligado"] = escolhido.pk in agenda.transito
@@ -97,6 +98,8 @@ def agenda_do_dia(request):
             "recurso": recurso,
             "registro_tecnico_max": parametro("REGISTRO_TECNICO_MAX_CARACTERES"),
             "ajustes_de_trajeto": AJUSTES_DE_TRAJETO,
+            "operador_consulta_atraso": membro.empresa.operador_consulta_atraso,
+            "aviso_em": _duracao(parametro("ATRASO_AVISO_PAINEL_MINUTOS")),
         },
     )
 
@@ -295,3 +298,66 @@ def fila_atrasar(request, van_uuid):
         previsao = hora_parede(agendamento.inicio_previsto)
         messages.success(request, f"Previsão {com_de(agendamento.pet)} agora às {previsao}.")
     return redirect(_voltar(request))
+
+
+# ─── a consulta de atraso à mão (T-089, `cancelamentos.md` §7.5) ───
+
+
+@require_POST
+@exige_membro
+def fila_consultar(request, agendamento_uuid):
+    """*"Perguntar ao tutor"* — a mesma consulta da 1h30, antes dela. O `OPERADOR`
+    sem a liberação do dono leva 403; agendamento de outra empresa, 404."""
+    membro = _membro(request.user)
+    try:
+        agendamento = consultar_a_mao(membro, agendamento_uuid)
+    except SemPermissao:
+        raise PermissionDenied from None
+    except Agendamento.DoesNotExist:
+        raise Http404 from None
+    except AcaoRecusada as erro:
+        messages.error(request, str(erro))
+    except OperationalError as erro:
+        # §10.6, §10.7 — o deadlock com outra ação na mesma reserva: nada mudou, e
+        # a equipe tenta de novo. Outro OperationalError sobe (§4.23).
+        if not isinstance(erro.__cause__, DeadlockDetected):
+            raise
+        messages.error(request, MENSAGEM_PIX_EM_CORRIDA)
+    else:
+        messages.success(request, f"Pergunta enviada ao tutor {com_de(agendamento.pet)}.")
+    return redirect(_voltar(request))
+
+
+@require_http_methods(["GET", "POST"])
+@exige_membro
+def configuracoes(request):
+    """As configurações do dono — por ora, só a liberação da consulta de atraso
+    para o `OPERADOR` (§7.5). O `OPERADOR` leva 403. A empresa é sempre a do
+    membro logado, nunca um id da requisição (§16.1)."""
+    membro = _membro(request.user)
+    if membro.papel != Membro.Papel.DONO:
+        raise PermissionDenied
+    if request.method == "POST":
+        empresa = liberar_para_o_operador(membro, request.POST.get("ligado") == "1")
+        if empresa.operador_consulta_atraso:
+            messages.success(request, "Pronto. O operador também pode perguntar ao tutor sobre o atraso.")
+        else:
+            messages.success(request, "Pronto. Só o dono pergunta ao tutor sobre o atraso.")
+        return redirect("configuracoes")
+    return render(
+        request,
+        "painel/configuracoes.html",
+        {
+            "empresa": membro.empresa,
+            "ligado": membro.empresa.operador_consulta_atraso,
+            "consulta_em": _duracao(parametro("ATRASO_CONSULTA_MINUTOS")),
+        },
+    )
+
+
+def _duracao(minutos):
+    """90 → "1h30" · 60 → "1h" · 45 → "45 min" — o jeito da tela dizer o limite."""
+    horas, resto = divmod(minutos, 60)
+    if not horas:
+        return f"{resto} min"
+    return f"{horas}h{resto:02d}" if resto else f"{horas}h"

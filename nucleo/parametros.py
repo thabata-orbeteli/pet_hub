@@ -166,8 +166,15 @@ REGISTRO = {
     ),
     "ATRASO_CONSULTA_MINUTOS": Parametro(
         90,
-        "notificacoes.md §6.3 · cancelamentos.md §7",
-        "Deslize em que o aviso vira a consulta com direito de recusa — o deslize da fila para de avisar aqui",
+        "notificacoes.md §6.3 · cancelamentos.md §7.1, §7.5 · T-089",
+        "Deslize em que o aviso vira a consulta com direito de recusa — o deslize da fila para de avisar aqui. "
+        "A consulta mede contra o COMBINADO: combinado + isto, ainda AGENDADO, e o tutor é consultado (§7.2)",
+    ),
+    "ATRASO_AVISO_PAINEL_MINUTOS": Parametro(
+        60,
+        "cancelamentos.md §7.6 (C8) · T-089",
+        "Combinado + isto, ainda AGENDADO: o cartão fica 'Atrasado' e o painel avisa — só no painel, nunca "
+        "WhatsApp —, antes de a plataforma consultar o tutor em ATRASO_CONSULTA_MINUTOS",
     ),
 }
 
