@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Busca não realizada · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}Busca do taxi dog não realizada, a página do tutor (G63, T-032 · `tutor-agendamentos.html` I1 as opções e o prazo, I2 depois de "Pode voltar", I3 o pet shop não consegue voltar · `cancelamentos.md` §4.4). Sem "levar até a loja". Com taxi dog "Incluso", a frase do valor some. "Remarcar sem taxi dog" é da tela de remarcar do tutor (T-033): esta página ainda não a oferece (Dúvida 3 do PR).{% endcomment %}
+<a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+
+<div class="mx-auto mt-2 max-w-xl space-y-4">
+    <div>
+        <h1 class="font-display text-xl font-bold">Busca não realizada</h1>
+        <p class="text-base text-text-muted">{{ pets }} · taxi dog</p>
+    </div>
+
+    <div class="rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-aviso>
+        <p class="font-semibold">O motorista esperou {{ tolerancia }} min e não conseguiu buscar {{ pets }}</p>
+        <p class="mt-1">{{ busca.viagem.data|dia }}, busca entre {{ busca.viagem.janela_inicio|hora }} e {{ busca.viagem.janela_fim|hora }} · {{ fornecedor.nome }}</p>
+    </div>
+
+    {% if busca.estado == 'PEDIU_VOLTA' or busca.estado == 'VOLTA_ACEITA' %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-pedido-enviado>
+        <h2 class="font-display text-lg font-bold">{% if busca.estado == 'VOLTA_ACEITA' %}O motorista vai voltar.{% else %}Pedido enviado.{% endif %}</h2>
+        <p class="mt-2 text-base">{% if busca.estado == 'VOLTA_ACEITA' %}O {{ fornecedor.nome }} mandou o motorista de novo.{% else %}Vamos perguntar ao pet shop se o motorista consegue voltar. Você recebe a resposta aqui e no WhatsApp.{% endif %}</p>
+        <h3 class="mt-3 font-semibold">Enquanto isso</h3>
+        <p class="text-base">Deixe tudo pronto para {{ pets }} descer. Quando o motorista estiver a caminho, você recebe o aviso de novo.</p>
+    </section>
+    {% elif busca.estado == 'REMARCOU_COM_TAXI_DOG' %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-remarcou>
+        <h2 class="font-display text-lg font-bold">Você escolheu remarcar com taxi dog.</h2>
+        <p class="mt-2 text-base">Os serviços desta reserva são devolvidos pelo {{ fornecedor.nome }}, pelo Pix, em até 24 horas.</p>
+        <a href="{% url 'carrinho' fornecedor_uuid=fornecedor.uuid %}" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Ver o carrinho</a>
+    </section>
+    {% elif opcoes.remarcar_com_taxi_dog %}
+    {% if busca.estado == 'VOLTA_RECUSADA' %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-nao-consegue-voltar>
+        <h2 class="font-display text-lg font-bold">O pet shop não consegue voltar hoje.</h2>
+    </section>
+    {% else %}
+    <p class="flex items-baseline justify-between gap-3 text-base" data-prazo><span class="font-semibold">Responda até {{ busca.prazo_resposta|hora }}</span><span class="font-display text-lg font-bold">{{ minutos_restantes }} min</span></p>
+    {% endif %}
+    <div class="space-y-2">
+        {% if opcoes.pode_voltar %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="pode_voltar">
+            <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-pode-voltar>Pode voltar para buscar</button>
+        </form>
+        {% endif %}
+        <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="remarcar_com_taxi_dog">
+            <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-remarcar-com-taxi-dog>Remarcar com taxi dog</button>
+        </form>
+    </div>
+    <p class="text-sm text-text-main" data-regra>{% if reserva.taxi_dog_valor_centavos %}Se remarcar, o valor do taxi dog de hoje ({{ reserva.taxi_dog_valor_centavos|reais }}) fica com o pet shop, porque a viagem foi feita. Com taxi dog na nova data, ele é cobrado de novo. {% endif %}Sem resposta, vale a regra de não comparecimento.</p>
+    {% else %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-sem-resposta>
+        <h2 class="font-display text-lg font-bold">O prazo para responder acabou.</h2>
+        <p class="mt-2 text-base">Vale a regra de não comparecimento. Se quiser falar com o pet shop, ligue para o {{ fornecedor.nome }}.</p>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

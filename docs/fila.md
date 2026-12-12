@@ -251,38 +251,6 @@ processo.
 
 **— Taxi dog completo —**
 
-### T-032 · busca não realizada (G63) + taxi dog no cancelamento do último pet (G62)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `xhigh` |
-| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Busca não realizada só com as 4 provas, `Reserva.originada_de` e o prazo de 15 min
-no motor; taxi dog segue o último pet ativo. O dinheiro é aplicado pelo fornecedor, fora da
-plataforma — status, origem e antecedência são gravados.
-
-**Referência.** G63 · G62 · `cancelamentos.md` §4.4 · `multiplos-pets.md` §3.5.1 ·
-`architecture.md` §6 (15/11).
-
-**Pronto quando.**
-- testes: sem as 4 provas não marca; 15 min sem resposta segue o não comparecimento; remarcar com
-  taxi dog cria reserva nova com `originada_de`; cancelar 1 de 2 pets mantém o taxi dog e o último
-  o leva com o mesmo desfecho.
-- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A81)* **o *"Não compareceu"* da fila
-  do dia (T-025) não olha o taxi dog:** reserva com taxi dog sem nenhuma `ParadaTaxiDog` nem
-  `TentativaContato` (o pet shop não foi buscar) ganha o botão 15 min depois do fim, e a
-  declaração grava `NAO_COMPARECEU` com origem `CLIENTE` — quando o caso é do fornecedor
-  (`cancelamentos.md` §4.4 itens 1 e 3; a origem decide o dinheiro, §3.7.4). Com taxi dog, a
-  ausência só se declara com a ida registrada; o desenho da trava é dinheiro (lista de parada).
-- tela: `taxi-dog.html` X5–X11 e `tutor-agendamentos.html` I1–I3.
-
-**Para se.** Dinheiro sem regra escrita nos docs (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-089 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8)
 
 | | |

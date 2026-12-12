@@ -18,6 +18,7 @@ from agendamentos.carrinho import (
     descartar_escolha,
     escolha_fixo_guardada,
     escolha_guardada,
+    esquecer_origem,
     guardar_endereco,
     guardar_escolha,
     guardar_escolha_fixo,
@@ -27,6 +28,7 @@ from agendamentos.carrinho import (
     montar,
     motivo_sem_taxi_dog,
     normalizar_observacao,
+    origem_guardada,
     remover_pet,
     servicos_validos,
 )
@@ -56,7 +58,7 @@ from agendamentos.horario import (
     proximo_dia_com_vaga,
     servicos_do_bloco,
 )
-from agendamentos.models import ParadaMovel, StatusAgendamento, VoltaDosPets
+from agendamentos.models import BuscaNaoRealizada, ParadaMovel, Reserva, StatusAgendamento, VoltaDosPets
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
@@ -835,6 +837,13 @@ def meu_agendamento(request, reserva_uuid):
     # tutor lê ali é Dúvida da T-067 (dinheiro).
     pagar = reserva.situacao == StatusAgendamento.AGUARDANDO_PAGAMENTO and pix_no_prazo(reserva.reserva)
     contexto = {"r": reserva}
+    # G63 (T-032) — a busca do taxi dog não realizada que ainda pede algo do tutor:
+    # o caminho até a página das opções, além do botão da mensagem.
+    contexto["busca_nao_realizada"] = (
+        BuscaNaoRealizada.objects.filter(reserva=reserva.reserva)
+        .exclude(estado__in=(BuscaNaoRealizada.Estado.SEM_RESPOSTA, BuscaNaoRealizada.Estado.VOLTA_ACEITA))
+        .first()
+    )
     if pagar:
         fornecedor = reserva.reserva.fornecedor
         contexto.update(pagar_pix=True, empresa=fornecedor.empresa, pague_ate=prazo_do_pix(reserva.reserva))
@@ -966,6 +975,7 @@ def confirmar(request, fornecedor_uuid):
                 perfil, fornecedor, itens_da_reserva(fornecedor, pedidos), endereco=endereco,
                 taxi_dog=taxi_dog,
                 volta_dos_pets=carrinho_atual.volta_dos_pets,
+                originada_de=_reserva_de_origem(request.session, fornecedor, perfil),
             )
             if conferencia_da_reserva(reserva) != vista:
                 raise _PrecoMudou
@@ -1000,10 +1010,24 @@ def confirmar(request, fornecedor_uuid):
 
     for pedido in pedidos:
         remover_pet(request.session, fornecedor, pedido.bloco.pet)
+    esquecer_origem(request.session, fornecedor)
     url = reverse("reserva_criada", args=[reserva.uuid])
     if previa_atual.fora:
         url += "?" + urlencode([("fora", str(pet.uuid)) for pet in previa_atual.fora])
     return redirect(url)
+
+
+def _reserva_de_origem(sessao, fornecedor, perfil):
+    """G63 (T-032) — a reserva de que esta nasce, guardada pelo *"Remarcar com taxi
+    dog"*. Só a do próprio tutor e deste pet shop (§16.1); o resto é ignorado."""
+    valor = origem_guardada(sessao, fornecedor)
+    try:
+        chave = uuid.UUID(valor) if valor else None
+    except ValueError:
+        return None
+    if chave is None:
+        return None
+    return Reserva.objects.filter(uuid=chave, cliente=perfil, fornecedor=fornecedor).first()
 
 
 def _agendaveis(fornecedor, pets):

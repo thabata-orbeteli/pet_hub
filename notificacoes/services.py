@@ -64,6 +64,19 @@ RECUPERACAO = datetime.timedelta(days=1)
 
 PASSO_A_CAMINHO = PassoTaxiDog.A_CAMINHO
 
+# G63 (T-032) — os passos da busca não realizada que avisam o tutor, e a faixa de
+# cada aviso: 1, a *"Busca não realizada"* com as opções; 2, *"O pet shop não
+# consegue voltar hoje"* (`tutor-agendamentos.html` I3).
+FAIXA_DA_BUSCA = {PassoTaxiDog.BUSCA_NAO_REALIZADA: 1, PassoTaxiDog.VOLTA_RECUSADA: 2}
+# `notificacoes.md` §10: *"Com taxi dog 'Incluso', a mensagem não fala em valor retido."*
+# A faixa 2 é outro texto (I3: o pet shop não consegue voltar) — outro template.
+TEMPLATE_BUSCA = {
+    (1, False): "BUSCA_NAO_FEITA",
+    (1, True): "BUSCA_NAO_FEITA_INCLUSO",
+    (2, False): "BUSCA_NAO_VOLTA",
+    (2, True): "BUSCA_NAO_VOLTA_INCLUSO",
+}
+
 # `notificacoes.md` §10, *Serviço concluído*: "Com taxi dog, trocar por: '…e já
 # está a caminho de casa.'" — a variante vai no `template` (§15.2).
 TEMPLATE_CONCLUIDO_TAXI_DOG = "CONCLUIDO_TAXI_DOG"
@@ -370,6 +383,7 @@ def _eventos_recentes(momento):
             )
             | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PASSO_A_CAMINHO)
+            | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo__in=list(FAIXA_DA_BUSCA))
         )
         .select_related("agendamento__reserva")
         .prefetch_related("agendamento__reserva__agendamentos")
@@ -381,7 +395,8 @@ def _linhas_do_evento(evento, momento, filas):
     """A mensagem do evento e, na conclusão de um pet da van, o *"sua vez"* do
     seguinte (§6.1). Ainda sem conferir o que já está no log."""
     if evento.tipo == TipoEvento.PASSO_TAXI_DOG:
-        return [linha for linha in [_chamada_do_taxi(evento, momento)] if linha is not None]
+        produtor = _busca_nao_realizada if evento.dados.get("passo") in FAIXA_DA_BUSCA else _chamada_do_taxi
+        return [linha for linha in [produtor(evento, momento)] if linha is not None]
     agendamento = evento.agendamento
     reserva = agendamento.reserva
     regra = POR_EVENTO[evento.para_status]
@@ -455,6 +470,27 @@ def _chamada_do_taxi(evento, momento):
         faixa=int(evento.dados.get("vez", 1)),
     )
     return _linha(agendamento.reserva_id, devida, None, momento)
+
+
+def _busca_nao_realizada(evento, momento):
+    """*"Busca não realizada — o tutor não desceu"* (§10, G63): da RESERVA (§1.1 —
+    cada pet do grupo tem o seu evento, e fica a linha do primeiro), operacional —
+    **não** respeita a janela (§3). Sai quando o pet shop marca a busca (faixa 1) e
+    quando diz que não consegue voltar (faixa 2). O estado ATUAL decide (§15.1): a
+    reserva cujo pet já saiu da agenda não recebe opção nenhuma."""
+    agendamento = evento.agendamento
+    if agendamento.status != StatusAgendamento.AGENDADO:
+        return None
+    reserva = agendamento.reserva
+    faixa = FAIXA_DA_BUSCA[evento.dados["passo"]]
+    devida = Devida(
+        TipoMensagem.BUSCA_NAO_FEITA,
+        TEMPLATE_BUSCA[(faixa, not reserva.taxi_dog_valor_centavos)],
+        evento.criado_em,
+        False,
+        faixa=faixa,
+    )
+    return _linha(reserva.pk, devida, None, momento)
 
 
 def _ainda_nao_gravadas(linhas):

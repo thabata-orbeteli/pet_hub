@@ -7,8 +7,13 @@ só Pet Shop (o móvel não tem taxi dog, §3.9.2). A conta mora em
 formulário, chama e redesenha (§4.1). Cada ação volta para a tela do mesmo dia
 (POST → redirect → GET), com a mensagem de recusa quando houver.
 
-Fica de fora, por tarefa: os cartões da busca e da entrega (X5–X9, T-031/T-032) e
-o menu lateral do painel (T-075).
+Os cartões da busca (X6, X8, X9 — G63, T-032) ficam no topo, com as ações do dono:
+ligar (a tentativa de contato, com o *"Conseguiu falar?"*), marcar a busca não
+realizada, e decidir se volta quando o tutor pede. As regras moram em
+`services.busca_nao_realizada`.
+
+Fica de fora, por tarefa: o cartão da entrega sem ninguém em casa (X7) e o menu
+lateral do painel (T-075).
 """
 
 import datetime
@@ -21,18 +26,28 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
-from agendamentos.models import Agendamento, ParadaTaxiDog, SentidoViagem, ViagemTaxiDog
+from agendamentos.models import Agendamento, BuscaNaoRealizada, ParadaTaxiDog, SentidoViagem, TentativaContato, ViagemTaxiDog
+from agendamentos.services.busca_nao_realizada import (
+    BuscaRecusada,
+    cartoes_da_busca,
+    mandar_de_novo,
+    marcar_busca_nao_realizada,
+    nao_consigo_voltar,
+)
 from agendamentos.services.montagem_taxi_dog import montagem_do_dia
 from agendamentos.services.taxi_dog import (
     adicionar_pet,
     criar_viagem,
     desfazer_viagem,
+    registrar_tentativa_contato,
+    responder_tentativa_contato,
     tirar_parada,
     trocar_motorista_e_veiculo,
 )
 from contas.acesso import exige_membro, unidade_do_dono
 from contas.models import Membro
 from fornecedores.models import Fornecedor, Profissional, Veiculo
+from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, instante_local
 
 
@@ -102,6 +117,9 @@ def taxi_dog(request):
             .filter(fornecedor=fornecedor, ativo=True, funcao=Profissional.Funcao.DIRIGE)
             .order_by("nome", "id"),
             "sentidos": SentidoViagem.choices,
+            "cartoes_da_busca": cartoes_da_busca(membro, fornecedor, dia),
+            "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
+            "prazo_resposta": parametro("BUSCA_NAO_REALIZADA_PRAZO_MINUTOS"),
         },
     )
 
@@ -215,3 +233,84 @@ def parada_tirar(request, parada_uuid):
     except ValidationError as erro:
         _mensagens_de(request, erro)
     return _volta(fornecedor, parada.viagem.data)
+
+
+# ─── o cartão da busca (G63, T-032) ───
+
+
+def _parada_de_hoje(membro, fornecedor, parada_uuid):
+    return get_object_or_404(
+        ParadaTaxiDog.objects.para(membro).filter(viagem__fornecedor=fornecedor).select_related("viagem"),
+        uuid=parada_uuid,
+    )
+
+
+@exige_membro
+@require_POST
+def parada_ligar(request, parada_uuid):
+    """*"Ligar para {tutor}"*: a tentativa de contato nasce no toque, com o horário
+    do servidor (é prova, G63); a volta à tela pergunta *"Conseguiu falar?"*."""
+    fornecedor, membro = _pet_shop_do_dono(request)
+    parada = _parada_de_hoje(membro, fornecedor, parada_uuid)
+    registrar_tentativa_contato(parada, por=request.user)
+    return _volta(fornecedor, parada.viagem.data)
+
+
+@exige_membro
+@require_POST
+def ligacao_resposta(request, tentativa_uuid):
+    fornecedor, membro = _pet_shop_do_dono(request)
+    tentativa = get_object_or_404(
+        TentativaContato.objects.para(membro).filter(parada__viagem__fornecedor=fornecedor).select_related(
+            "parada__viagem"
+        ),
+        uuid=tentativa_uuid,
+    )
+    try:
+        responder_tentativa_contato(tentativa, request.POST.get("resultado"))
+    except ValidationError as erro:
+        _mensagens_de(request, erro)
+    return _volta(fornecedor, tentativa.parada.viagem.data)
+
+
+@exige_membro
+@require_POST
+def parada_busca_nao_realizada(request, parada_uuid):
+    fornecedor, membro = _pet_shop_do_dono(request)
+    parada = _parada_de_hoje(membro, fornecedor, parada_uuid)
+    try:
+        marcar_busca_nao_realizada(membro, parada.uuid)
+    except BuscaRecusada as erro:
+        messages.error(request, str(erro))
+    else:
+        messages.success(request, "Busca não realizada marcada. O cliente recebeu as opções.")
+    return _volta(fornecedor, parada.viagem.data)
+
+
+def _decidir_volta(request, busca_uuid, acao, sucesso):
+    fornecedor, membro = _pet_shop_do_dono(request)
+    busca = get_object_or_404(
+        BuscaNaoRealizada.objects.para(membro).filter(reserva__fornecedor=fornecedor).select_related("viagem"),
+        uuid=busca_uuid,
+    )
+    try:
+        acao(membro, busca.uuid)
+    except BuscaRecusada as erro:
+        messages.error(request, str(erro))
+    except ValidationError as erro:  # a parada nova recusada (pet que saiu da agenda)
+        _mensagens_de(request, erro)
+    else:
+        messages.success(request, sucesso)
+    return _volta(fornecedor, busca.viagem.data)
+
+
+@exige_membro
+@require_POST
+def busca_mandar_de_novo(request, busca_uuid):
+    return _decidir_volta(request, busca_uuid, mandar_de_novo, "O pet voltou para o fim da ida.")
+
+
+@exige_membro
+@require_POST
+def busca_nao_consigo_voltar(request, busca_uuid):
+    return _decidir_volta(request, busca_uuid, nao_consigo_voltar, "O cliente foi avisado.")

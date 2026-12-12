@@ -110,6 +110,22 @@ class Reserva(ModeloBase):
     # nova; a tela, as ações do dono e a varredura leem daqui (`prazo_do_pix`).
     pix_expira_em = models.DateTimeField("Pix vale até", editable=False)
 
+    # ─── A reserva que nasce de outra (G63, §3.6.2) — T-032 ───
+    # Referência opcional à reserva de origem. **Genérica, não do taxi dog**: o
+    # primeiro produtor é o *"Remarcar com taxi dog"* da busca não realizada
+    # (`cancelamentos.md` §4.4 — a original encerra e o tutor faz uma compra nova),
+    # mas serve a qualquer reserva que nasce de outra. É o rastro da contestação e
+    # o que deixa contar quantas buscas falhadas viraram reserva nova. PROTECT:
+    # reserva não se apaga (§16.4), e a nova não pode perder a origem em silêncio.
+    originada_de = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reservas_originadas",
+        verbose_name="originada de",
+    )
+
     objects = QuerySetComFornecedorComoDono.as_manager()
 
     class Meta:
