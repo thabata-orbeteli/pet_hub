@@ -8,7 +8,7 @@
 {% block largura %}max-w-6xl{% endblock %}
 
 {% block content %}
-{% comment %}Montagem das viagens do taxi dog — T-030 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X1 (desktop: "Sem viagem ainda" e as viagens em três colunas), X2 (tablet: duas colunas, "Sem viagem ainda" embaixo), X3 (celular: lista, "Sem viagem ainda" em cima). O dono monta; o sistema mostra a espera e o tempo fora de casa de cada pet e alerta — teto (N8), volta separada (P3) com a preferência do tutor (P5). Nada é bloqueado. Nome do tutor sem artigo (`marca-identidade.md` §7.2). Ficam para depois: os cartões da busca e da entrega (X5–X9, T-031/T-032) e o menu lateral (T-075).{% endcomment %}
+{% comment %}Montagem das viagens do taxi dog — T-030 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X1 (desktop: "Sem viagem ainda" e as viagens em três colunas), X2 (tablet: duas colunas, "Sem viagem ainda" embaixo), X3 (celular: lista, "Sem viagem ainda" em cima). O dono monta; o sistema mostra a espera e o tempo fora de casa de cada pet e alerta — teto (N8), volta separada (P3) com a preferência do tutor (P5). Nada é bloqueado. Nome do tutor sem artigo (`marca-identidade.md` §7.2). Os cartões da busca (X6, X8, X9 — T-032) ficam no topo, só no dia de hoje. Ficam para depois: o cartão da entrega sem ninguém em casa (X7) e o menu lateral (T-075).{% endcomment %}
 <header class="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
     <div>
         <p class="text-base text-text-muted">{{ fornecedor.nome }}</p>
@@ -34,6 +34,20 @@
     </div>
     <a href="#nova-viagem" class="inline-flex min-h-toque items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Nova viagem</a>
 </div>
+
+{% if cartoes_da_busca %}
+<div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-cartoes-da-busca>
+    {% for cartao in cartoes_da_busca %}{% include "taxi_dog/_cartao_busca.html" %}{% endfor %}
+</div>
+<script>
+    document.addEventListener("click", function (evento) {
+        var botao = evento.target.closest("[data-abrir]");
+        if (!botao) return;
+        var dialogo = document.getElementById(botao.dataset.abrir);
+        if (dialogo) dialogo.showModal();
+    });
+</script>
+{% endif %}
 
 {% if montagem.teto_minutos is None %}
 <p class="mt-3 rounded-xl border border-border bg-surface-raised p-3 text-base text-text-main" data-sem-teto>Sem teto de tempo fora de casa declarado: a tela mostra o tempo de cada pet, sem o alerta do teto.</p>

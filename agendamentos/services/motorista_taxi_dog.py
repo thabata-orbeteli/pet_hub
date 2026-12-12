@@ -45,9 +45,11 @@ import datetime
 from itertools import groupby
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 
 from agendamentos.models import (
     AgendamentoEvento,
+    BuscaNaoRealizada,
     AtorTipo,
     Origem,
     ParadaTaxiDog,
@@ -68,6 +70,12 @@ class PassoTaxiDog:
     COM_O_PET = "COM_O_PET"
     ENTREGUE = "ENTREGUE"
     ATRASO = "ATRASO"  # "Vai atrasar no trajeto?" — sem mensagem ao tutor
+    # A busca não realizada (G63, T-032 — `services.busca_nao_realizada`): a marca do
+    # pet shop, com as provas; o pedido do tutor; e a decisão do pet shop sobre voltar.
+    BUSCA_NAO_REALIZADA = "BUSCA_NAO_REALIZADA"
+    PEDIU_VOLTA = "PEDIU_VOLTA"
+    NOVA_BUSCA = "NOVA_BUSCA"
+    VOLTA_RECUSADA = "VOLTA_RECUSADA"
 
 
 # Os mesmos três botões da van (`deslize_da_fila.AJUSTES_DE_TRAJETO`, X4).
@@ -157,11 +165,26 @@ class ViagemNaTela:
         return sum(len(p.pets) for p in self.paradas)
 
 
+def sem_as_da_busca(paradas):
+    """Tira as paradas que uma busca não realizada já encerrou (G63, T-032): as da
+    mesma reserva, na mesma ida, de antes da marca. O motorista seguiu a rota — elas
+    ficam no banco como prova, mas não seguram a viagem em *"Cheguei"* nem se juntam
+    às paradas da nova busca (*"Mandar o motorista de novo"*), e um toque nelas é
+    recusado: o pet não é dado como embarcado depois de a busca ter falhado."""
+    encerrada = BuscaNaoRealizada.objects.filter(
+        viagem_id=OuterRef("viagem_id"),
+        reserva_id=OuterRef("agendamento__reserva_id"),
+        marcada_em__gte=OuterRef("criado_em"),
+    )
+    return paradas.exclude(Exists(encerrada))
+
+
 def _paradas_vivas(viagem_ids, membro):
     """As paradas dos pets ainda na agenda, na ordem da rota. O pet cancelado,
-    expirado ou que não compareceu sai da rota do motorista (A77 (b))."""
+    expirado ou que não compareceu sai da rota do motorista (A77 (b)), e a parada
+    de uma busca não realizada também (`sem_as_da_busca`)."""
     return (
-        ParadaTaxiDog.objects.para(membro)
+        sem_as_da_busca(ParadaTaxiDog.objects.para(membro))
         .filter(viagem_id__in=viagem_ids)
         .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
         .select_related("agendamento__pet", "agendamento__reserva__cliente")
@@ -312,7 +335,7 @@ def _tocar(membro, parada_uuid, coluna, antes, falta, passo_de, momento):
     if viagem.data != hoje_parede():
         raise ToqueRecusado("Esta viagem não é de hoje.")
     travadas = list(
-        ParadaTaxiDog.objects.para(membro)
+        sem_as_da_busca(ParadaTaxiDog.objects.para(membro))
         .filter(viagem=viagem)
         .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
         .select_for_update(of=("self",))

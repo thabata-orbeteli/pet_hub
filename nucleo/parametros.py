@@ -69,6 +69,12 @@ REGISTRO = {
         "Quanto o motorista do taxi dog (e a van) espera depois de 'Cheguei' — passado isso, segue a rota "
         "(taxi-dog.html X5)",
     ),
+    "BUSCA_NAO_REALIZADA_PRAZO_MINUTOS": Parametro(
+        15,
+        "cancelamentos.md §4.4 (G63) · notificacoes.md §5.12 · T-032",
+        "Quanto tempo o tutor tem para responder à 'Busca não realizada', a partir do aviso — "
+        "congelado na busca (prazo_resposta)",
+    ),
     "TAXI_DOG_FOLGA_VOLTA_MINUTOS": Parametro(
         0,
         "notificacoes.md §5.5 · docs/arch/modelagem-dados.md §3.5.4 (fechado em 11/12/2026)",

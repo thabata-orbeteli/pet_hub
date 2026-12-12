@@ -175,21 +175,35 @@ def traduzindo_concorrencia():
         raise
 
 
-def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False, volta_dos_pets=VoltaDosPets.JUNTOS):
+def criar_reserva(
+    cliente,
+    fornecedor,
+    itens,
+    *,
+    endereco=None,
+    taxi_dog=False,
+    volta_dos_pets=VoltaDosPets.JUNTOS,
+    originada_de=None,
+):
     """`itens`: lista de `ItemFixo` (fornecedor FIXO) ou `ItemMovel` (MOVEL), um
     por pet. `endereco`: o `contas.Endereco` onde a van atende ou o taxi dog busca
     — obrigatório no MOVEL e no FIXO com `taxi_dog`, proibido no FIXO sem ele
     (§3.6.10). `taxi_dog` só no Pet Shop que oferece; o valor é congelado na
     `Reserva`, uma vez por reserva (§3.5.4). `volta_dos_pets` (P5, G58) só vale
     com taxi dog e 2+ pets — onde o carrinho pergunta; fora disso fica o padrão,
-    *"juntos"* (`multiplos-pets.md` §3.2.2). Devolve a `Reserva` com os
-    agendamentos criados, ou levanta `ErroDeReserva` sem deixar nada no banco."""
+    *"juntos"* (`multiplos-pets.md` §3.2.2). `originada_de` (G63, T-032): a reserva
+    de que esta nasce — do mesmo tutor e do mesmo pet shop. Devolve a `Reserva` com
+    os agendamentos criados, ou levanta `ErroDeReserva` sem deixar nada no banco."""
     with traduzindo_concorrencia(), transaction.atomic():
         constraints_imediatas()
         # T-011 — quem não oferece recusa antes de tudo: a declaração decide, e
         # o móvel nunca oferece (§3.9.2).
         if taxi_dog and not declara_taxi_dog(fornecedor):
             raise ReservaInvalida("Esse pet shop não faz taxi dog.")
+        if originada_de is not None and (
+            originada_de.cliente_id != cliente.pk or originada_de.fornecedor_id != fornecedor.pk
+        ):
+            raise ReservaInvalida("A reserva de origem é de outro tutor ou de outro pet shop.")
         _validar(cliente, fornecedor, itens, taxi_dog)
         # E3.5 — também sem lock nenhum: endereço recusado não trava parada.
         _validar_endereco(cliente, fornecedor, itens, endereco, taxi_dog)
@@ -215,6 +229,7 @@ def criar_reserva(cliente, fornecedor, itens, *, endereco=None, taxi_dog=False, 
             **_campos_do_endereco(endereco),
             **_campos_do_taxi_dog(fornecedor, taxi_dog),
             volta_dos_pets=_volta_dos_pets(taxi_dog, itens, volta_dos_pets),
+            originada_de=originada_de,
         )
         # T-069 — `_validar` leu o status da instância recebida, que pode ser de
         # antes de uma pausa. Releitura DEPOIS do INSERT: o KEY SHARE da FK conflita

@@ -49,6 +49,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, AtorTipo, Origem, StatusAgendamento, TipoEvento
+from agendamentos.services.busca_nao_realizada import ausencia_liberada_pelo_taxi_dog
 from agendamentos.services.eventos import registrar_evento, transicionar
 from agendamentos.services.remanejo import RemanejoInvalido, remanejar
 from agendamentos.services.reserva import HorarioOcupado
@@ -75,6 +76,10 @@ ROTULO_DO_STATUS = {
 PASSO_CHEGOU = "chegou"
 PASSO_COMECAR = "comecar"
 PASSO_PRONTO = "pronto"
+
+MENSAGEM_TAXI_DOG_SEM_BUSCA = (
+    "{pet} tem taxi dog: a ausência só se declara depois da busca não realizada, com as provas."
+)
 
 PESO_MAXIMO_KG = Decimal("999.99")  # o teto da coluna (5,2), o mesmo do cadastro do pet
 
@@ -129,10 +134,13 @@ def _ausencia_cabe_no_status(agendamento):
 
 def pode_declarar_nao_comparecimento(agendamento, momento=None):
     """O botão só existe aqui: `AGENDADO` (ou `EM_ANDAMENTO` no móvel), depois
-    do prazo do cliente e antes do fim do dia."""
+    do prazo do cliente e antes do fim do dia — e, com taxi dog, só com a busca não
+    realizada marcada (A81, T-032: `busca_nao_realizada.ausencia_liberada_pelo_taxi_dog`)."""
     momento = momento or agora()
-    return _ausencia_cabe_no_status(agendamento) and prazo_do_cliente(agendamento) <= momento < fim_do_dia(
-        agendamento
+    return (
+        _ausencia_cabe_no_status(agendamento)
+        and prazo_do_cliente(agendamento) <= momento < fim_do_dia(agendamento)
+        and ausencia_liberada_pelo_taxi_dog(agendamento, momento)
     )
 
 
@@ -270,6 +278,10 @@ def declarar_nao_comparecimento(membro, agendamento_uuid, momento=None):
         raise AcaoRecusada(f"O prazo do cliente termina às {hora_parede(prazo)}. Antes disso, ele ainda pode chegar.")
     if momento >= fim_do_dia(agendamento):
         raise AcaoRecusada("A ausência se declara até o fim do dia do atendimento.")
+    if not ausencia_liberada_pelo_taxi_dog(agendamento, momento):
+        # A81 — sem a busca não realizada provada, o pet shop não foi buscar (ou
+        # não provou): o caso é dele (`cancelamentos.md` §4.4, itens 1 e 3).
+        raise AcaoRecusada(MENSAGEM_TAXI_DOG_SEM_BUSCA.format(pet=agendamento.pet.nome))
     transicionar(
         agendamento,
         StatusAgendamento.NAO_COMPARECEU,
