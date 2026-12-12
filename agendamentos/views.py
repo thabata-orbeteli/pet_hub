@@ -18,6 +18,7 @@ from agendamentos.carrinho import (
     descartar_escolha,
     escolha_fixo_guardada,
     escolha_guardada,
+    esquecer_origem,
     guardar_endereco,
     guardar_escolha,
     guardar_escolha_fixo,
@@ -27,6 +28,7 @@ from agendamentos.carrinho import (
     montar,
     motivo_sem_taxi_dog,
     normalizar_observacao,
+    origem_guardada,
     remover_pet,
     servicos_validos,
 )
@@ -56,7 +58,7 @@ from agendamentos.horario import (
     proximo_dia_com_vaga,
     servicos_do_bloco,
 )
-from agendamentos.models import ParadaMovel, StatusAgendamento, VoltaDosPets
+from agendamentos.models import BuscaNaoRealizada, ParadaMovel, Reserva, StatusAgendamento, VoltaDosPets
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.avaliacao import acoes_dos_pets, pets_para_avaliar
@@ -155,7 +157,7 @@ def busca(request):
     enderecos = (
         list(perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id")) if perfil else []
     )
-    pets = list(perfil.pets.order_by("nome", "id")) if perfil else []
+    pets = list(perfil.pets.vivos().order_by("nome", "id")) if perfil else []
 
     endereco = None
     if perfil is not None and (id_endereco := _da_url(request, "endereco")) is not None:
@@ -163,7 +165,7 @@ def busca(request):
 
     pet = None
     if perfil is not None and (id_pet := _da_url(request, "pet")) is not None:
-        pet = get_object_or_404(Pet, pk=_id_ou_404(id_pet), cliente=perfil)
+        pet = get_object_or_404(Pet.objects.vivos(), pk=_id_ou_404(id_pet), cliente=perfil)
 
     catalogo, marcados = [], []
     if pet is not None:
@@ -339,8 +341,9 @@ def _perfil(request):
 
 
 def _pet_do_tutor(perfil, valor):
-    """Pet de outro tutor, id que não é número ou ausente: 404, nunca "sem pet" (§16.1)."""
-    return get_object_or_404(Pet, pk=_id_ou_404(valor), cliente=perfil)
+    """Pet de outro tutor, id que não é número ou ausente: 404, nunca "sem pet" (§16.1).
+    O pet que faleceu (T-063) também: ele não aparece para agendar."""
+    return get_object_or_404(Pet.objects.vivos(), pk=_id_ou_404(valor), cliente=perfil)
 
 
 def _endereco_do_tutor(perfil, valor):
@@ -438,7 +441,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
     carrinho. Observação acima do limite não é gravada e vira aviso no bloco."""
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
-    pet = get_object_or_404(Pet, pk=pet_pk, cliente=perfil)
+    pet = get_object_or_404(Pet.objects.vivos(), pk=pet_pk, cliente=perfil)
 
     servicos = servicos_validos(fornecedor, pet, _ids_numericos(request.POST.getlist("servico")))
     observacao, aviso = None, None
@@ -840,6 +843,13 @@ def meu_agendamento(request, reserva_uuid):
     pagar = reserva.situacao == StatusAgendamento.AGUARDANDO_PAGAMENTO and pix_no_prazo(reserva.reserva)
     para_avaliar, ausentes = acoes_dos_pets(p.agendamento for p in reserva.pets)
     contexto = {"r": reserva, "para_avaliar": para_avaliar, "ausentes": ausentes}
+    # G63 (T-032) — a busca do taxi dog não realizada que ainda pede algo do tutor:
+    # o caminho até a página das opções, além do botão da mensagem.
+    contexto["busca_nao_realizada"] = (
+        BuscaNaoRealizada.objects.filter(reserva=reserva.reserva)
+        .exclude(estado__in=(BuscaNaoRealizada.Estado.SEM_RESPOSTA, BuscaNaoRealizada.Estado.VOLTA_ACEITA))
+        .first()
+    )
     if pagar:
         fornecedor = reserva.reserva.fornecedor
         contexto.update(pagar_pix=True, empresa=fornecedor.empresa, pague_ate=prazo_do_pix(reserva.reserva))
@@ -971,6 +981,7 @@ def confirmar(request, fornecedor_uuid):
                 perfil, fornecedor, itens_da_reserva(fornecedor, pedidos), endereco=endereco,
                 taxi_dog=taxi_dog,
                 volta_dos_pets=carrinho_atual.volta_dos_pets,
+                originada_de=_reserva_de_origem(request.session, fornecedor, perfil),
             )
             if conferencia_da_reserva(reserva) != vista:
                 raise _PrecoMudou
@@ -1005,10 +1016,24 @@ def confirmar(request, fornecedor_uuid):
 
     for pedido in pedidos:
         remover_pet(request.session, fornecedor, pedido.bloco.pet)
+    esquecer_origem(request.session, fornecedor)
     url = reverse("reserva_criada", args=[reserva.uuid])
     if previa_atual.fora:
         url += "?" + urlencode([("fora", str(pet.uuid)) for pet in previa_atual.fora])
     return redirect(url)
+
+
+def _reserva_de_origem(sessao, fornecedor, perfil):
+    """G63 (T-032) — a reserva de que esta nasce, guardada pelo *"Remarcar com taxi
+    dog"*. Só a do próprio tutor e deste pet shop (§16.1); o resto é ignorado."""
+    valor = origem_guardada(sessao, fornecedor)
+    try:
+        chave = uuid.UUID(valor) if valor else None
+    except ValueError:
+        return None
+    if chave is None:
+        return None
+    return Reserva.objects.filter(uuid=chave, cliente=perfil, fornecedor=fornecedor).first()
 
 
 def _agendaveis(fornecedor, pets):
@@ -1059,7 +1084,7 @@ def reserva_criada(request, reserva_uuid):
     if situacao != CANCELADA:
         uuids = [u for valor in request.GET.getlist("fora")[:PETS_POR_LINK] if (u := (_uuids([valor]) or [None])[0])]
         na_reserva = {pet.pk for pet in r.animais}
-        candidatos = Pet.objects.filter(cliente=perfil, uuid__in=uuids).exclude(pk__in=na_reserva).order_by("nome", "id")
+        candidatos = Pet.objects.vivos().filter(cliente=perfil, uuid__in=uuids).exclude(pk__in=na_reserva).order_by("nome", "id")
         fora = _agendaveis(fornecedor, candidatos)
     contexto = {
         "r": r,
@@ -1090,7 +1115,7 @@ def carrinho_agendar(request, fornecedor_uuid):
     uuids = _uuids(request.GET.getlist("pet"))
     if not uuids:
         raise Http404
-    pets = list(Pet.objects.filter(cliente=perfil, uuid__in=uuids))
+    pets = list(Pet.objects.vivos().filter(cliente=perfil, uuid__in=uuids))
     if len(pets) != len(set(uuids)):
         raise Http404
     por_uuid = {pet.uuid: pet for pet in pets}

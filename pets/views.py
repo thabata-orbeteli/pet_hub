@@ -1,14 +1,25 @@
+import uuid
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.text import capfirst
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from agendamentos.models import AtorTipo
+from agendamentos.services.pet_que_faleceu import (
+    FalecimentoInvalido,
+    desfazer_falecimento,
+    informar_falecimento,
+    reservas_afetadas,
+)
 from contas.acesso import exige_cliente, perfil_do_tutor
 from contas.forms import MENSAGEM_ALTERACOES_SALVAS
+from nucleo.templatetags.apresentacao import com_artigo
 
 from .forms import MESES, FormularioPet
 from .models import PELAGENS_POR_ESPECIE, Especie, Pelagem, Pet, Raca
@@ -138,7 +149,7 @@ def editar_pet(request, pet_uuid):
     preenchido, com *"Salvar alterações"*. O pet sai do `uuid` da rota E do tutor
     logado — o de outro tutor é 404, nunca 403 (§16.1). Salvo, volta a Minha conta."""
     perfil = perfil_do_tutor(request)
-    pet = get_object_or_404(Pet.objects.select_related("raca"), uuid=pet_uuid, cliente=perfil)
+    pet = get_object_or_404(Pet.objects.vivos().select_related("raca"), uuid=pet_uuid, cliente=perfil)
     if request.method == "GET":
         return render(request, "pets/cadastro.html", _contexto(_respostas_do_pet(pet), pet=pet))
     formulario = FormularioPet(request.POST)
@@ -146,4 +157,99 @@ def editar_pet(request, pet_uuid):
         return render(request, "pets/cadastro.html", _contexto(request.POST, formulario, pet=pet))
     atualizar_pet(pet, **formulario.dados)
     messages.success(request, MENSAGEM_ALTERACOES_SALVAS)
+    return redirect(f"{reverse('minha_conta')}#pets")
+
+
+# ─── Pet que faleceu (T-063, `conta-tutor.html` 16–21, `marca-identidade.md` §6.9) ───
+
+
+def _reservas_na_tela(afetadas, escolhidos):
+    """Cada reserva futura como a confirmação a mostra (quadros 18 e 19): o que é
+    cancelado, quem continua (o taxi dog segue o último pet ativo, P6) e o que o pet
+    shop devolve pelo Pix — recalculado a cada marca, porque a devolução muda."""
+    return [
+        {
+            "afetada": afetada,
+            "reserva": afetada.reserva,
+            "fornecedor": afetada.reserva.fornecedor,
+            "outros": [(a, a.uuid in escolhidos) for a in afetada.outros],
+            "sozinho": not afetada.outros and not afetada.seguem,
+            "continuam": [a.pet for a in afetada.continuam(escolhidos)],
+            "devolucao": afetada.devolucao_centavos(escolhidos),
+        }
+        for afetada in afetadas
+    ]
+
+
+def _escolhidos(request):
+    """Os uuids marcados — texto malformado é descartado; o serviço recusa o uuid que
+    não é de uma reserva do pet."""
+    escolhidos = set()
+    for valor in request.POST.getlist("cancelar_tambem"):
+        try:
+            escolhidos.add(uuid.UUID(valor))
+        except ValueError:
+            continue
+    return frozenset(escolhidos)
+
+
+def _tela_faleceu(request, pet, escolhidos, erro=None):
+    afetadas = reservas_afetadas(pet)
+    return render(
+        request,
+        "pets/faleceu.html",
+        {"pet": pet, "reservas": _reservas_na_tela(afetadas, escolhidos), "erro": erro},
+    )
+
+
+@never_cache
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def pet_faleceu(request, pet_uuid):
+    """*"Informar que o {pet} faleceu"* (quadros 17 a 19): a confirmação com as reservas
+    futuras do pet; numa reserva com outros pets, o tutor marca quais cancelar também
+    (vêm desmarcados). A marca chega por HTMX e recalcula o quadro; *"Confirmar"* é o
+    POST normal. O pet sai do `uuid` da rota E do tutor logado (§16.1); o que já está
+    no Histórico é 404."""
+    perfil = perfil_do_tutor(request)
+    pet = get_object_or_404(Pet.objects.vivos(), uuid=pet_uuid, cliente=perfil)
+    if request.method == "GET":
+        return _tela_faleceu(request, pet, frozenset())
+    escolhidos = _escolhidos(request)
+    if request.headers.get("HX-Request"):
+        return _tela_faleceu(request, pet, escolhidos)
+    try:
+        canceladas = informar_falecimento(
+            pet, ator_user=request.user, ator_tipo=AtorTipo.CLIENTE, cancelar_tambem=escolhidos
+        )
+    except FalecimentoInvalido as erro:
+        return _tela_faleceu(request, pet, escolhidos, erro=str(erro))
+    messages.success(request, _resumo_do_falecimento(pet, len(canceladas)))
+    return redirect(f"{reverse('minha_conta')}#historico")
+
+
+def _resumo_do_falecimento(pet, canceladas):
+    """*"O Thor foi para o histórico. 2 reservas canceladas."* (quadro 20)."""
+    texto = f"{capfirst(com_artigo(pet))} foi para o histórico."
+    if canceladas == 1:
+        texto += " 1 reserva cancelada."
+    elif canceladas > 1:
+        texto += f" {canceladas} reservas canceladas."
+    return texto
+
+
+@never_cache
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def pet_desfazer(request, pet_uuid):
+    """*"Desfazer"* do Histórico (quadro 21): *"Trazer o {pet} de volta para Meus
+    pets?"*. Volta com o mesmo cadastro; as reservas canceladas não voltam."""
+    perfil = perfil_do_tutor(request)
+    pet = get_object_or_404(Pet.objects.falecidos(), uuid=pet_uuid, cliente=perfil)
+    if request.method == "GET":
+        return render(request, "pets/desfazer.html", {"pet": pet})
+    try:
+        desfazer_falecimento(pet)
+    except FalecimentoInvalido:
+        raise Http404 from None
     return redirect(f"{reverse('minha_conta')}#pets")

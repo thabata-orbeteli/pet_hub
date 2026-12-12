@@ -22,6 +22,9 @@
         <p class="mt-2 text-base">O pet shop {{ r.pedido_de_remarcacao.mudanca }}. Se não fizer nada, este horário continua valendo.</p>
         <a href="{% url 'escolher_outro_horario' r.pedido_de_remarcacao.uuid %}" class="mt-2 flex min-h-toque items-center justify-center rounded-xl bg-brand-primary text-base font-semibold text-brand-primary-fg" data-escolher-outro>Escolher outro horário</a>
         {% endif %}
+        {% if busca_nao_realizada %}
+        <a href="{% url 'busca_nao_realizada' busca_nao_realizada.uuid %}" class="mt-2 flex min-h-toque items-center justify-center rounded-xl bg-brand-primary text-base font-semibold text-brand-primary-fg" data-busca-nao-realizada>Busca não realizada · ver as opções</a>
+        {% endif %}
         {% if f.tipo == "MOVEL" %}
         <p class="mt-2 flex items-center gap-1 text-base"><svg class="size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg>{{ f.nome }} · vai até você</p>
         {% if reserva.endereco_logradouro %}<p class="text-sm text-text-muted">{{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>{% endif %}

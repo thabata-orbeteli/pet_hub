@@ -15,7 +15,7 @@ from .reserva import (
     StatusAgendamento,
     VoltaDosPets,
 )
-from .taxi_dog import ParadaTaxiDog, ResultadoContato, SentidoViagem, TentativaContato, ViagemTaxiDog
+from .taxi_dog import BuscaNaoRealizada, ParadaTaxiDog, ResultadoContato, SentidoViagem, TentativaContato, ViagemTaxiDog
 
 __all__ = [
     "MODOS_DO_ITEM",
@@ -25,6 +25,7 @@ __all__ = [
     "AtorTipo",
     "Avaliacao",
     "Bloqueio",
+    "BuscaNaoRealizada",
     "BuscaSemResultado",
     "Confirmacao",
     "ContestacaoNaoComparecimento",
