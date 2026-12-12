@@ -180,11 +180,11 @@ REGISTRO = {
         "docs/arch/telas.md §17.11.16 · T-034",
         "Tamanho máximo do comentário da avaliação, contado depois do strip — o mesmo teto da observação do tutor",
     ),
-    "CONTESTACAO_HORAS_UTEIS": Parametro(
+    "CONTESTACAO_HORAS": Parametro(
         24,
         "cancelamentos.md §6.3 · docs/arch/telas.md §17.11.16",
-        "Janela para o tutor contestar o não comparecimento, contada da declaração em horas úteis "
-        "(segunda a sexta, sem feriados nacionais — nucleo/dias_uteis.py)",
+        "Janela para o tutor contestar o não comparecimento, em horas CORRIDAS contadas da declaração — "
+        "fim de semana conta, porque há pet shop que abre sábado e domingo (decisão da Thábata, 12/12/2026)",
     ),
     "CONTESTACAO_TEXTO_MAX_CARACTERES": Parametro(
         1000,

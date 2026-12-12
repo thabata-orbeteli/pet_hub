@@ -1,10 +1,11 @@
-"""Contestar o não comparecimento — 24 horas úteis, o admin resolve (T-034).
+"""Contestar o não comparecimento — 24 horas corridas, o admin resolve (T-034).
 
 `cancelamentos.md` §4.2 (item 5), §6.3 · `docs/arch/telas.md` §17.11.16 ·
 `marca-identidade.md` §6.3 · `tutor-agendamentos.html` G.
 
-- **A janela** é de `CONTESTACAO_HORAS_UTEIS` horas úteis (segunda a sexta, sem
-  feriados nacionais — `nucleo.dias_uteis`), contadas **da declaração**: o
+- **A janela** é de `CONTESTACAO_HORAS` horas **corridas** — fim de semana e
+  feriado contam, porque há pet shop que abre sábado e domingo (decisão da
+  Thábata, 12/12/2026) —, contadas **da declaração**: o
   `AgendamentoEvento` da transição para `NAO_COMPARECEU`, que tem horário e ator
   (§4.2 item 3). Fora dela, o serviço recusa — não só a tela.
 - **Uma contestação por pet** (OneToOne): o duplo toque não abre duas.
@@ -29,7 +30,6 @@ from agendamentos.models import (
     StatusAgendamento,
     TipoEvento,
 )
-from nucleo.dias_uteis import somar_horas_uteis
 from nucleo.parametros import parametro
 from nucleo.tempo import agora
 
@@ -82,7 +82,7 @@ def prazo_para_contestar(agendamento):
     momento = declarado_em(agendamento)
     if momento is None:
         return None
-    return somar_horas_uteis(momento, parametro("CONTESTACAO_HORAS_UTEIS"))
+    return momento + datetime.timedelta(hours=parametro("CONTESTACAO_HORAS"))
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

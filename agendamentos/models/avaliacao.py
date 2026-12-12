@@ -9,7 +9,7 @@ o `Agendamento` `CONCLUIDO`. Só a do **pet shop** no MVP; a do profissional é 
 modelo). *"Coletar agora, exibir depois"*: a nota só aparece com 10+ avaliações e
 sempre com a quantidade (`agendamentos.services.avaliacao`).
 
-**Contestação:** uma por pet declarado `NAO_COMPARECEU`, dentro de 24 horas úteis
+**Contestação:** uma por pet declarado `NAO_COMPARECEU`, dentro de 24 horas corridas
 da declaração (§6.3). Quem resolve é o admin da plataforma (no MVP, pelo Admin);
 o agendamento **não muda de status** — `NAO_COMPARECEU` é terminal (§3.7.2), e a
 decisão mora aqui, com autor e horário.

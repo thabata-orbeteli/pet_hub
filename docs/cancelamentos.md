@@ -376,7 +376,7 @@ remarcação tardia.
 > o taxi dog retido já está com ele, e os serviços estornados ele devolve. Com o gateway (step 2),
 > vira ordem de estorno sobre a subconta.
 
-**5. Contestação:** a janela de **24 horas úteis** que já existe (§6.3). A evidência é o que a
+**5. Contestação:** a janela de **24 horas** que já existe (§6.3). A evidência é o que a
 regra 1 exige: `CHEGOU`, a mensagem *"desça"* **com o status de entrega**, a tentativa de
 contato e a espera registrada.
  
@@ -492,10 +492,12 @@ contestação já fechou** (§6.3). Espera efetiva de 4 a 10 dias.
 Para um negócio pequeno, **previsibilidade vale mais que velocidade** — e semanal já é
 vantagem competitiva real contra os 30 dias da maquininha.
  
-### 6.3 Janela de contestação: 24 horas úteis
+### 6.3 Janela de contestação: 24 horas corridas
  
-**24 horas úteis** — segunda a sexta, sem feriados nacionais. Quem resolve é o **admin
-do Pet Hub**.
+✅ **24 horas corridas, contadas da declaração** do não comparecimento *(decisão da Thábata,
+12/12/2026, T-034 — antes eram "24 horas úteis", de segunda a sexta)*: fim de semana e
+feriado **contam**, porque há pet shop que abre sábado e domingo. Parâmetro
+`CONTESTACAO_HORAS`. Quem resolve é o **admin do Pet Hub**.
  
 O ciclo de repasse é necessariamente **≥ a janela**.
  

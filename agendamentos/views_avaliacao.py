@@ -86,7 +86,7 @@ def contestar_nao_comparecimento(request, agendamento_uuid):
         "data": situacao.agendamento.inicio.astimezone(fuso_parede()).date(),
         "texto": request.POST.get("texto", ""),
         "teto_texto": parametro("CONTESTACAO_TEXTO_MAX_CARACTERES"),
-        "horas_uteis": parametro("CONTESTACAO_HORAS_UTEIS"),
+        "horas": parametro("CONTESTACAO_HORAS"),
         "erro": erro,
     }
     return render(request, "agendamentos/contestar.html", contexto, status=422 if erro else 200)

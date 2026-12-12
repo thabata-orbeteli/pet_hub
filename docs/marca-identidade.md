@@ -609,7 +609,7 @@ Regra em `docs/arch/telas.md` §17.11.12.
   |---|---|
   | Resumo com filtro de profissional | *"2 atendimentos da Amanda"* — nunca *"seus atendimentos"* |
   | Aviso de 1h de atraso | *"A Van 1 está 1h atrasada no atendimento do Bob. Avise o cliente, ou às {hora} ele será consultado sobre remarcar."* — não *"Você está"* |
-  | Declarar não comparecimento | *"O cliente é avisado com o valor que fica com o pet shop e pode contestar em até 24 horas úteis."* — não *"fica com você"* |
+  | Declarar não comparecimento | *"O cliente é avisado com o valor que fica com o pet shop e pode contestar em até 24 horas."* — não *"fica com você"* |
   | Atraso no trajeto (§7.1) | *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* falam da van |
 
   Todo cartão tem o celular do tutor com **"Ligar"**, como a agenda (§7.2), e nenhum cartão fica

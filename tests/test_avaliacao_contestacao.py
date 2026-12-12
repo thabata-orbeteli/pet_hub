@@ -7,8 +7,9 @@ O que se prova, por risco:
 - **uma avaliação por pet atendido** — no serviço e no banco (o duplo toque); só
   `CONCLUIDO`; agendamento de outro tutor é 404;
 - **a nota nunca aparece sem a quantidade e some abaixo de 10** (C10, §4.20);
-- **a contestação fora das 24 horas úteis é recusada** — no serviço, não só na
-  tela —, contadas da DECLARAÇÃO, sem fim de semana nem feriado nacional;
+- **a contestação fora das 24 horas é recusada** — no serviço, não só na
+  tela —, 24 horas CORRIDAS contadas da DECLARAÇÃO: fim de semana e feriado
+  contam (decisão da Thábata, 12/12/2026);
 - **a tela começa pelo total**, e retido + devolvido fecham o total;
 - a decisão da equipe grava autor e horário, uma vez só.
 
@@ -42,7 +43,6 @@ from agendamentos.services.contestacao import ContestacaoInvalida, prazo_para_co
 from agendamentos.services.eventos import transicionar
 from catalogo.models import PrecoServico, Servico
 from contas.models import PerfilCliente
-from nucleo.dias_uteis import eh_dia_util, feriados_nacionais, pascoa, somar_horas_uteis
 from nucleo.parametros import REGISTRO, Parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Raca
@@ -51,52 +51,6 @@ from pets.services import criar_pet
 
 def local_(ano, mes, dia, hora=0, minuto=0):
     return datetime.datetime(ano, mes, dia, hora, minuto, tzinfo=fuso_parede())
-
-
-# ─── 1. Horas úteis (`cancelamentos.md` §6.3) ───
-
-
-def test_pascoa_e_sexta_feira_santa():
-    assert pascoa(2026) == datetime.date(2026, 4, 5)
-    assert pascoa(2027) == datetime.date(2027, 3, 28)
-    assert datetime.date(2026, 4, 3) in feriados_nacionais(2026)
-
-
-@pytest.mark.parametrize(
-    "data, util",
-    [
-        (datetime.date(2026, 9, 16), True),  # quarta comum
-        (datetime.date(2026, 9, 19), False),  # sábado
-        (datetime.date(2026, 9, 20), False),  # domingo
-        (datetime.date(2026, 9, 7), False),  # Independência
-        (datetime.date(2026, 11, 20), False),  # Consciência Negra (sexta)
-        (datetime.date(2027, 2, 9), True),  # terça de Carnaval: ponto facultativo, não feriado
-    ],
-)
-def test_dia_util(data, util):
-    assert eh_dia_util(data) is util
-
-
-@pytest.mark.parametrize(
-    "inicio, fim",
-    [
-        # Dia útil comum: o mesmo horário do dia seguinte.
-        (local_(2026, 9, 15, 15, 30), local_(2026, 9, 16, 15, 30)),
-        # Sexta: o fim de semana não conta — segunda, mesmo horário.
-        (local_(2026, 9, 18, 16), local_(2026, 9, 21, 16)),
-        # Quinta antes do feriado de sexta (19/11 → 20/11): pula feriado e fim de semana.
-        (local_(2026, 11, 19, 10), local_(2026, 11, 23, 10)),
-        # Sábado: o relógio só anda a partir de segunda, 0h — termina terça, 0h.
-        (local_(2026, 9, 19, 10), local_(2026, 9, 22, 0)),
-    ],
-)
-def test_24_horas_uteis(inicio, fim):
-    assert somar_horas_uteis(inicio, 24) == fim
-
-
-def test_horas_uteis_recusa_datetime_naive():
-    with pytest.raises(ValueError):
-        somar_horas_uteis(datetime.datetime(2026, 9, 16, 9), 24)
 
 
 # ─── Montagem ───
@@ -313,7 +267,7 @@ def test_nota_de_um_pet_shop_nao_conta_a_do_outro(cena):
     assert nota_do_pet_shop(cena.fornecedor_b_fixo) is None
 
 
-# ─── 4. Contestação: 24 horas úteis da declaração ───
+# ─── 4. Contestação: 24 horas corridas da declaração ───
 
 
 @pytest.mark.django_db
@@ -336,13 +290,16 @@ def test_contestacao_fora_das_24h_uteis_e_recusada(cena, relogio):
 
 
 @pytest.mark.django_db
-def test_declarado_na_sexta_contesta_na_segunda(cena, relogio):
-    """O fim de semana não come o prazo do tutor."""
+def test_declarado_na_sexta_vence_no_sabado(cena, relogio):
+    """24 horas CORRIDAS (decisão de 12/12/2026): há pet shop que abre sábado e
+    domingo, então o fim de semana conta — sexta 16h vence sábado 16h."""
     sexta = Reserva.objects.create(fornecedor=cena.fornecedor_a_fixo, cliente=cena.cliente)
     agendamento = _agendar(sexta, cena.pet, local_(2026, 9, 11, 14), profissional=cena.profissional_a)
     _declarar_ausente(agendamento, cena.dono, relogio, local_(2026, 9, 11, 16))
-    relogio.momento = local_(2026, 9, 14, 15, 59)  # segunda
-    assert servico_contestacao.contestar(cena.cliente, agendamento.uuid, "A van não apareceu.") is not None
+    assert prazo_para_contestar(agendamento) == local_(2026, 9, 12, 16)
+    relogio.momento = local_(2026, 9, 12, 16, 1)
+    with pytest.raises(ContestacaoInvalida, match="prazo"):
+        servico_contestacao.contestar(cena.cliente, agendamento.uuid, "A van não apareceu.")
 
 
 @pytest.mark.django_db
@@ -422,15 +379,13 @@ def test_contestacao_acima_do_teto_e_recusada(cena, relogio):
 
 
 @pytest.mark.django_db
-def test_declarado_na_vespera_do_feriado_vale_ate_o_proximo_dia_util(cena, relogio):
-    """Quinta, 19/11: sexta é feriado (Consciência Negra) — vale até segunda, 23/11."""
+def test_feriado_tambem_conta(cena, relogio):
+    """Quinta, 19/11, 10h: a sexta é feriado (Consciência Negra) e conta igual —
+    vence sexta, 20/11, 10h."""
     reserva = Reserva.objects.create(fornecedor=cena.fornecedor_a_fixo, cliente=cena.cliente)
     agendamento = _agendar(reserva, cena.pet, local_(2026, 11, 19, 9), profissional=cena.profissional_a)
     _declarar_ausente(agendamento, cena.dono, relogio, local_(2026, 11, 19, 10))
-    relogio.momento = local_(2026, 11, 23, 10, 1)
-    with pytest.raises(ContestacaoInvalida, match="prazo"):
-        servico_contestacao.contestar(cena.cliente, agendamento.uuid, "Eu estava em casa.")
-    relogio.momento = local_(2026, 11, 23, 10)
+    relogio.momento = local_(2026, 11, 20, 10)
     assert servico_contestacao.contestar(cena.cliente, agendamento.uuid, "Eu estava em casa.") is not None
 
 
@@ -532,7 +487,7 @@ def test_tela_de_contestar_comeca_pelo_total(cena, client, relogio):
     assert (
         "Do total de R$ 90,00, R$ 45,00 (50%) ficam com o pet shop e o A Fixo devolve R$ 45,00 pelo Pix" in pagina
     )
-    assert "terça, 15/09, às 15h30" in pagina and "24 horas úteis" in pagina
+    assert "terça, 15/09, às 15h30" in pagina and "(24 horas)" in pagina and "úteis" not in pagina
 
     resposta = client.post(url, {"texto": "Eu estava em casa."})
     assert resposta.status_code == 302
