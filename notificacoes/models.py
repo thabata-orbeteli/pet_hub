@@ -36,6 +36,10 @@ class TipoMensagem(models.TextChoices):
     PESO = "PESO", "Peso corrigido pelo pet shop"
     # N13 (T-024) — uma por pedido; a `faixa` é o número do pedido na reserva.
     PEDIDO_REMARCAR = "PEDIDO_REMARCAR", "Pedido de remarcação (N13)"
+    # G63 (T-032) — da reserva (§1.1). Faixa 1: *"Busca não realizada"* com as
+    # opções; faixa 2: *"O pet shop não consegue voltar hoje"* (I3). A variante sem
+    # valor retido (taxi dog "Incluso") vai no `template`.
+    BUSCA_NAO_FEITA = "BUSCA_NAO_FEITA", "Taxi dog · busca não realizada (G63)"
 
 
 class StatusEntrega(models.TextChoices):

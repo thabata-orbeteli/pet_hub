@@ -259,7 +259,7 @@ processo.
 | **Modelo / esforço** | `opus` · `xhigh` |
 | **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — *(12/12/2026)* feita na branch; espera 5 Dúvidas no PR: a trava do *"Não compareceu"* com taxi dog (A81, dinheiro), o *"desça"* SIMULADA como prova, o encerramento do *"Remarcar com taxi dog"*, *"Remarcar sem taxi dog"* (T-033) e *"Problema nosso"* (T-035) |
 | **Merge** | `manual` |
 
 **Objetivo.** Busca não realizada só com as 4 provas, `Reserva.originada_de` e o prazo de 15 min

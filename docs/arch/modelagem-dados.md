@@ -471,6 +471,9 @@ ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   a_caminho_em, chegada_real, saida_real   ← 3.7.7 (T-031)
 TentativaContato  parada_id, ligou_em, resultado, resultado_em, registrada_por_id
                   ← registro (G63): uma linha por ligação, nunca reescrita
+BuscaNaoRealizada reserva_id + viagem_id (UNIQUE: uma por ida), marcada_por_id, marcada_em,
+                  prazo_resposta (congelado), provas (foto das 4), estado,
+                  respondida_em, decidida_em          ← G63 (T-032)
  
 Fornecedor        + deslocamento_medio_minutos
                   + teto_tempo_fora_minutos      ← minutos absolutos (N8)
@@ -485,6 +488,20 @@ Fornecedor        + deslocamento_medio_minutos
 > (§3.7.2). *"Vai atrasar no trajeto?"* grava um `PASSO_TAXI_DOG` com `passo = ATRASO` e os
 > `minutos` em cada pet que o carro ainda não alcançou: o dono vê na montagem; o tutor não é
 > avisado (decisão de 12/12/2026). O que ficou de fora: **G131** (`architecture.md` §7).
+
+> **A busca não realizada (T-032, G63).** O dono marca *"Busca não realizada"* no cartão da busca
+> (`taxi-dog.html` X6) só com as quatro provas relidas sob trava — `CHEGOU` no grupo, o *"desça"*
+> da busca no log (`CHAMADA_TAXI_BUSCA`, não suprimido), uma `TentativaContato` e a tolerância
+> vencida. Nasce a `BuscaNaoRealizada`, **uma por reserva em cada ida** (P3: os pets da mesma reserva
+> podem ir em idas diferentes; `provas.agendamentos` diz de quem é a busca), com o prazo do tutor
+> **congelado** (`BUSCA_NAO_REALIZADA_PRAZO_MINUTOS`) e a foto das provas; cada pet ganha um
+> `PASSO_TAXI_DOG` com `passo = BUSCA_NAO_REALIZADA`. Estados: `AGUARDANDO` → `PEDIU_VOLTA` →
+> `VOLTA_ACEITA` | `VOLTA_RECUSADA`; `REMARCOU_COM_TAXI_DOG`; `SEM_RESPOSTA` (a varredura, a cada
+> minuto); `REMARCOU_SEM_TAXI_DOG` é espaço reservado da T-033. *"Mandar o motorista de novo"* põe
+> paradas novas no fim da mesma ida — as da primeira busca ficam, são prova, e saem da tela do
+> motorista. Com taxi dog, *"Não compareceu"* só pelo estado da busca: `SEM_RESPOSTA`, prazo vencido,
+> `VOLTA_RECUSADA`, ou `VOLTA_ACEITA` com a nova espera provada. O que ficou de fora:
+> **G132** (`architecture.md` §7).
 
 > ✅ **Fechado com a Thábata em 11/12/2026 (T-029, PR #137).** (1) **`posicao` fica fora do MVP.**
 > Nenhum documento dizia o tipo, e `ordem` já é a posição na rota; criar com tipo chutado reservaria
