@@ -640,7 +640,7 @@ def montar(sessao, fornecedor, perfil):
     erro 500; qualquer outra exceção é bug e estoura. Só lê: o pedido que deixou de
     valer vem em `aviso_do_pedido`, e quem o tira da sessão é `acertar_pedido` (T-087)."""
     entradas = _entradas(sessao, fornecedor)
-    do_tutor = {pet.pk: pet for pet in perfil.pets.select_related("raca").filter(pk__in=[e["pet"] for e in entradas])}
+    do_tutor = {pet.pk: pet for pet in perfil.pets.vivos().select_related("raca").filter(pk__in=[e["pet"] for e in entradas])}
     data = hoje_parede()  # a reserva reconfere na data real do atendimento (R4)
 
     blocos = []
@@ -670,7 +670,7 @@ def montar(sessao, fornecedor, perfil):
 
     no_carrinho = [bloco.pet.pk for bloco in blocos]
     pets_fora, pets_nao_atendidos = [], []
-    for pet in perfil.pets.exclude(pk__in=no_carrinho).order_by("nome", "id"):
+    for pet in perfil.pets.vivos().exclude(pk__in=no_carrinho).order_by("nome", "id"):
         (pets_fora if servicos_oferecidos(fornecedor, pet).exists() else pets_nao_atendidos).append(pet)
     ida = ida_e_volta(sessao, fornecedor, perfil)
     return Carrinho(

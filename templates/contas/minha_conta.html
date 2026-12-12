@@ -57,6 +57,24 @@ esquerda, pets à direita.
             <a href="{% url 'cadastro_pet' %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Cadastrar pet</a>
         </section>
 
+        {% if historico %}
+        {# T-063 (conta-tutor.html 20, K18): os pets que faleceram, com "Desfazer". #}
+        <section id="historico" aria-labelledby="titulo-historico">
+            <h2 id="titulo-historico" class="pt-6 font-display text-base font-bold">Histórico</h2>
+            <ul class="mt-2 divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface-raised">
+                {% for pet in historico %}
+                <li class="flex min-h-toque items-center gap-3 px-4 py-3" data-historico="{{ pet.uuid }}">
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-semibold text-text-main">{{ pet.nome }}</span>
+                        <span class="block text-sm text-text-main">{% if pet.raca.nome == "SRD" %}Sem raça definida{% else %}{{ pet.raca.nome }}{% endif %} · os atendimentos continuam em Meus agendamentos</span>
+                    </span>
+                    <a href="{% url 'pet_desfazer' pet.uuid %}" class="inline-flex min-h-toque shrink-0 items-center font-semibold text-brand-primary underline">Desfazer</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
         <form method="post" action="{% url 'sair' %}" class="mt-6">
             {% csrf_token %}
             <button type="submit" class="flex min-h-toque w-full items-center justify-center font-semibold text-text-main">Sair</button>

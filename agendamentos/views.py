@@ -154,7 +154,7 @@ def busca(request):
     enderecos = (
         list(perfil.enderecos.select_related("regiao__pai").order_by("-padrao", "criado_em", "id")) if perfil else []
     )
-    pets = list(perfil.pets.order_by("nome", "id")) if perfil else []
+    pets = list(perfil.pets.vivos().order_by("nome", "id")) if perfil else []
 
     endereco = None
     if perfil is not None and (id_endereco := _da_url(request, "endereco")) is not None:
@@ -162,7 +162,7 @@ def busca(request):
 
     pet = None
     if perfil is not None and (id_pet := _da_url(request, "pet")) is not None:
-        pet = get_object_or_404(Pet, pk=_id_ou_404(id_pet), cliente=perfil)
+        pet = get_object_or_404(Pet.objects.vivos(), pk=_id_ou_404(id_pet), cliente=perfil)
 
     catalogo, marcados = [], []
     if pet is not None:
@@ -338,8 +338,9 @@ def _perfil(request):
 
 
 def _pet_do_tutor(perfil, valor):
-    """Pet de outro tutor, id que não é número ou ausente: 404, nunca "sem pet" (§16.1)."""
-    return get_object_or_404(Pet, pk=_id_ou_404(valor), cliente=perfil)
+    """Pet de outro tutor, id que não é número ou ausente: 404, nunca "sem pet" (§16.1).
+    O pet que faleceu (T-063) também: ele não aparece para agendar."""
+    return get_object_or_404(Pet.objects.vivos(), pk=_id_ou_404(valor), cliente=perfil)
 
 
 def _endereco_do_tutor(perfil, valor):
@@ -437,7 +438,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
     carrinho. Observação acima do limite não é gravada e vira aviso no bloco."""
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
-    pet = get_object_or_404(Pet, pk=pet_pk, cliente=perfil)
+    pet = get_object_or_404(Pet.objects.vivos(), pk=pet_pk, cliente=perfil)
 
     servicos = servicos_validos(fornecedor, pet, _ids_numericos(request.POST.getlist("servico")))
     observacao, aviso = None, None
@@ -1054,7 +1055,7 @@ def reserva_criada(request, reserva_uuid):
     if situacao != CANCELADA:
         uuids = [u for valor in request.GET.getlist("fora")[:PETS_POR_LINK] if (u := (_uuids([valor]) or [None])[0])]
         na_reserva = {pet.pk for pet in r.animais}
-        candidatos = Pet.objects.filter(cliente=perfil, uuid__in=uuids).exclude(pk__in=na_reserva).order_by("nome", "id")
+        candidatos = Pet.objects.vivos().filter(cliente=perfil, uuid__in=uuids).exclude(pk__in=na_reserva).order_by("nome", "id")
         fora = _agendaveis(fornecedor, candidatos)
     contexto = {
         "r": r,
@@ -1085,7 +1086,7 @@ def carrinho_agendar(request, fornecedor_uuid):
     uuids = _uuids(request.GET.getlist("pet"))
     if not uuids:
         raise Http404
-    pets = list(Pet.objects.filter(cliente=perfil, uuid__in=uuids))
+    pets = list(Pet.objects.vivos().filter(cliente=perfil, uuid__in=uuids))
     if len(pets) != len(set(uuids)):
         raise Http404
     por_uuid = {pet.uuid: pet for pet in pets}

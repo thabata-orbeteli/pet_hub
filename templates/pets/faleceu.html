@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}{{ pet.nome }} · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}
+T-063 — Pet que faleceu (conta-tutor.html 17 a 19, K16–K18 · textos em marca-identidade.md §6.9 ·
+regra em docs/arch/modelagem-dados.md §3.3). O título acolhe antes de explicar. "Confirmar" na
+cor normal, não vermelho: a ação tem desfazer. Com reserva futura, cada uma diz o que é
+cancelado e o dinheiro; numa reserva com outro pet, o tutor marca se cancela também o dele
+(vem desmarcado). A marca recalcula o quadro por HTMX; sem JS, o que vale é o que for enviado.
+{% endcomment %}
+<section role="alertdialog" aria-labelledby="titulo-faleceu" aria-describedby="corpo-faleceu" class="rounded-xl border border-border bg-surface-raised p-4">
+    <h1 id="titulo-faleceu" class="text-titulo font-display font-semibold">Sentimos muito {{ pet|com_por }}.</h1>
+    <p id="corpo-faleceu" class="mt-2 text-base text-text-main">Ao confirmar, {{ pet|com_artigo }} sai de Meus pets e não aparece mais para agendar. Os atendimentos anteriores continuam em Meus agendamentos.</p>
+
+    {% if erro %}
+    <p class="mt-3 rounded-lg bg-danger-bg px-3 py-2 text-base text-danger" role="alert" data-erro>{{ erro }}</p>
+    {% endif %}
+
+    <form method="post" action="{% url 'pet_faleceu' pet.uuid %}" class="mt-4"
+          hx-post="{% url 'pet_faleceu' pet.uuid %}" hx-trigger="change" hx-target="#reservas-do-pet" hx-select="#reservas-do-pet" hx-swap="outerHTML">
+        {% csrf_token %}
+        <div id="reservas-do-pet">
+        {% if reservas %}
+            <h2 class="font-display text-base font-bold">Reservas {{ pet|com_de }}</h2>
+            <p class="mt-1 text-base text-text-main">Elas são canceladas sem custo. Numa reserva com outro pet, você escolhe se cancela também o dele.</p>
+            <ul class="mt-3 space-y-3">
+            {% for item in reservas %}
+                {% with f=item.fornecedor reserva=item.reserva %}
+                <li class="rounded-xl border border-border bg-surface p-3" data-reserva="{{ reserva.uuid }}">
+                    <p class="font-semibold text-text-main">{{ item.afetada.do_pet.0.inicio|proxima_vaga|capfirst }}</p>
+                    <p class="text-sm text-text-main">{{ f.nome }}{% if reserva.taxi_dog %} · com taxi dog{% endif %} · {% if item.afetada.pix_pago %}Pix pago{% else %}aguardando o Pix{% endif %}</p>
+                    <ul class="mt-2 divide-y divide-border">
+                        {% for agendamento in item.afetada.do_pet %}
+                        <li class="flex items-center gap-3 py-2" data-cancelado-sempre>
+                            <input type="checkbox" checked disabled class="size-5 shrink-0" aria-label="{{ agendamento.pet.nome }}: sempre cancelado">
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-semibold text-text-main">{{ agendamento.pet.nome }} <span class="text-sm font-normal text-text-muted">· sempre</span></span>
+                                <span class="block text-sm text-text-main">{% if item.sozinho %}a reserva é cancelada{% else %}o banho {{ agendamento.pet|com_de }} é cancelado{% endif %}</span>
+                            </span>
+                            <span class="text-sm text-text-main">{{ agendamento.valor_centavos|reais }}</span>
+                        </li>
+                        {% endfor %}
+                        {% for agendamento, marcado in item.outros %}
+                        <li>
+                            <label class="flex min-h-toque items-center gap-3 py-2">
+                                <input type="checkbox" name="cancelar_tambem" value="{{ agendamento.uuid }}" {% if marcado %}checked{% endif %} class="size-5 shrink-0 accent-brand-primary">
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-semibold text-text-main">{{ agendamento.pet.nome }}</span>
+                                    <span class="block text-sm text-text-main">{% if marcado %}o banho {{ agendamento.pet|com_de }} também é cancelado{% else %}cancelar também o banho {{ agendamento.pet|com_de }}{% endif %}</span>
+                                </span>
+                                <span class="text-sm text-text-main">{{ agendamento.valor_centavos|reais }}</span>
+                            </label>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% if reserva.taxi_dog and not item.sozinho %}
+                    <p class="mt-2 text-sm text-text-main" data-taxi-dog>{% if item.continuam %}O taxi dog continua: {{ item.continuam|nomes_com_artigo }} ainda {% if item.continuam|length > 1 %}vão{% else %}vai{% endif %}.{% else %}Taxi dog cancelado também: nenhum pet vai mais.{% endif %}</p>
+                    {% endif %}
+                    {% if item.devolucao is not None %}
+                    <p class="mt-2 text-base font-semibold text-text-main" data-devolucao>O {{ f.nome }} devolve {{ item.devolucao|reais }} pelo Pix, em até 24 horas.</p>
+                    {% else %}
+                    <p class="mt-2 text-base text-text-main" data-devolucao>Você ainda não fez o Pix desta reserva: não há nada a devolver.</p>
+                    {% endif %}
+                </li>
+                {% endwith %}
+            {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-base text-text-main" data-sem-reservas>{{ pet|ele_ou_ela }} não tem reservas marcadas.</p>
+        {% endif %}
+        </div>
+        <button type="submit" class="mt-4 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Confirmar</button>
+    </form>
+    <a href="{% url 'editar_pet' pet.uuid %}" class="mt-2 flex min-h-toque w-full items-center justify-center rounded-lg px-4 font-medium text-text-main">Voltar</a>
+    <p class="mt-2 text-center text-sm text-text-muted">Marcou por engano? Dá para desfazer em Minha conta.</p>
+</section>
+{% endblock %}

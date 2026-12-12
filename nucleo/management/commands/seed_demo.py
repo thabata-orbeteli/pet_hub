@@ -46,9 +46,10 @@ from django.db import connection, transaction
 from django.db.models import Q
 from django.urls import reverse
 
-from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel, RegraDisponibilidade
+from agendamentos.models import STATUS_ATIVOS, Agendamento, AtorTipo, ParadaMovel, RegraDisponibilidade
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade, horarios_livres_fixo
 from agendamentos.services.parada_movel import TetoDeVansEstourado, conferir_teto, declarar_parada
+from agendamentos.services.pet_que_faleceu import informar_falecimento
 from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import PrecoETempo, compor_atendimento, definir_ancora, gerar_matriz
@@ -113,6 +114,8 @@ FROTA_SBC = "Frota — SBC"
 FROTA_SCS = "Frota — SCS"
 BANHO_SOLO = "Banho Solo (demo)"
 PATINHAS_SA = "Patinhas — SA"
+# T-063: o pet do tutor que faleceu — no Histórico de Minha conta.
+NOME_DO_PET_QUE_FALECEU = "Pingo"
 PATINHAS_SCS = "Patinhas — SCS"
 AMIGO_FIEL = "Pet Shop Amigo Fiel (demo)"
 BANHO_E_CIA = "Banho & Cia (demo)"
@@ -553,6 +556,9 @@ class Command(BaseCommand):
         self._familia(base)
         # Um fornecedor em cada status do autocadastro (T-069) — também com qualquer flag.
         self._status_do_autocadastro(base)
+        # O pet do tutor que faleceu (T-063) — com qualquer flag; a reserva cancelada
+        # que fica no histórico, só onde há Pet Shop.
+        self._pet_que_faleceu(base, Fornecedor.objects.filter(nome=PATINHAS_SA).first() if fixo else None)
 
     def _base(self, banho):
         """Admin, tutor, ocupante, pets e endereços — entra sempre."""
@@ -590,6 +596,7 @@ class Command(BaseCommand):
         # a mesma célula de preço e a mesma duração em qualquer um deles.
         return SimpleNamespace(
             banho=banho,
+            tutor=tutor,
             sao_bernardo=sao_bernardo,
             santo_andre=santo_andre,
             sao_caetano=sao_caetano,
@@ -598,6 +605,21 @@ class Command(BaseCommand):
             lola=self._pet(ocupante, "Lola", "Shih Tzu", "6.00", datetime.date(2022, 6, 5)),
             cacau=self._pet(ocupante, "Cacau", "Shih Tzu", "6.00", datetime.date(2021, 11, 20)),
         )
+
+    def _pet_que_faleceu(self, base, loja):
+        """T-063 (`docs/arch/modelagem-dados.md` §3.3): o Pingo, do `tutor`, no
+        *"Histórico"* de Minha conta, com *"Desfazer"*. Com o Patinhas no banco, ele
+        ganha antes uma reserva depois de amanhã, que o falecimento cancela pela porta
+        de verdade (origem CLIENTE, sem custo) — é o histórico em Meus agendamentos.
+        Idempotente: já no Histórico, nada muda; quem o trouxe de volta pela tela
+        (Desfazer) o vê ir de novo para o Histórico na próxima carga."""
+        pet = self._pet(base.tutor, NOME_DO_PET_QUE_FALECEU, "Shih Tzu", "6.00", _anos_atras(9), sexo=Sexo.MACHO)
+        if pet.falecido_em is not None:
+            return
+        if loja is not None:
+            dia = hoje_parede() + datetime.timedelta(days=2)
+            self._reservar_no_fixo(loja, SimpleNamespace(cliente=base.tutor), [pet], dia, 15, [base.banho])
+        informar_falecimento(pet, ator_user=base.tutor.user, ator_tipo=AtorTipo.CLIENTE)
 
     def _moveis_antigos(self, base):
         """Banho na Porta e Tosa Itinerante: EXATAMENTE como eram."""

@@ -374,7 +374,7 @@ exibido (item 2) · houver pendência aberta para esta tela em *"Pendências par
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — 12/12/2026: o "futura" do falecimento (o `AGENDADO` cujo horário já passou) é Dúvida de agenda e dinheiro no PR |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O pet ganha o estado *"faleceu"*, marcado pelo tutor em Minha conta (com
