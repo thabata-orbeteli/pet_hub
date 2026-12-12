@@ -26,7 +26,9 @@ from psycopg.errors import DeadlockDetected
 
 from agendamentos.models import ParadaTaxiDog, ViagemTaxiDog
 from agendamentos.services.motorista_taxi_dog import (
+    AJUSTES_DE_TRAJETO,
     ToqueRecusado,
+    avisar_atraso,
     marcar_a_caminho,
     marcar_cheguei,
     marcar_saida,
@@ -93,6 +95,7 @@ def motorista_viagem(request, viagem_uuid):
             "viagem": viagem,
             "agora": agora(),
             "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
+            "ajustes_de_trajeto": AJUSTES_DE_TRAJETO,
         },
     )
 
@@ -135,3 +138,28 @@ def motorista_cheguei(request, parada_uuid):
 def motorista_saida(request, parada_uuid):
     """*"Com o pet"* na ida, *"Entregue"* na volta — o serviço decide pelo sentido."""
     return _toque(request, parada_uuid, marcar_saida)
+
+
+@exige_membro
+@require_POST
+def motorista_atrasar(request, viagem_uuid):
+    """*"Vai atrasar no trajeto?"* — registra e mostra ao pet shop; nenhuma
+    mensagem ao tutor (decisão de 12/12/2026)."""
+    membro = _membro(request)
+    try:
+        minutos = int(request.POST.get("minutos", ""))
+    except ValueError:
+        minutos = 0
+    try:
+        avisar_atraso(membro, viagem_uuid, minutos)
+    except ViagemTaxiDog.DoesNotExist:
+        raise Http404 from None
+    except ToqueRecusado as erro:
+        messages.error(request, str(erro))
+    except OperationalError as erro:
+        if not isinstance(erro.__cause__, DeadlockDetected):
+            raise
+        messages.error(request, MENSAGEM_EM_CORRIDA)
+    else:
+        messages.success(request, f"Atraso de +{minutos} min registrado. O pet shop vê no painel.")
+    return redirect(reverse("motorista_viagem", kwargs={"viagem_uuid": viagem_uuid}))

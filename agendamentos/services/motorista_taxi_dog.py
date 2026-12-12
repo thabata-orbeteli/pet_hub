@@ -26,10 +26,14 @@ diferentes: cada uma tem o seu *"A caminho"*.
 **Nada aqui mexe no status do agendamento** (§3.7.2): o pet que entra no carro
 continua `AGENDADO`, e o *"Chegou"* da loja é da fila do dia (T-025).
 
+*"Vai atrasar no trajeto?"* (+15/+30/+45) **só registra e mostra ao pet shop**,
+na montagem das viagens — **sem mensagem ao tutor** (decisão da Thábata, 12/12/2026,
+Dúvida 1 da T-031): não muda janela, *"desça"* nem previsão de retorno, e não copia
+a régua do N5 do móvel. O log é um `PASSO_TAXI_DOG` com `passo = ATRASO` em cada pet
+que o carro ainda não alcançou.
+
 **Fora daqui, por tarefa:** a busca não realizada e o *"Ninguém em casa"* da
-entrega (X6–X9, `notificacoes.md` §5.12, G63 — T-032) e o *"Vai atrasar no
-trajeto?"* (Dúvida da T-031: os documentos não dizem o que ele muda para o tutor
-do taxi dog).
+entrega (X6–X9, `notificacoes.md` §5.12, G63 — T-032).
 
 Isolamento (§16.1): toda consulta passa por `.para(membro)`; a viagem de outra
 empresa não existe para esta. O `OPERADOR` não vê valor (§16.2): os dataclasses
@@ -63,6 +67,11 @@ class PassoTaxiDog:
     CHEGOU = "CHEGOU"
     COM_O_PET = "COM_O_PET"
     ENTREGUE = "ENTREGUE"
+    ATRASO = "ATRASO"  # "Vai atrasar no trajeto?" — sem mensagem ao tutor
+
+
+# Os mesmos três botões da van (`deslize_da_fila.AJUSTES_DE_TRAJETO`, X4).
+AJUSTES_DE_TRAJETO = (15, 30, 45)
 
 
 class ToqueRecusado(Exception):
@@ -137,6 +146,11 @@ class ViagemNaTela:
     @property
     def ida(self):
         return self.sentido == SentidoViagem.IDA
+
+    @property
+    def pela_frente(self):
+        """Há parada que o carro ainda não alcançou — só então "Vai atrasar"."""
+        return any(p.estado in (PENDENTE, A_CAMINHO) for p in self.paradas)
 
     @property
     def pets(self):
@@ -369,3 +383,60 @@ def marcar_saida(membro, parada_uuid, momento=None):
         return PassoTaxiDog.COM_O_PET if viagem.sentido == SentidoViagem.IDA else PassoTaxiDog.ENTREGUE
 
     return _tocar(membro, parada_uuid, coluna, antes, falta, passo, momento)
+
+
+@transaction.atomic
+def avisar_atraso(membro, viagem_uuid, minutos, momento=None):
+    """*"Vai atrasar no trajeto?"* (X4): registra o atraso nos pets que o carro
+    ainda não alcançou, para o pet shop ver na montagem. **Nenhuma mensagem ao
+    tutor** e nada muda no combinado nem nas janelas (decisão de 12/12/2026)."""
+    if minutos not in AJUSTES_DE_TRAJETO:
+        raise ToqueRecusado("Escolha +15, +30 ou +45 min.")
+    momento = momento or agora()
+    viagem = ViagemTaxiDog.objects.para(membro).select_for_update(of=("self",)).get(uuid=viagem_uuid)
+    if viagem.data != hoje_parede():
+        raise ToqueRecusado("Esta viagem não é de hoje.")
+    pela_frente = list(
+        ParadaTaxiDog.objects.para(membro)
+        .filter(viagem=viagem, chegada_real__isnull=True)
+        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+        .select_related("agendamento")
+        .order_by("ordem", "id")
+    )
+    if not pela_frente:
+        raise ToqueRecusado("O carro já chegou a todas as paradas desta viagem.")
+    for parada in pela_frente:
+        registrar_evento(
+            parada.agendamento,
+            TipoEvento.PASSO_TAXI_DOG,
+            ator_user=membro.user,
+            ator_tipo=AtorTipo.FORNECEDOR,
+            origem=Origem.FORNECEDOR,
+            dados={
+                "passo": PassoTaxiDog.ATRASO,
+                "minutos": minutos,
+                "parada": str(parada.uuid),
+                "viagem": str(viagem.uuid),
+                "sentido": viagem.sentido,
+                "em": momento.isoformat(),
+            },
+        )
+    return minutos
+
+
+def atrasos_avisados(membro, viagens):
+    """`{viagem_uuid: (minutos somados, último aviso)}` — o que a montagem mostra ao
+    dono. Um toque grava um evento por pet: conta-se cada toque uma vez (`dados.em`)."""
+    uuids = [str(v.uuid) for v in viagens]
+    toques = (
+        AgendamentoEvento.objects.para(membro)
+        .filter(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PassoTaxiDog.ATRASO, dados__viagem__in=uuids)
+        .values_list("dados__viagem", "dados__em", "dados__minutos")
+        .distinct()
+    )
+    somados = {}
+    for viagem, em, minutos in toques:
+        total, ultimo = somados.get(viagem, (0, None))
+        quando = datetime.datetime.fromisoformat(em)
+        somados[viagem] = (total + int(minutos), max(ultimo, quando) if ultimo else quando)
+    return somados

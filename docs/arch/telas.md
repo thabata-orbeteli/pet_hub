@@ -702,7 +702,11 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   `multiplos-pets.md` §3.2.2); **nada é bloqueado** (`architecture.md` §4.19); capacidade em pets (`docs/arch/modelagem-dados.md` §3.5.4.1).
 - **Motorista:** paradas em ordem; *"A caminho"* (dispara o *"desça com o pet"* **só para os pets
   da viagem**, `notificacoes.md` §5.2) → *"Cheguei"* → *"Com o pet"* (ida) / *"Entregue"* (volta);
-  **horários reais gravados** (`docs/arch/modelagem-dados.md` §3.7.7); *"Vai atrasar no trajeto?"*. **Celular e tablet, sem
+  **horários reais gravados** (`docs/arch/modelagem-dados.md` §3.7.7); *"Vai atrasar no trajeto?"*.
+  ✅ *(Thábata, 12/12/2026, Dúvida 1 da T-031)* No taxi dog, o *"Vai atrasar no trajeto?"*
+  (+15/+30/+45) **só registra e mostra ao pet shop**, no cartão da viagem da montagem — **sem
+  mensagem ao tutor**, e nada muda na janela, no *"desça"* nem na previsão de retorno. A régua
+  do N5 é só do Pet Móvel. **Celular e tablet, sem
   desktop** — exceção à regra de três tamanhos (§17.4).
 - **Tolerância de espera: 15 min** — vale também para a van do Pet Móvel
   (`notificacoes.md` §8, N2).

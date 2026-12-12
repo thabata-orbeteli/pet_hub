@@ -8,7 +8,7 @@
 {% block largura %}max-w-2xl{% endblock %}
 
 {% block content %}
-{% comment %}Tela do motorista — a viagem em curso · T-031 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X4 (celular), X10 (tablet: a mesma coluna, mais larga, toque de 56 px), X5, X11 (esperando o tutor). As paradas na ordem; "A caminho" dispara o "desça" só para os pets desta parada (`notificacoes.md` §5.2), depois "Cheguei" e "Com o pet" na ida, "Entregue" na volta. Cada toque grava o horário do servidor. A parada feita tem ícone e a palavra "feita" (AAA), sem esmaecer. "Trocar viagem" volta à lista. Ficam para outras tarefas: "Vai atrasar no trajeto?" (Dúvida da T-031), a busca não realizada e o "Ninguém em casa" (T-032).{% endcomment %}
+{% comment %}Tela do motorista — a viagem em curso · T-031 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X4 (celular), X10 (tablet: a mesma coluna, mais larga, toque de 56 px), X5, X11 (esperando o tutor). As paradas na ordem; "A caminho" dispara o "desça" só para os pets desta parada (`notificacoes.md` §5.2), depois "Cheguei" e "Com o pet" na ida, "Entregue" na volta. Cada toque grava o horário do servidor. A parada feita tem ícone e a palavra "feita" (AAA), sem esmaecer. "Trocar viagem" volta à lista. "Vai atrasar no trajeto?" só registra e mostra ao pet shop, sem mensagem ao tutor (decisão de 12/12/2026). Ficam para a T-032: a busca não realizada e o "Ninguém em casa".{% endcomment %}
 <header class="flex items-start justify-between gap-3 border-b border-border pb-3">
     <div class="min-w-0">
         <p class="text-base text-text-muted">{{ viagem.fornecedor }} · {{ viagem.veiculo }} · {{ viagem.placa }}</p>
@@ -63,6 +63,16 @@
 {% empty %}
 <p class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-sem-parada>Nenhum pet nesta viagem. O pet shop monta as paradas no painel.</p>
 {% endfor %}
+{% if viagem.hoje and viagem.pela_frente %}
+<form method="post" action="{% url 'motorista_atrasar' viagem.uuid %}" class="rounded-xl border border-border bg-surface-raised px-4 py-3" data-toque data-atrasar>
+    {% csrf_token %}
+    <p class="text-lg font-semibold">Vai atrasar no trajeto?</p>
+    <p class="text-sm text-text-muted">O pet shop vê no painel.</p>
+    <div class="mt-2 flex gap-2">
+        {% for m in ajustes_de_trajeto %}<button name="minutos" value="{{ m }}" class="min-h-toque flex h-14 flex-1 items-center justify-center whitespace-nowrap rounded-xl border-2 border-brand-primary px-4 text-lg font-semibold text-brand-primary">+{{ m }} min</button>{% endfor %}
+    </div>
+</form>
+{% endif %}
 </div>
 
 <script>

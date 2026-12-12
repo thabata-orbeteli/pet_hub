@@ -478,3 +478,63 @@ def test_dois_aparelhos_ao_mesmo_tempo_so_um_toque_passa(cena):
     assert isinstance(de_t1, list), de_t1
     assert isinstance(de_t2, ToqueRecusado), de_t2
     assert AgendamentoEvento.objects.filter(agendamento=c.bidu, tipo=TipoEvento.PASSO_TAXI_DOG).count() == 1
+
+
+# ─── "Vai atrasar no trajeto?" — só registra e mostra ao pet shop (12/12/2026) ───
+
+
+@pytest.mark.django_db
+def test_atraso_no_trajeto_registra_mostra_ao_dono_e_nao_avisa_o_tutor(cena, client):
+    from agendamentos.services.montagem_taxi_dog import montagem_do_dia
+    from agendamentos.services.motorista_taxi_dog import avisar_atraso
+
+    c = cena
+    op = _operador(c)
+    marcar_a_caminho(op, c.p_thor.uuid, momento=as_(12, 50))
+    marcar_cheguei(op, c.p_thor.uuid, momento=as_(12, 58))  # o grupo da Tata já foi alcançado
+    p_nina = adicionar_pet(c.ida_kombi, c.nina)
+    avisar_atraso(op, c.ida_kombi.uuid, 15, momento=as_(13, 0))
+    avisar_atraso(op, c.ida_kombi.uuid, 30, momento=as_(13, 5))
+
+    atrasos = AgendamentoEvento.objects.filter(dados__passo="ATRASO")
+    assert sorted(atrasos.values_list("agendamento__pet__nome", "dados__minutos")) == [("Nina", 15), ("Nina", 30)]
+    motor.varrer(as_(13, 6))
+    assert not MensagemEnviada.objects.filter(agendamento=c.nina).exists()  # nada ao tutor
+    p_nina.refresh_from_db()
+    assert p_nina.janela_inicio == c.ida_kombi.janela_inicio  # nada muda na janela
+
+    [kombi] = [v for v in montagem_do_dia(c.a.membro_dono_a, c.f, DIA).viagens if v.uuid == str(c.ida_kombi.uuid)]
+    assert (kombi.atraso_minutos, kombi.atraso_em) == (45, as_(13, 5))
+    client.force_login(c.a.membro_dono_a.user)
+    pagina = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA.isoformat()}").content.decode()
+    assert "O motorista avisou atraso de +45 min no trajeto (às 13h05)" in pagina
+
+
+@pytest.mark.django_db
+def test_atraso_recusa_valor_fora_dos_botoes_viagem_alcancada_e_outra_empresa(cena, client):
+    from agendamentos.services.motorista_taxi_dog import avisar_atraso
+
+    c = cena
+    op = _operador(c)
+    with pytest.raises(ToqueRecusado, match="Escolha"):
+        avisar_atraso(op, c.ida_fusca.uuid, 20)
+    marcar_a_caminho(op, c.p_bidu.uuid)
+    marcar_cheguei(op, c.p_bidu.uuid)
+    with pytest.raises(ToqueRecusado, match="já chegou"):
+        avisar_atraso(op, c.ida_fusca.uuid, 15)
+    client.force_login(c.a.membro_dono_b.user)
+    url = reverse("motorista_atrasar", args=[c.ida_kombi.uuid])
+    assert client.post(url, {"minutos": "15"}).status_code == 404
+    assert not AgendamentoEvento.objects.filter(dados__passo="ATRASO").exists()
+
+
+@pytest.mark.django_db
+def test_atraso_pela_tela(cena, client):
+    c = cena
+    client.force_login(_operador(c).user)
+    viagem = reverse("motorista_viagem", args=[c.ida_kombi.uuid])
+    assert "Vai atrasar no trajeto?" in client.get(viagem).content.decode()
+    resposta = client.post(reverse("motorista_atrasar", args=[c.ida_kombi.uuid]), {"minutos": "30"}, follow=True)
+    assert "Atraso de +30 min registrado. O pet shop vê no painel." in resposta.content.decode()
+    resposta = client.post(reverse("motorista_atrasar", args=[c.ida_kombi.uuid]), {"minutos": "x"}, follow=True)
+    assert "Escolha +15, +30 ou +45 min." in resposta.content.decode()
