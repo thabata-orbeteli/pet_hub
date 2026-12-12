@@ -1,3 +1,4 @@
+from .avaliacao import Avaliacao, ContestacaoNaoComparecimento
 from .busca import BuscaSemResultado
 from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
 from .eventos import AgendamentoEvento, AtorTipo, MotivoAtraso, MotivoCancelamento, Origem, TipoEvento
@@ -22,9 +23,11 @@ __all__ = [
     "Agendamento",
     "AgendamentoEvento",
     "AtorTipo",
+    "Avaliacao",
     "Bloqueio",
     "BuscaSemResultado",
     "Confirmacao",
+    "ContestacaoNaoComparecimento",
     "DiaSemana",
     "ItemAgendamento",
     "MotivoAtraso",

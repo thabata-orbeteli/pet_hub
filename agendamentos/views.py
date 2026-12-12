@@ -59,6 +59,7 @@ from agendamentos.horario import (
 from agendamentos.models import ParadaMovel, StatusAgendamento, VoltaDosPets
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
+from agendamentos.services.avaliacao import acoes_dos_pets, pets_para_avaliar
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
 from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, reservas_do_tutor
 from agendamentos.services.reserva import (
@@ -815,9 +816,12 @@ def meus_agendamentos(request):
     """Meus agendamentos (T-016, §17.11.16) — só leitura. `?aba=anteriores` troca a
     lista; qualquer outro valor é "Próximos", nunca erro."""
     anteriores = request.GET.get("aba") == "anteriores"
+    perfil = _perfil(request)
     contexto = {
         "anteriores": anteriores,
-        "reservas": reservas_do_tutor(_perfil(request), anteriores=anteriores),
+        "reservas": reservas_do_tutor(perfil, anteriores=anteriores),
+        # T-034 — "Para avaliar" fica em Próximos, embaixo (`tutor-agendamentos.html` A).
+        "para_avaliar": [] if anteriores else pets_para_avaliar(perfil),
     }
     return render(request, "agendamentos/lista.html", contexto)
 
@@ -834,7 +838,8 @@ def meu_agendamento(request, reserva_uuid):
     # "Pague com Pix" da "Reserva criada". Fora do prazo, nada de chave — o que o
     # tutor lê ali é Dúvida da T-067 (dinheiro).
     pagar = reserva.situacao == StatusAgendamento.AGUARDANDO_PAGAMENTO and pix_no_prazo(reserva.reserva)
-    contexto = {"r": reserva}
+    para_avaliar, ausentes = acoes_dos_pets(p.agendamento for p in reserva.pets)
+    contexto = {"r": reserva, "para_avaliar": para_avaliar, "ausentes": ausentes}
     if pagar:
         fornecedor = reserva.reserva.fornecedor
         contexto.update(pagar_pix=True, empresa=fornecedor.empresa, pague_ate=prazo_do_pix(reserva.reserva))

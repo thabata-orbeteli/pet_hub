@@ -169,6 +169,33 @@ REGISTRO = {
         "notificacoes.md §6.3 · cancelamentos.md §7",
         "Deslize em que o aviso vira a consulta com direito de recusa — o deslize da fila para de avisar aqui",
     ),
+    # ─── Avaliação e contestação (T-034) — cancelamentos.md §6.3, §8.1 ───
+    "AVALIACAO_AMOSTRA_MINIMA": Parametro(
+        10,
+        "cancelamentos.md §8.1 (C10) · docs/arch/telas.md §17.11.7",
+        "Avaliações mínimas para a nota do pet shop aparecer — abaixo disso, 'sem avaliações ainda'",
+    ),
+    "AVALIACAO_COMENTARIO_MAX_CARACTERES": Parametro(
+        500,
+        "docs/arch/telas.md §17.11.16 · T-034",
+        "Tamanho máximo do comentário da avaliação, contado depois do strip — o mesmo teto da observação do tutor",
+    ),
+    "CONTESTACAO_HORAS_UTEIS": Parametro(
+        24,
+        "cancelamentos.md §6.3 · docs/arch/telas.md §17.11.16",
+        "Janela para o tutor contestar o não comparecimento, contada da declaração em horas úteis "
+        "(segunda a sexta, sem feriados nacionais — nucleo/dias_uteis.py)",
+    ),
+    "CONTESTACAO_TEXTO_MAX_CARACTERES": Parametro(
+        1000,
+        "docs/arch/telas.md §17.11.16 · T-034",
+        "Tamanho máximo do 'Conte o que houve' da contestação, contado depois do strip",
+    ),
+    "RETENCAO_NAO_COMPARECEU_PERCENTUAL": Parametro(
+        50,
+        "cancelamentos.md §3 · notificacoes.md §10",
+        "Quanto do valor do pet fica com o pet shop no não comparecimento declarado",
+    ),
 }
 
 

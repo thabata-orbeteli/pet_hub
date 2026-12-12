@@ -40,6 +40,8 @@ GRUPOS_DO_ADMIN = (
             "agendamentos.Reserva",
             "agendamentos.Agendamento",
             "agendamentos.AgendamentoEvento",
+            "agendamentos.ContestacaoNaoComparecimento",
+            "agendamentos.Avaliacao",
             "agendamentos.RegraDisponibilidade",
             "agendamentos.Bloqueio",
             "agendamentos.PadraoParadaMovel",

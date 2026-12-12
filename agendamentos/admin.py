@@ -12,8 +12,10 @@ from .models import (
     Agendamento,
     AgendamentoEvento,
     AtorTipo,
+    Avaliacao,
     Bloqueio,
     BuscaSemResultado,
+    ContestacaoNaoComparecimento,
     ItemAgendamento,
     Origem,
     PadraoParadaMovel,
@@ -22,6 +24,7 @@ from .models import (
     Reserva,
     TipoEvento,
 )
+from .services import contestacao as servico_contestacao
 from .services.disponibilidade import (
     BloqueioComReserva,
     ProfissionalInvalido,
@@ -520,6 +523,72 @@ class BuscaSemResultadoAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Avaliacao)
+class AvaliacaoAdmin(admin.ModelAdmin):
+    """T-034 — só leitura: a avaliação é do tutor (*"Avaliar"*, uma por pet
+    atendido). A nota pública só aparece com 10+ e com a quantidade (§8.1)."""
+
+    list_display = ("criado_em", "agendamento", "fornecedor", "nota", "comentario")
+    list_filter = ("nota", "alvo")
+    list_select_related = ("agendamento__pet", "agendamento__reserva__fornecedor")
+    ordering = ("-criado_em",)
+    date_hierarchy = "criado_em"
+
+    @admin.display(description="pet shop")
+    def fornecedor(self, obj):
+        return obj.agendamento.reserva.fornecedor
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ContestacaoNaoComparecimento)
+class ContestacaoNaoComparecimentoAdmin(admin.ModelAdmin):
+    """T-034 — a equipe resolve a contestação (`cancelamentos.md` §6.3), pelas
+    duas ações. Nada se edita à mão: a decisão grava autor e horário (o CHECK
+    `contestacao_decidida_com_autor`), e o agendamento não muda de status. A
+    resposta ao tutor sai pelo WhatsApp, fora daqui, no MVP."""
+
+    list_display = ("criado_em", "agendamento", "estado", "decidida_em", "decidida_por")
+    list_filter = ("estado",)
+    list_select_related = ("agendamento__pet", "decidida_por")
+    ordering = ("-criado_em",)
+    date_hierarchy = "criado_em"
+    actions = ("aceitar", "recusar")
+
+    def _decidir(self, request, queryset, estado):
+        feitas = sum(
+            servico_contestacao.decidir(c.pk, estado, decidida_por=request.user) for c in queryset.only("pk")
+        )
+        self.message_user(request, f"{feitas} contestação(ões) decidida(s); as já decididas ficaram como estavam.")
+
+    @admin.action(description="Aceitar a contestação (o pet shop devolve o restante pelo Pix)")
+    def aceitar(self, request, queryset):
+        self._decidir(request, queryset, ContestacaoNaoComparecimento.Estado.ACEITA)
+
+    @admin.action(description="Recusar a contestação (o não comparecimento fica)")
+    def recusar(self, request, queryset):
+        self._decidir(request, queryset, ContestacaoNaoComparecimento.Estado.RECUSADA)
+
+    def has_add_permission(self, request):
+        return False
+
+    # Sem "Salvar": um save() do formulário regravaria a linha inteira por cima de
+    # uma decisão que a ação acabou de gravar — e a decisão sumiria em silêncio
+    # (§4.23). As ações só pedem a permissão de ver.
     def has_change_permission(self, request, obj=None):
         return False
 

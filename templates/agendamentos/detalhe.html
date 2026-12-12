@@ -65,6 +65,13 @@
         {% endif %}
     </section>
 
+    {% for a in ausentes %}
+    <a href="{% url 'contestar_nao_comparecimento' a.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-5 text-base font-semibold text-brand-primary" data-nao-comparecimento="{{ a.uuid }}">Não comparecimento {{ a.pet|com_de }}</a>
+    {% endfor %}
+    {% for a in para_avaliar %}
+    <a href="{% url 'avaliar_atendimento' a.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-5 text-base font-semibold text-brand-primary" data-avaliar="{{ a.uuid }}">Avaliar o atendimento {{ a.pet|com_de }}</a>
+    {% endfor %}
+
     {% if r.prazo_sem_custo %}
     <div class="flex gap-2 rounded-xl bg-surface px-3 py-3 text-base text-text-main"><svg class="size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Você pode cancelar sem custo até <strong class="font-semibold">{{ r.prazo_sem_custo|ate_o_dia }}</strong>.</p></div>
     {% endif %}
