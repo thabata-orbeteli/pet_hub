@@ -35,8 +35,8 @@ As mensagens ao tutor — *"Serviço concluído"*, *"Não comparecimento declara
 *"sua vez"* do seguinte na van — são do motor de notificações
 (`notificacoes.services`, T-088), que lê os eventos gravados aqui.
 
-Fica de fora, por tarefa: dinheiro da ausência (retenção, E5); *"Atrasado"* e o
-aviso de 1h (C8); aplicar o peso no perfil com o aviso ao tutor (com o motor, §4.5);
+Fica de fora, por tarefa: dinheiro da ausência (retenção, E5); aplicar o peso no
+perfil com o aviso ao tutor (com o motor, §4.5);
 *"Chegou"* vindo da viagem do taxi dog (T-031).
 
 O deslize da fila — o `inicio_previsto`, *"Trânsito pesado hoje"* e *"Vai atrasar
@@ -57,13 +57,17 @@ from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
 
 # O status do atendimento (§17.11.12), sempre com ícone na tela. A chave é a do
-# ícone no template; "Atrasado" é do deslize da fila (T-026).
+# ícone no template; "Atrasado" é da consulta de atraso (T-089).
 AGUARDANDO = "AGUARDANDO"
 CHEGOU = "CHEGOU"
 NO_BANHO = "NO_BANHO"
 PRONTO = "PRONTO"
 NAO_COMPARECEU = "NAO_COMPARECEU"
+# Não é estado da fila: é o *"Aguardando"* que passou do combinado + 1h (T-089,
+# `consulta_de_atraso.atrasado`). A tela troca o selo; o passo continua *"Chegou"*.
+ATRASADO = "ATRASADO"
 ROTULO_DO_STATUS = {
+    ATRASADO: "Atrasado",
     AGUARDANDO: "Aguardando",
     CHEGOU: "Chegou",
     NO_BANHO: "No banho",

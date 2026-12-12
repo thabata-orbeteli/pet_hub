@@ -291,7 +291,7 @@ plataforma — status, origem e antecedência são gravados.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-notificacoes` · `revisor-de-testes` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — 7 Dúvidas no PR (a principal: padrão da liberação do `OPERADOR`, que a própria tarefa deixou para a Thábata) |
 | **Merge** | `manual` |
 
 > *(11/12/2026, Thábata, na Dúvida 3 da T-026)* Nenhuma tarefa produzia a consulta: o deslize

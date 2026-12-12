@@ -95,6 +95,8 @@ urlpatterns = [
         name='fila_nao_compareceu',
     ),
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/remanejar/', fornecedores_views.fila_remanejar, name='fila_remanejar'),
+    path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/consultar/', fornecedores_views.fila_consultar, name='fila_consultar'),
+    path('painel/configuracoes/', fornecedores_views.configuracoes, name='configuracoes'),
     path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
     path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),

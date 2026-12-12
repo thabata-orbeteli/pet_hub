@@ -75,6 +75,12 @@ AGENDAMENTOS = (
     {"nome": "Varrer a régua de notificações", "func": "notificacoes.services.tarefa_de_varrer", "minutos": 1},
     # N5/N9 (T-026) — o deslize da fila do móvel: recalcula o previsto e avisa.
     {"nome": "Andar o deslize da fila", "func": "agendamentos.services.deslize_da_fila.tarefa_do_deslize", "minutos": 1},
+    # §7.5 (T-089) — a consulta de 1h30 de atraso: contra o combinado, sem depender do fornecedor.
+    {
+        "nome": "Consultar o tutor no atraso de 1h30",
+        "func": "agendamentos.services.consulta_de_atraso.tarefa_da_consulta",
+        "minutos": 1,
+    },
 )
 
 
