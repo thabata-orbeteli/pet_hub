@@ -586,6 +586,10 @@ Regra em `docs/arch/telas.md` §17.11.10 e `docs/arch/modelagem-dados.md` §3.5.
 | Fechar horário com cliente | *"Às 15h tem cliente agendado (Thor). Feche só os horários livres, ou cancele com o cliente pelo agendamento."* |
 | Mudança que atinge cliente | **"Para sempre"** · **"Só por um período"** · botão **"Salvar e avisar {n} clientes"** |
 | Van escolhida × atendeu | *"Previsto: Van X · Foi: Van Y"* |
+| Van escolhida no campo (M11) | *"A Van 2 está em outro lugar nesse horário."* |
+| Mais vans que vagas *(T-028)* | *"Com 1 vaga, escolha no máximo 1 van — uma para cada vaga."* |
+| Van do roteiro que ficou de fora da vaga *(T-028, "Próximas semanas")* | *"A Van 2 do roteiro não está nesta vaga."* |
+| Van desativada que estava escolhida *(T-028, Admin)* | *"A Van 2 estava escolhida em {n} vagas ou linhas do roteiro, que agora ficam com "Qualquer van"."* |
 
 ### 7.4 Fila do dia ✅
 

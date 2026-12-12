@@ -20,7 +20,11 @@ O que esta camada acrescenta ao que já existia (`parada_movel`, `disponibilidad
   `RegraDisponibilidade` da loja (`profissional` nulo) de um dia. Regra por
   profissional segue pelo Admin (§10.8 D2).
 
-Pedido de remarcação (§17.11.11) é a T-024; a van escolhida na vaga é a T-028.
+Pedido de remarcação (§17.11.11) é a T-024. **A van escolhida na vaga (T-028,
+§3.5.5.10):** *"Qual van vai? · opcional"* na linha do roteiro e na vaga de um
+dia; a linha leva a escolha às paradas que acompanham a linha (como faz com as
+vagas), e a van que não cabe numa delas fica de fora sem recusar — a aba
+*"Próximas semanas"* mostra o alerta.
 Sem HTTP (§4.1): a view lê o formulário, chama daqui e desenha.
 """
 
@@ -37,7 +41,9 @@ from agendamentos.models import (
     Bloqueio,
     DiaSemana,
     PadraoParadaMovel,
+    PadraoParadaMovelVan,
     ParadaMovel,
+    ParadaMovelVan,
     PedidoRemarcacao,
     RegraDisponibilidade,
 )
@@ -53,10 +59,14 @@ from agendamentos.services.pedido_remarcacao import (
 )
 from agendamentos.services.reserva import traduzindo_concorrencia
 from agendamentos.services.parada_movel import (
+    MaisVansQueVagas,
     TetoDeVansEstourado,
+    _gravar_escolhas,
     conferir_padrao,
+    copiar_escolhas,
     declarar_parada,
     editar_parada,
+    escolhidas,
 )
 from fornecedores.models import MINUTOS_DA_GRADE, AtendimentoRegiao, Fornecedor, Profissional
 from nucleo.parametros import parametro
@@ -243,16 +253,36 @@ def roteiro(fornecedor):
         .select_related("regiao")
         .order_by("dia_semana", "horario_inicio", "id")
     )
+    vans = _vans_escolhidas(PadraoParadaMovelVan, "padrao", linhas)
+    for linha in linhas:
+        # A etiqueta da van no cartão da grade (D5, `marca-identidade.md` §7.3).
+        linha.vans = vans.get(linha.pk, [])
     return [
         DiaDoRoteiro(dia, _DIAS[dia], [linha for linha in linhas if linha.dia_semana == dia])
         for dia in DiaSemana.values
     ]
 
 
+def _vans_escolhidas(modelo, campo, donos):
+    """`{dono.pk: [Van, …]}` por ordem de cadastro — uma consulta para a grade
+    inteira, nunca uma por cartão."""
+    por_dono = {}
+    for escolha in (
+        modelo.objects.filter(**{f"{campo}__in": [d.pk for d in donos]}).select_related("van").order_by("van_id")
+    ):
+        por_dono.setdefault(getattr(escolha, f"{campo}_id"), []).append(escolha.van)
+    return por_dono
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class VagaDoDia:
     parada: ParadaMovel
     reservados: int
+    # T-028 — as vans escolhidas nesta vaga (a etiqueta) e as que a linha do
+    # roteiro escolheu e não estão nela (o alerta: o gerador a deixou de fora
+    # porque estava em outro lugar, ou o dono a tirou só neste dia).
+    vans: list = dataclasses.field(default_factory=list)
+    vans_fora: list = dataclasses.field(default_factory=list)
 
     @property
     def so_nesta_semana(self):
@@ -278,13 +308,22 @@ def proximas_semanas_movel(fornecedor, segunda):
         .order_by("data", "horario_inicio", "id")
     )
     hoje = hoje_parede()
+    vans = _vans_escolhidas(ParadaMovelVan, "parada", paradas)
+    linhas = {p.origem_padrao_id for p in paradas if p.origem_padrao_id is not None}
+    vans_da_linha = _vans_escolhidas(PadraoParadaMovelVan, "padrao", [PadraoParadaMovel(pk=pk) for pk in linhas])
+
+    def vaga(parada):
+        aqui = vans.get(parada.pk, [])
+        fora = [van for van in vans_da_linha.get(parada.origem_padrao_id, []) if van not in aqui]
+        return VagaDoDia(parada, parada.reservados, aqui, fora)
+
     dias = []
     for n in range(7):
         data = segunda + datetime.timedelta(days=n)
         dias.append(
             DiaDasVagas(
                 data,
-                [VagaDoDia(p, p.reservados) for p in paradas if p.data == data],
+                [vaga(p) for p in paradas if p.data == data],
                 data < hoje,
             )
         )
@@ -346,7 +385,26 @@ def _foto(padrao):
         "vagas": padrao.vagas,
         "dia_semana": padrao.dia_semana,
         "ativo": padrao.ativo,
+        # T-028 — fora do `_como_a_linha_deixou`: a escolha é preferência, e a
+        # parada que o gerador fez sem uma van (em outro lugar) continua sendo
+        # "como a linha deixou".
+        "vans": frozenset(van.pk for van in escolhidas(padrao)),
     }
+
+
+def _levar_a_linha(parada, vans_da_linha, *, recopiar=True, **mudancas):
+    """A parada acompanha a linha do roteiro, com a van escolhida dela
+    (T-028): as escolhas saem antes da mudança — a de antes poderia estar em
+    outro lugar no horário novo — e a da linha é copiada depois, deixando de
+    fora a que não cabe (`copiar_escolhas`: alerta, nunca recusa).
+    `recopiar=False` (a linha não mudou de lugar nem de van): a escolha da
+    parada fica como está, se ainda couber nas vagas."""
+    if not recopiar and len(escolhidas(parada)) <= mudancas.get("vagas", parada.vagas):
+        editar_parada(parada, **mudancas)
+        return
+    editar_parada(parada, vans=[], **mudancas)
+    if vans_da_linha and parada.ativa:
+        copiar_escolhas(parada, vans_da_linha)
 
 
 def _na_mesma_semana(data, dia_semana):
@@ -361,6 +419,8 @@ def _aplicar_nas_semanas(padrao, foto, resultado):
     Depois, cria as paradas que faltam no horizonte."""
     momento = agora()
     hoje = hoje_parede()
+    vans_da_linha = escolhidas(padrao)
+    mudou_as_vans = foto["vans"] != {van.pk for van in vans_da_linha}
     mudou_o_lugar = (foto["regiao_id"], foto["horario_inicio"], foto["dia_semana"], foto["ativo"]) != (
         padrao.regiao_id,
         padrao.horario_inicio,
@@ -382,7 +442,9 @@ def _aplicar_nas_semanas(padrao, foto, resultado):
         reservados = reservados_na_parada(parada)
         if reservados:
             if not mudou_o_lugar and padrao.vagas != parada.vagas and padrao.vagas >= reservados:
-                editar_parada(parada, vagas=padrao.vagas)
+                _levar_a_linha(parada, vans_da_linha, recopiar=mudou_as_vans, vagas=padrao.vagas)
+            elif not mudou_o_lugar and padrao.vagas == parada.vagas and mudou_as_vans:
+                _levar_a_linha(parada, vans_da_linha)
             elif mudou_o_lugar or padrao.vagas != parada.vagas:
                 resultado.continuam.append(parada.data)
                 if mudou_o_lugar:
@@ -402,8 +464,10 @@ def _aplicar_nas_semanas(padrao, foto, resultado):
             continue
         # Fechada pelo "Tirar do roteiro": a linha que volta a reabre.
         parada.fechada_pelo_roteiro = not padrao.ativo
-        editar_parada(
+        _levar_a_linha(
             parada,
+            vans_da_linha,
+            recopiar=mudou_o_lugar or mudou_as_vans,
             regiao=padrao.regiao,
             horario_inicio=padrao.horario_inicio,
             data=nova_data,
@@ -418,11 +482,15 @@ def _so_para_quem_ja_esta(parada, reservados, *, soltar_da_linha):
     """A parada que a mudança tirou do lugar e que tem cliente: sai da venda
     (`so_quem_ja_esta`) e fica com as vagas que os clientes usam — o teto não
     conta vaga que ninguém mais pode ocupar. Fecha sozinha quando esvazia
-    (`pedido_remarcacao.fechar_esvaziadas`)."""
+    (`pedido_remarcacao.fechar_esvaziadas`). A van escolhida desce junto
+    (T-028: vans ≤ vagas), ficando primeiro as que atendem os clientes dela —
+    é o *"Previsto"* deles."""
     parada.so_quem_ja_esta = True
     if soltar_da_linha:
         parada.origem_padrao = None
-    editar_parada(parada, vagas=reservados)
+    usadas = set(parada.agendamentos.filter(status__in=STATUS_ATIVOS).values_list("van_id", flat=True))
+    vans = sorted(escolhidas(parada), key=lambda van: (van.pk not in usadas, van.pk))[:reservados]
+    editar_parada(parada, vans=vans, vagas=reservados)
 
 
 def _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento):
@@ -431,6 +499,7 @@ def _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento):
     chave do UNIQUE). Aqui o teto RECUSA a linha inteira, porque o dono está na
     tela para decidir; no gerador ele só pula a data (§4.23.1 caso 4)."""
     ultima = ultimo_dia_do_horizonte()
+    vans_da_linha = escolhidas(padrao)
     data = hoje + datetime.timedelta(days=(padrao.dia_semana - hoje.weekday()) % 7)
     while data <= ultima:
         if data.isocalendar()[:2] not in semanas_cobertas and instante_local(data, padrao.horario_inicio) > momento:
@@ -441,7 +510,7 @@ def _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento):
                 horario_inicio=padrao.horario_inicio,
             ).exists()
             if not ocupada:
-                declarar_parada(
+                parada = declarar_parada(
                     ParadaMovel(
                         fornecedor_id=padrao.fornecedor_id,
                         regiao=padrao.regiao,
@@ -451,6 +520,9 @@ def _gerar_o_que_falta(padrao, semanas_cobertas, hoje, momento):
                         origem_padrao=padrao,
                     )
                 )
+                if vans_da_linha:
+                    # Como o gerador (3.5.5.10): a van que não cabe fica de fora.
+                    copiar_escolhas(parada, vans_da_linha)
         data += datetime.timedelta(days=7)
 
 
@@ -465,10 +537,11 @@ def _reabrir_o_que_o_roteiro_fechou(padrao, resultado):
         .filter(origem_padrao=padrao, fechada_pelo_roteiro=True, ativa=False, data__gte=hoje_parede())
         .order_by("data", "horario_inicio", "id")  # D4: (início, id)
     )
+    vans_da_linha = escolhidas(padrao)
     for parada in fechadas:
         if parada.intervalo(0)[0] <= momento:
             continue  # já começou: o passado não se reescreve
-        editar_parada(parada, ativa=True, vagas=padrao.vagas)
+        _levar_a_linha(parada, vans_da_linha, ativa=True, vagas=padrao.vagas)
     # A que ainda estava de pé só para quem já estava (G122 (b)) volta a vender.
     for parada in (
         ParadaMovel.objects.select_for_update()
@@ -507,8 +580,9 @@ def _travar(fornecedor_id):
     return Fornecedor.objects.select_for_update().get(pk=fornecedor_id)
 
 
-def salvar_linha_do_roteiro(padrao, *, pedido_por=None, alcance=PARA_SEMPRE, de=None, ate=None):
-    """Linha nova ou editada (mock 2 e 4).
+def salvar_linha_do_roteiro(padrao, *, vans=None, pedido_por=None, alcance=PARA_SEMPRE, de=None, ate=None):
+    """Linha nova ou editada (mock 2 e 4). `vans`: *"Qual van vai?"* (T-028) —
+    vazio = *"Qualquer van"*; `None` mantém a escolha que a linha tem.
 
     T-024 (§17.11.11): com `pedido_por` (o dono que salvou), os clientes da
     parada que a mudança tirou do lugar recebem o pedido de remarcação.
@@ -528,7 +602,7 @@ def salvar_linha_do_roteiro(padrao, *, pedido_por=None, alcance=PARA_SEMPRE, de=
         alvos.append(padrao.pk)
         resultado = _com_colisao(
             fornecedor,
-            lambda: _aplicar_no_periodo(padrao, de, ate, tirar=False),
+            lambda: _aplicar_no_periodo(padrao, de, ate, tirar=False, vans=vans),
             excluir_do_padrao=alvos,
             por_dia_da_semana=False,
         )
@@ -565,8 +639,14 @@ def salvar_linha_do_roteiro(padrao, *, pedido_por=None, alcance=PARA_SEMPRE, de=
                 raise ValidationError(MENSAGEM_LINHA_TIRADA)
             foto = _foto(antes)
         alvos.append(alvo.pk)
-        conferir_padrao(alvo)
+        if tirada is not None and vans is None:
+            vans_do_alvo = []  # a tirada volta "Qualquer van", a menos que a tela escolha
+        else:
+            vans_do_alvo = vans
+        conferir_padrao(alvo, vans_do_alvo)
         alvo.save()
+        if vans_do_alvo is not None:
+            _gravar_escolhas(PadraoParadaMovelVan, "padrao", alvo, vans_do_alvo)
         resultado = ResultadoDoRoteiro()
         if foto is None:
             # Linha nova, ou a tirada que volta. A que volta reabre as paradas
@@ -591,6 +671,7 @@ def salvar_linha_do_roteiro(padrao, *, pedido_por=None, alcance=PARA_SEMPRE, de=
 
 
 MENSAGEM_LINHA_TIRADA = "Essa linha saiu do roteiro. Abra o roteiro de novo para ver como ele está."
+
 
 
 def tirar_do_roteiro(padrao, *, pedido_por=None, alcance=PARA_SEMPRE, de=None, ate=None):
@@ -696,7 +777,7 @@ def _paradas_do_periodo(padrao, de, ate):
     )
 
 
-def _aplicar_no_periodo(padrao, de, ate, *, tirar):
+def _aplicar_no_periodo(padrao, de, ate, *, tirar, vans=None):
     """*"Só por um período"* no Pet Móvel (§17.11.11): a linha do roteiro fica
     como está — *"Depois de {até} volta o horário de sempre"* — e só as paradas
     que ela gerou no período mudam, como a exceção de um dia, em lote.
@@ -712,8 +793,15 @@ def _aplicar_no_periodo(padrao, de, ate, *, tirar):
     if not antes.ativo:
         raise ValidationError(MENSAGEM_LINHA_TIRADA)
     foto = _foto(antes)
+    # T-028 — no período a linha não muda: a van que vai às paradas mudadas é a
+    # da folha, ou a da linha se a folha não disse. Ela é conferida em cada
+    # parada (`editar_parada`/`declarar_parada` — o dono está na tela, e a van em
+    # outro lugar RECUSA, como no M11), nunca contra as outras linhas do roteiro.
+    vans_do_periodo = escolhidas(antes) if vans is None else list(vans)
     if not tirar:
-        conferir_padrao(padrao)  # a cidade nova é coberta, o horário está na grade
+        conferir_padrao(padrao, [])  # a cidade nova é coberta, o horário está na grade
+        if len(vans_do_periodo) > padrao.vagas:
+            raise MaisVansQueVagas(padrao.vagas)
     resultado = ResultadoDoRoteiro()
     momento = agora()
     for parada in _paradas_do_periodo(antes, de, ate):
@@ -729,11 +817,14 @@ def _aplicar_no_periodo(padrao, de, ate, *, tirar):
             else:
                 editar_parada(
                     parada,
+                    vans=[],
                     regiao=padrao.regiao,
                     horario_inicio=padrao.horario_inicio,
                     data=nova_data,
                     vagas=padrao.vagas,
                 )
+                if vans_do_periodo:
+                    editar_parada(parada, vans=vans_do_periodo)
             continue
         resultado.continuam.append(parada.data)
         _so_para_quem_ja_esta(parada, reservados, soltar_da_linha=not tirar)
@@ -746,7 +837,8 @@ def _aplicar_no_periodo(padrao, de, ate, *, tirar):
                     data=nova_data,
                     horario_inicio=padrao.horario_inicio,
                     vagas=padrao.vagas,
-                )
+                ),
+                vans_do_periodo,
             )
     _preparar_aviso(resultado, foto, PERIODO, de, ate)
     return resultado
@@ -755,14 +847,17 @@ def _aplicar_no_periodo(padrao, de, ate, *, tirar):
 # ─── Um dia só (mock 5–7) ───
 
 
-def salvar_vaga_do_dia(parada):
+def salvar_vaga_do_dia(parada, vans=None):
     """Vaga extra (parada nova, sem `origem_padrao` → *"Só nesta semana"*) ou a
-    edição de um dia. A regra de *"com cliente, só muda o nº de vagas"* e o teto
-    são do `conferir_parada`; aqui só se acrescenta a linha da colisão."""
+    edição de um dia. A regra de *"com cliente, só muda o nº de vagas"*, o teto e
+    a van escolhida (T-028 — `VanEmOutroLugar`, que a tela mostra como no mock
+    M11) são do `conferir_parada`; aqui só se acrescenta a linha da colisão."""
     fornecedor = parada.fornecedor
     if parada.pk is None:
-        return _com_colisao(fornecedor, lambda: declarar_parada(parada), por_dia_da_semana=False)
-    return _com_colisao(fornecedor, lambda: editar_parada(parada), excluir=[parada.pk], por_dia_da_semana=False)
+        return _com_colisao(fornecedor, lambda: declarar_parada(parada, vans), por_dia_da_semana=False)
+    return _com_colisao(
+        fornecedor, lambda: editar_parada(parada, vans), excluir=[parada.pk], por_dia_da_semana=False
+    )
 
 
 def fechar_vaga_do_dia(parada):

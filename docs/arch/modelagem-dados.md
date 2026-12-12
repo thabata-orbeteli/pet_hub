@@ -783,7 +783,7 @@ Declarar **a cidade** aceita qualquer endereço dela; declarar **o bairro** aper
   restante **e** van livre, vans **na ordem de preferência do 3.5.5.10**. Quem garante é a
   E2.4, com o `FOR UPDATE` da parada (D3b).
 
-##### 3.5.5.10 Van escolhida na vaga — desenho técnico ✅ *implementação na fila (L23, E4)*
+##### 3.5.5.10 Van escolhida na vaga — desenho técnico ✅ *construído na T-028*
 
 ```
 ParadaMovelVan         parada (FK) · van (FK, PROTECT) · UNIQUE (parada, van)
@@ -810,6 +810,26 @@ PadraoParadaMovelVan   padrao (FK) · van (FK, PROTECT) · UNIQUE (padrao, van)
   puder (sobreposição, van inativa), **a parada nasce sem aquela escolha** e o painel mostra um
   alerta. **A geração nunca falha por causa disso** — parar o gerador encolheria o horizonte em
   silêncio (`architecture.md` §4.23.1, caso 4).
+
+> ✅ **Construído (T-028, 11/12/2026):** `agendamentos/models/parada_movel.py` (as duas
+> ligações, migration `agendamentos/0020`) e `agendamentos/services/parada_movel.py`:
+> `VanEmOutroLugar` e `MaisVansQueVagas` são `ValidationError` no campo `vans` (o Admin e a
+> tela já as mostram); a sobreposição é conferida para a van que **entra** e, se a parada
+> mudou de lugar ou reabriu, para todas — a escolha que já estava não é rediscutida ao mudar
+> só as vagas (o remanejo continua livre). **No roteiro** a trava é entre linhas do mesmo dia
+> da semana que se sobrepõem (mock M11); contra as paradas concretas, quem confere é cada
+> parada gerada (`copiar_escolhas`: a van que não cabe fica de fora, nunca recusa). A ordem
+> de preferência é `ordem_das_vans`, usada por `vagas_livres_movel` — e por isso pela
+> reserva, pela remarcação e pelo pedido de remarcação. Editar a van da linha leva a escolha
+> às paradas que acompanham a linha (como as vagas). *"Previsto: Van X · Foi: Van Y"* na
+> agenda do dia: a escolhida que nenhum outro atendimento da parada usou (*"Van 1 ou Van 2"*
+> se sobrar mais de uma); ganha do previsto do remanejo. **As duas fases da reserva:** o plano
+> (`_plano_movel`) é a leitura de `vagas_livres_movel` depois do lock da parada, sem lock de van;
+> a execução trava **juntas, em ordem de id**, as candidatas de cada pet (pets em `(inicio, id)`,
+> D4) e só então escolhe pela preferência — travar na ordem de preferência cruzaria duas reservas
+> em paradas sobrepostas com escolhas cruzadas (achado do `revisor-de-agenda`). **"Só por um
+> período"** confere a van da folha em cada parada mudada e recusa como no M11 (o dono está na
+> tela); o gerador e a linha *"para sempre"* deixam de fora com alerta. Pendências no G130.
  
 #### 3.5.6 ⚠️ No MVP o cliente escolhe o **horário**, não o recurso
  

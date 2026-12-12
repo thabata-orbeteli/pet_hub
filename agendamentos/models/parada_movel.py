@@ -23,7 +23,7 @@ from django.db.models.lookups import Exact
 
 from fornecedores.models import MINUTOS_DA_GRADE
 from nucleo.expressoes import SegundosDoDia
-from nucleo.managers import QuerySetComFornecedorComoDono
+from nucleo.managers import QuerySetComDono, QuerySetComFornecedorComoDono
 from nucleo.models import ModeloBase
 from nucleo.tempo import instante_local
 
@@ -157,3 +157,62 @@ class ParadaMovel(ModeloBase):
 
     def __str__(self):
         return f"{self.regiao} · {self.data:%d/%m} {self.horario_inicio:%H:%M} · {self.vagas} horários"
+
+
+class QuerySetDaVanEscolhida(QuerySetComDono):
+    """A escolha é dado do fornecedor da van (§16.1) — a mesma unidade da parada
+    e do padrão, conferida no serviço (`parada_movel._conferir_vans`)."""
+
+    campo_empresa = "van__fornecedor__empresa_id"
+    campo_fornecedor = "van__fornecedor_id"
+
+
+class PadraoParadaMovelVan(ModeloBase):
+    """§3.5.5.10 — *"Qual van vai? · opcional"* na linha do roteiro. Vazio =
+    *"Qualquer van"*. É preferência de rota, não contrato: o gerador do horizonte
+    copia para cada parada que a linha cria, e a escolha que não cabe (van em
+    outro lugar, van inativa) fica de fora sem parar a geração (§4.23.1 caso 4).
+    Nº de linhas ≤ `vagas` e a van do mesmo fornecedor: no serviço."""
+
+    # CASCADE: declaração, como o próprio padrão.
+    padrao = models.ForeignKey(PadraoParadaMovel, on_delete=models.CASCADE, related_name="vans_escolhidas")
+    # PROTECT: van não se apaga, se desativa (`desativar_van` tira a escolha).
+    van = models.ForeignKey("fornecedores.Van", on_delete=models.PROTECT, related_name="padroes_escolhidos")
+
+    objects = QuerySetDaVanEscolhida.as_manager()
+
+    class Meta:
+        verbose_name = "van escolhida no roteiro"
+        verbose_name_plural = "vans escolhidas no roteiro"
+        constraints = [
+            models.UniqueConstraint(fields=["padrao", "van"], name="padrao_parada_movel_van_unica"),
+        ]
+
+    def __str__(self):
+        return f"{self.padrao} · {self.van}"
+
+
+class ParadaMovelVan(ModeloBase):
+    """§3.5.5.10 — a van escolhida numa vaga concreta. É a PREVISÃO; a van que
+    foi continua sendo `Agendamento.van` (3.5.5.4), e o painel mostra
+    *"Previsto: Van X · Foi: Van Y"* quando divergem (G59). Sem exclusion
+    constraint: a sobreposição depende da `duracao_vaga` do fornecedor e do
+    horário da parada, que não moram aqui (§4.19) — a trava é
+    `parada_movel.conferir_parada`, sob o `FOR UPDATE` do `Fornecedor`."""
+
+    # CASCADE: a parada não se apaga (fecha-se com `ativa=False`); se um dia
+    # apagar, a escolha não tem sentido sem ela.
+    parada = models.ForeignKey(ParadaMovel, on_delete=models.CASCADE, related_name="vans_escolhidas")
+    van = models.ForeignKey("fornecedores.Van", on_delete=models.PROTECT, related_name="paradas_escolhidas")
+
+    objects = QuerySetDaVanEscolhida.as_manager()
+
+    class Meta:
+        verbose_name = "van escolhida na vaga"
+        verbose_name_plural = "vans escolhidas na vaga"
+        constraints = [
+            models.UniqueConstraint(fields=["parada", "van"], name="parada_movel_van_unica"),
+        ]
+
+    def __str__(self):
+        return f"{self.parada} · {self.van}"

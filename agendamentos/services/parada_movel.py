@@ -29,7 +29,14 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 
-from agendamentos.models import STATUS_ATIVOS, Agendamento, ParadaMovel
+from agendamentos.models import (
+    STATUS_ATIVOS,
+    Agendamento,
+    PadraoParadaMovel,
+    PadraoParadaMovelVan,
+    ParadaMovel,
+    ParadaMovelVan,
+)
 from fornecedores.models import AtendimentoRegiao, Fornecedor, Van
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import agora, fuso_parede, hoje_parede, hora_parede
@@ -65,6 +72,38 @@ class ParadaComReserva(Exception):
 class VanComAgendamento(Exception):
     """Desativar van com atendimento ativo ainda por terminar — remaneje antes
     (o remanejo é E2.5, §10.9 G)."""
+
+
+class VanEmOutroLugar(ValidationError):
+    """3.5.5.2 — a van escolhida já está em outra parada ativa que se sobrepõe,
+    ou tem atendimento ativo nesse intervalo em outra parada (no roteiro: em
+    outra linha do mesmo dia que se sobrepõe). Texto de `marca-identidade.md`
+    §7.3: *"A Van 2 já está em Santo André das 17h às 18h30. Escolha outra van
+    ou deixe 'Qualquer van'."* — `frase` é a primeira linha; a tela põe a
+    orientação embaixo (mock M11). É `ValidationError` no campo `vans`: o Admin
+    e as telas que já tratam a validação da parada mostram sem código novo."""
+
+    def __init__(self, van, onde, inicio, fim):
+        self.van = van
+        self.frase = f"A {van.apelido} já está em {onde} das {inicio} às {fim}."
+        super().__init__({"vans": f"{self.frase} {ORIENTACAO_VAN_EM_OUTRO_LUGAR}"})
+
+
+class MaisVansQueVagas(ValidationError):
+    """3.5.5.10 — nº de vans escolhidas ≤ `vagas`: cada vaga é uma van (3.5.5.2).
+    Vale ao escolher e ao diminuir as vagas."""
+
+    def __init__(self, vagas):
+        self.vagas = vagas
+        super().__init__(
+            {
+                "vans": f"Com {_plural(vagas, 'vaga', 'vagas')}, escolha no máximo "
+                f"{_plural(vagas, 'van', 'vans')} — uma para cada vaga."
+            }
+        )
+
+
+ORIENTACAO_VAN_EM_OUTRO_LUGAR = "Escolha outra van ou deixe 'Qualquer van'."
 
 
 class DuracaoDaVagaAusente(Exception):
@@ -300,16 +339,19 @@ def _conferir_semana_da_gerada(parada, atual):
 
 
 @transaction.atomic
-def conferir_parada(parada):
+def conferir_parada(parada, vans=None):
     """Tudo que decide se `parada` pode ser salva assim, SEM salvar: trava o
     Fornecedor (D3) e, se ela já existe, a própria linha (§10.7); compara com o
     que está no banco (reservas, dono); `full_clean()` — CHECKs e UNIQUE —,
-    `validar_declaracao_movel` (MOVEL, duração, região coberta) e, se ativa, o
-    teto.
+    `validar_declaracao_movel` (MOVEL, duração, região coberta), se ativa, o
+    teto, e a van escolhida (3.5.5.2, T-028).
+    `vans`: as `Van` escolhidas que se quer gravar (vazio = *"Qualquer van"*);
+    `None` = as que já estão gravadas, sem mudar.
     `declarar_parada`/`editar_parada` são isto + save; o form do Admin chama
     só isto, dentro da transação da view, e o lock vale até o commit."""
     fornecedor = _travar(parada.fornecedor_id)
     parada.fornecedor = fornecedor  # a instância travada, com a duração fresca
+    atual = None
     if parada.pk is not None:
         atual = ParadaMovel.objects.select_for_update().get(pk=parada.pk)
         if atual.fornecedor_id != fornecedor.pk:
@@ -322,24 +364,30 @@ def conferir_parada(parada):
     )
     if parada.ativa:
         conferir_teto(fornecedor, parada)
+    _conferir_vans_da_parada(fornecedor, parada, atual, vans)
     return parada
 
 
 @transaction.atomic
-def declarar_parada(parada):
-    """`parada` é uma `ParadaMovel` ainda não salva."""
+def declarar_parada(parada, vans=None):
+    """`parada` é uma `ParadaMovel` ainda não salva. `vans`: *"Qual van vai?"*
+    (3.5.5.2) — vazio ou `None` = *"Qualquer van"*."""
     if parada.pk is not None:
         raise ValueError("declarar_parada é para parada nova; para uma existente, editar_parada.")
-    conferir_parada(parada)
+    conferir_parada(parada, vans)
     parada.save()
+    if vans:
+        _gravar_escolhas(ParadaMovelVan, "parada", parada, vans)
     return parada
 
 
 @transaction.atomic
-def editar_parada(parada, **mudancas):
+def editar_parada(parada, vans=None, **mudancas):
     """`mudancas` em `CAMPOS_EDITAVEIS` — ou a instância já alterada, sem
     kwargs (é como o Admin chama). O que decide "o que mudou" e "o que já está
-    reservado" é a linha do banco, travada — nunca o estado em memória."""
+    reservado" é a linha do banco, travada — nunca o estado em memória.
+    `vans`: as escolhidas que passam a valer (vazio = *"Qualquer van"*);
+    `None` mantém as que estão."""
     if parada.pk is None:
         raise ValueError("editar_parada é para parada existente; para uma nova, declarar_parada.")
     for campo, valor in mudancas.items():
@@ -361,30 +409,277 @@ def editar_parada(parada, **mudancas):
         # Reaberta (pela tela, pelo Admin ou pela linha que volta): já não é a
         # fechada pelo "Tirar do roteiro" — o CHECK do model exige.
         parada.fechada_pelo_roteiro = False
-    conferir_parada(parada)
+    conferir_parada(parada, vans)
     parada.save()
+    if vans is not None:
+        _gravar_escolhas(ParadaMovelVan, "parada", parada, vans)
     return parada
 
 
 # ─── O roteiro semanal (3.5.5.5) ───
 
 
-def conferir_padrao(padrao):
+def conferir_padrao(padrao, vans=None):
     """Tudo que decide se `padrao` pode ser salvo, SEM salvar: `full_clean()`
-    (CHECKs e UNIQUE) e `validar_declaracao_movel`. Sem lock: o teto não é
-    conferido no padrão — é conferido em cada parada que o gerador cria a
-    partir dele, com o lock da D3 (3.5.5.9)."""
+    (CHECKs e UNIQUE), `validar_declaracao_movel` e a van escolhida (3.5.5.10:
+    até o nº de vagas, ativa, e fora de outra linha do mesmo dia que se
+    sobrepõe — mock M11). Sem lock próprio: o teto não é conferido no padrão — é
+    conferido em cada parada que o gerador cria a partir dele, com o lock da D3
+    (3.5.5.9); a tela do roteiro trava o `Fornecedor` antes de chamar."""
     padrao.full_clean()
     validar_declaracao_movel(padrao.fornecedor, padrao.regiao if padrao.regiao_id is not None else None)
+    conferir_vans_do_padrao(padrao, vans)
     return padrao
 
 
 @transaction.atomic
-def salvar_padrao(padrao):
+def salvar_padrao(padrao, vans=None):
     """Conferir + salvar. O Admin salva por aqui, nunca por `save()` direto."""
-    conferir_padrao(padrao)
+    conferir_padrao(padrao, vans)
     padrao.save()
+    if vans is not None:
+        _gravar_escolhas(PadraoParadaMovelVan, "padrao", padrao, vans)
     return padrao
+
+
+# ─── A van escolhida na vaga (3.5.5.2, 3.5.5.10 — T-028) ───
+
+
+def escolhidas(dono):
+    """As `Van` escolhidas de uma `ParadaMovel` ou de um `PadraoParadaMovel`, por
+    ordem de cadastro. Vazio = *"Qualquer van"*."""
+    if dono.pk is None:
+        return []
+    campo = "paradas_escolhidas__parada" if isinstance(dono, ParadaMovel) else "padroes_escolhidos__padrao"
+    return list(Van.objects.filter(**{campo: dono}).order_by("id"))
+
+
+def _sem_repetir(vans):
+    return sorted({van.pk: van for van in vans}.values(), key=lambda van: van.pk)
+
+
+def _gravar_escolhas(modelo, campo, dono, vans):
+    """Deixa no banco exatamente `vans` como escolhidas de `dono`. Quem chama
+    já conferiu (sob o `FOR UPDATE` do `Fornecedor`)."""
+    ids = {van.pk for van in vans}
+    modelo.objects.filter(**{campo: dono}).exclude(van_id__in=ids).delete()
+    ja = set(modelo.objects.filter(**{campo: dono}).values_list("van_id", flat=True))
+    modelo.objects.bulk_create([modelo(**{campo: dono}, van=van) for van in _sem_repetir(vans) if van.pk not in ja])
+
+
+def _conferir_aptas(fornecedor, vans, vagas):
+    """Da mesma unidade (§16.1 — a tela só oferece as dela; outra é bug ou URL
+    forjada), ativas e no máximo uma por vaga."""
+    for van in vans:
+        if van.fornecedor_id != fornecedor.pk:
+            raise ValueError("A van escolhida é de outro fornecedor.")
+    ativas = set(Van.objects.filter(pk__in=[van.pk for van in vans], ativa=True).values_list("pk", flat=True))
+    for van in vans:
+        if van.pk not in ativas:
+            raise ValidationError({"vans": f"A {van.apelido} não está ativa. {ORIENTACAO_VAN_EM_OUTRO_LUGAR}"})
+    if len(vans) > vagas:
+        raise MaisVansQueVagas(vagas)
+
+
+def onde_esta_a_van(fornecedor, van, inicio, fim, *, fora_da_parada=None):
+    """3.5.5.2 — onde a van já está em `[inicio, fim)`: escolhida em outra parada
+    ATIVA que se sobrepõe, ou com atendimento ativo em outra parada. Devolve
+    `(cidade, início, fim)` do primeiro achado, ou `None`. Leitura: quem a usa
+    para recusar já segura o `FOR UPDATE` do `Fornecedor` (D3)."""
+    minutos = _duracao(fornecedor)
+    folga = datetime.timedelta(days=minutos // 1440 + 1)
+    local = inicio.astimezone(fuso_parede()).date()
+    outras = (
+        ParadaMovelVan.objects.filter(
+            van=van,
+            parada__fornecedor=fornecedor,
+            parada__ativa=True,
+            parada__data__gte=local - folga,
+            parada__data__lte=local + folga,
+        )
+        .select_related("parada__regiao")
+        .order_by("parada__data", "parada__horario_inicio", "parada_id")
+    )
+    if fora_da_parada is not None:
+        outras = outras.exclude(parada_id=fora_da_parada)
+    for escolha in outras:
+        p_inicio, p_fim = escolha.parada.intervalo(minutos)
+        if p_inicio < fim and p_fim > inicio:
+            return escolha.parada.regiao.nome, p_inicio, p_fim
+    atendimentos = Agendamento.objects.filter(van=van, status__in=STATUS_ATIVOS, inicio__lt=fim, fim__gt=inicio)
+    if fora_da_parada is not None:
+        atendimentos = atendimentos.exclude(parada_movel_id=fora_da_parada)
+    atendimento = atendimentos.select_related("parada_movel__regiao").order_by("inicio", "id").first()
+    if atendimento is not None:
+        onde = atendimento.parada_movel.regiao.nome if atendimento.parada_movel_id else "outro atendimento"
+        return onde, atendimento.inicio, atendimento.fim
+    return None
+
+
+def _recusar_se_em_outro_lugar(fornecedor, van, inicio, fim, fora_da_parada):
+    achado = onde_esta_a_van(fornecedor, van, inicio, fim, fora_da_parada=fora_da_parada)
+    if achado is not None:
+        onde, o_inicio, o_fim = achado
+        raise VanEmOutroLugar(van, onde, hora_parede(o_inicio), hora_parede(o_fim))
+
+
+def _conferir_vans_da_parada(fornecedor, parada, atual, vans):
+    """3.5.5.2 — a trava na declaração, sob o `FOR UPDATE` do `Fornecedor` que
+    `conferir_parada` já tomou. `atual`: a linha do banco, travada (None na
+    parada nova). A sobreposição é conferida para a van que ENTRA e, se a parada
+    mudou de lugar ou reabriu, para todas — a escolha que já estava e não mudou
+    não é rediscutida: o remanejo no dia continua livre (§10.10 item 4) e não
+    pode travar a edição das vagas."""
+    gravadas = escolhidas(parada) if atual is not None else []
+    if vans is None:
+        alvo = gravadas
+        if len(alvo) > parada.vagas:
+            raise MaisVansQueVagas(parada.vagas)
+    else:
+        alvo = _sem_repetir(vans)
+        _conferir_aptas(fornecedor, alvo, parada.vagas)
+    if not parada.ativa or not alvo:
+        return
+    mudou = atual is None or not atual.ativa or (atual.data, atual.horario_inicio, atual.regiao_id) != (
+        parada.data,
+        parada.horario_inicio,
+        parada.regiao_id,
+    )
+    ja = {van.pk for van in gravadas}
+    inicio, fim = parada.intervalo(_duracao(fornecedor))
+    for van in alvo:
+        if mudou or van.pk not in ja:
+            _recusar_se_em_outro_lugar(fornecedor, van, inicio, fim, parada.pk)
+
+
+_MINUTOS_DA_SEMANA = 7 * 24 * 60
+
+
+def _minuto_da_semana(dia_semana, hora):
+    return dia_semana * 1440 + hora.hour * 60 + hora.minute
+
+
+def conferir_vans_do_padrao(padrao, vans=None):
+    """O mesmo para a linha do roteiro (mock M11): a van escolhida não está em
+    outra linha ATIVA do roteiro que se sobrepõe na semana — o roteiro gira, e o
+    domingo à noite encosta na segunda de manhã. Contra as paradas concretas
+    quem confere é cada parada gerada (`copiar_escolhas`)."""
+    fornecedor = padrao.fornecedor
+    antes = None
+    if padrao.pk is not None:
+        antes = PadraoParadaMovel.objects.filter(pk=padrao.pk).first()
+    gravadas = escolhidas(padrao) if antes is not None else []
+    if vans is None:
+        alvo = gravadas
+        if len(alvo) > padrao.vagas:
+            raise MaisVansQueVagas(padrao.vagas)
+    else:
+        alvo = _sem_repetir(vans)
+        _conferir_aptas(fornecedor, alvo, padrao.vagas)
+    if not padrao.ativo or not alvo or fornecedor.duracao_vaga_minutos is None:
+        return
+    mudou = antes is None or not antes.ativo or (antes.dia_semana, antes.horario_inicio) != (
+        padrao.dia_semana,
+        padrao.horario_inicio,
+    )
+    conferir = [van for van in alvo if mudou or van.pk not in {v.pk for v in gravadas}]
+    if not conferir:
+        return
+    minutos = fornecedor.duracao_vaga_minutos
+    inicio = _minuto_da_semana(padrao.dia_semana, padrao.horario_inicio)
+    outras = (
+        PadraoParadaMovelVan.objects.filter(
+            van__in=conferir, padrao__fornecedor=fornecedor, padrao__ativo=True
+        )
+        .select_related("padrao__regiao", "van")
+        .order_by("padrao__dia_semana", "padrao__horario_inicio", "padrao_id")
+    )
+    if padrao.pk is not None:
+        outras = outras.exclude(padrao_id=padrao.pk)
+    for escolha in outras:
+        outra = escolha.padrao
+        o_inicio = _minuto_da_semana(outra.dia_semana, outra.horario_inicio)
+        # Distância circular na semana: as duas se sobrepõem se uma começa
+        # antes de a outra acabar, olhando para os dois lados.
+        if (o_inicio - inicio) % _MINUTOS_DA_SEMANA < minutos or (inicio - o_inicio) % _MINUTOS_DA_SEMANA < minutos:
+            fim = (datetime.datetime.combine(datetime.date.min, outra.horario_inicio) + datetime.timedelta(minutes=minutos)).time()
+            raise VanEmOutroLugar(
+                escolha.van, outra.regiao.nome, _hora_curta(outra.horario_inicio), _hora_curta(fim)
+            )
+
+
+def _hora_curta(hora):
+    return f"{hora.hour}h" if hora.minute == 0 else f"{hora.hour}h{hora.minute:02d}"
+
+
+@transaction.atomic
+def copiar_escolhas(parada, vans):
+    """3.5.5.10 — o gerador do horizonte (e a tela do roteiro, que gera as
+    semanas que faltam) copia as escolhas da linha para a parada. A van que não
+    pode — inativa, além do nº de vagas, ou em outro lugar no horário — **fica
+    de fora, e a parada nasce sem ela**: a geração nunca falha por causa disso
+    (§4.23.1 caso 4). Devolve as que ficaram de fora; a tela mostra o alerta
+    (*"Próximas semanas"*). Substitui as escolhas que a parada tinha.
+    Trava o `Fornecedor` (D3) — reentrante na transação de quem já o travou."""
+    fornecedor = _travar(parada.fornecedor_id)
+    pedidas = _sem_repetir(vans)
+    ativas = set(
+        Van.objects.filter(pk__in=[van.pk for van in pedidas], fornecedor=fornecedor, ativa=True).values_list(
+            "pk", flat=True
+        )
+    )
+    inicio, fim = parada.intervalo(_duracao(fornecedor))
+    copiadas, de_fora = [], []
+    for van in pedidas:
+        cabe = van.pk in ativas and len(copiadas) < parada.vagas
+        if cabe and parada.ativa:
+            cabe = onde_esta_a_van(fornecedor, van, inicio, fim, fora_da_parada=parada.pk) is None
+        (copiadas if cabe else de_fora).append(van)
+    _gravar_escolhas(ParadaMovelVan, "parada", parada, copiadas)
+    return de_fora
+
+
+def ordem_das_vans(fornecedor, paradas, minutos):
+    """3.5.5.10, §10.8 D1 — a ordem de preferência das vans em cada parada:
+    **as escolhidas desta parada → as livres não escolhidas em parada
+    sobreposta → as escolhidas de outra parada sobreposta**; dentro de cada
+    grupo, por ordem de cadastro. Devolve `{parada.pk: chave(van) -> tupla}`.
+    Leitura sem lock — é o PLANO da reserva (§3.5.5.10, fase 1): a execução
+    trava a van num savepoint e a constraint confere."""
+    if not paradas:
+        return {}
+    datas = [p.data for p in paradas]
+    folga = datetime.timedelta(days=minutos // 1440 + 1)
+    escolhas = list(
+        ParadaMovelVan.objects.filter(
+            parada__fornecedor=fornecedor,
+            parada__ativa=True,
+            parada__data__gte=min(datas) - folga,
+            parada__data__lte=max(datas) + folga,
+        )
+        .select_related("parada")
+    )
+    intervalos = {}
+    por_parada = defaultdict(set)
+    for escolha in escolhas:
+        por_parada[escolha.parada_id].add(escolha.van_id)
+        intervalos[escolha.parada_id] = escolha.parada.intervalo(minutos)
+    ordem = {}
+    for parada in paradas:
+        inicio, fim = parada.intervalo(minutos)
+        aqui = por_parada.get(parada.pk, set())
+        em_outra = set()
+        for outra_pk, vans in por_parada.items():
+            if outra_pk == parada.pk:
+                continue
+            o_inicio, o_fim = intervalos[outra_pk]
+            if o_inicio < fim and o_fim > inicio:
+                em_outra |= vans
+        ordem[parada.pk] = lambda van, aqui=aqui, em_outra=em_outra: (
+            0 if van.pk in aqui else 2 if van.pk in em_outra else 1,
+            van.pk,
+        )
+    return ordem
 
 
 # ─── Desativar van (§3.9.2, D3) ───
@@ -418,11 +713,35 @@ def conferir_desativacao_van(van):
 @transaction.atomic
 def desativar_van(van):
     """Salva a instância recebida com `ativa=False` (o Admin já pôs nela os
-    outros campos editados). Idempotente."""
+    outros campos editados). Idempotente.
+
+    3.5.5.10 (T-028): com **só escolhas futuras** — nenhum atendimento, que
+    `conferir_desativacao_van` recusa —, tira a van das paradas que ainda não
+    começaram e de todas as linhas do roteiro, que viram *"Qualquer van"*. As
+    paradas que já começaram guardam a escolha: é o *"Previsto"* do que já
+    aconteceu (G59). `van.escolhas_retiradas` diz quantas vagas e linhas
+    perderam a van, para o Admin informar o dono."""
     conferir_desativacao_van(van)
     van.ativa = False
     van.save()
+    van.escolhas_retiradas = _tirar_escolhas_futuras(van)
     return van
+
+
+def _tirar_escolhas_futuras(van):
+    """Dentro da transação de `desativar_van`, com Fornecedor → Van travados."""
+    minutos = _duracao(van.fornecedor) if van.fornecedor.duracao_vaga_minutos else 0
+    momento = agora()
+    futuras = [
+        escolha.pk
+        for escolha in ParadaMovelVan.objects.filter(van=van, parada__data__gte=hoje_parede()).select_related(
+            "parada"
+        )
+        if escolha.parada.intervalo(minutos)[0] > momento
+    ]
+    vagas = ParadaMovelVan.objects.filter(pk__in=futuras).delete()[0]
+    linhas = PadraoParadaMovelVan.objects.filter(van=van).delete()[0]
+    return vagas + linhas
 
 
 # ─── Leitura: vagas livres (sem lock) ───
@@ -431,8 +750,9 @@ def desativar_van(van):
 @dataclasses.dataclass(frozen=True, slots=True)
 class VagaLivre:
     """Uma parada com pelo menos uma vaga E uma van livres — o que a E2.4
-    consome: trava a parada (D3b), conta de novo, e pega `vans_livres[0]`,
-    o primeiro por ordem de cadastro (D1)."""
+    consome: trava a parada (D3b), conta de novo, e tenta `vans_livres` na
+    ordem — a de preferência da van escolhida (3.5.5.10, D1): escolhidas desta
+    parada → livres não escolhidas em parada sobreposta → escolhidas de outra."""
 
     parada: ParadaMovel
     inicio: datetime.datetime  # UTC (§4.3)
@@ -452,7 +772,8 @@ def vagas_livres_movel(fornecedor, regiao, data_local, *, ignorar=()):
     """Cada parada ATIVA de (fornecedor, região, dia local) que ainda tem vaga
     (vagas − agendamentos em STATUS_ATIVOS) e pelo menos uma van ativa livre
     em [início, início + duração) — sobreposição '[)', a mesma da constraint
-    `van_sem_sobreposicao`. Por `horario_inicio`; vans por ordem de cadastro.
+    `van_sem_sobreposicao`. Por `horario_inicio`; vans na ordem de preferência
+    de `ordem_das_vans` (3.5.5.10).
 
     Leitura sem lock: quem garante é a E2.4, com o FOR UPDATE da parada
     (D3b). Três queries; o resto é Python (§2.3).
@@ -486,13 +807,19 @@ def vagas_livres_movel(fornecedor, regiao, data_local, *, ignorar=()):
     for ocupacao in ocupacoes:
         por_van[ocupacao.van_id].append((ocupacao.inicio, ocupacao.fim))
 
+    ordem = ordem_das_vans(fornecedor, paradas, minutos)
     resultado = []
     for parada in paradas:
         inicio, fim = parada.intervalo(minutos)
         restantes = parada.vagas - parada.reservados
-        livres = [
-            van for van in vans if not any(o_inicio < fim and o_fim > inicio for o_inicio, o_fim in por_van[van.id])
-        ]
+        livres = sorted(
+            (
+                van
+                for van in vans
+                if not any(o_inicio < fim and o_fim > inicio for o_inicio, o_fim in por_van[van.id])
+            ),
+            key=ordem[parada.pk],
+        )
         if restantes > 0 and livres:
             resultado.append(VagaLivre(parada, inicio, fim, restantes, livres))
     return resultado

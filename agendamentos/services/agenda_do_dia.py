@@ -35,6 +35,7 @@ from agendamentos.models import (
     Confirmacao,
     ItemAgendamento,
     ParadaMovel,
+    ParadaMovelVan,
     RegraDisponibilidade,
     StatusAgendamento,
     TipoEvento,
@@ -245,6 +246,9 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
     dono = membro.papel == Membro.Papel.DONO
     pix_das_reservas = _pix_das_reservas(membro, agendamentos, momento) if dono else {}
     previstos = _previstos(membro, fornecedor, agendamentos)
+    # T-028 — a van escolhida na vaga é a previsão (3.5.5.4): divergiu, ela ganha
+    # do remanejo como "Previsto".
+    previstos.update(_previstos_da_escolha(membro, agendamentos))
     # T-024 — selo "Remarcação pedida": a reserva tem pedido de remarcação esperando o tutor.
     com_pedido = set(
         PedidoRemarcacao.objects.filter(
@@ -375,6 +379,37 @@ def _previstos(membro, fornecedor, agendamentos):
     return {agendamento_id: recursos.get(pk) for agendamento_id, pk in primeiro.items()}
 
 
+def _previstos_da_escolha(membro, agendamentos):
+    """3.5.5.4, G59 — *"Previsto: Van X · Foi: Van Y"* quando a parada tem van
+    escolhida e o atendimento foi em outra (a escolhida estava ocupada na hora
+    da reserva, o pet seguiu a van do pet anterior — §10.9 F —, ou o dono
+    remanejou). O previsto é a escolhida que nenhum outro atendimento da mesma
+    parada usou; se todas foram usadas, todas — *"Van 1 ou Van 2"*. Uma consulta
+    para a agenda inteira. Texto (`str`), como o recurso que o cartão mostra."""
+    paradas = {a.parada_movel_id for a in agendamentos if a.parada_movel_id and a.van_id}
+    if not paradas:
+        return {}
+    por_parada = defaultdict(list)
+    for escolha in (
+        ParadaMovelVan.objects.para(membro)
+        .filter(parada_id__in=paradas)
+        .select_related("van")
+        .order_by("van_id")
+    ):
+        por_parada[escolha.parada_id].append(escolha.van)
+    usadas = defaultdict(set)
+    for agendamento in agendamentos:
+        usadas[agendamento.parada_movel_id].add(agendamento.van_id)
+    previstos = {}
+    for agendamento in agendamentos:
+        escolhidas = por_parada.get(agendamento.parada_movel_id)
+        if not escolhidas or agendamento.van_id in {van.pk for van in escolhidas}:
+            continue
+        livres = [van for van in escolhidas if van.pk not in usadas[agendamento.parada_movel_id]]
+        previstos[agendamento.pk] = " ou ".join(van.apelido for van in (livres or escolhidas))
+    return previstos
+
+
 def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos, com_pedido=frozenset()):
     reserva = agendamento.reserva
     pendente = agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO
@@ -416,8 +451,11 @@ def _previsto_da_fila(agendamento):
 
 
 def _previsto(agendamento, previstos):
-    """Só quando o recurso de hoje é outro: remanejar e voltar não deixa rastro na tela."""
+    """Só quando o recurso de hoje é outro: remanejar e voltar não deixa rastro na
+    tela. A previsão da van escolhida (T-028) já vem como texto, só quando divergiu."""
     previsto = previstos.get(agendamento.pk)
+    if isinstance(previsto, str):
+        return previsto
     atual_id = agendamento.van_id or agendamento.profissional_id
     return previsto if previsto is not None and previsto.pk != atual_id else None
 

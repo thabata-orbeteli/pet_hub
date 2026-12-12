@@ -1057,11 +1057,13 @@ def test_parada_esgotada_e_parada_inativa_somem_e_dia_sem_parada_e_vazio(movel):
 
 
 @pytest.mark.django_db
-def test_vagas_livres_em_tres_queries_por_horario(movel, django_assert_num_queries):
+def test_vagas_livres_em_quatro_queries_por_horario(movel, django_assert_num_queries):
     declarar(movel, 16, 2, regiao=movel.outra)
     declarar(movel, 15, 2, regiao=movel.outra)
 
-    with django_assert_num_queries(3):  # paradas, vans, agendamentos — o resto é Python (§2.3)
+    # paradas, vans, agendamentos e as vans escolhidas (T-028, a ordem de
+    # preferência) — o resto é Python (§2.3); nunca uma por parada.
+    with django_assert_num_queries(4):
         resultado = vagas_livres_movel(movel.fornecedor, movel.outra, DIA)
 
     assert [vaga.inicio for vaga in resultado] == [local_(15), local_(16)]

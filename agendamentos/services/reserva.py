@@ -42,8 +42,8 @@ desde o primeiro INSERT, e é isso que a mantém na ordem da cadeia (ver
 endereço — fora da cadeia, e sem risco: ninguém trava `Regiao` com FOR
 UPDATE. A exclusion constraint roda IMMEDIATE (D1) para a
 colisão aparecer no INSERT. No MÓVEL ela aparece dentro de um savepoint por
-van: o rollback do savepoint solta o lock da candidata, e a próxima é
-tentada. No FIXO não há candidato (T-060): o profissional é o do plano, e a
+van: as candidatas de cada pet são travadas juntas, em ordem de id (T-028), e
+a próxima é tentada. No FIXO não há candidato (T-060): o profissional é o do plano, e a
 colisão derruba a reserva inteira — `traduzindo_concorrencia` dá a mensagem.
 
 Tudo que sai daqui para a tela é `ErroDeReserva`, com mensagem pronta (§10.6:
@@ -143,10 +143,6 @@ class ItemMovel:
     parada: ParadaMovel
     servicos: list  # Servico — o carrinho deste pet; só entra na regra B (A ignora a duração)
     observacao: str = ""  # catalogo-servicos.md §6.2 — a instrução do tutor para esta vez
-
-
-class _Proximo(Exception):
-    """Sinal interno: desfaz o savepoint (e solta o lock) e tenta o próximo candidato."""
 
 
 def constraints_imediatas():
@@ -700,10 +696,6 @@ def _travar_parada(parada):
     return ParadaMovel.objects.select_for_update().get(pk=parada.pk)
 
 
-def _travar_van(van):
-    return Van.objects.select_for_update().get(pk=van.pk)
-
-
 def _conferir_vagas(parada, pets):
     """D3b — com a parada travada: reservados + N ≤ vagas, os N de uma vez.
     `pets` são os desta reserva nessa parada; quem "ficou sem" é o primeiro
@@ -736,12 +728,35 @@ def _recompor_na_data_travada(fornecedor, itens, travadas, composicoes):
     return recompostas
 
 
-def _vaga_da_parada(fornecedor, parada):
-    """A leitura da E2.3, filtrada na parada — None se não sobra vaga OU van livre."""
-    for vaga in vagas_livres_movel(fornecedor, parada.regiao_id, parada.data):
-        if vaga.parada.pk == parada.pk:
-            return vaga
-    return None
+def _plano_movel(fornecedor, travadas):
+    """3.5.5.10, fase 1 — o PLANO, sem lock de van: para cada parada travada, a
+    leitura da E2.3 (`vagas_livres_movel`), com as vans livres já na ordem de
+    preferência da van escolhida. Uma leitura por (região, dia), não uma por
+    pet. `None` na parada sem vaga OU sem van livre."""
+    plano = {}
+    for regiao_id, data in {(p.regiao_id, p.data) for p in travadas.values()}:
+        for vaga in vagas_livres_movel(fornecedor, regiao_id, data):
+            if vaga.parada.pk in travadas:
+                plano[vaga.parada.pk] = vaga
+    return plano
+
+
+def _candidatas(vaga, van_anterior, usadas):
+    """A ordem de tentativa de um pet: a do plano, com a van do pet anterior na
+    frente (§10.9 F — a van que já está no endereço ganha da escolha da vaga),
+    sem as vans que esta mesma reserva já ocupou no intervalo (o pet de antes
+    na mesma parada): elas cairiam na constraint, à toa."""
+    if vaga is None:
+        return []
+    candidatas = [
+        van
+        for van in vaga.vans_livres
+        if not any(u_van == van.pk and u_inicio < vaga.fim and u_fim > vaga.inicio for u_van, u_inicio, u_fim in usadas)
+    ]
+    if van_anterior in candidatas:
+        candidatas.remove(van_anterior)
+        candidatas.insert(0, van_anterior)
+    return candidatas
 
 
 def _agendar_movel(reserva, fornecedor, itens, composicoes, endereco):
@@ -788,22 +803,32 @@ def _agendar_movel(reserva, fornecedor, itens, composicoes, endereco):
         pets_por_parada[item.parada.pk].append(item.pet)
     for pk, pets in pets_por_parada.items():
         _conferir_vagas(travadas[pk], pets)
-    # 3. Itens em (inicio, pet.id); a van do pet anterior tenta primeiro (F).
+    # 3. Duas fases (3.5.5.10). Fase 1, o plano: a ordem de preferência das
+    # vans em cada parada, lida sem lock de van.
+    plano = _plano_movel(fornecedor, travadas)
+    # Fase 2, a execução: itens em (inicio, pet.id). As candidatas de cada pet
+    # são travadas JUNTAS, em ordem de id (D4: `(inicio, id)` entre os pets) —
+    # travar na ordem de preferência cruzaria duas reservas em paradas
+    # sobrepostas com escolhas cruzadas (Van 2 → Van 1 × Van 1 → Van 2), um
+    # deadlock que a ordem de cadastro de antes não tinha (revisor-de-agenda).
+    # Com o lock na mão, a van sai na ordem de preferência; a inserção vive num
+    # savepoint e a constraint IMMEDIATE recusa a ocupada. A van do pet anterior
+    # tenta primeiro (F).
     congelados = []
     van_anterior = None
+    usadas = []
     for item in sorted(itens, key=lambda i: (travadas[i.parada.pk].intervalo(minutos)[0], i.pet.pk)):
         parada = travadas[item.parada.pk]
         composicao = composicoes[id(item)]
-        vaga = _vaga_da_parada(fornecedor, parada)
-        candidatas = [] if vaga is None else list(vaga.vans_livres)
-        if van_anterior in candidatas:
-            candidatas.remove(van_anterior)
-            candidatas.insert(0, van_anterior)
-        for van in candidatas:
+        vaga = plano.get(parada.pk)
+        candidatas = _candidatas(vaga, van_anterior, usadas)
+        ativas = _travar_vans(candidatas)
+        for van in (v for v in candidatas if v.pk in ativas):
             # A: fim = início + vaga, e não a duração composta.
             agendamento = _tentar_van(reserva, item, parada, vaga.inicio, vaga.fim, van, composicao)
             if agendamento is not None:
                 van_anterior = agendamento.van
+                usadas.append((agendamento.van_id, agendamento.inicio, agendamento.fim))
                 congelados.append((agendamento, composicao))
                 break
         else:
@@ -812,28 +837,36 @@ def _agendar_movel(reserva, fornecedor, itens, composicoes, endereco):
     return congelados
 
 
+def _travar_vans(vans):
+    """FOR UPDATE nas candidatas de um pet, em ordem de id (D4) — corre com
+    `desativar_van`, que trava a mesma linha. Devolve os ids das que seguem
+    ATIVAS na linha fresca."""
+    if not vans:
+        return set()
+    return {
+        van.pk
+        for van in Van.objects.select_for_update().filter(pk__in=[v.pk for v in vans]).order_by("id")
+        if van.ativa
+    }
+
+
 def _tentar_van(reserva, item, parada, inicio, fim, van, composicao):
-    """Um savepoint por van: trava (corre com `desativar_van`, que também a
-    trava), reconfere `ativa` na linha fresca e insere; a sobreposição fica
-    por conta da constraint IMMEDIATE — ExclusionViolation é "próxima van".
-    Devolve o `Agendamento` criado, ou `None` para "tenta a próxima"."""
+    """Um savepoint por van, já travada e conferida ativa (`_travar_vans`): a
+    sobreposição fica por conta da constraint IMMEDIATE — ExclusionViolation é
+    "próxima van". Devolve o `Agendamento` criado, ou `None` para "tenta a
+    próxima"."""
     try:
         with transaction.atomic():
-            travada = _travar_van(van)
-            if not travada.ativa:
-                raise _Proximo
             agendamento = Agendamento.objects.create(
                 reserva=reserva,
                 pet=item.pet,
-                van=travada,
+                van=van,
                 parada_movel=parada,
                 inicio=inicio,
                 fim=fim,
                 observacao_atendimento=_observacao_do(item),
                 **_campos_do_snapshot(composicao),
             )
-    except _Proximo:
-        return None
     except IntegrityError as erro:
         if isinstance(erro.__cause__, ExclusionViolation):
             return None

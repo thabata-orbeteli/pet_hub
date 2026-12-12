@@ -933,13 +933,13 @@ def test_movel_sequencial_segundo_pet_fica_na_mesma_van_quando_livre(movel):
 def test_van_desativada_entre_a_leitura_e_o_lock_nao_e_atribuida(movel, monkeypatch):
     """A reconferência de `ativa` depois do FOR UPDATE (hand-off da E2.3)."""
     p = declarar(movel, 15, 2)
-    travar = servico._travar_van
+    travar = servico._travar_vans
 
-    def desativa_e_trava(van):
+    def desativa_e_trava(vans):
         Van.objects.filter(pk=movel.vans[0].pk).update(ativa=False)
-        return travar(van)
+        return travar(vans)
 
-    monkeypatch.setattr(servico, "_travar_van", desativa_e_trava)
+    monkeypatch.setattr(servico, "_travar_vans", desativa_e_trava)
 
     [agendamento] = criar_reserva(
         movel.cliente, movel.fornecedor, [item_movel(movel.pet, p)], endereco=movel.endereco

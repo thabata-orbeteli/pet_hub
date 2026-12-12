@@ -33,6 +33,7 @@ from .services.parada_movel import (
     ParadaComReserva,
     TetoDeVansEstourado,
     conferir_parada,
+    conferir_vans_do_padrao,
     declarar_parada,
     editar_parada,
     salvar_padrao,
@@ -466,6 +467,20 @@ class PadraoParadaMovelForm(forms.ModelForm):
         if fornecedor is not None:
             validar_declaracao_movel(fornecedor, cleaned.get("regiao"))
         return cleaned
+
+    def _post_clean(self):
+        # T-028 — a van escolhida na linha (3.5.5.10): diminuir as vagas abaixo
+        # das vans, ou mudar o dia ou o horário para cima de outra linha da
+        # mesma van, vira erro do form, nunca 500 no `save_model`.
+        super()._post_clean()
+        if self.errors or self.instance.fornecedor_id is None:
+            return
+        try:
+            conferir_vans_do_padrao(self.instance)
+        except ValidationError as erro:
+            for campo, mensagens in erro.message_dict.items():
+                for mensagem in mensagens:
+                    self.add_error(campo if campo in self.fields else None, mensagem)
 
 
 @admin.register(PadraoParadaMovel)
