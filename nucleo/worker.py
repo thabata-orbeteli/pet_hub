@@ -75,6 +75,12 @@ AGENDAMENTOS = (
     {"nome": "Varrer a régua de notificações", "func": "notificacoes.services.tarefa_de_varrer", "minutos": 1},
     # N5/N9 (T-026) — o deslize da fila do móvel: recalcula o previsto e avisa.
     {"nome": "Andar o deslize da fila", "func": "agendamentos.services.deslize_da_fila.tarefa_do_deslize", "minutos": 1},
+    # G63 (T-032) — o prazo de resposta da busca do taxi dog não realizada.
+    {
+        "nome": "Vencer a busca não realizada",
+        "func": "agendamentos.services.busca_nao_realizada.tarefa_de_vencer_buscas",
+        "minutos": 1,
+    },
 )
 
 

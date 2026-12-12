@@ -529,6 +529,27 @@ def esquecer_endereco(sessao, fornecedor):
 # quanto custa, é relido a cada `montar` — nada disso é confiado à sessão.
 
 
+def guardar_origem(sessao, fornecedor, reserva):
+    """G63 (T-032) — o carrinho pré-preenchido do *"Remarcar com taxi dog"*: a
+    reserva nova vai nascer com `originada_de` apontando para esta. Guarda o `uuid`
+    (nunca a PK, T-081); quem lê confere de novo que é do tutor e deste pet shop."""
+    estado = dict(_estado(sessao, fornecedor))
+    estado["originada_de"] = str(reserva.uuid)
+    sessao[_chave(fornecedor)] = estado
+
+
+def origem_guardada(sessao, fornecedor):
+    """O `uuid` guardado por `guardar_origem`, ou `None`."""
+    valor = _estado(sessao, fornecedor).get("originada_de")
+    return valor if isinstance(valor, str) else None
+
+
+def esquecer_origem(sessao, fornecedor):
+    estado = dict(_estado(sessao, fornecedor))
+    if estado.pop("originada_de", None) is not None:
+        sessao[_chave(fornecedor)] = estado
+
+
 def guardar_taxi_dog(sessao, fornecedor, taxi_dog):
     """Guarda a opção do "Ida e volta". O horário escolhido NÃO cai aqui: com
     taxi dog a antecedência muda (§3.5.7), e quem chama relê a escolha contra a
