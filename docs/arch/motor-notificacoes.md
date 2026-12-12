@@ -26,14 +26,15 @@ MensagemEnviada
   tipo            M1 | M2 | M3 | M4 | PIX_CONFIRMADO | FALTA_PAGAMENTO
                   | CHAMADA_FILA | CHAMADA_TAXI
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
-                  | PEDIDO_REMARCAR (N13, T-024)
+                  | PEDIDO_REMARCAR (N13, T-024) | BUSCA_NAO_FEITA (G63, T-032)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
   status_entrega  SIMULADA | ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
   motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO | PRAZO_DO_PIX
                                                              ← só na SUPRIMIDA (CHECK)
-  faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR e na CHAMADA_TAXI (abaixo)
+  faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR, na CHAMADA_TAXI
+                  e na BUSCA_NAO_FEITA (abaixo)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
 
@@ -42,6 +43,11 @@ MensagemEnviada
 > (`agendamento_id` nulo × preenchido), porque `NULL` não colide com `NULL` num `UNIQUE` comum.
 > `PASSOU_DO_MOMENTO` registra a varredura que chegou mais de `NOTIFICACAO_ATRASO_MAXIMO_MINUTOS`
 > depois do momento devido (worker parado): o texto já não vale, e o não-envio fica escrito (§4.23).
+>
+> ✅ **Exceção: a consulta de atraso (`ATRASO_1H30`) nunca vira `PASSOU_DO_MOMENTO`** *(12/12/2026,
+> Thábata — T-089)*. Ela não é aviso, é um **direito do tutor** (`cancelamentos.md` §7): enquanto o
+> pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
+> até a meia-noite do dia; o que ficou `AGENDADO` depois disso é do fechamento do dia (T-035).
 
 > ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
 > as transições do último dia) — quem o grava não chama ninguém. `→ AGENDADO` é o
@@ -86,6 +92,13 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
 > chamada** daquele pet (1, 2, 3…), contada pelo toque *"A caminho"* e gravada no evento
 > (`dados["vez"]`). Quem grava é a varredura, lendo o evento `PASSO_TAXI_DOG`; a variante vai no
 > `template` (`CHAMADA_TAXI_BUSCA` · `CHAMADA_TAXI_ENTREGA`). Operacional: não espera a janela.
+>
+> ✅ **`BUSCA_NAO_FEITA` (G63, T-032, 12/12/2026)** — a quarta: da **reserva**, faixa **1** quando o
+> pet shop marca *"Busca não realizada"* (as opções e o prazo) e faixa **2** quando ele responde
+> *"Não consigo voltar"* (as opções que sobram, `tutor-agendamentos.html` I3). A varredura grava,
+> lendo o `PASSO_TAXI_DOG` com `passo = BUSCA_NAO_REALIZADA` · `VOLTA_RECUSADA`; a variante vai no
+> `template` (`BUSCA_NAO_FEITA` · `BUSCA_NAO_VOLTA`, e `_INCLUSO` com o taxi dog incluso, sem valor
+> retido). Operacional: não espera a janela. Os textos finais vão com o G2 (G132 (e)).
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  

@@ -20,7 +20,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from agendamentos import views as agendamentos_views
-from agendamentos import views_equipe, views_motorista, views_pedido, views_taxi_dog, views_vagas
+from agendamentos import views_busca, views_equipe, views_motorista, views_pedido, views_taxi_dog, views_vagas
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
@@ -69,6 +69,27 @@ urlpatterns = [
         name='taxi_dog_trocar',
     ),
     path('painel/taxi-dog/paradas/<uuid:parada_uuid>/tirar/', views_taxi_dog.parada_tirar, name='taxi_dog_tirar_pet'),
+    path('painel/taxi-dog/paradas/<uuid:parada_uuid>/ligar/', views_taxi_dog.parada_ligar, name='taxi_dog_ligar'),
+    path(
+        'painel/taxi-dog/ligacoes/<uuid:tentativa_uuid>/resposta/',
+        views_taxi_dog.ligacao_resposta,
+        name='taxi_dog_resposta_ligacao',
+    ),
+    path(
+        'painel/taxi-dog/paradas/<uuid:parada_uuid>/busca-nao-realizada/',
+        views_taxi_dog.parada_busca_nao_realizada,
+        name='taxi_dog_busca_nao_realizada',
+    ),
+    path(
+        'painel/taxi-dog/buscas/<uuid:busca_uuid>/mandar-de-novo/',
+        views_taxi_dog.busca_mandar_de_novo,
+        name='taxi_dog_mandar_de_novo',
+    ),
+    path(
+        'painel/taxi-dog/buscas/<uuid:busca_uuid>/nao-consigo-voltar/',
+        views_taxi_dog.busca_nao_consigo_voltar,
+        name='taxi_dog_nao_consigo_voltar',
+    ),
     path('painel/motorista/', views_motorista.motorista, name='motorista'),
     path('painel/motorista/viagens/<uuid:viagem_uuid>/', views_motorista.motorista_viagem, name='motorista_viagem'),
     path(
@@ -102,11 +123,15 @@ urlpatterns = [
         name='fila_nao_compareceu',
     ),
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/remanejar/', fornecedores_views.fila_remanejar, name='fila_remanejar'),
+    path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/consultar/', fornecedores_views.fila_consultar, name='fila_consultar'),
+    path('painel/configuracoes/', fornecedores_views.configuracoes, name='configuracoes'),
     path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
     path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('pets/<uuid:pet_uuid>/', pets_views.editar_pet, name='editar_pet'),
+    path('pets/<uuid:pet_uuid>/faleceu/', pets_views.pet_faleceu, name='pet_faleceu'),
+    path('pets/<uuid:pet_uuid>/desfazer/', pets_views.pet_desfazer, name='pet_desfazer'),
     path('busca/', agendamentos_views.busca, name='busca'),
     path('busca/regiao/', agendamentos_views.escolher_regiao, name='busca_regiao'),
     path('fornecedores/<uuid:fornecedor_uuid>/carrinho/', agendamentos_views.carrinho, name='carrinho'),
@@ -154,6 +179,7 @@ urlpatterns = [
     path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
     path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
     path('remarcacao/<uuid:pedido_uuid>/', views_pedido.escolher_outro_horario, name='escolher_outro_horario'),
+    path('busca-nao-realizada/<uuid:busca_uuid>/', views_busca.busca_nao_realizada, name='busca_nao_realizada'),
     path('equipe/', views_equipe.visao_geral, name='equipe'),
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Configurações · {{ BRAND.name }}{% endblock %}
+
+{% block registro %}balcao{% endblock %}
+
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+
+{% block content %}
+{% comment %}Configurações do dono (T-089). Por ora, uma só: quem pode mandar à mão a consulta de atraso ao tutor, antes da automática (`cancelamentos.md` §7.5). Só o dono abre esta tela; o `OPERADOR` leva 403. A empresa é a do login, nunca da URL (§16.1). Quando os "Logins da equipe" (T-076, `docs/arch/telas.md` §17.11.19 F) existirem, a liberação pode morar lá — ver o PR da T-089.{% endcomment %}
+<h1 class="font-display text-titulo-pagina font-bold">Configurações</h1>
+<p class="mt-1 text-base">{{ empresa.razao_social }}</p>
+
+<form method="post" class="mt-6 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised p-4" data-consulta-operador>{% csrf_token %}
+    <input type="hidden" name="ligado" value="{% if ligado %}0{% else %}1{% endif %}">
+    <div>
+        <p class="text-lg font-semibold" id="consulta-operador">O operador pode perguntar ao tutor sobre o atraso</p>
+        <p class="mt-1 text-base">Na fila do dia, "Perguntar ao tutor se pode aguardar" manda a mesma pergunta que a plataforma faz sozinha com {{ consulta_em }} de atraso. Se o tutor não puder aguardar, cancela sem custo. {% if ligado %}Ligado: o dono e o operador podem enviar.{% else %}Desligado: só o dono envia.{% endif %}</p>
+    </div>
+    <button type="submit" role="switch" aria-checked="{{ ligado|yesno:'true,false' }}" aria-labelledby="consulta-operador" class="inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center" data-ligado="{{ ligado|yesno:'1,0' }}">
+        <span class="flex h-8 w-14 items-center rounded-full border-2 {% if ligado %}justify-end border-brand-primary bg-brand-primary{% else %}border-text-muted bg-surface{% endif %} p-1"><span class="size-5 rounded-full {% if ligado %}bg-brand-primary-fg{% else %}bg-text-muted{% endif %}"></span></span>
+    </button>
+</form>
+
+<a href="{% url 'agenda_do_dia' %}" class="mt-6 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Voltar à agenda</a>
+{% endblock %}
