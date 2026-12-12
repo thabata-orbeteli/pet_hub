@@ -42,6 +42,11 @@ MensagemEnviada
 > (`agendamento_id` nulo × preenchido), porque `NULL` não colide com `NULL` num `UNIQUE` comum.
 > `PASSOU_DO_MOMENTO` registra a varredura que chegou mais de `NOTIFICACAO_ATRASO_MAXIMO_MINUTOS`
 > depois do momento devido (worker parado): o texto já não vale, e o não-envio fica escrito (§4.23).
+>
+> ✅ **Exceção: a consulta de atraso (`ATRASO_1H30`) nunca vira `PASSOU_DO_MOMENTO`** *(12/12/2026,
+> Thábata — T-089)*. Ela não é aviso, é um **direito do tutor** (`cancelamentos.md` §7): enquanto o
+> pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
+> até a meia-noite do dia; o que ficou `AGENDADO` depois disso é do fechamento do dia (T-035).
 
 > ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
 > as transições do último dia) — quem o grava não chama ninguém. `→ AGENDADO` é o

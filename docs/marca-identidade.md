@@ -548,6 +548,10 @@ atualiza sozinha a cada 60 s.
 | Selo | **1ª vez** | só cliente novo **neste pet shop** — quem já foi atendido por ele não recebe selo |
 | Selo | **Remarcação pedida** | o dono mudou horário ou roteiro e pediu remarcação a este cliente (`cancelamentos.md` §5.5) |
 | Conexão | **Sem conexão desde {hora}** + *"A agenda abaixo pode estar desatualizada."* | a atualização falhou; a agenda na tela pode estar velha |
+| Selo *(T-089, 12/12/2026)* | **Atrasado** | o combinado + 1h passou e o pet ainda não **Chegou** — com a van na porta, o selo não diz *"atrasado"* |
+| Aviso de 1h — Pet Shop *(T-089)* | *"O atendimento {de pet} com {profissional} está 1h atrasado. Avise o cliente, ou às {hora} ele será consultado sobre remarcar."* | uma vez, no topo da agenda; some com o **Chegou** |
+| Aviso de 1h — Pet Móvel *(T-089)* | *"A {van} está 1h atrasada no atendimento {de pet}. Avise o cliente, ou às {hora} ele será consultado sobre remarcar."* | idem |
+| Consulta à mão *(T-089)* | **"Perguntar ao tutor se pode aguardar"** | o dono sempre; o `OPERADOR` só se o dono liberar em Configurações (nasce desligado) |
 
 - **Uma ou duas palavras, sempre com ícone** (§4, §5.2) — **sem exceção**, inclusive na
   confirmação.

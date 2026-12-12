@@ -65,3 +65,4 @@
 - T-088 · mensagens por evento + a M1 com o Pix vencido + a varredura que não cai inteira · #145
 - T-028 · van escolhida na vaga · #146
 - T-031 · tela do motorista · #147
+- T-089 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8) · #149
