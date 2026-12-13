@@ -15,7 +15,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | `conta-tutor.html` · `conta-tutor-tablet-desktop.html` | Entrar · criar conta · minha conta | E3.5 | ✅ celular, tablet e desktop validados · endereços e endereço padrão (T-062, quadros 5–9, K3–K6) · recuperação de senha (T-014, quadros 10–15, K7–K11) · tablet de Minha conta, endereços e senha nova (K12–K15) · assunto do e-mail "…na Auzza" (marca feminina) e exclusão de conta antes do oficial (T-042) · pet que faleceu (T-063, quadros 16–21, K16–K19) · pendências 17, 23, 29 e 32 · pendência 34, bairro não reconhecido (ver lote de 25/11) |
 | `agenda-do-dia.html` | Agenda do dia (balcão) | E3.5 (T-017) | ✅ v3 validada — "Ligar" em todo cartão; "Pagamento pendente" com "Recebi o Pix" e "Cancelar por falta de pagamento" (só dono, com confirmação); dono × operador; E2 sem esmaecer; escala AAA · cartão pendente com "expira às {hora}" (Pix de 20 min) · pendência 23 |
 | `vagas-e-horarios.html` | Vagas (Pet Móvel) · Horários (Pet Shop) · pedido de remarcação · página do tutor | E4 | ✅ 3 tamanhos · van opcional fechada com o arquiteto · pendência 23 |
-| `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | ✅ validada · pendência 6 resolvida (operador sem nome, filtros no aparelho, sem esmaecer, "Ligar" em todo cartão) · pendência 23 |
+| `fila-do-dia.html` | Fila do dia: Chegou · No banho · Pronto · concluir · não compareceu · remanejar · atraso | E4 | ✅ validada · pendência 6 resolvida (operador sem nome, filtros no aparelho, sem esmaecer, "Ligar" em todo cartão) · pendência 23 · pendência 37, equipe da van no dia (celular F12–F19, tablet F20–F21, desktop F22) |
 | `taxi-dog.html` | Montagem das viagens (dono) e viagem em curso (motorista) | E4 / piloto | ✅ validada · pendência 6 resolvida (motorista escolhe a viagem no aparelho, X13–X15; tutor sem artigo; sem esmaecer) · pendências 18 e 22 · pendência 34, marca "bairro informado pelo cliente" (ver lote de 25/11) |
 | `catalogo.html` | Catálogo em lote · tabela completa · o que atendo | antes do piloto aberto (G24) | ✅ validada · pendências 19 e 23 · pendência 35 (a), "Onde atende" do Pet Móvel (G9, G12–G14; ver lote de 26/11) |
 | `resultado-do-mes.html` | Resultado do mês (margem por van / resultado da loja) | MVP | ✅ validada · pendência 27 ("Lançar custos", linha "Custos da empresa, sem dividir", R7) |
@@ -25,7 +25,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 | `cadastro-fornecedor.html` · `cadastro-fornecedor-tablet-desktop.html` | Cadastro do pet shop (autocadastro + estados) | antes do piloto (T-070) | ✅ pendência 14 · CNPJ já cadastrado recusado no campo (quadro 6b) · pendência 35 (a), "Onde atende" do Pet Móvel (8, 8b, 8c, CT6, CD7; ver lote de 26/11) |
 | `erros.html` | Páginas de erro 404 e 500 | antes do piloto (T-077) | ✅ pendência 26 |
 | `custos-pet-shop.html` | Custos do pet shop (lançar, editar, parar de repetir) | E4 (T-036) | ✅ pendência 27 |
-| `dados-do-pet-shop.html` | Dados do pet shop e logins da equipe | antes do piloto (T-076) | ✅ pendência 29 · CNPJ já cadastrado recusado no campo (quadro 3b) · pendência 35 (c), "Onde atende" por cidade (2, T1) |
+| `dados-do-pet-shop.html` | Dados do pet shop e logins da equipe | antes do piloto (T-076) | ✅ pendência 29 · CNPJ já cadastrado recusado no campo (quadro 3b) · pendência 35 (c), "Onde atende" por cidade (2, T1) · pendência 37, seção Equipe no Pet Móvel (2, T1) |
 | `painel-navegacao.html` | Menu do painel do pet shop (dono e operador) | antes do piloto (T-075) | ✅ pendência 30 |
 | `termos-e-privacidade.html` | Termos de uso, termos para pet shops, política de privacidade e novo aceite | antes do piloto (G60; T-078, T-079) | ✅ pendência 32 |
 
@@ -58,10 +58,6 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 > tarefa que constrói tela). Quando o designer resolve uma pendência, ela sai da lista aberta e
 > vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
 > detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
-
-### Abertas
-
-37. **Equipe da van no dia (T-090):** onde o Pet Móvel diz, a cada dia e por van, quem foi o motorista e quem foi o banhista/tosador (a mesma pessoa ou duas) — na fila do dia, por van, com troca no meio do dia; e como o detalhe do atendimento mostra quem atendeu. Pedido da Thábata, 12/12/2026.
 
 ### Resolvidas
 
@@ -101,3 +97,4 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 34. ✅ **Bairro não reconhecido: o tutor escolhe na lista (T-062, T-030)**, com busca e a saída *"Meu bairro não está na lista"* — `docs/arch/modelagem-dados.md` §3.8.1 · `carrinho.html` 22–24, `carrinho-tablet-desktop.html` C13, C14, `conta-tutor.html` 29, 30, `conta-tutor-tablet-desktop.html` K22, K23, `taxi-dog.html` X1–X3, X9.
 35. ✅ **Onde o Pet Móvel atende: a cidade inteira ou só alguns bairros (T-070, T-082)** — `docs/arch/modelagem-dados.md` §3.8.3 · `cadastro-fornecedor.html` 8, 8b, 8c, `cadastro-fornecedor-tablet-desktop.html` CT6, CD7, `catalogo.html` G9, G12–G14, `busca.html` 19, `busca-tablet-desktop.html` B7, B8, `dados-do-pet-shop.html` 2, T1, `painel-equipe.html` P8, P12, P13.
 36. ✅ **Ordem do filtro de tipo na busca:** `Todos · Pet Shop · Pet Móvel · Oferece taxi dog`, a ordem e os rótulos do documento — `docs/arch/modelagem-dados.md` §3.8.6 · `busca.html` 1–8, 10–12, 14–16, 19, `busca-tablet-desktop.html` B1–B5, B7, B8.
+37. ✅ **Equipe da van no dia (T-090):** no alto da fila de cada van, quem dirige e quem atende (a mesma pessoa ou duas, da seção Equipe, que o Pet Móvel ganha); a troca no meio do dia vale a partir de um atendimento; o cartão do atendimento concluído mostra quem atendeu e quem dirigiu, e a correção depois fica no log — `docs/arch/telas.md` §17.11.12, `architecture.md` G134 (função não exclusiva) · `fila-do-dia.html` F12–F22, `dados-do-pet-shop.html` 2, T1.
