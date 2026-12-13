@@ -1632,3 +1632,30 @@ def test_o_teste_com_o_pai_nao_tem_pet_que_faleceu(db, relogio, liberado):
     _rodar(teste=True)
 
     assert not Pet.objects.falecidos().exists()
+
+
+@pytest.mark.parametrize("opcoes", TODAS_AS_OPCOES)
+def test_todo_pet_shop_tem_coordenada_e_nenhum_pet_movel(db, relogio, liberado, opcoes):
+    """T-038 — a busca mede o km da coordenada do Pet Shop (T-039); a dona a digita
+    na aprovação (T-072), e até lá o seed preenche. Pet Móvel não tem (§17.11.19 A9)."""
+    _rodar(**opcoes)
+
+    fixos = Fornecedor.objects.filter(tipo=Fornecedor.Tipo.FIXO)
+    assert fixos.exists()
+    assert not fixos.filter(endereco_latitude__isnull=True).exists()
+    assert not Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL, endereco_latitude__isnull=False).exists()
+    # Números diferentes entre as lojas: a distância da busca tem o que ordenar.
+    assert fixos.values("endereco_latitude", "endereco_longitude").distinct().count() > 1
+
+
+def test_o_seed_nao_sobrescreve_a_coordenada_que_ja_existia(db, relogio, liberado):
+    _rodar()
+    loja = Fornecedor.objects.filter(tipo=Fornecedor.Tipo.FIXO).order_by("id").first()
+    Fornecedor.objects.filter(pk=loja.pk).update(
+        endereco_latitude=Decimal("-23.500000"), endereco_longitude=Decimal("-46.500000")
+    )
+
+    _rodar()
+
+    loja.refresh_from_db()
+    assert (loja.endereco_latitude, loja.endereco_longitude) == (Decimal("-23.500000"), Decimal("-46.500000"))

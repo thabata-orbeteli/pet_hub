@@ -12,11 +12,15 @@ from .services import MENSAGEM_NUMERO_OBRIGATORIO
 class EnderecoForm(forms.ModelForm):
     """§3.8.4 — sem número é `S/N`. O campo do form já tira os espaços, então
     vazio e só-espaços caem os dois no `required`; aqui ele só ganha a mesma
-    mensagem de `criar_endereco`, que ensina a convenção."""
+    mensagem de `criar_endereco`, que ensina a convenção.
+
+    Sem `latitude` e `longitude`: a coordenada real do tutor nunca se guarda
+    (`docs/arch/seguranca-lgpd.md` §16.3; G111 f, T-038) — o sistema usa o
+    centroide da região. As colunas ficam nulas, e nenhuma porta as escreve."""
 
     class Meta:
         model = Endereco
-        fields = "__all__"
+        exclude = ("latitude", "longitude")
         error_messages = {"numero": {"required": MENSAGEM_NUMERO_OBRIGATORIO}}
 
 

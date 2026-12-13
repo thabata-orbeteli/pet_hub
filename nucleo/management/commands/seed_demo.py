@@ -64,6 +64,7 @@ from fornecedores.services import (
     recusar,
     criar_van,
     criar_veiculo,
+    definir_coordenada,
     derivar_regiao_do_endereco,
 )
 from nucleo.tempo import hoje_parede, instante_local
@@ -129,6 +130,22 @@ PERTINHO = "Pet Shop Pertinho (demo)"
 BAIRROS_DA_VIZINHANCA_EM_SA = ["Vila Bastos", "Vila Assunção", "Campestre"]
 BAIRROS_DO_TAXI_DOG_DO_PERTINHO = ["Vila Bastos", "Campestre"]
 PRECO_TAXI_DOG_PERTINHO_CENTAVOS = 2500
+
+# T-038 — a coordenada de cada Pet Shop do seed, pelo CEP da loja (só dígitos, como
+# `endereco_cep` é gravado): a dona a digita na aprovação (T-072); até lá, o seed
+# preenche. Aproximadas, só para a distância da busca (T-039) dar números
+# diferentes entre as lojas. Como texto, do jeito que a dona digita. Pet Móvel não
+# tem coordenada (§17.11.19 A9).
+COORDENADA_DA_LOJA_POR_CEP = {
+    "09015000": ("-23,654500", "-46,532000"),  # Santo André — Patinhas SA
+    "09030000": ("-23,661000", "-46,529000"),  # Santo André — Bom Pelo
+    "09040200": ("-23,665500", "-46,540000"),  # Santo André — Pertinho
+    "09050000": ("-23,670000", "-46,525000"),  # Santo André — Banho & Cia
+    "09530000": ("-23,623000", "-46,556000"),  # São Caetano — Patinhas SCS
+    "09540000": ("-23,630000", "-46,565000"),  # São Caetano — Família loja
+    "09715000": ("-23,700000", "-46,556000"),  # São Bernardo — Amigo Fiel
+    "09725000": ("-23,708000", "-46,550000"),  # São Bernardo — rascunho e recusado
+}
 
 # As duas células de cão pedidas dos móveis antigos: pequeno de pelagem longa
 # (Shih Tzu) e médio de pelagem dupla (Spitz). Como strings — o que sai do banco
@@ -532,6 +549,7 @@ class Command(BaseCommand):
                 self._semear(fixo=opcoes["fixo"] or tudo, movel=opcoes["movel"] or tudo)
             self._completar_deslocamento_dos_moveis()
             self._completar_contato_e_pix()
+            self._completar_coordenada_dos_pet_shops()
             self._autoverificar()
             self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
@@ -1174,6 +1192,19 @@ class Command(BaseCommand):
         for fornecedor in Fornecedor.objects.filter(telefone_contato="").order_by("id"):
             fornecedor.telefone_contato = f"114000{fornecedor.pk % 10000:04d}"
             fornecedor.save(update_fields=["telefone_contato", "atualizado_em"])
+
+    def _completar_coordenada_dos_pet_shops(self):
+        """T-038 — todo Pet Shop do seed tem a coordenada da loja, que a dona
+        digitaria na aprovação (§17.11.19 A9): a busca (T-039) mede o km dela. Como
+        `_completar_contato_e_pix`, roda no banco inteiro e só preenche o que está
+        vazio, e pelo mesmo serviço da tela (`definir_coordenada`). CEP fora da
+        tabela (loja criada à mão) fica sem — o seed não inventa onde ela está."""
+        for fornecedor in Fornecedor.objects.filter(
+            tipo=Fornecedor.Tipo.FIXO, endereco_latitude__isnull=True
+        ).order_by("id"):
+            coordenada = COORDENADA_DA_LOJA_POR_CEP.get(fornecedor.endereco_cep)
+            if coordenada is not None:
+                definir_coordenada(fornecedor, *coordenada)
 
     def _cobre(self, fornecedor, regiao, tipo):
         if not AtendimentoRegiao.objects.filter(fornecedor=fornecedor, regiao=regiao, tipo=tipo).exists():

@@ -1,4 +1,5 @@
 import dataclasses
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -11,7 +12,19 @@ from regioes.bairros import resolver_regiao_do_endereco
 from regioes.models import Regiao
 from regioes.services import normalizar_cep, regiao_esta_em
 
-from .models import AcaoAdministrativa, AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Van, Veiculo
+from .models import (
+    LATITUDE_MAXIMA,
+    LONGITUDE_MAXIMA,
+    MENSAGEM_LATITUDE_FORA_DA_FAIXA,
+    MENSAGEM_LONGITUDE_FORA_DA_FAIXA,
+    AcaoAdministrativa,
+    AtendimentoRegiao,
+    Empresa,
+    Fornecedor,
+    PoliticaCondicao,
+    Van,
+    Veiculo,
+)
 from .validadores import MENSAGEM_CNPJ_INVALIDO, cnpj_valido, so_digitos
 
 
@@ -41,6 +54,78 @@ def derivar_regiao_do_endereco(fornecedor):
             return fornecedor.endereco_regiao
     fornecedor.endereco_regiao = resolver_regiao_do_endereco(cep)
     return fornecedor.endereco_regiao
+
+
+# ─── Coordenada da loja (§3.8.5, `docs/arch/telas.md` §17.11.19 A9 — T-038) ───
+
+MENSAGEM_COORDENADA_SO_PET_SHOP = "Pet Móvel não tem coordenada: só o Pet Shop tem endereço fixo."
+MENSAGEM_COORDENADA_NAO_E_NUMERO = "Digite a {campo} como número, por exemplo {exemplo}."
+EXEMPLOS_DE_COORDENADA = {"latitude": "-23,6639", "longitude": "-46,5383"}
+# A precisão da coluna (6 casas, ~10 cm). Mais casas que isso — o que um mapa às
+# vezes entrega — é arredondado, não recusado: a diferença não muda o km da busca.
+CASAS_DA_COORDENADA = Decimal("0.000001")
+
+
+class CoordenadaRecusada(Exception):
+    """A coordenada não passou — `str(erro)` é a mensagem da tela e `campo`
+    ("latitude", "longitude" ou `None`) diz onde mostrá-la (T-072)."""
+
+    def __init__(self, mensagem, campo=None):
+        super().__init__(mensagem)
+        self.campo = campo
+
+
+def _ler_coordenada(valor, campo, maxima, mensagem_fora_da_faixa):
+    """`Decimal` com 6 casas, ou `CoordenadaRecusada`. Aceita o que a dona digita
+    — texto com vírgula ou ponto decimal (`"-23,6639"`) — e `Decimal`/`int`.
+    `float` não: a tela entrega texto, e o binário arredondaria a 6ª casa."""
+    if isinstance(valor, (float, bool)):
+        raise TypeError(f"{campo}: passe texto ou Decimal, não {type(valor).__name__}.")
+    texto = "" if valor is None else str(valor).strip().replace(",", ".")
+    try:
+        numero = Decimal(texto)
+    except InvalidOperation:
+        numero = None
+    if numero is None or not numero.is_finite():
+        raise CoordenadaRecusada(
+            MENSAGEM_COORDENADA_NAO_E_NUMERO.format(campo=campo, exemplo=EXEMPLOS_DE_COORDENADA[campo]), campo
+        )
+    # A faixa antes do arredondamento: um número enorme estouraria o `quantize`,
+    # e o arredondamento de quem está dentro nunca sai dela.
+    if not -maxima <= numero <= maxima:
+        raise CoordenadaRecusada(mensagem_fora_da_faixa, campo)
+    return numero.quantize(CASAS_DA_COORDENADA, rounding=ROUND_HALF_UP)
+
+
+@transaction.atomic
+def definir_coordenada(fornecedor, latitude, longitude):
+    """Grava a coordenada da loja, digitada pela dona na aprovação (A9). A
+    regra mora aqui para a tela da aprovação (T-072) e o seed não terem duas
+    versões dela; o Admin, porta de emergência, segue os mesmos CHECKs e
+    validadores pelo `full_clean()`.
+
+    - **Só Pet Shop:** Pet Móvel não tem coordenada — o `tipo` é lido da linha
+      gravada, travada (`FOR UPDATE`), e não da instância em memória;
+    - **as duas, dentro da faixa** (latitude ±90, longitude ±180);
+    - **sem rede:** sem geocodificador (step 2, `architecture.md` §6, 19/11).
+
+    Grava só as duas colunas (`update_fields`): não regrava o `status` lido antes
+    de um "Pausar" simultâneo (G111 c).
+
+    **Serviço da equipe da plataforma, sem escopo de empresa:** quem chama (a
+    view da T-072) confere que é a equipe — um dono que chegasse aqui com o `pk`
+    de outra loja mudaria a distância dela na busca (§16.1)."""
+    latitude = _ler_coordenada(latitude, "latitude", LATITUDE_MAXIMA, MENSAGEM_LATITUDE_FORA_DA_FAIXA)
+    longitude = _ler_coordenada(longitude, "longitude", LONGITUDE_MAXIMA, MENSAGEM_LONGITUDE_FORA_DA_FAIXA)
+    atual = Fornecedor.objects.select_for_update().get(pk=fornecedor.pk)
+    if atual.tipo != Fornecedor.Tipo.FIXO:
+        raise CoordenadaRecusada(MENSAGEM_COORDENADA_SO_PET_SHOP)
+    atual.endereco_latitude = latitude
+    atual.endereco_longitude = longitude
+    atual.save(update_fields=["endereco_latitude", "endereco_longitude", "atualizado_em"])
+    fornecedor.endereco_latitude = latitude
+    fornecedor.endereco_longitude = longitude
+    return fornecedor
 
 
 class AreaDeTaxiDogInvalida(Exception):
