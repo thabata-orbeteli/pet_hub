@@ -508,7 +508,7 @@ cedo é também a mais barata.**
 > | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
 > | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
-> | Não comparecimento declarado | *"Os outros R$ 145,00 voltam para você"* |
+> | Não comparecimento declarado | ✅ *"O {pet shop} devolve os outros R$ 145,00 pelo Pix, em até 24 horas."* — no lugar de *"voltam para você"*; o prazo conta da declaração *(13/12/2026, Thábata, `architecture.md` G143)* |
 > | Endereço novo da loja | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
 > | Fechar o dia, reserva que ainda não foi paga | texto novo, abaixo — *"não há nada a pagar"* |
 >
@@ -721,7 +721,7 @@ tela do tutor e para o pedido de remarcação aceito (N13) — as duas são esco
 > O Pet Shop Bicho Feliz registrou que o **Thor** não compareceu sábado, 30/08, entre
 > 14h00 e 14h10.
 > Do total de **R$ 290,00**, foi retido **50% — R$ 145,00**.
-> Os outros **R$ 145,00** voltam para você.
+> O Pet Shop Bicho Feliz devolve os outros **R$ 145,00** pelo Pix, em até 24 horas.
 > Não foi isso que aconteceu?
 > `[ Contestar ]` — até **domingo, 31/08, 14h00**.
  

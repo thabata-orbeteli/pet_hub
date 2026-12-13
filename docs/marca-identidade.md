@@ -552,6 +552,9 @@ atualiza sozinha a cada 60 s.
 | Aviso de 1h — Pet Shop *(T-089)* | *"O atendimento {de pet} com {profissional} está 1h atrasado. Avise o cliente, ou às {hora} ele será consultado sobre remarcar."* | uma vez, no topo da agenda; some com o **Chegou** |
 | Aviso de 1h — Pet Móvel *(T-089)* | *"A {van} está 1h atrasada no atendimento {de pet}. Avise o cliente, ou às {hora} ele será consultado sobre remarcar."* | idem |
 | Consulta à mão *(T-089)* | **"Perguntar ao tutor se pode aguardar"** | o dono sempre; o `OPERADOR` só se o dono liberar em Configurações (nasce desligado) |
+| Devolução — só o dono *(pendência 38)* | Cartão **"Devolver pelo Pix"** · *"Faça o Pix de volta pelo banco e marque aqui."* · selos **A devolver** (com *"até {quando}"*) · **Prazo vencido** (com *"venceu {quando}"*) · **Devolvido** (com a hora) · linha **"Devolver R$ {valor}"** · botões **Ligar** e **"Devolvi o Pix"** | no topo da agenda, em qualquer dia; a vencida não some; a devolvida fica até a meia-noite com **"Valor devolvido"** e, se diferente, *"Pelo {motivo}, eram R$ {calculado}."* (`agenda-do-dia.html` V1–V8) |
+| Devolução — o motivo | *"Cancelou com mais de 4 h: o Pix de R$ {total} volta inteiro."* · *"Cancelou com menos de 4 h: do Pix de R$ {total}, fica com você R$ {retido}."* · *"Cancelou pelo atraso: …"* · *"Cancelou sem custo: …"* · *"Você fechou o dia: …"* · *"Não compareceu: do Pix de R$ {total}, fica com você R$ {retido}."* · *"Contestação aceita: devolva os outros R$ {valor}."* | uma linha por pet e por motivo; o pet que faleceu aparece como *"sem custo"*, sem o motivo (`cancelamentos.md` §3) |
+| Devolução — confirmação | **"Devolveu o Pix para {tutor}?"** · a conta (*"Pix recebido"*, *"Fica com você"* ou *"Já devolvido"*, e *"Pelo cancelamento"* · *"Pelo não comparecimento"* · *"Pela contestação aceita"*) · **"Quanto você devolveu?"**, já preenchido · *"Devolveu outro valor? Corrija aqui. No máximo R$ {máximo}, {o total do Pix · o que resta do Pix}."* · aviso abaixo do cálculo: *"Menos que os R$ {calculado} {do cancelamento}, o valor que o cliente viu na tela dele."* · erro: *"O Pix foi de R$ {total}. Digite até esse valor."* (com devolução anterior do mesmo Pix: *"Restam R$ {resto} deste Pix. Digite até esse valor."*) · depois: *"Devolução de R$ {valor} para {tutor} registrada."* | sem desfazer, como o *"Recebi o Pix"* (`docs/arch/telas.md` §17.11.19 item 23a) |
 
 - **Uma ou duas palavras, sempre com ícone** (§4, §5.2) — **sem exceção**, inclusive na
   confirmação.
@@ -613,7 +616,7 @@ Regra em `docs/arch/telas.md` §17.11.12.
   |---|---|
   | Resumo com filtro de profissional | *"2 atendimentos da Amanda"* — nunca *"seus atendimentos"* |
   | Aviso de 1h de atraso | *"A Van 1 está 1h atrasada no atendimento do Bob. Avise o cliente, ou às {hora} ele será consultado sobre remarcar."* — não *"Você está"* |
-  | Declarar não comparecimento | *"O cliente é avisado com o valor que fica com o pet shop e pode contestar em até 24 horas."* — não *"fica com você"* |
+  | Declarar não comparecimento | *"O cliente é avisado com o valor que fica com o pet shop e pode contestar em até 24 horas. O pet shop devolve o resto do Pix em até 24 horas, e a devolução aparece para o dono em "Devolver pelo Pix"."* — não *"fica com você"*; sem valor, porque quem declara pode ser o `OPERADOR` |
   | Atraso no trajeto (§7.1) | *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* falam da van |
 
   Todo cartão tem o celular do tutor com **"Ligar"**, como a agenda (§7.2), e nenhum cartão fica

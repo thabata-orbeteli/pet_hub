@@ -437,7 +437,13 @@ da escada, de **R$ 0,01 até o total do Pix** da reserva; **o movimentado descon
 digitado**, não o calculado *(13/12/2026, Thábata — pendência 38)*. Vale também para o
 *"Devolvi o Pix"* do cartão *"Devolver pelo Pix"* do fechamento do dia (T-035, #162, já na
 `main`), que hoje marca a devolução sem valor (o valor fixo da `ReservaFechada`): os dois botões
-passam a gravar o valor digitado, com a mesma regra.
+passam a gravar o valor digitado, com a mesma regra. **O cartão é um só para todo Pix a
+devolver** *(13/12/2026, Thábata, G143)*: além do cancelamento e do fechamento do dia, o **não
+comparecimento** (o resto do Pix, em até 24 horas da declaração) e a **contestação aceita** (os
+outros 50%, em até 24 horas da decisão do admin, T-034) — uma linha por pet e por motivo; a
+soma das devoluções do mesmo Pix não passa do total; a vencida só o dono vê
+(`agenda-do-dia.html` V1–V8). A folha de declarar não comparecimento
+(`templates/painel/_dialogos_fila.html`) ganha a frase do `fila-do-dia.html` F3, sem valor.
 
 **Referência.** `docs/arch/telas.md` §17.11.19 E · `architecture.md` §4.20.
 
@@ -447,8 +453,11 @@ passam a gravar o valor digitado, com a mesma regra.
   - *(13/12/2026)* só a devolução marcada com *"Devolvi o Pix"* desconta; o período segue a
     data do Pix confirmado; reservas e ticket médio só com Pix confirmado (expiradas fora);
     pets atendidos só `CONCLUIDO` (§17.11.19 item 23a);
-  - *"Devolvi o Pix"* só aparece em reserva cancelada com valor a devolver, e só para a equipe
-    daquele pet shop;
+  - *"Devolvi o Pix"* só aparece onde há Pix a devolver — reserva cancelada, não comparecimento
+    e contestação aceita *(13/12/2026, G143)* —, e só para o dono daquele pet shop;
+  - *(13/12/2026, G143)* o prazo é de 24 horas do cancelamento, da declaração do não
+    comparecimento ou da decisão da contestação; a soma das devoluções do mesmo Pix não passa do
+    total (no serviço, na view e no banco);
   - *(13/12/2026)* o valor do *"Devolvi o Pix"* vem pré-preenchido com a escada, aceita de
     R$ 0,01 até o total do Pix (0, negativo e acima do total recusados no serviço, na view e no
     banco) e é o valor digitado que o movimentado desconta — nos dois botões (reserva cancelada

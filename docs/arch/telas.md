@@ -681,7 +681,8 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   *"Concluir e chamar o {próximo}"* (`notificacoes.md` §6.1); *"Previsto {hora} · combinado
   {hora}"* quando a fila desliza (`architecture.md` §4.17, `docs/arch/modelagem-dados.md` §3.6.9); **aviso de 1h de atraso** (C8); *"Não
   compareceu"* **só após o fim do bloco + 15 min, até o fim do dia** (`cancelamentos.md` §4.1,
-  `architecture.md` §4.2); **remanejar** van ou profissional pelo menu *"…"* (só os livres; registra *"Previsto ·
+  `architecture.md` §4.2) — a devolução do resto do Pix vai para o cartão *"Devolver pelo Pix"*
+  do dono, em até 24 horas da declaração (§17.11.19 item 23a, `fila-do-dia.html` F3); **remanejar** van ou profissional pelo menu *"…"* (só os livres; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
   `notificacoes.md` §6.4).
 - ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
@@ -782,7 +783,9 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).
 - **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas corridas** da declaração (§6.3, 12/12/2026),
-  o admin resolve, o repasse espera a janela.
+  o admin resolve, o repasse espera a janela. **Aceita, o pet shop devolve os outros R$ X em até
+  24 horas da decisão do admin**, pelo cartão *"Devolver pelo Pix"* da agenda (§17.11.19 item 23a,
+  `agenda-do-dia.html` V8) *(13/12/2026, Thábata, G143)*.
 - ✅ **Quem devolve, no MVP** *(`docs/telas.md`, pendência 5 e pergunta 12 ·
   `tutor-agendamentos.html` B, B2, C, C2, C3, C4, E, E2, G)*: cancelar, remarcar e contestar dizem
   **quem devolve e em quanto tempo** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
@@ -1024,7 +1027,15 @@ pessoa da plataforma com acesso ao back-office.
        total do Pix), e **o movimentado desconta o valor confirmado** *(13/12/2026, Thábata,
        pendência 38)*. Ex.: o pet shop abriu mão da retenção e devolveu os R$ 80 inteiros → o
        movimentado da Mel fica R$ 0. A marcação mora no cartão *"Devolver pelo Pix"* do topo da
-       agenda, só do dono, o mesmo do *"Fechar o dia"* (`agenda-do-dia.html` V1–V7).
+       agenda, só do dono, o mesmo do *"Fechar o dia"* (`agenda-do-dia.html` V1–V8).
+       **Vale para todo Pix a devolver, não só o da reserva cancelada** *(13/12/2026, Thábata,
+       G143)*: o **não comparecimento** (o pet shop fica com 50% e devolve o resto, **em até 24
+       horas da declaração**) e a **contestação aceita** (devolve os outros 50%, **em até 24 horas
+       da decisão do admin**) entram no mesmo cartão, com o mesmo campo editável, e descontam do
+       movimentado. **Uma linha por pet e por motivo** — o não comparecimento e a contestação são
+       por pet, e a mesma reserva pode ter duas linhas. **A soma das devoluções do mesmo Pix não
+       passa do total dele**: na contestação aceita, o campo vai até o que resta. A devolução
+       vencida **só o dono vê** — nenhum aviso para a equipe da plataforma.
     2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*). Ex.: Pix
        confirmado em 30/11 para um banho em 02/12 entra em novembro.
     3. **"Reservas" e o ticket médio contam só as reservas com Pix confirmado**; as expiradas
