@@ -7,6 +7,7 @@ próxima mudança (*"R$ 1.250 a partir de dezembro"*)."""
 import dataclasses
 
 from fornecedores.models import Fornecedor
+from nucleo.templatetags.apresentacao import reais
 
 from ..models import CustoFornecedor
 from .custos import pergunta_de_onde
@@ -45,14 +46,25 @@ def _nomes(vans):
     return ", ".join(nomes[:-1]) + " e " + nomes[-1]
 
 
-def texto_da_divisao(custo, vans_do_custo, ativas):
-    """*"Não dividido"* · *"Todas as vans · igual"* · *"Van 1 e Van 3 · pelo faturamento"*."""
+_COMO = {
+    Rateio.IGUAL: "igual",
+    Rateio.POR_FATURAMENTO: "pelo faturamento",
+    Rateio.VALOR_POR_VAN: "valor por van",
+}
+
+
+def texto_da_divisao(custo, vans_do_custo, partes=None):
+    """*"Não dividido"* · *"Todas as vans ativas · igual"* · *"Van 1 e Van 3 · pelo
+    faturamento"* · *"Van 1 R$ 300,00 · Van 2 R$ 200,00"*. *"Todas as vans ativas"*
+    só no custo que se resolve no mês: marcar todas as vans de hoje não é o mesmo
+    (a van nova não entra)."""
     if custo.rateio == Rateio.NENHUM:
         return "Não dividido"
-    como = "igual" if custo.rateio == Rateio.IGUAL else "pelo faturamento"
-    ids = {v.pk for v in vans_do_custo}
-    quem = "Todas as vans" if ids == {v.pk for v in ativas} else _nomes(vans_do_custo)
-    return f"{quem} · {como}"
+    if custo.todas_as_vans:
+        return f"Todas as vans ativas · {_COMO[custo.rateio]}"
+    if custo.rateio == Rateio.VALOR_POR_VAN and partes:
+        return " · ".join(f"{v.apelido} {reais(partes[v.pk])}" for v in vans_do_custo if v.pk in partes)
+    return f"{_nomes(vans_do_custo)} · {_COMO[custo.rateio]}"
 
 
 def _trechos_em_volta(trechos, mes):
@@ -92,14 +104,14 @@ def lista_do_mes(fornecedor, mes):
             custo=custo,
             valor_centavos=linha.valor_centavos,
             frequencia=frequencia,
-            divisao=texto_da_divisao(custo, vans_do_custo, ativas) if custo.destino == Destino.EMPRESA else "",
+            divisao=texto_da_divisao(custo, vans_do_custo, linha.partes) if custo.destino == Destino.EMPRESA else "",
             trecho_atual=atual,
             trecho_anterior=anterior,
             proximo_trecho=proximo,
         )
         if not movel:
             (do_taxi if custo.destino == Destino.TAXI_DOG else da_loja).linhas.append(item)
-        elif custo.destino == Destino.VAN:
+        elif custo.destino == Destino.VAN and linha.vans:
             van = vans[linha.vans[0]]
             grupos.setdefault(van.pk, Grupo(titulo=van.apelido, linhas=[])).linhas.append(item)
         else:

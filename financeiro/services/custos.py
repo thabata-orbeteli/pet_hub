@@ -13,7 +13,10 @@ formulário e chama; as regras moram aqui (§4.1):
   mês que já passou e quem chamou não confirmou. Mês aberto (o atual) e os futuros
   não pedem;
 - **um custo novo começa, no mais cedo, no mês em que o pet shop entrou na
-  plataforma** (item 6) — o `criado_em` da unidade.
+  plataforma** (item 6) — o `criado_em` da unidade;
+- **a divisão da empresa** (§3.9.5): entre **todas as vans ativas** (resolvidas em cada
+  mês) ou **as vans marcadas**, **igual**, **pelo faturamento** ou com **valor por
+  van** — este só com as vans marcadas, e as partes somam o valor.
 """
 
 import dataclasses
@@ -22,9 +25,16 @@ import datetime
 from django.db import transaction
 
 from fornecedores.models import Fornecedor
+from nucleo.templatetags.apresentacao import reais
 from nucleo.tempo import fuso_parede
 
-from ..models import CategoriaCusto, CustoFornecedor, CustoVan, TrechoCusto
+from ..models import (
+    CategoriaCusto,
+    CustoFornecedor,
+    CustoVan,
+    ParteDoTrecho,
+    TrechoCusto,
+)
 from .meses import mes_atual, mes_de, meses_entre, nome_do_mes, proximo_mes
 
 DESCRICAO_MAX = 120
@@ -58,7 +68,9 @@ class DadosDoCusto:
     """O que o dono respondeu. Tudo pode faltar — quem diz o que falta é o serviço.
 
     `dividir`: `None` (não respondeu), `False` (*"Não dividir"*) ou `True`
-    (*"Dividir entre"*); `rateio` é o *"Como?"* do dividido."""
+    (*"Dividir entre"*); `todas`: `None` (não respondeu), `True` (*"Todas as vans
+    ativas"*) ou `False` (*"Só as que eu marcar"* — as `vans`); `rateio` é o
+    *"Como?"* do dividido; `partes`: {van_id: centavos} do *"Valor por van"*."""
 
     descricao: str = ""
     valor_centavos: int | None = None
@@ -69,6 +81,19 @@ class DadosDoCusto:
     dividir: bool | None = None
     rateio: str | None = None
     categoria: str | None = None
+    todas: bool | None = None
+    partes: dict = dataclasses.field(default_factory=dict)
+
+
+@dataclasses.dataclass
+class Destinado:
+    """Para onde o custo vai, já conferido."""
+
+    destino: str | None
+    rateio: str = CustoFornecedor.Rateio.NENHUM
+    vans: list = dataclasses.field(default_factory=list)
+    todas: bool = False
+    partes: dict = dataclasses.field(default_factory=dict)  # {van_id: centavos}
 
 
 # ─── Leitura ───
@@ -93,29 +118,40 @@ def pergunta_a_van(fornecedor):
 
 def pergunta_de_onde(fornecedor):
     """Pet Shop com taxi dog pergunta *"De onde? Da loja · Do taxi dog"* (item 4)."""
-    return (
-        fornecedor.tipo == Fornecedor.Tipo.FIXO
-        and fornecedor.taxi_dog_modo != Fornecedor.TaxiDogModo.NAO_OFERECE
-    )
+    return fornecedor.tipo == Fornecedor.Tipo.FIXO and fornecedor.taxi_dog_modo != Fornecedor.TaxiDogModo.NAO_OFERECE
 
 
-def valor_no_mes(custo, mes, trechos=None):
-    """O valor do custo em `mes`, ou `None` quando ele não vale ali.
+def trecho_no_mes(custo, mes, trechos=None):
+    """O trecho que vale em `mes`, ou `None` quando o custo não vale ali.
 
     Mensal: o trecho mais recente que começa até `mes`, antes do encerramento.
     Avulso: o único trecho, só no mês dele. `trechos` evita a consulta quando quem
     chama já carregou (o resultado do mês)."""
-    trechos = sorted(trechos if trechos is not None else custo.trechos.all(), key=lambda t: t.mes_inicio)
+    trechos = sorted(
+        trechos if trechos is not None else custo.trechos.all(),
+        key=lambda t: t.mes_inicio,
+    )
     if custo.frequencia == CustoFornecedor.Frequencia.AVULSO:
-        return next((t.valor_centavos for t in trechos if t.mes_inicio == mes), None)
+        return next((t for t in trechos if t.mes_inicio == mes), None)
     if custo.mes_encerramento is not None and mes >= custo.mes_encerramento:
         return None
-    valor = None
+    vigente = None
     for trecho in trechos:
         if trecho.mes_inicio > mes:
             break
-        valor = trecho.valor_centavos
-    return valor
+        vigente = trecho
+    return vigente
+
+
+def valor_no_mes(custo, mes, trechos=None):
+    """O valor do custo em `mes`, ou `None` quando ele não vale ali."""
+    trecho = trecho_no_mes(custo, mes, trechos)
+    return trecho.valor_centavos if trecho is not None else None
+
+
+def partes_do_trecho(trecho):
+    """{van_id: centavos} do valor por van — vazio nos outros rateios."""
+    return {p.van_id: p.valor_centavos for p in trecho.partes.all()} if trecho is not None else {}
 
 
 def _passados(meses):
@@ -147,8 +183,8 @@ def _erros_de_texto_e_valor(dados):
 
 
 def _conferir(fornecedor, dados, *, conferir_entrada=True):
-    """Devolve `(destino, rateio, vans, categoria)` já resolvidos, ou levanta
-    `RespostasFaltando` com cada campo que falta."""
+    """Devolve o `Destinado` já resolvido, ou levanta `RespostasFaltando` com cada
+    campo que falta. A categoria fica em `dados.categoria`, normalizada."""
     erros = _erros_de_texto_e_valor(dados)
 
     if dados.frequencia not in CustoFornecedor.Frequencia.values:
@@ -161,55 +197,93 @@ def _conferir(fornecedor, dados, *, conferir_entrada=True):
             "o custo começa a partir dele."
         )
 
-    destino, rateio, vans = _destino(fornecedor, dados, erros)
+    destinado = _destino(fornecedor, dados, erros)
     if erros:
         raise RespostasFaltando(erros)
-    return destino, rateio, vans, dados.categoria
+    return destinado
 
 
 def _destino(fornecedor, dados, erros):
-    """Para onde o custo vai e entre quais vans divide (§3.9.4, itens 3 e 4)."""
-    nenhum = CustoFornecedor.Rateio.NENHUM
+    """Para onde o custo vai e como divide (§3.9.4, itens 3 e 4; §3.9.5)."""
     Destino = CustoFornecedor.Destino
+    Rateio = CustoFornecedor.Rateio
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
         if not pergunta_de_onde(fornecedor):
-            return Destino.LOJA, nenhum, []
+            return Destinado(Destino.LOJA)
         if dados.destino not in (Destino.LOJA, Destino.TAXI_DOG):
             erros["destino"] = ESCOLHA
-            return None, nenhum, []
-        return dados.destino, nenhum, []
+            return Destinado(None)
+        return Destinado(dados.destino)
 
     ativas = vans_do_formulario(fornecedor)
-    # §16.1 — van de outra unidade nunca entra, mesmo que a view deixe passar.
-    escolhidas = [v for v in dados.vans if v.fornecedor_id == fornecedor.pk]
+    # §16.1 — van de outra unidade nunca entra, mesmo que a view deixe passar; nem a
+    # desativada (o formulário só oferece as ativas).
+    escolhidas = [v for v in dados.vans if v.fornecedor_id == fornecedor.pk and v.ativa]
     if len(ativas) == 1:
-        return Destino.VAN, nenhum, ativas
+        return Destinado(Destino.VAN, vans=ativas)
     if not ativas:
-        return Destino.EMPRESA, nenhum, []
+        return Destinado(Destino.EMPRESA)
     if dados.destino == Destino.VAN:
         if len(escolhidas) != 1:
             erros["destino"] = ESCOLHA
-            return None, nenhum, []
-        return Destino.VAN, nenhum, escolhidas
+            return Destinado(None)
+        return Destinado(Destino.VAN, vans=escolhidas)
     if dados.destino != Destino.EMPRESA:
         erros["destino"] = ESCOLHA
-        return None, nenhum, []
+        return Destinado(None)
     if dados.dividir is None:
         erros["dividir"] = ESCOLHA
-        return Destino.EMPRESA, nenhum, []
+        return Destinado(Destino.EMPRESA)
     if not dados.dividir:
-        return Destino.EMPRESA, nenhum, []
+        return Destinado(Destino.EMPRESA)
+
+    rateio = dados.rateio if dados.rateio in (Rateio.IGUAL, Rateio.POR_FATURAMENTO, Rateio.VALOR_POR_VAN) else None
+    if rateio is None:
+        erros["rateio"] = ESCOLHA
+    if dados.todas is None:
+        erros["quem"] = ESCOLHA
+        return Destinado(Destino.EMPRESA)
+    if dados.todas:
+        if rateio == Rateio.VALOR_POR_VAN:
+            erros["rateio"] = "Para dar um valor a cada van, escolha “Só as que eu marcar”."
+            return Destinado(Destino.EMPRESA)
+        return Destinado(Destino.EMPRESA, rateio or Rateio.NENHUM, todas=True)
     if len(escolhidas) < 2:
         erros["vans"] = "Marque duas vans ou mais. Para uma van só, escolha a van em “De qual van?”."
-    if dados.rateio not in (CustoFornecedor.Rateio.IGUAL, CustoFornecedor.Rateio.POR_FATURAMENTO):
-        erros["rateio"] = ESCOLHA
-        return Destino.EMPRESA, nenhum, escolhidas
-    return Destino.EMPRESA, dados.rateio, escolhidas
+    if rateio != Rateio.VALOR_POR_VAN:
+        return Destinado(Destino.EMPRESA, rateio or Rateio.NENHUM, escolhidas)
+    partes = _conferir_partes(dados.partes, escolhidas, dados.valor_centavos, erros)
+    return Destinado(Destino.EMPRESA, rateio, escolhidas, partes=partes)
+
+
+def _conferir_partes(partes, vans, total, erros):
+    """O valor por van: cada van marcada com o valor dela, e a soma = o valor do
+    custo (§3.9.5). Devolve {van_id: centavos} só das vans marcadas."""
+    resultado = {v.pk: partes.get(v.pk) for v in vans}
+    if not vans:
+        return {}
+    if any(not valor for valor in resultado.values()):
+        erros["partes"] = "Digite o valor de cada van marcada."
+    elif any(valor > VALOR_MAX_CENTAVOS for valor in resultado.values()):
+        erros["partes"] = "Confira o valor de cada van."
+    elif total and sum(resultado.values()) != total:
+        erros["partes"] = (
+            f"As vans somam {reais(sum(resultado.values()))}, e o valor do custo é {reais(total)}. "
+            "A soma tem que bater com o valor."
+        )
+    return resultado
 
 
 def _gravar_vans(custo, vans):
     CustoVan.objects.filter(custo=custo).delete()
     CustoVan.objects.bulk_create([CustoVan(custo=custo, van=v) for v in vans])
+
+
+def _gravar_partes(trecho, partes):
+    ParteDoTrecho.objects.filter(trecho=trecho).delete()
+    ParteDoTrecho.objects.bulk_create(
+        [ParteDoTrecho(trecho=trecho, van_id=van_id, valor_centavos=valor) for van_id, valor in partes.items()]
+    )
 
 
 # ─── Lançar ───
@@ -225,7 +299,7 @@ def meses_de_um_custo_novo(frequencia, mes):
 def criar_custo(fornecedor, dados, *, confirmado=False):
     """Lança o custo (mock 3–5, 13–18). Mês passado → `PedeConfirmacao` até o dono
     confirmar (quadros 15 e 16)."""
-    destino, rateio, vans, categoria = _conferir(fornecedor, dados)
+    d = _conferir(fornecedor, dados)
     afetados = meses_de_um_custo_novo(dados.frequencia, dados.mes)
     if afetados and not confirmado:
         raise PedeConfirmacao(afetados)
@@ -233,13 +307,15 @@ def criar_custo(fornecedor, dados, *, confirmado=False):
         custo = CustoFornecedor.objects.create(
             fornecedor=fornecedor,
             descricao=dados.descricao,
-            categoria=categoria,
+            categoria=dados.categoria,
             frequencia=dados.frequencia,
-            destino=destino,
-            rateio=rateio,
+            destino=d.destino,
+            rateio=d.rateio,
+            todas_as_vans=d.todas,
         )
-        TrechoCusto.objects.create(custo=custo, mes_inicio=dados.mes, valor_centavos=dados.valor_centavos)
-        _gravar_vans(custo, vans)
+        trecho = TrechoCusto.objects.create(custo=custo, mes_inicio=dados.mes, valor_centavos=dados.valor_centavos)
+        _gravar_vans(custo, d.vans)
+        _gravar_partes(trecho, d.partes)
     return custo
 
 
@@ -247,16 +323,26 @@ def criar_custo(fornecedor, dados, *, confirmado=False):
 
 
 def _trechos(custo):
-    return list(custo.trechos.order_by("mes_inicio"))
+    return list(custo.trechos.prefetch_related("partes").order_by("mes_inicio"))
 
 
-def meses_da_edicao_mensal(custo, a_partir_de, valor_centavos):
+def meses_da_edicao_mensal(custo, a_partir_de, valor_centavos, partes=None):
     """Os meses passados cujo valor muda: de `a_partir_de` até a próxima mudança que
-    já existe (ou o encerramento), onde o valor de hoje é outro (mock 19, 20)."""
+    já existe (ou o encerramento), onde o valor de hoje — ou, no valor por van, a
+    parte de alguma van — é outro (mock 19, 20)."""
     trechos = _trechos(custo)
     proximo = next((t.mes_inicio for t in trechos if t.mes_inicio > a_partir_de), None)
     fim = min(m for m in (proximo, custo.mes_encerramento, mes_atual()) if m is not None)
-    return [m for m in meses_entre(a_partir_de, fim) if valor_no_mes(custo, m, trechos) != valor_centavos]
+    novo = (valor_centavos, partes or {})
+
+    def hoje(m):
+        trecho = trecho_no_mes(custo, m, trechos)
+        return (
+            trecho.valor_centavos if trecho else None,
+            partes_do_trecho(trecho) if partes else {},
+        )
+
+    return [m for m in meses_entre(a_partir_de, fim) if hoje(m) != novo]
 
 
 def primeiro_mes(custo):
@@ -264,10 +350,21 @@ def primeiro_mes(custo):
     return trecho.mes_inicio if trecho else None
 
 
-def editar_mensal(custo, *, descricao, categoria, valor_centavos, a_partir_de, confirmado=False):
+def editar_mensal(
+    custo,
+    *,
+    descricao,
+    categoria,
+    valor_centavos,
+    a_partir_de,
+    partes=None,
+    confirmado=False,
+):
     """Mock 7, 19, 20: o valor novo vale de `a_partir_de` até a próxima mudança que
     já existir; descrição e categoria valem para o custo inteiro (não mudam o
-    resultado). Para onde o custo vai não muda aqui — ver o Plano da T-036."""
+    resultado). Para onde o custo vai não muda aqui — ver o Plano da T-036. No valor
+    por van, `partes` ({van_id: centavos}) são as partes das vans do custo a partir do
+    mesmo mês, e somam o valor."""
     if custo.frequencia != CustoFornecedor.Frequencia.MENSAL:
         raise ValueError("Só o custo que repete é editado a partir de um mês.")
     dados = DadosDoCusto(
@@ -285,18 +382,30 @@ def editar_mensal(custo, *, descricao, categoria, valor_centavos, a_partir_de, c
         erros["mes"] = f"Este custo começou em {nome_do_mes(inicio)}: escolha um mês a partir dele."
     elif custo.mes_encerramento is not None and a_partir_de >= custo.mes_encerramento:
         erros["mes"] = "Este custo parou de repetir antes deste mês. Para voltar a ter o custo, crie um novo."
+    por_van = custo.rateio == CustoFornecedor.Rateio.VALOR_POR_VAN
+    if por_van:
+        vans = list(custo.vans.order_by("id"))
+        if not vans:
+            erros["partes"] = "Este custo perdeu as vans dele. Pare de repetir e crie de novo."
+        partes = _conferir_partes(partes or {}, vans, dados.valor_centavos, erros)
+    else:
+        partes = {}
     if erros:
         raise RespostasFaltando(erros)
-    afetados = _passados(meses_da_edicao_mensal(custo, a_partir_de, dados.valor_centavos))
+    afetados = _passados(meses_da_edicao_mensal(custo, a_partir_de, dados.valor_centavos, partes))
     if afetados and not confirmado:
         raise PedeConfirmacao(afetados)
     with transaction.atomic():
         custo.descricao = dados.descricao
         custo.categoria = dados.categoria
         custo.save(update_fields=["descricao", "categoria", "atualizado_em"])
-        TrechoCusto.objects.update_or_create(
-            custo=custo, mes_inicio=a_partir_de, defaults={"valor_centavos": dados.valor_centavos}
+        trecho, _ = TrechoCusto.objects.update_or_create(
+            custo=custo,
+            mes_inicio=a_partir_de,
+            defaults={"valor_centavos": dados.valor_centavos},
         )
+        if por_van:
+            _gravar_partes(trecho, partes)
     return custo
 
 
@@ -350,22 +459,39 @@ def editar_avulso(custo, dados, *, confirmado=False):
     dados.frequencia = CustoFornecedor.Frequencia.AVULSO
     antigo_mes = mes_do_avulso(custo)
     # O limite da entrada vale para o mês novo; o mês que já estava lançado segue.
-    destino, rateio, vans, categoria = _conferir(
-        custo.fornecedor, dados, conferir_entrada=dados.mes != antigo_mes
+    d = _conferir(custo.fornecedor, dados, conferir_entrada=dados.mes != antigo_mes)
+    trecho = custo.trechos.prefetch_related("partes").get()
+    antes = (
+        antigo_mes,
+        trecho.valor_centavos,
+        custo.destino,
+        custo.rateio,
+        custo.todas_as_vans,
+        _ids_das_vans(custo),
+        partes_do_trecho(trecho),
     )
-    antes = (antigo_mes, custo.trechos.get().valor_centavos, custo.destino, custo.rateio, _ids_das_vans(custo))
-    depois = (dados.mes, dados.valor_centavos, destino, rateio, sorted(v.pk for v in vans))
+    depois = (
+        dados.mes,
+        dados.valor_centavos,
+        d.destino,
+        d.rateio,
+        d.todas,
+        sorted(v.pk for v in d.vans),
+        d.partes,
+    )
     afetados = _passados(sorted({antigo_mes, dados.mes})) if antes != depois else []
     if afetados and not confirmado:
         raise PedeConfirmacao(afetados)
     with transaction.atomic():
         custo.descricao = dados.descricao
-        custo.categoria = categoria
-        custo.destino = destino
-        custo.rateio = rateio
+        custo.categoria = dados.categoria
+        custo.destino = d.destino
+        custo.rateio = d.rateio
+        custo.todas_as_vans = d.todas
         custo.save()
         custo.trechos.update(mes_inicio=dados.mes, valor_centavos=dados.valor_centavos)
-        _gravar_vans(custo, vans)
+        _gravar_vans(custo, d.vans)
+        _gravar_partes(trecho, d.partes)
     return custo
 
 
@@ -394,6 +520,8 @@ __all__ = [
     "efeito_de_parar",
     "mes_de_entrada",
     "parar_de_repetir",
+    "partes_do_trecho",
     "proximo_mes",
+    "trecho_no_mes",
     "valor_no_mes",
 ]

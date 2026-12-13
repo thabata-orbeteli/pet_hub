@@ -25,7 +25,7 @@ from django.db import IntegrityError, transaction
 from django.urls import reverse
 
 from agendamentos.models import ParadaMovel, Reserva, StatusAgendamento
-from financeiro.models import CategoriaCusto, CustoFornecedor, CustoVan, TrechoCusto
+from financeiro.models import CategoriaCusto, CustoFornecedor, CustoVan, ParteDoTrecho, TrechoCusto
 from financeiro.services.custos import (
     DadosDoCusto,
     PedeConfirmacao,
@@ -35,6 +35,8 @@ from financeiro.services.custos import (
     editar_avulso,
     editar_mensal,
     parar_de_repetir,
+    partes_do_trecho,
+    trecho_no_mes,
     valor_no_mes,
 )
 from financeiro.services.lista import lista_do_mes
@@ -78,6 +80,9 @@ def movel(relogio, agenda):
 
 
 def lancar(f, valor, *, frequencia=MENSAL, mes=SET, destino=None, vans=(), dividir=None, rateio=None, **kw):
+    """`todas` (Entre quais vans?): sem dizer, quem divide marcou as vans."""
+    todas = kw.pop("todas", False if dividir else None)
+    partes = kw.pop("partes", {})
     return criar_custo(
         f,
         DadosDoCusto(
@@ -90,13 +95,15 @@ def lancar(f, valor, *, frequencia=MENSAL, mes=SET, destino=None, vans=(), divid
             dividir=dividir,
             rateio=rateio,
             categoria=kw.pop("categoria", None),
+            todas=todas,
+            partes=partes,
         ),
         confirmado=kw.pop("confirmado", False),
     )
 
 
-def linha(custo_kw, valor, vans):
-    return LinhaDoMes(custo=CustoFornecedor(**custo_kw), valor_centavos=valor, vans=vans)
+def linha(custo_kw, valor, vans, partes=None):
+    return LinhaDoMes(custo=CustoFornecedor(**custo_kw), valor_centavos=valor, vans=vans, partes=partes or {})
 
 
 # ═══════════════════════ A conta pura ═══════════════════════
@@ -529,7 +536,7 @@ def test_lista_agrupa_como_o_resultado(movel, combustivel):
     assert [g.titulo for g in grupos] == ["Van A", "Da empresa"]
     empresa = grupos[1]
     assert [(linha.custo.descricao, linha.divisao) for linha in empresa.linhas] == [
-        ("Seguro das vans", "Todas as vans · igual"),
+        ("Seguro das vans", "Van A, Van 2 e Van 3 · igual"),
         ("Contador", "Não dividido"),
     ]
     combustivel_out = grupos[0].linhas[0]
@@ -627,7 +634,8 @@ def test_tela_lanca_custo_e_pede_confirmacao_no_passado(client, movel):
     client.force_login(movel.membro_dono_a.user)
     url = reverse("custo_novo") + f"?unidade={movel.f.uuid}"
     post = {"descricao": "Seguro das vans", "valor": "1.500", "frequencia": "MENSAL", "mes": "2026-07",
-            "onde": "EMPRESA", "dividir": "sim", "vans": [str(movel.van1.uuid), str(movel.van2.uuid)], "rateio": "IGUAL"}
+            "onde": "EMPRESA", "dividir": "sim", "quem": "marcadas", "vans": [str(movel.van1.uuid), str(movel.van2.uuid)],
+            "rateio": "IGUAL"}
 
     html = client.post(url, post).content.decode()
     assert "Isso muda o resultado de julho e agosto." in html
@@ -661,3 +669,185 @@ def test_telas_de_custo_abrem(client, movel, combustivel):
     assert "A mudança marcada para novembro de 2026 (R$ 1.250,00) também sai." in parar
     apagar = client.get(reverse("custo_apagar", args=[avulso.uuid]), q).content.decode()
     assert "Os R$ 800,00 saem do resultado de setembro." in apagar
+
+
+# ═══════════════════════ As quatro formas de dividir (decisão da Tata, 12/12) ═══════════════════════
+#
+# Todas as vans ativas (igual ou pelo faturamento, resolvidas no mês) · uma van ·
+# as vans marcadas (igual ou pelo faturamento) · valor por van (soma = o valor).
+# Pelo faturamento num mês sem faturamento usa o do mês anterior; sem ele, igual.
+
+
+def test_pelo_faturamento_sem_faturamento_usa_o_mes_anterior():
+    """O DAS do sistema de referência: proporcional ao faturamento do mês anterior."""
+    seguro = linha({"destino": Destino.EMPRESA, "rateio": Rateio.POR_FATURAMENTO}, 1000, [1, 2])
+    vans = [SimpleNamespace(pk=1), SimpleNamespace(pk=2)]
+    r = montar_movel(SET, vans, {}, [seguro], receita_anterior={1: 300, 2: 100})
+    assert [c.parte_dividida for c in r.colunas] == [750, 250]
+
+
+def test_pelo_faturamento_sem_faturamento_nem_no_mes_anterior_divide_igual():
+    seguro = linha({"destino": Destino.EMPRESA, "rateio": Rateio.POR_FATURAMENTO}, 1000, [1, 2])
+    vans = [SimpleNamespace(pk=1), SimpleNamespace(pk=2)]
+    r = montar_movel(SET, vans, {}, [seguro], receita_anterior={})
+    assert [c.parte_dividida for c in r.colunas] == [500, 500]
+
+
+def test_valor_por_van_usa_as_partes_e_fecha_com_o_total():
+    aluguel = linha({"destino": Destino.EMPRESA, "rateio": Rateio.VALOR_POR_VAN}, 1000, [1, 2], {1: 700, 2: 300})
+    vans = [SimpleNamespace(pk=1), SimpleNamespace(pk=2)]
+    r = montar_movel(SET, vans, {1: 5000, 2: 5000}, [aluguel])
+    assert [c.parte_dividida for c in r.colunas] == [700, 300]
+    assert r.lucro == 10000 - 1000
+
+
+def test_valor_por_van_que_nao_soma_cai_em_sem_divisao():
+    """O serviço não grava assim; se acontecer, o custo não some nem dobra (§4.23)."""
+    aluguel = linha({"destino": Destino.EMPRESA, "rateio": Rateio.VALOR_POR_VAN}, 1000, [1, 2], {1: 700, 2: 200})
+    vans = [SimpleNamespace(pk=1), SimpleNamespace(pk=2)]
+    r = montar_movel(SET, vans, {}, [aluguel])
+    assert r.custos_sem_divisao == 1000 and not r.tem_divisao
+
+
+@pytest.mark.django_db
+def test_todas_as_vans_ativas_divide_entre_as_do_mes_e_a_van_nova_entra_sozinha(movel):
+    seguro = lancar(movel.f, 90000, destino=Destino.EMPRESA, dividir=True, todas=True, rateio=Rateio.IGUAL)
+    assert not CustoVan.objects.filter(custo=seguro).exists() and seguro.todas_as_vans
+    r = resultado_do_mes(movel.f, SET)
+    assert {c.van.pk: c.parte_dividida for c in r.colunas} == {movel.van1.pk: 30000, movel.van2.pk: 30000, movel.van3.pk: 30000}
+
+    # Van 4 entra em outubro: setembro não muda, outubro divide por quatro.
+    van4 = Van.objects.create(fornecedor=movel.f, apelido="Van 4", placa="AAA0A04")
+    Van.objects.filter(pk=van4.pk).update(criado_em=instante_local(datetime.date(2026, 10, 5), datetime.time(9)))
+    set_ = {c.van.pk: c.parte_dividida for c in resultado_do_mes(movel.f, SET).colunas if c.parte_dividida}
+    assert set_ == {movel.van1.pk: 30000, movel.van2.pk: 30000, movel.van3.pk: 30000}
+    out = {c.van.pk: c.parte_dividida for c in resultado_do_mes(movel.f, OUT).colunas}
+    assert out == {movel.van1.pk: 22500, movel.van2.pk: 22500, movel.van3.pk: 22500, van4.pk: 22500}
+
+
+@pytest.mark.django_db
+def test_todas_as_vans_mantem_a_desativada_no_mes_em_que_faturou(movel):
+    """A van desativada sai da divisão, menos no mês em que ainda faturou."""
+    seguro = lancar(movel.f, 90000, destino=Destino.EMPRESA, dividir=True, todas=True, rateio=Rateio.IGUAL)
+    assert seguro.todas_as_vans
+    dia = datetime.date(2026, 9, 10)
+    criar_agendamento(movel, instante_local(dia, datetime.time(10)), instante_local(dia, datetime.time(11)),
+                      reserva=movel.reserva_a_movel, van=movel.van3, parada_movel=_parada(movel, dia, 10),
+                      status=StatusAgendamento.CONCLUIDO, valor_centavos=8000)
+    Van.objects.filter(pk=movel.van3.pk).update(ativa=False)
+    assert movel.van3.pk in {c.van.pk for c in resultado_do_mes(movel.f, SET).colunas if c.parte_dividida == 30000}
+    out = {c.van.pk: c.parte_dividida for c in resultado_do_mes(movel.f, OUT).colunas}
+    assert out == {movel.van1.pk: 45000, movel.van2.pk: 45000}
+
+
+@pytest.mark.django_db
+def test_todas_as_vans_nao_aceita_valor_por_van(movel):
+    with pytest.raises(RespostasFaltando) as e:
+        lancar(movel.f, 1000, destino=Destino.EMPRESA, dividir=True, todas=True, rateio=Rateio.VALOR_POR_VAN)
+    assert set(e.value.erros) == {"rateio"}
+
+
+@pytest.mark.django_db
+def test_dividir_pede_entre_quais_vans(movel):
+    with pytest.raises(RespostasFaltando) as e:
+        lancar(movel.f, 1000, destino=Destino.EMPRESA, dividir=True, todas=None, rateio=Rateio.IGUAL)
+    assert set(e.value.erros) == {"quem"}
+
+
+@pytest.mark.django_db
+def test_valor_por_van_grava_as_partes_e_elas_tem_que_somar(movel):
+    with pytest.raises(RespostasFaltando) as e:
+        lancar(movel.f, 100000, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+               rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 60000, movel.van2.pk: 30000})
+    assert set(e.value.erros) == {"partes"}
+    assert "As vans somam R$ 900,00, e o valor do custo é R$ 1.000,00." in e.value.erros["partes"]
+    with pytest.raises(RespostasFaltando) as e:
+        lancar(movel.f, 100000, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+               rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 100000})
+    assert set(e.value.erros) == {"partes"}
+
+    aluguel = lancar(movel.f, 100000, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+                     rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 60000, movel.van2.pk: 40000})
+    assert partes_do_trecho(aluguel.trechos.get()) == {movel.van1.pk: 60000, movel.van2.pk: 40000}
+    colunas = {c.van.pk: c.parte_dividida for c in resultado_do_mes(movel.f, SET).colunas}
+    assert colunas == {movel.van1.pk: 60000, movel.van2.pk: 40000, movel.van3.pk: 0}
+
+
+@pytest.mark.django_db
+def test_valor_por_van_editado_a_partir_de_um_mes_nao_muda_os_anteriores(movel):
+    aluguel = lancar(movel.f, 100000, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+                     rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 60000, movel.van2.pk: 40000})
+    with pytest.raises(RespostasFaltando) as e:
+        editar_mensal(aluguel, descricao="Aluguel", categoria=None, valor_centavos=120000, a_partir_de=NOV,
+                      partes={movel.van1.pk: 60000, movel.van2.pk: 40000})
+    assert set(e.value.erros) == {"partes"}
+    editar_mensal(aluguel, descricao="Aluguel", categoria=None, valor_centavos=120000, a_partir_de=NOV,
+                  partes={movel.van1.pk: 70000, movel.van2.pk: 50000})
+    assert partes_do_trecho(trecho_no_mes(aluguel, OUT)) == {movel.van1.pk: 60000, movel.van2.pk: 40000}
+    assert partes_do_trecho(trecho_no_mes(aluguel, DEZ)) == {movel.van1.pk: 70000, movel.van2.pk: 50000}
+
+
+@pytest.mark.django_db
+def test_valor_por_van_so_partes_diferentes_no_passado_pede_confirmacao(movel):
+    """O total igual não basta: mudar só a parte de uma van muda o resultado dela."""
+    aluguel = lancar(movel.f, 100000, mes=AGO, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+                     rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 60000, movel.van2.pk: 40000}, confirmado=True)
+    with pytest.raises(PedeConfirmacao) as e:
+        editar_mensal(aluguel, descricao="Aluguel", categoria=None, valor_centavos=100000, a_partir_de=AGO,
+                      partes={movel.van1.pk: 50000, movel.van2.pk: 50000})
+    assert e.value.meses == [AGO]
+
+
+@pytest.mark.django_db
+def test_banco_recusa_todas_as_vans_com_valor_por_van_e_parte_zero(movel):
+    custo = lancar(movel.f, 100000, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+                   rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 60000, movel.van2.pk: 40000})
+    with pytest.raises(IntegrityError), transaction.atomic():
+        CustoFornecedor.objects.filter(pk=custo.pk).update(todas_as_vans=True)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ParteDoTrecho.objects.filter(trecho__custo=custo, van=movel.van1).update(valor_centavos=0)
+
+
+@pytest.mark.django_db
+def test_lista_diz_como_divide(movel):
+    lancar(movel.f, 90000, destino=Destino.EMPRESA, dividir=True, todas=True, rateio=Rateio.POR_FATURAMENTO,
+           descricao="DAS")
+    lancar(movel.f, 100000, destino=Destino.EMPRESA, dividir=True, vans=[movel.van1, movel.van2],
+           rateio=Rateio.VALOR_POR_VAN, partes={movel.van1.pk: 60000, movel.van2.pk: 40000}, descricao="Garagem")
+    empresa = [g for g in lista_do_mes(movel.f, SET) if g.titulo == "Da empresa"][0]
+    assert [(linha.custo.descricao, linha.divisao) for linha in empresa.linhas] == [
+        ("DAS", "Todas as vans ativas · pelo faturamento"),
+        ("Garagem", "Van A R$ 600,00 · Van 2 R$ 400,00"),
+    ]
+
+
+@pytest.mark.django_db
+def test_tela_lanca_valor_por_van_e_volta_com_o_erro_da_soma(client, movel):
+    client.force_login(movel.membro_dono_a.user)
+    url = reverse("custo_novo") + f"?unidade={movel.f.uuid}"
+    post = {"descricao": "Garagem", "valor": "1.000", "frequencia": "MENSAL", "mes": "2026-09", "onde": "EMPRESA",
+            "dividir": "sim", "quem": "marcadas", "vans": [str(movel.van1.uuid), str(movel.van2.uuid)],
+            "rateio": "VALOR_POR_VAN", f"parte_{movel.van1.uuid}": "600", f"parte_{movel.van2.uuid}": "300"}
+    html = client.post(url, post).content.decode()
+    assert "data-erro-partes" in html and "As vans somam R$ 900,00" in html
+    assert 'value="300"' in html  # o formulário volta preenchido
+
+    resposta = client.post(url, {**post, f"parte_{movel.van2.uuid}": "400"})
+    assert resposta.status_code == 302
+    custo = CustoFornecedor.objects.get()
+    assert partes_do_trecho(custo.trechos.get()) == {movel.van1.pk: 60000, movel.van2.pk: 40000}
+
+    editar = client.get(reverse("custo_editar", args=[custo.uuid]), {"unidade": movel.f.uuid, "mes": "2026-09"})
+    html = editar.content.decode()
+    assert "data-partes-do-mensal" in html and 'value="600"' in html
+
+
+@pytest.mark.django_db
+def test_tela_lanca_todas_as_vans_ativas(client, movel):
+    client.force_login(movel.membro_dono_a.user)
+    url = reverse("custo_novo") + f"?unidade={movel.f.uuid}"
+    post = {"descricao": "Seguro", "valor": "900", "frequencia": "MENSAL", "mes": "2026-09", "onde": "EMPRESA",
+            "dividir": "sim", "quem": "todas", "rateio": "IGUAL"}
+    assert client.post(url, post).status_code == 302
+    custo = CustoFornecedor.objects.get()
+    assert custo.todas_as_vans and not custo.divisao.exists()

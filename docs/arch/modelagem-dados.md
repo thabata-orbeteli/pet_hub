@@ -1908,13 +1908,19 @@ receita por van   =   GROUP BY agendamento.van_id
 >    `OUTRO` *(`docs/status.md` §11.1)*.
 > 3. **Pet Móvel:** *"De qual van?"* Van 1 · Van 2 · … · Da empresa.
 >    - Com **"Da empresa"**: **Não dividir** (entra só no resultado da empresa, fora da margem das
->      vans) ou **Dividir entre** as vans escolhidas (2 ou mais), **Igual** ou **Pelo
->      faturamento**, calculado só entre elas.
+>      vans) ou **Dividir entre**. *"Entre quais vans?"* **Todas as vans ativas** (resolvidas em
+>      cada mês — a van nova entra sozinha) ou **Só as que eu marcar** (2 ou mais). *"Como?"*
+>      **Igual**, **Pelo faturamento** ou **Valor por van** (só com as marcadas: o dono digita a
+>      parte de cada van, e **a soma tem que bater com o valor**). As quatro formas do sistema de
+>      gestão de pet móvel de referência: todas as ativas, uma van (*"De qual van?"*), algumas
+>      vans, valor por van *(decisão da Thábata, 12/12; T-036)*.
 >    - **Com uma van só, o custo é lançado direto nela.**
 >    - **Nenhuma opção vem pré-marcada.**
 > 4. **Pet Shop:** uma loja só. Para quem oferece taxi dog: *"De onde? Da loja · Do taxi dog"*.
 > 5. **Modelo: o custo guarda quais unidades dividem** (relação custo ↔ vans), não só `van_id` e
->    `rateio`. **A regra é genérica — "dividir entre as unidades escolhidas"** —, para a
+>    `rateio`. *"Todas as vans ativas"* é `todas_as_vans` no custo, **sem** linha na relação. O
+>    valor por van mora em `ParteDoTrecho` (trecho × van): a parte muda junto com o valor, e
+>    editar o mensal a partir de um mês pede as partes daquele mês. **A regra é genérica — "dividir entre as unidades escolhidas"** —, para a
 >    multi-unidade do step 2 (`docs/arch/roadmap.md` §8.19) só acrescentar as lojas à lista.
 > 6. **Custo mensal = trechos de valor, cada um com o mês de início, mais o mês de
 >    encerramento.**
@@ -1937,13 +1943,21 @@ receita por van   =   GROUP BY agendamento.van_id
  
 **Categorias:** semente + `OUTRO`. ⬜ **G25** — observado no teste.
  
-#### 3.9.5 ⚠️ Rateio — três estados, e a armadilha
+#### 3.9.5 ⚠️ Rateio — quatro estados, e a armadilha
  
 ```
 rateio    NENHUM             fica no nível dele, aparece como "custo geral"
-          IGUAL              divide entre as unidades/vans ativas
-          POR_FATURAMENTO    proporcional à receita do mês
+          IGUAL              divide igual entre as vans (todas as ativas no mês, ou as marcadas)
+          POR_FATURAMENTO    proporcional à receita do mês entre essas vans
+          VALOR_POR_VAN      a parte que o dono digitou para cada van marcada (soma = o valor)
 ```
+
+> ✅ **12/12 (T-036, decisão da Thábata):**
+> - **Pelo faturamento num mês em que nenhuma das vans faturou** usa o faturamento do **mês
+>   anterior** (como o imposto do sistema de referência); sem ele também, divide igual.
+> - **Centavos do arredondamento** vão, um a um, para as maiores sobras — o total sempre fecha.
+> - **"Ativa no mês"** = cadastrada até o fim do mês e ativa hoje, ou que faturou no mês.
+>   `Van` não guarda quando foi desativada — ver a pendência de 12/12 em `architecture.md` §7.
  
 > ⚠️⚠️ **Nunca feche uma van olhando o número rateado.** Fechar a van 2 **não faz o contador
 > sumir** — ele se redistribui, e a van 3 passa a parecer ruim.

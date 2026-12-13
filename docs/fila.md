@@ -356,7 +356,7 @@ quantidade) e contestação em 24 horas úteis.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `parado` — 6 Dúvidas de dinheiro e de regra no PR (o que entra na receita, arredondamento do rateio, van desativada na divisão) |
+| **Status** | `parado` — as 6 Dúvidas respondidas em 12/12 (`architecture.md` §6); falta só o merge manual (migration `financeiro/0001`) |
 | **Merge** | `manual` |
 
 > `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
@@ -370,7 +370,8 @@ quantidade) e contestação em 24 horas úteis.
 **Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
 **custos lançados pelo dono, numa tela própria, nos três
 tamanhos** — categoria opcional, *"De qual van?"* / *"Da empresa"* com **Não dividir** ou
-**Dividir entre** as vans escolhidas, **trechos de valor**, regra do passado e a linha **"Custos
+**Dividir entre** todas as vans ativas ou as marcadas — igual, pelo faturamento ou valor por
+van (decisão de 12/12) —, **trechos de valor**, regra do passado e a linha **"Custos
 sem divisão"**.
 
 **Referência.** `docs/arch/telas.md` §17.11.15, `docs/arch/modelagem-dados.md` §3.9.4, §3.9.5, §3.9.6, `architecture.md` §4.20.

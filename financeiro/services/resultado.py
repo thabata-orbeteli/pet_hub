@@ -13,6 +13,11 @@
 
 A receita sai do `Agendamento` (§3.9.3: `GROUP BY van_id`), e a conta do rateio é
 pura (`dividir`), para o teste fechar o exemplo do §3.9.5 sem banco.
+
+**A divisão da empresa** (§3.9.5): igual, pelo faturamento ou valor por van, entre as
+vans marcadas ou entre **todas as vans ativas no mês** (`vans_do_mes`). *"Pelo
+faturamento"* num mês em que nenhuma das vans faturou usa o faturamento do **mês
+anterior**; sem ele também, divide igual.
 """
 
 import dataclasses
@@ -25,8 +30,8 @@ from fornecedores.models import Fornecedor
 from nucleo.tempo import instante_local
 
 from ..models import CustoFornecedor
-from .custos import valor_no_mes
-from .meses import proximo_mes
+from .custos import partes_do_trecho, trecho_no_mes
+from .meses import proximo_mes, somar_meses
 
 Destino = CustoFornecedor.Destino
 Rateio = CustoFornecedor.Rateio
@@ -63,11 +68,14 @@ def dividir(total, pesos):
 
 @dataclasses.dataclass
 class LinhaDoMes:
-    """Um custo no mês: o valor e, no da empresa dividido, as vans que dividem."""
+    """Um custo no mês: o valor e, no da empresa dividido, as vans que dividem —
+    as marcadas, ou as ativas no mês (*"Todas as vans ativas"*). `partes`: o valor
+    por van ({van_id: centavos})."""
 
     custo: CustoFornecedor
     valor_centavos: int
     vans: list  # ids
+    partes: dict = dataclasses.field(default_factory=dict)
 
 
 @dataclasses.dataclass
@@ -124,13 +132,27 @@ class ResultadoLoja:
         return self.receita - self.custos_da_loja - self.custos_do_taxi_dog
 
 
-def montar_movel(mes, vans, receita_por_van, linhas):
+def pesos_do_rateio(rateio, vans, receita_por_van, receita_anterior):
+    """{van_id: peso} da divisão. Pelo faturamento: a receita do mês entre as vans
+    que dividem; se nenhuma faturou, a do mês anterior; sem ela, `dividir` cai em
+    partes iguais."""
+    if rateio != Rateio.POR_FATURAMENTO:
+        return {v: 1 for v in vans}
+    pesos = {v: receita_por_van.get(v, 0) for v in vans}
+    if sum(pesos.values()) <= 0:
+        pesos = {v: (receita_anterior or {}).get(v, 0) for v in vans}
+    return pesos
+
+
+def montar_movel(mes, vans, receita_por_van, linhas, receita_anterior=None):
     """A tabela do Pet Móvel a partir da receita e dos custos do mês — sem banco.
 
     `vans`: as colunas, na ordem; `receita_por_van`: {van_id: centavos} — a chave
     `None` é o atendimento concluído sem van, que vira a coluna *"Sem van"*;
-    `linhas`: os custos que valem no mês. A van que tem receita ou custo e não está
-    em `vans` entra também (desativada no meio do mês): o total nunca perde dinheiro."""
+    `linhas`: os custos que valem no mês; `receita_anterior`: a do mês anterior, para
+    *"Pelo faturamento"* num mês sem faturamento. A van que tem receita ou custo e
+    não está em `vans` entra também (desativada no meio do mês): o total nunca perde
+    dinheiro."""
     colunas = {v.pk: ColunaDaVan(van=v) for v in vans}
     sem_divisao = []
 
@@ -149,14 +171,24 @@ def montar_movel(mes, vans, receita_por_van, linhas):
             coluna(linha.vans[0]).custos_da_van += linha.valor_centavos
         elif custo.rateio == Rateio.NENHUM or not linha.vans:
             sem_divisao.append(linha)
+        elif custo.rateio == Rateio.VALOR_POR_VAN:
+            # As partes somam o valor (o serviço não grava diferente). Se não
+            # somarem, o custo inteiro fica sem divisão — nunca some nem dobra.
+            if sum(linha.partes.values()) != linha.valor_centavos:
+                sem_divisao.append(linha)
+                continue
+            for van_id, parte in linha.partes.items():
+                coluna(van_id).parte_dividida += parte
         else:
-            if custo.rateio == Rateio.POR_FATURAMENTO:
-                pesos = {v: receita_por_van.get(v, 0) for v in linha.vans}
-            else:
-                pesos = {v: 1 for v in linha.vans}
+            pesos = pesos_do_rateio(custo.rateio, linha.vans, receita_por_van, receita_anterior)
             for van_id, parte in dividir(linha.valor_centavos, pesos).items():
                 coluna(van_id).parte_dividida += parte
-    return ResultadoMovel(mes=mes, colunas=list(colunas.values()), sem_divisao=sem_divisao, tem_custo=bool(linhas))
+    return ResultadoMovel(
+        mes=mes,
+        colunas=list(colunas.values()),
+        sem_divisao=sem_divisao,
+        tem_custo=bool(linhas),
+    )
 
 
 def montar_loja(mes, receita, linhas):
@@ -208,7 +240,12 @@ def receita_da_loja(fornecedor, mes):
     servicos = _concluidos(fornecedor, mes).aggregate(total=Sum("valor_centavos"))["total"] or 0
     taxi = (
         Reserva.objects.filter(fornecedor=fornecedor, taxi_dog=True)
-        .annotate(primeiro=Min("agendamentos__inicio", filter=Q(agendamentos__status=StatusAgendamento.CONCLUIDO)))
+        .annotate(
+            primeiro=Min(
+                "agendamentos__inicio",
+                filter=Q(agendamentos__status=StatusAgendamento.CONCLUIDO),
+            )
+        )
         .filter(primeiro__gte=inicio, primeiro__lt=fim)
         .aggregate(total=Sum("taxi_dog_valor_centavos"))["total"]
         or 0
@@ -216,30 +253,59 @@ def receita_da_loja(fornecedor, mes):
     return servicos + taxi
 
 
-def linhas_do_mes(fornecedor, mes):
-    """Os custos que valem em `mes`, com o valor do mês e as vans que dividem."""
+def vans_do_mes(fornecedor, mes, receitas):
+    """As vans **ativas no mês** — quem divide o custo de *"Todas as vans ativas"*:
+    a van cadastrada até o fim do mês que está ativa, mais a que faturou no mês
+    (desativada depois). A van nova entra sozinha a partir do mês do cadastro.
+
+    `Van` não guarda quando foi desativada: a desativada que NÃO faturou num mês
+    passado sai da divisão dele (Dúvida da T-036)."""
+    _, fim = _janela(mes)
+    return [v.pk for v in fornecedor.vans.filter(criado_em__lt=fim).order_by("id") if v.ativa or v.pk in receitas]
+
+
+def linhas_do_mes(fornecedor, mes, receitas=None):
+    """Os custos que valem em `mes`, com o valor do mês e as vans que dividem.
+    `receitas` (de `receita_por_van`) evita a consulta quando quem chama já tem."""
     custos = (
         CustoFornecedor.objects.filter(fornecedor=fornecedor)
-        .prefetch_related("trechos", "divisao")
+        .prefetch_related("trechos__partes", "divisao")
         .order_by("id")
     )
     linhas = []
+    ativas_no_mes = None
     for custo in custos:
-        valor = valor_no_mes(custo, mes, list(custo.trechos.all()))
-        if valor is None:
+        trecho = trecho_no_mes(custo, mes, list(custo.trechos.all()))
+        if trecho is None:
             continue
-        vans = sorted(d.van_id for d in custo.divisao.all())
-        linhas.append(LinhaDoMes(custo=custo, valor_centavos=valor, vans=vans))
+        if custo.todas_as_vans:
+            if ativas_no_mes is None:
+                receitas = receitas if receitas is not None else receita_por_van(fornecedor, mes)
+                ativas_no_mes = vans_do_mes(fornecedor, mes, receitas)
+            vans = list(ativas_no_mes)
+        else:
+            vans = sorted(d.van_id for d in custo.divisao.all())
+        linhas.append(
+            LinhaDoMes(
+                custo=custo,
+                valor_centavos=trecho.valor_centavos,
+                vans=vans,
+                partes=partes_do_trecho(trecho),
+            )
+        )
     return linhas
 
 
 def resultado_do_mes(fornecedor, mes):
-    linhas = linhas_do_mes(fornecedor, mes)
     if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-        return montar_loja(mes, receita_da_loja(fornecedor, mes), linhas)
+        return montar_loja(mes, receita_da_loja(fornecedor, mes), linhas_do_mes(fornecedor, mes))
     receitas = receita_por_van(fornecedor, mes)
-    com_dado = set(receitas) | {v for linha in linhas for v in linha.vans}
+    linhas = linhas_do_mes(fornecedor, mes, receitas)
+    com_dado = set(receitas) | {v for linha in linhas for v in [*linha.vans, *linha.partes]}
     vans = [v for v in fornecedor.vans.order_by("id") if v.ativa or v.pk in com_dado]
     if None in receitas:
         vans.append(SEM_VAN)
-    return montar_movel(mes, vans, receitas, linhas)
+    anterior = None
+    if any(linha.custo.rateio == Rateio.POR_FATURAMENTO for linha in linhas):
+        anterior = receita_por_van(fornecedor, somar_meses(mes, -1))
+    return montar_movel(mes, vans, receitas, linhas, anterior)

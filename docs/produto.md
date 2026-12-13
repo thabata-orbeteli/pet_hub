@@ -1136,8 +1136,9 @@ LUCRO DO MÊS                                        R$ 7.500
 **Recorte:** **no MVP o dono lança os próprios custos numa tela própria, nos três tamanhos**, e
 a **tela de resultado é dele** — olhar o número no lugar dele não testa nada. Categoria
 opcional, com semente observada no autocadastro do teste (G25);
-*"Da empresa"* pode **não ser dividido** (linha *"Custos sem divisão"*) ou **dividido entre as
-vans escolhidas**; custo mensal em **trechos de valor**. `docs/arch/modelagem-dados.md` §3.9.4.
+*"Da empresa"* pode **não ser dividido** (linha *"Custos sem divisão"*) ou **dividido** entre
+todas as vans ativas (a van nova entra sozinha) ou as escolhidas — igual, pelo faturamento ou
+com um valor por van que soma o total; custo mensal em **trechos de valor**. `docs/arch/modelagem-dados.md` §3.9.4.
 Categorias configuráveis e consolidado entre unidades ficam para depois; comparativo entre
 meses, tendência e ponto de equilíbrio são **step 2 pago**.
  

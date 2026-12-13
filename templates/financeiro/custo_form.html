@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load apresentacao %}
+{% load apresentacao custos %}
 
 {% block title %}{% if custo %}Editar custo{% else %}Adicionar custo{% endif %} · {{ BRAND.name }}{% endblock %}
 {% block registro %}balcao{% endblock %}
@@ -7,7 +7,7 @@
 {% block largura_cabecalho %}max-w-5xl{% endblock %}
 
 {% block content %}
-{% comment %}Adicionar e editar custo — T-036 · `docs/arch/modelagem-dados.md` §3.9.4 · `custos-pet-shop.html` 3–5, 7, 9, 13–21, D2, T2. Nada vem marcado: frequência, van e divisão são respostas que faltam até o dono escolher. "Da empresa" abre "Dividir entre as vans?"; "Dividir entre" abre as vans (com "Todas") e "Como?". Pet Shop com taxi dog pergunta "De onde?". Categoria opcional: sem escolha, grava "Outro". No custo que repete, a edição muda o valor "a partir de qual mês" e mostra os valores deste custo (19); para onde ele vai não muda aqui. Mês que já passou: a janela de confirmação lista os meses que mudam (15, 16, 20). Coluna de até 560 px no desktop.{% endcomment %}
+{% comment %}Adicionar e editar custo — T-036 · `docs/arch/modelagem-dados.md` §3.9.4 · `custos-pet-shop.html` 3–5, 7, 9, 13–21, D2, T2. Nada vem marcado: frequência, van e divisão são respostas que faltam até o dono escolher. "Da empresa" abre "Dividir entre as vans?"; "Dividir entre" abre "Entre quais vans?" (Todas as vans ativas, resolvidas em cada mês, ou Só as que eu marcar) e "Como?" (Igual, Pelo faturamento, Valor por van — este com o valor de cada van marcada, que somam o valor). Pet Shop com taxi dog pergunta "De onde?". Categoria opcional: sem escolha, grava "Outro". No custo que repete, a edição muda o valor "a partir de qual mês" e mostra os valores deste custo (19); para onde ele vai não muda aqui. Mês que já passou: a janela de confirmação lista os meses que mudam (15, 16, 20). Coluna de até 560 px no desktop.{% endcomment %}
 <header class="space-y-1">
     <p class="text-sm text-text-muted">{% if custo %}{{ texto_do_destino|default:"" }}{% else %}Custos de {{ nome_do_mes }}{% endif %}</p>
     <h1 class="font-display text-titulo-pagina font-bold">{% if custo %}Editar custo{% else %}Adicionar custo{% endif %}</h1>
@@ -64,6 +64,19 @@
         {% if erros.mes %}<p class="mt-1 text-sm text-danger">{{ erros.mes }}</p>{% endif %}
     </div>
 
+    {% if vans_das_partes %}
+    <fieldset data-partes-do-mensal>
+        <legend class="font-semibold">Valor de cada van</legend>
+        <div class="mt-1 space-y-2">
+            {% for van in vans_das_partes %}
+            <div class="flex items-center gap-2"><span class="w-24 text-sm">{{ van.apelido }}</span><span aria-hidden="true">R$</span><input name="parte_{{ van.uuid }}" type="text" inputmode="decimal" value="{{ campos.partes|parte_da_van:van }}" placeholder="0,00" aria-label="Valor da {{ van.apelido }}" class="min-h-toque w-32 rounded-lg border {% if erros.partes %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3"></div>
+            {% endfor %}
+        </div>
+        <p class="mt-1 text-sm text-text-muted">A soma tem que bater com o valor. Vale a partir do mesmo mês.</p>
+        {% if erros.partes %}<p class="mt-1 text-sm text-danger" data-erro-partes>{{ erros.partes }}</p>{% endif %}
+    </fieldset>
+    {% endif %}
+
     {% if not mensal_salvo %}
     {% if pergunta_a_van %}
     <fieldset>
@@ -85,20 +98,27 @@
 
         <div class="mt-3 space-y-3 {% if campos.dividir != 'sim' %}hidden{% endif %}" data-se-dividir>
             <fieldset>
-                <legend class="font-semibold">Quais vans?</legend>
-                <div class="mt-1 flex flex-wrap gap-2">
-                    <button type="button" class="inline-flex min-h-toque items-center rounded-lg border border-border bg-surface-raised px-3 text-sm font-semibold text-brand-primary" data-todas>Todas</button>
+                <legend class="font-semibold">Entre quais vans?</legend>
+                <div class="mt-1">{% include "catalogo/_seletor.html" with nome="quem" valor=campos.quem opcoes=opcoes_quem rotulo="Entre quais vans?" %}</div>
+                <p class="mt-1 text-sm text-text-muted {% if campos.quem != 'todas' %}hidden{% endif %}" data-se-todas>Cada mês divide entre as vans ativas naquele mês. Uma van nova entra sozinha.</p>
+                {% if erros.quem %}<p class="mt-1 text-sm text-danger">{{ erros.quem }}</p>{% endif %}
+                <div class="mt-2 space-y-2 {% if campos.quem != 'marcadas' %}hidden{% endif %}" data-se-marcadas>
                     {% for van in vans %}
-                    <label class="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm has-[:checked]:font-semibold has-[:checked]:text-brand-primary"><input type="checkbox" name="vans" value="{{ van.uuid }}"{% if van.uuid|stringformat:"s" in campos.vans %} checked{% endif %} class="size-5"> {{ van.apelido }}</label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="inline-flex min-h-toque cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface-raised px-3 text-sm has-[:checked]:font-semibold has-[:checked]:text-brand-primary"><input type="checkbox" name="vans" value="{{ van.uuid }}"{% if van.uuid|stringformat:"s" in campos.vans %} checked{% endif %} class="size-5"> {{ van.apelido }}</label>
+                        <span class="items-center gap-2 {% if campos.rateio != 'VALOR_POR_VAN' %}hidden{% else %}inline-flex{% endif %}" data-se-valor-por-van><span aria-hidden="true">R$</span><input name="parte_{{ van.uuid }}" type="text" inputmode="decimal" value="{{ campos.partes|parte_da_van:van }}" placeholder="0,00" aria-label="Valor da {{ van.apelido }}" class="min-h-toque w-32 rounded-lg border {% if erros.partes %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3" data-parte></span>
+                    </div>
                     {% endfor %}
+                    {% if erros.vans %}<p class="mt-1 text-sm text-danger">{{ erros.vans }}</p>{% endif %}
                 </div>
-                {% if erros.vans %}<p class="mt-1 text-sm text-danger">{{ erros.vans }}</p>{% endif %}
             </fieldset>
             <fieldset>
                 <legend class="font-semibold">Como?</legend>
                 <div class="mt-1">{% include "catalogo/_seletor.html" with nome="rateio" valor=campos.rateio opcoes=opcoes_rateio rotulo="Como dividir?" %}</div>
-                <p class="mt-1 text-sm text-text-muted">Divide só entre as vans marcadas. Muda só o “resultado com rateio”; a margem de cada van não muda.</p>
+                <p class="mt-1 text-sm text-text-muted">Muda só o “resultado com rateio”; a margem de cada van não muda. Pelo faturamento num mês sem faturamento usa o do mês anterior.</p>
+                <p class="mt-1 text-sm text-text-muted {% if campos.rateio != 'VALOR_POR_VAN' %}hidden{% endif %}" data-se-valor-por-van>Digite quanto é de cada van marcada. A soma tem que bater com o valor.</p>
                 {% if erros.rateio %}<p class="mt-1 text-sm text-danger">{{ erros.rateio }}</p>{% endif %}
+                {% if erros.partes %}<p class="mt-1 text-sm text-danger" data-erro-partes>{{ erros.partes }}</p>{% endif %}
             </fieldset>
         </div>
     </fieldset>
@@ -155,6 +175,14 @@
         if (empresa) { empresa.classList.toggle("hidden", marcado("onde") !== "EMPRESA"); }
         var dividir = form.querySelector("[data-se-dividir]");
         if (dividir) { dividir.classList.toggle("hidden", marcado("dividir") !== "sim"); }
+        var quem = marcado("quem");
+        form.querySelectorAll("[data-se-todas]").forEach(function (el) { el.classList.toggle("hidden", quem !== "todas"); });
+        form.querySelectorAll("[data-se-marcadas]").forEach(function (el) { el.classList.toggle("hidden", quem !== "marcadas"); });
+        var porVan = marcado("rateio") === "VALOR_POR_VAN";
+        form.querySelectorAll("[data-se-valor-por-van]").forEach(function (el) {
+            el.classList.toggle("hidden", !porVan);
+            if (el.tagName === "SPAN") { el.classList.toggle("inline-flex", porVan); }
+        });
         var frequencia = marcado("frequencia");
         var rotulo = form.querySelector("[data-rotulo-mes]");
         var dica = form.querySelector("[data-dica-mes]");
@@ -164,12 +192,6 @@
         }
     }
     form.addEventListener("change", atualizar);
-    var todas = form.querySelector("[data-todas]");
-    if (todas) {
-        todas.addEventListener("click", function () {
-            form.querySelectorAll('input[name="vans"]').forEach(function (c) { c.checked = true; });
-        });
-    }
 })();
 </script>
 {% endblock %}

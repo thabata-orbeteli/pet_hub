@@ -39,7 +39,9 @@ from .services.custos import (
     parar_de_repetir,
     pergunta_a_van,
     pergunta_de_onde,
+    partes_do_trecho,
     primeiro_mes,
+    trecho_no_mes,
     valor_no_mes,
     vans_do_formulario,
 )
@@ -109,7 +111,9 @@ def _navegacao(fornecedor, mes, nome):
     seguinte = proximo_mes(mes)
     return {
         "mes_anterior": _url(nome, fornecedor, anterior) if anterior >= mes_de_entrada(fornecedor) else "",
-        "mes_seguinte": _url(nome, fornecedor, seguinte) if seguinte <= somar_meses(mes_atual(), MESES_A_FRENTE) else "",
+        "mes_seguinte": _url(nome, fornecedor, seguinte)
+        if seguinte <= somar_meses(mes_atual(), MESES_A_FRENTE)
+        else "",
     }
 
 
@@ -169,9 +173,15 @@ def _opcoes_de_mes(desde, ate):
     return [(f"{m:%Y-%m}", nome_do_mes(m).capitalize()) for m in meses_entre(desde, proximo_mes(ate))]
 
 
+def _partes_do_post(vans, post):
+    """*"Valor por van"*: o campo `parte_<uuid da van>` de cada van → {van_id: centavos}."""
+    return {v.pk: centavos(post.get(f"parte_{v.uuid}")) for v in vans}
+
+
 def _dados_do_post(fornecedor, post):
     """*"De qual van?"* chega como `onde`: o uuid de uma van (direto nela) ou
-    `EMPRESA`. Van de outra unidade não é achada (§16.1). No Pet Shop, `destino`."""
+    `EMPRESA`. Van de outra unidade não é achada (§16.1). No Pet Shop, `destino`.
+    *"Entre quais vans?"* chega como `quem`: `todas` ou `marcadas` (as `vans`)."""
     unidade = fornecedor.vans.all()
     onde = post.get("onde") or ""
     destino = post.get("destino") or None
@@ -184,6 +194,7 @@ def _dados_do_post(fornecedor, post):
         destino = CustoFornecedor.Destino.VAN
         vans = list(unidade.filter(uuid=_uuid(onde)))
     dividir = {"sim": True, "nao": False}.get(post.get("dividir"))
+    todas = {"todas": True, "marcadas": False}.get(post.get("quem"))
     return DadosDoCusto(
         descricao=post.get("descricao", ""),
         valor_centavos=centavos(post.get("valor")),
@@ -194,6 +205,8 @@ def _dados_do_post(fornecedor, post):
         dividir=dividir,
         rateio=post.get("rateio") or None,
         categoria=post.get("categoria") or None,
+        todas=todas,
+        partes=_partes_do_post(vans, post),
     )
 
 
@@ -202,7 +215,10 @@ def _campos_do_custo(custo, mes_da_lista):
     trechos = sorted(custo.trechos.all(), key=lambda t: t.mes_inicio)
     ids = {d.van_id for d in custo.divisao.all()}
     mes = trechos[0].mes_inicio if custo.frequencia == CustoFornecedor.Frequencia.AVULSO else mes_da_lista
-    valor = valor_no_mes(custo, mes, trechos) or (trechos[-1].valor_centavos if trechos else None)
+    trecho = trecho_no_mes(custo, mes, trechos) or (trechos[-1] if trechos else None)
+    valor = trecho.valor_centavos if trecho else None
+    partes = partes_do_trecho(trecho)
+    dividido = custo.rateio != CustoFornecedor.Rateio.NENHUM
     return {
         "descricao": custo.descricao,
         "valor": _reais_no_campo(valor),
@@ -211,8 +227,12 @@ def _campos_do_custo(custo, mes_da_lista):
         "destino": custo.destino,
         "onde": _onde(custo),
         "vans": {str(v.uuid) for v in custo.vans.all() if v.pk in ids},
-        "dividir": "" if custo.destino != CustoFornecedor.Destino.EMPRESA else ("nao" if custo.rateio == "NENHUM" else "sim"),
+        "dividir": ""
+        if custo.destino != CustoFornecedor.Destino.EMPRESA
+        else ("nao" if custo.rateio == "NENHUM" else "sim"),
         "rateio": custo.rateio if custo.rateio != "NENHUM" else "",
+        "quem": ("todas" if custo.todas_as_vans else "marcadas") if dividido else "",
+        "partes": {str(v.uuid): _reais_no_campo(partes[v.pk]) for v in custo.vans.all() if v.pk in partes},
         "categoria": custo.categoria,
     }
 
@@ -244,6 +264,8 @@ def _campos_do_post(post):
         "vans": set(post.getlist("vans")),
         "dividir": post.get("dividir", ""),
         "rateio": post.get("rateio", ""),
+        "quem": post.get("quem", ""),
+        "partes": {k.removeprefix("parte_"): v for k, v in post.items() if k.startswith("parte_")},
         "categoria": post.get("categoria", ""),
     }
 
@@ -264,11 +286,19 @@ def _contexto_do_form(fornecedor, mes_da_lista, campos, *, custo=None, erros=Non
         "mensal_salvo": custo is not None and custo.frequencia == CustoFornecedor.Frequencia.MENSAL,
         "frequencias": CustoFornecedor.Frequencia.choices,
         "opcoes_dividir": [("nao", "Não dividir"), ("sim", "Dividir entre")],
+        "opcoes_quem": [
+            ("todas", "Todas as vans ativas"),
+            ("marcadas", "Só as que eu marcar"),
+        ],
         "opcoes_rateio": [
             (CustoFornecedor.Rateio.IGUAL, "Igual"),
             (CustoFornecedor.Rateio.POR_FATURAMENTO, "Pelo faturamento"),
+            (CustoFornecedor.Rateio.VALOR_POR_VAN, "Valor por van"),
         ],
-        "opcoes_de_onde": [(CustoFornecedor.Destino.LOJA, "Da loja"), (CustoFornecedor.Destino.TAXI_DOG, "Do taxi dog")],
+        "opcoes_de_onde": [
+            (CustoFornecedor.Destino.LOJA, "Da loja"),
+            (CustoFornecedor.Destino.TAXI_DOG, "Do taxi dog"),
+        ],
         "categorias": CategoriaCusto.choices,
         "pergunta_a_van": pergunta_a_van(fornecedor),
         "pergunta_de_onde": pergunta_de_onde(fornecedor),
@@ -284,16 +314,21 @@ def _contexto_do_form(fornecedor, mes_da_lista, campos, *, custo=None, erros=Non
         contexto["desde"] = nome_do_mes(inicio)
         contexto["trechos"] = _trechos_para_mostrar(custo)
         contexto["texto_do_destino"] = _texto_do_destino(custo)
+        if custo.rateio == CustoFornecedor.Rateio.VALOR_POR_VAN:
+            # No valor por van, a edição pede a parte de cada van do custo.
+            contexto["vans_das_partes"] = list(custo.vans.order_by("id"))
     return contexto
 
 
 def _texto_do_destino(custo):
     vans = list(custo.vans.order_by("id"))
-    ativas = list(custo.fornecedor.vans.filter(ativa=True).order_by("id"))
     if custo.destino == CustoFornecedor.Destino.VAN:
         return vans[0].apelido if vans else "Da van"
     if custo.destino == CustoFornecedor.Destino.EMPRESA:
-        return f"Da empresa · {texto_da_divisao(custo, vans, ativas)}"
+        if custo.rateio == CustoFornecedor.Rateio.VALOR_POR_VAN:
+            # As partes mudam por mês: aqui só quem divide; os valores estão no formulário.
+            return f"Da empresa · {', '.join(v.apelido for v in vans)} · valor por van"
+        return f"Da empresa · {texto_da_divisao(custo, vans)}"
     return custo.get_destino_display()
 
 
@@ -308,8 +343,10 @@ def _trechos_para_mostrar(custo):
             periodo = f"A partir de {nome_do_mes(trecho.mes_inicio)}"
         else:
             meses = meses_entre(trecho.mes_inicio, fim)
-            periodo = nome_do_mes(meses[0]).capitalize() if len(meses) == 1 else (
-                f"{nome_do_mes(meses[0]).capitalize()} a {nome_do_mes(meses[-1])}"
+            periodo = (
+                nome_do_mes(meses[0]).capitalize()
+                if len(meses) == 1
+                else (f"{nome_do_mes(meses[0]).capitalize()} a {nome_do_mes(meses[-1])}")
             )
         e_atual = trecho.mes_inicio <= atual and (fim is None or atual < fim)
         linhas.append({"periodo": periodo, "valor": trecho.valor_centavos, "atual": e_atual})
@@ -317,7 +354,10 @@ def _trechos_para_mostrar(custo):
 
 
 def _confirmacao_de_salvar(meses, titulo):
-    return {"titulo": titulo, "frase": f"Isso muda o resultado de {lista_de_meses(meses)}."}
+    return {
+        "titulo": titulo,
+        "frase": f"Isso muda o resultado de {lista_de_meses(meses)}.",
+    }
 
 
 @exige_membro
@@ -327,7 +367,11 @@ def custo_novo(request):
     mes_da_lista = _mes_pedido(request)
     if request.method == "GET":
         campos = {"mes": f"{mes_da_lista:%Y-%m}", "vans": set()}
-        return render(request, "financeiro/custo_form.html", _contexto_do_form(fornecedor, mes_da_lista, campos))
+        return render(
+            request,
+            "financeiro/custo_form.html",
+            _contexto_do_form(fornecedor, mes_da_lista, campos),
+        )
     dados = _dados_do_post(fornecedor, request.POST)
     try:
         custo = criar_custo(fornecedor, dados, confirmado=request.POST.get("confirmado") == "sim")
@@ -335,7 +379,9 @@ def custo_novo(request):
         contexto = _contexto_do_form(fornecedor, mes_da_lista, _campos_do_post(request.POST), erros=e.erros)
         return render(request, "financeiro/custo_form.html", contexto)
     except PedeConfirmacao as e:
-        quando = f"em {nome_do_mes(dados.mes)}" if dados.frequencia == "AVULSO" else f"a partir de {nome_do_mes(dados.mes)}"
+        quando = (
+            f"em {nome_do_mes(dados.mes)}" if dados.frequencia == "AVULSO" else f"a partir de {nome_do_mes(dados.mes)}"
+        )
         confirmar = _confirmacao_de_salvar(e.meses, f"Salvar custo {quando}?")
         if dados.frequencia == "MENSAL":
             confirmar["depois"] = f"De {nome_do_mes(mes_atual())} em diante, repete todo mês."
@@ -357,7 +403,11 @@ def custo_editar(request, custo_uuid):
         campos = _campos_do_custo(custo, mes_da_lista)
         if mensal:
             campos["mes"] = f"{max(mes_da_lista, primeiro_mes(custo) or mes_da_lista):%Y-%m}"
-        return render(request, "financeiro/custo_form.html", _contexto_do_form(fornecedor, mes_da_lista, campos, custo=custo))
+        return render(
+            request,
+            "financeiro/custo_form.html",
+            _contexto_do_form(fornecedor, mes_da_lista, campos, custo=custo),
+        )
 
     confirmado = request.POST.get("confirmado") == "sim"
     campos = _campos_do_post(request.POST)
@@ -370,6 +420,7 @@ def custo_editar(request, custo_uuid):
                 categoria=request.POST.get("categoria") or None,
                 valor_centavos=centavos(request.POST.get("valor")),
                 a_partir_de=a_partir_de,
+                partes=_partes_do_post(custo.vans.all(), request.POST),
                 confirmado=confirmado,
             )
             mes_salvo = a_partir_de
@@ -414,7 +465,10 @@ def custo_parar(request, custo_uuid):
         except PedeConfirmacao:
             pass
         else:
-            messages.success(request, f"“{custo.descricao}” parou de repetir a partir de {nome_do_mes(a_partir_de)}.")
+            messages.success(
+                request,
+                f"“{custo.descricao}” parou de repetir a partir de {nome_do_mes(a_partir_de)}.",
+            )
             return redirect(_url("custos", fornecedor, mes_da_lista))
     inicio = primeiro_mes(custo) or mes_de_entrada(fornecedor)
     perdem, removidos = efeito_de_parar(custo, a_partir_de) if a_partir_de >= inicio else ([], [])
@@ -431,7 +485,9 @@ def custo_parar(request, custo_uuid):
             "ate": nome_do_mes(ultimo) if ultimo >= inicio else "",
             "valor_ate": valor_no_mes(custo, ultimo) if ultimo >= inicio else None,
             "perdem": lista_de_meses(perdem),
-            "removidos": [(nome_do_mes(t.mes_inicio), t.valor_centavos) for t in removidos if t.mes_inicio > mes_atual()],
+            "removidos": [
+                (nome_do_mes(t.mes_inicio), t.valor_centavos) for t in removidos if t.mes_inicio > mes_atual()
+            ],
             "erro": erro,
             "url_voltar": _url("custo_editar", fornecedor, mes_da_lista, custo.uuid),
             "url_lista": _url("custos", fornecedor, mes_da_lista),
