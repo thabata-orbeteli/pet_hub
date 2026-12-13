@@ -62,6 +62,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 ### Abertas
 
 37. **Equipe da van no dia (T-090):** onde o Pet Móvel diz, a cada dia e por van, quem foi o motorista e quem foi o banhista/tosador (a mesma pessoa ou duas) — na fila do dia, por van, com troca no meio do dia; e como o detalhe do atendimento mostra quem atendeu. Pedido da Thábata, 12/12/2026.
+38. **"Devolvi o Pix" (T-073):** onde o pet shop marca que devolveu o Pix de uma reserva cancelada — na agenda do pet shop, na reserva cancelada com valor a devolver, com o valor calculado já preenchido; o estado depois de marcado (*"Devolvido · R$ X"*) e o que aparece enquanto não marcou. Regra em `docs/arch/telas.md` §17.11.19 item 23a. Pedido da Thábata, 13/12/2026.
 
 ### Resolvidas
 

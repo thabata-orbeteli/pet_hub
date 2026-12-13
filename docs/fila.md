@@ -510,13 +510,13 @@ valor calculado preenchido — é ele que registra a devolução *(13/12/2026, T
     daquele pet shop;
   - a ficha do cliente → 403 para quem não é da equipe.
 - tela: fichas e lista de clientes — pendência **15**; e o *"Devolvi o Pix"* na agenda do pet
-  shop, nos três tamanhos.
+  shop, nos três tamanhos — pendência **38**.
 
 **Para se.** depois da T-072 · *(13/12/2026, Thábata: as quatro regras do movimentado estão
 escritas no `docs/arch/telas.md` §17.11.19 item 23a, com o botão *"Devolvi o Pix"* desta
 tarefa.)* · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
-**15**.
+**15** e **38**.
 
 ### T-074 · custos da plataforma
 
