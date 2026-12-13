@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Apagar custo · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+
+{% block content %}
+{% comment %}Apagar custo de um mês só — T-036 · `custos-pet-shop.html` 10. Confirmação com o valor e o mês que muda; num mês que já passou, também "Isso muda o resultado de {mês}." Botão vermelho, "Voltar" sem cor.{% endcomment %}
+<section class="rounded-xl border border-border bg-surface-raised p-4" role="alertdialog" aria-labelledby="apagar-titulo" data-apagar>
+    <h1 id="apagar-titulo" class="font-display text-titulo font-bold">Apagar “{{ custo.descricao }}”?</h1>
+    <p class="mt-2 text-base">Os {{ valor|reais }} saem do resultado de {{ mes_curto }}. Não dá para desfazer.</p>
+    {% if passou %}<p class="mt-1 text-base" data-meses-afetados>Isso muda o resultado de {{ mes_curto }}.</p>{% endif %}
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="mes_da_lista" value="{{ mes_da_lista|date:'Y-m' }}">
+        <button type="submit" name="confirmado" value="sim" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-surface-raised" data-confirmar-apagar>Apagar</button>
+    </form>
+    <a href="{{ url_voltar }}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</a>
+</section>
+{% endblock %}

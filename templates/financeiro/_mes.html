@@ -1,0 +1,6 @@
+{% comment %}O mês da tela, com as setas para o anterior e o seguinte (até a entrada do pet shop e até 12 meses à frente). Parâmetros: nome_do_mes, mes_anterior, mes_seguinte.{% endcomment %}
+<nav class="flex items-center gap-2" aria-label="Mês">
+    {% if mes_anterior %}<a href="{{ mes_anterior }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border bg-surface-raised text-brand-primary" aria-label="Mês anterior" data-mes-anterior>‹</a>{% endif %}
+    <p class="font-semibold first-letter:uppercase" data-mes>{{ nome_do_mes }}</p>
+    {% if mes_seguinte %}<a href="{{ mes_seguinte }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border bg-surface-raised text-brand-primary" aria-label="Mês seguinte" data-mes-seguinte>›</a>{% endif %}
+</nav>
