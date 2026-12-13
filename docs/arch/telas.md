@@ -916,6 +916,15 @@ pessoa da plataforma com acesso ao back-office.
 15. **Troca de chave depois de aprovado** segue a regra de mudança pendente (item 16). Recusar a
     chave nova mostra o motivo ao dono; **a chave atual continua recebendo**.
 
+    15a. **A primeira chave de quem já existe sem chave também passa pela análise da dona**, como
+    mudança pendente *(13/12/2026, Thábata — o A55 de `docs/status.md` §13)*. Vale para a
+    `Empresa` que já existe e não tem chave (criada no Admin ou no seed); a do cadastro novo já
+    passa pela aprovação do cadastro (item 13). **Até a aprovação, não há chave aprovada:** o
+    checkout segue recusando (*"não está recebendo agendamentos"*) e a chave pendente nunca
+    aparece ao tutor. Recusada, o dono vê o motivo e cadastra outra. **Por quê:** a chave Pix é
+    onde mora a fraude, e no MVP quem aprova é a dona — a loja fica sem vender até ela olhar.
+    → **T-071**.
+
 **C. Regra geral: mudança que exige análise** → **T-071**
 
 16. **Toda mudança que exige análise fica pendente. Até a dona aprovar, vale o que já estava
