@@ -1,5 +1,8 @@
 from django.conf import settings
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q, Value
 from django.db.models.functions import Mod
@@ -16,6 +19,14 @@ from .validadores import validar_cnpj
 # Estrutura, não parâmetro de negócio (§4.12). Mora em `fornecedores` para não
 # inverter a dependência (agendamentos importa fornecedores, nunca o contrário).
 MINUTOS_DA_GRADE = 30
+
+# §3.8.5 (T-038) — a faixa geográfica da coordenada da loja. Estrutura, não
+# parâmetro de negócio (§4.12): é o que latitude e longitude podem ser na Terra.
+# Os CHECKs, os validadores do campo e `services.definir_coordenada` leem daqui.
+LATITUDE_MAXIMA = Decimal(90)
+LONGITUDE_MAXIMA = Decimal(180)
+MENSAGEM_LATITUDE_FORA_DA_FAIXA = "A latitude vai de -90 a 90."
+MENSAGEM_LONGITUDE_FORA_DA_FAIXA = "A longitude vai de -180 a 180."
 
 
 class Empresa(ModeloBase):
@@ -152,10 +163,32 @@ class Fornecedor(ModeloBase):
         blank=True,
         related_name="fornecedores",
     )
-    # Coordenada exata do fornecedor (Mapbox Permanent, §3.8.5) — não
-    # integrado ainda, fica nulo até lá.
-    endereco_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    endereco_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    # Coordenada da loja (§3.8.5, T-038): **digitada pela dona na aprovação, no
+    # back-office, só para Pet Shop** (`docs/arch/telas.md` §17.11.19 A9) — sem
+    # geocodificador, que é step 2 (`architecture.md` §6, 19/11). É dela que sai a
+    # distância da busca (T-039). O Pet Móvel não tem: vai até o tutor. As duas
+    # juntas ou nenhuma, dentro da faixa — CHECKs abaixo e `clean()`; quem grava é
+    # `services.definir_coordenada` (a tela é da T-072; o Admin é emergência).
+    endereco_latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(-LATITUDE_MAXIMA, MENSAGEM_LATITUDE_FORA_DA_FAIXA),
+            MaxValueValidator(LATITUDE_MAXIMA, MENSAGEM_LATITUDE_FORA_DA_FAIXA),
+        ],
+    )
+    endereco_longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[
+            MinValueValidator(-LONGITUDE_MAXIMA, MENSAGEM_LONGITUDE_FORA_DA_FAIXA),
+            MaxValueValidator(LONGITUDE_MAXIMA, MENSAGEM_LONGITUDE_FORA_DA_FAIXA),
+        ],
+    )
 
     # Endereço da loja novo, pendente (§17.11.19 C16): até a dona aprovar, vale
     # o `endereco_*` acima — as reservas e a busca nem veem este. NULO = nada
@@ -259,6 +292,32 @@ class Fornecedor(ModeloBase):
                 name="fornecedor_taxi_dog_so_no_fixo_com_deslocamento",
                 violation_error_message="Taxi dog só no Pet Shop, e com o deslocamento médio preenchido.",
             ),
+            # §3.8.5 (T-038) — a coordenada é inteira (as duas) ou não existe, e
+            # dentro da faixa: meia coordenada ou fora da Terra daria uma distância
+            # inventada na busca (§4.18). A faixa vem das constantes do módulo, que o
+            # `Meta` enxerga (o que ele não enxerga é o corpo da classe).
+            models.CheckConstraint(
+                condition=Q(endereco_latitude__isnull=True, endereco_longitude__isnull=True)
+                | Q(
+                    # `isnull=False` explícito: sem ele, a latitude sozinha passa —
+                    # `longitude >= -180` com NULO dá NULL, e CHECK com NULL passa.
+                    endereco_latitude__isnull=False,
+                    endereco_longitude__isnull=False,
+                    endereco_latitude__gte=-LATITUDE_MAXIMA,
+                    endereco_latitude__lte=LATITUDE_MAXIMA,
+                    endereco_longitude__gte=-LONGITUDE_MAXIMA,
+                    endereco_longitude__lte=LONGITUDE_MAXIMA,
+                ),
+                name="fornecedor_coordenada_inteira_e_na_faixa",
+                violation_error_message="A coordenada tem latitude e longitude, dentro da faixa.",
+            ),
+            # §17.11.19 A9 — só o Pet Shop tem coordenada; o Pet Móvel vai até o tutor.
+            models.CheckConstraint(
+                condition=Q(tipo="FIXO")
+                | Q(endereco_latitude__isnull=True, endereco_longitude__isnull=True),
+                name="fornecedor_coordenada_so_no_pet_shop",
+                violation_error_message="Pet Móvel não tem coordenada.",
+            ),
         ]
 
     def clean(self):
@@ -277,6 +336,24 @@ class Fornecedor(ModeloBase):
                 }
             )
         self._clean_taxi_dog()
+        self._clean_coordenada()
+
+    def _clean_coordenada(self):
+        """Os dois CHECKs da coordenada com a mensagem no campo. O móvel fala no
+        `tipo`, como o taxi dog: o inline da Empresa mostra o `tipo` e não a
+        coordenada, e erro num campo fora do formulário vira `ValueError` (500).
+        A faixa fica com os validadores do campo, que rodam antes."""
+        latitude, longitude = self.endereco_latitude, self.endereco_longitude
+        if latitude is None and longitude is None:
+            return
+        if self.tipo != self.Tipo.FIXO:
+            raise ValidationError(
+                {"tipo": "Pet Móvel não tem coordenada — deixe a latitude e a longitude em branco."}
+            )
+        if latitude is None:
+            raise ValidationError({"endereco_latitude": "Com a longitude, a latitude também é obrigatória."})
+        if longitude is None:
+            raise ValidationError({"endereco_longitude": "Com a latitude, a longitude também é obrigatória."})
 
     def _clean_taxi_dog(self):
         """Os dois CHECKs do taxi dog com a mensagem no campo — nas duas portas do
