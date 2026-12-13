@@ -50,6 +50,12 @@ class Empresa(ModeloBase):
         "CNPJ novo (pendente)", max_length=14, null=True, blank=True, unique=True, validators=[validar_cnpj]
     )
     chave_pix_nova = models.CharField("chave Pix nova (pendente)", max_length=77, null=True, blank=True)
+    # `cancelamentos.md` §7.5 (T-089): o dono pode mandar à mão a consulta de atraso
+    # antes da 1h30, e decide se o `OPERADOR` também pode. Desligada até o dono ligar.
+    # `db_default`: o INSERT à mão dos testes e do seed não precisa conhecer a coluna.
+    operador_consulta_atraso = models.BooleanField(
+        "o operador pode perguntar ao tutor sobre o atraso", default=False, db_default=False
+    )
 
     class Meta:
         verbose_name = "empresa"

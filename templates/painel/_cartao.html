@@ -1,5 +1,5 @@
 {% load apresentacao %}
-{% comment %}Um cartão da agenda do dia (`agenda-do-dia.html` M1–S5). `com_hora` põe a hora em destaque (lista do celular e de um recurso só); `com_recurso`, a van ou o profissional (lista de "Todas"). Nunca esmaecido (AAA, §17.11.12) e sem a hora em que a reserva foi feita (§17.11.5). O valor e os botões do Pix só existem se o serviço os mandou — o `OPERADOR` recebe `pix` vazio (§16.2). Fila do dia (T-025, `fila-do-dia.html` F1, F4, F5): o status do atendimento, o botão grande com o próximo passo, "Não compareceu" só no prazo e o menu "…" do remanejo — iguais para o dono e o `OPERADOR`. Deslize (T-026, F1, F4): *"Previsto {hora} · combinado {hora}"* quando a fila deslizou — o combinado nunca muda.{% endcomment %}
+{% comment %}Um cartão da agenda do dia (`agenda-do-dia.html` M1–S5). `com_hora` põe a hora em destaque (lista do celular e de um recurso só); `com_recurso`, a van ou o profissional (lista de "Todas"). Nunca esmaecido (AAA, §17.11.12) e sem a hora em que a reserva foi feita (§17.11.5). O valor e os botões do Pix só existem se o serviço os mandou — o `OPERADOR` recebe `pix` vazio (§16.2). Fila do dia (T-025, `fila-do-dia.html` F1, F4, F5): o status do atendimento, o botão grande com o próximo passo, "Não compareceu" só no prazo e o menu "…" do remanejo — iguais para o dono e o `OPERADOR`. Deslize (T-026, F1, F4): *"Previsto {hora} · combinado {hora}"* quando a fila deslizou — o combinado nunca muda. Atraso (T-089): "Atrasado" no lugar de "Aguardando" a partir do combinado + 1h, e "Perguntar ao tutor se pode aguardar" para quem pode mandar a consulta à mão (o dono; o `OPERADOR` com a liberação).{% endcomment %}
 <article class="rounded-xl border border-border bg-surface-raised p-3" data-cartao="{{ c.agendamento.uuid }}">
     <div class="flex flex-wrap items-baseline gap-x-2">
         {% if com_hora %}<span class="font-display text-titulo font-bold">{{ c.inicio|hora }}</span>{% endif %}
@@ -7,7 +7,7 @@
     </div>
     <p class="text-sm text-text-main">{{ c.pet.raca.nome }} · {{ c.agendamento.get_porte_display }} · {{ c.agendamento.get_pelagem_display|lower }}</p>
     <div class="mt-2 flex flex-wrap items-center gap-2">
-        {% if c.status %}{% include "painel/_status_fila.html" with chave=c.status texto=c.rotulo_do_status %}{% endif %}
+        {% if c.status %}{% include "painel/_status_fila.html" with chave=c.status_na_tela texto=c.rotulo_do_status %}{% endif %}
         {% if com_recurso %}<span class="inline-flex items-center rounded-lg border border-border px-2 py-1 text-sm font-semibold" data-recurso>{{ c.recurso }}</span>{% endif %}
         {% if c.remarcacao_pedida %}<span class="inline-flex shrink-0 items-center gap-1 rounded-lg bg-warning-bg px-2 py-1 text-sm font-semibold text-text-main" data-remarcacao-pedida><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>Remarcação pedida</span>{% endif %}
         {% if c.primeira_vez %}<span class="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand-primary bg-surface-raised px-2 py-1 text-sm font-semibold text-brand-primary" data-primeira-vez><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.6-4.1 6.1-.6z"/></svg>1ª vez</span>{% endif %}
@@ -33,6 +33,8 @@
         {% if c.livres %}<button type="button" data-abrir="remanejar-{{ c.agendamento.uuid }}" class="inline-flex min-h-toque min-w-toque items-center justify-center rounded-lg border border-border bg-surface-raised text-text-main" aria-label="Mais ações para {{ c.pet.nome }}" data-menu><svg class="size-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>{% endif %}
     </div>
     {% endif %}
+    {% if c.consultar %}<button type="button" data-abrir="consultar-{{ c.agendamento.uuid }}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary bg-surface-raised px-4 font-semibold text-brand-primary" data-consultar>Perguntar ao tutor se pode aguardar</button>
+    {% elif c.consultado and c.agendamento.status == "AGENDADO" %}<p class="mt-2 text-sm font-semibold text-text-main" data-consultado>O tutor já foi consultado sobre o atraso.</p>{% endif %}
     {% if c.pix %}
     <div class="mt-2 rounded-lg bg-warning-bg p-2" data-pix>
         <p class="text-sm font-semibold text-warning">Pix de {{ c.pix.valor_centavos|reais }} ainda não confirmado · expira às {{ c.pix.expira_em|hora }}</p>

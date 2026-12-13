@@ -81,6 +81,12 @@ AGENDAMENTOS = (
         "func": "agendamentos.services.busca_nao_realizada.tarefa_de_vencer_buscas",
         "minutos": 1,
     },
+    # §7.5 (T-089) — a consulta de 1h30 de atraso: contra o combinado, sem depender do fornecedor.
+    {
+        "nome": "Consultar o tutor no atraso de 1h30",
+        "func": "agendamentos.services.consulta_de_atraso.tarefa_da_consulta",
+        "minutos": 1,
+    },
 )
 
 

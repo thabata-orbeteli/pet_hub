@@ -41,6 +41,7 @@ from agendamentos.models import (
     TipoEvento,
     TransitoPesado,
 )
+from agendamentos.services import consulta_de_atraso as atraso
 from agendamentos.services import fila_do_dia as fila
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van, minutos_de_deslize
 from contas.models import Membro
@@ -121,10 +122,23 @@ class Cartao:
     # deste atendimento chama no Pet Móvel — o mesmo que o motor de notificações
     # chama (`chamado_pela_conclusao`); `None` diz só *"Concluir"*.
     chama: object | None = None
+    # ─── o atraso (T-089, `cancelamentos.md` §7.5, §7.6) ───
+    # *"Atrasado"* no lugar de *"Aguardando"*: combinado + 1h, ainda sem chegada.
+    atrasado: bool = False
+    # *"Perguntar ao tutor"*: o membro pode mandar a consulta à mão, e ela ainda cabe.
+    consultar: bool = False
+    # A reserva já teve a consulta (automática ou à mão).
+    consultado: bool = False
+
+    @property
+    def status_na_tela(self):
+        """A chave do status que o cartão mostra — *"Atrasado"* toma o lugar de
+        *"Aguardando"*; a fila (`status`, `passo`) não muda por isso."""
+        return fila.ATRASADO if self.atrasado else self.status
 
     @property
     def rotulo_do_status(self):
-        return fila.ROTULO_DO_STATUS.get(self.status, "")
+        return fila.ROTULO_DO_STATUS.get(self.status_na_tela, "")
 
     @property
     def peso_do_cadastro(self):
@@ -179,6 +193,8 @@ class AgendaDaUnidade:
     cidades: list  # Pet Móvel: as cidades das paradas do dia
     # Pet Móvel: as vans com *"Trânsito pesado hoje"* ligado no dia (T-026, §7.1).
     transito: frozenset = frozenset()
+    # O aviso de 1h de atraso (C8, T-089), pela hora combinada.
+    avisos: tuple = ()
 
     @property
     def movel(self):
@@ -202,6 +218,15 @@ class AgendaDaUnidade:
     @property
     def prontos(self):
         return sum(1 for c in self.cartoes if c.status == fila.PRONTO)
+
+    @property
+    def atrasados(self):
+        return sum(1 for c in self.cartoes if c.atrasado)
+
+    def avisos_do(self, cartoes):
+        """Os avisos de 1h dos cartões na tela — com um recurso escolhido, só os dele."""
+        pks = {cartao.agendamento.pk for cartao in cartoes}
+        return [aviso for aviso in self.avisos if aviso.agendamento.pk in pks]
 
     def do_recurso(self, recurso):
         return [cartao for cartao in self.cartoes if cartao.recurso == recurso]
@@ -256,6 +281,7 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
         ).values_list("reserva_id", flat=True)
     )
     cartoes = [_cartao(a, ja_atendidos, pix_das_reservas, momento, previstos, com_pedido) for a in agendamentos]
+    cartoes, avisos = _com_atraso(membro, cartoes, momento)
 
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         recursos = _recursos(Van.objects.para(membro).filter(fornecedor=fornecedor, ativa=True), cartoes)
@@ -281,7 +307,36 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
     else:
         linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
         vagas_abertas, cidades = 0, []
-    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito)
+    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito, tuple(avisos))
+
+
+def _com_atraso(membro, cartoes, momento):
+    """T-089 — *"Atrasado"*, o aviso de 1h e o *"Perguntar ao tutor"*, todos pela
+    hora COMBINADA (§7.2). Uma consulta para as reservas já consultadas da agenda.
+
+    O botão aparece para quem o membro pode mandar (o dono; o `OPERADOR` com a
+    liberação) no atendimento que já se sabe atrasado: o combinado passou, ou a
+    fila deslizou (*"Previsto {hora} · combinado {hora}"*) — e some quando a
+    reserva já foi consultada."""
+    consultadas = atraso.reservas_consultadas({c.agendamento.reserva_id for c in cartoes})
+    pode = atraso.pode_consultar(membro)
+    novos, avisos = [], []
+    for cartao in cartoes:
+        agendamento = cartao.agendamento
+        consultado = agendamento.reserva_id in consultadas
+        esperando = agendamento.status == StatusAgendamento.AGENDADO and fila.no_dia(agendamento, momento)
+        sabido = momento >= agendamento.inicio or cartao.previsto_fila is not None
+        novos.append(
+            dataclasses.replace(
+                cartao,
+                atrasado=atraso.atrasado(agendamento, momento),
+                consultar=pode and esperando and sabido and not consultado,
+                consultado=consultado,
+            )
+        )
+        if atraso.avisa_no_painel(agendamento, consultadas, momento):
+            avisos.append(atraso.AvisoDeAtraso(agendamento, cartao.recurso, atraso.momento_da_consulta(agendamento)))
+    return novos, avisos
 
 
 def _com_chamada(cartoes, dia):
