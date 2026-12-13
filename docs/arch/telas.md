@@ -934,8 +934,18 @@ pessoa da plataforma com acesso ao back-office.
 3. **Etapas:** conta → empresa (nome, razão social, CNPJ, telefone, tipo Pet Shop ou Pet Móvel)
    → onde atende → equipe e vans → catálogo → vagas → chave Pix → *"Enviar para análise"*. **Dá
    para salvar como rascunho e continuar depois.**
+
+   3a. **O tipo (Pet Shop ou Pet Móvel) troca à vontade no rascunho enquanto onde atende, equipe e
+   vans, catálogo e horários estão vazios; depois de preencher qualquer um deles, trava**, com o
+   aviso *"O tipo não muda depois de preencher..."*. **Por quê:** trocar depois apagaria o que não
+   serve no outro tipo (vans, área, horários), e nada se apaga em silêncio. Descartado: trocar
+   sempre, apagando depois de uma confirmação. *(13/12/2026, Thábata — Dúvida 2 da T-070.)*
 4. **Obrigatórios para enviar:** empresa, onde atende, equipe e vans, chave Pix. **Catálogo e
    vagas podem ficar para depois da aprovação.**
+
+   4a. **Pet Shop com CEP fora das cidades do piloto é recusado no cadastro**, com a mesma frase do
+   tutor: *"Ainda não atendemos aqui."* Descartado: aceitar e deixar a dona decidir na análise.
+   *(13/12/2026, Thábata — Dúvida 4 da T-070.)*
 5. **Status:** `RASCUNHO → EM_ANALISE → APROVADO | RECUSADO`.
    - `RECUSADO` corrige e volta a `EM_ANALISE`.
    - `APROVADO ↔ PAUSADO`.
@@ -957,7 +967,10 @@ pessoa da plataforma com acesso ao back-office.
    (`architecture.md` §6, 09/12/2026).
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
    Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
-   `notificacoes.md` §10.1), e o estado aparece no painel.
+   `notificacoes.md` §10.1), e o estado aparece no painel. **Até o back-office (T-072), a porta
+   da aprovação é a ação *"Aprovar"* do Django Admin, e é ela que manda o e-mail**; a T-072 passa
+   a mandar pelo back-office. *(13/12/2026, Thábata — Dúvida 5 da T-070.)* O e-mail de aprovação
+   cita **só o catálogo** como o que falta (item 6; Dúvida 3 da T-070).
 8. **CNPJ já cadastrado é recusado** — **no cadastro e na troca de CNPJ**, com a mensagem *"Este CNPJ já está
    cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (`{BRAND.name}` =
    *Auzza* hoje). **`Empresa.cnpj` é único.** **Por quê:** na multi-unidade (`docs/arch/roadmap.md` §8.19) as
@@ -974,6 +987,12 @@ pessoa da plataforma com acesso ao back-office.
 11. **Uma conta por celular. A mesma conta pode ser tutor e dono**, com a troca *"Meus pets /
     Meu pet shop"* (T-075). O modelo já permite: `PerfilCliente` e `Membro` são tabelas
     independentes (`docs/arch/modelagem-dados.md` §3.1).
+
+    11a. **A conta do dono é a conta de tutor:** o passo 1 do cadastro é o *"Criar conta"* do
+    tutor (mesmos campos e erros), e por isso cria também o `PerfilCliente` — é lá que o celular
+    mora e é único. Todo dono é também tutor (vê *"Agendamentos"* e *"Minha conta"*). Descartado:
+    dono sem `PerfilCliente`, com o celular numa coluna nova (migration, e a unicidade entre duas
+    tabelas vira regra de serviço). *(13/12/2026, Thábata — Dúvida 1 da T-070.)*
 
 **B. Chave Pix** → **T-071**
 

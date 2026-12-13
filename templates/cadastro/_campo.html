@@ -1,0 +1,11 @@
+{% comment %}
+Um campo de texto do cadastro: rótulo, entrada, dica e erro no campo (cadastro-fornecedor.html 6, 6b, 14).
+Variáveis: nome, rotulo, valor, erro, dica, tipo, autocomplete, inputmode, placeholder, maxlength.
+{% endcomment %}
+<div>
+    <label for="id_{{ nome }}" class="block text-sm font-medium text-text-main">{{ rotulo }}</label>
+    <input type="{{ tipo|default:'text' }}" name="{{ nome }}" id="id_{{ nome }}" value="{{ valor|default:'' }}"{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if erro %} aria-invalid="true" aria-describedby="erro-{{ nome }}"{% elif dica %} aria-describedby="dica-{{ nome }}"{% endif %}
+           class="mt-1 block min-h-toque w-full rounded-lg border {% if erro %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3 text-base">
+    {% if erro %}<p id="erro-{{ nome }}" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erro }}</p>{% endif %}
+    {% if dica %}<p id="dica-{{ nome }}" class="mt-1 text-sm text-text-muted">{{ dica }}</p>{% endif %}
+</div>

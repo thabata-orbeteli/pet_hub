@@ -1,0 +1,26 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 5, 6, 6b · CT1, CD1 (T-070). Tipo primeiro, porque muda os passos 3, 4 e 6. A razão social é separada do nome que o tutor vê (A1); CNPJ inválido ou já cadastrado é recusado no campo (A8).{% endcomment %}
+{% block salvar_e_sair %}{% include "cadastro/_botao_salvar_e_sair.html" %}{% endblock %}
+{% block passo %}
+<form method="post" action="{% url 'cadastro_empresa' %}" class="space-y-4" id="form-passo" novalidate>
+    {% csrf_token %}
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">Tipo</legend>
+        <div class="mt-1 flex gap-2">
+            {% for valor, rotulo in tipos %}
+            <label class="flex min-h-toque flex-1 items-center justify-center rounded-lg border border-text-muted bg-surface-raised text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary{% if tipo_travado %} cursor-not-allowed{% else %} cursor-pointer{% endif %}">
+                <input type="radio" name="tipo" value="{{ valor }}"{% if valores.tipo == valor %} checked{% endif %}{% if tipo_travado %} disabled{% endif %} class="sr-only">{% if valor == "FIXO" %}Pet Shop{% else %}Pet Móvel{% endif %}
+            </label>
+            {% endfor %}
+        </div>
+        {% if tipo_travado %}<input type="hidden" name="tipo" value="{{ valores.tipo }}"><p class="mt-1 text-sm text-text-muted" data-tipo-travado>{{ mensagem_tipo_travado }}</p>{% endif %}
+        {% if erros.tipo %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.tipo }}</p>{% endif %}
+    </fieldset>
+    {% include "cadastro/_campo.html" with nome="nome" rotulo="Nome do pet shop" valor=valores.nome erro=erros.nome dica="É o nome que o tutor vê na busca." maxlength=150 placeholder="Pet Shop Amigo Fiel" %}
+    {% include "cadastro/_campo.html" with nome="razao_social" rotulo="Razão social" valor=valores.razao_social erro=erros.razao_social maxlength=200 placeholder="Amigo Fiel Banho e Tosa Ltda" %}
+    {% include "cadastro/_campo.html" with nome="cnpj" rotulo="CNPJ" valor=valores.cnpj erro=erros.cnpj inputmode="numeric" maxlength=18 placeholder="00.000.000/0000-00" %}
+    {% include "cadastro/_campo.html" with nome="telefone" rotulo="Telefone de contato" valor=valores.telefone erro=erros.telefone tipo="tel" inputmode="tel" autocomplete="tel-national" maxlength=20 placeholder="(11) 4433-2211" dica="O tutor liga para este número pelo botão “Ligar”." %}
+    {% if erros %}<p class="text-sm font-semibold text-text-main" data-falta>Falta: {% if erros.cnpj %}{% if "cadastrado" in erros.cnpj %}um CNPJ que ainda não esteja cadastrado{% else %}CNPJ válido{% endif %}{% else %}conferir os campos marcados{% endif %}.</p>{% endif %}
+    {% include "cadastro/_continuar.html" %}
+</form>
+{% endblock %}
