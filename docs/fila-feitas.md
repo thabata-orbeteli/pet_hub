@@ -69,3 +69,4 @@
 - T-063 · pet que faleceu · #150
 - T-089 · consulta de 1h30 de atraso + aviso de 1h ao painel (C8) · #149
 - T-034 · avaliação + contestação do não comparecimento · #151
+- T-033 · tutor: cancelar, remarcar, consulta por atraso · #154
