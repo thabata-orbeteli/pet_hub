@@ -144,9 +144,11 @@ outras verticais (veterinário, adestramento, hotel).
   ~95–98% do mercado) ou **móvel** (van sem endereço fixo — **a van é o pet shop**: o
   serviço acontece dentro dela, um pet por vez).
 - **Van** — só existe no fornecedor **móvel**. Um móvel pode ter **várias vans**.
-- **Profissional** — pessoa vinculada a um pet shop, com função **`ATENDE`** **ou**
-  **`DIRIGE`** (motorista do taxi dog). ⚠️ **A função é exclusiva — quem dá banho não
-  dirige e vice-versa**, como é na operação real. **No MVP o profissional não tem login.**
+- **Profissional** — pessoa vinculada a um pet shop, com função **`ATENDE`** (banho e tosa),
+  **`DIRIGE`** (no Pet Shop, o motorista do taxi dog; no Pet Móvel, quem dirige a van) **ou as
+  duas**. ✅ *(13/12/2026, Thábata — `architecture.md` G134)* **A função não é exclusiva**, no
+  Pet Shop e no Pet Móvel: a mesma pessoa pode atender e dirigir, **só não pode ter taxi dog e
+  banho no mesmo horário**. **No MVP o profissional não tem login.**
 - **Admin da plataforma** — equipe do Pet Hub.
 ### Empresa, unidade e van — os dois casos reais
  
@@ -856,9 +858,11 @@ reserva, não por pet** — é uma ida só.
 **A unidade é a viagem, não o endereço.** O motorista leva quantos couberem e volta
 depois. **Capacidade conta pets**, e **a chamada é por viagem**.
  
-**O motorista não é o banhista** — é um profissional com função `DIRIGE`, e a função é
-exclusiva. A viagem não consome slot de atendimento. **Nome e placa vão na mensagem de
-chamada.**
+**O motorista é um profissional com função `DIRIGE`** — e pode ser também quem dá banho
+*(13/12/2026, G134)*, **nunca no mesmo horário**. A viagem não consome slot de atendimento.
+Quem atende e dirige é raro: **o dono fecha a agenda de banho dessa pessoa no horário do taxi
+dog**, e o sistema **só recusa o conflito** — não tira capacidade, não fecha agenda nem remaneja
+banho sozinho. **Nome e placa vão na mensagem de chamada.**
  
 **Dois problemas de campo, e as duas respostas:**
  

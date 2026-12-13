@@ -264,7 +264,7 @@ real (G12).
  
 ```
 Veiculo           fornecedor_id, apelido, placa, capacidade_pets
-Profissional      + funcao: ATENDE | DIRIGE      ← EXCLUSIVO, sem "ambas"
+Profissional      + funcao: ATENDE e/ou DIRIGE   ← não exclusiva (13/12/2026, G134)
 ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id, data,
                   sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
@@ -272,8 +272,9 @@ ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   chegada_real, saida_real
 ```
  
-> ⚠️ **`funcao` é exclusiva**. Não existe "ambas": quem dá banho não
-> dirige o taxi dog. `docs/arch/modelagem-dados.md` §3.2.
+> ✅ ***`funcao` não é exclusiva*** *(13/12/2026, Thábata — `architecture.md` G134)*: quem dá
+> banho pode dirigir o taxi dog, **nunca no mesmo horário**. A forma do campo e a trava são do
+> G134 (a); até lá, `docs/arch/modelagem-dados.md` §3.2 descreve o campo como está construído.
  
 **O nome do motorista e a placa vão na mensagem de chamada** — é o que a pessoa confere na
 janela antes de descer.
