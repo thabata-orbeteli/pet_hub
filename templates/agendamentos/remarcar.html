@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Remarcar · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}Remarcar (T-033, `docs/arch/telas.md` §17.11.16 · `cancelamentos.md` §2.3, §2.4 · `tutor-agendamentos.html` D). Mesmo serviço, mesmo preço, sem pagar de novo; os pets da reserva continuam juntos. Com menos de 4h, a tela avisa "1ª de 2" e o limite de 30 dias, e só oferece horários até ele. Sem JS: o dia é um link (`?dia=`), o horário é um rádio do formulário.{% endcomment %}
+{% with reserva=r.reserva %}
+<a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<div class="mx-auto max-w-xl">
+<h1 class="mt-2 font-display text-xl font-bold">Remarcar</h1>
+<p class="text-base text-text-muted">{{ f.nome }} · {{ r.animais|nomes_dos_pets }}</p>
+<p class="mt-1 text-base">Mesmo serviço, mesmo preço. Nada é cobrado de novo.</p>
+<p class="text-sm text-text-muted" data-atual>Agora: {{ r.data|dia }}, {{ r.inicio|entre }}</p>
+
+<div class="mt-4 space-y-4">
+    {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+    {% if situacao.esgotada %}
+    <div class="rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-esgotada>
+        <p>Esta reserva já usou as {{ situacao.maximo }} remarcações em cima da hora. Ainda dá para cancelar.</p>
+    </div>
+    <a href="{% url 'cancelar_reserva' reserva.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">Cancelar agendamento</a>
+    {% else %}
+
+    {% if dias %}
+    <nav aria-label="Dias com horário" class="flex gap-2 overflow-x-auto pb-1" data-dias>
+        {% for d in dias %}
+        <a href="?dia={{ d.isoformat }}" aria-current="{% if d == dia_escolhido %}true{% else %}false{% endif %}" class="flex min-h-toque min-w-16 shrink-0 flex-col items-center justify-center rounded-xl px-3 {% if d == dia_escolhido %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-text-main{% endif %}"><span class="text-sm">{{ d|dia_curto }}</span></a>
+        {% endfor %}
+    </nav>
+
+    <form method="post" class="space-y-3" data-remarcar>
+        {% csrf_token %}
+        <fieldset>
+            <legend class="text-sm font-semibold">{{ dia_escolhido|dia|capfirst }}</legend>
+            <div class="mt-2 space-y-2">
+                {% for o in horarios %}
+                <label class="flex min-h-toque cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface-raised px-3 py-2.5 has-[:checked]:border-2 has-[:checked]:border-brand-primary" data-horario>
+                    <input type="radio" name="inicio" value="{{ o.valor }}" class="size-5 accent-brand-primary" {% if forloop.first %}checked{% endif %}>
+                    <span class="text-base font-semibold">{{ o.entre }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+
+        {% if situacao.tardia %}
+        <div class="flex gap-2 rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-tardia><svg class="size-5 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><p>Faltam menos de {{ horas_sem_custo }}h para o horário atual. Esta será a {{ situacao.esta_sera }}ª de {{ situacao.maximo }} remarcações em cima da hora que esta reserva permite. Dá para remarcar até {{ situacao.limite|date:"d/m" }}.</p></div>
+        {% endif %}
+
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg">Remarcar para {{ dia_escolhido|dia }}</button>
+    </form>
+    {% else %}
+    <p class="rounded-xl bg-surface px-3 py-3 text-base" data-sem-horario>Não há horário livre para remarcar agora.</p>
+    {% endif %}
+    <a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="flex min-h-toque items-center justify-center text-base font-semibold text-brand-primary">Manter o horário atual</a>
+    {% endif %}
+</div>
+</div>
+{% endwith %}
+{% endblock %}

@@ -43,6 +43,7 @@ from agendamentos.models import (
 )
 from agendamentos.services import consulta_de_atraso as atraso
 from agendamentos.services import fila_do_dia as fila
+from agendamentos.services.cancelamento import valor_do_pix
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van, minutos_de_deslize
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
@@ -401,7 +402,8 @@ def _pix_das_reservas(membro, agendamentos, momento):
             linhas.append(LinhaDoPix("Taxi dog", reserva.taxi_dog_valor_centavos))
         pix[reserva_id] = PixDoCartao(
             reserva_uuid=str(reserva.uuid),
-            valor_centavos=sum(linha.valor_centavos for linha in linhas),
+            # A36 (T-033): a conta única do valor do Pix, a mesma das outras portas.
+            valor_centavos=valor_do_pix(reserva, por_reserva[reserva_id]),
             expira_em=prazo_do_pix(reserva),
             linhas=linhas,
             pets=[a.pet.nome for a in por_reserva[reserva_id]],

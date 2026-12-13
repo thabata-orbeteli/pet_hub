@@ -1,7 +1,7 @@
 """Meus agendamentos — a leitura do tutor (T-016, `docs/arch/telas.md` §17.11.16).
 
-Só leitura: lista (próximos × anteriores) e detalhe. Cancelar, remarcar e
-avaliar são de outras tarefas (T-033 e seguintes) e não têm porta aqui.
+Só leitura: lista (próximos × anteriores) e detalhe. Cancelar e remarcar moram
+em `cancelamento` e `remarcacao` (T-033); avaliar, em `avaliacao` (T-034).
 
 **O escopo é o tutor, não o `Membro`.** Quem consulta é o fluxo do cliente, sem
 `.para(membro)` (§16.1 é sobre dado de fornecedor): toda consulta daqui amarra
@@ -22,6 +22,7 @@ from django.db.models import Min, Prefetch
 
 from agendamentos.models import Agendamento, PedidoRemarcacao, Reserva, StatusAgendamento
 from agendamentos.services.agenda_do_dia import pix_no_prazo
+from agendamentos.services.cancelamento import valor_do_pix
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
 from regioes.models import Regiao
@@ -194,7 +195,8 @@ def _montar(reserva):
     )
     total = None
     if situacao != CANCELADA:
-        total = sum(a.valor_centavos for a in agendamentos) + (reserva.taxi_dog_valor_centavos or 0)
+        # A36 (T-033): a conta única do valor do Pix — o pet cancelado sai do total.
+        total = valor_do_pix(reserva, agendamentos)
     return ReservaDoTutor(
         reserva=reserva,
         pets=pets,

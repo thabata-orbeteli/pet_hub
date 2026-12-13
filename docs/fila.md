@@ -259,7 +259,7 @@ processo.
 | **Modelo / esforço** | `opusplan` · `high` |
 | **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` *(calcula e exibe retenção e estorno — o valor na tela precisa estar certo mesmo sem dinheiro passando pela plataforma)* |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — 3 Dúvidas no PR (o "Total da reserva" sem o pet cancelado; o desfecho do taxi dog com dois pets no mesmo toque; a mensagem depois de remarcar, G125 (a)) |
 | **Merge** | `manual` |
 
 **Objetivo.** Cancelar, remarcar (usa a T-027) e responder à consulta por atraso; retenção e

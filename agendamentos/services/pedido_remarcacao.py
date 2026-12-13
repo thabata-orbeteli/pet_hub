@@ -222,12 +222,12 @@ def _candidatos_movel(reserva, ativos, primeiro, ultimo, evitar):
     return resultado
 
 
-def horarios_parecidos(reserva, quantos, *, evitar=()):
-    """Os `quantos` horários livres mais parecidos com o combinado: primeiro a
-    mesma hora do dia, depois a data mais perto (antes ou depois). `evitar`: os
-    inícios que o pedido está tirando (o horário antigo e o que saiu). Devolve
-    `[(inicio, movimentos)]`, em ordem de data."""
-    ativos = list(reserva.agendamentos.filter(status__in=STATUS_ATIVOS).select_related("pet").order_by("inicio", "id"))
+def horarios_livres(reserva, *, evitar=()):
+    """TODOS os horários livres em que os pets ativos da reserva cabem juntos, com o
+    mesmo arranjo de hoje, dentro da antecedência de qualquer agendamento — fora o
+    horário atual e os de `evitar`. `[(inicio, movimentos)]`, em ordem de início.
+    A remarcação pelo tutor (T-033) lista daqui, por dia."""
+    ativos = _ativos_da_reserva(reserva)
     if not ativos:
         return []
     primeiro, ultimo = janela_de_antecedencia(reserva.fornecedor, taxi_dog=reserva.taxi_dog)
@@ -236,6 +236,18 @@ def horarios_parecidos(reserva, quantos, *, evitar=()):
         candidatos = _candidatos_fixo(reserva, ativos, primeiro, ultimo, evitar)
     else:
         candidatos = _candidatos_movel(reserva, ativos, primeiro, ultimo, evitar)
+    return sorted(candidatos, key=lambda c: c[0])
+
+
+def horarios_parecidos(reserva, quantos, *, evitar=()):
+    """Os `quantos` horários livres mais parecidos com o combinado: primeiro a
+    mesma hora do dia, depois a data mais perto (antes ou depois). `evitar`: os
+    inícios que o pedido está tirando (o horário antigo e o que saiu). Devolve
+    `[(inicio, movimentos)]`, em ordem de data."""
+    ativos = _ativos_da_reserva(reserva)
+    if not ativos:
+        return []
+    candidatos = horarios_livres(reserva, evitar=evitar)
     original = ativos[0].inicio
     alvo = _minutos_do_dia(original)
     candidatos.sort(key=lambda c: (abs(_minutos_do_dia(c[0]) - alvo), abs(c[0] - original), c[0]))

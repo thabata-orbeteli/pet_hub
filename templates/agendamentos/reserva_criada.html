@@ -38,7 +38,7 @@
         <a href="{% url 'carrinho_agendar' f.uuid %}?{% for pet in agendar_de_novo %}pet={{ pet.uuid }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Agendar de novo</a>
         {% endif %}
         <p class="mt-3 text-base">Se você já fez o Pix, fale com o {{ f.nome }}.</p>
-        {% else %}
+        {% elif falta_de_pagamento %}
         <p class="mt-2 text-base">Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {{ f.nome }}.</p>
         {% endif %}
         {% if f.telefone_contato %}
