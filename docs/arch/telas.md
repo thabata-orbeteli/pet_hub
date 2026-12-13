@@ -1020,6 +1020,11 @@ pessoa da plataforma com acesso ao back-office.
        o valor calculado pela escada já preenchido** *(13/12/2026, Thábata)*. Ex.: a Mel cancelou
        e tem R$ 60 a devolver; o pet shop faz o Pix de volta pelo banco e toca *"Devolvi o Pix"*;
        o movimentado desconta os R$ 60. Construção: **T-073**.
+       **O valor preenchido é um campo que o dono corrige**, se devolveu outro (de R$ 0,01 até o
+       total do Pix), e **o movimentado desconta o valor confirmado** *(13/12/2026, Thábata,
+       pendência 38)*. Ex.: o pet shop abriu mão da retenção e devolveu os R$ 80 inteiros → o
+       movimentado da Mel fica R$ 0. A marcação mora no cartão *"Devolver pelo Pix"* do topo da
+       agenda, só do dono, o mesmo do *"Fechar o dia"* (`agenda-do-dia.html` V1–V7).
     2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*). Ex.: Pix
        confirmado em 30/11 para um banho em 02/12 entra em novembro.
     3. **"Reservas" e o ticket médio contam só as reservas com Pix confirmado**; as expiradas
