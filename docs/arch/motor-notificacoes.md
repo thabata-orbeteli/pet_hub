@@ -50,7 +50,7 @@ MensagemEnviada
 > pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
 > até a meia-noite do dia. ⚠️ *Corrigido em 13/12/2026 (T-035):* o que ficou `AGENDADO` depois
 > disso **não** é do fechamento do dia — *"Fechar o dia"* é do dono, para um dia que ainda não
-> passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G134**
+> passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G141**
 > (`architecture.md` §7).
 
 > ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
