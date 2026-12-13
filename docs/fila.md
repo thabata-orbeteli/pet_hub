@@ -735,42 +735,6 @@ com *"Voltar ao início"* e o contato da equipe. Hoje só existe `templates/403.
 **Para se.** depois da T-072 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **26**.
 
-### T-078 · texto provisório da política e dos termos
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | *nenhum (§3.1.1)* |
-| **Tipo** | `documento` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Gerar os três documentos provisórios — **Termos de uso** (tutor), **Termos para pet
-shops** e **Política de privacidade** — a partir do inventário de dados do
-`docs/arch/seguranca-lgpd.md` §16, num caminho que a T-079 lê.
-
-**Referência.** `docs/arch/telas.md` §17.11.21 item 3 · `docs/arch/seguranca-lgpd.md` §16 ·
-G60 · G65.
-
-**Pronto quando.**
-- os três documentos existem, com *"Versão provisória do período de teste. A versão oficial será
-  publicada antes do lançamento."* no topo e *"Versão de {data}"* embaixo do título;
-- nada promete o que não sabemos cumprir (prazos de retenção: *"será detalhado na versão
-  oficial"*); o processamento fora do Brasil está declarado (§16.5); a retenção e os backups
-  seguem o §16.4.1; o ViaCEP está entre os terceiros, porque o CEP do
-  endereço vai a ele (§16.5).
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A32)* **o Resend também:** desde a
-  T-080, o e-mail e o primeiro nome do tutor vão ao Resend (EUA) com o link de recuperação, e o
-  inventário do `docs/arch/seguranca-lgpd.md` §16.5 lista só app, banco, Sentry e ViaCEP —
-  incluir o Resend no §16.5 e na política.
-- *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A82)* **o pet shop também grava dado
-  do tutor e do pet:** o *"O que foi feito"* (texto livre) e o peso medido na conclusão (T-025)
-  e a ligação ao tutor, com autor, no taxi dog (T-029) — entram no inventário e na política.
-- tela: não tem — documento.
-
-**Para se.** —
-
 ### T-079 · páginas legais e aceite versionado
 
 | | |
