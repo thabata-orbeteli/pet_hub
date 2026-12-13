@@ -289,34 +289,6 @@ estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
 **Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
 exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-034 · avaliação + contestação do não comparecimento
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-> `revisor-de-agenda`: agenda (contestação do `NAO_COMPARECEU` e o prazo de
-> 24 horas úteis).
-
-> Merge manual: revisor sensível.
-
-**Objetivo.** Avaliação coletada desde já (uma por pet; nota só com 10+, sempre com a
-quantidade) e contestação em 24 horas úteis.
-
-**Referência.** `docs/arch/telas.md` §17.11.7, §17.11.16 · `cancelamentos.md` §4.2, §6.3, §8.1.
-
-**Pronto quando.**
-- testes: uma avaliação por pet atendido; a nota nunca aparece sem a quantidade e some abaixo
-  de 10; contestação fora das 24h úteis recusada.
-- tela: `tutor-agendamentos.html` (avaliar, contestar).
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`). *(tabela nova passa)*
-
 ### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
 
 | | |

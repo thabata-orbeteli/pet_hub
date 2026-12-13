@@ -704,7 +704,8 @@ Quem declara é o fornecedor, e ele fica com o dinheiro — vetor de fraude clá
 **só depois do prazo** acima, **prazo para declarar** (fim do dia), **registro** com
 timestamp e ator, **notificação ao cliente**, e **caminho de contestação**.
  
-**Janela de contestação: 24 horas úteis.**
+**Janela de contestação: 24 horas corridas**, contadas da declaração — fim de semana conta,
+porque há pet shop que abre sábado e domingo *(12/12/2026)*.
  
 > ⚠️ **A mensagem começa pelo total.** Com retenção de 50%, retido e devolvido são o mesmo
 > número — sem a referência do total, a mensagem parece erro de cálculo.
