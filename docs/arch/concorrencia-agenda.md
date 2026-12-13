@@ -207,6 +207,20 @@ nunca "erro interno".
   `revisor-de-agenda`, registrado como risco, sem mudança de lock). ⚠️ O
   lock é na linha do recurso, sem dimensão de horário — reserva multi-pet ainda pode cruzar com
   outra; `DeadlockDetected` é o que §10.6 já traduz.
+- ✅ ***Fechar o dia e remarcar levando o Pix*** *(13/12/2026, T-035)*. **O fechamento** trava
+  `Pet` → `Reserva` → `Fornecedor` (`FOR UPDATE`: serializa com a criação, que pega `KEY SHARE` nele)
+  → `ParadaMovel` (móvel) ou todos os `Profissional` `ATENDE` por id (fixo) → **`ViagemTaxiDog` →
+  `ParadaTaxiDog`** (por id) → `Agendamento` em `(inicio, id)`. A viagem e as paradas entram
+  **antes** do agendamento porque *"a parada com história segura a reserva"* (`cancelamentos.md`
+  §5.3) é decidida sob a trava, e o *"Cheguei"* do motorista (`_tocar`) trava viagem → paradas e só
+  pega `KEY SHARE` no agendamento no `COMMIT` (a FK do evento): depois do agendamento, as duas
+  cadeias fechariam um ciclo. O *"Ligar"* (`registrar_tentativa_contato`) passa a travar a parada e
+  reler o pet **numa consulta nova** (um JOIN na própria trava viria do retrato de antes da
+  espera) — cancelado ou expirado, recusa. **`remarcar_com_o_pix`** é porta nova que grava
+  `inicio`/`fim`: `SET CONSTRAINTS ALL IMMEDIATE` → `Pet` (só os vivos, T-063) → `Reserva` original →
+  `ReservaFechada` → INSERT da `Reserva` nova (`KEY SHARE` no `Fornecedor`) → `ParadaMovel` →
+  `Van`/`Profissional` → `Agendamento`, com o pet livre conferido como na criação. Riscos
+  registrados: `architecture.md` G136 (a) (remanejo em lote) e (b) (sem teste com threads).
 - ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de
   §10.2.** A FK do Django é `DEFERRABLE INITIALLY DEFERRED`, e o lock implícito dela (`KEY SHARE` na
   linha referenciada) só entraria no `COMMIT`, **fora da ordem da cadeia**: a reserva, já segurando a

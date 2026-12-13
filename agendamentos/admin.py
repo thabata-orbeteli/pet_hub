@@ -16,12 +16,14 @@ from .models import (
     Bloqueio,
     BuscaSemResultado,
     ContestacaoNaoComparecimento,
+    FechamentoAgenda,
     ItemAgendamento,
     Origem,
     PadraoParadaMovel,
     ParadaMovel,
     RegraDisponibilidade,
     Reserva,
+    ReservaFechada,
     TipoEvento,
 )
 from .services import contestacao as servico_contestacao
@@ -589,6 +591,55 @@ class ContestacaoNaoComparecimentoAdmin(admin.ModelAdmin):
     # Sem "Salvar": um save() do formulário regravaria a linha inteira por cima de
     # uma decisão que a ação acabou de gravar — e a decisão sumiria em silêncio
     # (§4.23). As ações só pedem a permissão de ver.
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class ReservaFechadaInline(SoLeituraInline):
+    model = ReservaFechada
+    fk_name = "fechamento"
+    fields = ("reserva", "pago", "valor_centavos", "desfecho", "reserva_nova", "decidido_em", "devolvido_em")
+
+
+@admin.register(FechamentoAgenda)
+class FechamentoAgendaAdmin(admin.ModelAdmin):
+    """T-035 — só leitura: o fechamento nasce do *"Fechar o dia"* do painel, que
+    cancela os agendamentos, fecha o período e avisa os clientes numa transação
+    (`agendamentos/services/fechamento.py`). Criar ou editar aqui pularia tudo isso."""
+
+    list_display = ("criado_em", "fornecedor", "inicio", "fim", "dia_todo", "motivo", "feito_por")
+    list_filter = ("motivo", "dia_todo")
+    list_select_related = ("fornecedor", "feito_por")
+    ordering = ("-criado_em",)
+    date_hierarchy = "criado_em"
+    inlines = (ReservaFechadaInline,)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReservaFechada)
+class ReservaFechadaAdmin(admin.ModelAdmin):
+    """T-035 — só leitura: o desfecho muda pelas portas do serviço (o tutor
+    remarca levando o Pix ou pede a devolução; o dono registra *"Devolvi o Pix"*)."""
+
+    list_display = ("criado_em", "reserva", "pago", "valor_centavos", "desfecho", "decidido_em", "devolvido_em")
+    list_filter = ("desfecho", "pago")
+    list_select_related = ("reserva__fornecedor",)
+    ordering = ("-criado_em",)
+
+    def has_add_permission(self, request):
+        return False
+
     def has_change_permission(self, request, obj=None):
         return False
 

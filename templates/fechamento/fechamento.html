@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Agenda fechada · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+{% block largura %}max-w-xl{% endblock %}
+
+{% block content %}
+{% comment %}A página de um fechamento — T-035 (sem mock: pendência aberta para o designer, `docs/telas.md`). O destino do "Cancelar e avisar" e dos "Seus cancelamentos" da confiabilidade: o período, o motivo e, por reserva, o que ficou para resolver — aguardando o cliente (com o prazo), remarcou (com o horário novo), a devolver (com o prazo e "Devolvi o Pix"), devolvido, não tinha pago. Só o dono (§16.2).{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">Agenda fechada</h1>
+    <p class="text-base" data-periodo>{{ dia_do_fechamento|dia|capfirst }} · {% if f.dia_todo %}dia todo{% else %}das {{ f.inicio|hora }} às {{ f.fim|hora }}{% endif %} · {{ pets }} pet{{ pets|pluralize }}</p>
+    <p class="text-base text-text-muted" data-motivo>{{ f.get_motivo_display }}{% if f.motivo_texto %}: {{ f.motivo_texto }}{% endif %}</p>
+</header>
+
+<ul class="mt-4 space-y-3">
+    {% for l in linhas %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-reserva-fechada="{{ l.rf.uuid }}" data-desfecho="{{ l.rf.desfecho }}">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <p class="text-base font-semibold">{{ l.pets.0.inicio|hora }} · {% for a in l.pets %}{{ a.pet.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %} · {{ l.tutor }}</p>
+            {% if l.rf.pago %}<p class="font-semibold whitespace-nowrap">{{ l.rf.valor_centavos|reais }}</p>{% endif %}
+        </div>
+        {% if not l.rf.pago %}
+        <p class="mt-1 text-base">Não tinha pago: nada a devolver.</p>
+        {% elif l.rf.desfecho == "REMARCOU" %}
+        <p class="mt-1 text-base">Remarcou para {{ l.nova_inicio|proxima_vaga }}, levando o Pix.</p>
+        {% elif l.rf.devolvido_em %}
+        <p class="mt-1 text-base">Devolvido em {{ l.rf.devolvido_em|ate_o_dia }}.</p>
+        {% elif l.a_devolver %}
+        <p class="mt-1 text-base font-semibold text-text-main">Devolver {{ l.rf.valor_centavos|reais }} até {{ l.devolver_ate|ate_o_dia }}.</p>
+        {% elif l.ainda_pode_remarcar %}
+        <p class="mt-1 text-base">Aguardando o cliente até {{ f.remarcar_ate|ate_o_dia }}. Se ele não remarcar, você devolve o valor pelo Pix.</p>
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+
+{% if devolucoes %}<div class="mt-4">{% include "fechamento/_devolver.html" with voltar="fechamento" %}</div>{% endif %}
+
+<a href="{% url 'agenda_do_dia' %}" class="mt-4 inline-flex min-h-toque items-center font-semibold text-brand-primary">Voltar para a agenda</a>
+
+<script>
+(function () {
+    // "Devolvi o Pix" abre a confirmação, como na agenda do dia.
+    document.addEventListener("click", function (evento) {
+        var botao = evento.target.closest("[data-abrir]");
+        if (!botao) return;
+        var dialogo = document.getElementById(botao.dataset.abrir);
+        if (dialogo) dialogo.showModal();
+    });
+    document.addEventListener("submit", function (evento) {
+        var form = evento.target.closest("[data-acao-pix]");
+        if (!form) return;
+        if (form.dataset.enviado) { evento.preventDefault(); return; }
+        form.dataset.enviado = "1";
+    });
+})();
+</script>
+{% endblock %}

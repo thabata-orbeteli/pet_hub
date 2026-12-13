@@ -252,7 +252,10 @@ def parada_ligar(request, parada_uuid):
     do servidor (é prova, G63); a volta à tela pergunta *"Conseguiu falar?"*."""
     fornecedor, membro = _pet_shop_do_dono(request)
     parada = _parada_de_hoje(membro, fornecedor, parada_uuid)
-    registrar_tentativa_contato(parada, por=request.user)
+    try:
+        registrar_tentativa_contato(parada, por=request.user)
+    except ValidationError as erro:
+        _mensagens_de(request, erro)
     return _volta(fornecedor, parada.viagem.data)
 
 

@@ -24,6 +24,7 @@ from agendamentos.services.deslize_da_fila import (
     ligar_transito,
 )
 from agendamentos.services.eventos import TransicaoInvalida
+from agendamentos.services.fechamento import devolucoes_pendentes
 from agendamentos.services.fila_do_dia import (
     AcaoRecusada,
     comecar_atendimento,
@@ -77,7 +78,14 @@ def agenda_do_dia(request):
         # a unidade fica em "Todas", nunca vazia por um filtro que não é dela.
         escolhido = next((r for r in agenda.recursos if str(r.uuid) == recurso), None)
         cartoes = agenda.do_recurso(escolhido) if escolhido else agenda.cartoes
-        unidade = {"agenda": agenda, "escolhido": escolhido, "cartoes": cartoes, "avisos": agenda.avisos_do(cartoes)}
+        unidade = {
+            "agenda": agenda,
+            "escolhido": escolhido,
+            "cartoes": cartoes,
+            "avisos": agenda.avisos_do(cartoes),
+            # T-035 — o cartão "Devolver pelo Pix", só do dono (vazio para o OPERADOR).
+            "devolucoes": devolucoes_pendentes(membro, agenda.fornecedor),
+        }
         if escolhido and agenda.movel:
             # Os controles do trajeto (§7.1) são da van escolhida, só no dia de hoje.
             unidade["transito_ligado"] = escolhido.pk in agenda.transito
@@ -92,6 +100,8 @@ def agenda_do_dia(request):
             "dono": membro.papel == Membro.Papel.DONO,
             "dia": dia,
             "hoje": dia == hoje,
+            # T-035 — "Fechar este dia" (§17.11.19 item 32): só o dono, nunca em dia passado.
+            "pode_fechar_o_dia": membro.papel == Membro.Papel.DONO and dia >= hoje,
             "dia_anterior": (dia - datetime.timedelta(days=1)).isoformat(),
             "dia_seguinte": (dia + datetime.timedelta(days=1)).isoformat(),
             "atualizado_em": agora(),

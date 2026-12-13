@@ -44,6 +44,8 @@ GRUPOS_DO_ADMIN = (
             "agendamentos.Avaliacao",
             "agendamentos.RegraDisponibilidade",
             "agendamentos.Bloqueio",
+            "agendamentos.FechamentoAgenda",
+            "agendamentos.ReservaFechada",
             "agendamentos.PadraoParadaMovel",
             "agendamentos.ParadaMovel",
             "notificacoes.MensagemEnviada",

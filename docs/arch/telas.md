@@ -811,6 +811,36 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   ele, recusas por atraso, atrasos ≥ 20 min, lista de cancelamentos com motivo, **avaliações
   sempre com a quantidade** (C10).
 
+> ✅ **Como foi construído (T-035, 13/12/2026).**
+> - **Fechar o dia** — `painel/fechar-o-dia/?unidade=&dia=[&periodo=1&de=&ate=]`, só o dono
+>   (`OPERADOR` leva 403 e não vê o atalho). Entradas: *"Fechar este dia"* na agenda do dia (não em
+>   dia passado), *"Fechar o dia"* em cada dia com cliente de *Próximas semanas*, e *"Fechar com os
+>   clientes"* na recusa P5 do *"Fechar horário"*, com o período preenchido. Período sem cliente:
+>   *"Nenhum cliente agendado nesse período."* e o *"Fechar horário"* que já existe. O POST leva os
+>   pets e o *"devolver R$ X"* da tela; relido sob a trava, **se mudou, nada acontece** (*"A lista
+>   mudou"*, §4.18). A reserva com pet que já chegou, já foi atendido ou não compareceu fica inteira
+>   e a tela diz. Depois: a **página
+>   do fechamento** (`painel/fechamentos/<uuid>/`), com o desfecho de cada reserva.
+> - **Reserva paga: remarcar leva o Pix** (`cancelamentos.md` §5.3) — a tela do tutor *"Escolher
+>   outro horário"* (`meus-agendamentos/<uuid>/outro-horario/`, só do tutor da reserva) mostra os
+>   horários livres do mesmo pet shop até o prazo, com *"Prefiro a devolução"* embaixo; depois do
+>   prazo, o texto da devolução e *"Agendar de novo"*. Detalhe, *"Reserva criada"* e a lista dizem
+>   *"O {pet shop} precisou cancelar"* — **nunca *"não recebeu o Pix"***. O *"em até N horas"* da
+>   devolução é o congelado no fechamento. Quem não tinha pago lê também *"Se você já fez o Pix,
+>   fale com o {pet shop}"*. Recusa na escolha (horário ocupado, o pet já marcado no horário) volta
+>   à tela com a mensagem (409), nunca 500.
+> - **Devolver pelo Pix** — cartão no topo da agenda do dia, só do dono, com *"Ligar"* e
+>   *"Devolvi o Pix"* (confirma o valor, sem desfazer); também na página do fechamento.
+> - **Relatório** — aba ao lado do Resultado (`painel/resultado/relatorio/?periodo=hoje|semana|mes`);
+>   **Vendas = a Receita do Resultado** no mesmo período (concluídos pelo combinado + taxi dog uma
+>   vez por reserva); por profissional com a linha *"Taxi dog"* ou por van (*"Sem van"* se houver);
+>   mais vendidos até 5; clientes novos = o primeiro concluído neste pet shop cai no período.
+> - **Minha confiabilidade** — `painel/confiabilidade/?dias=30|90`; a base e o atraso pelo tipo
+>   estão no `architecture.md` §6 (13/12). *"Seus cancelamentos"* lista os fechamentos com link
+>   para a página do fechamento. O menu lateral é da T-075 (**G135 (f)**).
+> - Sem mock: *"Escolher outro horário"* levando o Pix, o cartão *"Devolver pelo Pix"* e a página do
+>   fechamento — pendência aberta para o designer (`docs/telas.md`, **G135 (d)**).
+
 #### 17.11.18 Painel da equipe — interno
 
 > ✅ ***É o back-office da dona, com ações*** (§17.11.19 E). O que

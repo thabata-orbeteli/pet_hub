@@ -48,6 +48,8 @@ from agendamentos.models import (
     Agendamento,
     AtorTipo,
     Bloqueio,
+    FechamentoAgenda,
+    MotivoCancelamento,
     Origem,
     ParadaMovel,
     PedidoRemarcacao,
@@ -222,12 +224,14 @@ def _candidatos_movel(reserva, ativos, primeiro, ultimo, evitar):
     return resultado
 
 
-def horarios_livres(reserva, *, evitar=()):
+def horarios_livres(reserva, *, evitar=(), agendamentos=None):
     """TODOS os horários livres em que os pets ativos da reserva cabem juntos, com o
     mesmo arranjo de hoje, dentro da antecedência de qualquer agendamento — fora o
     horário atual e os de `evitar`. `[(inicio, movimentos)]`, em ordem de início.
-    A remarcação pelo tutor (T-033) lista daqui, por dia."""
-    ativos = _ativos_da_reserva(reserva)
+    A remarcação pelo tutor (T-033) lista daqui, por dia. `agendamentos`: o molde,
+    no lugar dos pets ativos — os cancelados pelo fechamento do dia (T-035), que
+    voltam numa reserva nova com o mesmo arranjo."""
+    ativos = _ativos_da_reserva(reserva) if agendamentos is None else list(agendamentos)
     if not ativos:
         return []
     primeiro, ultimo = janela_de_antecedencia(reserva.fornecedor, taxi_dog=reserva.taxi_dog)
@@ -547,7 +551,10 @@ def _depois_da_resposta(pedido, saiu):
     except Exception:
         logger.exception("Fechar as paradas esvaziadas falhou depois do pedido %s.", pedido.pk)
     try:
+        # A rede inteira, não só este pedido: o pet que ficou num "Fechar o dia"
+        # também pode sair respondendo a um pedido (T-035).
         fechar_buracos_do_periodo(PedidoRemarcacao.objects.filter(pk=pedido.pk))
+        fechar_buracos_do_periodo()
     except Exception:
         logger.exception("Fechar o horário do período falhou depois do pedido %s.", pedido.pk)
 
@@ -558,38 +565,57 @@ def fechar_buracos_do_periodo(pedidos=None):
     pedido, e pela rede (horizonte diário, expiração do Pix) quando sai por
     outro caminho (cancelamento, Pix expirado, remarcação direta). Ainda com
     cliente ali, `BloqueioComReserva` e fica para a próxima. Idempotente: o
-    pedaço já fechado não fecha de novo. Devolve quantos fechou."""
+    pedaço já fechado não fecha de novo. Devolve quantos fechou.
+
+    A rede (sem `pedidos`) fecha também os pedaços do *"Fechar o dia"* (T-035) em que
+    ficou cliente (`FechamentoAgenda.fechar_ao_sair`): o dia fechado não volta à venda
+    quando ele sai (`cancelamentos.md` §5.3)."""
+    rede = pedidos is None
     if pedidos is None:
         pedidos = PedidoRemarcacao.objects.filter(alcance=PedidoRemarcacao.Alcance.PERIODO, periodo_ate__gte=hoje_parede())
     fechados = 0
     for pedido in pedidos.exclude(fechar_ao_sair=[]).select_related("reserva"):
-        for pedaco in pedido.fechar_ao_sair:
-            inicio = max(datetime.datetime.fromisoformat(pedaco["inicio"]), agora())
-            fim = datetime.datetime.fromisoformat(pedaco["fim"])
-            if fim <= inicio:
-                continue
-            ja = Bloqueio.objects.filter(
-                profissional_id=pedaco["profissional"], inicio__lte=inicio, fim__gte=fim
-            ).exists()
-            if ja:
-                continue
-            try:
-                salvar_bloqueio(
-                    Bloqueio(
-                        fornecedor_id=pedido.reserva.fornecedor_id,
-                        profissional_id=pedaco["profissional"],
-                        inicio=inicio,
-                        fim=fim,
-                        motivo=MOTIVO_DO_PERIODO,
-                    )
+        fechados += _fechar_pedacos(
+            pedido.reserva.fornecedor_id, pedido.fechar_ao_sair, MOTIVO_DO_PERIODO, f"do pedido {pedido.pk}"
+        )
+    if rede:
+        for fechamento in FechamentoAgenda.objects.filter(fim__gt=agora()).exclude(fechar_ao_sair=[]):
+            motivo = (fechamento.motivo_texto or MotivoCancelamento(fechamento.motivo).label)[
+                : Bloqueio._meta.get_field("motivo").max_length
+            ]
+            fechados += _fechar_pedacos(
+                fechamento.fornecedor_id, fechamento.fechar_ao_sair, motivo, f"do fechamento {fechamento.pk}"
+            )
+    return fechados
+
+
+def _fechar_pedacos(fornecedor_id, pedacos, motivo, de_quem):
+    fechados = 0
+    for pedaco in pedacos:
+        inicio = max(datetime.datetime.fromisoformat(pedaco["inicio"]), agora())
+        fim = datetime.datetime.fromisoformat(pedaco["fim"])
+        if fim <= inicio:
+            continue
+        ja = Bloqueio.objects.filter(profissional_id=pedaco["profissional"], inicio__lte=inicio, fim__gte=fim).exists()
+        if ja:
+            continue
+        try:
+            salvar_bloqueio(
+                Bloqueio(
+                    fornecedor_id=fornecedor_id,
+                    profissional_id=pedaco["profissional"],
+                    inicio=inicio,
+                    fim=fim,
+                    motivo=motivo,
                 )
-                fechados += 1
-            except BloqueioComReserva:
-                # Ainda tem cliente no pedaço (o atingido, ou outro que entrou
-                # antes deste fechar): a próxima passada tenta de novo.
-                logger.info("Pedaço do período do pedido %s ainda ocupado; fica para a próxima.", pedido.pk)
-            except Exception:
-                logger.exception("Fechar o pedaço do período do pedido %s falhou.", pedido.pk)
+            )
+            fechados += 1
+        except BloqueioComReserva:
+            # Ainda tem cliente no pedaço (o atingido, ou outro que entrou
+            # antes deste fechar): a próxima passada tenta de novo.
+            logger.info("Pedaço %s ainda ocupado; fica para a próxima.", de_quem)
+        except Exception:
+            logger.exception("Fechar o pedaço %s falhou.", de_quem)
     return fechados
 
 

@@ -27,7 +27,7 @@ MensagemEnviada
                   | CHAMADA_FILA | CHAMADA_TAXI
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
                   | PEDIDO_REMARCAR (N13, T-024) | BUSCA_NAO_FEITA (G63, T-032)
-                  | REMARCADO (G125 (a), T-033)
+                  | REMARCADO (G125 (a), T-033) | FECHOU_O_DIA (T-035)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
@@ -48,7 +48,10 @@ MensagemEnviada
 > ✅ **Exceção: a consulta de atraso (`ATRASO_1H30`) nunca vira `PASSOU_DO_MOMENTO`** *(12/12/2026,
 > Thábata — T-089)*. Ela não é aviso, é um **direito do tutor** (`cancelamentos.md` §7): enquanto o
 > pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
-> até a meia-noite do dia; o que ficou `AGENDADO` depois disso é do fechamento do dia (T-035).
+> até a meia-noite do dia. ⚠️ *Corrigido em 13/12/2026 (T-035):* o que ficou `AGENDADO` depois
+> disso **não** é do fechamento do dia — *"Fechar o dia"* é do dono, para um dia que ainda não
+> passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G134**
+> (`architecture.md` §7).
 
 > ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
 > as transições do último dia) — quem o grava não chama ninguém. `→ AGENDADO` é o
@@ -107,6 +110,19 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
 > lendo o `REAGENDADO`; respeita a janela e não sai depois do início novo. Na régua, **M2–M4 levam a
 > faixa = quantas remarcações a reserva teve**, então a M2 do horário novo convive com a do velho
 > na trava; a proximidade (`notificacoes.md` §2.2) conta da última remarcação. A M1 fica na faixa 0.
+>
+> ✅ **`FECHOU_O_DIA` e o Pix herdado (T-035, 13/12/2026)** — a sexta: da **reserva**, faixa 0,
+> lida do `→ CANCELADO` com `dados.fechamento` (o filtro do `FALTA_PAGAMENTO` já não a pega: o
+> motivo é C7, não a falta de pagamento). O template sai de `ReservaFechada.pago` — a mesma fonte
+> da devolução, gravada na transação do fechamento (o `de_status` do evento fica só de reserva, com
+> log): pago → `FECHOU_O_DIA_PAGO`, senão `FECHOU_O_DIA_SEM_PIX`. **Não** respeita a janela, como o *"Fornecedor
+> cancelou"* (§15.3). A reserva que nasce levando o Pix (`cancelamentos.md` §5.3) **pula a M1** —
+> ela pediria o Pix; a régua a reconhece por `ReservaFechada.reserva_nova` — e recebe o `REMARCADO`
+> faixa 0, lido do `CRIADO` com `dados.pix_herdado_de` (respeita a janela; não sai depois do
+> início). A varredura passa a ler o `CRIADO` só com essa chave. Remarcada de novo antes de a
+> confirmação sair, vale só a do `REAGENDADO` (faixa 1 em diante): uma confirmação, a do horário
+> que vale. Com o worker parado além da recuperação, o `FECHOU_O_DIA` vira `PASSOU_DO_MOMENTO` como
+> a régua — decisão aberta no `architecture.md` G139.
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  

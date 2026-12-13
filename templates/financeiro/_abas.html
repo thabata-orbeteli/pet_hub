@@ -1,0 +1,5 @@
+{% comment %}As abas "Resultado · Relatório" (T-035): o lucro e a contagem, lado a lado. Parâmetros: aba ("resultado" ou "relatorio"), url_resultado, url_relatorio.{% endcomment %}
+<nav class="mt-3 flex border-b border-border" aria-label="Resultado e relatório" data-abas>
+    <a href="{{ url_resultado }}" class="flex min-h-toque items-center border-b-2 px-4 text-base font-semibold {% if aba == 'resultado' %}border-brand-primary text-brand-primary{% else %}border-transparent text-text-muted{% endif %}"{% if aba == 'resultado' %} aria-current="page"{% endif %}>Resultado</a>
+    <a href="{{ url_relatorio }}" class="flex min-h-toque items-center border-b-2 px-4 text-base font-semibold {% if aba == 'relatorio' %}border-brand-primary text-brand-primary{% else %}border-transparent text-text-muted{% endif %}"{% if aba == 'relatorio' %} aria-current="page"{% endif %}>Relatório</a>
+</nav>

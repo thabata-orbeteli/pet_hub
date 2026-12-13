@@ -1,0 +1,27 @@
+{% load apresentacao %}
+{% comment %}A reserva cancelada porque o pet shop fechou o dia (T-035 · `cancelamentos.md` §5.3 · `notificacoes.md` §10): no detalhe e na "Reserva criada". Nunca "o pet shop não recebeu o Pix", nunca "automaticamente". Quem pagou escolhe outro horário levando o Pix até o prazo, ou o pet shop devolve pelo Pix no prazo congelado no fechamento (`rf.devolucao_horas`); quem não pagou não tem nada a pagar — e, se já tinha feito o Pix sem a confirmação do pet shop, fala com ele (`cancelamentos.md` §3, exceção 1). Parâmetros: r (ReservaDoTutor com `fechada`), f (o fornecedor).{% endcomment %}
+{% with rf=r.fechada %}
+<section class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-fechada="{{ rf.desfecho }}">
+    <p class="font-semibold">O {{ f.nome }} precisou cancelar o atendimento. Pedimos desculpas.</p>
+    {% if not rf.pago %}
+    <p class="mt-2">Como o Pix ainda não tinha sido feito, não há nada a pagar.</p>
+    <p class="mt-1 text-sm">Se você já fez o Pix, fale com o {{ f.nome }}: ele devolve o valor.</p>
+    <a href="{% url 'carrinho_agendar' f.uuid %}?{% for pet in r.animais %}pet={{ pet.uuid }}{% if not forloop.last %}&amp;{% endif %}{% endfor %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 font-semibold text-brand-primary-fg" data-agendar-de-novo>Agendar de novo</a>
+    {% elif rf.desfecho == "REMARCOU" %}
+    <p class="mt-2">Você escolheu outro horário, levando o Pix.</p>
+    <a href="{% url 'meu_agendamento' reserva_uuid=rf.reserva_nova.uuid %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 font-semibold text-brand-primary" data-horario-novo>Ver o horário novo</a>
+    {% elif rf.devolvido_em %}
+    <p class="mt-2">O {{ f.nome }} registrou a devolução de <strong class="font-semibold">{{ rf.valor_centavos|reais }}</strong> pelo Pix.</p>
+    <p class="mt-1 text-sm">Se não chegou, fale com o pet shop.</p>
+    {% else %}
+    {% if r.remarcar_levando_o_pix %}
+    <p class="mt-2">Escolha outro horário sem custo até <strong class="font-semibold">{{ rf.fechamento.remarcar_ate|ate_o_dia }}</strong>. O Pix que você fez vale para o horário novo.</p>
+    <a href="{% url 'outro_horario' r.reserva.uuid %}" class="mt-3 flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 font-semibold text-brand-primary-fg" data-outro-horario>Escolher outro horário</a>
+    <p class="mt-3">Se preferir não remarcar, o {{ f.nome }} devolve pelo Pix · <strong class="font-semibold">{{ rf.valor_centavos|reais }}</strong></p>
+    {% else %}
+    <p class="mt-2">O {{ f.nome }} devolve pelo Pix · <strong class="font-semibold">{{ rf.valor_centavos|reais }}</strong></p>
+    {% endif %}
+    <p class="mt-1 text-sm">Em até {{ rf.devolucao_horas }} horas, fora {{ BRAND.de }}. Se não chegar, fale com o pet shop.</p>
+    {% endif %}
+</section>
+{% endwith %}

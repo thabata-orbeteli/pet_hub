@@ -62,6 +62,7 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 ### Abertas
 
 37. **Equipe da van no dia (T-090):** onde o Pet Móvel diz, a cada dia e por van, quem foi o motorista e quem foi o banhista/tosador (a mesma pessoa ou duas) — na fila do dia, por van, com troca no meio do dia; e como o detalhe do atendimento mostra quem atendeu. Pedido da Thábata, 12/12/2026.
+38. **Fechar o dia: o que vem depois (T-035):** três telas que a decisão de 13/12/2026 criou (remarcar leva o Pix, `cancelamentos.md` §5.3) e que nasceram sem mock, no padrão das vizinhas — (a) **"Escolher outro horário"** do tutor, levando o Pix, com *"Prefiro a devolução"* embaixo e o estado depois do prazo (`templates/agendamentos/outro_horario.html`, layout do *"Remarcar"*); (b) o cartão **"Devolver pelo Pix"** no topo da agenda do dia, com *"Ligar"* e o diálogo *"Devolveu R$ X para {tutor}?"* (`templates/fechamento/_devolver.html`); (c) a **página do fechamento**, com o desfecho de cada reserva (`templates/fechamento/fechamento.html`); e o bloco da reserva fechada no detalhe do tutor (`templates/agendamentos/_fechada.html`) — `docs/arch/telas.md` §17.11.17, **G135 (d)**.
 
 ### Resolvidas
 

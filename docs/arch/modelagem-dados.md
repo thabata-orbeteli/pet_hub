@@ -1292,7 +1292,8 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 | Remarca com −4h | CLIENTE | CLIENTE | 0% no MVP — consome 1 das 2 |
 | Cancela com −4h | CLIENTE | CLIENTE | retém 25% |
 | Não compareceu | FORNECEDOR *(declarou)* | CLIENTE | retém 50% |
-| Fornecedor fechou o dia | FORNECEDOR | FORNECEDOR | estorno integral |
+| Fornecedor fechou o dia | FORNECEDOR | FORNECEDOR | estorno integral · no MVP, o pet shop devolve pelo Pix (`ReservaFechada`, 3.7.6) |
+| Tutor escolhe outro horário **levando o Pix** da reserva fechada *(T-035)* | CLIENTE | FORNECEDOR | 0% — o Pix pago vai com a reserva nova · **não consome** as 2 remarcações tardias |
 | **Recusa por atraso** | **CLIENTE** | **FORNECEDOR** | **estorno integral** |
 | Busca do taxi dog não realizada → remarca **sem** taxi dog *(G63)* | CLIENTE | CLIENTE | taxi dog retido · consome 1 das 2 |
 | Busca do taxi dog não realizada → remarca **com** taxi dog *(G63)* | CLIENTE | CLIENTE | reserva encerra: taxi dog retido, serviços estornados · reserva nova |
@@ -1369,6 +1370,35 @@ por reserva** e o **horizonte de 30 dias**.
 > `dados = {de, para, remarcacao, tardia, antecedencia_minutos, inicio_original}`. Pet já numa
 > viagem do taxi dog não se remarca por aqui — decisão da Thábata, 11/12/2026 (G125 (b)).
  
+> ✅ **Exceção: o fechamento do dia recria** *(T-035, 13/12/2026 — decisão da Thábata)*. O pet
+> shop que fecha o dia **cancela** (`CANCELADO`, ator e origem `FORNECEDOR`, motivo C7,
+> `dados.fechamento` = o uuid do fechamento) — não move. Quem já pagou escolhe outro horário
+> **levando o Pix**: nasce uma **reserva nova** (`originada_de` = a fechada), com os pets
+> `AGENDADO` desde o `CRIADO` (ator `CLIENTE`, origem `FORNECEDOR`, `dados.pix_herdado_de`), o
+> snapshot e os `ItemAgendamento` copiados dos cancelados — o preço não é recalculado. Duas
+> tabelas (`agendamentos/models/fechamento.py`):
+>
+> ```
+> FechamentoAgenda   fornecedor, inicio, fim (UTC, um dia só), dia_todo,
+>                    motivo (C7), motivo_texto, feito_por,
+>                    remarcar_ate  ← congelado na criação: agora + FECHAR_DIA_REMARCAR_HORAS
+>                    devolucao_horas ← congelado na criação: FECHAR_DIA_DEVOLUCAO_HORAS
+>                    fechar_ao_sair  ← Pet Shop: os pedaços em que ficou cliente (fecham quando ele sai)
+>   CHECK fim > inicio · OUTRO ⇒ texto · remarcar_ate > criado_em · devolucao_horas > 0
+> ReservaFechada     fechamento, reserva (UNIQUE), pago, valor_centavos (o Pix que a tela mostrou),
+>                    desfecho SEM_PIX | AGUARDANDO | REMARCOU | DEVOLUCAO_PEDIDA,
+>                    reserva_nova (UNIQUE, nula), decidido_em, devolvido_em, devolvido_por
+>   CHECK pago=False ⇔ SEM_PIX · pago=False ⇒ valor_centavos = 0
+>         REMARCOU ⇔ reserva_nova · decidido_em ⇔ REMARCOU/DEVOLUCAO_PEDIDA
+>         devolvido ⇒ pago e AGUARDANDO/DEVOLUCAO_PEDIDA (nunca REMARCOU)
+> ```
+>
+> **"A devolver" é derivado na leitura** (§4.2 do `architecture.md`, sem worker): pago, não
+> remarcou, sem `devolvido_em`, e (`DEVOLUCAO_PEDIDA` ou o relógio passou de `remarcar_ate`). O
+> prazo da devolução é (`decidido_em` ou `remarcar_ate`) + `devolucao_horas` (congelado, §4.17). A
+> reserva nova confere **Pix pago = Pix herdado** antes de gravar `REMARCOU` — se a conta não fecha,
+> nada é gravado e a falha é barulhenta (§4.23).
+
 #### 3.7.7 Log para auditoria, coluna para cálculo
  
 O que vai ser **computado em massa** vira **coluna**; o log guarda o **quem-fez-o-quê**.
