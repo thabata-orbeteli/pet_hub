@@ -264,7 +264,7 @@ real (G12).
  
 ```
 Veiculo           fornecedor_id, apelido, placa, capacidade_pets
-Profissional      + funcao: ATENDE | DIRIGE      ← EXCLUSIVO, sem "ambas"
+Profissional      + atende, dirige (bool)        ← as duas podem valer (G134)
 ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id, data,
                   sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
@@ -272,8 +272,8 @@ ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   chegada_real, saida_real
 ```
  
-> ⚠️ **`funcao` é exclusiva**. Não existe "ambas": quem dá banho não
-> dirige o taxi dog. `docs/arch/modelagem-dados.md` §3.2.
+> ✅ **As funções não são exclusivas** *(13/12/2026, G134)*: quem dá banho pode dirigir o taxi
+> dog — só não no mesmo horário. `docs/arch/modelagem-dados.md` §3.2.
  
 **O nome do motorista e a placa vão na mensagem de chamada** — é o que a pessoa confere na
 janela antes de descer.

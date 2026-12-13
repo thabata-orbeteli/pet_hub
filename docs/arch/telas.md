@@ -185,7 +185,8 @@ regra de domínio, campo ou migration nova. O que muda no comando:
   da vez não recriou, senão `--fixo` depois de uma carga completa deixaria os logins de móvel com a
   senha antiga. A saída é a senha e a tabela *login · papel · empresa/unidade · cai em*.
 - **Autoverificação, dentro da transação:** Van e Veiculo nunca no mesmo fornecedor (nem Veiculo em
-  MOVEL, nem Van em FIXO); nenhum agendamento com profissional `DIRIGE`; a unidade sem catálogo
+  MOVEL, nem Van em FIXO); nenhum agendamento com profissional que não atende (G134: quem só
+  dirige); a unidade sem catálogo
   com a matriz de fato vazia; e o teto Σ vagas ≤ vans em toda parada futura, **pela mesma
   `conferir_teto` do produto** — não uma segunda cópia da desigualdade. Preço ≤ 0 **não** é
   conferido: o `CHECK preco_servico_preco_positivo` o impede no banco, e a invariante mora num
@@ -231,7 +232,7 @@ sem migration e sem campo novo.
   - **É dado de demonstração, não declaração do Studio:** o real entra pelo catálogo em lote
     (T-019).
 - **Pet Shop Bom Pelo (demo), fixo com taxi dog.**
-  - Tem veículo, motorista `DIRIGE`, deslocamento, teto e `TAXI_DOG` nos bairros de Santo André.
+  - Tem veículo, motorista (quem dirige; desde a G134, o Paulo atende e dirige), deslocamento, teto e `TAXI_DOG` nos bairros de Santo André.
   - As reservas saem sem taxi dog (T-011).
 - **Equipe como `OPERADOR`.** Banhista, motorista e equipe da van entram como `Membro` OPERADOR da
   unidade (`architecture.md` §6, 15/11). O `Profissional` continua sem `user` (`docs/arch/roadmap.md` §8.3).
@@ -624,6 +625,23 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   profissionais atendem · até 3 clientes ao mesmo tempo"* — a capacidade é derivada, `docs/arch/concorrencia-agenda.md` §10.8 D2) e
   **Próximas semanas** (fechar o dia todo ou alguns horários, com motivo que **só o dono vê**).
   **Horário por profissional segue pelo Admin** (`docs/arch/concorrencia-agenda.md` §10.8 D2, `docs/arch/roadmap.md` §8.12).
+- ✅ **Fechar a agenda de uma pessoa num dia** *(13/12/2026, T-091 — G134)*: a folha *"Fechar"*
+  de *"Mudar só neste dia"* ganha **"De quem"** — *"A loja inteira"* (o padrão) ou cada pessoa
+  que atende, por ordem de cadastro; com uma pessoa só, a pergunta não aparece. É como o dono
+  tira do banho quem vai dirigir o taxi dog naquele horário. Fecha só a agenda dela (o
+  `Bloqueio` com profissional, §10.8 D2), e só os clientes **dela** contam como *"com cliente"*:
+  *"Às 10h Rafael tem cliente agendado (Thor). Feche só os horários livres, ou passe o banho para
+  outra pessoa na agenda do dia."* — sem *"Fechar com os clientes"*, que é da loja inteira.
+  Depois de fechar: *"Agenda de {nome} fechada em {data}. A loja segue com os outros."*; nas
+  próximas semanas o dia mostra *"{nome} · fechado das 8h às 9h"*. O fechamento **recorrente**
+  por pessoa (toda segunda das 8h às 9h) continua no horário por profissional do Admin
+  (`architecture.md` G143). ⚠️ **Nasceu sem mock**, no padrão da folha P5 — layout com o
+  designer (pendência 40 (c)).
+- ✅ **A capacidade do Pet Shop cai nos horários de viagem** *(G134)*: quem atende e dirige sai
+  da grade na janela da viagem dele (`docs/arch/concorrencia-agenda.md` §10.8 D2). O *"3
+  profissionais atendem · até 3 clientes ao mesmo tempo"* da aba *"Horário da loja"* continua
+  contando a equipe; **mostrar a queda nos horários de viagem** (§4.18) fica com o designer
+  (pendência 40), junto da coluna da agenda do dia.
 - **Editar o padrão vale na hora** para as semanas já geradas **onde não há reserva**. **Exceção
   de um dia** (feriado, folga, vaga extra) **só onde não há reserva**. **Com cliente, só muda o nº
   de vagas** (`docs/arch/modelagem-dados.md` §3.5.5.9) — mudar o resto que atinge cliente é o pedido de remarcação (§17.11.11).
@@ -681,7 +699,8 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   *"Concluir e chamar o {próximo}"* (`notificacoes.md` §6.1); *"Previsto {hora} · combinado
   {hora}"* quando a fila desliza (`architecture.md` §4.17, `docs/arch/modelagem-dados.md` §3.6.9); **aviso de 1h de atraso** (C8); *"Não
   compareceu"* **só após o fim do bloco + 15 min, até o fim do dia** (`cancelamentos.md` §4.1,
-  `architecture.md` §4.2); **remanejar** van ou profissional pelo menu *"…"* (só os livres; registra *"Previsto ·
+  `architecture.md` §4.2); **remanejar** van ou profissional pelo menu *"…"* (só os livres —
+  ✅ *(G134)* "livre" é **sem banho e sem viagem do taxi dog** no horário; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
   `notificacoes.md` §6.4).
 - ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
@@ -700,6 +719,12 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **por pet** a espera na gaiolinha e o tempo fora de casa; **alerta de teto** (N8) e de **pets
   da mesma reserva voltando separados** (P3), com a **preferência de volta do tutor** (P5,
   `multiplos-pets.md` §3.2.2); **nada é bloqueado** (`architecture.md` §4.19); capacidade em pets (`docs/arch/modelagem-dados.md` §3.5.4.1).
+  ⚠️ **A exceção** *(13/12/2026, G134 — T-091)*: **o motorista que tem banho na janela é
+  recusado**, como o motorista ou o veículo em duas viagens — é uma pessoa em dois lugares, não
+  julgamento de composição. Vale ao montar e no *"Trocar motorista ou veículo"*: *"Rafael tem
+  banho marcado das 14h às 15h. Escolha outro motorista, ou passe o banho para outra pessoa na
+  agenda do dia."* (`docs/arch/concorrencia-agenda.md` §10.2). O estado no mock fica com o
+  designer (pendência 40).
 - **Motorista:** paradas em ordem; *"A caminho"* (dispara o *"desça com o pet"* **só para os pets
   da viagem**, `notificacoes.md` §5.2) → *"Cheguei"* → *"Com o pet"* (ida) / *"Entregue"* (volta);
   **horários reais gravados** (`docs/arch/modelagem-dados.md` §3.7.7); *"Vai atrasar no trajeto?"*.
@@ -1032,6 +1057,13 @@ pessoa da plataforma com acesso ao back-office.
       quantas continuam.
     - **Remover uma van ou um profissional:** **bloqueado enquanto houver reserva futura alocada
       a ele.** A tela lista essas reservas com *"Remanejar"*.
+    - ✅ **Tirar uma função** *(13/12/2026, G134 — T-091)*: tirar *"atende"* de quem tem banho por
+      terminar, ou *"dirige"* de quem é motorista de viagem por terminar, é **bloqueado** como
+      remover a pessoa — *"Rafael tem banho marcado em 21/09 às 14h. Passe os banhos para outra
+      pessoa na agenda do dia antes."* · *"Rafael é motorista do taxi dog em 21/09 às 14h.
+      Troque o motorista da viagem antes."* Remover a pessoa também olha a **viagem futura**.
+      A regra está em `agendamentos.services.funcoes_do_profissional` (o Admin já a usa); a
+      seção *"Equipe"* da T-076 chama `salvar_profissional`.
     - **Endereço da loja:** regra do item 16.
     - **A mudança de cadastro nunca cancela nada sozinha.** Para desfazer o que já foi vendido, o
       dono usa os fluxos existentes: pedido de remarcação (G61, §17.11.11) ou fechar o dia
