@@ -920,6 +920,11 @@ pessoa da plataforma com acesso ao back-office.
 
 **A. Cadastro do fornecedor** (pendência 14) → **T-070**
 
+> ✅ ***Equipe e vans: a função não é exclusiva*** *(13/12/2026, Thábata — `architecture.md`
+> G134 (g))*: a mesma pessoa pode atender e dirigir. Para enviar (item 4), o Pet Shop precisa de
+> pelo menos uma pessoa que atende, e **o Pet Móvel, de pelo menos uma que atende e uma que dirige
+> a van** — pode ser a mesma. A etapa entrou na T-070 com uma função só; quem ajusta é a T-090.
+
 1. **O fornecedor se cadastra sozinho no MVP.** **CNPJ obrigatório**: o sistema confere só os
    dígitos verificadores, sem API. **Razão social obrigatória**, num campo separado do nome
    exibido ao tutor.
@@ -930,10 +935,7 @@ pessoa da plataforma com acesso ao back-office.
    → onde atende → equipe e vans → catálogo → vagas → chave Pix → *"Enviar para análise"*. **Dá
    para salvar como rascunho e continuar depois.**
 4. **Obrigatórios para enviar:** empresa, onde atende, equipe e vans, chave Pix. **Catálogo e
-   vagas podem ficar para depois da aprovação.** ✅ *(13/12/2026, Thábata — `architecture.md`
-   G134 (g))* **Equipe e vans:** no Pet Shop, pelo menos uma pessoa que atende; **no Pet Móvel,
-   pelo menos uma que atende e uma que dirige a van** — pode ser a mesma pessoa, porque a função
-   não é exclusiva.
+   vagas podem ficar para depois da aprovação.**
 5. **Status:** `RASCUNHO → EM_ANALISE → APROVADO | RECUSADO`.
    - `RECUSADO` corrige e volta a `EM_ANALISE`.
    - `APROVADO ↔ PAUSADO`.

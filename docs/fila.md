@@ -350,17 +350,10 @@ empresa → onde atende → equipe e vans → catálogo → vagas → chave Pix 
   padrão; fora do `atomic` do Admin, uma falha no segundo passo deixa um fornecedor sem as
   políticas — a linha ausente que o §4.9 proíbe. O autocadastro cria dentro de
   `transaction.atomic()` (ou o `save()` passa a abrir uma), com teste da falha no meio.
-- *(13/12/2026, Thábata — `architecture.md` G134)* **a função não é exclusiva:** na etapa
-  *"Equipe e vans"* a mesma pessoa pode atender e dirigir, no Pet Shop (o taxi dog) e no Pet
-  Móvel (a van); teste: pessoa com as duas funções, nos dois tipos. **Para enviar:** no Pet Shop,
-  pelo menos uma pessoa que atende; **no Pet Móvel, pelo menos uma que atende e uma que dirige**,
-  podendo ser a mesma (G134 (g), `docs/arch/telas.md` §17.11.19 item 4); teste do Pet Móvel sem
-  ninguém que dirige.
 - tela: `/para-pet-shops` e as etapas, nos três tamanhos — pendência **14**.
 
 **Para se.** depois da T-069 e da T-080 · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **14**, **35**, item (a), e **40** · a forma do
-campo da função (G134 (a)) não estiver fechada.
+*"Pendências para o designer"* (`docs/telas.md`) — **14** e **35**, item (a).
 
 ### T-071 · chave Pix e mudanças pendentes
 
@@ -614,9 +607,13 @@ ator) · `docs/telas.md`, *Pendências para o designer* **37**.
   (`fila-do-dia.html` F12–F22; regra em `docs/arch/telas.md` §17.11.12).
 
 **Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`) — **37** · a forma do campo da função (G134 (a)) não estiver fechada · a forma do
-registro (tabela própria, a partir de qual atendimento) cair no "decida e registre" com limite
-(base de outra tarefa, agenda).
+(`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair
+no "decida e registre" com limite (base de outra tarefa, agenda) · *(13/12/2026)* a forma do campo
+da função não exclusiva (G134 a) não estiver fechada com o arquiteto. **Esta tarefa também
+ajusta a etapa *"Equipe e vans"* do autocadastro** (T-070, #163, `fornecedores/cadastro.py` e
+`templates/cadastro/`): hoje ela aceita uma função só por pessoa e recusa `DIRIGE` no Pet Móvel;
+com a G134 a pessoa pode ter as duas, e o Pet Móvel passa a exigir **pelo menos uma pessoa que
+dirige** para enviar (`cadastro-fornecedor.html` 9, 10, CT2).
 
 ### T-075 · navegação do painel e troca de papel
 
