@@ -71,3 +71,4 @@
 - T-034 · avaliação + contestação do não comparecimento · #151
 - T-048 · fechar a E6 (notificações) · #155
 - T-033 · tutor: cancelar, remarcar, consulta por atraso · #154
+- T-038 · coordenada digitada pela dona na aprovação, no back-office (só Pet Shop) · #156

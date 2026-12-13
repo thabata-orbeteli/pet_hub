@@ -326,40 +326,6 @@ processo.
 
 **— Busca completa —**
 
-### T-038 · coordenada digitada pela dona na aprovação, no back-office (só Pet Shop)
-
-| | |
-|---|---|
-| **Etapa** | busca |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-> Geocodificação
-> é step 2 — sem custo novo antes do teste (`architecture.md` §6, linha de 19/11).
-
-> Coordenada **digitada pela dona na
-> aprovação, no back-office, só para Pet Shop** (`docs/arch/telas.md` §17.11.19 item 9). Pet
-> Móvel não tem coordenada. O Django Admin fica só para emergência.
-
-**Objetivo.** Coordenada do Pet Shop (latitude e longitude) **digitada pela dona na aprovação, no
-back-office**, com validação de faixa; Pet Móvel sem coordenada; sem serviço de geocodificação,
-sem dependência nova. Esta tarefa faz a regra e o serviço; **o campo na tela de aprovação é da
-T-072**, que chama esse serviço. Até lá, o seed preenche a coordenada dos Pet Shops.
-
-**Referência.** G21 · `docs/arch/modelagem-dados.md` §3.8.5, `docs/arch/seguranca-lgpd.md` §16.3,
-`docs/arch/telas.md` §17.11.19 item 9, `architecture.md` §6 (19/11).
-
-**Pronto quando.**
-- testes: coordenada fora da faixa é recusada no campo, nas portas que existirem (serviço e
-  Admin, que continua porta de emergência), e a válida passa (controle); **Pet Móvel não recebe
-  coordenada**; o endereço do tutor nunca ganha coordenada; nenhuma chamada de rede.
-- tela: o campo na aprovação do back-office vem na T-072 — aqui, o dado para a T-039.
-
-**Para se.** —
-
 ### T-039 · distância em km, ordenação e nota na busca
 
 | | |
