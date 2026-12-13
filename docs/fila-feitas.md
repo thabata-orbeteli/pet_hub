@@ -74,3 +74,4 @@
 - T-038 · coordenada digitada pela dona na aprovação, no back-office (só Pet Shop) · #156
 - T-078 · texto provisório da política e dos termos · #158
 - T-036 · resultado do mês + custos lançados pelo dono · #152
+- T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado · descartado: a fila roda na nuvem; o rodar-fila.sh local não é usado — riscos guardados no G134 (13/12/2026, Thábata)
