@@ -212,43 +212,6 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Notificações —**
-
-### T-048 · fechar a E6 (notificações)
-
-| | |
-|---|---|
-| **Etapa** | E6 |
-| **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — obrigatório `revisor-de-notificacoes` (`claude/orquestracao-e-modelos.md` §10.6) |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; `/code-review` local com esforço **alto**, rodado pela Thábata
-(obrigatório); sem bloqueante, tag `etapa/E6-fechada` e arquivar a tarefa.
-
-> *(11/12/2026, primeira sessão.)* **Os itens 1 e 2 foram feitos** sobre o recorte
-> **`etapa/E3.5-fechada`..`b72eecf`** — inteiro, por decisão da Thábata: inclui o que já tinha
-> entrado da E4 (T-018, T-019, T-023, T-025, T-029), a T-086, a T-087 e a T-064; fixo em
-> `b72eecf`, e a T-049 começa em `etapa/E6-fechada`. Os achados estão em `docs/status.md` §14.
-> **Item 1:** os blocos *"Mensagens simuladas"* e *"Saúde"* do painel da equipe seguem *"Ainda
-> não disponível"* e **não bloqueiam** (decisão da Thábata) — **G120**. **Um bloqueante** virou
-> tarefa, a **T-088** (as mensagens por evento), e os não bloqueantes têm dono — PR #140.
->
-> *(11/12/2026, item 3.)* O `/code-review` alto da Thábata trouxe seis achados: quatro já
-> estavam no §14 e dois são novos, **A90** e **A91** (→ **G124**). **Nenhum bloqueante novo**
-> (decisão da Thábata). **Falta só o item 4:** **a tag vai em `b72eecf`**, o commit revisado,
-> depois de a T-088 entrar; e arquivar.
-
-**Referência.** `docs/arch/telas.md` §17.4 · processo · a última tag é `etapa/E3.5-fechada`.
-
-**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
-processo.
-
-**Para se.** depois da T-021 e da T-067 e da T-022 e da T-088 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
-
 **— Telas finais —**
 
 ### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
