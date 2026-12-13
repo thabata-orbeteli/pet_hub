@@ -961,6 +961,18 @@ pessoa da plataforma com acesso ao back-office.
     - o painel de hoje (o que já existia no §17.11.18, T-065).
 23. **"Movimentado pelo app"** por fornecedor: **Pix confirmado menos devoluções**, com reservas,
     pets atendidos e ticket médio, em 7 dias, 30 dias e no mês. **Nunca "ganhos".**
+
+    23a. **As regras do número** *(13/12/2026, Thábata — tiraram o "Dinheiro sem regra escrita"
+    da T-073)*:
+    1. **Devolução é o que o pet shop marcou como devolvido no app.** Ex.: o Pix de R$ 60 da Mel
+       foi devolvido e marcado → o movimentado dela fica R$ 0. Sem a marcação, nada é
+       descontado — o valor que a escada calcula no cancelamento (T-033) não conta sozinho.
+       *A marcação ainda não existe no app* (T-073, *Para se*).
+    2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*). Ex.: Pix
+       confirmado em 30/11 para um banho em 02/12 entra em novembro.
+    3. **"Reservas" e o ticket médio contam só as reservas com Pix confirmado**; as expiradas
+       sem Pix ficam de fora. Ticket médio = movimentado ÷ essas reservas.
+    4. **"Pets atendidos" são só os `CONCLUIDO`.**
 24. **Toda ação tem confirmação. A página se atualiza sozinha a cada 1 minuto.**
 25. **Permissão nova "ver custos da plataforma", só da dona** (`docs/arch/modelagem-dados.md`
     §3.9.7).

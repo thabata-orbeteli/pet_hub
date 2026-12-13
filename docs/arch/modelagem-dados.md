@@ -2049,9 +2049,9 @@ em `custos.md`, agora lançado e somado. → **T-074**.
    >   (3.9.4 item 7). Não existe "mês fechado".
    > - **O que não se transpõe do 3.9.4:** o limite *"nunca antes do mês em que o pet shop entrou
    >   na plataforma"* não tem par aqui — a Pet Hub não "entra" em lugar nenhum. O desenho
-   >   recomendado é **sem limite inferior** (o domínio e o advogado de antes do lançamento são
-   >   custo dela), e o **acumulado** começa no mês do primeiro custo lançado. *Recomendação, não
-   >   decisão fechada — a T-074 confirma com a Thábata se um limite for preciso.*
+   >   decidido é **sem limite inferior** (o domínio e o advogado de antes do lançamento são
+   >   custo dela), e o **acumulado** começa no mês do primeiro custo lançado *(13/12/2026,
+   >   Thábata)*.
    > - **Tabela própria**, copiando o desenho de `TrechoCusto`/`valor_no_mes` da T-036 (item 1),
    >   sem `CustoVan` nem `ParteDoTrecho`.
 3. **Total do mês e acumulado desde o início.** Espaço reservado para a **receita (comissão)** no

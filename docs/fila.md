@@ -554,16 +554,10 @@ devoluções, com reservas, pets atendidos e ticket médio, em 7 dias, 30 dias e
   - a ficha do cliente → 403 para quem não é da equipe.
 - tela: fichas e lista de clientes — pendência **15**.
 
-**Para se.** depois da T-072 · Dinheiro sem regra escrita nos docs — o movimentado exibe valor
-(§10.4 item 2). *(13/12/2026, conferido: **segue parada**. O §17.11.19 item 23 diz só "Pix
-confirmado menos devoluções", e faltam quatro regras: **(1) o que é "devolução" no MVP** — a
-plataforma não vê o Pix de volta; o sistema grava só o percentual retido no evento do
-cancelamento (T-033), então a devolução seria o valor calculado pela escada, o que o pet shop
-marcar como devolvido, ou nada até o step 2; **(2) qual data põe a reserva no período** — a do
-*"Recebi o Pix"*, a do atendimento ou a do cancelamento; **(3) quais reservas contam** em
-"Reservas" e no ticket médio — só as com Pix confirmado, e se a cancelada com devolução total
-sai; **(4) "pets atendidos"** — só os `CONCLUIDO`, ou também os do período ainda por vir.
-Quem decide é a Thábata.)* · houver
+**Para se.** depois da T-072 · *(13/12/2026, Thábata: as quatro regras do movimentado estão
+escritas no `docs/arch/telas.md` §17.11.19 item 23a.)* · a marcação *"devolvido"* do pet shop
+(item 23a, regra 1) não existe no app: em que tela ela fica e se esta tarefa a constrói é decisão
+— muda o que o pet shop vê · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
 **15**.
 
