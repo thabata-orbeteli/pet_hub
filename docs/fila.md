@@ -214,37 +214,6 @@ lê as duas listas.
 
 **— Telas finais —**
 
-### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As três telas finais do painel.
-
-**Referência.** `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5, §8.
-
-**Pronto quando.**
-- testes: `OUTRO` exige texto; horário reservado só fecha pelo fluxo com cliente; relatório por
-  van ou por profissional; confiabilidade só para o dono (`OPERADOR` → 403).
-- (`docs/arch/telas.md` §17.11.17, `cancelamentos.md` §5.3):
-  - devolução **pelo pet shop, pelo Pix, em até 24 horas** — nenhum texto diz "automaticamente";
-  - reservas aguardando Pix no dia fechado são canceladas **sem devolução**, com mensagem própria
-    (`notificacoes.md` §10);
-  - o atalho *"Fechar este dia"* na agenda do dia **só para o dono**;
-  - teste: o operador não acessa fechar o dia (403).
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A36)* a reserva paga e cancelada
-  pelo *"Fechar o dia"* não pode mostrar ao tutor *"o pet shop não recebeu o Pix"* (o texto de
-  hoje da *"Reserva criada"*): o texto do cancelado lê `dados["motivo"]` — ver a T-033.
-- tela: `painel-fechar-relatorio-confiabilidade.html` — pendência **31**.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **31**.
-
 ### T-036 · resultado do mês + custos lançados pelo dono
 
 | | |
