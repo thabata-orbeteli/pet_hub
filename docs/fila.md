@@ -245,56 +245,6 @@ lê as duas listas.
 
 **Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **31**.
 
-### T-036 · resultado do mês + custos lançados pelo dono
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `parado` — as 6 Dúvidas respondidas em 12/12 (`architecture.md` §6); falta só o merge manual (migration `financeiro/0001`) |
-| **Merge** | `manual` |
-
-> `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
-> e segurança (`OPERADOR` não vê dinheiro, `docs/arch/seguranca-lgpd.md` §16.2).
-
-> Merge manual: revisor sensível.
-
-> Não espera o **G25** — a semente de categorias é observada no teste, nos custos
-> que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
-
-**Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
-**custos lançados pelo dono, numa tela própria, nos três
-tamanhos** — categoria opcional, *"De qual van?"* / *"Da empresa"* com **Não dividir** ou
-**Dividir entre** todas as vans ativas ou as marcadas — igual, pelo faturamento ou valor por
-van (decisão de 12/12) —, **trechos de valor**, regra do passado e a linha **"Custos
-sem divisão"**.
-
-**Referência.** `docs/arch/telas.md` §17.11.15, `docs/arch/modelagem-dados.md` §3.9.4, §3.9.5, §3.9.6, `architecture.md` §4.20.
-
-**Pronto quando.**
-- testes: a margem usa a van que atendeu; o rateio nos três estados fecha com o total; custo
-  recorrente repete no mês; `OPERADOR` não vê.
-- migration: o model de custo **ainda não existe no código** — nasce com a **relação
-  custo ↔ vans** (as unidades que dividem) e os **trechos de valor** (mês de início + mês de
-  encerramento).
-- testes:
-  - rateio só entre as vans escolhidas (Igual e Pelo faturamento);
-  - *"Não dividir"* fica fora da margem das vans;
-  - soma dos resultados com rateio das vans − custos sem divisão = resultado da empresa
-    (o exemplo do §3.9.5 fecha em R$ 7.500);
-  - sem categoria, grava `OUTRO`;
-  - editar um trecho não altera meses anteriores a ele, nem apaga mudança posterior;
-  - encerrar remove as mudanças marcadas depois do mês de encerramento e mantém as anteriores;
-  - começo retroativo limitado ao mês de entrada do pet shop;
-  - mudança no passado pede confirmação listando os meses afetados;
-  - o operador não vê (403).
-- tela: `custos-pet-shop.html` (lançamento, nos três tamanhos) e `resultado-do-mes.html` —
-  pendência **27** *(resolvida)*.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **27**.
-
 ### T-049 · fechar a E4
 
 | | |
