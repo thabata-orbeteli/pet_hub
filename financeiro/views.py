@@ -26,6 +26,8 @@ from contas.acesso import exige_membro, unidade_do_dono
 from fornecedores.models import Fornecedor
 
 from .models import CategoriaCusto, CustoFornecedor
+from .services.relatorio import PERIODOS as PERIODOS_DO_RELATORIO
+from .services.relatorio import relatorio as relatorio_do_periodo
 from .services.custos import (
     DadosDoCusto,
     PedeConfirmacao,
@@ -135,7 +137,30 @@ def resultado(request):
             "mes_curto": nome_curto(mes),
             "r": resultado_do_mes(fornecedor, mes),
             "url_custos": _url("custos", fornecedor, mes),
+            "url_relatorio": f"{reverse('relatorio')}?unidade={fornecedor.uuid}",
             **_navegacao(fornecedor, mes, "resultado_do_mes"),
+        },
+    )
+
+
+# ─── Relatório (T-035) ───
+
+
+@exige_membro
+def relatorio(request):
+    """Ra–Rc, R2a–R2c — `?periodo=hoje|semana|mes`. Só o dono (§16.2): o OPERADOR
+    não vê dinheiro."""
+    fornecedor = unidade_do_dono(request)
+    r = relatorio_do_periodo(fornecedor, request.GET.get("periodo", "mes"))
+    return render(
+        request,
+        "financeiro/relatorio.html",
+        {
+            "fornecedor": fornecedor,
+            "movel": fornecedor.tipo == Fornecedor.Tipo.MOVEL,
+            "r": r,
+            "periodos": PERIODOS_DO_RELATORIO.items(),
+            "url_resultado": f"{reverse('resultado_do_mes')}?unidade={fornecedor.uuid}",
         },
     )
 

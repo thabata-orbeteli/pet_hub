@@ -44,6 +44,7 @@ no trajeto?"* — mora em `deslize_da_fila.py` (T-026).
 """
 
 import datetime
+import logging
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -56,6 +57,8 @@ from agendamentos.services.reserva import HorarioOcupado
 from fornecedores.models import Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
+
+logger = logging.getLogger(__name__)
 
 # O status do atendimento (§17.11.12), sempre com ícone na tela. A chave é a do
 # ícone no template; "Atrasado" é da consulta de atraso (T-089).
@@ -238,11 +241,27 @@ def ler_peso(texto):
     return peso
 
 
-@transaction.atomic
 def concluir_atendimento(membro, agendamento_uuid, *, peso_kg=None, registro_tecnico="", momento=None):
     """A conclusão: `EM_ANDAMENTO → CONCLUIDO`, com o fim real, o peso medido e
     *"O que foi feito"*, os dois opcionais. O peso também vai nos `dados` do
-    evento: é a medição "com autor e horário" (§4.5) — o evento já tem os dois."""
+    evento: é a medição "com autor e horário" (§4.5) — o evento já tem os dois.
+
+    Depois do commit, a rede do horário que ficou aberto só por um cliente: quem
+    fica num *"Fechar o dia"* (ou num *"Só por um período"*) é quem já está no
+    banho, e a saída dele é esta — terminou antes do fim combinado, o resto do
+    pedaço não volta à venda (T-035). Falha vai para o log, sem desfazer (§4.23)."""
+    agendamento = _concluir(membro, agendamento_uuid, peso_kg, registro_tecnico, momento)
+    from agendamentos.services.pedido_remarcacao import fechar_buracos_do_periodo
+
+    try:
+        fechar_buracos_do_periodo()
+    except Exception:
+        logger.exception("Fechar o horário que ficou aberto falhou depois da conclusão (agendamento %s).", agendamento.pk)
+    return agendamento
+
+
+@transaction.atomic
+def _concluir(membro, agendamento_uuid, peso_kg, registro_tecnico, momento):
     momento = momento or agora()
     registro_tecnico = (registro_tecnico or "").strip()
     if len(registro_tecnico) > parametro("REGISTRO_TECNICO_MAX_CARACTERES"):

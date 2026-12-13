@@ -20,9 +20,10 @@ import datetime
 
 from django.db.models import Min, Prefetch
 
-from agendamentos.models import Agendamento, PedidoRemarcacao, Reserva, StatusAgendamento
+from agendamentos.models import Agendamento, PedidoRemarcacao, Reserva, ReservaFechada, StatusAgendamento
 from agendamentos.services.agenda_do_dia import pix_no_prazo
 from agendamentos.services.cancelamento import valor_do_pix
+from agendamentos.services.fechamento import ainda_pode_remarcar
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
 from regioes.models import Regiao
@@ -80,6 +81,13 @@ class ReservaDoTutor:
     # T-024 — o pedido de remarcação que ainda espera resposta (selo "Remarcação
     # pedida" e "Escolher outro horário", `tutor-agendamentos.html` A), ou None.
     pedido_de_remarcacao: object = None
+    # T-035 — a `ReservaFechada` quando o pet shop fechou o dia desta reserva: o texto da
+    # reserva cancelada sai dela (nunca *"o pet shop não recebeu o Pix"*), e o tutor que
+    # pagou escolhe outro horário levando o Pix ou pede a devolução.
+    fechada: object = None
+    # Pagou, ainda não decidiu e o prazo de remarcar não passou: o botão *"Escolher
+    # outro horário"* (levando o Pix) aparece.
+    remarcar_levando_o_pix: bool = False
 
     @property
     def selo(self):
@@ -113,7 +121,7 @@ def _consulta(cliente):
         Reserva.objects.filter(cliente=cliente)
         .annotate(primeiro_inicio=Min("agendamentos__inicio"))
         .filter(primeiro_inicio__isnull=False)
-        .select_related("fornecedor", "endereco_regiao__pai")
+        .select_related("fornecedor", "endereco_regiao__pai", "reserva_fechada__fechamento", "reserva_fechada__reserva_nova")
         .prefetch_related(
             Prefetch("agendamentos", queryset=agendamentos),
             Prefetch(
@@ -193,6 +201,7 @@ def _montar(reserva):
         )
         for a, status in vistos
     )
+    fechada = _fechada(reserva)
     total = None
     if situacao != CANCELADA:
         # A36 (T-033): a conta única do valor do Pix — o pet cancelado sai do total.
@@ -211,4 +220,13 @@ def _montar(reserva):
         pedido_de_remarcacao=next(
             (p for p in getattr(reserva, "pedidos_abertos", []) if valendo and inicio > momento), None
         ),
+        fechada=fechada,
+        remarcar_levando_o_pix=fechada is not None and ainda_pode_remarcar(fechada, momento),
     )
+
+
+def _fechada(reserva):
+    try:
+        return reserva.reserva_fechada  # já veio no `select_related`
+    except ReservaFechada.DoesNotExist:
+        return None

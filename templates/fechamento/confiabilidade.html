@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Minha confiabilidade · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+{% block largura %}max-w-xl{% endblock %}
+
+{% block content %}
+{% comment %}Minha confiabilidade — T-035 · `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §8 (estágio 1), §8.1, §9 · `painel-fechar-relatorio-confiabilidade.html` Sa–Sc, S2. Só o dono vê; nada muda na busca. As métricas contam pela origem (a recusa do cliente por atraso conta para o pet shop). A nota sempre com a quantidade (C10). O menu lateral é da T-075.{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">Minha confiabilidade</h1>
+    <p class="hidden text-base text-text-muted md:block">Cancelamentos, atrasos e avaliações</p>
+</header>
+
+<nav class="mt-4 flex gap-2" aria-label="Período">
+    {% for d in periodos %}
+    <a href="?unidade={{ fornecedor.uuid }}&amp;dias={{ d }}" class="inline-flex min-h-toque items-center rounded-lg px-4 font-semibold {% if c.dias == d %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-text-main{% endif %}"{% if c.dias == d %} aria-current="true"{% endif %}>{% if c.dias == d %}✓&nbsp;{% endif %}Últimos {{ d }} dias</a>
+    {% endfor %}
+</nav>
+
+<p class="mt-4 text-base">Só você vê estes números. Eles servem para você acompanhar; no piloto, nada muda na sua posição na busca.</p>
+
+<dl class="mt-4 divide-y divide-border rounded-xl border border-border bg-surface-raised">
+    <div class="flex items-baseline justify-between gap-4 p-4" data-atendimentos>
+        <dt class="text-base">Atendimentos</dt>
+        <dd class="font-display text-titulo font-bold">{{ c.atendimentos }}</dd>
+    </div>
+    <div class="flex items-baseline justify-between gap-4 p-4" data-cancelados>
+        <dt class="text-base">Cancelados por você</dt>
+        <dd class="text-base font-semibold whitespace-nowrap">{{ c.cancelados_por_voce.quantidade }} pet{{ c.cancelados_por_voce.quantidade|pluralize }}{% if c.cancelados_por_voce.percentual %} · {{ c.cancelados_por_voce.percentual }}{% endif %}</dd>
+    </div>
+    <div class="flex items-baseline justify-between gap-4 p-4" data-recusas>
+        <dt class="text-base">Clientes que recusaram por atraso</dt>
+        <dd class="text-base font-semibold whitespace-nowrap">{{ c.recusas_por_atraso.quantidade }}{% if c.recusas_por_atraso.percentual %} · {{ c.recusas_por_atraso.percentual }}{% endif %}</dd>
+    </div>
+    <div class="flex items-baseline justify-between gap-4 p-4" data-atrasos>
+        <dt class="text-base">Atrasos de {{ c.atraso_minutos }} min ou mais</dt>
+        <dd class="text-base font-semibold whitespace-nowrap">{{ c.atrasos.quantidade }}{% if c.atrasos.percentual %} · {{ c.atrasos.percentual }}{% endif %}</dd>
+    </div>
+</dl>
+<p class="mt-2 text-sm text-text-muted">Atendimentos: os pets com horário nos últimos {{ c.dias }} dias. O pet que você cancelou conta no dia em que você cancelou.</p>
+
+<section class="mt-6" data-seus-cancelamentos>
+    <h2 class="font-display text-lg font-bold">Seus cancelamentos</h2>
+    {% if c.fechamentos %}
+    <ul class="mt-2 space-y-2">
+        {% for l in c.fechamentos %}
+        <li><a href="{% url 'fechamento' l.fechamento.uuid %}" class="flex min-h-toque flex-col justify-center rounded-xl border border-border bg-surface-raised px-4 py-2" data-fechamento="{{ l.fechamento.uuid }}">
+            <span class="text-base font-semibold">{{ l.quando }} · {{ l.pets }} pet{{ l.pets|pluralize }}</span>
+            <span class="text-sm text-text-muted">{{ l.fechamento.get_motivo_display }}{% if l.fechamento.motivo_texto %}: {{ l.fechamento.motivo_texto }}{% endif %}</span>
+        </a></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-base">Nenhum cancelamento seu nos últimos {{ c.dias }} dias.</p>
+    {% endif %}
+</section>
+
+<section class="mt-6" data-avaliacoes>
+    <h2 class="font-display text-lg font-bold">Avaliações</h2>
+    {% if c.avaliacoes %}
+    <p class="mt-2 font-display text-titulo font-bold" data-nota>★ {{ c.nota_texto }} · {{ c.avaliacoes }} avaliaç{{ c.avaliacoes|pluralize:"ão,ões" }}</p>
+    {% else %}
+    <p class="mt-2 text-base" data-nota>Nenhuma avaliação ainda.</p>
+    {% endif %}
+    <p class="mt-1 text-sm text-text-muted">Com menos de {{ amostra_minima }} avaliações, a busca mostra "sem avaliações ainda".</p>
+</section>
+{% endblock %}

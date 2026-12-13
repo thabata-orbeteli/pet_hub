@@ -296,6 +296,11 @@ class DiaDasVagas:
     vagas: list
     passado: bool
 
+    @property
+    def com_cliente(self):
+        """Algum cliente marcado no dia — o *"Fechar o dia"* (T-035) aparece."""
+        return any(v.reservados for v in self.vagas)
+
 
 def proximas_semanas_movel(fornecedor, segunda):
     """A aba Próximas semanas (mock 5): as paradas ATIVAS da semana, cada uma com

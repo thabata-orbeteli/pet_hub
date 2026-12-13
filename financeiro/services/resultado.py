@@ -212,13 +212,34 @@ def _janela(mes):
     return instante_local(mes, datetime.time(0)), instante_local(proximo_mes(mes), datetime.time(0))
 
 
-def _concluidos(fornecedor, mes):
-    inicio, fim = _janela(mes)
+def concluidos_entre(fornecedor, inicio, fim):
+    """Os atendimentos CONCLUÍDOS com o horário combinado (§4.17) em `[inicio, fim)` —
+    a mesma régua do Resultado e do Relatório (T-035), para as Vendas de um fecharem
+    com a Receita do outro."""
     return Agendamento.objects.filter(
         reserva__fornecedor=fornecedor,
         status=StatusAgendamento.CONCLUIDO,
         inicio__gte=inicio,
         inicio__lt=fim,
+    )
+
+
+def _concluidos(fornecedor, mes):
+    return concluidos_entre(fornecedor, *_janela(mes))
+
+
+def reservas_com_taxi_dog_entre(fornecedor, inicio, fim):
+    """As reservas com taxi dog cujo PRIMEIRO atendimento concluído cai em
+    `[inicio, fim)` — o taxi dog entra uma vez, no período desse atendimento."""
+    return (
+        Reserva.objects.filter(fornecedor=fornecedor, taxi_dog=True)
+        .annotate(
+            primeiro=Min(
+                "agendamentos__inicio",
+                filter=Q(agendamentos__status=StatusAgendamento.CONCLUIDO),
+            )
+        )
+        .filter(primeiro__gte=inicio, primeiro__lt=fim)
     )
 
 
@@ -239,15 +260,7 @@ def receita_da_loja(fornecedor, mes):
     inicio, fim = _janela(mes)
     servicos = _concluidos(fornecedor, mes).aggregate(total=Sum("valor_centavos"))["total"] or 0
     taxi = (
-        Reserva.objects.filter(fornecedor=fornecedor, taxi_dog=True)
-        .annotate(
-            primeiro=Min(
-                "agendamentos__inicio",
-                filter=Q(agendamentos__status=StatusAgendamento.CONCLUIDO),
-            )
-        )
-        .filter(primeiro__gte=inicio, primeiro__lt=fim)
-        .aggregate(total=Sum("taxi_dog_valor_centavos"))["total"]
+        reservas_com_taxi_dog_entre(fornecedor, inicio, fim).aggregate(total=Sum("taxi_dog_valor_centavos"))["total"]
         or 0
     )
     return servicos + taxi

@@ -622,11 +622,27 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > do §10: *"O {pet shop} devolve o valor inteiro pelo Pix · R$ X"* + *"Em até 24 horas, fora da
 > {BRAND.name}. Se não chegar, fale com o pet shop."* O texto final fica para a submissão (**G2**).
 
+> ✅ ***O texto do MVP, desde a T-035*** (13/12/2026) — tipo `FECHOU_O_DIA`, template
+> `FECHOU_O_DIA_PAGO`; da reserva, **uma** mensagem pelos pets cancelados juntos. Remarcar leva o
+> Pix (`cancelamentos.md` §5.3), então o link é *"escolher outro horário"*, com o prazo congelado
+> no fechamento:
+>
+> > O {pet shop} precisou cancelar o atendimento {do/da/de} {pet} de {dia}, {data}. Pedimos
+> > desculpas. Escolha outro horário sem custo até {prazo}: {link}.
+> > Se preferir não remarcar, o {pet shop} devolve o valor inteiro pelo Pix, em até 24 horas.
+>
+> A reserva nova que nasce levando o Pix **não recebe a M1** (que pede o Pix): a confirmação dela é
+> o *"Remarcado"* (faixa 0), lido do evento `CRIADO` com `dados.pix_herdado_de`; a régua M2–M4
+> segue normal. Simulada no MVP.
+
 ### Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela
 
 Sai quando o dono fecha o dia e a reserva ainda está `AGUARDANDO_PAGAMENTO`: ela é cancelada **sem
 nada a devolver** (`cancelamentos.md` §5.3). Fura a janela pelo mesmo motivo do *"Fornecedor
 cancelou"*. Simulada no MVP, aparece em *"Mensagens simuladas"* (`docs/arch/telas.md` §17.11.18).
+Tipo `FECHOU_O_DIA`, template `FECHOU_O_DIA_SEM_PIX` (T-035) — o mesmo tipo da paga: o que
+escolhe o texto é o estado do pet **antes** do cancelamento (o `de_status` do evento). O
+`{link}` é o *"Agendar de novo"* do carrinho, com os mesmos pets.
 
 > O {pet shop} precisou cancelar o atendimento {do/da/de} {pet} em {dia}, {data}. Pedimos
 > desculpas. Como o Pix ainda não tinha sido feito, não há nada a pagar. Escolha outro

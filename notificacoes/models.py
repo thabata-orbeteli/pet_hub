@@ -44,6 +44,11 @@ class TipoMensagem(models.TextChoices):
     # do horário novo depois de cada remarcação. A `faixa` é o número da remarcação
     # na reserva (1, 2, 3…), e a régua M2–M4 recomeça na mesma faixa.
     REMARCADO = "REMARCADO", "Remarcação confirmada"
+    # T-035 (`cancelamentos.md` §5.3, `notificacoes.md` §10) — da reserva: o dono
+    # fechou o dia. Operacional, fura a janela como o *"Fornecedor cancelou"*. O
+    # `template` diz qual: `FECHOU_O_DIA_PAGO` (escolha outro horário levando o Pix,
+    # ou o pet shop devolve) × `FECHOU_O_DIA_SEM_PIX` (nada a pagar).
+    FECHOU_O_DIA = "FECHOU_O_DIA", "Fechar o dia · o pet shop cancelou"
 
 
 class StatusEntrega(models.TextChoices):

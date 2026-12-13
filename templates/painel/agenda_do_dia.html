@@ -37,8 +37,12 @@
             <p data-resumo>Nenhum agendamento {% if hoje %}hoje{% else %}neste dia{% endif %}</p>
             {% endif %}
             <p class="text-text-muted" data-atualizado-cabecalho>Atualizado às {{ atualizado_em|hora }}</p>
+            {% if pode_fechar_o_dia %}<a href="{% url 'fechar_o_dia' %}?unidade={{ a.fornecedor.uuid }}&amp;dia={{ dia.isoformat }}" class="mt-1 inline-flex min-h-toque items-center font-semibold text-danger" data-fechar-este-dia>Fechar este dia</a>{% endif %}
         </div>
     </header>
+
+    {# T-035 — "Devolver pelo Pix": só do dono (a lista vem vazia para o OPERADOR). #}
+    {% if u.devolucoes %}{% include "fechamento/_devolver.html" with devolucoes=u.devolucoes voltar="agenda" %}{% endif %}
 
     {% if a.recursos|length > 1 %}
     <nav class="-mx-4 flex gap-2 overflow-x-auto px-4" aria-label="{% if a.movel %}Vans{% else %}Profissionais{% endif %}">

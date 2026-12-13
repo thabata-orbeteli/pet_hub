@@ -48,6 +48,7 @@ MENSAGEM_DA_SOBREPOSICAO = {
 MENSAGEM_PARADA_COM_HISTORICO = "Este pet já teve chegada ou ligação registrada nesta viagem: a parada fica."
 MENSAGEM_VIAGEM_COM_PARADA = "Tire os pets da viagem antes de desfazê-la."
 MENSAGEM_MUDOU = "A viagem acabou de mudar. Confira a montagem de novo."
+MENSAGEM_PET_SAIU_DA_AGENDA = "Este pet saiu da agenda (cancelado ou sem Pix). Não há o que ligar."
 
 
 @contextlib.contextmanager
@@ -232,8 +233,17 @@ def lugares_livres(viagem):
 
 def registrar_tentativa_contato(parada, *, por=None):
     """O pet shop ligou para o tutor — a prova nasce no toque em *"Ligar"*,
-    com o horário do servidor, nunca um horário digitado (G63)."""
-    return TentativaContato.objects.create(parada=parada, ligou_em=agora(), registrada_por=por)
+    com o horário do servidor, nunca um horário digitado (G63). Trava a parada e
+    relê o pet: o *"Fechar o dia"* trava a mesma parada antes de decidir se ela
+    segura a reserva (T-035, §10.9), e o pet que ele cancelou não ganha prova."""
+    with transaction.atomic():
+        travada = _travar(ParadaTaxiDog.objects, parada.pk)
+        # Releitura numa consulta NOVA, depois da trava: um JOIN na própria trava
+        # viria do retrato de antes da espera, com o pet ainda AGENDADO (§10.7).
+        status = Agendamento.objects.filter(pk=travada.agendamento_id).values_list("status", flat=True).get()
+        if status in (StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO):
+            raise ValidationError(MENSAGEM_PET_SAIU_DA_AGENDA)
+        return TentativaContato.objects.create(parada=travada, ligou_em=agora(), registrada_por=por)
 
 
 def responder_tentativa_contato(tentativa, resultado):

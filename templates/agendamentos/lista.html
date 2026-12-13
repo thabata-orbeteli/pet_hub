@@ -25,7 +25,9 @@
             <p class="mt-1 text-sm text-text-muted">{{ r.reserva.fornecedor.nome }} · {% if r.reserva.fornecedor.tipo == "MOVEL" %}Pet Móvel · vai até você{% else %}Pet Shop{% if r.reserva.taxi_dog %} · taxi dog{% endif %}{% endif %}</p>
             <p class="text-sm text-text-muted">{{ r.animais|nomes_dos_pets }}</p>
             {% if r.expirada %}<p class="mt-2 text-sm text-text-main">O Pix não foi confirmado a tempo.</p>{% endif %}
+            {% if r.fechada and r.cancelada %}<p class="mt-2 text-sm text-text-main" data-fechada>O pet shop precisou cancelar.{% if not r.fechada.pago %} Não há nada a pagar.{% endif %}</p>{% endif %}
         </a>
+        {% if r.remarcar_levando_o_pix and r.cancelada %}<a href="{% url 'outro_horario' r.reserva.uuid %}" class="mt-2 flex min-h-toque items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary" data-outro-horario>Escolher outro horário</a>{% endif %}
         {% if r.pedido_de_remarcacao %}<a href="{% url 'escolher_outro_horario' r.pedido_de_remarcacao.uuid %}" class="mt-2 flex min-h-toque items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary" data-escolher-outro>Escolher outro horário</a>{% endif %}
     </li>
     {% empty %}

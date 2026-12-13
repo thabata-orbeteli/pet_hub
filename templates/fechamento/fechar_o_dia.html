@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Fechar a agenda · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+{% block largura %}max-w-xl{% endblock %}
+
+{% block content %}
+{% comment %}Fechar o dia com clientes — T-035 · `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5 · `painel-fechar-relatorio-confiabilidade.html` Qa–Qc (Pet Móvel), Q2a–Q2c (Pet Shop com taxi dog). O dia todo ou um período; quem já pagou (com o valor a devolver) separado de quem ainda aguarda o Pix; o motivo da lista fechada C7 ("Outro" exige texto); a mensagem que cada um recebe, com os nomes reais; o que acontece. A reserva com pet que já chegou fica e a tela diz. Só o dono (§16.2). O menu lateral é da T-075. Sem JS: o período vai na URL.{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">Fechar a agenda</h1>
+    <p class="hidden text-base text-text-muted md:block">Imprevisto: avise todos de uma vez</p>
+</header>
+
+{% if erro %}<p class="mt-4 rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+<section class="mt-4 space-y-3" data-periodo>
+    <h2 class="text-sm font-semibold">Fechar</h2>
+    <p class="font-display text-lg font-bold" data-dia>{{ data|dia|capfirst }} · {% if escolher and de and ate %}das {{ de|hora_do_dia }} às {{ ate|hora_do_dia }}{% else %}dia todo{% endif %}</p>
+    {% if escolher %}
+    <form method="get" class="flex flex-wrap items-end gap-2" data-escolher-periodo>
+        <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+        <input type="hidden" name="dia" value="{{ data.isoformat }}">
+        <input type="hidden" name="periodo" value="1">
+        <label class="block"><span class="text-sm font-semibold">De</span>
+            <select name="de" class="mt-1 block min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+                <option value="">—</option>
+                {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if valor_de == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="block"><span class="text-sm font-semibold">Até</span>
+            <select name="ate" class="mt-1 block min-h-toque rounded-lg border border-border bg-surface-raised px-2">
+                <option value="">—</option>
+                {% for valor, rotulo in grade %}<option value="{{ valor }}"{% if valor_ate == valor %} selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Ver quem é atingido</button>
+    </form>
+    <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ data.isoformat }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary">O dia todo</a>
+    {% else %}
+    <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ data.isoformat }}&amp;periodo=1" class="inline-flex min-h-toque items-center font-semibold text-brand-primary" data-link-periodo>Escolher período</a>
+    {% endif %}
+</section>
+
+{% if aviso %}
+<p class="mt-4 rounded-xl bg-surface px-3 py-3 text-base" data-aviso>{{ aviso }}</p>
+{% elif lista and not lista.reservas %}
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-sem-cliente>
+    <p class="text-base font-semibold">Nenhum cliente agendado nesse período.</p>
+    <p class="mt-1 text-base">Para só fechar os horários, sem avisar ninguém, use a agenda de {% if movel %}vagas{% else %}horários{% endif %}.</p>
+    <a href="{{ url_fechar_horario }}" class="mt-3 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Fechar horário</a>
+    {% if lista.ficam %}<p class="mt-3 text-sm" data-ficam>{{ lista.ficam|length }} pet{{ lista.ficam|length|pluralize }} já {{ lista.ficam|length|pluralize:"está,estão" }} com você e {{ lista.ficam|length|pluralize:"fica,ficam" }} na agenda.</p>{% endif %}
+</section>
+{% elif lista %}
+<form method="post" class="mt-4 space-y-5" data-fechar>
+    {% csrf_token %}
+    <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
+    <input type="hidden" name="dia" value="{{ data.isoformat }}">
+    {% if escolher %}<input type="hidden" name="periodo" value="1"><input type="hidden" name="de" value="{{ valor_de }}"><input type="hidden" name="ate" value="{{ valor_ate }}">{% endif %}
+    {% for u in lista.uuids %}<input type="hidden" name="pet" value="{{ u }}">{% endfor %}
+    <input type="hidden" name="devolver" value="{{ lista.devolver_centavos }}">
+
+    <p class="text-base font-semibold" data-resumo>{{ lista.pets }} pet{{ lista.pets|pluralize }} de {{ lista.clientes }} cliente{{ lista.clientes|pluralize }} agendado{{ lista.clientes|pluralize }}</p>
+
+    {% if lista.pagas %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-pagas>
+        <h2 class="text-base font-semibold">{{ lista.pagas|length }} já {{ lista.pagas|length|pluralize:"pagou,pagaram" }} · devolver {{ lista.devolver_centavos|reais }}</h2>
+        <p class="mt-1 text-sm">O pet shop devolve pelo Pix, em até {{ devolucao_horas }} horas, para quem não remarcar.</p>
+        <ul class="mt-3 space-y-2">
+            {% for r in lista.pagas %}
+            <li class="flex items-baseline justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0" data-reserva="{{ r.reserva.uuid }}">
+                <span class="text-base">{{ r.inicio|hora }} · {{ r.pets|nomes_dos_pets }}{% if r.reserva.taxi_dog %} (taxi dog){% endif %} · {{ r.reserva.cliente.user.first_name|default:r.reserva.cliente.user.get_username }}{% if not movel %}<span class="block text-sm text-text-muted">com {% for a in r.agendamentos %}{{ a.profissional.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
+                <span class="font-semibold whitespace-nowrap">{{ r.valor_centavos|reais }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if lista.sem_pix %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-sem-pix>
+        <h2 class="text-base font-semibold">{{ lista.sem_pix|length }} ainda não {{ lista.sem_pix|length|pluralize:"pagou,pagaram" }}: nada a devolver</h2>
+        <p class="mt-1 text-sm">A reserva é cancelada.</p>
+        <ul class="mt-3 space-y-2">
+            {% for r in lista.sem_pix %}
+            <li class="flex items-baseline justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0" data-reserva="{{ r.reserva.uuid }}">
+                <span class="text-base">{{ r.inicio|hora }} · {{ r.pets|nomes_dos_pets }}{% if r.reserva.taxi_dog %} (taxi dog){% endif %} · {{ r.reserva.cliente.user.first_name|default:r.reserva.cliente.user.get_username }}{% if not movel %}<span class="block text-sm text-text-muted">com {% for a in r.agendamentos %}{{ a.profissional.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
+                <span class="text-sm text-text-muted whitespace-nowrap">Aguardando Pix</span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if lista.ficam %}
+    <section class="rounded-xl bg-surface p-4" data-ficam>
+        <h2 class="text-base font-semibold">{{ lista.ficam|length }} pet{{ lista.ficam|length|pluralize }} já {{ lista.ficam|length|pluralize:"está,estão" }} com você e {{ lista.ficam|length|pluralize:"fica,ficam" }} na agenda</h2>
+        <ul class="mt-2 space-y-1 text-base">
+            {% for a in lista.ficam %}<li>{{ a.inicio|hora }} · {{ a.pet.nome }} · {{ a.reserva.cliente.user.first_name|default:a.reserva.cliente.user.get_username }}</li>{% endfor %}
+        </ul>
+        <p class="mt-2 text-sm">Se precisar cancelar, fale com o cliente.</p>
+    </section>
+    {% endif %}
+
+    <fieldset role="radiogroup" aria-required="true" data-motivo>
+        <legend class="text-base font-semibold">Motivo · obrigatório</legend>
+        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            {% for valor, rotulo in motivos %}
+            <label class="group flex min-h-toque cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-3 text-text-main has-[:checked]:border-2 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                <input type="radio" name="motivo" value="{{ valor }}" class="sr-only"{% if motivo == valor %} checked{% endif %}>
+                <span class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-text-muted group-has-[:checked]:border-brand-primary group-has-[:checked]:bg-brand-primary group-has-[:checked]:text-brand-primary-fg" aria-hidden="true"><span class="hidden text-xs group-has-[:checked]:inline">✓</span></span>
+                {{ rotulo }}
+            </label>
+            {% endfor %}
+        </div>
+        <label class="mt-2 block">
+            <span class="sr-only">Escreva o motivo</span>
+            <input type="text" name="motivo_texto" maxlength="{{ motivo_max }}" value="{{ motivo_texto }}" placeholder="escreva o motivo" class="block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">
+            <span class="mt-1 block text-sm text-text-muted">Obrigatório se escolher "Outro".</span>
+        </label>
+    </fieldset>
+
+    <section class="space-y-3" data-mensagens>
+        <h2 class="text-base font-semibold">O que os clientes recebem no WhatsApp</h2>
+        {% if lista.pagas %}{% with r=lista.pagas.0 %}
+        <div class="rounded-xl bg-surface p-3 text-base" data-mensagem-paga>
+            <p class="text-sm font-semibold">Quem já pagou</p>
+            <p class="mt-1">O {{ fornecedor.nome }} precisou cancelar o atendimento {{ r.pets|nomes_com_de }} de {{ data|dia }}. Pedimos desculpas. Escolha outro horário sem custo até {{ prazo_para_remarcar|ate_o_dia }}: <span class="text-text-muted">link</span></p>
+            <p class="mt-1">Se preferir não remarcar, o {{ fornecedor.nome }} devolve o valor inteiro pelo Pix, em até {{ devolucao_horas }} horas.</p>
+        </div>
+        {% endwith %}{% endif %}
+        {% if lista.sem_pix %}{% with r=lista.sem_pix.0 %}
+        <div class="rounded-xl bg-surface p-3 text-base" data-mensagem-sem-pix>
+            <p class="text-sm font-semibold">Quem ainda não pagou</p>
+            <p class="mt-1">O {{ fornecedor.nome }} precisou cancelar o atendimento {{ r.pets|nomes_com_de }} em {{ data|dia }}. Pedimos desculpas. Como o Pix ainda não tinha sido feito, não há nada a pagar. Escolha outro horário: <span class="text-text-muted">link</span></p>
+        </div>
+        {% endwith %}{% endif %}
+    </section>
+
+    <p class="text-base" data-consequencias>Cada cliente pode remarcar sem custo (não conta no limite dele). Quem já pagou escolhe outro horário em até {{ remarcar_horas }} horas, sem pagar de novo; se não remarcar, recebe o valor inteiro de volta: você devolve pelo Pix em até {{ devolucao_horas }} horas. Quem ainda não pagou tem a reserva cancelada, sem nada a devolver. Não há multa para você; o cancelamento fica registrado na sua confiabilidade.</p>
+
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-danger px-5 text-base font-semibold text-surface-raised" data-cancelar-e-avisar>Cancelar e avisar {{ lista.clientes }} cliente{{ lista.clientes|pluralize }}</button>
+</form>
+{% endif %}
+
+<a href="{% url 'agenda_do_dia' %}?dia={{ data.isoformat }}" class="mt-4 inline-flex min-h-toque items-center font-semibold text-brand-primary">Voltar para a agenda</a>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Relatório · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block largura_cabecalho %}max-w-5xl{% endblock %}
+{% block largura %}max-w-3xl{% endblock %}
+
+{% block content %}
+{% comment %}Relatório básico — T-035 · `docs/arch/telas.md` §17.11.17 · `painel-fechar-relatorio-confiabilidade.html` Ra–Rc (Pet Shop, por profissional), R2a–R2c (Pet Móvel, por van). Contagem e soma; o lucro é o Resultado. Vendas = a Receita do Resultado no mesmo período (concluídos pelo horário combinado + taxi dog uma vez por reserva). Sem "comissão" nem "taxa": no MVP não há. Só o dono (§16.2).{% endcomment %}
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">Relatório</h1>
+    <p class="hidden text-base text-text-muted md:block">Vendas e atendimentos</p>
+</header>
+
+{% include "financeiro/_abas.html" with aba="relatorio" url_relatorio=request.get_full_path %}
+
+<nav class="mt-4 flex flex-wrap gap-2" aria-label="Período">
+    {% for chave, rotulo in periodos %}
+    <a href="?unidade={{ fornecedor.uuid }}&amp;periodo={{ chave }}" class="inline-flex min-h-toque items-center rounded-lg px-4 font-semibold {% if r.periodo == chave %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-text-main{% endif %}"{% if r.periodo == chave %} aria-current="true"{% endif %}>{% if r.periodo == chave %}✓&nbsp;{% endif %}{{ rotulo }}</a>
+    {% endfor %}
+</nav>
+
+<dl class="mt-4 grid gap-3 sm:grid-cols-3">
+    <div class="rounded-xl border border-border bg-surface-raised p-4" data-concluidos><dt class="text-base">Atendimentos concluídos</dt><dd class="font-display text-titulo font-bold">{{ r.atendimentos }}</dd></div>
+    <div class="rounded-xl border border-border bg-surface-raised p-4" data-vendas><dt class="text-base">Vendas</dt><dd class="font-display text-titulo font-bold whitespace-nowrap">{{ r.vendas_centavos|reais }}</dd></div>
+    <div class="rounded-xl border border-border bg-surface-raised p-4" data-clientes-novos><dt class="text-base">Clientes novos</dt><dd class="font-display text-titulo font-bold">{{ r.clientes_novos }}</dd></div>
+</dl>
+
+<section class="mt-6" data-por-recurso>
+    <h2 class="font-display text-lg font-bold">{% if movel %}Por van{% else %}Por profissional{% endif %}</h2>
+    {% if r.por_recurso %}
+    <table class="mt-2 w-full text-base">
+        <thead><tr class="border-b border-border text-sm text-text-muted"><th scope="col" class="py-2 text-left"><span class="sr-only">{% if movel %}Van{% else %}Profissional{% endif %}</span></th><th scope="col" class="py-2 text-right">Atendimentos</th><th scope="col" class="py-2 text-right">Vendas</th></tr></thead>
+        <tbody>
+            {% for l in r.por_recurso %}<tr class="border-b border-border" data-linha="{{ l.nome }}"><th scope="row" class="py-2 text-left font-semibold">{{ l.nome }}</th><td class="py-2 text-right">{{ l.atendimentos }}</td><td class="py-2 text-right whitespace-nowrap">{{ l.vendas_centavos|reais }}</td></tr>{% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="mt-2 text-base">Nenhum atendimento concluído no período.</p>
+    {% endif %}
+</section>
+
+<section class="mt-6" data-mais-vendidos>
+    <h2 class="font-display text-lg font-bold">Mais vendidos</h2>
+    {% if r.mais_vendidos %}
+    <table class="mt-2 w-full text-base">
+        <thead><tr class="border-b border-border text-sm text-text-muted"><th scope="col" class="py-2 text-left"><span class="sr-only">Serviço</span></th><th scope="col" class="py-2 text-right">Vezes</th><th scope="col" class="py-2 text-right">Vendas</th></tr></thead>
+        <tbody>
+            {% for l in r.mais_vendidos %}<tr class="border-b border-border"><th scope="row" class="py-2 text-left font-semibold">{{ l.nome }}</th><td class="py-2 text-right">{{ l.atendimentos }}</td><td class="py-2 text-right whitespace-nowrap">{{ l.vendas_centavos|reais }}</td></tr>{% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="mt-2 text-base">Nenhum serviço vendido no período.</p>
+    {% endif %}
+</section>
+
+<p class="mt-6 text-sm text-text-muted">Vendas = valor dos atendimentos concluídos no período{% if not movel %}, com o taxi dog{% endif %}. É o mesmo número da receita do Resultado.</p>
+{% endblock %}

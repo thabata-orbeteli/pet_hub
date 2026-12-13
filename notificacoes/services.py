@@ -14,8 +14,8 @@ Aqui moram:
   mensagem por reserva (§1.1);
 - as **mensagens que nascem de um evento** (§10, T-088): *Pix confirmado*, *Reserva
   cancelada por falta de pagamento* (que sai também quando o Pix expira), *Serviço
-  concluído*, *Não comparecimento declarado*, *Móvel — sua vez* e *Taxi dog —
-  motorista a caminho* (T-031). O motor **lê o evento** (`AgendamentoEvento`) —
+  concluído*, *Não comparecimento declarado*, *Móvel — sua vez*, *Taxi dog —
+  motorista a caminho* (T-031) e o *"Fechar o dia"* do dono (T-035). O motor **lê o evento** (`AgendamentoEvento`) —
   quem o grava (o *"Recebi o Pix"*, a expiração, a fila do dia, o motorista) não
   chama ninguém, e a mesma trava do banco segura a repetição.
 
@@ -31,7 +31,7 @@ import dataclasses
 import datetime
 import logging
 
-from django.db.models import Count, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
 from django.db.models.fields.json import KT
 from django.db.models.functions import Coalesce
 
@@ -40,6 +40,7 @@ from agendamentos.models import (
     AgendamentoEvento,
     Confirmacao,
     Reserva,
+    ReservaFechada,
     StatusAgendamento,
     TipoEvento,
 )
@@ -86,6 +87,10 @@ TEMPLATE_CONCLUIDO_TAXI_DOG = "CONCLUIDO_TAXI_DOG"
 # `notificacoes.md` §10, *Taxi dog — motorista a caminho*: "Variação para a entrega:
 # '…para entregar o Thor.'" — a variante pelo sentido da viagem.
 TEMPLATE_CHAMADA_TAXI = {"IDA": "CHAMADA_TAXI_BUSCA", "VOLTA": "CHAMADA_TAXI_ENTREGA"}
+
+# T-035 — o *"Fechar o dia"*: quem já pagou escolhe outro horário levando o Pix (ou o
+# pet shop devolve); quem não pagou não tem nada a pagar (`notificacoes.md` §10).
+TEMPLATE_FECHOU_O_DIA = {True: "FECHOU_O_DIA_PAGO", False: "FECHOU_O_DIA_SEM_PIX"}
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -313,6 +318,8 @@ def _linhas_da_regua(momento, falhas):
     reservas = reservas.prefetch_related(ja_gravadas, vivos).annotate(
         remarcacoes=Coalesce(Subquery(_remarcacoes_da_reserva(), output_field=IntegerField()), 0),
         remarcada_em=Subquery(_ultima_remarcacao_da_reserva()),
+        # T-035 — a reserva que nasceu levando o Pix de uma fechada não pede Pix.
+        pix_herdado=Exists(ReservaFechada.objects.filter(reserva_nova=OuterRef("pk"))),
     )
 
     novas = []
@@ -357,12 +364,16 @@ def _regua_da_passada(reserva, momento):
     pix_vencido = not pix_no_prazo(reserva, momento)
     m1 = Devida(TipoMensagem.M1, "M1", reserva.criado_em, False, pix_vencido=pix_vencido)
     if not reserva.vivos:
+        if getattr(reserva, "pix_herdado", False):
+            return []  # T-035: nunca pediu Pix — não há M1 a registrar como não enviada
         # Saiu da agenda (§15.1). Se o Pix venceu antes de a M1 ter linha — worker
         # parado mais que o prazo —, o não-envio fica escrito (§4.23); a M1 não
         # respeita a janela, então não há início a comparar.
         linha = _linha(reserva.pk, m1, None, momento) if pix_vencido and (TipoMensagem.M1, 0) not in gravadas else None
         return [linha] if linha is not None else []
-    devidas = [(m1, reserva.vivos[0].inicio)]
+    # T-035 — a reserva que levou o Pix da fechada não recebe a M1 (que pede o Pix):
+    # a confirmação dela é o *"Remarcado"* do evento `CRIADO` (`_remarcado_com_o_pix`).
+    devidas = [] if getattr(reserva, "pix_herdado", False) else [(m1, reserva.vivos[0].inicio)]
     agendados = [a for a in reserva.vivos if a.status == StatusAgendamento.AGENDADO]
     if agendados:
         inicio = min(a.inicio for a in agendados)
@@ -407,20 +418,23 @@ def _eventos_recentes(momento):
     não um membro de empresa (§16.1 vale para tela de fornecedor)."""
     return (
         AgendamentoEvento.objects.filter(
-            tipo__in=(TipoEvento.TRANSICAO, TipoEvento.PASSO_TAXI_DOG, TipoEvento.REAGENDADO),
+            tipo__in=(TipoEvento.TRANSICAO, TipoEvento.PASSO_TAXI_DOG, TipoEvento.REAGENDADO, TipoEvento.CRIADO),
             criado_em__gt=momento - RECUPERACAO,
             criado_em__lte=momento,
         )
         .filter(
             Q(
+                tipo=TipoEvento.TRANSICAO,
                 para_status__in=(
                     StatusAgendamento.AGENDADO,
                     StatusAgendamento.EXPIRADO,
                     StatusAgendamento.CONCLUIDO,
                     StatusAgendamento.NAO_COMPARECEU,
-                )
+                ),
             )
             | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
+            | Q(para_status=StatusAgendamento.CANCELADO, dados__has_key="fechamento")
+            | Q(tipo=TipoEvento.CRIADO, dados__has_key="pix_herdado_de")
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PASSO_A_CAMINHO)
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo__in=list(FAIXA_DA_BUSCA))
             | Q(tipo=TipoEvento.REAGENDADO)
@@ -439,6 +453,10 @@ def _linhas_do_evento(evento, momento, filas):
         return [linha for linha in [produtor(evento, momento)] if linha is not None]
     if evento.tipo == TipoEvento.REAGENDADO:
         return [linha for linha in [_remarcado(evento, momento)] if linha is not None]
+    if evento.tipo == TipoEvento.CRIADO:
+        return [linha for linha in [_remarcado_com_o_pix(evento, momento)] if linha is not None]
+    if "fechamento" in (evento.dados or {}):
+        return [_fechou_o_dia(evento, momento)]
     agendamento = evento.agendamento
     reserva = agendamento.reserva
     regra = POR_EVENTO[evento.para_status]
@@ -565,6 +583,41 @@ def _remarcado(evento, momento):
         # mensagens seguidas (as duas deslizadas para as 7h) falariam do mesmo horário.
         return None
     devida = Devida(TipoMensagem.REMARCADO, "REMARCADO", evento.criado_em, True, faixa=faixa)
+    return _linha(reserva.pk, devida, min(a.inicio for a in ativos), momento)
+
+
+def _fechou_o_dia(evento, momento):
+    """*"O {pet shop} precisou cancelar"* (T-035, `notificacoes.md` §10): da reserva
+    (§1.1 — os pets cancelados juntos são uma mensagem, a do primeiro evento),
+    operacional — **não** respeita a janela, como o *"Fornecedor cancelou"* (§3). O
+    texto depende de o Pix já ter sido confirmado, e a fonte é a mesma da devolução:
+    `ReservaFechada.pago`, gravada na transação do fechamento."""
+    reserva_id = evento.agendamento.reserva_id
+    pago = (
+        ReservaFechada.objects.filter(reserva_id=reserva_id, fechamento__uuid=evento.dados["fechamento"])
+        .values_list("pago", flat=True)
+        .first()
+    )
+    if pago is None:
+        logger.warning("Fechamento sem ReservaFechada (evento %s) — o texto sai pelo de_status.", evento.pk)
+        pago = evento.de_status == StatusAgendamento.AGENDADO
+    devida = Devida(TipoMensagem.FECHOU_O_DIA, TEMPLATE_FECHOU_O_DIA[pago], evento.criado_em, False)
+    return _linha(reserva_id, devida, None, momento)
+
+
+def _remarcado_com_o_pix(evento, momento):
+    """A reserva nova que levou o Pix da fechada (T-035): a confirmação do horário
+    novo é o *"Remarcado"* (faixa 0 — a reserva ainda não foi remarcada), no lugar da
+    M1 que pediria o Pix. Respeita a janela e não sai depois do início (§3, regra 4).
+    O estado ATUAL decide (§15.1): remarcada de novo antes desta sair, a confirmação
+    é a do `REAGENDADO` (faixa 1 em diante) — uma só, a do horário que vale."""
+    reserva = evento.agendamento.reserva
+    ativos = [a for a in reserva.agendamentos.all() if a.status in (StatusAgendamento.AGENDADO, StatusAgendamento.EM_ANDAMENTO)]
+    if not ativos:
+        return None
+    if AgendamentoEvento.objects.filter(agendamento__reserva=reserva, tipo=TipoEvento.REAGENDADO).exists():
+        return None
+    devida = Devida(TipoMensagem.REMARCADO, "REMARCADO", evento.criado_em, True, faixa=0)
     return _linha(reserva.pk, devida, min(a.inicio for a in ativos), momento)
 
 
