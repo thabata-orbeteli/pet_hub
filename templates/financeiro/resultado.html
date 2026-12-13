@@ -18,6 +18,8 @@
     <a href="{{ url_custos }}" class="inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-lancar-custos>Lançar custos</a>
 </header>
 
+{% include "financeiro/_abas.html" with aba="resultado" url_resultado=request.get_full_path %}
+
 <div class="mt-3">{% include "financeiro/_mes.html" %}</div>
 
 {% if not r.tem_custo %}

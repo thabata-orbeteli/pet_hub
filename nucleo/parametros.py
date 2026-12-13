@@ -214,6 +214,23 @@ REGISTRO = {
         "cancelamentos.md §3 · notificacoes.md §10",
         "Quanto do valor do pet fica com o pet shop no não comparecimento declarado",
     ),
+    # ─── Fechar o dia e confiabilidade (T-035) — cancelamentos.md §5.3, §8 ───
+    "FECHAR_DIA_REMARCAR_HORAS": Parametro(
+        24,
+        "cancelamentos.md §5.3 · T-035",
+        "Horas, contadas do fechamento, em que quem já pagou escolhe outro horário levando o Pix — congelado "
+        "no fechamento (decisão da Thábata, 13/12/2026)",
+    ),
+    "FECHAR_DIA_DEVOLUCAO_HORAS": Parametro(
+        24,
+        "cancelamentos.md topo, §5.3 · docs/telas.md pendência 5",
+        "Prazo do pet shop para devolver o Pix pelo Pix, contado da recusa do tutor ou do fim do prazo de remarcar",
+    ),
+    "CONFIABILIDADE_ATRASO_MINUTOS": Parametro(
+        20,
+        "docs/arch/telas.md §17.11.17 · cancelamentos.md §8 · T-035",
+        "A partir de quantos minutos depois do combinado o atendimento conta como 'atraso' em Minha confiabilidade",
+    ),
 }
 
 

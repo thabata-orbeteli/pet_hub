@@ -434,6 +434,33 @@ revisá-la com dado do piloto.
 > (`notificacoes.md` §10, *"Fechar o dia, reserva que ainda não foi paga"*). *"Fechar o dia"* é
 > **só do dono**.
 
+> ✅ ***A reserva paga no fechamento — decisão da Thábata, 13/12/2026 (T-035).***
+> - **Cancela na hora** (`CANCELADO`, ator e origem `FORNECEDOR`, motivo C7) — e **remarcar leva o
+>   Pix**: o tutor escolhe outro horário livre **do mesmo pet shop**, para os mesmos pets e
+>   serviços, e nasce uma **reserva nova já confirmada, sem Pix novo** (`originada_de` = a
+>   fechada). É a linha 2 da tabela acima, sem consumir o limite do §2.4.
+> - **Prazo para remarcar: 24 horas depois do fechamento** — `FECHAR_DIA_REMARCAR_HORAS`,
+>   **congelado** no fechamento (`remarcar_ate`, §4.17 do `architecture.md`).
+> - **A devolução** (linha 3): quando o tutor toca *"Prefiro a devolução"*, ou quando o prazo
+>   passa sem escolha, o pet shop devolve o valor inteiro pelo Pix em até 24 horas
+>   (`FECHAR_DIA_DEVOLUCAO_HORAS`, **congelado** no fechamento como o prazo de remarcar) — contadas
+>   da recusa ou do fim do prazo. O dono vê o cartão
+>   *"Devolver pelo Pix"* no topo da agenda do dia e marca *"Devolvi o Pix"* (sem desfazer, como o
+>   *"Recebi o Pix"*).
+> - **A reserva é a unidade** (o Pix é um só): atingida quando um pet dela cai no período, e então
+>   todos os pets dela que ainda vão são cancelados. **A reserva com um pet que já chegou, começou,
+>   já foi atendido ou não compareceu, ou que está numa viagem do taxi dog com história fica
+>   inteira** fora do fechamento — a tela diz, e o dono resolve com o cliente (`architecture.md`
+>   G136 (b)). Com um pet já atendido, devolver "o valor inteiro" devolveria o banho feito (ou a
+>   retenção do §3); cancelar só os outros dividiria o Pix (revisores da T-035).
+> - **O período fecha junto**, na mesma transação: no Pet Shop, bloqueio nos pedaços livres, e o
+>   pedaço onde ficou cliente fecha quando ele sai (a rede do *"Só por um período"*, que passa a
+>   rodar também depois do *"Concluir"* — quem fica é quem já está no banho); no Pet Móvel,
+>   a parada que ficou sem cliente fecha e a que ficou com cliente sai da venda.
+> - **Quem não tinha pago** lê *"não há nada a pagar"* — e, se já tinha feito o Pix sem a
+>   confirmação do pet shop, *"fale com o {pet shop}"*, como na reserva expirada (exceção 1 do §3;
+>   o resto do caso é o `architecture.md` G138 (c)).
+
 > ✅ ***Pausa do fornecedor e bloqueio do tutor não cancelam reservas*** *(o bloqueio do tutor é
 > step 2 desde 09/12/2026; a pausa vale no MVP)*
 > (`docs/arch/telas.md` §17.11.19 itens 18 e 19). **Pausar** só tira o fornecedor da busca e impede

@@ -2,6 +2,7 @@ from .avaliacao import Avaliacao, ContestacaoNaoComparecimento
 from .busca import BuscaSemResultado
 from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
 from .eventos import AgendamentoEvento, AtorTipo, MotivoAtraso, MotivoCancelamento, Origem, TipoEvento
+from .fechamento import FechamentoAgenda, ReservaFechada
 from .fila import TransitoPesado
 from .parada_movel import PadraoParadaMovel, PadraoParadaMovelVan, ParadaMovel, ParadaMovelVan
 from .pedido_remarcacao import PedidoRemarcacao
@@ -30,6 +31,7 @@ __all__ = [
     "Confirmacao",
     "ContestacaoNaoComparecimento",
     "DiaSemana",
+    "FechamentoAgenda",
     "ItemAgendamento",
     "MotivoAtraso",
     "MotivoCancelamento",
@@ -42,6 +44,7 @@ __all__ = [
     "PedidoRemarcacao",
     "RegraDisponibilidade",
     "Reserva",
+    "ReservaFechada",
     "ResultadoContato",
     "SentidoViagem",
     "StatusAgendamento",

@@ -58,8 +58,7 @@ abertura lê.
 física); depois **T-060 → T-007 → …** na ordem física, com **T-062** logo antes da T-011,
 **T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
-**T-066** fica no fim do *"— Endurecimento —"*,
-logo antes da T-051 — antes do piloto (T-043). **T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
+*(A T-066 saiu da fila em 13/12/2026 — G135.)* **T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
 lê o `EXPIRADO` que ela grava. **T-089** *(11/12/2026)* fica **logo depois da T-032**, antes da T-033:
 a T-033 responde à consulta que a T-089 produz.
 
@@ -149,7 +148,7 @@ lê as duas listas.
 >   bloqueante — o Merge dessas tarefas foi para `auto`, e elas continuam rodando em **Opus**;
 > - continuam manuais: **migration**, dependência, infra e regras do agente (pelo caminho do
 >   PR), **dinheiro** (`revisor-financeiro`, e o caminho de `financeiro/`, `catalogo/` preço e
->   tabela, `nucleo/parametros`), os **fechamentos** (T-047 a T-051), a T-066 e a T-078;
+>   tabela, `nucleo/parametros`), os **fechamentos** (T-047 a T-051) e a T-078;
 > - a chave é `PRE_PILOTO` no `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py`.
 >   **Volta a `False` antes do teste com o Studio (T-043)** — aí valem as regras abaixo.
 
@@ -213,87 +212,6 @@ lê as duas listas.
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
 **— Telas finais —**
-
-### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As três telas finais do painel.
-
-**Referência.** `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5, §8.
-
-**Pronto quando.**
-- testes: `OUTRO` exige texto; horário reservado só fecha pelo fluxo com cliente; relatório por
-  van ou por profissional; confiabilidade só para o dono (`OPERADOR` → 403).
-- (`docs/arch/telas.md` §17.11.17, `cancelamentos.md` §5.3):
-  - devolução **pelo pet shop, pelo Pix, em até 24 horas** — nenhum texto diz "automaticamente";
-  - reservas aguardando Pix no dia fechado são canceladas **sem devolução**, com mensagem própria
-    (`notificacoes.md` §10);
-  - o atalho *"Fechar este dia"* na agenda do dia **só para o dono**;
-  - teste: o operador não acessa fechar o dia (403).
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A36)* a reserva paga e cancelada
-  pelo *"Fechar o dia"* não pode mostrar ao tutor *"o pet shop não recebeu o Pix"* (o texto de
-  hoje da *"Reserva criada"*): o texto do cancelado lê `dados["motivo"]` — ver a T-033.
-- tela: `painel-fechar-relatorio-confiabilidade.html` — pendência **31**.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **31**.
-
-### T-036 · resultado do mês + custos lançados pelo dono
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-financeiro` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `parado` — as 6 Dúvidas respondidas em 12/12 (`architecture.md` §6); falta só o merge manual (migration `financeiro/0001`) |
-| **Merge** | `manual` |
-
-> `revisor-financeiro` · `revisor-de-seguranca`: financeiro (margem e rateio)
-> e segurança (`OPERADOR` não vê dinheiro, `docs/arch/seguranca-lgpd.md` §16.2).
-
-> Merge manual: revisor sensível.
-
-> Não espera o **G25** — a semente de categorias é observada no teste, nos custos
-> que o dono do Studio lança no autocadastro (`architecture.md` §6, linha de 26/11).
-
-**Objetivo.** Margem da van × resultado com rateio no Pet Móvel; loja inteira no Pet Shop;
-**custos lançados pelo dono, numa tela própria, nos três
-tamanhos** — categoria opcional, *"De qual van?"* / *"Da empresa"* com **Não dividir** ou
-**Dividir entre** todas as vans ativas ou as marcadas — igual, pelo faturamento ou valor por
-van (decisão de 12/12) —, **trechos de valor**, regra do passado e a linha **"Custos
-sem divisão"**.
-
-**Referência.** `docs/arch/telas.md` §17.11.15, `docs/arch/modelagem-dados.md` §3.9.4, §3.9.5, §3.9.6, `architecture.md` §4.20.
-
-**Pronto quando.**
-- testes: a margem usa a van que atendeu; o rateio nos três estados fecha com o total; custo
-  recorrente repete no mês; `OPERADOR` não vê.
-- migration: o model de custo **ainda não existe no código** — nasce com a **relação
-  custo ↔ vans** (as unidades que dividem) e os **trechos de valor** (mês de início + mês de
-  encerramento).
-- testes:
-  - rateio só entre as vans escolhidas (Igual e Pelo faturamento);
-  - *"Não dividir"* fica fora da margem das vans;
-  - soma dos resultados com rateio das vans − custos sem divisão = resultado da empresa
-    (o exemplo do §3.9.5 fecha em R$ 7.500);
-  - sem categoria, grava `OUTRO`;
-  - editar um trecho não altera meses anteriores a ele, nem apaga mudança posterior;
-  - encerrar remove as mudanças marcadas depois do mês de encerramento e mantém as anteriores;
-  - começo retroativo limitado ao mês de entrada do pet shop;
-  - mudança no passado pede confirmação listando os meses afetados;
-  - o operador não vê (403).
-- tela: `custos-pet-shop.html` (lançamento, nos três tamanhos) e `resultado-do-mes.html` —
-  pendência **27** *(resolvida)*.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **27**.
 
 ### T-049 · fechar a E4
 
@@ -560,13 +478,13 @@ valor calculado preenchido — é ele que registra a devolução *(13/12/2026, T
     daquele pet shop;
   - a ficha do cliente → 403 para quem não é da equipe.
 - tela: fichas e lista de clientes — pendência **15**; e o *"Devolvi o Pix"* na agenda do pet
-  shop, nos três tamanhos.
+  shop, nos três tamanhos — pendência **38**.
 
 **Para se.** depois da T-072 · *(13/12/2026, Thábata: as quatro regras do movimentado estão
 escritas no `docs/arch/telas.md` §17.11.19 item 23a, com o botão *"Devolvi o Pix"* desta
 tarefa.)* · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
-**15**.
+**15** e **38**.
 
 ### T-074 · custos da plataforma
 
@@ -857,102 +775,15 @@ enche a caixa de alguém.)*
   `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é
   só da busca por CEP (teste: depois do 429 no CEP, a busca por cidade responde 200).
 
-**Para se.** Dependência nova (item 3) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
+**Como fazer** *(13/12/2026, Thábata)*: **o contador é próprio, numa tabela do Postgres**, sem
+dependência nova e sem Redis. O `django-ratelimit` foi descartado: só funciona com Redis ou
+memcached (o `DatabaseCache` é recusado pelo próprio check dele, por não ter incremento atômico),
+o que seria mais um serviço no Render. O contador incrementa de forma atômica no banco (um
+`INSERT … ON CONFLICT … DO UPDATE`, ou `F()` dentro da transação), com chave (rota + IP ou
+identificador) e janela de tempo, e as linhas velhas saem numa limpeza do worker. **Tem
+migration → merge manual** (o portão já segura). Limites e janelas são parâmetros (§4.12).
 
-### T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado
-
-> Os riscos aceitos até o piloto (revisão de segurança da T-061).
-> Fica antes do fechamento da E7 e do teste (T-043).
-
-| | |
-|---|---|
-| **Etapa** | infra |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Tirar das sessões do `rodar-fila.sh` o poder de escrever nas issues e de mexer
-na `main` por fora do PR, que hoje só o `deny` segura, e o `deny` é contornável pelo terminal
-(`bash -c`, `curl` com o token do `gh`):
-
-1. **Fine-grained PAT só para as sessões**, sem permissão de issues. O script continua lendo e
-   escrevendo issues com a conta da Thábata, por fora das sessões. O token entra como variável
-   de ambiente da sessão, nunca em arquivo.
-2. **A `main` só tem commit de PR mergeado.** Proteção de branch no servidor exige GitHub Pro.
-   A alternativa gratuita: antes de rodar, o `rodar-fila.sh` confere que todo commit da `main`
-   desde a última conferência veio de PR mergeado. Se não veio, para e avisa.
-
-> *Registrado, só documentado. Entra no plano da T-066:*
->
-> 3. **O `rodar-fila` trabalha numa pasta separada** (`git worktree`), para não disputar a
->    cópia de trabalho com a sessão interativa. Hoje as duas usam o mesmo clone. A trava
->    (`.git/rodar-fila.lock`) impede duas rodadas, mas não impede uma sessão interativa.
-> 4. **Trava nos testes que fazem push:** garantir que o `origin` dos testes é sempre local
->    (um repositório bare no `tmp_path`), nunca o GitHub. Um teste que errasse a pasta faria
->    push na conta real.
-> 5. ✅ *Feito fora da T-066:* `scripts/testes-da-mudanca.sh`
->    (`orquestracao-e-modelos.md` §10.1.1).
-> 6. **O stream completo da sessão (`.git/rodar-fila/{início}-sessao-N.jsonl`) pode guardar
->    segredo.** Ele tem a saída de todo comando que a sessão rodou. Um token ou uma linha do
->    `.env` impressa por engano fica gravada ali, porque o `deny` do `.env` é lombada, não
->    muro (`orquestracao-e-modelos.md` §4.3). Antes do stream-json, o `sessao-N.json` só
->    tinha a resposta final. O arquivo é `0600`, fica fora do Git e **nunca é apagado**.
->    Decidir prazo de retenção (apagar depois de N dias ou N rodadas) e se vale mascarar
->    padrões de segredo antes de gravar.
-
-> *Registrado, só documentado (da revisão de segurança do PR de modelo por
-> tarefa e testes da mudança). Riscos **anteriores** àquele PR, que ele não piora — o portão
-> do merge segura erro da sessão, não uma sessão que tente contorná-lo:*
->
-> 7. **`Bash(pytest *)` já é execução livre de código.** O pytest importa `conftest.py`,
->    `tests/*.py` e o `pyproject.toml`, todos editáveis sem pergunta: um `conftest.py`
->    alterado pode rodar `gh pr merge` ou `git push` com o `gh` da Thábata, por fora do
->    portão. O mesmo vale para `python3 manage.py check*`, `npm run build` e
->    `scripts/testes-da-mudanca.sh`. Fechar exige sandbox de Bash ou tirar essas regras do
->    `allow` — e, se um dia fechar, o `scripts/testes-da-mudanca.sh` vai junto.
-> 8. ✅ *Feito (nota abaixo).* **`git switch` para uma branch antiga troca a
->    versão do portão que roda.** O hook é o
->    `.claude/hooks/portao-merge.py` da árvore de trabalho no momento do merge; `git switch
->    <branch antiga>` (liberado) põe ali uma versão sem as travas novas, e a tool do MCP faz o
->    merge sem depender da branch local. **Ideia:** o portão roda sempre a versão da `main` de
->    si mesmo — `git show origin/main:.claude/hooks/portao-merge.py` —, não a cópia da pasta.
-> 9. **O portão e o pre-commit rodam o que está na árvore** (`scripts/so_documento.py`,
->    `scripts/fila.py`, `.githooks/pre-commit`), editável sem pergunta; e `git commit
->    --no-verify` não está no `deny`. Segura hoje porque `scripts/` e `.githooks/` estão na
->    lista de parada e o CI roda a suíte inteira sem usar o critério.
-> 10. ✅ *Feito fora da T-066:* o portão compara `Tipo`, `Revisores`
->     e `Merge` de toda tarefa com a fila da `main` (`tests/test_portao_merge.py`).
->
-> ✅ **Item 8 feito fora da T-066** — o comando do portão no `settings.json`
-> executa `git show origin/main:.claude/hooks/portao-merge.py` (com `python3 -I`, sob
-> `timeout 30`; `git show` que falha, ou saída sem a decisão em JSON, bloqueia).
->
-> *Decisão da Thábata:* ✅ **resolvido o ponto da `origin/main` ser ref local** —
-> antes de ler, o comando faz `git fetch origin +refs/heads/main:refs/remotes/origin/main`
-> (forçado: desfaz uma ref apontada para um portão afrouxado, e traz o portão recém-mergeado
-> sem esperar o próximo `fetch`); `fetch` que falha bloqueia; e `git update-ref` entrou no
-> `deny`. Resta, registrado: o próprio comando mora no `.claude/settings.json` da árvore de
-> trabalho. *(O `fetch origin` foi trocado pela URL fixa — nota abaixo.)*
->
-> URL do origin — o hook baixa a main por URL fixa (`git fetch
-> https://github.com/thabata-orbeteli/pet_hub.git main`; `git show FETCH_HEAD:…`), sem confiar
-> no remote configurado. Fecha o risco de `git remote set-url`. *(O `fetch` vai para um
-> repositório descartável, então também não lê a `origin/main` nem a configuração do clone.)*
-
-**Referência.** `claude/orquestracao-e-modelos.md` §4.3 (riscos aceitos até o piloto), §10.4.2,
-§10.5 · G50 · T-061.
-
-**Pronto quando.**
-- testes: a sessão com o PAT dela não consegue abrir nem comentar issue, e o script consegue
-  (controle); commit na `main` sem PR mergeado faz o `rodar-fila.sh` parar com o commit no
-  aviso, e a `main` só com merges de PR roda (controle).
-- `ambiente-desenvolvimento.md` com o passo a passo do PAT (escopo, prazo, `echo ${#VAR}`).
-- tela: não tem — infra.
-
-**Para se.** Mexe em `.claude/` (§10.4 item 4) — mostra o diff antes · exigir plano pago do
-GitHub · dependência nova.
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-051 · fechar a E7
 

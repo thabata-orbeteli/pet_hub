@@ -25,6 +25,7 @@ from agendamentos import (
     views_busca,
     views_cancelar,
     views_equipe,
+    views_fechamento,
     views_motorista,
     views_pedido,
     views_taxi_dog,
@@ -69,6 +70,15 @@ urlpatterns = [
     path('para-pet-shops/cadastro/cancelar-envio/', views_cadastro.cadastro_cancelar_envio, name='cadastro_cancelar_envio'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
     path('painel/resultado/', financeiro_views.resultado, name='resultado_do_mes'),
+    path('painel/resultado/relatorio/', financeiro_views.relatorio, name='relatorio'),
+    path('painel/fechar-o-dia/', views_fechamento.fechar_o_dia, name='fechar_o_dia'),
+    path('painel/fechamentos/<uuid:fechamento_uuid>/', views_fechamento.fechamento, name='fechamento'),
+    path(
+        'painel/fechamentos/reservas/<uuid:reserva_fechada_uuid>/devolvi-o-pix/',
+        views_fechamento.devolvi_o_pix,
+        name='devolvi_o_pix',
+    ),
+    path('painel/confiabilidade/', views_fechamento.minha_confiabilidade, name='minha_confiabilidade'),
     path('painel/custos/', financeiro_views.custos, name='custos'),
     path('painel/custos/novo/', financeiro_views.custo_novo, name='custo_novo'),
     path('painel/custos/<uuid:custo_uuid>/', financeiro_views.custo_editar, name='custo_editar'),
@@ -209,6 +219,7 @@ urlpatterns = [
     # T-033 — cancelar, remarcar e a consulta por atraso (§17.11.16).
     path('meus-agendamentos/<uuid:reserva_uuid>/cancelar/', views_cancelar.cancelar_reserva, name='cancelar_reserva'),
     path('meus-agendamentos/<uuid:reserva_uuid>/remarcar/', views_cancelar.remarcar_reserva, name='remarcar_reserva'),
+    path('meus-agendamentos/<uuid:reserva_uuid>/outro-horario/', views_fechamento.outro_horario, name='outro_horario'),
     path(
         'meus-agendamentos/<uuid:reserva_uuid>/atraso/',
         views_cancelar.atraso_no_atendimento,

@@ -336,7 +336,8 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 >   gratuita:** o `rodar-fila.sh` confere, antes de rodar, se todo commit da `main` veio de PR
 >   mergeado — e para se não veio.
 >
-> Tarefa: **T-066**, antes do piloto. A versão "mais forte" (portão em `~/.claude/`) **não**
+> Era a **T-066**; saiu da fila em 13/12/2026 (a fila roda na nuvem) e virou o **G135**
+> (`docs/architecture.md` §7). A versão "mais forte" (portão em `~/.claude/`) **não**
 > foi feita: o terminal do agente alcança o arquivo do mesmo jeito.
 
 > ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(testado em `claude -p`)*.
@@ -352,7 +353,7 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > merge `auto` real depois do PR #29 — já sem a linha `mcp__github__merge_pull_request` no
 > `.claude/settings.local.json` — é a conferência** de que o portão libera a tool do MCP no
 > modo `auto`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a
-> Thábata. Não espera a T-066.
+> Thábata. Não espera o G135 (antiga T-066).
 >
 > ⚠️ **Conferência do merge `auto` pelo portão ainda pendente — refazer após o PR de progresso
 > do rodar-fila.** A primeira tentativa (issue #30) não chegou ao portão, sem deixar log. O PR
@@ -571,7 +572,7 @@ corpo passa pela conferência de edição, a label não), e **sem a linha vale `
 - **Sonnet que para ou falha não é repetida em Opus.** A rodada para e registra no log e na
   issue *"rodou em sonnet · … — não repete em Opus"*.
 - **Riscos que a trava não cobre** (o portão segura erro, não uma sessão que tente
-  contorná-lo): T-066, itens 7 e 9.
+  contorná-lo): G135, itens 7 e 9 (antiga T-066).
 
 #### 10.1.1 Testes só do que mudou
 

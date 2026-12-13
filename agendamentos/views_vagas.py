@@ -661,7 +661,9 @@ def fechar_horario(request):
         else:
             fechar_horarios(fornecedor, inicio, fim, valores["motivo"])
     except FechamentoComCliente as erro:
-        painel = _painel_fechar(fornecedor, data, valores, erro=erro.mensagem, livres=erro.texto_dos_livres)
+        painel = _painel_fechar(
+            fornecedor, data, valores, erro=erro.mensagem, livres=erro.texto_dos_livres, com_cliente=True
+        )
         return _tela_fixo(request, fornecedor, painel)
     except (HorarioInvalido, HorarioOcupado, BloqueioComReserva, ValidationError) as erro:
         return _tela_fixo(request, fornecedor, _painel_fechar(fornecedor, data, valores, erro=_texto(erro)))

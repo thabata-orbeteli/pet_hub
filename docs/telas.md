@@ -59,6 +59,11 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 > vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
 > detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
 
+### Abertas
+
+38. **"Devolvi o Pix" (T-073):** onde o pet shop marca que devolveu o Pix de uma reserva cancelada — na agenda do pet shop, na reserva cancelada com valor a devolver, com o valor calculado já preenchido; o estado depois de marcado (*"Devolvido · R$ X"*) e o que aparece enquanto não marcou. Regra em `docs/arch/telas.md` §17.11.19 item 23a. Pedido da Thábata, 13/12/2026.
+39. **Fechar o dia: o que vem depois (T-035):** três telas que a decisão de 13/12/2026 criou (remarcar leva o Pix, `cancelamentos.md` §5.3) e que nasceram sem mock, no padrão das vizinhas — (a) **"Escolher outro horário"** do tutor, levando o Pix, com *"Prefiro a devolução"* embaixo e o estado depois do prazo (`templates/agendamentos/outro_horario.html`, layout do *"Remarcar"*); (b) o cartão **"Devolver pelo Pix"** no topo da agenda do dia, com *"Ligar"* e o diálogo *"Devolveu R$ X para {tutor}?"* (`templates/fechamento/_devolver.html`); (c) a **página do fechamento**, com o desfecho de cada reserva (`templates/fechamento/fechamento.html`); e o bloco da reserva fechada no detalhe do tutor (`templates/agendamentos/_fechada.html`) — `docs/arch/telas.md` §17.11.17, **G136 (d)**.
+
 ### Resolvidas
 
 1. ✅ **Checkout:** Pix ativo; cartão, Apple Pay e Google Pay com "Em breve" — `checkout-pix.html` K1–K3, `carrinho.html` 2, 5, 8, 9, 11, `carrinho-tablet-desktop.html` C2–C4.
