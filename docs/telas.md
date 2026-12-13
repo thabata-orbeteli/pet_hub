@@ -59,6 +59,10 @@ Mocks de revisão em HTML + Tailwind v4, só com os tokens de `docs/marca-identi
 > vira **uma linha** em "Resolvidas": número, decisão e o mock que a resolve — sem data e sem
 > detalhe do desenho (`{n}. ✅ **{título}** — {decisão} — {mock e quadros}`).
 
+### Abertas
+
+37. **Equipe da van no dia (T-090):** onde o Pet Móvel diz, a cada dia e por van, quem foi o motorista e quem foi o banhista/tosador (a mesma pessoa ou duas) — na fila do dia, por van, com troca no meio do dia; e como o detalhe do atendimento mostra quem atendeu. Pedido da Thábata, 12/12/2026.
+
 ### Resolvidas
 
 1. ✅ **Checkout:** Pix ativo; cartão, Apple Pay e Google Pay com "Em breve" — `checkout-pix.html` K1–K3, `carrinho.html` 2, 5, 8, 9, 11, `carrinho-tablet-desktop.html` C2–C4.

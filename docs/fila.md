@@ -706,7 +706,10 @@ esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**.
 
 **Objetivo.** **"Dados do pet shop"** (só o dono), reaproveitando os formulários do cadastro —
 taxi dog, cidades e bairros só em "O que atendo", com resumo e link; **logins da equipe** (`OPERADOR`)
-com usuário `{empresa}.{posto}`, senha do dono, sem limite; *"Entrar"* aceitando e-mail,
+com usuário `{empresa}.{posto}`, senha do dono, sem limite *(12/12/2026, Thábata: a orientação
+ao pet shop é **um login de `OPERADOR` por pessoa**, para o log diferenciar quem fez o quê — a
+tela de "Equipe" diz isso, e o `{posto}` do nome de usuário passa a ser a pessoa; se o formato
+travar, é Dúvida)*; *"Entrar"* aceitando e-mail,
 celular ou usuário; e as **mudanças que atingem reservas marcadas** (vale para reservas novas;
 van ou profissional com reserva futura não sai; endereço pela mudança pendente).
 
@@ -727,6 +730,44 @@ van ou profissional com reserva futura não sai; endereço pela mudança pendent
 
 **Para se.** depois da T-070 e da T-071 e da T-022 · houver pendência aberta para esta tela em
 *"Pendências para o designer"* (`docs/telas.md`) — **29**.
+
+### T-090 · equipe de cada van no dia: motorista e banhista/tosador
+
+| | |
+|---|---|
+| **Etapa** | antes do piloto |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` *(migration)* |
+
+**Objetivo.** *(Pedido da Thábata, 12/12/2026, MVP.)* No Pet Móvel, registrar **quem foi o
+motorista e quem foi o banhista/tosador de cada van em cada dia** — podem ser a mesma pessoa ou
+pessoas diferentes —, **independente de qual login operou o sistema**. Serve para saber quem
+atendeu cada pet e resolver reclamações. Reaproveitar o `Profissional` com as funções que já
+existem (`ATENDE`, `DIRIGE` — a mesma do motorista do taxi dog), sem cadastro paralelo de
+pessoas. Sugestão de forma (a confirmar no plano): uma linha por van e dia com `motorista` e
+`atende` (FK `Profissional`, a mesma pessoa pode estar nas duas), preenchida na fila do dia; o
+agendamento concluído aponta para quem estava na van naquele dia. **Orientação ao pet shop**: um
+login de `OPERADOR` por pessoa (T-076), para a auditoria do log diferenciar quem fez o quê — a
+equipe da van é outra coisa: é quem estava na van, mesmo que o login usado tenha sido outro.
+
+**Referência.** `docs/arch/modelagem-dados.md` §3.2 (profissional) e §3.5.5 (van e parada) ·
+`docs/arch/telas.md` §17.11.12 (fila do dia) · `cancelamentos.md` §4.2 item 3 (registro com
+ator) · `docs/telas.md`, *Pendências para o designer* **37**.
+
+**Pronto quando.**
+- testes: a equipe de uma van num dia tem motorista e banhista/tosador, podendo ser a mesma
+  pessoa; profissional de outra empresa é recusado (§16.1); o profissional precisa ter a função
+  (`DIRIGE` para dirigir, `ATENDE` para atender); o agendamento concluído naquele dia mostra quem
+  atendeu, mesmo que outro login tenha tocado "Concluir"; trocar a equipe depois do atendimento
+  fica no log, com autor e horário.
+- tela: a equipe da van na fila do dia (Pet Móvel), três tamanhos — pendência **37**.
+
+**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
+(`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair
+no "decida e registre" com limite (base de outra tarefa, agenda).
 
 ### T-075 · navegação do painel e troca de papel
 
