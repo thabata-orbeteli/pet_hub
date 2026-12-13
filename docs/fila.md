@@ -569,7 +569,12 @@ ator) · `docs/telas.md`, *Pendências para o designer* **37**.
 
 **Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
 (`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair
-no "decida e registre" com limite (base de outra tarefa, agenda).
+no "decida e registre" com limite (base de outra tarefa, agenda) · *(13/12/2026)* a forma do campo
+da função não exclusiva (G134 a) não estiver fechada com o arquiteto. **Esta tarefa também
+ajusta a etapa *"Equipe e vans"* do autocadastro** (T-070, #163, `fornecedores/cadastro.py` e
+`templates/cadastro/`): hoje ela aceita uma função só por pessoa e recusa `DIRIGE` no Pet Móvel;
+com a G134 a pessoa pode ter as duas, e o Pet Móvel passa a exigir **pelo menos uma pessoa que
+dirige** para enviar (`cadastro-fornecedor.html` 9, 10, CT2).
 
 ### T-075 · navegação do painel e troca de papel
 
