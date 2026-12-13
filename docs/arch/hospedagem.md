@@ -42,8 +42,8 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
 
 > ✅ **O worker roda só local até o teste, sem custo.** A T-021 sobe o
 > `qcluster` na máquina local, **sem Background Worker no `render.yaml`**. Produção e
-> demonstração seguem só com o web. Pagar o worker no teste — ou rodar o da máquina da Thábata
-> apontado ao banco da demonstração — se decide na T-043 (G83). O `/health/` fica condicionado
+> demonstração seguem só com o web. **No teste, o worker é o da máquina da Thábata apontado ao
+> banco da demonstração — sempre grátis no MVP, sem Render pago** (G83, decidido em 13/12/2026). O `/health/` fica condicionado
 > por variável (§13.5).
  
 ### 13.3 ⚠️ Região — a armadilha e a escolha
@@ -106,8 +106,8 @@ webhook**, e testar webhook contra `localhost` exige túnel.
 >   disso, inclusive para anônimo). Serve para conferir o G51 num evento real. Não tem limite de
 >   chamadas, o que é aceito porque só a equipe chega até ela. O rate limit geral é o G52 (T-041).
 > - **Sem worker** no `pethub-demo`: a T-021 roda o
->   worker só local; o worker do teste — máquina local apontada ao banco da demonstração ou
->   Render pago — se decide na T-043 (G83).
+>   worker só local; o worker do teste é a máquina da Thábata apontada ao banco da
+>   demonstração, sem Render pago (G83, 13/12/2026).
  
 ### 13.5 ⚠️ Observabilidade — o sinal de vida do worker é o item nº 1
  

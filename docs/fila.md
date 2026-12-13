@@ -471,17 +471,22 @@ endereço da loja** entram como **mudança pendente** — até a dona aprovar, v
   - *(11/12/2026, fechamento da E3.5 — `docs/status.md` §13, A55)* a `Empresa` que já existe
     sem chave Pix ganha uma: hoje o Admin deixa `chave_pix` só leitura em toda empresa que
     existe, e nenhuma outra porta grava a chave — a criada sem ela só se conserta no shell, e
-    o pet shop aprovado recusa todo checkout (o A33 da T-072). Se a primeira chave passa pela
-    análise como a troca ou entra direto é decisão de dinheiro desta tarefa.
+    o pet shop aprovado recusa todo checkout (o A33 da T-072). *(13/12/2026, Thábata — decidido:
+    **a primeira chave passa pela análise da dona, como a troca**.)* A chave cadastrada vira
+    **mudança pendente**; até a aprovação o checkout segue recusando, como hoje, e a chave
+    pendente nunca aparece ao tutor. Teste: empresa sem chave ganha a primeira como pendente, o
+    checkout recusa até aprovar e mostra a chave depois (`docs/arch/telas.md` §17.11.19 item 15a).
 - tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
   painel do dono — pendências **14, 15 e 24**.
 - seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: todo fornecedor do
   `seed_demo` nasce com chave Pix aprovada, e o cenário de desenvolvimento ganha um com chave Pix nova
   e um com endereço da loja novo esperando aprovação.
 
-**Para se.** depois da T-069 e da T-013 · Dinheiro sem regra escrita nos docs — o que o checkout
-mostra para o tutor pagar (§10.4 item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`) — **14, 15 e 24**.
+**Para se.** depois da T-069 e da T-013 · houver pendência aberta para esta tela em *"Pendências para o designer"*
+(`docs/telas.md`) — **14, 15 e 24**. *(13/12/2026: saiu o "Dinheiro sem regra escrita" — o que o
+checkout mostra já está escrito e construído (T-013: o valor do Pix, a chave e *"Confira se o
+recebedor é {razão social}"*), a chave que vale é sempre a aprovada (§17.11.19 itens 15, 15a e
+16), e a única regra em aberto, a da primeira chave (A55), a Thábata fechou em 13/12.)*
 
 ### T-072 · back-office: aprovações e ações
 
@@ -539,18 +544,27 @@ configuração** (§17.11.19 H).
 **Objetivo.** Ficha do fornecedor (com o histórico), clientes (lista com busca por nome ou
 telefone, e ficha) e o **"Movimentado pelo app"** por fornecedor — Pix confirmado menos
 devoluções, com reservas, pets atendidos e ticket médio, em 7 dias, 30 dias e no mês; **nunca
-"ganhos"**.
+"ganhos"**. E o botão ***"Devolvi o Pix"*** na reserva cancelada, na agenda do pet shop, com o
+valor calculado preenchido — é ele que registra a devolução *(13/12/2026, Thábata;
+§17.11.19 item 23a)*.
 
 **Referência.** `docs/arch/telas.md` §17.11.19 E · `architecture.md` §4.20.
 
 **Pronto quando.**
 - testes:
   - o movimentado bate com Pix confirmado menos devoluções;
+  - *(13/12/2026)* só a devolução marcada com *"Devolvi o Pix"* desconta; o período segue a
+    data do Pix confirmado; reservas e ticket médio só com Pix confirmado (expiradas fora);
+    pets atendidos só `CONCLUIDO` (§17.11.19 item 23a);
+  - *"Devolvi o Pix"* só aparece em reserva cancelada com valor a devolver, e só para a equipe
+    daquele pet shop;
   - a ficha do cliente → 403 para quem não é da equipe.
-- tela: fichas e lista de clientes — pendência **15**.
+- tela: fichas e lista de clientes — pendência **15**; e o *"Devolvi o Pix"* na agenda do pet
+  shop, nos três tamanhos.
 
-**Para se.** depois da T-072 · Dinheiro sem regra escrita nos docs — o movimentado exibe valor
-(§10.4 item 2) · houver
+**Para se.** depois da T-072 · *(13/12/2026, Thábata: as quatro regras do movimentado estão
+escritas no `docs/arch/telas.md` §17.11.19 item 23a, com o botão *"Devolvi o Pix"* desta
+tarefa.)* · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
 **15**.
 
@@ -581,8 +595,10 @@ step 2; permissão **"ver custos da plataforma"**, só da dona.
     anteriores; encerrar remove as mudanças posteriores).
 - tela: custos da plataforma no back-office — pendência **28**.
 
-**Para se.** depois da T-072 e da T-036 · Dinheiro sem regra escrita nos docs (§10.4 item 2) · houver pendência aberta para
-esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**.
+**Para se.** depois da T-072 e da T-036 · houver pendência aberta para
+esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**. *(13/12/2026, Thábata:
+saiu o "Dinheiro sem regra escrita" — a regra dos trechos de valor da plataforma está escrita no
+`docs/arch/modelagem-dados.md` §3.9.7 item 2: a mesma da T-036, sem divisão por van.)*
 
 ### T-076 · dados do pet shop e logins da equipe
 
@@ -1031,9 +1047,9 @@ lança catálogo e custos sozinho; o roteiro de teste observa **G5**, **G25** e 
 lançar (`docs/status.md` §11.1, item 1).
 
 **Ligar no início do teste — decidir na hora, nada pago antes**:
-- **worker do teste** (G83): o computador da Thábata rodando o worker apontado para o banco da
-  demonstração, nos horários do teste (grátis), **ou** Render pago; *(11/12/2026, fechamento da
-  E6)* sem ele, o Pix vencido prende o horário enquanto a tela diz *"expirada"* — o worker roda
+- **worker do teste** (G83) — *decidido em 13/12/2026, Thábata: **sempre grátis no MVP**, nada
+  de Render pago.* O computador da Thábata roda o worker apontado para o banco da
+  demonstração, nos horários do teste; *(11/12/2026, fechamento da E6)* sem ele, o Pix vencido prende o horário enquanto a tela diz *"expirada"* — o worker roda
   sempre que o teste estiver aberto, ou a reserva expira na leitura (G83);
 - **o Render Free dorme** (~50 s na primeira visita): monitor de uptime grátis × limite de horas
   de processamento do Neon Free — conferir o limite atual; a agenda do dia atualiza a cada 60 s;
@@ -1042,9 +1058,10 @@ lançar (`docs/status.md` §11.1, item 1).
   mão; senha esquecida pelo link do back-office (T-072). O roteiro avisa os testadores disso;
 - **G76** — o seed com o ViaCEP;
 - ⚠️ **ordem do banco:** o seed (tutores e Pet Shop fixo fictícios) roda **antes** de o Studio se
-  cadastrar sozinho; **depois disso o seed não roda mais naquele banco**;
-- **o plano de teste** — documento que a Thábata vai trazer; a referência entra aqui quando ele
-  chegar.
+  cadastrar sozinho; **depois disso o seed não roda mais naquele banco**.
+
+*(13/12/2026, Thábata: **não vem um plano de teste dela** — o teste vai achando dúvidas e erros
+pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
 
 **Para se.** —
 
