@@ -1,0 +1,19 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 3 (T-070). A mesma conta vira tutor e dono (§17.11.19 A11); a troca "Meus pets · Meu pet shop" é da T-075.{% endcomment %}
+{% block passo %}
+<div class="rounded-xl border border-border bg-surface-raised p-4" data-conta-logada>
+    <p class="text-base">Você entrou como <strong>{{ nome }}</strong></p>
+    {% if celular %}<p class="text-sm text-text-muted">Celular {{ celular }}</p>{% endif %}
+    <p class="mt-2 text-sm">O pet shop fica nesta mesma conta.</p>
+    <form method="post" action="{% url 'sair' %}" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'cadastro_conta' %}">
+        <button type="submit" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Não sou eu · Sair</button>
+    </form>
+</div>
+<form method="post" action="{% url 'cadastro_conta' %}" class="mt-4 space-y-4" id="form-passo">
+    {% csrf_token %}
+    <p class="text-sm text-text-main" data-termos>Ao continuar, você aceita os termos para pet shops e a política de privacidade.</p>
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Continuar</button>
+</form>
+{% endblock %}

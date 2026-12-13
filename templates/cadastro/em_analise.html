@@ -1,0 +1,25 @@
+{% extends "cadastro/_status_base.html" %}
+{% comment %}cadastro-fornecedor.html 18 (T-070). Só leitura (A5). "Cancelar envio e editar" pede confirmação (19) e volta o cadastro para rascunho.{% endcomment %}
+{% block titulo_status %}Cadastro em análise{% endblock %}
+{% block status %}
+<h1 class="mt-1 font-display text-titulo-pagina font-bold">Cadastro em análise</h1>
+<div class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-em-analise>
+    <span class="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2 py-0.5 text-sm font-semibold text-text-main"><span aria-hidden="true">◷</span> Em análise</span>
+    <p class="mt-2 text-base">Vamos conferir seus dados. Você recebe um aviso quando estiver liberado.</p>
+    <p class="mt-1 text-base">Seu pet shop ainda não aparece na busca.</p>
+</div>
+<dl class="mt-4 space-y-3">
+    <div class="rounded-xl border border-border p-4">
+        <dt class="font-semibold">Empresa</dt>
+        <dd class="mt-1 text-sm">{{ fornecedor.nome }} · {{ fornecedor.empresa.razao_social }}</dd>
+    </div>
+    {% if chave %}
+    <div class="rounded-xl border border-border p-4">
+        <dt class="font-semibold">Chave Pix</dt>
+        <dd class="mt-1 text-sm">{{ chave.tipo }} · {{ chave.valor }}</dd>
+    </div>
+    {% endif %}
+</dl>
+<p class="mt-4 text-sm text-text-main">O cadastro fica só para leitura enquanto está em análise.</p>
+<a href="{% url 'cadastro_cancelar_envio' %}" class="mt-4 flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Cancelar envio e editar</a>
+{% endblock %}

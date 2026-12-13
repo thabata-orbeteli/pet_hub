@@ -1,0 +1,42 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 7 (Pet Shop), 8, 8b, 8c (Pet Móvel) · CT2, CD2 (T-070).
+Pet Shop: o endereço da loja pelo CEP, como o do tutor; o CEP vai no corpo do POST, nunca na URL (§16.3).
+Pet Móvel: por cidade, a cidade inteira ou só alguns bairros — o mesmo formulário de "O que atendo" (catalogo/_cidades.html, §3.8.3); a vaga continua por cidade.{% endcomment %}
+{% block salvar_e_sair %}{% if loja and etapa_cep %}{{ block.super }}{% else %}{% include "cadastro/_botao_salvar_e_sair.html" %}{% endif %}{% endblock %}
+{% block passo %}
+{% if loja %}
+<p class="text-base">Onde fica a loja. O tutor vê o bairro na busca e o endereço depois de agendar.</p>
+<form method="post" action="{% url 'cadastro_onde_atende' %}" class="mt-4 space-y-4" id="form-passo" novalidate>
+    {% csrf_token %}
+    {% if etapa_cep %}
+    {% include "cadastro/_campo.html" with nome="cep" rotulo="CEP" valor=cep erro=erro_cep inputmode="numeric" autocomplete="postal-code" maxlength=9 placeholder="00000-000" %}
+    <button type="submit" name="passo" value="cep" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Continuar</button>
+    <a href="{{ url_voltar }}" class="flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Voltar</a>
+    {% else %}
+    <input type="hidden" name="cep_consultado" value="{{ cep }}">
+    <div>
+        <label for="id_cep" class="text-sm font-medium text-text-main">CEP</label>
+        <div class="mt-1 flex gap-2">
+            <input type="text" name="cep" id="id_cep" value="{{ cep }}" inputmode="numeric" autocomplete="postal-code" maxlength="9" class="min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+            <button type="submit" name="passo" value="cep" class="inline-flex min-h-toque shrink-0 items-center rounded-lg border border-brand-primary px-3 text-sm font-medium text-brand-primary">Trocar CEP</button>
+        </div>
+        {% if resumo.cidade or resumo.bairro %}<p class="mt-2 flex items-start gap-2 text-sm text-text-main" data-resumo-cep><span aria-hidden="true" class="text-success">✓</span><span>{% if resumo.rua and not pede_rua %}{{ resumo.rua }} · {% endif %}{% if resumo.bairro %}{{ resumo.bairro }} · {% endif %}{{ resumo.cidade }}{% if resumo.uf %} ({{ resumo.uf }}){% endif %}</span></p>{% endif %}
+    </div>
+    {% if pede_rua %}{% include "cadastro/_campo.html" with nome="logradouro" rotulo="Rua" valor=valores.logradouro erro=erros.logradouro autocomplete="address-line1" maxlength=200 %}{% endif %}
+    {% include "cadastro/_campo.html" with nome="numero" rotulo="Número" valor=valores.numero erro=erros.numero maxlength=20 dica="Sem número? Use S/N." %}
+    {% include "cadastro/_campo.html" with nome="complemento" rotulo="Complemento (opcional)" valor=valores.complemento erro=erros.complemento autocomplete="address-line2" maxlength=100 placeholder="Sala, loja" %}
+    {% include "cadastro/_continuar.html" with nome_botao="passo" valor_botao="salvar" %}
+    {% endif %}
+</form>
+{% else %}
+<p class="text-base font-semibold">Cidades que a van atende</p>
+<p class="mt-1 text-base">A van vai até o endereço do tutor. Em cada cidade, diga se ela atende a cidade inteira ou só alguns bairros. As vagas da semana continuam sendo abertas por cidade.</p>
+<form method="post" action="{% url 'cadastro_onde_atende' %}" class="mt-4 space-y-4" id="form-passo">
+    {% csrf_token %}
+    {% include "catalogo/_cidades.html" with prefixo="movel" com_modo=True sujeito="a van" %}
+    {% include "catalogo/_faltas.html" %}
+    {# As faltas da área vêm do servidor, depois do POST: o botão continua ativo para o dono corrigir e mandar de novo. #}
+    {% include "cadastro/_continuar.html" with faltas=None %}
+</form>
+{% endif %}
+{% endblock %}

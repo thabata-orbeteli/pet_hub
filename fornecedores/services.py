@@ -437,12 +437,30 @@ def cancelar_envio(fornecedor):
     return mudar_status(fornecedor, Status.RASCUNHO)
 
 
-def aprovar(fornecedor, ator):
-    return mudar_status(fornecedor, Status.APROVADO, ator=ator)
+def aprovar(fornecedor, ator, url_base=None):
+    """Aprova e, com `url_base` (o endereço do site, que só a requisição sabe),
+    manda o e-mail *"Cadastro aprovado"* aos donos depois do commit (A7,
+    `notificacoes.md` §10.1 — T-070). Sem `url_base` (seed, shell), nada sai."""
+    with transaction.atomic():
+        mudar_status(fornecedor, Status.APROVADO, ator=ator)
+        if url_base:
+            from .avisos import avisar_aprovacao
+
+            transaction.on_commit(lambda: avisar_aprovacao(fornecedor, url_base))
+    return fornecedor
 
 
-def recusar(fornecedor, ator, motivo):
-    return mudar_status(fornecedor, Status.RECUSADO, ator=ator, motivo=motivo)
+def recusar(fornecedor, ator, motivo, url_base=None):
+    """Recusa com motivo e, com `url_base`, manda o e-mail *"Cadastro recusado"*
+    com o motivo, depois do commit (A7 — T-070)."""
+    with transaction.atomic():
+        mudar_status(fornecedor, Status.RECUSADO, ator=ator, motivo=motivo)
+        if url_base:
+            from .avisos import avisar_recusa
+
+            motivo_gravado = (motivo or "").strip()
+            transaction.on_commit(lambda: avisar_recusa(fornecedor, motivo_gravado, url_base))
+    return fornecedor
 
 
 def pausar(fornecedor, ator, motivo=""):

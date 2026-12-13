@@ -1,0 +1,17 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 2 (T-070). Os mesmos campos e erros de "Criar conta" do tutor (conta-tutor.html 2–4); uma conta por celular — quem já é tutor entra com a mesma conta. O aceite versionado dos termos é da T-079: aqui fica só o texto.{% endcomment %}
+{% block passo %}
+<p class="text-base">Quem cuida do cadastro. Se você já tem conta de tutor {{ BRAND.em }}, entre com ela: a mesma conta serve para os dois.</p>
+<form method="post" action="{% url 'cadastro_conta' %}" class="mt-4 space-y-4" id="form-passo" novalidate>
+    {% csrf_token %}
+    {% include "contas/_campo.html" with campo=form.nome autocomplete="name" placeholder="Rafael Souza" %}
+    {% include "contas/_campo.html" with campo=form.celular tipo="tel" autocomplete="tel-national" inputmode="tel" placeholder="(11) 98765-4321" %}
+    {% if ja_tem_conta == "celular" %}<a href="{% url 'entrar' %}?next={{ next|urlencode }}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Entrar com este celular</a>{% endif %}
+    {% include "contas/_campo.html" with campo=form.email tipo="email" autocomplete="email" inputmode="email" placeholder="rafael@seupetshop.com.br" %}
+    {% if ja_tem_conta == "email" %}<a href="{% url 'entrar' %}?next={{ next|urlencode }}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Entrar com este e-mail</a>{% endif %}
+    {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="new-password" dica=dica_senha %}
+    <a href="{% url 'entrar' %}?next={{ next|urlencode }}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Já tenho conta · Entrar</a>
+    <p class="text-sm text-text-main" data-termos>Ao continuar, você aceita os termos para pet shops e a política de privacidade.</p>
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Criar conta e continuar</button>
+</form>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "cadastro/_status_base.html" %}
+{% comment %}cadastro-fornecedor.html 17 (T-070). Quem saiu no meio e entra de novo cai aqui; o botão leva ao primeiro passo que falta.{% endcomment %}
+{% block titulo_status %}Continuar cadastro{% endblock %}
+{% block status %}
+<h1 class="mt-1 font-display text-titulo-pagina font-bold">Seu cadastro está pela metade</h1>
+<p class="mt-2 text-base">Tudo o que você preencheu ficou guardado.</p>
+<ol class="mt-4 divide-y divide-border rounded-xl border border-border bg-surface-raised px-4" data-etapas>
+    {% for e in etapas %}
+    <li class="flex min-h-toque items-center justify-between gap-3 text-sm">
+        {% if e.numero > 1 %}<a href="{{ e.url }}" class="inline-flex min-h-toque items-center font-medium text-text-main underline">{{ e.numero }} · {{ e.titulo }}</a>{% else %}<span class="font-medium">{{ e.numero }} · {{ e.titulo }}</span>{% endif %}
+        {% include "cadastro/_estado.html" with estado=e.estado %}
+    </li>
+    {% endfor %}
+</ol>
+<a href="{{ proxima_url }}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-continuar>Continuar do passo {{ proxima_numero }} · {{ proxima_titulo }}</a>
+{% endblock %}

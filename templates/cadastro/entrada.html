@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% comment %}cadastro-fornecedor.html 1 · tablet-desktop CT5, CD6 (T-070). O endereço próprio /para-pet-shops, enviado pela equipe; a busca não tem o link (§17.11.19 A2). "Entrar" é para quem já começou o cadastro.{% endcomment %}
+{% block title %}Seu pet shop {{ BRAND.em }}{% endblock %}
+{% block largura_cabecalho %}max-w-md md:max-w-2xl{% endblock %}
+{% block largura %}max-w-md md:max-w-2xl{% endblock %}
+
+{% block content %}
+<section class="space-y-4" data-entrada>
+    <h1 class="font-display text-titulo-pagina font-bold">Seu pet shop {{ BRAND.em }}</h1>
+    <p class="text-base">Os tutores da região encontram seu pet shop, escolhem o horário e pagam por Pix direto para a sua empresa.</p>
+    <ul class="space-y-2 text-base">
+        <li class="flex items-start gap-2"><span aria-hidden="true" class="text-success">✓</span> Pet Shop ou Pet Móvel</li>
+        <li class="flex items-start gap-2"><span aria-hidden="true" class="text-success">✓</span> Sua agenda, seus preços, seus horários</li>
+        <li class="flex items-start gap-2"><span aria-hidden="true" class="text-success">✓</span> O dinheiro vai direto para a conta da empresa</li>
+        <li class="flex items-start gap-2"><span aria-hidden="true" class="text-success">✓</span> Sem custo por enquanto</li>
+    </ul>
+    <p class="text-base">Você preenche o cadastro, a equipe {{ BRAND.de }} confere e libera. Dá para parar e continuar depois.</p>
+    <a href="{% url 'cadastro_fornecedor' %}" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg md:w-auto md:px-8">{% if ja_tem_cadastro %}Continuar cadastro{% else %}Começar cadastro{% endif %}</a>
+    {% if not user.is_authenticated %}
+    <p class="text-sm text-text-main">Já começou o cadastro? <a href="{% url 'entrar' %}?next={% url 'cadastro_fornecedor' %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Entrar</a></p>
+    {% endif %}
+</section>
+{% endblock %}

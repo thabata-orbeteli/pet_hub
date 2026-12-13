@@ -776,7 +776,7 @@ O contato da equipe vem da configuração (`docs/arch/telas.md` §17.11.19 H).
 
 | E-mail | Quando sai | O que diz |
 |---|---|---|
-| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) | que o cadastro foi aprovado, e o que ainda falta para aparecer na busca (catálogo, vagas) |
+| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) — até o back-office (T-072), pela ação *"Aprovar"* do Django Admin | que o cadastro foi aprovado e, se falta, *"Para aparecer na busca, falta montar o catálogo."* — **só o catálogo**: vaga aberta não é condição para aparecer (§17.11.19 item 6) *(13/12/2026, Thábata — Dúvida 3 da T-070; dizia "catálogo, vagas")* |
 | **Cadastro recusado** | a dona recusa, **com o motivo** | o motivo e o caminho para corrigir e reenviar |
 | **Conta excluída** | **antes** de apagar o e-mail da conta (`docs/arch/seguranca-lgpd.md` §16.4.1) | *"Sua conta foi excluída"* + *"Se não foi você que pediu, fale com a equipe: {contato}"*; **sem prometer recuperação** |
 

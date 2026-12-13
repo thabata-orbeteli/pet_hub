@@ -1,0 +1,18 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 15, 16 · CD5 (T-070). Cada bloco com o estado e "Editar"; Catálogo e Horários podem estar "Depois". Faltando obrigatória (A4), "Enviar para análise" fica desativado e diz o que falta. Depois de enviar, só leitura até a resposta da equipe (A5).{% endcomment %}
+{% block passo %}
+{% if motivo %}
+<div class="mb-4 rounded-xl bg-warning-bg p-4 text-text-main" data-motivo-recusa>
+    <p class="font-semibold">Motivo da recusa</p>
+    <p class="mt-1 whitespace-pre-line text-base">{{ motivo }}</p>
+</div>
+{% endif %}
+<ol class="space-y-3">
+    {% for b in blocos %}{% include "cadastro/_bloco_revisao.html" with titulo=b.titulo estado=b.estado url=b.url conteudo=b.conteudo %}{% endfor %}
+</ol>
+<p class="mt-4 text-sm text-text-main">Depois de enviar, o cadastro fica só para leitura até a resposta da equipe.</p>
+<form method="post" action="{% url 'cadastro_revisar' %}" id="form-passo">
+    {% csrf_token %}
+    {% include "cadastro/_continuar.html" with rotulo="Enviar para análise" %}
+</form>
+{% endblock %}
