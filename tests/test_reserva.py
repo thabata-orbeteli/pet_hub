@@ -296,7 +296,7 @@ def test_fixo_profissional_do_plano_que_sumiu_da_loja_e_a_mensagem_e_nao_500(fix
     objeto velho — `_validar` não percebe —, e a trava, escopada nesta loja,
     não acha a linha: *"Esse horário acabou de ser ocupado"*, nada gravado, e
     nenhum `FOR UPDATE` na linha de outra empresa."""
-    bia = Profissional.objects.create(fornecedor=fixo.fornecedor, nome="Bia", funcao=Profissional.Funcao.ATENDE)
+    bia = Profissional.objects.create(fornecedor=fixo.fornecedor, nome="Bia", atende=True)
     item = item_fixo(fixo.pet, 10, profissional=bia)
     if o_que_mudou == "apagado":
         Profissional.objects.filter(pk=bia.pk).delete()
@@ -316,7 +316,7 @@ def test_fixo_motorista_no_plano_e_recusado(fixo):
     os livres da grade, e o plano com ele é recusado — o controle é a Amanda,
     no mesmo horário."""
     motorista = Profissional.objects.create(
-        fornecedor=fixo.fornecedor, nome="Zé", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=fixo.fornecedor, nome="Zé", dirige=True
     )
     antes = contagem()
 

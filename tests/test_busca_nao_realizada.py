@@ -113,7 +113,7 @@ def cena(agenda, relogio):
         a, as_(14), as_(15), reserva=reserva, pet=_pet(a.cliente, "Mel"), profissional=a.profissional_a2, **agendado
     )
     kombi = Veiculo.objects.create(fornecedor=f, apelido="Kombi", placa="AAA2A22", capacidade_pets=4)
-    jorge = Profissional.objects.create(fornecedor=f, nome="Jorge", funcao=Profissional.Funcao.DIRIGE)
+    jorge = Profissional.objects.create(fornecedor=f, nome="Jorge", dirige=True)
     ida = criar_viagem(
         fornecedor=f, veiculo=kombi, motorista=jorge, data=DIA, sentido=SentidoViagem.IDA,
         janela_inicio=as_(13), janela_fim=as_(13, 10),

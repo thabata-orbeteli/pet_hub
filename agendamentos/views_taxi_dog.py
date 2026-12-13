@@ -114,7 +114,7 @@ def taxi_dog(request):
             "atualizado_em": agora(),
             "veiculos": Veiculo.objects.para(membro).filter(fornecedor=fornecedor).order_by("apelido", "id"),
             "motoristas": Profissional.objects.para(membro)
-            .filter(fornecedor=fornecedor, ativo=True, funcao=Profissional.Funcao.DIRIGE)
+            .filter(fornecedor=fornecedor, ativo=True, dirige=True)
             .order_by("nome", "id"),
             "sentidos": SentidoViagem.choices,
             "cartoes_da_busca": cartoes_da_busca(membro, fornecedor, dia),

@@ -185,7 +185,7 @@ def _algum_plano_aceito(fixo, banho, arranjos):
     não). `True` se alguma passa. É a pergunta que a grade precisa responder
     igual — sem depender de como ela procura."""
     profissionais = list(
-        Profissional.objects.filter(fornecedor=fixo.fornecedor, funcao=Profissional.Funcao.ATENDE).order_by("id")
+        Profissional.objects.filter(fornecedor=fixo.fornecedor, atende=True).order_by("id")
     )
     for arranjo in arranjos:
         for escolha in itertools.product(profissionais, repeat=len(arranjo)):
@@ -470,7 +470,7 @@ def test_tres_pets_o_emparelhamento_volta_no_segundo_pet(fixo):
     com a Amanda; é a MEL que volta e vai para a Bia, e o Rex fica com o
     Rafael. A varredura de 15h a 18h confere com a força bruta do checkout."""
     banho = _cadastrar_banho(fixo.fornecedor, grande=90, pequeno=60)
-    bia = Profissional.objects.create(fornecedor=fixo.fornecedor, nome="Bia", funcao=Profissional.Funcao.ATENDE)
+    bia = Profissional.objects.create(fornecedor=fixo.fornecedor, nome="Bia", atende=True)
     _regra(fixo.fornecedor, DiaSemana.SEGUNDA, 9, 17, profissional=bia)
     rex = _grande(fixo.cliente, "Rex")
     pets = [fixo.thor, fixo.mel, rex]

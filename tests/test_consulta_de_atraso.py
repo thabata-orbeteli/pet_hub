@@ -252,7 +252,7 @@ def test_dois_pets_da_mesma_reserva_sao_uma_consulta(d):
 def test_dois_pets_atrasados_na_mesma_passada_entram_os_dois_no_log(d):
     """Bob e Rex, da mesma reserva, os dois às 10h (Amanda e Rafael): uma pergunta
     só, e o `ATRASO_INFORMADO` nos dois — a pergunta cita os dois pets (§1.1)."""
-    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE)
+    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True)
     rex = _agendar(d.fornecedor_a_fixo, "rex", local_(10), profissional=rafael, reserva=d.bob.reserva)
     _varrer(d, 11, 30)
     assert len(_consultas(d.bob)) == 1

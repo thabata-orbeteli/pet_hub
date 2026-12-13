@@ -19,6 +19,13 @@ o veículo de outro pet shop, o pet sem taxi dog, o pet que já saiu da agenda, 
 pet de outro dia — e o motorista ou o veículo em dois lugares (quem recusa é o
 banco, §10.2; aqui só vira mensagem).
 
+**O motorista que também atende** (G134, T-091): a mesma pessoa pode dar banho e
+dirigir, mas não no mesmo horário. A trava é do banco (o trigger
+`motorista_sem_banho_no_horario`, §10.2); antes dela, `_conferir_motorista_livre`
+trava a pessoa e diz qual banho está no caminho, com o horário — a mensagem que o
+dono consegue resolver. A pessoa vem ANTES da viagem na ordem de lock, como no
+fechar o dia (`Profissional` → `ViagemTaxiDog`, §10.9).
+
 As regras que leem outra linha pela FK moram aqui, não no `Model.clean()`
 (`architecture.md` §4.1.1 — T-030, A77 (c)).
 """
@@ -26,13 +33,13 @@ As regras que leem outra linha pela FK moram aqui, não no `Model.clean()`
 import contextlib
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, OperationalError, transaction
+from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
-from agendamentos.models import Agendamento, StatusAgendamento
+from agendamentos.models import STATUS_ATIVOS, Agendamento, StatusAgendamento
 from agendamentos.models.taxi_dog import ParadaTaxiDog, ResultadoContato, TentativaContato, ViagemTaxiDog
 from fornecedores.models import Fornecedor, Profissional
-from nucleo.tempo import agora, fuso_parede
+from nucleo.tempo import agora, fuso_parede, hora_parede
 
 STATUS_FORA_DA_VIAGEM = [
     StatusAgendamento.CANCELADO,
@@ -44,6 +51,8 @@ STATUS_FORA_DA_VIAGEM = [
 MENSAGEM_DA_SOBREPOSICAO = {
     "motorista_sem_sobreposicao": ("motorista", "Este motorista já está em outra viagem neste horário."),
     "veiculo_sem_sobreposicao": ("veiculo", "Este veículo já está em outra viagem neste horário."),
+    # G134 — o trigger do banco; a mensagem com o horário vem antes, do serviço.
+    "motorista_sem_banho_no_horario": ("motorista", "Este motorista tem banho marcado neste horário."),
 }
 MENSAGEM_PARADA_COM_HISTORICO = "Este pet já teve chegada ou ligação registrada nesta viagem: a parada fica."
 MENSAGEM_VIAGEM_COM_PARADA = "Tire os pets da viagem antes de desfazê-la."
@@ -99,8 +108,10 @@ def validar_viagem(viagem):
     if viagem.motorista_id:
         if viagem.motorista.fornecedor_id != viagem.fornecedor_id:
             erros["motorista"] = ["O motorista é de outro pet shop."]
-        elif viagem.motorista.funcao != Profissional.Funcao.DIRIGE:
+        elif not viagem.motorista.dirige:
             erros["motorista"] = ["Só quem dirige pode ser motorista."]
+        elif not viagem.motorista.ativo:
+            erros["motorista"] = ["Esta pessoa não está mais na equipe."]
     if erros:
         raise ValidationError(erros)
 
@@ -129,13 +140,72 @@ def validar_parada(parada):
         raise ValidationError(erros)
 
 
+def mensagem_banho_no_caminho(nome, banho):
+    """`marca-identidade.md` §7.5, no molde de *"Van em dois lugares"*: quem, o
+    horário que colide e as duas saídas."""
+    return (
+        f"{nome} tem banho marcado das {hora_parede(banho.inicio)} às {hora_parede(banho.fim)}. "
+        "Escolha outro motorista, ou passe o banho para outra pessoa na agenda do dia."
+    )
+
+
+def _travar_motorista(pk):
+    """`FOR UPDATE` no motorista e a linha RELIDA sob a trava: é ela que
+    `validar_viagem` confere (dirige, ativo, do pet shop). Conferir a instância
+    que a tela leu deixaria passar quem o Admin acabou de desativar ou tirar de
+    "dirige" — `conferir_mudanca_de_funcao` trava a mesma linha (§10.7)."""
+    try:
+        return Profissional.objects.select_for_update().get(pk=pk)
+    except Profissional.DoesNotExist:
+        raise ValidationError(MENSAGEM_MUDOU) from None
+
+
+def _conferir_motorista_livre(viagem):
+    """G134 — com o motorista já travado (`_travar_motorista`), recusa se ele tem
+    banho ativo que se sobrepõe à janela, com o horário na mensagem. Sob a trava,
+    a reserva que chegar depois espera e o trigger dela enxerga esta viagem; a
+    que chegou antes, esta consulta enxerga."""
+    banho = (
+        Agendamento.objects.filter(
+            profissional_id=viagem.motorista_id,
+            status__in=STATUS_ATIVOS,
+            inicio__lt=viagem.janela_fim,
+            fim__gt=viagem.janela_inicio,
+        )
+        .order_by("inicio", "id")
+        .first()
+    )
+    if banho is not None:
+        raise ValidationError({"motorista": mensagem_banho_no_caminho(viagem.motorista.nome, banho)})
+
+
+def _travar_fornecedor_para_inserir(fornecedor_id):
+    """`FOR KEY SHARE` no Fornecedor, ANTES de travar o motorista — o lock que a
+    FK da viagem pegaria só no COMMIT (ela é `DEFERRABLE INITIALLY DEFERRED`),
+    fora da ordem: o fechar o dia segura o Fornecedor (`FOR UPDATE`) e espera os
+    profissionais; a viagem, segurando o motorista, esperaria o Fornecedor —
+    deadlock. Pego aqui, no topo, é a mesma ordem da reserva (§10.9: *"Toda
+    constraint imediata na criação"*). O Django não tem `FOR KEY SHARE`: SQL."""
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        cursor.execute("SELECT 1 FROM fornecedores_fornecedor WHERE id = %s FOR KEY SHARE", [fornecedor_id])
+
+
 def criar_viagem(**campos):
     """A única porta de criação: `validar_viagem` confere o que o banco não vê
     numa linha só; a sobreposição de motorista ou veículo o banco recusa, e ela
-    volta como mensagem (§10.2)."""
+    volta como mensagem (§10.2). O motorista que tem banho na janela é recusado
+    antes, com o horário (G134).
+
+    Ordem de lock (§10.9): `Fornecedor` (KEY SHARE) → `Profissional` (o motorista)
+    → o INSERT da viagem — a ordem do fechar o dia."""
     viagem = ViagemTaxiDog(**campos)
-    validar_viagem(viagem)
+    validar_viagem(viagem)  # sem trava: a resposta rápida para o formulário
     with traduzindo_sobreposicao(), transaction.atomic():
+        _travar_fornecedor_para_inserir(viagem.fornecedor_id)
+        viagem.motorista = _travar_motorista(viagem.motorista_id)
+        validar_viagem(viagem)  # de novo, sobre a linha travada
+        _conferir_motorista_livre(viagem)
         viagem.save()
     return viagem
 
@@ -154,11 +224,16 @@ def trocar_motorista_e_veiculo(viagem, *, motorista, veiculo):
     (NOT DEFERRABLE, A77 (d)): se o motorista ou o veículo novo já está noutra viagem
     na mesma janela, volta a mensagem de sempre e nada muda. Trocar os dois ENTRE
     duas viagens sobrepostas (o João passa para a viagem do Paulo e vice-versa) é o
-    G128."""
+    G128. O motorista novo que tem banho na janela é recusado (G134) — e é travado
+    ANTES da viagem, na ordem do fechar o dia (`Profissional` → `ViagemTaxiDog`,
+    §10.9); a janela é lida de novo sob a trava da viagem e conferida outra vez
+    pelo trigger do banco."""
     with traduzindo_sobreposicao(), transaction.atomic():
+        novo = _travar_motorista(motorista.pk)
         travada = _travar(ViagemTaxiDog.objects, viagem.pk)
-        travada.motorista, travada.veiculo = motorista, veiculo
-        validar_viagem(travada)
+        travada.motorista, travada.veiculo = novo, veiculo
+        validar_viagem(travada)  # sobre a linha travada do motorista (§10.7)
+        _conferir_motorista_livre(travada)
         travada.save(update_fields=["motorista", "veiculo", "atualizado_em"])
     return travada
 

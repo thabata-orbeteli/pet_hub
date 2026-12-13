@@ -256,7 +256,7 @@
         </form>
         <a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;data={{ painel.data|date:'Y-m-d' }}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Escolher outro horário</a>
         {% endif %}
-        {% if painel.com_cliente %}
+        {% if painel.com_cliente and not painel.valores.quem %}
         {# T-035 — a outra porta: fechar o período cancelando com os clientes (`cancelamentos.md` §5). #}
         <a href="{% url 'fechar_o_dia' %}?unidade={{ fornecedor.uuid }}&amp;dia={{ painel.data|date:'Y-m-d' }}{% if painel.valores.modo != 'dia' and painel.valores.de and painel.valores.ate %}&amp;periodo=1&amp;de={{ painel.valores.de }}&amp;ate={{ painel.valores.ate }}{% endif %}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-danger" data-fechar-com-clientes>Fechar com os clientes</a>
         {% endif %}
@@ -265,6 +265,17 @@
             {% csrf_token %}
             <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
             <input type="hidden" name="data" value="{{ painel.data|date:'Y-m-d' }}">
+            {% if painel.pessoas %}
+            {# G134 (T-091): fechar a agenda de uma pessoa só — quem vai dirigir o taxi dog naquele horário. #}
+            <fieldset data-quem>
+                <legend class="font-semibold">De quem</legend>
+                <div class="mt-1 flex flex-wrap gap-2">
+                    <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="quem" value=""{% if not painel.valores.quem %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>A loja inteira</label>
+                    {% for pessoa in painel.pessoas %}<label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="quem" value="{{ pessoa.uuid }}"{% if painel.valores.quem == pessoa.uuid|stringformat:"s" %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ pessoa.nome }}</label>{% endfor %}
+                </div>
+                <p class="mt-1 text-sm text-text-muted">Só a agenda dessa pessoa fecha. A loja segue vendendo com os outros.</p>
+            </fieldset>
+            {% endif %}
             <fieldset>
                 <legend class="font-semibold">Fechar</legend>
                 <div class="mt-1 flex flex-wrap gap-2">

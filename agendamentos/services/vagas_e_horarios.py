@@ -912,7 +912,7 @@ def horario_da_loja(fornecedor):
 def profissionais_que_atendem(fornecedor):
     """*"3 profissionais atendem · até 3 clientes ao mesmo tempo"* — a capacidade
     do Pet Shop é DERIVADA (§3.5.5.1, §10.8 D2): um cliente por profissional."""
-    return Profissional.objects.filter(fornecedor=fornecedor, funcao=Profissional.Funcao.ATENDE, ativo=True).count()
+    return Profissional.objects.filter(fornecedor=fornecedor, atende=True, ativo=True).count()
 
 
 class HorarioInvalido(Exception):
@@ -1140,17 +1140,21 @@ def _horario_no_periodo(fornecedor, dia_semana, novos, de, ate):
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class FechadoNoDia:
-    """Um `Bloqueio` da loja recortado ao dia da tela."""
+    """Um `Bloqueio` recortado ao dia da tela — da loja, ou de uma pessoa
+    (`quem`, G134): *"Paulo · fechado das 8h às 9h"*."""
 
     inicio: datetime.datetime
     fim: datetime.datetime
     motivo: str
     dia_todo: bool
+    quem: str = ""
 
     def __str__(self):
         if self.dia_todo:
-            return "Fechado o dia todo"
-        return f"Fechado das {hora_parede(self.inicio)} às {hora_parede(self.fim)}"
+            texto = "Fechado o dia todo"
+        else:
+            texto = f"Fechado das {hora_parede(self.inicio)} às {hora_parede(self.fim)}"
+        return f"{self.quem} · {texto[0].lower()}{texto[1:]}" if self.quem else texto
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -1169,14 +1173,18 @@ def _limites_do_dia(data):
 def proximas_semanas_fixo(fornecedor, segunda):
     """P4 — cada dia com o horário que vale, quantos agendamentos já tem e o que
     está fechado só naquele dia (o `Bloqueio` da loja, com o motivo que só o
-    dono vê)."""
+    dono vê; e o de cada pessoa, com o nome dela — G134)."""
     por_dia = _intervalos_da_loja(fornecedor)
     inicio_semana = _limites_do_dia(segunda)[0]
     fim_semana = _limites_do_dia(segunda + datetime.timedelta(days=6))[1]
     bloqueios = list(
-        Bloqueio.objects.filter(
-            fornecedor=fornecedor, profissional__isnull=True, inicio__lt=fim_semana, fim__gt=inicio_semana
-        ).order_by("inicio")
+        Bloqueio.objects.filter(fornecedor=fornecedor, inicio__lt=fim_semana, fim__gt=inicio_semana)
+        # Os de uma pessoa que o "Só por um período" cria em volta dos clientes
+        # são a mecânica do horário novo, não um fechamento que o dono pediu: o
+        # dia já mostra o horário do período.
+        .exclude(profissional__isnull=False, motivo=MOTIVO_DO_PERIODO)
+        .select_related("profissional")
+        .order_by("inicio", "profissional_id")
     )
     fuso = fuso_parede()
     contagem = {}
@@ -1197,7 +1205,11 @@ def proximas_semanas_fixo(fornecedor, segunda):
                 contagem.get(data, 0),
                 [
                     FechadoNoDia(
-                        max(b.inicio, comeco), min(b.fim, fim), b.motivo, b.inicio <= comeco and b.fim >= fim
+                        max(b.inicio, comeco),
+                        min(b.fim, fim),
+                        b.motivo,
+                        b.inicio <= comeco and b.fim >= fim,
+                        b.profissional.nome if b.profissional_id else "",
                     )
                     for b in bloqueios
                     if b.inicio < fim and b.fim > comeco
@@ -1260,7 +1272,7 @@ def _livres(inicio, fim, ocupados):
     return [(i, f) for i, f in pedacos if f > i]
 
 
-def _mensagem_de_cliente(agendamentos):
+def _mensagem_de_cliente(agendamentos, profissional=None):
     if len(agendamentos) == 1:
         a = agendamentos[0]
         abertura = f"Às {hora_parede(a.inicio)} tem cliente agendado ({a.pet.nome})."
@@ -1270,28 +1282,45 @@ def _mensagem_de_cliente(agendamentos):
             + [f"às {hora_parede(agendamentos[-1].inicio)} ({agendamentos[-1].pet.nome})"]
         )
         abertura = f"Tem cliente agendado {horarios}."
+    if profissional is not None:
+        abertura = abertura.replace("tem cliente agendado", f"{profissional.nome} tem cliente agendado", 1).replace(
+            "Tem cliente agendado", f"{profissional.nome} tem cliente agendado", 1
+        )
+        return f"{abertura} Feche só os horários livres, ou passe o banho para outra pessoa na agenda do dia."
     return f"{abertura} Feche só os horários livres, ou cancele com o cliente pelo agendamento."
 
 
-def fechar_horarios(fornecedor, inicio, fim, motivo=""):
+def _agendamentos_de(fornecedor, profissional):
+    """Os agendamentos ativos da loja inteira, ou só os de uma pessoa."""
+    if profissional is None:
+        return _agendamentos_da_loja(fornecedor)
+    return Agendamento.objects.filter(profissional=profissional, status__in=STATUS_ATIVOS)
+
+
+def fechar_horarios(fornecedor, inicio, fim, motivo="", profissional=None):
     """P5 — fecha `[inicio, fim)` só naquele dia (o `Bloqueio` da loja). Com
     agendamento no meio, recusa com `FechamentoComCliente`. A trava contra a
     reserva simultânea é a do `salvar_bloqueio` (§10.9 E); a leitura daqui é só
-    para a mensagem, e ele confere de novo sob o lock."""
-    validar_declaracao(fornecedor)
+    para a mensagem, e ele confere de novo sob o lock.
+
+    `profissional` (G134, T-091): fecha a agenda de UMA pessoa — o `Bloqueio`
+    dela, o mesmo que o Admin já sabia criar (§10.8 D2). É como o dono tira do
+    banho quem vai dirigir o taxi dog naquele horário; só os clientes DELA
+    contam como "com cliente". A loja continua vendendo com os outros."""
+    validar_declaracao(fornecedor, profissional)
     if fim <= inicio:
         raise HorarioInvalido("O fim precisa ser depois do início.")
     if fim <= agora():
         raise HorarioInvalido("Esse horário já passou.")
     ocupados = list(
-        _agendamentos_da_loja(fornecedor)
+        _agendamentos_de(fornecedor, profissional)
         .filter(inicio__lt=fim, fim__gt=inicio)
         .select_related("pet")
         .order_by("inicio", "id")
     )
     if ocupados:
         raise FechamentoComCliente(
-            _mensagem_de_cliente(ocupados),
+            _mensagem_de_cliente(ocupados, profissional),
             ocupados,
             _livres(inicio, fim, [(a.inicio, a.fim) for a in ocupados]),
         )
@@ -1300,16 +1329,26 @@ def fechar_horarios(fornecedor, inicio, fim, motivo=""):
         raise HorarioInvalido(f"O motivo tem no máximo {MOTIVO_MAX} letras.")
     # G122 (c) — o deadlock com a reserva do tutor vira a mensagem (§10.8).
     with traduzindo_concorrencia():
-        return salvar_bloqueio(Bloqueio(fornecedor=fornecedor, inicio=inicio, fim=fim, motivo=motivo))
+        return salvar_bloqueio(
+            Bloqueio(fornecedor=fornecedor, profissional=profissional, inicio=inicio, fim=fim, motivo=motivo)
+        )
 
 
-def fechar_pedacos_livres(fornecedor, inicio, fim, motivo=""):
+def fechar_pedacos_livres(fornecedor, inicio, fim, motivo="", profissional=None):
     """*"Fechar das 14h às 15h e das 16h às 18h"* — um `Bloqueio` por pedaço
     livre, numa transação: se um cliente entrou no meio, nada fecha."""
     with transaction.atomic():
-        ocupados = list(_agendamentos_da_loja(fornecedor).filter(inicio__lt=fim, fim__gt=inicio))
+        ocupados = list(_agendamentos_de(fornecedor, profissional).filter(inicio__lt=fim, fim__gt=inicio))
         pedacos = _livres(inicio, fim, [(a.inicio, a.fim) for a in ocupados])
         if not pedacos:
             raise HorarioInvalido("Não sobrou horário livre nesse período.")
-        return [fechar_horarios(fornecedor, i, f, motivo) for i, f in pedacos]
+        return [fechar_horarios(fornecedor, i, f, motivo, profissional=profissional) for i, f in pedacos]
+
+
+def quem_pode_ser_fechado(fornecedor):
+    """As pessoas que a folha *"Fechar"* (P5) oferece além da loja inteira — quem
+    atende e está ativo, por ordem de cadastro. Com uma só, a loja inteira é ela:
+    a escolha não aparece."""
+    pessoas = list(Profissional.objects.filter(fornecedor=fornecedor, atende=True, ativo=True).order_by("id"))
+    return pessoas if len(pessoas) > 1 else []
 

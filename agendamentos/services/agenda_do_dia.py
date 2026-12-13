@@ -41,6 +41,7 @@ from agendamentos.models import (
     TipoEvento,
     TransitoPesado,
 )
+from agendamentos.models.taxi_dog import ViagemTaxiDog
 from agendamentos.services import consulta_de_atraso as atraso
 from agendamentos.services import fila_do_dia as fila
 from agendamentos.services.cancelamento import valor_do_pix
@@ -288,12 +289,19 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
         recursos = _recursos(Van.objects.para(membro).filter(fornecedor=fornecedor, ativa=True), cartoes)
     else:
         profissionais = Profissional.objects.para(membro).filter(
-            fornecedor=fornecedor, ativo=True, funcao=Profissional.Funcao.ATENDE
+            fornecedor=fornecedor, ativo=True, atende=True
         )
         recursos = _recursos(profissionais, cartoes)
+    # G134 — quem atende e dirige não é "livre" na janela de uma viagem dele.
+    dirigindo = defaultdict(list)
+    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
+        for motorista_id, de, ate in ViagemTaxiDog.objects.para(membro).filter(
+            fornecedor=fornecedor, janela_inicio__lt=janela_fim, janela_fim__gt=janela_inicio
+        ).values_list("motorista_id", "janela_inicio", "janela_fim"):
+            dirigindo[motorista_id].append((de, ate))
     # O menu "…" de cada cartão, antes da grade — ela repete os mesmos cartões.
     cartoes = [
-        dataclasses.replace(cartao, livres=tuple(fila.recursos_livres(cartao, cartoes, recursos)))
+        dataclasses.replace(cartao, livres=tuple(fila.recursos_livres(cartao, cartoes, recursos, dirigindo)))
         for cartao in cartoes
     ]
     transito = frozenset()

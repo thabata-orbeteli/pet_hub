@@ -436,7 +436,7 @@ def ida(cenario):
         taxi_dog_modo=Fornecedor.TaxiDogModo.INCLUSO, deslocamento_medio_minutos=30
     )
     Reserva.objects.filter(pk=cenario.paga.pk).update(taxi_dog=True, taxi_dog_valor_centavos=0)
-    jorge = Profissional.objects.create(fornecedor=cenario.fornecedor, nome="Jorge", funcao=Profissional.Funcao.DIRIGE)
+    jorge = Profissional.objects.create(fornecedor=cenario.fornecedor, nome="Jorge", dirige=True)
     viagem = criar_viagem(
         fornecedor=cenario.fornecedor, veiculo=cenario.veiculo_a, motorista=jorge, data=DIA,
         sentido=SentidoViagem.IDA, janela_inicio=local_(9), janela_fim=local_(9, 10),
