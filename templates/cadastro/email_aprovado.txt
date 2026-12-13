@@ -1,0 +1,12 @@
+{% autoescape off %}Olá, {{ primeiro_nome }}.
+
+O cadastro do {{ fornecedor.nome }} foi aprovado.
+{% if falta_catalogo %}
+Para aparecer na busca, falta montar o catálogo.
+{% endif %}
+Abrir o painel: {{ link }}
+
+Os tutores pagam por Pix direto para a chave da empresa: o dinheiro não passa {{ BRAND.por }}.
+
+{{ BRAND.name }}
+{% endautoescape %}

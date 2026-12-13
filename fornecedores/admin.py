@@ -273,15 +273,17 @@ class AcaoAdministrativaInline(admin.TabularInline):
         return False
 
 
-def _acao_de_status(servico, descricao):
+def _acao_de_status(servico, descricao, avisa=False):
     """Ação da lista de fornecedores que passa por `mudar_status` — trava, confere
     a transição e grava o histórico com quem clicou. Recusar não está aqui: exige
-    motivo, e o back-office que o pede é da T-072."""
+    motivo, e o back-office que o pede é da T-072. `avisa`: o serviço manda o
+    e-mail ao dono (aprovar, T-070) e precisa do endereço do site."""
 
     def acao(modeladmin, request, queryset):
+        extra = {"url_base": request.build_absolute_uri("/")} if avisa else {}
         for fornecedor in queryset:
             try:
-                servico(fornecedor, ator=request.user)
+                servico(fornecedor, ator=request.user, **extra)
             except TransicaoDeStatusInvalida as erro:
                 modeladmin.message_user(request, f"{fornecedor.nome}: {erro}", level=messages.ERROR)
             else:
@@ -312,7 +314,7 @@ class FornecedorAdmin(admin.ModelAdmin):
         "endereco_novo_bairro_texto",
     )
     actions = [
-        _acao_de_status(aprovar, "Aprovar o cadastro (em análise → aprovado)"),
+        _acao_de_status(aprovar, "Aprovar o cadastro (em análise → aprovado)", avisa=True),
         _acao_de_status(pausar, "Pausar (sai da busca; as reservas continuam)"),
         _acao_de_status(reativar, "Reativar (pausado → aprovado)"),
     ]

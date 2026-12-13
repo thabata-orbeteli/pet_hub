@@ -1,0 +1,11 @@
+{% autoescape off %}Olá, {{ primeiro_nome }}.
+
+O cadastro do {{ fornecedor.nome }} ainda não pôde ser liberado pela equipe {{ BRAND.de }}.
+
+Motivo:
+{{ motivo }}
+
+Corrigir e reenviar: {{ link }}
+
+{{ BRAND.name }}
+{% endautoescape %}

@@ -1,0 +1,12 @@
+{% extends "cadastro/_status_base.html" %}
+{% comment %}cadastro-fornecedor.html 20 (T-070). O motivo é o que a equipe escreveu ao recusar (obrigatório, A7). "Corrigir e reenviar" abre a revisão, com o motivo em cima e "Editar" em cada bloco. O contato da equipe entra com a configuração dele (§17.11.19 H, T-072).{% endcomment %}
+{% block titulo_status %}Cadastro recusado{% endblock %}
+{% block status %}
+<h1 class="mt-1 font-display text-titulo-pagina font-bold">Cadastro recusado</h1>
+<p class="mt-2 text-base">A equipe {{ BRAND.de }} conferiu os dados e não pôde liberar ainda.</p>
+<div class="mt-4 rounded-xl bg-warning-bg p-4 text-text-main" data-motivo-recusa>
+    <p class="font-semibold">Motivo</p>
+    <p class="mt-1 whitespace-pre-line text-base">{{ motivo }}</p>
+</div>
+<a href="{% url 'cadastro_revisar' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Corrigir e reenviar</a>
+{% endblock %}

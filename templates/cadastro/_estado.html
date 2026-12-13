@@ -1,0 +1,5 @@
+{# O estado de uma etapa com ícone E palavra — nunca só a cor (cadastro-fornecedor.html 4, 15–17). #}
+{% if estado == "Feito" %}<span class="inline-flex items-center gap-1 rounded-full bg-success-bg px-2 py-0.5 text-sm font-semibold text-text-main" data-estado="feito"><span aria-hidden="true">✓</span> Feito</span>
+{% elif estado == "Agora" %}<span class="inline-flex items-center gap-1 rounded-full bg-brand-primary px-2 py-0.5 text-sm font-semibold text-brand-primary-fg" data-estado="agora"><span aria-hidden="true">●</span> Agora</span>
+{% elif estado == "Depois" %}<span class="inline-flex items-center gap-1 rounded-full border border-text-muted px-2 py-0.5 text-sm text-text-main" data-estado="depois"><span aria-hidden="true">◷</span> Depois</span>
+{% else %}<span class="inline-flex items-center gap-1 rounded-full border-2 border-dashed border-text-muted px-2 py-0.5 text-sm text-text-main" data-estado="falta"><span aria-hidden="true">○</span> Falta</span>{% endif %}

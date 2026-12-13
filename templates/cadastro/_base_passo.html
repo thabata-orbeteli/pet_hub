@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% comment %}
+O esqueleto de cada passo do cadastro do pet shop (T-070 · cadastro-fornecedor.html 2–16,
+cadastro-fornecedor-tablet-desktop.html CT1–CT4, CD1–CD5): "Passo N de 8 · {etapa}",
+"Salvar e sair", a barra (só resumo visual) e "Ver todas as etapas" — a lista que o
+leitor de tela lê, com o estado de cada etapa em palavra (Feito, Agora, Falta, Depois).
+Blocos: salvar_e_sair (o passo com formulário troca por um botão do form "form-passo"), passo.
+{% endcomment %}
+{% block title %}{{ titulo_etapa }} · Cadastro do pet shop · {{ BRAND.name }}{% endblock %}
+{% block largura_cabecalho %}max-w-md md:max-w-2xl{% endblock %}
+{% block largura %}max-w-md md:max-w-2xl{% endblock %}
+
+{% block content %}
+<header class="space-y-2" data-passo="{{ etapa }}">
+    <div class="flex items-center justify-between gap-3">
+        <p class="text-sm font-semibold text-text-muted">Cadastro do pet shop</p>
+        {% block salvar_e_sair %}{% if fornecedor %}<a href="{% url 'cadastro_fornecedor' %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline" data-salvar-e-sair>Salvar e sair</a>{% endif %}{% endblock %}
+    </div>
+    <h1 class="font-display text-titulo-pagina font-bold">Passo {{ numero }} de {{ total }} · {{ titulo_etapa }}</h1>
+    <div class="h-2 overflow-hidden rounded-full bg-border" aria-hidden="true"><div class="h-2 rounded-full bg-brand-primary" style="width: {{ progresso }}%"></div></div>
+    <details class="rounded-xl border border-border bg-surface-raised" data-etapas>
+        <summary class="flex min-h-toque cursor-pointer items-center px-4 text-sm font-semibold text-brand-primary">Ver todas as etapas</summary>
+        <div class="border-t border-border px-4 pb-4">
+            <p class="mt-3 text-base font-semibold">Etapas do cadastro</p>
+            <ol class="mt-2 divide-y divide-border">
+                {% for e in etapas %}
+                <li class="flex min-h-toque items-center justify-between gap-3 text-sm"{% if e.estado == "Agora" %} aria-current="step"{% endif %}>
+                    {% if fornecedor and e.numero > 1 %}<a href="{{ e.url }}" class="inline-flex min-h-toque items-center font-medium text-text-main underline">{{ e.numero }} · {{ e.titulo }}</a>{% else %}<span class="font-medium">{{ e.numero }} · {{ e.titulo }}</span>{% endif %}
+                    {% include "cadastro/_estado.html" with estado=e.estado %}
+                </li>
+                {% endfor %}
+            </ol>
+            <p class="mt-3 text-sm text-text-main">Para enviar: Empresa, Onde atende, Equipe e vans e Chave Pix. Catálogo e {% if movel %}Vagas{% else %}Horários{% endif %} podem ficar para depois.</p>
+        </div>
+    </details>
+</header>
+
+<div class="mt-6">
+{% block passo %}{% endblock %}
+</div>
+{% endblock %}

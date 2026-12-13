@@ -1,0 +1,14 @@
+{% comment %}
+"Continuar" e "Voltar" do passo. Com `faltas`, o botão fica no padrão de desativado
+(marca-identidade.md §7.5: cadeado, borda tracejada, texto em text-main) e diz o que falta em cima.
+Variáveis: faltas (lista de textos), rotulo (padrão "Continuar"), nome/valor do botão (opcional).
+{% endcomment %}
+<div class="mt-6 space-y-3">
+    {% if faltas %}
+    <p class="text-sm font-semibold text-text-main" data-falta>Falta: {{ faltas|join:", " }}.</p>
+    <button type="button" disabled class="flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-text-muted bg-surface px-4 font-semibold text-text-main"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>{{ rotulo|default:"Continuar" }}</button>
+    {% else %}
+    <button type="submit"{% if form_id %} form="{{ form_id }}"{% endif %}{% if nome_botao %} name="{{ nome_botao }}" value="{{ valor_botao }}"{% endif %} class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">{{ rotulo|default:"Continuar" }}</button>
+    {% endif %}
+    <a href="{{ url_voltar }}" class="flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Voltar</a>
+</div>

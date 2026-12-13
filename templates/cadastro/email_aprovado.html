@@ -1,0 +1,12 @@
+{# cadastro-fornecedor.html 25 (T-070, notificacoes.md §10.1). Estilo inline: cliente de e-mail não lê o output.css — as cores copiam os tokens do @theme (static/css/input.css). #}
+<!DOCTYPE html>
+<html lang="pt-br">
+<body style="font-family: Arial, sans-serif; color: #17201F;">
+    <p style="font-size: 20px; font-weight: bold;">{{ BRAND.name }}</p>
+    <p>Olá, {{ primeiro_nome }}.</p>
+    <p>O cadastro do {{ fornecedor.nome }} foi aprovado.</p>
+    {% if falta_catalogo %}<p>Para aparecer na busca, falta montar o catálogo.</p>{% endif %}
+    <p><a href="{{ link }}" class="min-h-toque" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0E5A5C; color: #ffffff; font-weight: bold; text-decoration: none;">Abrir o painel</a></p>
+    <p style="font-size: 14px;">Os tutores pagam por Pix direto para a chave da empresa: o dinheiro não passa {{ BRAND.por }}.</p>
+</body>
+</html>
