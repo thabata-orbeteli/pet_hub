@@ -672,6 +672,25 @@ O que a mensagem precisa dizer, e o texto final fica para a submissão (**G2**):
 acabou de ser ocupado. Escolha outro."* Página do tutor em `marca-identidade.md` §6.11.
 
 > ⚠️ **Template com botões** (quick reply / URL) — conferir os limites da Meta no **G2**.
+
+### Remarcação confirmada · `utility` · respeita janela — *G125 (a)*
+
+✅ *Decidido pela Thábata (13/12/2026, T-033):* **depois de remarcar, o tutor recebe a
+confirmação da mudança, e o horário novo segue a régua normal.** Vale para a remarcação pela
+tela do tutor e para o pedido de remarcação aceito (N13) — as duas são escolha do tutor.
+
+> Pronto, remarcado! O **Thor** agora é **sábado, 30/08, entre 14h00 e 14h10**, com a Amanda,
+> no Pet Shop Bicho Feliz.
+> Você recebe os lembretes de sempre para o horário novo.
+
+- **Uma por remarcação, da reserva** (§1.1): os pets movidos juntos levam uma mensagem só. A
+  `faixa` é o número da remarcação na reserva (1, 2, 3…). Se o tutor remarcou de novo antes de a
+  confirmação sair (ex.: as duas à noite, deslizadas para as 7h), **só a última confirma**.
+- **A régua recomeça** (§2): M2, M3 e M4 do horário novo saem de novo, na faixa da remarcação; a
+  supressão por proximidade (§2.2) conta **do momento da remarcação**, não da criação da reserva.
+  A mensagem do horário velho que já saiu fica no log.
+- **Não sai** se a reserva já não tem pet ativo quando a varredura passa (cancelou logo depois), nem
+  depois do início novo (§3, regra 4). O texto final vai com o **G2**.
  
 ### Serviço concluído · `utility` · respeita janela
  

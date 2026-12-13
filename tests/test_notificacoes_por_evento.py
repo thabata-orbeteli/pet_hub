@@ -562,10 +562,10 @@ def test_reserva_com_dado_ruim_nao_derruba_a_regua_das_outras(d, monkeypatch, ca
     _pet(d, boa, "Rex", local_(16, dia=AMANHA))
     regua = motor.regua_da_reserva
 
-    def regua_que_estoura(reserva, agendados, momento):
+    def regua_que_estoura(reserva, agendados, momento, **remarcacao):
         if reserva.pk == ruim.pk:
             raise ValueError("dado ruim")
-        return regua(reserva, agendados, momento)
+        return regua(reserva, agendados, momento, **remarcacao)
 
     monkeypatch.setattr(motor, "regua_da_reserva", regua_que_estoura)
     with pytest.raises(RuntimeError):

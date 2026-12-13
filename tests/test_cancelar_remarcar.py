@@ -26,7 +26,9 @@ from agendamentos.services.reserva import criar_reserva
 from tests import test_reserva as base
 from tests.test_remarcacao import do_pet, pagar
 from nucleo.tempo import fuso_parede
-from tests.test_reserva import item_fixo, local_, outro_cliente, segundo_pet
+from tests.test_reserva import DIA, item_fixo, local_, outro_cliente, segundo_pet
+
+DIA_ANTERIOR = DIA - datetime.timedelta(days=1)
 
 fixo = base.fixo
 
@@ -514,3 +516,94 @@ def test_o_cancelado_le_o_motivo_e_nao_supoe_falta_de_pix(thor_e_mel, fixo, loga
     cancelar_por_falta_de_pagamento(fixo.membro_dono_a, outra.uuid)
     texto = _texto(logado.get(reverse("reserva_criada", args=[outra.uuid])).content.decode())
     assert "Reserva cancelada: o pet shop não recebeu o Pix." in texto
+
+
+# ─── Depois de remarcar: confirmação e régua para o horário novo (G125 (a), 13/12) ───
+
+
+def _mensagens(reserva, tipo):
+    from notificacoes.models import MensagemEnviada
+
+    return list(
+        MensagemEnviada.objects.filter(reserva=reserva, tipo=tipo).order_by("faixa").values_list("faixa", "agendamento_id")
+    )
+
+
+@pytest.mark.django_db
+def test_remarcar_manda_a_confirmacao_e_a_regua_recomeca_no_horario_novo(thor_e_mel, relogio):
+    from notificacoes.models import TipoMensagem
+    from notificacoes.services import varrer
+
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    relogio.momento = thor.inicio - datetime.timedelta(hours=23)  # já passou a M2 do horário velho
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.M2) == [(0, None)]
+
+    relogio.momento = local_(8, dia=DIA_ANTERIOR)
+    novo = opcoes(reserva)[-1][0]
+    remarcar_para(reserva, novo, ator_user=reserva.cliente.user)
+    varrer()
+    # Uma confirmação por remarcação, da reserva (os dois pets juntos), e a varredura
+    # seguinte não repete.
+    assert _mensagens(reserva, TipoMensagem.REMARCADO) == [(1, None)]
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.REMARCADO) == [(1, None)]
+
+    # A M2 do horário novo sai 24h antes dele — na faixa 1, ao lado da velha.
+    thor.refresh_from_db()
+    relogio.momento = thor.inicio - datetime.timedelta(hours=24) - datetime.timedelta(minutes=1)
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.M2) == [(0, None)]
+    relogio.momento = thor.inicio - datetime.timedelta(hours=24)
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.M2) == [(0, None), (1, None)]
+
+
+@pytest.mark.django_db
+def test_cada_remarcacao_tem_a_sua_confirmacao(thor_e_mel, relogio):
+    from notificacoes.models import TipoMensagem
+    from notificacoes.services import varrer
+
+    reserva, _, _ = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(8, dia=DIA_ANTERIOR)
+    remarcar_para(reserva, opcoes(reserva)[-1][0], ator_user=reserva.cliente.user)
+    varrer()
+    relogio.momento = local_(9, dia=DIA_ANTERIOR)
+    remarcar_para(reserva, opcoes(reserva)[0][0], ator_user=reserva.cliente.user)
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.REMARCADO) == [(1, None), (2, None)]
+
+
+@pytest.mark.django_db
+def test_duas_remarcacoes_antes_da_varredura_confirmam_so_a_ultima(thor_e_mel, relogio):
+    """As duas deslizadas para as 7h (janela) falariam do mesmo horário novo."""
+    from notificacoes.models import TipoMensagem
+    from notificacoes.services import varrer
+
+    reserva, _, _ = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(22, dia=DIA - datetime.timedelta(days=2))
+    remarcar_para(reserva, opcoes(reserva)[-1][0], ator_user=reserva.cliente.user)
+    relogio.momento = local_(23, dia=DIA - datetime.timedelta(days=2))
+    remarcar_para(reserva, opcoes(reserva)[0][0], ator_user=reserva.cliente.user)
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.REMARCADO) == []  # janela de silêncio
+    relogio.momento = local_(7, dia=DIA_ANTERIOR)
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.REMARCADO) == [(2, None)]
+
+
+@pytest.mark.django_db
+def test_remarcada_e_depois_cancelada_nao_recebe_a_confirmacao(thor_e_mel, relogio):
+    from notificacoes.models import TipoMensagem
+    from notificacoes.services import varrer
+
+    reserva, thor, mel = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(8, dia=DIA_ANTERIOR)
+    remarcar_para(reserva, opcoes(reserva)[-1][0], ator_user=reserva.cliente.user)
+    c.cancelar(reserva, None, ator_user=reserva.cliente.user, devolvido_visto=c.previa(reserva).devolvido_centavos)
+    varrer()
+    assert _mensagens(reserva, TipoMensagem.REMARCADO) == []
