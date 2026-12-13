@@ -214,44 +214,6 @@ lê as duas listas.
 
 **— Telas finais —**
 
-### T-033 · tutor: cancelar, remarcar, consulta por atraso
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-de-testes` · `revisor-financeiro` *(calcula e exibe retenção e estorno — o valor na tela precisa estar certo mesmo sem dinheiro passando pela plataforma)* |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Cancelar, remarcar (usa a T-027) e responder à consulta por atraso; retenção e
-estorno exibidos como *"O {pet shop} devolve R$ X pelo Pix"*.
-
-**Referência.** `docs/arch/telas.md` §17.11.16 · `cancelamentos.md` §2, §3, §7 ·
-`docs/telas.md`, *Pendências para o designer* 5.
-
-**Pronto quando.**
-- testes: a escada (0% · 25%) contra o horário combinado; o texto começa pelo total; recusa por
-  atraso tem origem `FORNECEDOR` e nenhuma retenção; remarcar vem antes de cancelar.
-- *(`docs/telas.md`, pendência 5, resolvida, e pergunta 12)* o texto diz quem
-  devolve e o prazo: *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24 horas, fora da
-  {BRAND.name}…"* (`marca-identidade.md` §6.3); **cancelar antes do Pix** (C4): sem custo e sem
-  valores, mesmo com menos de 4h, origem `CLIENTE` (`docs/arch/modelagem-dados.md` §3.7.4); teste: reserva
-  `AGUARDANDO_PAGAMENTO` com −4h cancela sem retenção, e a mesma reserva `AGENDADO` com −4h
-  retém 25% (controle).
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A36)* **o valor da reserva com
-  um pet cancelado:** hoje só a reserva inteira muda de estado, e as portas batem. Com o
-  cancelamento de um pet só, a agenda do dono exclui o cancelado e a *"Reserva criada"*, o
-  painel da equipe e o *"Total da reserva"* somam todos (`minhas_reservas.py`,
-  `painel_equipe.py`). Uma função única para o valor do Pix da reserva, usada pelas portas, com
-  o teste *"o mesmo número nas quatro portas"*; e o texto do cancelado deixa de supor falta de
-  pagamento (*"o pet shop não recebeu o Pix"*) — lê `dados["motivo"]`.
-- tela: `tutor-agendamentos.html` (cancelar, remarcar, consulta, C4), três tamanhos.
-
-**Para se.** Dinheiro sem regra escrita nos docs — o valor retido e devolvido é calculado e
-exibido (item 2) · houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-035 · painel: fechar o dia, relatório básico, minha confiabilidade
 
 | | |

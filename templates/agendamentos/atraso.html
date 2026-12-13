@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Atraso no atendimento · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}A consulta por atraso (T-033, `cancelamentos.md` §7 · `docs/arch/telas.md` §17.11.16 · `marca-identidade.md` §6.3 · `tutor-agendamentos.html` E, E2). Abre pela mensagem de 1h30 (T-089) ou pelo detalhe. É consulta, não aviso: "Consigo aguardar" · "Não consigo". Recusar não é cancelar (§7.3): origem fornecedor, estorno integral, e a remarcação não consome as do tutor. Medido contra o horário combinado (§7.2).{% endcomment %}
+<a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<div class="mx-auto max-w-xl">
+<h1 class="mt-2 font-display text-xl font-bold">Atraso no atendimento</h1>
+
+<div class="mt-4 space-y-4">
+    {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+    {% if not nao_consigo %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-consulta>
+        <p class="font-display text-lg font-bold">O atendimento {{ pets|nomes_com_de }} está atrasado</p>
+        <p class="mt-1 text-base">Era às <strong class="font-semibold">{{ combinado|hora }}</strong>.{% if previsto %} Deve começar por volta das <strong class="font-semibold">{{ previsto|hora }}</strong>.{% endif %}</p>
+        <p class="mt-1 text-sm text-text-muted">{{ f.nome }}{% if reserva.endereco_logradouro %} · {{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% endif %}</p>
+    </section>
+    <p class="text-lg font-semibold">Você consegue aguardar?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button type="submit" name="acao" value="aguardar" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-aguardar>Consigo aguardar</button>
+    </form>
+    <a href="?nao=1" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-5 text-base font-semibold text-brand-primary" data-nao-consigo>Não consigo</a>
+    <p class="text-sm text-text-main">Se não conseguir, você remarca sem custo ou cancela, e o {{ f.nome }} devolve o valor inteiro pelo Pix em até 24 horas. Não é cobrado nada, porque o atraso não foi seu.</p>
+    {% else %}
+    <p class="text-base" data-sem-custo>Sem custo nenhum para você. Escolha o que prefere.</p>
+
+    {% if sugestoes %}
+    <section data-sugestoes>
+        <ul class="space-y-2">
+            {% for o in sugestoes %}
+            <li><a href="?nao=1&amp;sugestao={{ o.numero }}" aria-current="{% if marcada.valor == o.valor %}true{% else %}false{% endif %}" class="flex min-h-toque items-center justify-between gap-3 rounded-xl {% if marcada.valor == o.valor %}border-2 border-brand-primary{% else %}border border-border{% endif %} bg-surface-raised px-3 py-2.5" data-sugestao><span><span class="block text-base font-semibold">{{ o.dia|capfirst }} · {{ o.entre }}</span><span class="block text-sm text-text-muted">mesmo pet shop, mesmo preço</span></span>{% if marcada.valor == o.valor %}<span class="font-semibold text-brand-primary" aria-hidden="true">✓</span>{% endif %}</a></li>
+            {% endfor %}
+        </ul>
+        <form method="post" class="mt-2">
+            {% csrf_token %}
+            <input type="hidden" name="inicio" value="{{ marcada.valor }}">
+            <button type="submit" name="acao" value="remarcar" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-remarcar>Remarcar para {{ marcada.dia }}</button>
+        </form>
+    </section>
+    {% endif %}
+    <a href="{{ outros_pet_shops }}" class="flex min-h-toque items-center justify-center text-base font-semibold text-brand-primary" data-outros-pet-shops>Ver outros pet shops na região</a>
+
+    <form method="post" class="border-t border-border pt-4" data-cancelar>
+        {% csrf_token %}
+        <input type="hidden" name="devolvido" value="{{ numero_da_tela }}">
+        <button type="submit" name="acao" value="cancelar" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-5 text-base font-semibold text-brand-primary">Cancelar agendamento</button>
+    </form>
+    {% if p.antes_do_pix %}
+    <p class="text-sm text-text-main">Se cancelar, não é cobrado nada.</p>
+    {% else %}
+    <p class="text-sm text-text-main" data-devolve>Se cancelar, o {{ f.nome }} devolve os {{ p.devolvido_centavos|reais }} pelo Pix em até 24 horas.</p>
+    {% endif %}
+    {% endif %}
+</div>
+</div>
+{% endblock %}

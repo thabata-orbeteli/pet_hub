@@ -40,6 +40,10 @@ class TipoMensagem(models.TextChoices):
     # opções; faixa 2: *"O pet shop não consegue voltar hoje"* (I3). A variante sem
     # valor retido (taxi dog "Incluso") vai no `template`.
     BUSCA_NAO_FEITA = "BUSCA_NAO_FEITA", "Taxi dog · busca não realizada (G63)"
+    # T-033 (G125 (a), decisão da Thábata, 13/12/2026) — da reserva: a confirmação
+    # do horário novo depois de cada remarcação. A `faixa` é o número da remarcação
+    # na reserva (1, 2, 3…), e a régua M2–M4 recomeça na mesma faixa.
+    REMARCADO = "REMARCADO", "Remarcação confirmada"
 
 
 class StatusEntrega(models.TextChoices):
@@ -93,7 +97,9 @@ class MensagemEnviada(ModeloBase):
     tipo = models.CharField("tipo", max_length=16, choices=TipoMensagem.choices)
     # §15.2: o `DESLIZE_FILA` repete a cada faixa de +30 min, e a chave inclui a
     # faixa. O `PEDIDO_REMARCAR` (T-024) conta as mudanças do dono que atingiram a
-    # reserva (1, 2, 3…). Zero para todo o resto.
+    # reserva (1, 2, 3…). O `REMARCADO` e a régua M2–M4 (T-033) levam o número da
+    # remarcação da reserva: zero para o horário que nasceu com ela, 1 depois da
+    # primeira remarcação — a régua recomeça para o horário novo. Zero para o resto.
     faixa = models.PositiveSmallIntegerField("faixa", default=0)
     # A variante usada (M4A × M4B; no atraso, a variante de motivo — §15.2).
     template = models.CharField("template", max_length=32, blank=True, default="")

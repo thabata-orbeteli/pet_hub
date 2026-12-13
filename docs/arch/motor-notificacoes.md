@@ -27,14 +27,15 @@ MensagemEnviada
                   | CHAMADA_FILA | CHAMADA_TAXI
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
                   | PEDIDO_REMARCAR (N13, T-024) | BUSCA_NAO_FEITA (G63, T-032)
+                  | REMARCADO (G125 (a), T-033)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
   status_entrega  SIMULADA | ENVIADA | ENTREGUE | LIDA | FALHOU | SUPRIMIDA
   motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO | PRAZO_DO_PIX
                                                              ← só na SUPRIMIDA (CHECK)
-  faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR, na CHAMADA_TAXI
-                  e na BUSCA_NAO_FEITA (abaixo)
+  faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR, na CHAMADA_TAXI,
+                  na BUSCA_NAO_FEITA, no REMARCADO e na M2–M4 da reserva remarcada (abaixo)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
 
@@ -99,6 +100,13 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
 > lendo o `PASSO_TAXI_DOG` com `passo = BUSCA_NAO_REALIZADA` · `VOLTA_RECUSADA`; a variante vai no
 > `template` (`BUSCA_NAO_FEITA` · `BUSCA_NAO_VOLTA`, e `_INCLUSO` com o taxi dog incluso, sem valor
 > retido). Operacional: não espera a janela. Os textos finais vão com o G2 (G132 (e)).
+>
+> ✅ **`REMARCADO` e a régua que recomeça (G125 (a), T-033, 13/12/2026 — decisão da Thábata)** — a
+> quinta: da **reserva**, faixa = **o número da remarcação** (as chamadas distintas do `remarcar`,
+> pelo `dados.remarcacao` do evento `REAGENDADO`, na ordem da primeira gravação). A varredura grava
+> lendo o `REAGENDADO`; respeita a janela e não sai depois do início novo. Na régua, **M2–M4 levam a
+> faixa = quantas remarcações a reserva teve**, então a M2 do horário novo convive com a do velho
+> na trava; a proximidade (`notificacoes.md` §2.2) conta da última remarcação. A M1 fica na faixa 0.
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  

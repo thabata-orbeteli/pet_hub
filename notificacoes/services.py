@@ -31,7 +31,9 @@ import dataclasses
 import datetime
 import logging
 
-from django.db.models import Prefetch, Q
+from django.db.models import Count, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models.fields.json import KT
+from django.db.models.functions import Coalesce
 
 from agendamentos.models import (
     Agendamento,
@@ -162,18 +164,28 @@ def _criada_a_tempo(reserva, momento):
     )
 
 
-def regua_da_reserva(reserva, agendados, momento):
+def regua_da_reserva(reserva, agendados, momento, *, faixa=0, desde=None):
     """M2, M3 e M4 da reserva cujo momento calculado já chegou (`<= momento`),
     com o template escolhido pelo estado ATUAL da confirmação. `agendados` são os
-    agendamentos `AGENDADO` dela (Pix confirmado); o início é o do primeiro pet."""
+    agendamentos `AGENDADO` dela (Pix confirmado); o início é o do primeiro pet.
+
+    T-033 — depois de remarcar, a régua **recomeça para o horário novo**: `faixa` é
+    o número da remarcação (a trava do §15.2 deixa a M2 do horário velho e a do
+    novo coexistirem), e a proximidade (§2.2) conta de `desde`, o momento da
+    remarcação, e não da criação da reserva."""
     inicio = min(a.inicio for a in agendados)
     confirmada = _confirmada(agendados)
     devidas = []
 
+    def criada_a_tempo(momento_da_mensagem):
+        if desde is None:
+            return _criada_a_tempo(reserva, momento_da_mensagem)
+        return desde <= momento_da_mensagem - datetime.timedelta(minutes=parametro("REGUA_PROXIMIDADE_MINUTOS"))
+
     m2 = inicio - datetime.timedelta(hours=parametro("REGUA_M2_HORAS_ANTES"))
-    teve_m2 = _criada_a_tempo(reserva, m2)
+    teve_m2 = criada_a_tempo(m2)
     if teve_m2 and m2 <= momento:
-        devidas.append(Devida(TipoMensagem.M2, "M2", m2, True))
+        devidas.append(Devida(TipoMensagem.M2, "M2", m2, True, faixa=faixa))
 
     # M3: só na sequência longa (§2.2, "> 26h"), e só se a M2 não foi respondida
     # OU o atendimento é depois das 12h.
@@ -190,17 +202,17 @@ def regua_da_reserva(reserva, agendados, momento):
     decide_m3 = m3 if m3 < inicio else m4
     if (
         teve_m2
-        and _criada_a_tempo(reserva, m3)
+        and criada_a_tempo(m3)
         and (not confirmada or tarde)
         and decide_m3 <= momento
     ):
-        devidas.append(Devida(TipoMensagem.M3, "M3", m3, True))
+        devidas.append(Devida(TipoMensagem.M3, "M3", m3, True, faixa=faixa))
 
     # M4 ramificada (§2.1): lembrete logístico para quem confirmou, confirmação
     # de verdade para quem não respondeu.
-    if _criada_a_tempo(reserva, m4) and m4 <= momento:
+    if criada_a_tempo(m4) and m4 <= momento:
         devidas.append(
-            Devida(TipoMensagem.M4, "M4A" if confirmada else "M4B", m4, True)
+            Devida(TipoMensagem.M4, "M4A" if confirmada else "M4B", m4, True, faixa=faixa)
         )
     return devidas
 
@@ -298,7 +310,10 @@ def _linhas_da_regua(momento, falhas):
         )
         .distinct()
     )
-    reservas = reservas.prefetch_related(ja_gravadas, vivos)
+    reservas = reservas.prefetch_related(ja_gravadas, vivos).annotate(
+        remarcacoes=Coalesce(Subquery(_remarcacoes_da_reserva(), output_field=IntegerField()), 0),
+        remarcada_em=Subquery(_ultima_remarcacao_da_reserva()),
+    )
 
     novas = []
     for reserva in reservas:
@@ -310,8 +325,32 @@ def _linhas_da_regua(momento, falhas):
     return novas
 
 
+def _remarcacoes_da_reserva():
+    """Quantas remarcações a reserva teve — uma por chamada do `remarcar`, que
+    grava o mesmo `dados.remarcacao` em cada pet movido (T-027)."""
+    return (
+        AgendamentoEvento.objects.filter(agendamento__reserva=OuterRef("pk"), tipo=TipoEvento.REAGENDADO)
+        .order_by()
+        .values("agendamento__reserva")
+        .annotate(n=Count(KT("dados__remarcacao"), distinct=True))
+        .values("n")
+    )
+
+
+def _ultima_remarcacao_da_reserva():
+    return (
+        AgendamentoEvento.objects.filter(agendamento__reserva=OuterRef("pk"), tipo=TipoEvento.REAGENDADO)
+        .order_by()
+        .values("agendamento__reserva")
+        .annotate(ultima=Max("criado_em"))
+        .values("ultima")
+    )
+
+
 def _regua_da_passada(reserva, momento):
-    gravadas = {m.tipo for m in reserva.mensagens.all()}
+    gravadas = {(m.tipo, m.faixa) for m in reserva.mensagens.all()}
+    faixa = getattr(reserva, "remarcacoes", 0) or 0
+    desde = getattr(reserva, "remarcada_em", None) if faixa else None
     # A M1 olha a reserva toda; a régua, só os pets com o Pix confirmado — e o
     # "início do atendimento" da janela (§3, regra 4) é o mesmo que a régua usou.
     # A borda do prazo do Pix é a das ações do dono (`pix_no_prazo`).
@@ -321,16 +360,16 @@ def _regua_da_passada(reserva, momento):
         # Saiu da agenda (§15.1). Se o Pix venceu antes de a M1 ter linha — worker
         # parado mais que o prazo —, o não-envio fica escrito (§4.23); a M1 não
         # respeita a janela, então não há início a comparar.
-        linha = _linha(reserva.pk, m1, None, momento) if pix_vencido and TipoMensagem.M1 not in gravadas else None
+        linha = _linha(reserva.pk, m1, None, momento) if pix_vencido and (TipoMensagem.M1, 0) not in gravadas else None
         return [linha] if linha is not None else []
     devidas = [(m1, reserva.vivos[0].inicio)]
     agendados = [a for a in reserva.vivos if a.status == StatusAgendamento.AGENDADO]
     if agendados:
         inicio = min(a.inicio for a in agendados)
-        devidas += [(d, inicio) for d in regua_da_reserva(reserva, agendados, momento)]
+        devidas += [(d, inicio) for d in regua_da_reserva(reserva, agendados, momento, faixa=faixa, desde=desde)]
     linhas = []
     for devida, inicio in devidas:
-        if devida.tipo in gravadas:
+        if (devida.tipo, devida.faixa) in gravadas:
             continue
         linha = _linha(reserva.pk, devida, inicio, momento)
         if linha is not None:
@@ -368,7 +407,7 @@ def _eventos_recentes(momento):
     não um membro de empresa (§16.1 vale para tela de fornecedor)."""
     return (
         AgendamentoEvento.objects.filter(
-            tipo__in=(TipoEvento.TRANSICAO, TipoEvento.PASSO_TAXI_DOG),
+            tipo__in=(TipoEvento.TRANSICAO, TipoEvento.PASSO_TAXI_DOG, TipoEvento.REAGENDADO),
             criado_em__gt=momento - RECUPERACAO,
             criado_em__lte=momento,
         )
@@ -384,6 +423,7 @@ def _eventos_recentes(momento):
             | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PASSO_A_CAMINHO)
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo__in=list(FAIXA_DA_BUSCA))
+            | Q(tipo=TipoEvento.REAGENDADO)
         )
         .select_related("agendamento__reserva")
         .prefetch_related("agendamento__reserva__agendamentos")
@@ -397,6 +437,8 @@ def _linhas_do_evento(evento, momento, filas):
     if evento.tipo == TipoEvento.PASSO_TAXI_DOG:
         produtor = _busca_nao_realizada if evento.dados.get("passo") in FAIXA_DA_BUSCA else _chamada_do_taxi
         return [linha for linha in [produtor(evento, momento)] if linha is not None]
+    if evento.tipo == TipoEvento.REAGENDADO:
+        return [linha for linha in [_remarcado(evento, momento)] if linha is not None]
     agendamento = evento.agendamento
     reserva = agendamento.reserva
     regra = POR_EVENTO[evento.para_status]
@@ -491,6 +533,39 @@ def _busca_nao_realizada(evento, momento):
         faixa=faixa,
     )
     return _linha(reserva.pk, devida, None, momento)
+
+
+def _remarcado(evento, momento):
+    """*"Remarcado"* (T-033, G125 (a) — decisão da Thábata, 13/12/2026): a
+    confirmação do horário novo, uma por remarcação da reserva (§1.1: os pets
+    movidos juntos são uma mensagem só). A faixa é o número desta remarcação na
+    reserva, na ordem em que aconteceram. Respeita a janela e, como todo aviso antes
+    do atendimento, não sai depois do início novo (§3, regra 4). O estado ATUAL
+    decide (§15.1): a reserva que já não tem pet ativo não recebe."""
+    reserva = evento.agendamento.reserva
+    ativos = [a for a in reserva.agendamentos.all() if a.status in (StatusAgendamento.AGENDADO, StatusAgendamento.EM_ANDAMENTO)]
+    if not ativos:
+        return None
+    # Uma consulta por evento REAGENDADO recente — poucos por passada no piloto.
+    primeira = {}
+    for chave, criado_em, pk in (
+        AgendamentoEvento.objects.filter(agendamento__reserva=reserva, tipo=TipoEvento.REAGENDADO)
+        .order_by("criado_em", "pk")
+        .values_list("dados__remarcacao", "criado_em", "pk")
+    ):
+        primeira.setdefault(chave, (criado_em, pk))
+    ordem = sorted(primeira, key=primeira.get)
+    chave = evento.dados.get("remarcacao")
+    if chave not in ordem:
+        logger.warning("REAGENDADO %s sem dados.remarcacao — sem confirmação.", evento.pk)
+        return None
+    faixa = ordem.index(chave) + 1
+    if faixa < len(ordem):
+        # Já houve outra remarcação depois desta: só a última confirma — duas
+        # mensagens seguidas (as duas deslizadas para as 7h) falariam do mesmo horário.
+        return None
+    devida = Devida(TipoMensagem.REMARCADO, "REMARCADO", evento.criado_em, True, faixa=faixa)
+    return _linha(reserva.pk, devida, min(a.inicio for a in ativos), momento)
 
 
 def _ainda_nao_gravadas(linhas):

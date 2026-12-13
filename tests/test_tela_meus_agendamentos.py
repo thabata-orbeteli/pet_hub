@@ -481,10 +481,11 @@ def test_pet_shop_sem_taxi_dog_mostra_a_loja(tutor, client):
 
 
 @pytest.mark.django_db
-def test_total_com_um_pet_cancelado_continua_o_combinado(tutor):
-    """A âncora é o combinado (§4.17): "Total da reserva" é o que a reserva somou
-    quando foi feita. O que fica e o que volta num cancelamento parcial é texto do
-    cancelar (T-033, `cancelamentos.md` §3.5), não deste total."""
+def test_total_com_um_pet_cancelado_tira_o_cancelado(tutor):
+    """A36 (T-033, `docs/status.md` §13): uma conta só para o valor do Pix da
+    reserva, a mesma da agenda do dono — o pet cancelado sai do "Total da reserva".
+    O que fica com o pet shop e o que volta é texto do cancelar (`cancelamentos.md`
+    §3.5). Era *"continua o combinado"* até a T-033 (Dúvida 1 do PR)."""
     mel = criar_pet(
         cliente=tutor.cliente,
         nome="Mel",
@@ -500,7 +501,7 @@ def test_total_com_um_pet_cancelado_continua_o_combinado(tutor):
 
     r = reserva_do_tutor(tutor.cliente, tutor.reserva_a_fixo.uuid)
 
-    assert r.total_centavos == 14000
+    assert r.total_centavos == 14000 - 5000
     # O prazo é o do pet que ainda vale (14h), não o do cancelado (13h).
     assert r.prazo_sem_custo == local_(dia_(5), 10)
     assert r.data == dia_(5)

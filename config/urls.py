@@ -23,6 +23,7 @@ from agendamentos import views as agendamentos_views
 from agendamentos import (
     views_avaliacao,
     views_busca,
+    views_cancelar,
     views_equipe,
     views_motorista,
     views_pedido,
@@ -186,6 +187,14 @@ urlpatterns = [
     path('conta/enderecos/<uuid:endereco_uuid>/padrao/', contas_views.endereco_padrao, name='endereco_padrao'),
     path('meus-agendamentos/', agendamentos_views.meus_agendamentos, name='meus_agendamentos'),
     path('meus-agendamentos/<uuid:reserva_uuid>/', agendamentos_views.meu_agendamento, name='meu_agendamento'),
+    # T-033 — cancelar, remarcar e a consulta por atraso (§17.11.16).
+    path('meus-agendamentos/<uuid:reserva_uuid>/cancelar/', views_cancelar.cancelar_reserva, name='cancelar_reserva'),
+    path('meus-agendamentos/<uuid:reserva_uuid>/remarcar/', views_cancelar.remarcar_reserva, name='remarcar_reserva'),
+    path(
+        'meus-agendamentos/<uuid:reserva_uuid>/atraso/',
+        views_cancelar.atraso_no_atendimento,
+        name='atraso_no_atendimento',
+    ),
     path(
         'meus-agendamentos/pets/<uuid:agendamento_uuid>/avaliar/',
         views_avaliacao.avaliar_atendimento,

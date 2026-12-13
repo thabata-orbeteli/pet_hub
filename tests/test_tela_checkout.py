@@ -23,7 +23,9 @@ from django.contrib.auth import get_user_model
 
 from agendamentos.carrinho import MENSAGEM_TAXI_DOG_NAO_OFERECE
 from agendamentos.checkout import MENSAGEM_HORARIO_OCUPADO, MENSAGEM_PRECO_MUDOU
-from agendamentos.models import Agendamento, ParadaMovel, Reserva, StatusAgendamento
+from agendamentos.models import Agendamento, AtorTipo, Origem, ParadaMovel, Reserva, StatusAgendamento
+from agendamentos.services.eventos import transicionar
+from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
 from agendamentos.services.reserva import HorarioOcupado
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import compor_atendimento
@@ -246,7 +248,16 @@ def test_pix_vencido_ja_mostra_reserva_expirada_antes_da_varredura(movel, relogi
 @pytest.mark.django_db
 def test_reserva_cancelada_mostra_o_contato_e_nao_oferece_agendar(movel):
     reserva = _reservado(movel, movel.thor)
-    reserva.agendamentos.update(status=StatusAgendamento.CANCELADO)
+    # A36 (T-033): o texto sai do motivo do cancelamento — aqui, a falta de pagamento.
+    for agendamento in reserva.agendamentos.all():
+        transicionar(
+            agendamento,
+            StatusAgendamento.CANCELADO,
+            ator_user=None,
+            ator_tipo=AtorTipo.FORNECEDOR,
+            origem=Origem.CLIENTE,
+            dados={"motivo": MOTIVO_FALTA_DE_PAGAMENTO},
+        )
 
     html = movel.client.get(f"/reservas/{reserva.uuid}/?fora={movel.mel.uuid}").content.decode()
     texto = _texto(html)

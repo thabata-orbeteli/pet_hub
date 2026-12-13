@@ -204,6 +204,11 @@ REGISTRO = {
         "docs/arch/telas.md §17.11.16 · T-034",
         "Tamanho máximo do 'Conte o que houve' da contestação, contado depois do strip",
     ),
+    "RETENCAO_CANCELAMENTO_TARDIO_PERCENTUAL": Parametro(
+        25,
+        "cancelamentos.md §3 · docs/arch/modelagem-dados.md §3.7.4 · T-033",
+        "Quanto do valor do pet fica com o pet shop quando o tutor cancela com menos de CANCELAMENTO_SEM_CUSTO_HORAS",
+    ),
     "RETENCAO_NAO_COMPARECEU_PERCENTUAL": Parametro(
         50,
         "cancelamentos.md §3 · notificacoes.md §10",

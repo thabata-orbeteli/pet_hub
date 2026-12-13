@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load apresentacao %}
+
+{% block title %}Cancelar · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}Cancelar (T-033, `docs/arch/telas.md` §17.11.16 · `cancelamentos.md` §2, §3 · `marca-identidade.md` §6.3 · `tutor-agendamentos.html` C, C2, C3, C4). A ordem do §2: horários do mesmo pet shop → outros pet shops → cancelar, a um toque e secundário; o principal é "Manter agendamento". Retenção por pet, começando pelo total; quem devolve é o pet shop, pelo Pix. Antes do Pix (C4): sem custo e sem valores. Sem JS: marcar pet ou sugestão recarrega com a escolha na URL, e o número da caixa é sempre o da escolha que está nela.{% endcomment %}
+{% with reserva=p.reserva %}
+<a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<div class="mx-auto max-w-xl">
+<h1 class="mt-2 font-display text-xl font-bold" data-titulo>Cancelar o banho {{ pets_escolhidos|nomes_com_de }}?</h1>
+<p class="text-base text-text-muted">{{ f.nome }} · {{ r.data|dia|capfirst }}, {{ r.inicio|entre }}</p>
+
+<div class="mt-4 space-y-4">
+    {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+    {% if p.antes_do_pix %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-antes-do-pix>
+        <p>Você ainda não fez o Pix desta reserva. Cancelar não custa nada, mesmo com menos de {{ horas_sem_custo }} horas.</p>
+        <p class="mt-2 font-semibold">{{ r.animais|nomes_dos_pets }}</p>
+        <p class="text-sm text-text-muted">{{ r.data|dia|capfirst }} · {{ r.inicio|entre }} · {{ f.nome }}</p>
+    </section>
+    <a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-manter>Manter agendamento</a>
+    <form method="post" data-cancelar>
+        {% csrf_token %}
+        <input type="hidden" name="devolvido" value="{{ numero_da_tela }}">
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl px-5 text-base font-semibold text-text-muted">Cancelar agendamento</button>
+    </form>
+    <p class="text-sm text-text-main">Se você já fez o Pix e ele ainda não foi confirmado, o {{ f.nome }} devolve o valor em até 24 horas.</p>
+    {% else %}
+
+    {% if p.tardio %}
+    <div class="flex gap-2 rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-tardio><svg class="size-5 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg><p><strong class="font-semibold">Faltam menos de {{ horas_sem_custo }} horas.</strong> Se cancelar agora, {{ p.percentual }}% do valor de cada pet cancelado fica com o pet shop, que reservou esse horário para vocês.</p></div>
+    {% endif %}
+
+    {% if sugestoes %}
+    <section data-antes-de-cancelar>
+        <h2 class="text-sm font-semibold">Antes de cancelar: dá para remarcar sem custo</h2>
+        <ul class="mt-2 space-y-2">
+            {% for o in sugestoes %}
+            <li><a href="?{% if query_dos_pets %}{{ query_dos_pets }}&amp;{% endif %}sugestao={{ o.numero }}" aria-current="{% if marcada.valor == o.valor %}true{% else %}false{% endif %}" class="flex min-h-toque items-center justify-between gap-3 rounded-xl {% if marcada.valor == o.valor %}border-2 border-brand-primary{% else %}border border-border{% endif %} bg-surface-raised px-3 py-2.5" data-sugestao><span><span class="block text-base font-semibold">{{ o.dia|capfirst }} · {{ o.entre }}</span><span class="block text-sm text-text-muted">mesmo serviço, mesmo preço{% if reserva.taxi_dog %}, com taxi dog{% endif %}</span></span>{% if marcada.valor == o.valor %}<span class="font-semibold text-brand-primary" aria-hidden="true">✓</span>{% endif %}</a></li>
+            {% endfor %}
+        </ul>
+        {% if situacao.tardia %}<p class="mt-2 text-sm text-text-main" data-tardia>Esta será a {{ situacao.esta_sera }}ª de {{ situacao.maximo }} remarcações em cima da hora que esta reserva permite.</p>{% endif %}
+        <form method="post" action="{% url 'remarcar_reserva' reserva.uuid %}" class="mt-2">
+            {% csrf_token %}
+            <input type="hidden" name="inicio" value="{{ marcada.valor }}">
+            <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-remarcar>Remarcar para {{ marcada.dia }}</button>
+        </form>
+        <a href="{% url 'remarcar_reserva' reserva.uuid %}" class="mt-1 flex min-h-toque items-center justify-center text-base font-semibold text-brand-primary" data-outros-horarios>Ver outros horários</a>
+    </section>
+    {% endif %}
+    <a href="{{ outros_pet_shops }}" class="flex min-h-toque items-center justify-center text-base font-semibold text-brand-primary" data-outros-pet-shops>Ver outros pet shops na região</a>
+
+    <section class="space-y-2 border-t border-border pt-4" data-cancelar-mesmo-assim>
+        <h2 class="text-sm font-semibold">{% if p.tardio %}Cancelar mesmo assim{% else %}Cancelar sem custo{% endif %}</h2>
+        {% for item in pets %}
+        {% with l=item.linha %}
+        <a {% if item.alternar %}href="{{ item.alternar }}"{% endif %} role="checkbox" aria-checked="{% if item.marcado %}true{% else %}false{% endif %}" class="flex min-h-toque items-center gap-3 rounded-xl border border-border bg-surface-raised px-3 py-2.5" data-pet="{{ item.agendamento.uuid }}">
+            {% if item.marcado %}<span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-primary text-brand-primary-fg"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></span>{% else %}<span class="size-6 shrink-0 rounded-md border-2 border-text-muted"></span>{% endif %}
+            <span><span class="block text-base font-semibold">{{ l.rotulo }}</span><span class="block text-sm text-text-muted" data-linha>{{ l.total_centavos|reais }} · {% if l.retido_centavos %}{{ l.retido_centavos|reais }} ficam com o pet shop · {{ l.devolvido_centavos|reais }} devolvidos{% else %}{{ l.devolvido_centavos|reais }} devolvidos, sem custo{% endif %}</span></span>
+        </a>
+        {% endwith %}
+        {% endfor %}
+        {% if p.taxi_dog %}
+        <div class="flex min-h-toque items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5" data-taxi-dog-sai>
+            <span><span class="block text-base font-semibold">Taxi dog</span><span class="block text-sm text-text-muted" data-linha>{{ p.taxi_dog.total_centavos|reais }} · {% if p.taxi_dog.retido_centavos %}{{ p.taxi_dog.retido_centavos|reais }} ficam com o pet shop · {{ p.taxi_dog.devolvido_centavos|reais }} devolvidos{% else %}{{ p.taxi_dog.devolvido_centavos|reais }} devolvidos, sem custo{% endif %}</span><span class="block text-sm text-text-main">Sem pet para buscar, o taxi dog sai junto.</span></span>
+        </div>
+        {% elif p.taxi_dog_segue %}
+        <p class="text-sm text-text-main" data-taxi-dog-segue>O taxi dog continua para quem fica, sem desconto: a ida acontece do mesmo jeito.</p>
+        {% endif %}
+
+        <div class="rounded-xl bg-surface px-4 py-3" data-devolve>
+            <p class="flex items-baseline justify-between gap-3 text-base"><span>O {{ f.nome }} devolve pelo Pix</span><span class="whitespace-nowrap font-display text-lg font-bold">{{ p.devolvido_centavos|reais }}</span></p>
+            <p class="mt-1 text-sm text-text-main">Em até 24 horas, fora da {{ BRAND.name }}. Se não chegar, fale com o pet shop.</p>
+        </div>
+
+        <a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-manter>Manter agendamento</a>
+        <form method="post" data-cancelar>
+            {% csrf_token %}
+            {% for l in p.escolhidos %}<input type="hidden" name="pet" value="{{ l.agendamento.uuid }}">{% endfor %}
+            <input type="hidden" name="devolvido" value="{{ numero_da_tela }}">
+            <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl px-5 text-base font-semibold text-text-muted">{% if todos and pets|length == 2 %}Cancelar os dois{% elif todos and pets|length > 2 %}Cancelar todos{% elif p.escolhidos|length == 1 %}Cancelar só {{ p.escolhidos.0.agendamento.pet|com_artigo }}{% else %}Cancelar {{ pets_escolhidos|nomes_com_artigo }}{% endif %}</button>
+        </form>
+    </section>
+    {% endif %}
+</div>
+</div>
+{% endwith %}
+{% endblock %}

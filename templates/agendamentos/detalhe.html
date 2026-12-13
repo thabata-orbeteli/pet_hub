@@ -4,7 +4,7 @@
 {% block title %}{% if r.expirada %}Reserva expirada{% else %}Seu agendamento{% endif %} · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
-{% comment %}Detalhe da reserva (T-016, `docs/arch/telas.md` §17.11.16 · `tutor-agendamentos.html` B, B2, K). Só leitura: Remarcar e Cancelar chegam com a T-033. "Total da reserva", nunca "Total pago" — no MVP o Pix vai direto ao pet shop (`marca-identidade.md` §6.3).{% endcomment %}
+{% comment %}Detalhe da reserva (T-016, `docs/arch/telas.md` §17.11.16 · `tutor-agendamentos.html` B, B2, K). Remarcar vem antes de Cancelar, e cancelar fica a um toque (T-033, `cancelamentos.md` §2.1); a reserva consultada sobre o atraso leva à consulta (§7). "Total da reserva", nunca "Total pago" — no MVP o Pix vai direto ao pet shop (`marca-identidade.md` §6.3).{% endcomment %}
 {% with f=r.reserva.fornecedor reserva=r.reserva %}
 <a href="{% url 'meus_agendamentos' %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Meus agendamentos</a>
 <h1 class="mt-2 font-display text-xl font-bold">{% if r.expirada %}Reserva expirada{% else %}Seu agendamento{% endif %}</h1>
@@ -75,8 +75,19 @@
     <a href="{% url 'avaliar_atendimento' a.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-5 text-base font-semibold text-brand-primary" data-avaliar="{{ a.uuid }}">Avaliar o atendimento {{ a.pet|com_de }}</a>
     {% endfor %}
 
+    {% if consulta_de_atraso %}
+    <a href="{% url 'atraso_no_atendimento' r.reserva.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-consulta-de-atraso>Atraso no atendimento · você consegue aguardar?</a>
+    {% endif %}
+
     {% if r.prazo_sem_custo %}
-    <div class="flex gap-2 rounded-xl bg-surface px-3 py-3 text-base text-text-main"><svg class="size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Você pode cancelar sem custo até <strong class="font-semibold">{{ r.prazo_sem_custo|ate_o_dia }}</strong>.</p></div>
+    <div class="flex gap-2 rounded-xl bg-surface px-3 py-3 text-base text-text-main"><svg class="size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><p>Você pode cancelar sem custo até <strong class="font-semibold">{{ r.prazo_sem_custo|ate_o_dia }}</strong>.{% if r.situacao == "AGENDADO" %} Depois disso, {{ retencao_tardia }}% do valor fica com o pet shop.{% endif %}</p></div>
+    {% endif %}
+
+    {% if pode_remarcar %}
+    <a href="{% url 'remarcar_reserva' r.reserva.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg" data-remarcar>Remarcar</a>
+    {% endif %}
+    {% if pode_cancelar %}
+    <a href="{% url 'cancelar_reserva' r.reserva.uuid %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-5 text-base font-semibold text-brand-primary" data-cancelar>Cancelar agendamento</a>
     {% endif %}
 </div>
 {% endwith %}

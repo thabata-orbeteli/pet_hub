@@ -33,6 +33,7 @@ from agendamentos.models import (
     TipoEvento,
 )
 from agendamentos.services.agenda_do_dia import prazo_do_pix
+from agendamentos.services.cancelamento import valor_do_pix
 from contas.models import PerfilCliente
 from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
@@ -152,7 +153,7 @@ def pix_aguardando(momento=None):
             PixAguardando(
                 reserva=reserva,
                 agendamentos=agendamentos,
-                valor_centavos=sum(a.valor_centavos for a in agendamentos) + (reserva.taxi_dog_valor_centavos or 0),
+                valor_centavos=valor_do_pix(reserva, agendamentos),  # A36: a conta única
                 expira_em=expira_em,
                 minutos_restantes=math.ceil(falta.total_seconds() / 60),
                 expirando=falta <= selo,

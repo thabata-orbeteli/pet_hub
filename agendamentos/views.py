@@ -63,7 +63,10 @@ from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.avaliacao import acoes_dos_pets, pets_para_avaliar
 from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
+from agendamentos.services.cancelamento import cancelaveis, foi_consultada, ultimo_cancelamento
 from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, reservas_do_tutor
+from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
+from agendamentos.services.remarcar_pelo_tutor import situacao as situacao_da_remarcacao
 from agendamentos.services.reserva import (
     HorarioIndisponivel,
     HorarioOcupado,
@@ -853,6 +856,19 @@ def meu_agendamento(request, reserva_uuid):
     if pagar:
         fornecedor = reserva.reserva.fornecedor
         contexto.update(pagar_pix=True, empresa=fornecedor.empresa, pague_ate=prazo_do_pix(reserva.reserva))
+    # T-033 — Remarcar vem antes de Cancelar (`cancelamentos.md` §2.1), e a reserva
+    # consultada sobre o atraso leva à consulta (§7), não ao cancelar com retenção.
+    em_ordem = [p.agendamento for p in reserva.pets]
+    consultada = bool(cancelaveis(reserva.reserva, recusa_por_atraso=True, agendamentos=em_ordem)) and foi_consultada(
+        reserva.reserva
+    )
+    remarcacao = situacao_da_remarcacao(reserva.reserva)
+    contexto.update(
+        consulta_de_atraso=consultada,
+        pode_remarcar=not consultada and remarcacao.remarcavel and not remarcacao.esgotada,
+        pode_cancelar=not consultada and bool(cancelaveis(reserva.reserva, agendamentos=em_ordem)),
+        retencao_tardia=parametro("RETENCAO_CANCELAMENTO_TARDIO_PERCENTUAL"),
+    )
     return render(request, "agendamentos/detalhe.html", contexto)
 
 
@@ -1086,8 +1102,12 @@ def reserva_criada(request, reserva_uuid):
         na_reserva = {pet.pk for pet in r.animais}
         candidatos = Pet.objects.vivos().filter(cliente=perfil, uuid__in=uuids).exclude(pk__in=na_reserva).order_by("nome", "id")
         fora = _agendaveis(fornecedor, candidatos)
+    # A36 (T-033): o texto da reserva cancelada sai do motivo, não supõe falta de Pix.
+    cancelamento = ultimo_cancelamento(r.reserva) if situacao == CANCELADA and not r.expirada else None
     contexto = {
         "r": r,
+        "falta_de_pagamento": cancelamento is not None
+        and (cancelamento.dados or {}).get("motivo") == MOTIVO_FALTA_DE_PAGAMENTO,
         "fornecedor": fornecedor,
         "empresa": fornecedor.empresa,
         "pague_ate": prazo_do_pix(r.reserva),
