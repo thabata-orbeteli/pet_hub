@@ -29,6 +29,8 @@ Defesa do Consumidor garante a você.
 
 ## 3. Sua conta
 
+- **Para ter uma conta, você precisa ter 18 anos ou mais, ou a autorização dos seus pais ou
+  responsáveis**, que passam a responder pelo uso da conta e por estes termos.
 - Para cadastrar um pet ou reservar, você precisa de uma conta, com **nome, celular com
   WhatsApp, e-mail e senha**. Use dados verdadeiros e seus.
 - **Uma conta por celular.** O celular e o e-mail não podem estar em outra conta.
