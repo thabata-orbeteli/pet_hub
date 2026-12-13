@@ -32,4 +32,24 @@
     <li class="rounded-xl border border-border bg-surface-raised p-4 text-base">{% if anteriores %}Nenhum agendamento anterior.{% else %}Nenhum agendamento marcado.{% endif %}</li>
     {% endfor %}
 </ul>
+
+{% if para_avaliar %}
+<h2 class="mt-6 text-sm font-semibold text-text-muted">Para avaliar</h2>
+<ul class="mt-2 space-y-4" data-para-avaliar>
+    {% for item in para_avaliar %}{% with a=item.agendamento %}
+    <li>
+        <a href="{% url 'avaliar_atendimento' a.uuid %}" class="block min-h-toque rounded-xl border border-border bg-surface-raised p-4" data-avaliar="{{ a.uuid }}">
+            <div class="flex items-start justify-between gap-2">
+                <p class="font-display text-lg font-bold">{{ item.data|dia|capfirst }}</p>
+                {% include "agendamentos/_selo.html" with situacao="CONCLUIDO" texto="Concluído" %}
+            </div>
+            <p class="text-base">atendido às {{ a.inicio|hora }}</p>
+            <p class="mt-1 text-sm text-text-muted">{{ a.reserva.fornecedor.nome }} · {% if a.reserva.fornecedor.tipo == "MOVEL" %}Pet Móvel{% else %}Pet Shop{% endif %}</p>
+            <p class="text-sm text-text-muted">{{ a.pet.nome }}</p>
+            <span class="mt-3 flex min-h-toque items-center justify-center rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">Avaliar</span>
+        </a>
+    </li>
+    {% endwith %}{% endfor %}
+</ul>
+{% endif %}
 {% endblock %}

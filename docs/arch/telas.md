@@ -781,7 +781,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 - **Consulta por atraso** (1h30 do combinado, `architecture.md` §7): *"Consigo aguardar"* / *"Não consigo"* →
   remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).
-- **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas úteis** (§6.3),
+- **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas corridas** da declaração (§6.3, 12/12/2026),
   o admin resolve, o repasse espera a janela.
 - ✅ **Quem devolve, no MVP** *(`docs/telas.md`, pendência 5 e pergunta 12 ·
   `tutor-agendamentos.html` B, B2, C, C2, C3, C4, E, E2, G)*: cancelar, remarcar e contestar dizem
