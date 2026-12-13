@@ -220,7 +220,7 @@ nunca "erro interno".
   `inicio`/`fim`: `SET CONSTRAINTS ALL IMMEDIATE` → `Pet` (só os vivos, T-063) → `Reserva` original →
   `ReservaFechada` → INSERT da `Reserva` nova (`KEY SHARE` no `Fornecedor`) → `ParadaMovel` →
   `Van`/`Profissional` → `Agendamento`, com o pet livre conferido como na criação. Riscos
-  registrados: `architecture.md` G136 (a) (remanejo em lote) e (b) (sem teste com threads).
+  registrados: `architecture.md` G137 (a) (remanejo em lote) e (b) (sem teste com threads).
 - ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de
   §10.2.** A FK do Django é `DEFERRABLE INITIALLY DEFERRED`, e o lock implícito dela (`KEY SHARE` na
   linha referenciada) só entraria no `COMMIT`, **fora da ordem da cadeia**: a reserva, já segurando a

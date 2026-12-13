@@ -837,9 +837,9 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 >   mais vendidos até 5; clientes novos = o primeiro concluído neste pet shop cai no período.
 > - **Minha confiabilidade** — `painel/confiabilidade/?dias=30|90`; a base e o atraso pelo tipo
 >   estão no `architecture.md` §6 (13/12). *"Seus cancelamentos"* lista os fechamentos com link
->   para a página do fechamento. O menu lateral é da T-075 (**G135 (f)**).
+>   para a página do fechamento. O menu lateral é da T-075 (**G136 (f)**).
 > - Sem mock: *"Escolher outro horário"* levando o Pix, o cartão *"Devolver pelo Pix"* e a página do
->   fechamento — pendência aberta para o designer (`docs/telas.md`, **G135 (d)**).
+>   fechamento — pendência aberta para o designer (`docs/telas.md`, **G136 (d)**).
 
 #### 17.11.18 Painel da equipe — interno
 

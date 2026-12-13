@@ -451,7 +451,7 @@ revisá-la com dado do piloto.
 >   todos os pets dela que ainda vão são cancelados. **A reserva com um pet que já chegou, começou,
 >   já foi atendido ou não compareceu, ou que está numa viagem do taxi dog com história fica
 >   inteira** fora do fechamento — a tela diz, e o dono resolve com o cliente (`architecture.md`
->   G135 (b)). Com um pet já atendido, devolver "o valor inteiro" devolveria o banho feito (ou a
+>   G136 (b)). Com um pet já atendido, devolver "o valor inteiro" devolveria o banho feito (ou a
 >   retenção do §3); cancelar só os outros dividiria o Pix (revisores da T-035).
 > - **O período fecha junto**, na mesma transação: no Pet Shop, bloqueio nos pedaços livres, e o
 >   pedaço onde ficou cliente fecha quando ele sai (a rede do *"Só por um período"*, que passa a
@@ -459,7 +459,7 @@ revisá-la com dado do piloto.
 >   a parada que ficou sem cliente fecha e a que ficou com cliente sai da venda.
 > - **Quem não tinha pago** lê *"não há nada a pagar"* — e, se já tinha feito o Pix sem a
 >   confirmação do pet shop, *"fale com o {pet shop}"*, como na reserva expirada (exceção 1 do §3;
->   o resto do caso é o `architecture.md` G137 (c)).
+>   o resto do caso é o `architecture.md` G138 (c)).
 
 > ✅ ***Pausa do fornecedor e bloqueio do tutor não cancelam reservas*** *(o bloqueio do tutor é
 > step 2 desde 09/12/2026; a pausa vale no MVP)*

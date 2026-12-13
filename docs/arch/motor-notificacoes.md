@@ -50,7 +50,7 @@ MensagemEnviada
 > pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
 > até a meia-noite do dia. ⚠️ *Corrigido em 13/12/2026 (T-035):* o que ficou `AGENDADO` depois
 > disso **não** é do fechamento do dia — *"Fechar o dia"* é do dono, para um dia que ainda não
-> passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G141**
+> passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G142**
 > (`architecture.md` §7).
 
 > ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
@@ -122,7 +122,7 @@ duas vezes. Mesma família de `docs/arch/financeiro.md` §14.3.
 > início). A varredura passa a ler o `CRIADO` só com essa chave. Remarcada de novo antes de a
 > confirmação sair, vale só a do `REAGENDADO` (faixa 1 em diante): uma confirmação, a do horário
 > que vale. Com o worker parado além da recuperação, o `FECHOU_O_DIA` vira `PASSOU_DO_MOMENTO` como
-> a régua — decisão aberta no `architecture.md` G139.
+> a régua — decisão aberta no `architecture.md` G140.
  
 ### 15.3 A janela de silêncio vive no motor, não no template
  
