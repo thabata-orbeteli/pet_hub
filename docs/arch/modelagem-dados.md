@@ -1597,7 +1597,14 @@ nenhum: não é invariante catastrófica (`architecture.md` §4.19).
  
 #### 3.8.5 Coordenadas: exata do fornecedor, aproximada do cliente
  
-**Do fornecedor:** Mapbox Permanent, ~US$ 0,25 no total.
+**Do fornecedor:** ✅ *(13/12/2026, T-038)* **digitada pela dona na aprovação, no back-office, só
+para Pet Shop** (`docs/arch/telas.md` §17.11.19 A9) — **sem geocodificador**, que é step 2
+(`architecture.md` §6, 19/11; o texto anterior dizia *"Mapbox Permanent"*). Pet Móvel não tem
+coordenada. `Fornecedor.endereco_latitude`/`endereco_longitude`: as duas ou nenhuma, latitude
+de −90 a 90 e longitude de −180 a 180 (CHECK `fornecedor_coordenada_inteira_e_na_faixa`), só no
+`FIXO` (CHECK `fornecedor_coordenada_so_no_pet_shop`). Quem grava é
+`fornecedores.services.definir_coordenada` — aceita o texto que a dona digita, com vírgula ou
+ponto, arredonda a 6 casas e lê o `tipo` da linha travada; a tela da aprovação é da **T-072**.
 **Do cliente:** o **centroide da `Regiao`** — nunca a coordenada real (`docs/arch/seguranca-lgpd.md` §16.3).
  
 > ⚠️ **Por que não Google.** Cláusula 6.3 dos Maps Service Terms proíbe cache de lat/lng
@@ -1840,7 +1847,8 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > no cadastro e na troca — **`Empresa.cnpj` continua único**, porque a multi-unidade é N
 > `Fornecedor` na mesma `Empresa`; **chave Pix** de tipo CNPJ, e-mail, celular ou aleatória (**formato de CPF
 > recusado**); **CNPJ, chave Pix e endereço da loja mudam por mudança pendente** — até a dona
-> aprovar, vale o aprovado; e um **histórico de ações administrativas só de inserção**. A regra
+> aprovar, vale o aprovado; **a primeira chave da `Empresa` que já existe sem chave também**
+> *(13/12/2026, Thábata; §17.11.19 item 15a)*; e um **histórico de ações administrativas só de inserção**. A regra
 > vive no §17.11.19; o desenho das tabelas é do plan mode da T-069.
 
 > ✅ ***Onde mora cada coisa, e o fim do `Fornecedor.ativo`***
@@ -2056,6 +2064,26 @@ em `custos.md`, agora lançado e somado. → **T-074**.
 2. **Em reais, com o valor da fatura** (custos em dólar inclusive). **Mensal ou avulso, com a
    mesma regra de trechos de valor** do 3.9.4 (itens 6 e 7). Categorias: **infraestrutura,
    serviços, jurídico, marca**.
+
+   > ✅ ***A regra no tempo, escrita*** *(13/12/2026, Thábata — tirou o "Dinheiro sem regra
+   > escrita" da T-074)*. A mesma da T-036, **sem divisão por van** (não há van, loja nem
+   > rateio: o custo é da Pet Hub inteira):
+   > - **Mensal = trechos de valor**, cada um com o mês de início, mais o mês de encerramento.
+   >   Ex.: Render R$ 40 de janeiro a março; *"R$ 90 a partir de abril"* cria um trecho novo, e
+   >   **janeiro a março continuam R$ 40**. Editar num mês vale até a próxima mudança que já
+   >   existir; editar um mês passado nunca apaga uma mudança posterior.
+   > - **Encerrar não apaga:** *"parou em junho"* grava o mês de encerramento; o histórico fica, e
+   >   só as mudanças marcadas depois do encerramento saem (3.9.4 item 6).
+   > - **Avulso** (ex.: advogado R$ 800) vale no mês em que é lançado; edita e apaga livremente.
+   > - **O passado só muda por ação explícita**, com confirmação listando os meses afetados
+   >   (3.9.4 item 7). Não existe "mês fechado".
+   > - **O que não se transpõe do 3.9.4:** o limite *"nunca antes do mês em que o pet shop entrou
+   >   na plataforma"* não tem par aqui — a Pet Hub não "entra" em lugar nenhum. O desenho
+   >   decidido é **sem limite inferior** (o domínio e o advogado de antes do lançamento são
+   >   custo dela), e o **acumulado** começa no mês do primeiro custo lançado *(13/12/2026,
+   >   Thábata)*.
+   > - **Tabela própria**, copiando o desenho de `TrechoCusto`/`valor_no_mes` da T-036 (item 1),
+   >   sem `CustoVan` nem `ParteDoTrecho`.
 3. **Total do mês e acumulado desde o início.** Espaço reservado para a **receita (comissão)** no
    step 2 (G64).
 4. **Exige a permissão "ver custos da plataforma"**, só da dona

@@ -1173,9 +1173,9 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
  
 > ✅ **Nada é pago antes do teste** (`custos.md` §0.4). Além do Claude que já existe, o
 > desenvolvimento roda todo em plano gratuito; **o worker roda só local** (T-021), sem Background
-> Worker no Render. **O que liga no início do teste** — worker (máquina local apontada à
-> demonstração × Render pago, G83) e Render que não dorme — **se decide
-> na T-043**, na hora. O e-mail do teste já ficou **sem domínio** (G82, 09/12): só chega à
+> Worker no Render. **O que liga no início do teste** — o worker é a **máquina da Thábata
+> apontada à demonstração, sempre grátis no MVP** (G83, 13/12/2026); o Render que não dorme
+> **se decide na T-043**, na hora. O e-mail do teste já ficou **sem domínio** (G82, 09/12): só chega à
 > Thábata, e o aviso a terceiros vai pelo WhatsApp dela.
  
 ---

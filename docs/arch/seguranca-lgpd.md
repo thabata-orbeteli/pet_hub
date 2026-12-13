@@ -121,6 +121,23 @@ só para marketing** — e marketing não existe no MVP.
 > o CEP, sem nome nem identificação, e só quando ele cai numa cidade atendida. Antes disso, só o
 > CEP digitado na busca sem cadastro ia ao ViaCEP. **A política precisa listar o ViaCEP entre os
 > terceiros** (T-078, G60).
+
+> ⚠️ **O e-mail e o primeiro nome do tutor vão ao Resend (EUA)** *(13/12/2026, T-078 — A32 do
+> fechamento da E3.5)*. Desde a T-080, o e-mail da conta (a recuperação de senha, com o link) sai
+> pelo Resend. **Os terceiros, hoje:** Render (app), Neon/AWS (banco e cópias), Sentry (erros,
+> sem PII — `docs/arch/hospedagem.md` §13.10), **Resend** (e-mail), Cloudflare R2 (cópia do banco,
+> quando o worker subir — §13.6) — todos nos EUA — e ViaCEP (só o CEP, Brasil). **O WhatsApp
+> (Meta) entra só com o envio real, no step 2**, e pede versão nova da política.
+
+> ⚠️ **O pet shop também grava dado do tutor e do pet** *(13/12/2026, T-078 — A82 do fechamento
+> da E6)*. O inventário não é só o que o tutor digita: *"O que foi feito"*
+> (`Agendamento.registro_tecnico`, texto livre), o **peso medido**
+> (`Agendamento.peso_aferido_kg`, com autor no evento da conclusão; T-025), os horários reais do
+> atendimento, a **ligação ao tutor no taxi dog** (`TentativaContato`, com `registrada_por`;
+> T-029) e o não comparecimento. Tudo com autor e horário, e tudo na política.
+>
+> **Os textos provisórios dos três documentos estão em `docs/legal/`** (T-078), com o mapa dos
+> marcadores e dos parâmetros no `docs/legal/README.md`.
  
 ### 16.6 O básico que não se inventa
  

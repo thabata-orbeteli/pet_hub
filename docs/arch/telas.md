@@ -946,6 +946,15 @@ pessoa da plataforma com acesso ao back-office.
 15. **Troca de chave depois de aprovado** segue a regra de mudança pendente (item 16). Recusar a
     chave nova mostra o motivo ao dono; **a chave atual continua recebendo**.
 
+    15a. **A primeira chave de quem já existe sem chave também passa pela análise da dona**, como
+    mudança pendente *(13/12/2026, Thábata — o A55 de `docs/status.md` §13)*. Vale para a
+    `Empresa` que já existe e não tem chave (criada no Admin ou no seed); a do cadastro novo já
+    passa pela aprovação do cadastro (item 13). **Até a aprovação, não há chave aprovada:** o
+    checkout segue recusando (*"não está recebendo agendamentos"*) e a chave pendente nunca
+    aparece ao tutor. Recusada, o dono vê o motivo e cadastra outra. **Por quê:** a chave Pix é
+    onde mora a fraude, e no MVP quem aprova é a dona — a loja fica sem vender até ela olhar.
+    → **T-071**.
+
 **C. Regra geral: mudança que exige análise** → **T-071**
 
 16. **Toda mudança que exige análise fica pendente. Até a dona aprovar, vale o que já estava
@@ -982,6 +991,21 @@ pessoa da plataforma com acesso ao back-office.
     - o painel de hoje (o que já existia no §17.11.18, T-065).
 23. **"Movimentado pelo app"** por fornecedor: **Pix confirmado menos devoluções**, com reservas,
     pets atendidos e ticket médio, em 7 dias, 30 dias e no mês. **Nunca "ganhos".**
+
+    23a. **As regras do número** *(13/12/2026, Thábata — tiraram o "Dinheiro sem regra escrita"
+    da T-073)*:
+    1. **Devolução é o que o pet shop marcou como devolvido no app.** Ex.: o Pix de R$ 60 da Mel
+       foi devolvido e marcado → o movimentado dela fica R$ 0. Sem a marcação, nada é
+       descontado — o valor que a escada calcula no cancelamento (T-033) não conta sozinho.
+       **A marcação é o botão *"Devolvi o Pix"* na reserva cancelada, na agenda do pet shop, com
+       o valor calculado pela escada já preenchido** *(13/12/2026, Thábata)*. Ex.: a Mel cancelou
+       e tem R$ 60 a devolver; o pet shop faz o Pix de volta pelo banco e toca *"Devolvi o Pix"*;
+       o movimentado desconta os R$ 60. Construção: **T-073**.
+    2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*). Ex.: Pix
+       confirmado em 30/11 para um banho em 02/12 entra em novembro.
+    3. **"Reservas" e o ticket médio contam só as reservas com Pix confirmado**; as expiradas
+       sem Pix ficam de fora. Ticket médio = movimentado ÷ essas reservas.
+    4. **"Pets atendidos" são só os `CONCLUIDO`.**
 24. **Toda ação tem confirmação. A página se atualiza sozinha a cada 1 minuto.**
 25. **Permissão nova "ver custos da plataforma", só da dona** (`docs/arch/modelagem-dados.md`
     §3.9.7).

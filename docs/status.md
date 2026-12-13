@@ -20,7 +20,8 @@
 - **Próximas, na ordem física da fila:** T-062 → T-011 → T-012 → T-057 → **T-069**
   → T-013 → T-080 → T-014 → T-015 → T-016 → T-017.
 - O worker roda **só local** até o teste (T-021); nada é pago antes do teste — o
-  que liga no início dele se decide na T-043 (G83); o e-mail do teste já ficou sem domínio
+  que liga no início dele se decide na T-043; o worker do teste é a máquina da Thábata, sempre
+  grátis (G83, 13/12); o e-mail do teste já ficou sem domínio
   (G82, 09/12). O arquivo das telas é
   `docs/telas.md`.
 
@@ -423,7 +424,7 @@ ficam registrados:
 | A52 | **Conferir o `DJANGO_ALLOWED_HOSTS` do Render** (o link de recuperação usa o `Host`); não está no repositório | [config/settings.py] | segurança (não verificado) | **→ T-040** |
 | A53 | **Comentário velho no confirmar:** *"a reserva dupla do mesmo pet ainda não é barrada no servidor"* — é barrada desde a T-013 | [templates/carrinho/confirmar.html:75-77] | código | **→ T-087** (de passagem) |
 | A54 | **O filtro do `DETAIL` (A21) não pega os `params` do log nem os breadcrumbs de logging.** O `_sem_detalhe_do_postgres` limpa o `exception.value`, o `logentry.message`/`formatted` e o `message`, mas o `logentry.params` leva o argumento cru: um `logger.exception("… %s", erro)` com `IntegrityError` manda o `DETAIL`, com celular, e-mail ou o endereço da reserva. E o `before_breadcrumb` só descarta o ViaCEP, então o mesmo log em INFO ou WARNING vira breadcrumb com a mensagem formatada e segue no próximo evento. **Latente:** nenhum `logger` do código passa erro do Postgres como argumento, mas o comentário do próprio filtro cita esse caso como coberto | [config/settings.py:85-106] | `/code-review` | **→ T-040** |
-| A55 | **A `Empresa` criada sem chave Pix não ganha chave depois.** Na empresa que já existe, o Admin deixa `chave_pix` só leitura (a troca é mudança pendente, da T-071), e nenhuma outra porta grava a chave: só o shell conserta. Somado ao A33, o pet shop é aprovado, aparece na busca e recusa todo checkout — com `logger.error`, não em silêncio. Contorno até lá: digitar a chave ao criar a empresa | [fornecedores/admin.py:104-109] · [fornecedores/services.py:351] | `/code-review` | **→ T-071** (a primeira chave) · **T-072** (o A33) |
+| A55 | **A `Empresa` criada sem chave Pix não ganha chave depois.** Na empresa que já existe, o Admin deixa `chave_pix` só leitura (a troca é mudança pendente, da T-071), e nenhuma outra porta grava a chave: só o shell conserta. Somado ao A33, o pet shop é aprovado, aparece na busca e recusa todo checkout — com `logger.error`, não em silêncio. Contorno até lá: digitar a chave ao criar a empresa | [fornecedores/admin.py:104-109] · [fornecedores/services.py:351] | `/code-review` | **→ T-071** (a primeira chave — *13/12/2026, Thábata: passa pela análise, como a troca; `docs/arch/telas.md` §17.11.19 item 15a*) · **T-072** (o A33) |
 
 > **Conferido sem achado** (resumo dos revisores): o isolamento entre empresas na agenda e nas
 > ações do Pix (`.para(membro)`, 403 ao `OPERADOR`, 404 à empresa B); a posse do tutor em pet,
