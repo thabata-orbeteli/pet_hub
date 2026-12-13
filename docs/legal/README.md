@@ -21,10 +21,27 @@ oficial**.
 | `{{ BRAND.name }}`, `{{ BRAND.de }}` | `settings.BRAND` (`docs/marca-identidade.md` §2) — **nunca o nome escrito à mão** |
 | `{{ CONTATO_EQUIPE }}` | o contato do *"Fale com a equipe"* do rodapé (§17.11.21 item 8) |
 | `{{ CONTATO_PRIVACIDADE }}` | o canal do titular, `privacidade@…` (§16.5 item 2) |
-| `{{ LEGAL.razao_social }}`, `{{ LEGAL.cnpj }}` | **a definir pela Thábata** — quem é o controlador no teste (`custos.md` §5.2.1, G22) |
+| `{{ LEGAL.razao_social }}`, `{{ LEGAL.cnpj }}` | quem é o controlador (`custos.md` §5.2.1, G22) |
 
 **Nenhum documento vai ao ar com marcador sem valor**: página com `{{ … }}` aparecendo é falha
 barulhenta de propósito (`architecture.md` §4.23).
+
+### ⚠️ Valores fictícios do período de teste — TROCAR antes do oficial
+
+*(13/12/2026, decisão da Thábata: dados fictícios no teste; advogado só depois do MVP.)* Os
+valores abaixo são **placeholders**, escolhidos para serem visivelmente falsos (`.example` é
+domínio reservado, e o CNPJ zerado não existe). **Trocar pelos reais antes do oficial** — e a
+troca de razão social, CNPJ ou canal de privacidade pede versão nova da política.
+
+| Marcador | Valor no teste |
+|---|---|
+| `{{ LEGAL.razao_social }}` | `{{ BRAND.name }} (empresa em constituição)` |
+| `{{ LEGAL.cnpj }}` | `00.000.000/0000-00` |
+| `{{ CONTATO_EQUIPE }}` | `contato@auzza.example` |
+| `{{ CONTATO_PRIVACIDADE }}` | `privacidade@auzza.example` |
+
+> ⚠️ **Risco aceito no teste:** com e-mail fictício, o canal do titular (§16.5 item 2) não
+> recebe nada. Quem pedir algo no teste fala com a equipe por fora.
 
 ## Números escritos no texto — e o parâmetro que eles espelham
 
@@ -54,3 +71,9 @@ Novo fornecedor de tecnologia, novo dado guardado ou dado indo para outro lugar 
 nova da política** e atualização do §16 do `docs/arch/seguranca-lgpd.md`. Já se sabe de dois:
 **o envio real de WhatsApp** (Meta, step 2) e **a exclusão de conta pela tela** (T-042, antes do
 oficial).
+
+## Fora do texto, por decisão
+
+- **Restrição por 3 ocorrências em 90 dias** (`cancelamentos.md` §3.4): **depois do teste**
+  *(13/12/2026, Thábata)*. Não está nos termos porque nenhuma tarefa a constrói; quando entrar,
+  pede versão nova dos termos de uso.
