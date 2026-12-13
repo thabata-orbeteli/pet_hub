@@ -337,6 +337,12 @@ O repasse do valor retido só ocorre **depois de fechada a janela de contestaç�
 
 > *Step 2.* No MVP não há repasse: o valor já está com o fornecedor, e a retenção e a
 > devolução são aplicadas por ele, pelo Pix. A janela de contestação continua valendo (§6).
+>
+> ✅ **Prazo e marcação da devolução, no MVP** *(13/12/2026, Thábata — `architecture.md`
+> G143)*: o pet shop devolve o resto **em até 24 horas da declaração**; se a contestação for
+> aceita, devolve os outros 50% **em até 24 horas da decisão do admin**. As duas devoluções
+> aparecem no cartão *"Devolver pelo Pix"* da agenda do dono e se marcam no *"Devolvi o Pix"*,
+> com o valor editável, como a do cancelamento (`docs/arch/telas.md` §17.11.19 item 23a).
 
 ### 4.4 ✅ G63 — busca do taxi dog não realizada: o tutor não desceu
 
