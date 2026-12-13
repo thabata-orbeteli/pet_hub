@@ -544,20 +544,27 @@ configuração** (§17.11.19 H).
 **Objetivo.** Ficha do fornecedor (com o histórico), clientes (lista com busca por nome ou
 telefone, e ficha) e o **"Movimentado pelo app"** por fornecedor — Pix confirmado menos
 devoluções, com reservas, pets atendidos e ticket médio, em 7 dias, 30 dias e no mês; **nunca
-"ganhos"**.
+"ganhos"**. E o botão ***"Devolvi o Pix"*** na reserva cancelada, na agenda do pet shop, com o
+valor calculado preenchido — é ele que registra a devolução *(13/12/2026, Thábata;
+§17.11.19 item 23a)*.
 
 **Referência.** `docs/arch/telas.md` §17.11.19 E · `architecture.md` §4.20.
 
 **Pronto quando.**
 - testes:
   - o movimentado bate com Pix confirmado menos devoluções;
+  - *(13/12/2026)* só a devolução marcada com *"Devolvi o Pix"* desconta; o período segue a
+    data do Pix confirmado; reservas e ticket médio só com Pix confirmado (expiradas fora);
+    pets atendidos só `CONCLUIDO` (§17.11.19 item 23a);
+  - *"Devolvi o Pix"* só aparece em reserva cancelada com valor a devolver, e só para a equipe
+    daquele pet shop;
   - a ficha do cliente → 403 para quem não é da equipe.
-- tela: fichas e lista de clientes — pendência **15**.
+- tela: fichas e lista de clientes — pendência **15**; e o *"Devolvi o Pix"* na agenda do pet
+  shop, nos três tamanhos.
 
 **Para se.** depois da T-072 · *(13/12/2026, Thábata: as quatro regras do movimentado estão
-escritas no `docs/arch/telas.md` §17.11.19 item 23a.)* · a marcação *"devolvido"* do pet shop
-(item 23a, regra 1) não existe no app: em que tela ela fica e se esta tarefa a constrói é decisão
-— muda o que o pet shop vê · houver
+escritas no `docs/arch/telas.md` §17.11.19 item 23a, com o botão *"Devolvi o Pix"* desta
+tarefa.)* · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
 **15**.
 

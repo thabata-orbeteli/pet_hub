@@ -967,7 +967,10 @@ pessoa da plataforma com acesso ao back-office.
     1. **Devolução é o que o pet shop marcou como devolvido no app.** Ex.: o Pix de R$ 60 da Mel
        foi devolvido e marcado → o movimentado dela fica R$ 0. Sem a marcação, nada é
        descontado — o valor que a escada calcula no cancelamento (T-033) não conta sozinho.
-       *A marcação ainda não existe no app* (T-073, *Para se*).
+       **A marcação é o botão *"Devolvi o Pix"* na reserva cancelada, na agenda do pet shop, com
+       o valor calculado pela escada já preenchido** *(13/12/2026, Thábata)*. Ex.: a Mel cancelou
+       e tem R$ 60 a devolver; o pet shop faz o Pix de volta pelo banco e toca *"Devolvi o Pix"*;
+       o movimentado desconta os R$ 60. Construção: **T-073**.
     2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*). Ex.: Pix
        confirmado em 30/11 para um banho em 02/12 entra em novembro.
     3. **"Reservas" e o ticket médio contam só as reservas com Pix confirmado**; as expiradas
