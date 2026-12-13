@@ -1,0 +1,29 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 13, 14 · CT4, CD5 (T-070). Tipos aceitos: CNPJ, e-mail, celular e aleatória; chave de CPF é recusada no campo (B12). A confirmação é obrigatória. A chave passa pela análise junto com o cadastro.{% endcomment %}
+{% block salvar_e_sair %}{% include "cadastro/_botao_salvar_e_sair.html" %}{% endblock %}
+{% block passo %}
+<form method="post" action="{% url 'cadastro_chave_pix' %}" class="space-y-4" id="form-passo" novalidate>
+    {% csrf_token %}
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">Tipo de chave</legend>
+        <div class="mt-1 grid grid-cols-2 gap-2 md:grid-cols-4">
+            {% for valor, rotulo in tipos %}
+            <label class="flex min-h-toque cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                <input type="radio" name="tipo" value="{{ valor }}"{% if valores.tipo == valor %} checked{% endif %} class="sr-only">{{ rotulo }}
+            </label>
+            {% endfor %}
+        </div>
+    </fieldset>
+    {% include "cadastro/_campo.html" with nome="chave" rotulo="Chave Pix" valor=valores.chave erro=erros.chave maxlength=120 autocomplete="off" %}
+    <p class="text-sm text-text-main">Os tutores vão pagar por esta chave. Ela precisa ser da conta da empresa ({{ fornecedor.empresa.razao_social }}). O dinheiro não passa {{ BRAND.por }}.</p>
+    <div>
+        <label class="flex min-h-toque cursor-pointer items-start gap-3 text-base">
+            <input type="checkbox" name="confirmo" value="sim"{% if valores.confirmo %} checked{% endif %}{% if erros.confirmo %} aria-invalid="true" aria-describedby="erro-confirmo"{% endif %} class="mt-1 size-5 shrink-0">
+            <span>Confirmo que a chave é da conta da empresa {{ fornecedor.empresa.razao_social }}.</span>
+        </label>
+        {% if erros.confirmo %}<p id="erro-confirmo" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.confirmo }}</p>{% endif %}
+    </div>
+    {% if erros.chave %}<p class="text-sm font-semibold text-text-main" data-falta>Falta: uma chave da conta da empresa.</p>{% endif %}
+    {% include "cadastro/_continuar.html" %}
+</form>
+{% endblock %}

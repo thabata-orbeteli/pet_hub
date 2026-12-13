@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% comment %}As telas de status do cadastro (T-070 · cadastro-fornecedor.html 17–20, CD6): fora dos passos, com o nome do pet shop no topo.{% endcomment %}
+{% block title %}{% block titulo_status %}{% endblock %} · {{ BRAND.name }}{% endblock %}
+{% block largura_cabecalho %}max-w-md md:max-w-2xl{% endblock %}
+{% block largura %}max-w-md md:max-w-2xl{% endblock %}
+{% block content %}
+<p class="text-sm font-semibold text-text-muted">{{ fornecedor.nome }}</p>
+{% block status %}{% endblock %}
+{% endblock %}

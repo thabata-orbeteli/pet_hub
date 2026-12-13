@@ -410,7 +410,7 @@ processo.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-financeiro` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — PR em rascunho com 5 Dúvidas (conta do dono = conta de tutor; troca do tipo no rascunho; texto do e-mail de aprovação; loja fora do piloto; e-mail pela ação do Admin) |
 | **Merge** | `manual` |
 
 **Objetivo.** O fornecedor se cadastra sozinho: **`/para-pet-shops`**, as etapas (conta →

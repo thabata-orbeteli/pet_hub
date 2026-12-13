@@ -36,6 +36,7 @@ from contas import views_conta
 from contas import views_minha_conta
 from financeiro import views as financeiro_views
 from fornecedores import views as fornecedores_views
+from fornecedores import views_cadastro
 from nucleo import views as nucleo_views
 from pets import views as pets_views
 
@@ -48,6 +49,24 @@ urlpatterns = [
     path('entrar/senha-nova/<uidb64>/<token>/', views_conta.SenhaNova.as_view(), name='senha_nova'),
     path('entrar/senha-nova/salva/', views_conta.SenhaNovaSalva.as_view(), name='senha_nova_salva'),
     path('sair/', auth_views.LogoutView.as_view(), name='sair'),
+    # T-070 — o autocadastro do fornecedor (§17.11.19 A). Sem id na rota: o cadastro é o do usuário logado.
+    path('para-pet-shops/', views_cadastro.para_pet_shops, name='para_pet_shops'),
+    path('para-pet-shops/cadastro/', views_cadastro.cadastro_fornecedor, name='cadastro_fornecedor'),
+    path('para-pet-shops/cadastro/conta/', views_cadastro.cadastro_conta, name='cadastro_conta'),
+    path('para-pet-shops/cadastro/empresa/', views_cadastro.cadastro_empresa, name='cadastro_empresa'),
+    path('para-pet-shops/cadastro/onde-atende/', views_cadastro.cadastro_onde_atende, name='cadastro_onde_atende'),
+    path('para-pet-shops/cadastro/equipe/', views_cadastro.cadastro_equipe, name='cadastro_equipe'),
+    path(
+        'para-pet-shops/cadastro/equipe/pessoas/<uuid:pessoa_uuid>/',
+        views_cadastro.cadastro_editar_pessoa,
+        name='cadastro_editar_pessoa',
+    ),
+    path('para-pet-shops/cadastro/equipe/vans/<uuid:van_uuid>/', views_cadastro.cadastro_editar_van, name='cadastro_editar_van'),
+    path('para-pet-shops/cadastro/catalogo/', views_cadastro.cadastro_catalogo, name='cadastro_catalogo'),
+    path('para-pet-shops/cadastro/horarios/', views_cadastro.cadastro_horarios, name='cadastro_horarios'),
+    path('para-pet-shops/cadastro/chave-pix/', views_cadastro.cadastro_chave_pix, name='cadastro_chave_pix'),
+    path('para-pet-shops/cadastro/revisar/', views_cadastro.cadastro_revisar, name='cadastro_revisar'),
+    path('para-pet-shops/cadastro/cancelar-envio/', views_cadastro.cadastro_cancelar_envio, name='cadastro_cancelar_envio'),
     path('painel/agenda/', fornecedores_views.agenda_do_dia, name='agenda_do_dia'),
     path('painel/resultado/', financeiro_views.resultado, name='resultado_do_mes'),
     path('painel/custos/', financeiro_views.custos, name='custos'),
