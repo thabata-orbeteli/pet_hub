@@ -197,7 +197,7 @@ def fechamento(request, fechamento_uuid):
 
 def _tutor(reserva):
     usuario = reserva.cliente.user
-    return usuario.first_name or usuario.get_full_name() or usuario.get_username()
+    return usuario.primeiro_nome_de_exibicao()
 
 
 @require_POST

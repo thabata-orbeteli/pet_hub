@@ -13,6 +13,11 @@ A LGPD dá direito à eliminação, e o registro da transação precisa ficar: `
   `endereco_bairro_escolhido_pelo_tutor` de volta a `False` (T-062);
 - **as observações** — `Agendamento.observacao_atendimento` (A13), e o problema de saúde e
   as observações permanentes do pet;
+- **o que o tutor escreveu ao pet shop** — o comentário da avaliação vai a vazio, e o texto
+  da contestação do não comparecimento vira `TEXTO_DA_CONTESTACAO_EXCLUIDA`, porque o banco
+  exige texto (CHECK `contestacao_com_texto`). A nota, o estado e a decisão da equipe ficam
+  (Dúvida 1 da T-042, decisão da Thábata, 14/12/2026). O registro técnico e o peso
+  aferido são do pet shop e ficam;
 - **os pets sem atendimento** — apagados. O pet que tem atendimento não pode sair
   (`Agendamento.pet` é `PROTECT`): fica com o pet shop, sem os textos livres.
 
@@ -41,7 +46,7 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 from django.template.loader import render_to_string
 
-from agendamentos.models import Agendamento, Reserva, StatusAgendamento
+from agendamentos.models import Agendamento, Avaliacao, ContestacaoNaoComparecimento, Reserva, StatusAgendamento
 from agendamentos.services.agenda_do_dia import pix_no_prazo
 from agendamentos.services.minhas_reservas import reserva_do_tutor
 from contas.models import Endereco, Membro, PerfilCliente
@@ -65,6 +70,10 @@ CAMPOS_DO_ENDERECO_DA_RESERVA = (
 )
 
 ASSUNTO_CONTA_EXCLUIDA = "Sua conta foi excluída"
+
+# O que fica no lugar do texto da contestação: o CHECK `contestacao_com_texto` não aceita
+# vazio, e o que o tutor escreveu pode ter nome, endereço ou celular (T-042, Dúvida 1).
+TEXTO_DA_CONTESTACAO_EXCLUIDA = "Texto apagado: o tutor excluiu a conta."
 
 
 class SenhaIncorreta(Exception):
@@ -138,6 +147,12 @@ def _anonimizar(cliente):
     )
     Agendamento.objects.filter(reserva__cliente_id=cliente.pk).exclude(observacao_atendimento="").update(
         observacao_atendimento=""
+    )
+    Avaliacao.objects.filter(agendamento__reserva__cliente_id=cliente.pk).exclude(comentario="").update(
+        comentario=""
+    )
+    ContestacaoNaoComparecimento.objects.filter(agendamento__reserva__cliente_id=cliente.pk).update(
+        texto=TEXTO_DA_CONTESTACAO_EXCLUIDA
     )
     pets = Pet.objects.filter(cliente_id=cliente.pk)
     com_atendimento = Exists(Agendamento.objects.filter(pet_id=OuterRef("pk")))

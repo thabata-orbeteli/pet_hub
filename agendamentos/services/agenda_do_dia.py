@@ -481,7 +481,7 @@ def _cartao(agendamento, ja_atendidos, pix_das_reservas, momento, previstos, com
     return Cartao(
         agendamento=agendamento,
         recurso=agendamento.van or agendamento.profissional,
-        tutor=usuario.first_name or usuario.get_full_name() or usuario.get_username(),
+        tutor=usuario.primeiro_nome_de_exibicao(),
         telefone=reserva.cliente.telefone,
         servicos=[item.nome for item in agendamento.itens.all()],
         pagamento_pendente=pendente,

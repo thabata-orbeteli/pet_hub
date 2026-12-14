@@ -510,7 +510,7 @@ def devolucao(reserva_fechada, pets=None):
     usuario = reserva_fechada.reserva.cliente.user
     return Devolucao(
         rf=reserva_fechada,
-        tutor=usuario.first_name or usuario.get_full_name() or usuario.get_username(),
+        tutor=usuario.primeiro_nome_de_exibicao(),
         telefone=reserva_fechada.reserva.cliente.telefone,
         pets=[a.pet for a in _moldes(reserva_fechada)] if pets is None else pets,
         devolver_ate=devolver_ate(reserva_fechada),

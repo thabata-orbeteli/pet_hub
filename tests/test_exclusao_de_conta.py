@@ -10,7 +10,9 @@ O "Pronto quando":
 - `Agendamento.observacao_atendimento` anonimizado; a marca do bairro volta a `False`
   junto com os seis campos do endereço;
 - excluir exige a senha; o e-mail vai ao endereço de antes da anonimização;
-- o celular apagado não colide: duas contas anonimizadas convivem (A31).
+- o celular apagado não colide: duas contas anonimizadas convivem (A31);
+- Dúvidas do PR #170 (decisões da Thábata, 14/12/2026): o comentário da avaliação e o
+  texto da contestação saem (1); o pet shop vê *"Conta excluída"*, sem "Ligar" (3).
 
 Relógio da fixture `relogio`: quarta, 16/09/2026, 9h de parede.
 """
@@ -28,17 +30,28 @@ from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
 
-from agendamentos.models import Agendamento, AgendamentoEvento, AtorTipo, Origem, Reserva, StatusAgendamento, TipoEvento
+from agendamentos.models import (
+    Agendamento,
+    AgendamentoEvento,
+    AtorTipo,
+    Avaliacao,
+    ContestacaoNaoComparecimento,
+    Origem,
+    Reserva,
+    StatusAgendamento,
+    TipoEvento,
+)
 from agendamentos.services.exclusao_de_conta import (
     CAMPOS_DO_ENDERECO_DA_RESERVA,
     ContaComReservaAtiva,
     ContaDaEquipe,
+    TEXTO_DA_CONTESTACAO_EXCLUIDA,
     SenhaIncorreta,
     excluir_conta,
     reservas_que_impedem,
 )
 from contas import conta_tutor
-from contas.models import Endereco, Membro, PerfilCliente
+from contas.models import NOME_CONTA_EXCLUIDA, Endereco, Membro, PerfilCliente
 from contas.views_minha_conta import MENSAGEM_CONTA_EXCLUIDA
 from nucleo.tempo import instante_local
 from pets.models import Pet, Raca
@@ -264,6 +277,74 @@ def test_a_observacao_do_atendimento_e_os_textos_do_pet_sao_apagados(casa):
     thor = Pet.objects.get(pk=casa.agenda.pet.pk)
     assert (thor.problema_saude, thor.observacoes_permanentes) == ("", "")
     assert not Pet.objects.filter(pk=casa.lulu.pk).exists()
+
+
+@pytest.mark.django_db
+def test_o_que_o_tutor_escreveu_ao_pet_shop_sai_e_o_que_o_pet_shop_anotou_fica(casa):
+    """Dúvida 1 (decisão da Thábata, 14/12/2026): o comentário da avaliação vai a vazio e
+    a contestação fica com o texto fixo — o CHECK `contestacao_com_texto` não aceita
+    vazio. A nota, o estado da contestação, o registro técnico e o peso aferido ficam."""
+    Agendamento.objects.filter(pk=casa.passado.pk).update(registro_tecnico="Nós no pelo", peso_aferido_kg="31.50")
+    avaliacao = Avaliacao.objects.create(agendamento=casa.passado, nota=4, comentario="Ana, Rua do Tutor 10, 11912345678")
+    ausente = criar_agendamento(
+        casa.agenda,
+        local(ANTES, 14),
+        local(ANTES, 15),
+        reserva=casa.agenda.reserva_a_fixo,
+        profissional=casa.agenda.profissional_a,
+        status=StatusAgendamento.NAO_COMPARECEU,
+    )
+    contestacao = ContestacaoNaoComparecimento.objects.create(agendamento=ausente, texto="Eu estava em casa, Rua do Tutor 10")
+
+    excluir_conta(casa.cliente, SENHA)
+
+    avaliacao.refresh_from_db()
+    assert (avaliacao.comentario, avaliacao.nota) == ("", 4)
+    contestacao.refresh_from_db()
+    assert (contestacao.texto, contestacao.estado) == (
+        TEXTO_DA_CONTESTACAO_EXCLUIDA,
+        ContestacaoNaoComparecimento.Estado.ABERTA,
+    )
+    passado = Agendamento.objects.get(pk=casa.passado.pk)
+    assert (passado.registro_tecnico, str(passado.peso_aferido_kg)) == ("Nós no pelo", "31.50")
+
+
+@pytest.mark.django_db
+def test_os_textos_da_bia_ficam_quando_a_ana_exclui(casa):
+    """O UPDATE da avaliação e o da contestação filtram pelo tutor."""
+    bia = PerfilCliente.objects.get(
+        user=conta_tutor.criar_conta_tutor("Bia Lima", "11987654321", "bia.lima@email.com", SENHA)
+    )
+    pet_da_bia = criar_pet(
+        cliente=bia,
+        nome="Mel",
+        especie="CAO",
+        raca=Raca.objects.get(nome="Shih Tzu", especie="CAO"),
+        peso_kg="4.00",
+        data_nascimento=datetime.date(2021, 1, 1),
+    )
+    reserva_da_bia = Reserva.objects.create(fornecedor=casa.agenda.fornecedor_b_fixo, cliente=bia)
+
+    def _da_bia(hora, status):
+        return criar_agendamento(
+            casa.agenda,
+            local(ANTES, hora),
+            local(ANTES, hora + 1),
+            reserva=reserva_da_bia,
+            pet=pet_da_bia,
+            profissional=casa.agenda.profissional_b,
+            status=status,
+        )
+
+    avaliacao = Avaliacao.objects.create(agendamento=_da_bia(14, StatusAgendamento.CONCLUIDO), nota=5, comentario="Ótimo")
+    contestacao = ContestacaoNaoComparecimento.objects.create(
+        agendamento=_da_bia(16, StatusAgendamento.NAO_COMPARECEU), texto="Cheguei às 16h"
+    )
+
+    excluir_conta(casa.cliente, SENHA)
+
+    assert Avaliacao.objects.get(pk=avaliacao.pk).comentario == "Ótimo"
+    assert ContestacaoNaoComparecimento.objects.get(pk=contestacao.pk).texto == "Cheguei às 16h"
 
 
 @pytest.mark.django_db
@@ -620,3 +701,46 @@ def test_o_servico_e_o_admin_usam_o_mesmo_clean(casa):
     assert not formulario.is_valid()
     assert formulario.errors["numero"] == [MENSAGEM_NUMERO_OBRIGATORIO]
 
+
+
+# ═══════════════════════ Como o pet shop vê a conta excluída ═══════════════════════
+
+
+@pytest.mark.django_db
+def test_o_nome_de_exibicao_da_conta_excluida(casa):
+    """Dúvida 3 (decisão da Thábata, 14/12/2026): *"Conta excluída"*, nunca o
+    `conta-excluida-…`. A conta só inativa (sem exclusão) segue com o nome."""
+    assert _usuario(casa).nome_de_exibicao() == "Ana Souza"
+    Usuario.objects.filter(pk=casa.usuario.pk).update(is_active=False)
+    assert _usuario(casa).primeiro_nome_de_exibicao() == "Ana"
+    Usuario.objects.filter(pk=casa.usuario.pk).update(is_active=True)
+
+    excluir_conta(casa.cliente, SENHA)
+
+    usuario = _usuario(casa)
+    assert usuario.nome_de_exibicao() == usuario.primeiro_nome_de_exibicao() == NOME_CONTA_EXCLUIDA
+    assert str(PerfilCliente.objects.get(pk=casa.cliente.pk)) == NOME_CONTA_EXCLUIDA
+
+
+@pytest.mark.django_db
+def test_a_agenda_do_pet_shop_mostra_conta_excluida_sem_ligar(casa, client):
+    """O pet da conta excluída ainda na agenda de hoje (o horário já passou, então não
+    impede a exclusão): o cartão diz *"Conta excluída"* e não tem o "Ligar"."""
+    criar_agendamento(
+        casa.agenda,
+        AGORA - datetime.timedelta(hours=1),
+        AGORA - datetime.timedelta(minutes=30),
+        reserva=casa.agenda.reserva_a_fixo,
+        profissional=casa.agenda.profissional_a,
+        status=StatusAgendamento.AGENDADO,
+    )
+    client.force_login(casa.agenda.membro_dono_a.user)
+    antes = client.get("/painel/agenda/", {"dia": HOJE.isoformat()}).content.decode()
+    assert "Ana" in antes and "data-ligar" in antes
+
+    excluir_conta(casa.cliente, SENHA)
+
+    html = client.get("/painel/agenda/", {"dia": HOJE.isoformat()}).content.decode()
+    assert NOME_CONTA_EXCLUIDA in html
+    assert "conta-excluida-" not in html
+    assert "data-ligar" not in html

@@ -570,7 +570,7 @@ class CartaoDaBusca:
 
 def _primeiro_nome(usuario):
     """Primeiro nome, sem artigo (`marca-identidade.md` §7.2) — como a montagem."""
-    return usuario.first_name or usuario.get_full_name() or usuario.get_username()
+    return usuario.primeiro_nome_de_exibicao()
 
 
 def _nomes(grupo):

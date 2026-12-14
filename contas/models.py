@@ -10,6 +10,11 @@ from nucleo.managers import QuerySetComDono
 from nucleo.models import ModeloBase
 from regioes.model_fields import CampoCep
 
+# T-042 (Dúvida 3, decisão da Thábata, 14/12/2026): a conta excluída fica com um nome de
+# usuário neutro (`agendamentos.services.exclusao_de_conta`) e aparece ao pet shop assim.
+PREFIXO_CONTA_EXCLUIDA = "conta-excluida-"
+NOME_CONTA_EXCLUIDA = "Conta excluída"
+
 
 class Usuario(AbstractUser):
     # T-014 (regra da T-081, `architecture.md` §4.2): o identificador público do login —
@@ -17,6 +22,25 @@ class Usuario(AbstractUser):
     # herda do `AbstractUser`, não do `ModeloBase`, por isso o campo é próprio; mesma
     # definição do `ModeloBase.uuid`. Também serve à T-076 (logins da equipe).
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+
+    @property
+    def conta_excluida(self):
+        """A conta foi anonimizada pela exclusão (§16.4): inativa e com o nome neutro."""
+        return not self.is_active and self.username.startswith(PREFIXO_CONTA_EXCLUIDA)
+
+    def nome_de_exibicao(self):
+        """Como o painel mostra esta pessoa: o nome, ou o login quando não há nome — e
+        *"Conta excluída"*, nunca o `conta-excluida-…` (T-042, Dúvida 3)."""
+        if self.conta_excluida:
+            return NOME_CONTA_EXCLUIDA
+        return self.get_full_name() or self.get_username()
+
+    def primeiro_nome_de_exibicao(self):
+        """O primeiro nome, sem artigo (`marca-identidade.md` §7.2), com a mesma regra
+        da conta excluída de `nome_de_exibicao`."""
+        if self.conta_excluida:
+            return NOME_CONTA_EXCLUIDA
+        return self.first_name or self.nome_de_exibicao()
 
     class Meta(AbstractUser.Meta):
         constraints = [
@@ -60,7 +84,7 @@ class PerfilCliente(ModeloBase):
         ]
 
     def __str__(self):
-        return self.user.get_full_name() or self.user.get_username()
+        return self.user.nome_de_exibicao()
 
 
 class Membro(ModeloBase):
