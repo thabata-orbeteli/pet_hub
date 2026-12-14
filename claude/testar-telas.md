@@ -392,8 +392,13 @@ atende e dirige.
 6. Autocadastro (`/para-pet-shops`, conta nova, celular) → *Pet Móvel* → *"Equipe e vans"*: com
    uma van e uma pessoa só com *"Atende"*, o *"Continuar"* diz *"Falta: uma pessoa que dirige a
    van."*; editar a pessoa e marcar também *"Dirige a van"* libera — a lista mostra *"Atende e
-   dirige a van"*. No Pet Shop as caixas são *"Atende"* e *"Dirige o taxi dog"*, e ninguém que
-   dirige é exigido.
+   dirige a van"*. No Pet Shop as caixas são *"Atende"* e *"Dirige o taxi dog"*; quem dirige só é exigido se a
+   loja oferece taxi dog.
+7. `dono.bompelo` → *Catálogo* → *"Taxi dog"*: tirar *"dirige"* do Paulo e depois do Valdir no
+   `/admin/` — o segundo é recusado (*"Valdir é a única pessoa que dirige o taxi dog. Cadastre
+   outra pessoa que dirige, ou deixe de oferecer o taxi dog, antes."*). Com *"Não ofereço"*
+   salvo, passa; e aí oferecer de novo sem ninguém que dirige é recusado (*"Falta quem dirige o
+   taxi dog: cadastre a pessoa na equipe."*). Volte a marcar os dois no fim.
 
 **Admin** (desktop)
 1. `/admin/` mostra o Studio com as 3 vans e as paradas só em Santo André, e o Bom Pelo com o

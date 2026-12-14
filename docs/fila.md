@@ -338,7 +338,8 @@ Vem antes da T-070, da T-076 e da T-090, que constroem em cima do modelo.
   horário e reativar; a corrida reserva × montagem se serializa no `Profissional`; a grade tira
   quem dirige da janela da viagem; montagem e remanejo dizem o horário; tirar função com banho
   ou viagem por terminar é recusado; fechar a agenda de uma pessoa num dia; a etapa *"Equipe"*
-  do autocadastro com as duas funções e o Pet Móvel exigindo quem dirige.
+  do autocadastro com as duas funções e o Pet Móvel exigindo quem dirige; o Pet Shop que oferece
+  taxi dog também exige quem dirige (14/12, G144 (f)), e o último que dirige não sai.
 - tela: *"De quem"* na folha *"Fechar"* de Horários (sem mock — pendência 40 (c)); a etapa
   *"Equipe"* do autocadastro (pendência 40).
 
