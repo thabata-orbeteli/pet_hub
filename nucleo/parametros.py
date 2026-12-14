@@ -231,6 +231,55 @@ REGISTRO = {
         "docs/arch/telas.md §17.11.17 · cancelamentos.md §8 · T-035",
         "A partir de quantos minutos depois do combinado o atendimento conta como 'atraso' em Minha confiabilidade",
     ),
+    # ─── Limite de tentativas (T-041) — docs/arch/seguranca-lgpd.md §16.6, G52 ───
+    # Janela FIXA: o contador zera no começo de cada janela (`contas.limites`). Todo POST
+    # conta, certo ou errado — o limite é de tentativas, não de erros.
+    "LIMITE_ENTRAR_JANELA_MINUTOS": Parametro(
+        15, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Janela do limite do 'Entrar' (o do site e o /admin/login/)"
+    ),
+    "LIMITE_ENTRAR_POR_IP": Parametro(
+        20, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Tentativas de entrar de um mesmo IP na janela"
+    ),
+    "LIMITE_ENTRAR_POR_IDENTIFICADOR": Parametro(
+        10,
+        "docs/arch/seguranca-lgpd.md §16.6 · T-041",
+        "Tentativas de entrar no mesmo celular, e-mail ou usuário na janela, de qualquer IP",
+    ),
+    "LIMITE_CRIAR_CONTA_JANELA_MINUTOS": Parametro(
+        60, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Janela do limite do 'Criar conta'"
+    ),
+    "LIMITE_CRIAR_CONTA_POR_IP": Parametro(
+        10,
+        "docs/arch/seguranca-lgpd.md §16.6 · T-041",
+        "POSTs do 'Criar conta' de um mesmo IP na janela — o 'Este celular já tem conta' revela quem é tutor",
+    ),
+    "LIMITE_LINK_SENHA_JANELA_MINUTOS": Parametro(
+        60, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Janela do limite do 'Esqueci a senha' (e do 'Mandar de novo')"
+    ),
+    "LIMITE_LINK_SENHA_POR_IP": Parametro(
+        10, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Pedidos do link de senha nova de um mesmo IP na janela"
+    ),
+    "LIMITE_LINK_SENHA_POR_EMAIL": Parametro(
+        3,
+        "docs/arch/seguranca-lgpd.md §16.6 · T-041",
+        "Pedidos do link para o mesmo e-mail na janela, de qualquer IP — o 'Mandar de novo' não enche a caixa de alguém",
+    ),
+    "LIMITE_MINHA_CONTA_JANELA_MINUTOS": Parametro(
+        60, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Janela do limite de Minha conta (celular, e-mail e senha)"
+    ),
+    "LIMITE_MINHA_CONTA_POR_USUARIO": Parametro(
+        10,
+        "docs/arch/seguranca-lgpd.md §16.6 · T-041",
+        "POSTs de um mesmo login, somados, em /conta/celular/, /conta/email/ e /conta/senha/ na janela",
+    ),
+    "LIMITE_BUSCA_CEP_JANELA_MINUTOS": Parametro(
+        15, "docs/arch/seguranca-lgpd.md §16.6 · G52 · T-041", "Janela do limite da busca por CEP"
+    ),
+    "LIMITE_BUSCA_CEP_POR_IP": Parametro(
+        30,
+        "docs/arch/seguranca-lgpd.md §16.6 · G52 · T-041",
+        "Buscas por CEP de um mesmo IP na janela — os botões das cidades não contam",
+    ),
 }
 
 

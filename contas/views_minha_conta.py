@@ -17,7 +17,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from nucleo.templatetags.apresentacao import telefone
 
-from . import conta_tutor
+from . import conta_tutor, limites
 from .acesso import exige_cliente, perfil_do_tutor
 from .forms import (
     MENSAGEM_ALTERACOES_SALVAS,
@@ -65,16 +65,31 @@ _APARENCIA = {
 }
 
 
-def _tela_do_dado(request, formulario, titulo):
+def _tela_do_dado(request, formulario, titulo, minutos=None):
     """As quatro telas de dado são a mesma: o título, os campos do formulário e
-    *"Salvar alterações"*. O `action` é a própria rota."""
+    *"Salvar alterações"*. O `action` é a própria rota. Com `minutos`, a linha do
+    limite de tentativas e o status 429 (T-041)."""
     campos = []
     for nome in formulario.fields:
         aparencia = dict(_APARENCIA[nome])
         if callable(aparencia.get("dica")):
             aparencia["dica"] = aparencia["dica"]()
         campos.append({"campo": formulario[nome], **aparencia})
-    return render(request, "contas/editar_dado.html", {"form": formulario, "titulo": titulo, "campos": campos})
+    contexto = {"form": formulario, "titulo": titulo, "campos": campos}
+    if minutos is None:
+        return render(request, "contas/editar_dado.html", contexto)
+    contexto["muitas_tentativas"] = limites.mensagem(minutos)
+    return render(request, "contas/editar_dado.html", contexto, status=429)
+
+
+def _passou_do_limite(request):
+    """Celular, e-mail e senha somam no mesmo limite, por login, e TODO POST conta
+    (§16.6, T-041): com a própria senha, qualquer um testaria por aqui quantos e-mails
+    e celulares quisesse (*"Este e-mail já tem conta."*), e com a sessão de alguém,
+    quantas senhas quisesse. Minutos até destravar, ou `None`."""
+    if request.method != "POST":
+        return None
+    return limites.contar_tentativa(limites.Rota.MINHA_CONTA, usuario=str(request.user.uuid))
 
 
 def _salvo(request):
@@ -116,7 +131,10 @@ def _trocar_com_a_senha(request, formulario, campo, trocar):
 @require_http_methods(["GET", "POST"])
 def editar_celular(request):
     perfil = perfil_do_tutor(request)
-    formulario = FormularioCelular(request.POST or None, initial={"celular": telefone(perfil.telefone)})
+    inicial = {"celular": telefone(perfil.telefone)}
+    if (minutos := _passou_do_limite(request)) is not None:
+        return _tela_do_dado(request, FormularioCelular(initial=inicial), "Celular com WhatsApp", minutos)
+    formulario = FormularioCelular(request.POST or None, initial=inicial)
     if _trocar_com_a_senha(request, formulario, "celular", conta_tutor.trocar_celular):
         return _salvo(request)
     return _tela_do_dado(request, formulario, "Celular com WhatsApp")
@@ -126,6 +144,8 @@ def editar_celular(request):
 @exige_cliente
 @require_http_methods(["GET", "POST"])
 def editar_email(request):
+    if (minutos := _passou_do_limite(request)) is not None:
+        return _tela_do_dado(request, FormularioEmail(initial={"email": request.user.email}), "E-mail", minutos)
     formulario = FormularioEmail(request.POST or None, initial={"email": request.user.email})
     if _trocar_com_a_senha(request, formulario, "email", conta_tutor.trocar_email):
         return _salvo(request)
@@ -138,6 +158,8 @@ def editar_email(request):
 def trocar_senha(request):
     """Salva e mantém ESTA sessão (`update_session_auth_hash`); as outras sessões do
     tutor caem, porque o hash da senha está nelas."""
+    if (minutos := _passou_do_limite(request)) is not None:
+        return _tela_do_dado(request, FormularioTrocarSenha(), "Trocar senha", minutos)
     formulario = FormularioTrocarSenha(request.POST or None)
     if request.method == "POST" and formulario.is_valid():
         usuario = request.user

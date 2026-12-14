@@ -118,8 +118,9 @@ class ConsultaViaCep(ModeloImutavel):
 
     ⚠️ **Sem o CEP** (§16.3): só quem consultou e quando. `cliente` nulo é consulta
     sem tutor — a do fornecedor e a da busca anônima, que contam só no teto global.
-    Append-only: ninguém edita uma consulta que já aconteceu. A T-041 reusa a tabela
-    (chave por IP), que ganha a coluna quando a T-041 chegar."""
+    Append-only: ninguém edita uma consulta que já aconteceu. O limite por IP da
+    busca por CEP (T-041) NÃO mora aqui: é o `contas.ContadorDeTentativas`, sem IP em
+    claro — a decisão de 13/12/2026 pediu contador próprio com incremento atômico."""
 
     # CASCADE: a linha só existe para o teto da última hora; não é histórico de ninguém.
     cliente = models.ForeignKey(

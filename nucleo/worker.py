@@ -70,6 +70,8 @@ AGENDAMENTOS = (
         "hora": datetime.time(3, 0),
     },
     {"nome": "Limpar sessões expiradas", "func": "nucleo.worker.limpar_sessoes", "hora": datetime.time(4, 0)},
+    # T-041 — as janelas vencidas do limite de tentativas.
+    {"nome": "Limpar contadores de tentativas", "func": "contas.limites.limpar_contadores", "hora": datetime.time(4, 10)},
     # §15.1 — a régua de notificações (T-022) e as mensagens por evento (T-088): a
     # varredura do estado atual. O nome fica: é a chave do agendamento no banco.
     {"nome": "Varrer a régua de notificações", "func": "notificacoes.services.tarefa_de_varrer", "minutos": 1},
