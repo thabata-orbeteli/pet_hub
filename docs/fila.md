@@ -808,34 +808,3 @@ lançar (`docs/status.md` §11.1, item 1).
 pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
 
 **Para se.** —
-
-**— Antes do oficial —**
-
-### T-081 · IDs sequenciais que sobram no HTML → uuid público
-
-| | |
-|---|---|
-| **Etapa** | antes do oficial |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** A parada do Pet Móvel (`templates/carrinho/horario.html`: `data-parada` e
-`name="parada"`), o pet e o endereço do tutor (rotas `carrinho/pets/<pet_pk>/…`, `?pet=`,
-`?endereco=` e os campos dos formulários) passam a usar o `uuid` público (`ModeloBase.uuid`, já
-existe), como o `Fornecedor` desde a T-052. O dono já é conferido (`docs/arch/seguranca-lgpd.md`
-§16.1): o risco é a sequência revelar o tamanho da plataforma — mesmo princípio da T-052.
-
-**Referência.** `architecture.md` §4.2 · T-052 e o PR #67 (revisão de segurança, *"Fora do
-recorte"*).
-
-**Pronto quando.**
-- testes: o HTML do horário, do carrinho e da busca do tutor não traz a PK da parada, do pet nem
-  do endereço; a rota e o formulário com a PK dão 404 e com o `uuid` funcionam (controle); parada,
-  pet e endereço alheios seguem 404 pelo `uuid`, em cada porta; carrinho e escolha guardados na
-  sessão continuam válidos.
-- tela: nenhuma visível — os links e os campos dos formulários mudam.
-
-**Para se.** —

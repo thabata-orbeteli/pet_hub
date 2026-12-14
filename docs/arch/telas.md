@@ -138,7 +138,10 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
   "voltar" do navegador) recebe a página inteira.
 - **Link do card** vai para `/fornecedores/<uuid>/carrinho/` (placeholder da C3) levando a query
   efetiva. *O `uuid` público do `Fornecedor` (`architecture.md` §4.2), nunca a
-  PK sequencial — a rota com a PK dá 404.*
+  PK sequencial — a rota com a PK dá 404.* *(14/12/2026, T-081)* O mesmo vale para o pet, o
+  endereço do tutor e a parada do Pet Móvel na busca, no carrinho e no horário: `?pet=`,
+  `?endereco=`, `carrinho/pets/<uuid>/`, os campos dos formulários e os `id` do HTML levam o
+  `uuid`; a PK dá 404. A sessão continua guardando a PK, do lado do servidor.
 - **Adiado:** o "último pet pré-selecionado" de quem já é cliente (`docs/produto.md`) — precisa da
   última reserva, e reserva paga é E5.
 

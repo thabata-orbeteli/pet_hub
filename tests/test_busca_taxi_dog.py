@@ -286,7 +286,7 @@ def test_tutor_escolhe_o_endereco_na_url_e_vale_o_bairro_dele(cidade, client):
 
     padrao = _html(client.get(URL))
     assert "busca no seu bairro" in _card(padrao, "Fixo Vizinho")
-    escolhido = _html(client.get(URL, {"endereco": centro.pk}))
+    escolhido = _html(client.get(URL, {"endereco": centro.uuid}))
     assert "Taxi dog fora do seu bairro" in _card(escolhido, "Fixo Vizinho")
     assert "busca no seu bairro" in _card(escolhido, "A Fixo")
 
@@ -335,7 +335,7 @@ def test_o_aviso_fora_do_bairro_usa_o_artigo_do_cadastro(cidade, client, sexo, c
         duracao_minutos=60,
     )
 
-    html = _html(client.get(URL, {"pet": pet.pk}))
+    html = _html(client.get(URL, {"pet": pet.uuid}))
 
     assert f"Dá para agendar levando {como_chama} até lá." in _card(html, "Fixo Vizinho")
 

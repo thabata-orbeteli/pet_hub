@@ -81,7 +81,7 @@ def _carrinho(fornecedor):
 
 def _adicionar(cesta, pet, fornecedor=None):
     fornecedor = fornecedor or cesta.fornecedor
-    return cesta.client.post(f"{_carrinho(fornecedor)}pets/", {"pet": pet.pk})
+    return cesta.client.post(f"{_carrinho(fornecedor)}pets/", {"pet": pet.uuid})
 
 
 def _marcar(cesta, pet, servicos=(), observacao=None, fornecedor=None, **extra):
@@ -90,7 +90,7 @@ def _marcar(cesta, pet, servicos=(), observacao=None, fornecedor=None, **extra):
     dados = {"servico": [s.pk for s in servicos]}
     if observacao is not None:
         dados["observacao"] = observacao
-    return cesta.client.post(f"{_carrinho(fornecedor)}pets/{pet.pk}/", dados, **extra)
+    return cesta.client.post(f"{_carrinho(fornecedor)}pets/{pet.uuid}/", dados, **extra)
 
 
 def _pagina(cesta, fornecedor=None):
@@ -100,8 +100,8 @@ def _pagina(cesta, fornecedor=None):
 
 
 def _bloco(html, pet):
-    """O trecho do bloco de UM pet — cada bloco leva `id="bloco-<pk>"`."""
-    inicio = html.index(f'id="bloco-{pet.pk}"')
+    """O trecho do bloco de UM pet — cada bloco leva `id="bloco-<uuid>"` (T-081)."""
+    inicio = html.index(f'id="bloco-{pet.uuid}"')
     fim = html.find('id="bloco-', inicio + 1)
     return html[inicio:] if fim == -1 else html[inicio:fim]
 
@@ -218,7 +218,7 @@ def test_bloco_nao_tem_profissional_van_nem_estrelas(cesta):
     _marcar(cesta, cesta.pet, [cesta.banho])
     html = _pagina(cesta)
 
-    assert f'id="bloco-{cesta.pet.pk}"' in html  # controle: há bloco para não ter profissional
+    assert f'id="bloco-{cesta.pet.uuid}"' in html  # controle: há bloco para não ter profissional
     # "A van vai até este endereço." é o texto do endereço do atendimento (T-062,
     # `marca-identidade.md` §6.7) — fala do atendimento, não de qual van atende.
     texto = _texto(html).lower().replace("a van vai até este endereço.", "")
@@ -306,10 +306,10 @@ def test_bloco_dispara_o_post_ao_mudar_e_a_caixa_fica_fora_do_alvo_do_swap(cesta
 
     bloco = _bloco(_pagina(cesta), cesta.pet)
 
-    assert f'hx-post="{_carrinho(cesta.fornecedor)}pets/{cesta.pet.pk}/"' in bloco
+    assert f'hx-post="{_carrinho(cesta.fornecedor)}pets/{cesta.pet.uuid}/"' in bloco
     assert 'hx-trigger="change"' in bloco
-    assert f'hx-target="#preview-{cesta.pet.pk}"' in bloco
-    assert f'id="preview-{cesta.pet.pk}"' in bloco
+    assert f'hx-target="#preview-{cesta.pet.uuid}"' in bloco
+    assert f'id="preview-{cesta.pet.uuid}"' in bloco
 
 
 # ─── Sobrevive a recarregar ───
@@ -325,7 +325,7 @@ def test_carrinho_sobrevive_a_recarregar_a_pagina(cesta):
         html = _pagina(cesta)
         assert f'value="{cesta.banho.pk}" checked' in _bloco(html, cesta.pet)
         assert ">deixar a orelha comprida</textarea>" in _bloco(html, cesta.pet)
-        assert f'id="bloco-{cesta.mel.pk}"' in html
+        assert f'id="bloco-{cesta.mel.uuid}"' in html
 
 
 @pytest.mark.django_db
@@ -357,20 +357,20 @@ def test_remover_pet_tira_so_aquele_bloco(cesta):
     _adicionar(cesta, cesta.pet)
     _adicionar(cesta, cesta.mel)
 
-    resposta = cesta.client.post(f"{_carrinho(cesta.fornecedor)}pets/{cesta.pet.pk}/remover/")
+    resposta = cesta.client.post(f"{_carrinho(cesta.fornecedor)}pets/{cesta.pet.uuid}/remover/")
 
     html = _pagina(cesta)
     assert resposta.status_code == 302
-    assert f'id="bloco-{cesta.pet.pk}"' not in html
-    assert f'id="bloco-{cesta.mel.pk}"' in html
+    assert f'id="bloco-{cesta.pet.uuid}"' not in html
+    assert f'id="bloco-{cesta.mel.uuid}"' in html
 
 
 @pytest.mark.django_db
 def test_carrinho_de_um_fornecedor_nao_aparece_no_de_outro(cesta):
     _adicionar(cesta, cesta.pet)
 
-    assert f'id="bloco-{cesta.pet.pk}"' in _pagina(cesta)  # controle: no próprio fornecedor ele está
-    assert f'id="bloco-{cesta.pet.pk}"' not in _pagina(cesta, cesta.fornecedor_b_movel)
+    assert f'id="bloco-{cesta.pet.uuid}"' in _pagina(cesta)  # controle: no próprio fornecedor ele está
+    assert f'id="bloco-{cesta.pet.uuid}"' not in _pagina(cesta, cesta.fornecedor_b_movel)
 
 
 @pytest.mark.django_db
@@ -437,7 +437,7 @@ def test_escolher_horario_com_carrinho_pronto_abre(cesta):
 
 @pytest.mark.django_db
 def test_busca_leva_o_pet_e_os_servicos_marcados_para_o_carrinho(cesta):
-    pagina_busca = cesta.client.get("/busca/", {"pet": cesta.pet.pk, "servico": [cesta.banho.pk]})
+    pagina_busca = cesta.client.get("/busca/", {"pet": cesta.pet.uuid, "servico": [cesta.banho.pk]})
     card = pagina_busca.content.decode()
     link = html_stdlib.unescape(re.search(r'href="([^"]*/carrinho/\?[^"]*)"', card).group(1))
 
@@ -451,7 +451,7 @@ def test_busca_leva_o_pet_e_os_servicos_marcados_para_o_carrinho(cesta):
 
 @pytest.mark.django_db
 def test_recarregar_depois_de_mudar_nao_reaplica_o_filtro_da_busca(cesta):
-    cesta.client.get(f"{_carrinho(cesta.fornecedor)}?pet={cesta.pet.pk}&servico={cesta.banho.pk}")
+    cesta.client.get(f"{_carrinho(cesta.fornecedor)}?pet={cesta.pet.uuid}&servico={cesta.banho.pk}")
     _marcar(cesta, cesta.pet, [cesta.banho, cesta.unhas])
 
     bloco = _bloco(_pagina(cesta), cesta.pet)
@@ -464,7 +464,7 @@ def test_link_sem_servicos_nao_apaga_o_que_ja_estava_marcado(cesta):
     _adicionar(cesta, cesta.pet)
     _marcar(cesta, cesta.pet, [cesta.banho])
 
-    cesta.client.get(f"{_carrinho(cesta.fornecedor)}?pet={cesta.pet.pk}")
+    cesta.client.get(f"{_carrinho(cesta.fornecedor)}?pet={cesta.pet.uuid}")
 
     assert f'value="{cesta.banho.pk}" checked' in _bloco(_pagina(cesta), cesta.pet)
 
@@ -474,7 +474,7 @@ def test_servico_da_busca_que_o_fornecedor_nao_oferece_e_descartado(cesta):
     higienica = Servico.objects.get(slug="tosa-higienica")
 
     resposta = cesta.client.get(
-        f"{_carrinho(cesta.fornecedor)}?pet={cesta.pet.pk}&servico={cesta.banho.pk}&servico={higienica.pk}",
+        f"{_carrinho(cesta.fornecedor)}?pet={cesta.pet.uuid}&servico={cesta.banho.pk}&servico={higienica.pk}",
         follow=True,
     )
 
@@ -493,7 +493,7 @@ CASOS_DO_ID = [*((como, IDS_INVALIDOS[como], False) for como in IDS_INVALIDOS), 
 @pytest.mark.parametrize(("como", "escrever", "marca"), CASOS_DO_ID, ids=[c[0] for c in CASOS_DO_ID])
 def test_id_de_servico_no_link_da_busca_que_nao_e_numero_ascii_e_ignorado(cesta, como, escrever, marca):
     resposta = cesta.client.get(
-        _carrinho(cesta.fornecedor), {"pet": cesta.pet.pk, "servico": escrever(cesta.banho.pk)}, follow=True
+        _carrinho(cesta.fornecedor), {"pet": cesta.pet.uuid, "servico": escrever(cesta.banho.pk)}, follow=True
     )
 
     assert resposta.status_code == 200
@@ -506,7 +506,7 @@ def test_id_de_servico_no_link_da_busca_que_nao_e_numero_ascii_e_ignorado(cesta,
 def test_id_de_servico_no_formulario_do_bloco_que_nao_e_numero_ascii_e_ignorado(cesta, como, escrever, marca):
     _adicionar(cesta, cesta.pet)
 
-    resposta = cesta.client.post(f"{_carrinho(cesta.fornecedor)}pets/{cesta.pet.pk}/", {"servico": escrever(cesta.banho.pk)})
+    resposta = cesta.client.post(f"{_carrinho(cesta.fornecedor)}pets/{cesta.pet.uuid}/", {"servico": escrever(cesta.banho.pk)})
 
     assert resposta.status_code == 302
     assert (f'value="{cesta.banho.pk}" checked' in _bloco(_pagina(cesta), cesta.pet)) is marca
@@ -534,10 +534,10 @@ def alheio(db):
 def test_pet_alheio_e_404_em_todas_as_portas(cesta, alheio):
     base = _carrinho(cesta.fornecedor)
 
-    assert cesta.client.post(f"{base}pets/", {"pet": alheio.pk}).status_code == 404
-    assert cesta.client.post(f"{base}pets/{alheio.pk}/", {"servico": [cesta.banho.pk]}).status_code == 404
-    assert cesta.client.post(f"{base}pets/{alheio.pk}/remover/").status_code == 404
-    assert cesta.client.get(base, {"pet": alheio.pk}).status_code == 404
+    assert cesta.client.post(f"{base}pets/", {"pet": alheio.uuid}).status_code == 404
+    assert cesta.client.post(f"{base}pets/{alheio.uuid}/", {"servico": [cesta.banho.pk]}).status_code == 404
+    assert cesta.client.post(f"{base}pets/{alheio.uuid}/remover/").status_code == 404
+    assert cesta.client.get(base, {"pet": alheio.uuid}).status_code == 404
     assert cesta.client.get(base, {"pet": "abc"}).status_code == 404
 
 
@@ -562,8 +562,8 @@ def test_sessao_com_pet_alheio_e_ignorada(cesta, alheio):
 
     html = _pagina(cesta)
 
-    assert f'id="bloco-{cesta.pet.pk}"' in html  # controle positivo: o pet do tutor continua
-    assert f'id="bloco-{alheio.pk}"' not in html
+    assert f'id="bloco-{cesta.pet.uuid}"' in html  # controle positivo: o pet do tutor continua
+    assert f'id="bloco-{alheio.uuid}"' not in html
     assert "SEGREDO DO OUTRO TUTOR" not in html
     assert "Rex" not in html
     assert f"Total {reais(9000)}" in _texto(html)  # nem entra na conta
@@ -577,7 +577,7 @@ def test_sessao_adulterada_com_lixo_nao_derruba_a_tela(cesta):
 
     html = _pagina(cesta)
 
-    assert f'id="bloco-{cesta.pet.pk}"' in html
+    assert f'id="bloco-{cesta.pet.uuid}"' in html
 
 
 # ─── Acesso ───
@@ -596,8 +596,8 @@ ROTAS = [
 
 
 def _chamar(cesta, metodo, sufixo, corpo, client=None):
-    url = f"{_base(cesta.fornecedor)}/{sufixo.format(pet=cesta.pet.pk)}"
-    corpo = {chave: valor.format(pet=cesta.pet.pk) if isinstance(valor, str) else valor for chave, valor in corpo.items()}
+    url = f"{_base(cesta.fornecedor)}/{sufixo.format(pet=cesta.pet.uuid)}"
+    corpo = {chave: valor.format(pet=cesta.pet.uuid) if isinstance(valor, str) else valor for chave, valor in corpo.items()}
     chamada = getattr(client or cesta.client, metodo)
     return chamada(url, corpo) if metodo == "post" else chamada(url)
 
