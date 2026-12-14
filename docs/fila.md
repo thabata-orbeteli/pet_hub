@@ -69,7 +69,8 @@ corrige. **T-070 a T-079** ficam na seção
 —"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem **T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 →
 T-079**. A T-042 depende da T-080 (e-mail). **A T-093** *(14/12/2026)* fica na mesma seção,
 **logo depois da T-073**: a página do fechamento usa a linha do *"Devolver pelo Pix"* com o
-valor que a T-073 constrói.
+valor que a T-073 constrói. **A T-094** *(14/12/2026)* fica na mesma seção, **logo depois da
+T-090**, porque as duas mexem na fila do dia.
 **A T-080 fica logo antes da T-014**, na E3.5,
 e a T-014 depende dela — a recuperação de senha manda e-mail.
 
@@ -535,7 +536,9 @@ dessa lista que sai a equipe da van na fila do dia (T-090).
   - endereço aprovado gera o aviso a cada tutor com reserva futura (simulado);
   - a recuperação de senha com formato de usuário nunca revela se ele existe.
 - tela: "Dados do pet shop" e "Equipe" — pendência **29**; e a **35 (c)**: *"Onde atende"* com
-  uma linha por cidade, *"Cidade inteira"* ou *"{N} bairros"* (`dados-do-pet-shop.html` 2, T1).
+  uma linha por cidade, *"Cidade inteira"* ou *"{N} bairros"* (`dados-do-pet-shop.html` 2, T1);
+  e a **40**: remover quem tem banhos e viagem marcados, tirar *"Dirige"* de quem tem viagem e o
+  último que dirige (`dados-do-pet-shop.html` 8, 8b, 8c).
 
 **Para se.** depois da T-070, da T-071, da T-022 e da T-091 · houver pendência aberta para esta
 tela em *"Pendências para o designer"* (`docs/telas.md`) — **29** e **40**.
@@ -587,6 +590,77 @@ ator) · `docs/telas.md`, *Pendências para o designer* **37**.
 **Para se.** depois da T-091 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair
 no "decida e registre" com limite (base de outra tarefa, agenda).
+
+### T-094 · a viagem de quem atende e dirige: agenda, fila, Horários e montagem do taxi dog
+
+| | |
+|---|---|
+| **Etapa** | antes do piloto |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` *(14/12/2026, Thábata)* |
+
+**Objetivo.** As telas da T-091 passam a seguir os mocks da pendência 40 (`architecture.md`
+**G144 (c)** e **(i)**), no Pet Shop com taxi dog:
+
+(a) Na **agenda do dia** (`templates/painel/agenda_do_dia.html`) e na **fila do dia**, a coluna
+de quem atende e também dirige mostra a viagem do taxi dog, e não *"Livre"*. No tablet e no
+desktop é o bloco *"No taxi dog"* na janela da viagem, com o sentido e a janela, o carro e
+quantos pets e *"Ver viagem"*, e *"↳ no taxi dog"* nas meias horas seguintes. No celular, é um
+cartão na lista pela hora, com o nome da pessoa. Nenhum dos dois tem botão de próximo passo. O
+horário que o dono fechou para a pessoa (*"De quem"*) aparece como *"Fechado"*, com cadeado.
+Quem só dirige não ganha coluna.
+
+(b) Em **Horários › Próximas semanas** (`templates/vagas/vagas.html`), cada dia com viagem de
+quem também atende ganha a linha *"{nome} dirige o taxi dog das {início} às {fim} · até {n}
+clientes nesse horário"*. O {n} sai da mesma conta da grade (`docs/arch/concorrencia-agenda.md`
+§10.8 D2) e é o que o tutor consegue reservar (§4.18). O dia fechado de uma pessoa mostra o
+motivo, quando houver, e a folha *"Fechar"* com *"De quem"* segue o desenho dos mocks. O
+cabeçalho *"N profissionais atendem"* continua contando a equipe.
+
+(c) Na **montagem do taxi dog** (`templates/taxi_dog/montagem.html`), a *"Nova viagem"* e o
+*"Trocar motorista ou veículo"* **oferecem só quem o sistema aceita**:
+- A janela vem antes do veículo e do motorista. Veículo e motorista viram uma lista de opções só
+  com quem está livre na janela.
+- Quem tem banho ou outra viagem na janela fica em *"Ocupados das {início} às {fim}"*, com o
+  motivo e sem caixa. A lista vem com *"Para liberar quem tem banho, passe o banho para outra
+  pessoa na agenda do dia."* e *"Abrir a agenda do dia"*.
+- Sem janela, a lista diz *"Escolha o início e o fim para ver quem está livre."*.
+- Com todos ocupados, a lista diz *"Ninguém que dirige está livre das {início} às {fim}."*, e o
+  botão fica desativado com *"Falta: um motorista livre na janela."* (marca §7.5).
+- A recusa que já existe continua para a lista velha, com *"Nada mudou: a viagem segue com
+  {motorista}."*.
+- No desktop, a *"Nova viagem"* abre num painel ao lado das viagens; no tablet e no celular,
+  numa folha.
+
+**Referência.** `architecture.md` G134, G144 (c), (i) · `docs/arch/telas.md` §17.11.10,
+§17.11.12, §17.11.13 · `docs/arch/concorrencia-agenda.md` §10.2, §10.8 D2 · `agenda-do-dia.html`
+S6–S8 · `fila-do-dia.html` F23, F24 · `vagas-e-horarios.html` P7, P8, D6 · `taxi-dog.html`
+X16–X19.
+
+**Pronto quando.**
+- testes:
+  - na montagem, **a oferta é o que é aceito**: numa janela, todo motorista e todo veículo
+    listado como livre cria a viagem, e todo um em *"Ocupados"* é recusado pelo serviço. Isso
+    vale com banho na janela, com outra viagem na janela e nas bordas da janela, com a mesma regra
+    do trigger `motorista_sem_banho_no_horario`;
+  - a lista velha: o banho que entra entre abrir e salvar faz a troca ser recusada com a mensagem
+    do serviço, nada é gravado e a viagem segue com o motorista anterior (nunca 500);
+  - na agenda e na fila, a coluna de quem também dirige mostra a viagem na janela dela, e não
+    *"Livre"*; o remanejo não oferece essa pessoa nessa janela; o horário fechado da pessoa
+    aparece como *"Fechado"*; quem só dirige não ganha coluna;
+  - em Horários, o *"até {n} clientes"* de cada dia com viagem é igual ao que a grade do tutor
+    oferece naquela janela;
+  - a viagem e os *"Ocupados"* são só da empresa (404 para outra) e o operador vê a agenda e a
+    fila como hoje.
+- tela: os quadros dos mocks nos três tamanhos, no Pet Shop com taxi dog. No Pet Shop sem taxi
+  dog e no Pet Móvel, nada muda.
+
+**Para se.** depois da T-091 · houver pendência aberta para estas telas em *"Pendências para o
+designer"* (`docs/telas.md`) · o {n} de Horários não puder sair da mesma conta da grade — conta
+nova para a mesma capacidade é Dúvida, não decisão (agenda).
 
 ### T-075 · navegação do painel e troca de papel
 

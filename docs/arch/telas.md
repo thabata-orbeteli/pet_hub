@@ -638,13 +638,17 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   Depois de fechar: *"Agenda de {nome} fechada em {data}. A loja segue com os outros."*; nas
   próximas semanas o dia mostra *"{nome} · fechado das 8h às 9h"*. O fechamento **recorrente**
   por pessoa (toda segunda das 8h às 9h) continua no horário por profissional do Admin
-  (`architecture.md` G144). ⚠️ **Nasceu sem mock**, no padrão da folha P5 — layout com o
-  designer (pendência 40 (c)).
+  (`architecture.md` G144). ✅ *(Thábata, 14/12/2026)* Desenhada na pendência 40
+  (`vagas-e-horarios.html` P7, D6); o que a tela construída ainda não segue é a **T-094**.
 - ✅ **A capacidade do Pet Shop cai nos horários de viagem** *(G134)*: quem atende e dirige sai
   da grade na janela da viagem dele (`docs/arch/concorrencia-agenda.md` §10.8 D2). O *"3
   profissionais atendem · até 3 clientes ao mesmo tempo"* da aba *"Horário da loja"* continua
-  contando a equipe; **mostrar a queda nos horários de viagem** (§4.18) fica com o designer
-  (pendência 40), junto da coluna da agenda do dia.
+  contando a equipe. ✅ *(Thábata, 14/12/2026, pendência 40)* **A queda aparece em cada dia
+  com viagem**: *"{nome} dirige o taxi dog das {início} às {fim} · até {n} clientes nesse
+  horário"*, com o {n} da mesma conta da grade (`vagas-e-horarios.html` P8, D6). Na agenda e na
+  fila do dia, a coluna de quem também dirige mostra *"No taxi dog"* na janela da viagem, e não
+  *"Livre"* (`agenda-do-dia.html` S6–S8, `fila-do-dia.html` F23, F24). A construção é a
+  **T-094**.
 - **Editar o padrão vale na hora** para as semanas já geradas **onde não há reserva**. **Exceção
   de um dia** (feriado, folga, vaga extra) **só onde não há reserva**. **Com cliente, só muda o nº
   de vagas** (`docs/arch/modelagem-dados.md` §3.5.5.9) — mudar o resto que atinge cliente é o pedido de remarcação (§17.11.11).
@@ -751,8 +755,11 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   recusado**, como o motorista ou o veículo em duas viagens — é uma pessoa em dois lugares, não
   julgamento de composição. Vale ao montar e no *"Trocar motorista ou veículo"*: *"Rafael tem
   banho marcado das 14h às 15h. Escolha outro motorista, ou passe o banho para outra pessoa na
-  agenda do dia."* (`docs/arch/concorrencia-agenda.md` §10.2). O estado no mock fica com o
-  designer (pendência 40).
+  agenda do dia."* (`docs/arch/concorrencia-agenda.md` §10.2). ✅ *(Thábata, 14/12/2026,
+  pendência 40)* **A lista oferece só quem é aceito** (§4.18). A janela vem antes do veículo e
+  do motorista, e quem tem banho ou outra viagem na janela fica em *"Ocupados das {início} às
+  {fim}"*, com o motivo e sem caixa. A recusa acima continua para a lista velha
+  (`taxi-dog.html` X16–X19). A construção é a **T-094**.
 - **Motorista:** paradas em ordem; *"A caminho"* (dispara o *"desça com o pet"* **só para os pets
   da viagem**, `notificacoes.md` §5.2) → *"Cheguei"* → *"Com o pet"* (ida) / *"Entregue"* (volta);
   **horários reais gravados** (`docs/arch/modelagem-dados.md` §3.7.7); *"Vai atrasar no trajeto?"*.
