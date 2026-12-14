@@ -703,7 +703,31 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   do dono, em até 24 horas da declaração (§17.11.19 item 23a, `fila-do-dia.html` F3); **remanejar** van ou profissional pelo menu *"…"* (só os livres —
   ✅ *(G134)* "livre" é **sem banho e sem viagem do taxi dog** no horário; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
-  `notificacoes.md` §6.4).
+  `notificacoes.md` §6.4). ✅ *(13/12/2026, G134)* **Livre**, para o profissional, é sem
+  atendimento **e sem viagem de taxi dog** no horário: a função não é exclusiva, e quem também
+  dirige não recebe banho durante a viagem (`docs/arch/concorrencia-agenda.md` §10.2).
+- ✅ **Equipe da van no dia — só Pet Móvel** *(13/12/2026, Thábata · `docs/telas.md`, pendência
+  37 · `fila-do-dia.html` F12–F22 · T-090)*:
+  - **no topo da fila de cada van, quem dirige e quem dá banho e tosa** — a mesma pessoa ou duas
+    (a função não é exclusiva, `architecture.md` G134), tiradas da seção *"Equipe"* de Dados do
+    pet shop (`dados-do-pet-shop.html` 2, T1): em *"Quem dirige"* quem tem `DIRIGE`, em *"Quem dá
+    banho e tosa"* quem tem `ATENDE`; só pessoas ativas. *"Na Van 2 hoje"* **é aviso, não trava**;
+  - **a equipe é quem estava na van, não o login**: nenhum campo pede quem está operando, e a
+    tela continua sem personalizar (pendência 6);
+  - **van sem equipe:** aviso no topo, com ícone e palavra, e *"Mesma equipe"* oferece a última
+    em um toque — o sistema não copia sozinho (`architecture.md` §4.21, §4.23). **O aviso não
+    trava nada**: o atendimento concluído sem equipe fica *"Equipe não informada"* até alguém
+    informar;
+  - **a troca no meio do dia vale a partir de um atendimento, não do relógio** (*"A partir do
+    Thor · 14h"*), com *"Como fica"* antes de salvar (§4.20); não muda agenda, previsão nem
+    mensagem ao tutor — é registro;
+  - **o atendimento concluído mostra quem atendeu e quem dirigiu** (*"Atendeu e dirigiu: Paula"*
+    · *"Atendeu: Caio · Dirigiu: Rui"*), e a conclusão mostra a equipe que vai ficar registrada,
+    com *"Não foi essa equipe? Trocar"*;
+  - **corrigir um dia passado:** dono **e** operador, sem regra nova de permissão; a correção
+    fica no log com autor, hora e a equipe anterior, e o cartão diz que foi corrigido;
+  - **no Pet Shop nada muda:** quem atendeu é o profissional do agendamento, e no taxi dog, o
+    motorista da viagem.
 - ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
   `fila-do-dia.html` F1, F3, F4, F7, F9, F11)*: o login é o `OPERADOR` da empresa (`architecture.md` §6, linha de
   15/11; `docs/arch/roadmap.md` §8.3). **Van e profissional são filtros guardados no aparelho**, como na agenda v3; o
@@ -913,6 +937,11 @@ aqui **fica no MVP**, salvo o bloco I (step 2). As telas são as pendências de 
 pessoa da plataforma com acesso ao back-office.
 
 **A. Cadastro do fornecedor** (pendência 14) → **T-070**
+
+> ✅ ***Equipe e vans: a função não é exclusiva*** *(13/12/2026, Thábata — `architecture.md`
+> G134 (g))*: a mesma pessoa pode atender e dirigir. Para enviar (item 4), o Pet Shop precisa de
+> pelo menos uma pessoa que atende, e **o Pet Móvel, de pelo menos uma que atende e uma que dirige
+> a van** — pode ser a mesma. A etapa entrou na T-070 com uma função só; quem ajusta é a T-090.
 
 1. **O fornecedor se cadastra sozinho no MVP.** **CNPJ obrigatório**: o sistema confere só os
    dígitos verificadores, sem API. **Razão social obrigatória**, num campo separado do nome

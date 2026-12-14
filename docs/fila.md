@@ -581,6 +581,10 @@ tela de "Equipe" diz isso, e o `{posto}` do nome de usuário passa a ser a pesso
 travar, é Dúvida)*; *"Entrar"* aceitando e-mail,
 celular ou usuário; e as **mudanças que atingem reservas marcadas** (vale para reservas novas;
 van ou profissional com reserva futura não sai; endereço pela mudança pendente).
+*(13/12/2026, Thábata — `architecture.md` G134, pendência 37)* **O Pet Móvel ganha a seção
+*"Equipe"***, como o Pet Shop: quem atende (banho e tosa) e quem dirige a van, e a mesma pessoa
+pode ter as duas funções, *"atende e dirige"*, nos dois tipos (`dados-do-pet-shop.html` 2, T1). É
+dessa lista que sai a equipe da van na fila do dia (T-090).
 
 **Referência.** `docs/arch/telas.md` §17.11.19 F, §17.11.14 · `docs/arch/seguranca-lgpd.md`
 §16.6 · `docs/arch/modelagem-dados.md` §3.1 · `notificacoes.md` §10 (*"Endereço novo da loja"*).
@@ -620,12 +624,14 @@ motorista e quem foi o banhista/tosador de cada van em cada dia** — podem ser 
 pessoas diferentes —, **independente de qual login operou o sistema**. Serve para saber quem
 atendeu cada pet e resolver reclamações. Reaproveitar o `Profissional` com as funções que já
 existem (`atende` e `dirige` — a mesma do motorista do taxi dog; **não exclusivas** desde a
-T-091, G134), sem cadastro paralelo de pessoas. ✅ *(13/12/2026, G134)* **A troca no meio do dia
-vale a partir de um atendimento**, não do relógio — **o registro deixa de ser uma linha por van e
-dia**; a forma (a equipe gravada no agendamento, ou um registro por van com o atendimento em que
-começa) cai no plano. **Dono e operador corrigem a equipe de um dia passado**, sem regra nova de
-permissão — o log diz quem foi (G134). Na fila, *"na Van 2 hoje"* para quem já está noutra van é
-**aviso, não trava**. **Orientação ao pet shop**: um
+T-091), sem cadastro paralelo de pessoas. *(13/12/2026, Thábata — `architecture.md` G134, pendência 37)* **A função não é
+exclusiva** (a mesma pessoa pode atender e dirigir; no Pet Móvel, *dirige* é quem dirige a van),
+e **a troca no meio do dia vale a partir de um atendimento, não do relógio** — por isso o
+registro **não é uma linha por van e dia**: é a equipe da van a partir de um atendimento, com
+`motorista` e `atende` (FK `Profissional`, a mesma pessoa pode estar nas duas), preenchida na fila
+do dia; o agendamento concluído aponta para a equipe que valia nele. **Dono e operador corrigem
+a equipe de um dia passado**, sem regra nova de permissão — o log diz quem foi (G134). Na fila,
+*"na Van 2 hoje"* para quem já está noutra van é **aviso, não trava**. **Orientação ao pet shop**: um
 login de `OPERADOR` por pessoa (T-076), para a auditoria do log diferenciar quem fez o quê — a
 equipe da van é outra coisa: é quem estava na van, mesmo que o login usado tenha sido outro.
 
@@ -639,7 +645,12 @@ ator) · `docs/telas.md`, *Pendências para o designer* **37**.
   (`dirige` para dirigir, `atende` para atender); o agendamento concluído naquele dia mostra quem
   atendeu, mesmo que outro login tenha tocado "Concluir"; trocar a equipe depois do atendimento
   fica no log, com autor e horário.
-- tela: a equipe da van na fila do dia (Pet Móvel), três tamanhos — pendência **37**.
+- testes *(13/12/2026, G134 (d))*: a troca a partir de um atendimento muda só os atendimentos dali
+  em diante; corrigir um dia passado pode ser feito **pelo dono e pelo operador**, sem regra nova
+  de permissão, e fica no log com autor, hora e a equipe anterior; *"na Van 2 hoje"* é aviso, não
+  trava; atendimento concluído sem equipe fica *"Equipe não informada"* e o *"Concluir"* não trava.
+- tela: a equipe da van na fila do dia (Pet Móvel), três tamanhos — pendência **37**
+  (`fila-do-dia.html` F12–F22; regra em `docs/arch/telas.md` §17.11.12).
 
 **Para se.** depois da T-091 · houver pendência aberta para esta tela em *"Pendências para o
 designer"* (`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair

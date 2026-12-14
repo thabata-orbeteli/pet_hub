@@ -59,10 +59,14 @@ def tarefa(tid, titulo, status, modelo="`opusplan` · `medium`", etapa="infra", 
 
 
 def rodar(cwd, fila=None):
+    """Sem os GIT_* (13/12/2026): no pre-commit de uma worktree o git exporta `GIT_DIR`, e o
+    hook rodando no diretório temporário lia as branches remotas do projeto — a
+    `origin/tarefa/T-070-*` do PR de verdade fazia a T-070 fabricada aqui virar "em PR"."""
     if fila is not None:
         (cwd / "docs").mkdir(exist_ok=True)
         (cwd / "docs" / "fila.md").write_text(fila, encoding="utf-8")
-    return subprocess.run(["sh", str(SCRIPT)], cwd=cwd, capture_output=True, text=True)
+    return subprocess.run(["sh", str(SCRIPT)], cwd=cwd, capture_output=True, text=True,
+                          env=ENV_SEM_GIT)
 
 
 def mensagem(resultado):
