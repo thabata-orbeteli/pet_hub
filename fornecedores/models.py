@@ -68,10 +68,22 @@ class Empresa(ModeloBase):
         "o operador pode perguntar ao tutor sobre o atraso", default=False, db_default=False
     )
 
+    # T-076 (`docs/arch/telas.md` §17.11.19 item 27): o `{empresa}` do login da equipe
+    # (`{empresa}.{posto}`), preenchido pelo sistema no primeiro login e fixo depois —
+    # trocar o nome do pet shop não muda o login de ninguém. NULO = ainda sem login de
+    # equipe. Único (parcial: só onde há): é ele que faz o nome de usuário nunca
+    # colidir entre empresas, e o "já existe" da tela só falar da própria empresa.
+    prefixo_login = models.CharField("prefixo dos logins da equipe", max_length=30, null=True, blank=True)
+
     class Meta:
         verbose_name = "empresa"
         verbose_name_plural = "empresas"
         constraints = [
+            models.UniqueConstraint(
+                fields=["prefixo_login"],
+                condition=Q(prefixo_login__isnull=False),
+                name="empresa_prefixo_login_unico",
+            ),
             # Pendente igual ao aprovado não é mudança — é uma linha que a dona
             # aprovaria sem ter o que conferir. `IS DISTINCT FROM` do lado do
             # NULO: sem pendente, passa.

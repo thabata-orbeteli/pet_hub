@@ -31,7 +31,7 @@ import dataclasses
 import datetime
 import logging
 
-from django.db.models import Count, Exists, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Exists, IntegerField, Max, Min, OuterRef, Prefetch, Q, Subquery
 from django.db.models.fields.json import KT
 from django.db.models.functions import Coalesce
 
@@ -50,6 +50,7 @@ from agendamentos.services.fila_do_dia import dia_do_atendimento
 from agendamentos.services.motorista_taxi_dog import PassoTaxiDog
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
 from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
+from fornecedores.models import AcaoAdministrativa
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, instante_local
 
@@ -279,11 +280,15 @@ def varrer(momento=None):
     e não segura os outros; gravado o resto, a passada levanta (§4.23)."""
     momento = momento or agora()
     falhas = []
-    novas = _linhas_da_regua(momento, falhas) + _linhas_por_evento(momento, falhas)
+    novas = (
+        _linhas_da_regua(momento, falhas)
+        + _linhas_por_evento(momento, falhas)
+        + _linhas_do_endereco_novo(momento, falhas)
+    )
     gravadas = MensagemEnviada.objects.bulk_create(novas, ignore_conflicts=True) if novas else []
     if falhas:
         raise RuntimeError(
-            f"Motor de notificações: {len(set(falhas))} reserva(s) falharam: {sorted(set(falhas))}."
+            f"Motor de notificações: {len(set(falhas))} reserva(s) falharam: {sorted(set(falhas), key=str)}."
         )
     return gravadas
 
@@ -619,6 +624,74 @@ def _remarcado_com_o_pix(evento, momento):
         return None
     devida = Devida(TipoMensagem.REMARCADO, "REMARCADO", evento.criado_em, True, faixa=0)
     return _linha(reserva.pk, devida, min(a.inicio for a in ativos), momento)
+
+
+def _linhas_do_endereco_novo(momento, falhas):
+    """*"Endereço novo da loja"* (T-076, `notificacoes.md` §10; `docs/arch/telas.md`
+    §17.11.19 item 17): **uma por reserva futura** do pet shop, quando a dona aprova o
+    endereço novo. O evento é a aprovação no histórico (`AcaoAdministrativa`, gravada
+    na mesma transação que troca o endereço) — quem aprova não chama ninguém, como
+    nas outras mensagens por evento.
+
+    Só a última aprovação de endereço do pet shop avisa, e só as reservas criadas
+    antes dela. "Futura" é a reserva com pet ainda na agenda (`AGUARDANDO_PAGAMENTO`, `AGENDADO`)
+    e início depois da aprovação; o estado ATUAL decide (§15.1). Respeita a janela e,
+    como todo aviso antes do atendimento, não sai depois do início (§3, regra 4). A
+    faixa é a vez da aprovação de endereço do pet shop: a segunda mudança avisa de
+    novo, a mesma aprovação nunca duas vezes (§15.2).
+
+    ⚠️ Plataforma inteira, sem `.para(membro)`: quem chama é o worker (§16.1)."""
+    Mudanca = AcaoAdministrativa.Mudanca
+    aprovacoes = AcaoAdministrativa.objects.filter(
+        acao=AcaoAdministrativa.Acao.APROVAR_MUDANCA,
+        mudanca=Mudanca.ENDERECO,
+        criado_em__gt=momento - RECUPERACAO,
+        criado_em__lte=momento,
+    ).order_by("criado_em", "id")
+    linhas = []
+    for aprovacao in aprovacoes:
+        if AcaoAdministrativa.objects.filter(
+            acao=AcaoAdministrativa.Acao.APROVAR_MUDANCA,
+            mudanca=Mudanca.ENDERECO,
+            fornecedor_id=aprovacao.fornecedor_id,
+            id__gt=aprovacao.id,
+            criado_em__lte=momento,
+        ).exists():
+            # Outra aprovação de endereço do mesmo pet shop veio depois: o aviso é o
+            # dela, com o endereço que vale — duas aprovações seguidas (as duas
+            # deslizadas para as 7h) nunca dão duas mensagens à mesma reserva.
+            continue
+        try:
+            faixa = AcaoAdministrativa.objects.filter(
+                acao=AcaoAdministrativa.Acao.APROVAR_MUDANCA,
+                mudanca=Mudanca.ENDERECO,
+                fornecedor_id=aprovacao.fornecedor_id,
+                id__lte=aprovacao.id,
+            ).count()
+            reservas = (
+                Agendamento.objects.filter(
+                    reserva__fornecedor_id=aprovacao.fornecedor_id,
+                    status__in=(StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO),
+                    inicio__gt=aprovacao.criado_em,
+                    # Só quem reservou ANTES da aprovação: quem reservou depois já viu
+                    # o endereço novo (a janela pode segurar o aviso até as 7h).
+                    reserva__criado_em__lt=aprovacao.criado_em,
+                )
+                .values("reserva_id")
+                .annotate(primeiro=Min("inicio"))
+                .order_by("reserva_id")
+            )
+            devida = Devida(TipoMensagem.ENDERECO_NOVO, "ENDERECO_NOVO", aprovacao.criado_em, True, faixa=faixa)
+            for linha in reservas:
+                nova = _linha(linha["reserva_id"], devida, linha["primeiro"], momento)
+                if nova is not None:
+                    linhas.append(nova)
+        except Exception:
+            logger.exception(
+                "Motor de notificações: o endereço novo aprovado (ação %s) falhou.", aprovacao.pk
+            )
+            falhas.append(f"endereço {aprovacao.fornecedor_id}")
+    return _ainda_nao_gravadas(linhas)
 
 
 def _ainda_nao_gravadas(linhas):

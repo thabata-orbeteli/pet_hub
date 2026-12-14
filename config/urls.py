@@ -38,7 +38,7 @@ from contas import views_minha_conta
 from financeiro import views as financeiro_views
 from fornecedores import views as fornecedores_views
 from fornecedores import views_cadastro
-from fornecedores import views_chave_pix
+from fornecedores import views_chave_pix, views_dados
 from nucleo import views as nucleo_views
 from pets import views as pets_views
 
@@ -165,6 +165,19 @@ urlpatterns = [
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/consultar/', fornecedores_views.fila_consultar, name='fila_consultar'),
     path('painel/configuracoes/', fornecedores_views.configuracoes, name='configuracoes'),
     path('painel/chave-pix/', views_chave_pix.chave_pix, name='painel_chave_pix'),
+    path('painel/dados/', views_dados.dados_do_pet_shop, name='dados_do_pet_shop'),
+    path('painel/dados/empresa/', views_dados.dados_empresa, name='dados_empresa'),
+    path('painel/dados/endereco/', views_dados.dados_endereco, name='dados_endereco'),
+    path('painel/dados/equipe/nova/', views_dados.dados_pessoa, name='dados_pessoa_nova'),
+    path('painel/dados/equipe/<uuid:pessoa_uuid>/', views_dados.dados_pessoa, name='dados_pessoa'),
+    path('painel/dados/equipe/<uuid:pessoa_uuid>/remover/', views_dados.dados_remover_pessoa, name='dados_remover_pessoa'),
+    path('painel/dados/vans/nova/', views_dados.dados_van, name='dados_van_nova'),
+    path('painel/dados/vans/<uuid:van_uuid>/', views_dados.dados_van, name='dados_van'),
+    path('painel/dados/vans/<uuid:van_uuid>/remover/', views_dados.dados_remover_van, name='dados_remover_van'),
+    path('painel/dados/logins/novo/', views_dados.login_novo, name='dados_login_novo'),
+    path('painel/dados/logins/<uuid:usuario_uuid>/senha/', views_dados.login_senha, name='dados_login_senha'),
+    path('painel/dados/logins/<uuid:usuario_uuid>/desativar/', views_dados.login_desativar, name='dados_login_desativar'),
+    path('painel/dados/logins/<uuid:usuario_uuid>/reativar/', views_dados.login_reativar, name='dados_login_reativar'),
     path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
     path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),

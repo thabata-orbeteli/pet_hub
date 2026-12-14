@@ -1,0 +1,12 @@
+{% comment %}Faixa de mudança pendente ou recusada (dados-do-pet-shop.html 5, 6, 7). Variáveis: estado ("em-analise" | "recusada"), titulo, texto, extra, motivo, acao (valor do POST de cancelar), rotulo_acao, link, rotulo_link.{% endcomment %}
+<div class="flex gap-2 rounded-xl {% if estado == 'recusada' %}bg-danger-bg{% else %}bg-warning-bg{% endif %} px-3 py-3 text-base text-text-main" data-estado="{{ estado }}"{% if estado == 'recusada' %} role="alert"{% endif %}>
+    <span class="mt-0.5 shrink-0 {% if estado == 'recusada' %}text-danger{% else %}text-warning{% endif %}" aria-hidden="true">⚠</span>
+    <div class="space-y-1">
+        <p class="font-semibold">{{ titulo }}</p>
+        {% if motivo %}<p>Motivo: {{ motivo }}</p>{% endif %}
+        <p>{{ texto }}</p>
+        {% if extra %}<p class="break-words">{{ extra }}</p>{% endif %}
+        {% if acao %}<form method="post">{% csrf_token %}<input type="hidden" name="acao" value="{{ acao }}"><button type="submit" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">{{ rotulo_acao }}</button></form>{% endif %}
+        {% if link %}<a href="{{ link }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">{{ rotulo_link }}</a>{% endif %}
+    </div>
+</div>

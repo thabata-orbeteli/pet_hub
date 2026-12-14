@@ -1,0 +1,28 @@
+{% extends "painel/dados/_base.html" %}
+{% block titulo %}Equipe{% endblock %}
+{% block h1 %}{% if pessoa %}{{ pessoa.nome }}{% else %}Adicionar pessoa{% endif %}{% endblock %}
+{% block corpo %}
+{% comment %}O "Editar" da Equipe (`dados-do-pet-shop.html` 8b · T-076): o formulário do cadastro (cadastro-fornecedor.html 9), com as duas caixas. Tirar uma função de quem tem banho ou viagem por terminar, ou do último que dirige, é recusado no campo com a frase do serviço e o caminho para resolver; nada é salvo (§17.11.19 item 28, G134).{% endcomment %}
+<form method="post" class="space-y-4" novalidate data-form-pessoa>
+    {% csrf_token %}
+    {% include "cadastro/_campo.html" with nome="nome" rotulo="Nome" valor=valores.nome erro=erros.nome maxlength=150 %}
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">O que faz <span class="font-normal text-text-muted">(pode marcar as duas)</span></legend>
+        <div class="mt-1 flex gap-2">
+            {% for campo, rotulo, marcada in funcoes %}
+            <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised px-2 text-center text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                <input type="checkbox" name="{{ campo }}"{% if marcada %} checked{% endif %} class="sr-only">{{ rotulo }}
+            </label>
+            {% endfor %}
+        </div>
+        {% if erros.funcao %}
+        <p class="mt-1 text-sm text-danger" role="alert" data-erro-funcao><span aria-hidden="true">⚠</span> {{ erros.funcao }}</p>
+        {% if pessoa %}<p class="mt-1 text-sm text-text-main">Nada foi salvo. {{ pessoa.nome }} continua: {{ pessoa.funcoes_display|lower }}.</p>{% endif %}
+        <p class="mt-1 flex flex-wrap gap-x-4 text-sm"><a href="{% url 'agenda_do_dia' %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir a agenda</a>{% if fornecedor.tipo == "FIXO" %}<a href="{% url 'taxi_dog' %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir o taxi dog</a>{% endif %}</p>
+        {% endif %}
+    </fieldset>
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Salvar</button>
+    <a href="{% url 'dados_do_pet_shop' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Cancelar</a>
+</form>
+{% endblock %}
+{% block voltar %}{% endblock %}
