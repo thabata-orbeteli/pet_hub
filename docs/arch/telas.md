@@ -898,8 +898,10 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 >   (`tutor-agendamentos.html` Ma–Mc, M2, Na–Nc, N2–N4); o cartão *"Devolver pelo Pix"*
 >   (`agenda-do-dia.html` V1–V8, pendência 38); a página do fechamento em três blocos —
 >   *"Devolver pelo Pix"* com a mesma linha da agenda, *"Aguardando o cliente"* e *"Sem nada a
->   devolver"* (`painel-fechar-relatorio-confiabilidade.html` Q3a–Q3c). O que o código da T-035
->   ainda não faz está no **G136 (d)**.
+>   devolver"* (`painel-fechar-relatorio-confiabilidade.html` Q3a–Q3c). O aviso depois de
+>   *"Cancelar e avisar"* é *"Agenda fechada. {n} clientes vão ver o aviso no app."* até a
+>   mensagem real existir (Thábata, 14/12/2026; **G136 (c)**). O que o código da T-035 ainda não
+>   faz está no **G136 (d)** e é a **T-093**.
 
 #### 17.11.18 Painel da equipe — interno
 
