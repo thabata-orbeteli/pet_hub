@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load apresentacao %}
 
 {% block title %}Buscar · {{ BRAND.name }}{% endblock %}
 
@@ -34,11 +35,28 @@
     </form>
 </section>
 
-{# Pet e serviços são só do tutor logado; o filtro de tipo é de todos — visitante incluído. #}
-{% if perfil or mostrar_filtro_tipo %}
+{# Pet e serviços são só do tutor logado; o filtro de tipo e o "Ordenar por" são de todos — visitante incluído. #}
+{% if perfil or resultados %}
 <form method="get" action="{% url 'busca' %}"
       hx-get="{% url 'busca' %}" hx-trigger="change" hx-target="#resultados" hx-push-url="true"
       class="mt-4 space-y-4">
+    {# "Distância a partir de" (T-039, busca-tablet-desktop.html B1): de onde o km parte — o centro do bairro, nunca a casa (§3.8.5). Com 2+ endereços na cidade, o select é o "Trocar"; com um só, o texto, e o endereço segue no formulário. #}
+    {% if enderecos_da_cidade|length >= 2 %}
+    <div>
+        <label for="id_endereco" class="block text-sm font-medium text-text-main">Distância a partir de</label>
+        <select name="endereco" id="id_endereco" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
+            {% for e in enderecos_da_cidade %}
+            <option value="{{ e.uuid }}"{% if e.pk == endereco.pk %} selected{% endif %}>{{ e|nome_do_endereco }} · {{ e.regiao.nome }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% elif endereco %}
+    <p class="text-sm text-text-main">Distância a partir de <strong class="font-semibold">{{ endereco|nome_do_endereco }} · {{ endereco.regiao.nome }}</strong></p>
+    <input type="hidden" name="endereco" value="{{ endereco.uuid }}">
+    {% elif bairro_da_busca %}
+    <p class="text-sm text-text-main">Distância a partir de <strong class="font-semibold">{{ bairro_da_busca.nome }}</strong></p>
+    {% endif %}
+
     {% if perfil %}
     <div>
         <label for="id_pet" class="block text-sm font-medium text-text-main">Para quem? <span class="font-normal text-text-muted">(opcional)</span></label>
@@ -54,6 +72,8 @@
     {% endif %}
 
     {% include "busca/_tipo.html" %}
+
+    {% include "busca/_ordem.html" %}
 
     <noscript><button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Buscar</button></noscript>
 </form>

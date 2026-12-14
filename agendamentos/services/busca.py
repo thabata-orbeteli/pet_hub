@@ -15,23 +15,30 @@ célula e política de um fornecedor nunca contam para outro.
 A janela de antecedência e a regra B vêm de `reserva` — as MESMAS funções que
 `criar_reserva` usa, nunca uma cópia: a listagem e o checkout não podem
 discordar sobre o que dá para reservar (§4.18).
+
+A distância, a nota e a ordem *"Distância · Preço · Nota"* são da T-039 (§3.8.6):
+`buscar_fornecedores` põe o km e a nota em cada linha, sempre em ordem `(nome, id)`,
+e a tela ordena com `ordenar_resultados`.
 """
 
 import dataclasses
 import datetime
 import logging
 
+from django.db import models
 from django.db.models import Exists, OuterRef, Q
 
 from agendamentos.models import BuscaSemResultado, ParadaMovel
+from agendamentos.services.avaliacao import NotaDoPetShop, notas_dos_pet_shops
 from agendamentos.services.parada_movel import DuracaoDaVagaAusente, vagas_livres_movel
 from agendamentos.services.reserva import cabe_na_vaga, janela_de_antecedencia
 from catalogo.services import celulas_oferecidas, celulas_vendaveis, compor_atendimento
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
-from fornecedores.services import areas_de_taxi_dog, areas_do_movel, movel_cobre, taxi_dog_cobre
+from fornecedores.services import areas_de_taxi_dog, areas_do_movel, movel_cobre, taxi_dog_cobre, valor_do_taxi_dog
 from nucleo.services import ReservaInvalida
 from nucleo.tempo import fuso_parede, hoje_parede
 from pets.services import condicoes_do_pet
+from regioes.distancia import centroide, distancia_km
 from regioes.models import Regiao
 from regioes.services import q_regiao_esta_em
 
@@ -81,6 +88,17 @@ class ResultadoBusca:
     # de {cidade}"*. Com endereço a pergunta não existe — quem não cobre o bairro
     # nem entra na lista. O fixo e quem declarou a cidade inteira, sempre `False`.
     atende_alguns_bairros: bool = False
+    # Distância (T-039, §3.8.5): km em linha reta do centroide do bairro do tutor até a
+    # coordenada da loja. `None` quando não há o que medir: Pet Móvel (vai até você),
+    # Pet Shop sem coordenada, ou sem centroide de partida (visitante só com a cidade,
+    # endereço só na cidade, bairro sem centroide). Nunca zero no lugar de `None`.
+    distancia_km: float | None = None
+    # A nota (C10): só com a amostra mínima, e sempre com a quantidade (`NotaDoPetShop`).
+    nota: NotaDoPetShop | None = None
+    # O valor do taxi dog que a reserva congelaria (`valor_do_taxi_dog`): 0 no incluso,
+    # `None` em quem não oferece. A ordem por preço com o filtro "Oferece taxi dog" soma
+    # este valor quando o taxi dog busca no bairro (decisão de 14/12/2026).
+    taxi_dog_centavos: int | None = None
 
 
 def cobre_a_cidade(regiao):
@@ -181,7 +199,27 @@ def _area_do_movel(area, regiao, regiao_do_endereco):
     return True, regiao.pk not in area
 
 
-def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_do_endereco=None, area_movel=None):
+def _distancia(fornecedor, origem):
+    """§3.8.5 — o km da loja até o centroide de partida, ou `None`: sem partida, Pet
+    Móvel (que não tem coordenada, CHECK `fornecedor_coordenada_so_no_pet_shop`) ou
+    Pet Shop cuja coordenada a dona ainda não digitou (T-072)."""
+    if origem is None or fornecedor.endereco_latitude is None or fornecedor.endereco_longitude is None:
+        return None
+    return distancia_km(*origem, fornecedor.endereco_latitude, fornecedor.endereco_longitude)
+
+
+def _linha(
+    fornecedor,
+    regiao,
+    pet,
+    servicos,
+    data,
+    area_taxi_dog=None,
+    regiao_do_endereco=None,
+    area_movel=None,
+    origem=None,
+    nota=None,
+):
     """O `ResultadoBusca` de um candidato, ou `None` se ele sai da lista: o
     móvel não cobre o bairro do endereço (T-082), recusa a composição
     (`ReservaInvalida`) ou, no móvel, o atendimento não cabe na vaga (regra B
@@ -219,7 +257,66 @@ def _linha(fornecedor, regiao, pet, servicos, data, area_taxi_dog=None, regiao_d
         oferece_taxi_dog=oferece,
         taxi_dog_cobre_o_bairro=cobre,
         atende_alguns_bairros=alguns_bairros,
+        distancia_km=_distancia(fornecedor, origem),
+        nota=nota,
+        taxi_dog_centavos=valor_do_taxi_dog(fornecedor) if oferece else None,
     )
+
+
+class Ordem(models.TextChoices):
+    """*"Ordenar por"* da busca (§3.8.6, T-039), na ordem da tela. Ordenar por
+    disponibilidade é step 2 (`docs/arch/roadmap.md` §8.16)."""
+
+    DISTANCIA = "distancia", "Distância"
+    PRECO = "preco", "Preço"
+    NOTA = "nota", "Nota"
+
+
+def _chave_de_distancia(resultado):
+    """Os Pet Móveis no topo — vão até o tutor e não têm km —, pela próxima vaga, e o
+    que não tem vaga aberta no fim deles; depois os Pet Shops pelo km, e o que não tem
+    km (sem coordenada) no fim (§3.8.6)."""
+    if resultado.tipo == Fornecedor.Tipo.MOVEL:
+        if resultado.proxima_vaga is not None:
+            return (0, resultado.proxima_vaga.inicio.timestamp())
+        return (1, 0.0)
+    if resultado.distancia_km is not None:
+        return (2, resultado.distancia_km)
+    return (3, 0.0)
+
+
+def _total(resultado, com_taxi_dog):
+    """O total da reserva (§3.8.6): pet e serviços — o número do cartão, que é o da
+    composição (§4.18) —, mais o taxi dog só com o filtro *"Oferece taxi dog"* e só
+    quando ele busca no bairro: fora do bairro a reserva não leva taxi dog (decisão de
+    14/12/2026). Sem preço, a view não ofereceria "Preço": chegar aqui é bug."""
+    if resultado.preco_centavos is None:
+        raise ValueError(f"Ordenar por preço sem preço: {resultado.fornecedor.nome}.")
+    total = resultado.preco_centavos
+    if com_taxi_dog and resultado.taxi_dog_cobre_o_bairro is True:
+        total += resultado.taxi_dog_centavos
+    return total
+
+
+def _chave_de_nota(resultado):
+    """Quem tem a amostra mínima primeiro, pela média e, no empate, por quem tem mais
+    avaliações; os outros no fim, na ordem de distância (`busca.html` 16)."""
+    if resultado.nota is None:
+        return (1, 0, 0, *_chave_de_distancia(resultado))
+    return (0, -resultado.nota.media, -resultado.nota.quantidade, *_chave_de_distancia(resultado))
+
+
+def ordenar_resultados(resultados, ordem, com_taxi_dog=False):
+    """A lista na ordem escolhida (§3.8.6), sem tocar na de entrada. A ordenação é
+    estável: no empate completo fica a ordem `(nome, id)` de `buscar_fornecedores`.
+    Quem decide se a ordem está disponível (Preço sem pet e serviços, Distância sem
+    centroide de partida) é a view."""
+    ordem = Ordem(ordem)
+    if ordem == Ordem.DISTANCIA:
+        return sorted(resultados, key=_chave_de_distancia)
+    if ordem == Ordem.PRECO:
+        return sorted(resultados, key=lambda r: (_total(r, com_taxi_dog), *_chave_de_distancia(r)))
+    return sorted(resultados, key=_chave_de_nota)
 
 
 CHAVE_DEMANDA_NA_SESSAO = "demanda_registrada"
@@ -262,8 +359,9 @@ def _registrar_ausencia(regiao, pet, servicos, sessao=None):
 
 
 def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None, sessao=None):
-    """Quem atende a região do cliente, em ordem (nome, id) — a ordenação de
-    verdade é onda 2 (§3.8.6).
+    """Quem atende a região do cliente, em ordem (nome, id) — a base estável do
+    desempate. A ordem da tela, *"Distância · Preço · Nota"* (§3.8.6), é
+    `ordenar_resultados`, que a view aplica depois do filtro de tipo.
 
     - Só `APROVADO` com catálogo (ao menos uma célula vendável), com ou sem
       vaga aberta (§17.11.19 A6, T-069).
@@ -294,6 +392,11 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
       de `criar_reserva`); o endereço só com a cidade só é coberto por quem
       declarou a cidade inteira. Sem ela, entra quem cobre a cidade ou algum
       bairro ativo dela, e `atende_alguns_bairros` marca o segundo caso.
+    - Distância e nota (T-039, §3.8.6): o fixo com coordenada ganha `distancia_km`
+      a partir do centroide de `regiao_do_endereco` — só de um `BAIRRO` que tem
+      centroide (`regioes.distancia.centroide`); cada linha ganha a `nota` (só com a
+      amostra mínima, `notas_dos_pet_shops`, uma consulta para a lista) e, no fixo
+      que oferece taxi dog, `taxi_dog_centavos`.
     - Lista vazia grava uma `BuscaSemResultado` (§8.20); com `sessao`, no máximo
       uma por visitante + região + dia (T-057). Sem `sessao`, grava sempre.
     """
@@ -319,6 +422,8 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
         candidatos = list(candidatos.order_by("nome", "id"))
         areas = areas_de_taxi_dog(candidatos)
         areas_movel = areas_do_movel(candidatos)
+        notas = notas_dos_pet_shops(candidatos)
+        origem = centroide(regiao_do_endereco)
         for fornecedor in candidatos:
             try:
                 linha = _linha(
@@ -330,6 +435,8 @@ def buscar_fornecedores(regiao, pet=None, servicos=None, regiao_do_endereco=None
                     areas.get(fornecedor.pk),
                     regiao_do_endereco,
                     areas_movel.get(fornecedor.pk),
+                    origem=origem,
+                    nota=notas.get(fornecedor.pk),
                 )
             except DuracaoDaVagaAusente:
                 logger.error(

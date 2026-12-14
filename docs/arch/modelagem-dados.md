@@ -1513,8 +1513,8 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 > ✅ **`BAIRRO` é curado antes do piloto (G55)** — taxi dog no MVP (§3.5.4) e bairro no
 > cartão da busca (§3.8.6).
 >
-> ✅ **Curado (`regioes` 0004)**: os bairros das três cidades, **só o
-> nome**. Não há faixa de CEP por bairro nem centroide (o centroide é da T-039). Os nomes são os
+> ✅ **Curado (`regioes` 0004)**: os bairros das três cidades, pelo
+> nome. Não há faixa de CEP por bairro; o centroide entrou depois, na `regioes` 0007 (abaixo). Os nomes são os
 > dos Correios, que o ViaCEP devolve: a união de duas listas públicas (cepsbrasil e ruacep),
 > conferida no ViaCEP. "Área Rural de {cidade}" ficou fora. O bairro é resolvido pelo texto do
 > ViaCEP (§3.8.1).
@@ -1528,6 +1528,28 @@ RegiaoApelido    regiao_id, nome     ← "Jd. Paulista" → Jardim Paulista
 > da fila. Por enquanto, a leitura é no Django Admin. ⚠️ **Isso vale para os endereços gravados
 > dali em diante.** Os que já estão na cidade continuam lá, porque a região é classificada no
 > cadastro (§4.7). O endereço do fornecedor só é resolvido de novo quando o CEP muda.
+>
+> ✅ **Centroide do bairro (`regioes` 0007, T-039, 14/12/2026)** — o ponto de onde o km da busca
+> parte (3.8.5, 3.8.6). **Fonte: OpenStreetMap** (Overpass, 14/12/2026): o IBGE não serviu — o
+> geoftp não respondia, e a malha de bairros dele só tem os ~30 oficiais de São Bernardo.
+>
+> - **O ponto:** o nó `place=suburb|quarter|neighbourhood` do bairro, que é onde os mapeadores dizem
+>   que o bairro "é"; sem nó, o centroide de área do polígono (5 bairros). *Descartado: o centroide
+>   do polígono sempre* — em Paranapiacaba, Curucutu e Campo Grande ele cai 3–7 km longe de onde se
+>   mora.
+> - **A conferência:** casamento por `normalizar_nome` dentro de cada cidade (as três pelo
+>   `IBGE:GEOCODIGO`). **173 de 188 com centroide:** 165 pelo nome exato, 2 por nome alternativo
+>   seguro (Jardim Marta↔Martha, Jardim Maria Adelaide↔Vila Maria Adelaide) e 6 pares prováveis
+>   (Osvaldo↔Oswaldo Cruz, Dos Casa↔Bairro dos Casa, Dos Finco↔Bairro dos Finco, Parque
+>   Botujuru↔Botujuru, Vila das Valsas↔Residencial Vila das Valsas, Parque Terra Nova↔Parque Terra
+>   Nova I). Cada linha da migration diz o elemento OSM e, nos pares, o nome de lá.
+> - **15 ficam sem centroide** (Jardim Independência, duvidoso, e 14 sem par no OSM) — e todo
+>   bairro que a curadoria criar nasce sem: **G145**. O tutor desses bairros vê a busca sem km e
+>   *"Distância"* desativada com o motivo (3.8.6).
+> - **A migration não pisa na curadoria:** a ida só grava onde a coordenada é nula, e nome que não
+>   existe levanta erro; a volta só anula o que ainda é o valor dela.
+> - **ODbL:** os pontos são *© colaboradores do OpenStreetMap*, e o aviso aparece na busca junto do
+>   km (3.8.6). A revisão anual dos bairros (G20) passa a incluir o centroide.
 >
 > ✅ **Bairro em uso nunca é desativado** *(G79)*. "Em uso" = algum endereço de
 > tutor, endereço de fornecedor, área de taxi dog (`AtendimentoRegiao` `TAXI_DOG`) ou área de Pet
@@ -1632,7 +1654,10 @@ ponto, arredonda a 6 casas e lê o `tipo` da linha travada; a tela da aprovaçã
 > ⚠️ **Por que não Google.** Cláusula 6.3 dos Maps Service Terms proíbe cache de lat/lng
 > por mais de 30 dias fora do escopo do próprio usuário.
 >
-> ⚠️ **A distância entra com a T-039** (§3.8.6).
+> ✅ **A distância (T-039, 14/12/2026):** haversine, com o raio médio da Terra (6371,0088 km), em
+> `regioes/distancia.py` — módulo puro, sem ORM. `centroide(regiao)` só devolve ponto de um
+> `BAIRRO` com as duas coordenadas: a cidade nunca é ponto de partida, mesmo com coordenada. O
+> centroide de cada bairro está no 3.8.2.
  
 #### 3.8.6 Busca e ordenação
  
@@ -1660,6 +1685,42 @@ sem a quantidade ao lado**.
 > - **Sem "usar minha localização"** — step 2 (`architecture.md` §6, linha de 19/11).
 > - **Ordenar por disponibilidade** é **step 2** (`docs/arch/roadmap.md` §8.16). *"Próxima vaga"*
 >   continua no cartão.
+>
+> ✅ **Construído (T-039, 14/12/2026).** `agendamentos.services.busca.ordenar_resultados(resultados,
+> ordem, com_taxi_dog=False)`, puro, sobre a lista que `buscar_fornecedores` devolve em `(nome, id)`
+> — essa ordem fica como o desempate estável de todas as chaves. A view ordena **depois** do filtro
+> de tipo.
+>
+> - **Chaves.** *Distância:* móveis com vaga, pela próxima vaga; móveis sem vaga; Pet Shops pelo
+>   km bruto; Pet Shop sem coordenada no fim, sem km. *Preço:* o total, e no empate a chave de
+>   distância. *Nota:* 10+ primeiro, média decrescente, mais avaliações primeiro; depois o resto,
+>   na ordem de distância — sem bairro de partida, ela vira móveis pela vaga e Pet Shops por nome.
+> - **Taxi dog no preço:** a taxa só soma com o filtro *"Oferece taxi dog"* **e** quando o taxi dog
+>   busca no bairro do tutor; o incluso soma 0 (`fornecedores.services.valor_do_taxi_dog`). Sem o
+>   filtro o tutor não pediu taxi dog, e somar a taxa de todos distorceria a ordem (decisão de
+>   14/12/2026). A linha do cartão passa a mostrar a taxa: *"Taxi dog · busca no seu bairro ·
+>   R$ 20,00"* ou *"· Incluso"*.
+> - **Padrão:** Distância quando há de onde medir; Nota quando não há. Um `?ordem=` indisponível
+>   ou inválido é ignorado e vale o padrão — como o `?tipo=`. O *"Ordenar por"* aparece sempre que
+>   há resultado, também para o visitante.
+> - **Distância desativada, três motivos:** visitante só com a cidade, *"Digite o CEP para ordenar
+>   por distância."*; endereço salvo sem bairro, *"Sem o bairro do endereço, não dá para ordenar por
+>   distância."*; bairro sem centroide (3.8.2, G145), *"Ainda não sabemos a distância a partir de
+>   {bairro}."* **Preço desativado, quatro:** os três do `marca-identidade.md` §6 e o do visitante
+>   (B2). A opção desativada segue o padrão do §7.5 da marca: tracejado, cadeado e o motivo embaixo.
+> - **De onde o km parte:** o bairro do endereço do tutor na cidade buscada; sem endereço, o bairro
+>   que o CEP da busca resolveu (T-084). *"Distância a partir de"* mostra esse ponto — com 2+
+>   endereços do tutor na cidade, um select que troca o endereço; com um, o texto. Trocar de
+>   cidade continua sendo pelos botões de cima.
+> - **Km no cartão:** `distancia_do_bairro` (`nucleo/templatetags/apresentacao.py`) — abaixo de
+>   1,0 (valor bruto) *"menos de 1 km do seu bairro"*; a partir dele, *"~N km do seu bairro"*, N
+>   arredondado meio-para-cima. A ordem usa o km bruto.
+> - **Nota no cartão, nos dois tipos:** *"★ 4,9 · 31 avaliações"* (`NotaDoPetShop.texto`) ou *"sem
+>   avaliações ainda"*. `notas_dos_pet_shops` faz uma consulta para a lista inteira, e
+>   `nota_do_pet_shop` passa por ela: a média tem uma porta só.
+> - **Aviso da ODbL:** com algum km na lista, a última linha diz *"Distância aproximada, do centro
+>   do bairro · bairros © colaboradores do OpenStreetMap"*, com link para a página de copyright do
+>   OSM.
 
 ##### Filtros e cartão da busca ✅
 
@@ -1748,7 +1809,8 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
 > breadcrumb da chamada ao ViaCEP (o CEP é o path da URL) e variáveis locais — e a correção
 > mexe em `config/settings.py`: **G51**. Abuso do endpoint anônimo: **G52**.
 
-**Geolocalização do navegador: step 2** (§3.8.6); a distância e a geocodificação são da T-039 (G21).
+**Geolocalização do navegador: step 2** (§3.8.6). A distância parte do centroide do bairro (3.8.2,
+3.8.5; T-039); geocodificar o endereço é step 2 (G21).
 
 #### 3.8.8 Decisões de construção da E3.3a e da E3.3b
 
@@ -1772,8 +1834,8 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
   para a composição. A reserva reconfere na data real do atendimento (R4).
 - **Uma composição por candidato**, sem otimizar. No volume do piloto (poucos fornecedores
   por cidade) isso custa algumas queries por linha. O que dispara a revisão é o volume.
-- **Ordem `(nome, id)`**: determinística e provisória. A ordenação de verdade é a do §3.8.6
-  (T-039).
+- **Ordem `(nome, id)`**: determinística. Desde a T-039 é o desempate estável; a ordem da tela
+  é `ordenar_resultados` (§3.8.6).
 
 **E3.3b.** O `ResultadoBusca` ganhou `proxima_vaga`, e a busca passou a registrar quando
 volta vazia.

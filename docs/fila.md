@@ -247,51 +247,6 @@ processo.
 
 **— Busca completa —**
 
-### T-039 · distância em km, ordenação e nota na busca
-
-| | |
-|---|---|
-| **Etapa** | busca |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(25/11: toca pastas do PARADA_POR_CAMINHO — o portão pergunta e o PR espera merge manual; o campo fica `auto` para a sessão rodar em Sonnet)* |
-
-> A geolocalização (*"usar minha localização"*) é step 2 (serviço
-> pago, `architecture.md` §6, linha de 19/11). Ficam a distância, a ordenação e a nota.
->
-> *Decisão do arquiteto:* **o centroide de cada bairro entra no escopo
-> desta tarefa.** A T-009 curou os bairros das três cidades só pelo nome: `latitude` e
-> `longitude` estão nulos, e sem elas o km do tutor não tem de onde partir (§3.8.6). Fonte
-> pública a decidir aqui (IBGE ou OSM). ⚠️ **Os nomes curados (dos Correios) podem não bater
-> com os polígonos da fonte.** Bairro sem par, ou com par duvidoso, precisa de conferência
-> antes de gravar o centroide, e o resultado fica registrado.
-
-**Objetivo.** A antiga onda 2 da busca, agora no MVP, menos a geolocalização: distância em km a
-partir da coordenada do Pet Shop digitada pela dona na aprovação (T-038), ordenação e nota.
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.8.6, §3.8.7, `docs/arch/telas.md` §17.11.4, `docs/arch/telas.md` §17.11.7, `architecture.md` §6 (19/11) ·
-`cancelamentos.md` §8.1.
-
-**Pronto quando.**
-- dado: centroide de cada `BAIRRO` das três cidades preenchido, com a fonte e a
-  conferência dos nomes registradas.
-- testes: a distância sai do centroide da região do cliente até a coordenada do fornecedor
-  (T-038); o móvel não tem km (*"vai até você"*); avaliação só ordena quem tem 10+.
-- testes *(`docs/telas.md`, pergunta 10 e pendência 10; `docs/arch/modelagem-dados.md`
-  §3.8.6)*: **`Distância · Preço · Nota`**; por distância, **Pet Móveis no topo** pela próxima
-  vaga, depois os Pet Shops pelo km; por preço, o **total da reserva** (pets, serviços e taxi
-  dog), e sem pet e serviço a opção vem desativada com o motivo; por nota, 10+ primeiro e o
-  resto no fim; *"~N km do seu bairro"* com km inteiro e *"menos de 1 km"* abaixo de 1 (teste
-  de borda em 0,99 e 1,0); visitante só com a cidade: sem km, Distância e Preço desativadas,
-  Nota marcada. **Ordenar por disponibilidade não entra** (step 2, 8.16).
-- tela: `busca.html` (1–3, 10, 11, 14–16) e `busca-tablet-desktop.html` (B1–B4) com km e
-  ordenação — *mock novo de 19/11*; no tablet e no desktop, cabeçalho
-  só com a cidade e *"Distância a partir de"*.
-
-**Para se.** Houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-050 · fechar a busca completa
 
 | | |

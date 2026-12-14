@@ -1,0 +1,29 @@
+{# "Ordenar por" (§3.8.6, T-039): Distância · Preço · Nota, escolha única, só com resultado (busca.html 7). A div fica sempre na página — é o alvo do hx-swap-oob: o que está disponível muda com o pet e os serviços. #}
+<div id="ordenar-por"{% if oob %} hx-swap-oob="true"{% endif %}>
+    {% if resultados %}
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">Ordenar por</legend>
+        <div class="mt-1 flex gap-1 rounded-lg border border-border bg-surface p-1">
+            {% for valor, rotulo, motivo in ordens %}
+            {% if not motivo %}
+            <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary {% if valor == ordem_escolhida %}bg-surface-raised font-semibold text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">
+                <input type="radio" name="ordem" value="{{ valor }}" id="id_ordem_{{ valor }}"{% if valor == ordem_escolhida %} checked{% endif %} class="sr-only">
+                {% if valor == ordem_escolhida %}<span aria-hidden="true">✓</span>{% endif %}{{ rotulo }}
+            </label>
+            {% else %}
+            {# Desativada com o motivo embaixo — o padrão único do §7.5 da marca: tracejado de 2 px, cadeado, texto em text-main, sem esmaecer. Cada opção aponta só para o motivo dela. #}
+            <label data-ordem-desativada aria-disabled="true" class="flex min-h-toque flex-1 items-center justify-center gap-1 rounded-md border-2 border-dashed border-text-muted px-2 text-sm text-text-main">
+                <input type="radio" name="ordem" value="{{ valor }}" id="id_ordem_{{ valor }}" disabled aria-describedby="motivo-ordem-{{ valor }}" class="sr-only">
+                <svg data-cadeado class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{{ rotulo }}
+            </label>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% if ha_ordem_desativada %}
+        <ul class="mt-1 space-y-1 text-sm text-text-main">
+            {% for valor, rotulo, motivo in ordens %}{% if motivo %}<li id="motivo-ordem-{{ valor }}">{{ motivo }}</li>{% endif %}{% endfor %}
+        </ul>
+        {% endif %}
+    </fieldset>
+    {% endif %}
+</div>

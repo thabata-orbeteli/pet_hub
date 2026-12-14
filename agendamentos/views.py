@@ -61,8 +61,8 @@ from agendamentos.horario import (
 from agendamentos.models import BuscaNaoRealizada, ParadaMovel, Reserva, StatusAgendamento, VoltaDosPets
 from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao_guardada
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
-from agendamentos.services.avaliacao import acoes_dos_pets, pets_para_avaliar
-from agendamentos.services.busca import buscar_fornecedores, cobre_a_cidade
+from agendamentos.services.avaliacao import SEM_AVALIACOES, acoes_dos_pets, pets_para_avaliar
+from agendamentos.services.busca import Ordem, buscar_fornecedores, cobre_a_cidade, ordenar_resultados
 from agendamentos.services.cancelamento import cancelaveis, foi_consultada, ultimo_cancelamento
 from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, reservas_do_tutor
 from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
@@ -88,6 +88,7 @@ from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
 from pets.models import Pet
 from regioes.cep import Motivo, preencher_por_cep
+from regioes.distancia import centroide
 from regioes.models import Regiao
 from regioes.services import (
     cep_valido,
@@ -123,6 +124,18 @@ TIPOS_DO_FILTRO = (
     (FILTRO_TAXI_DOG, "Oferece taxi dog"),
 )
 
+# "Ordenar por" desativado diz por quê (§3.8.6, `marca-identidade.md` §6; T-039). A
+# Distância precisa do centroide do bairro de onde a conta parte; o Preço, do pet e dos
+# serviços. Os dois motivos sem bairro são da decisão de 14/12/2026: digitar o CEP não
+# ajuda quem tem endereço salvo, que vale primeiro.
+MOTIVO_DISTANCIA_SEM_BAIRRO = "Digite o CEP para ordenar por distância."
+MOTIVO_DISTANCIA_ENDERECO_SEM_BAIRRO = "Sem o bairro do endereço, não dá para ordenar por distância."
+MOTIVO_DISTANCIA_BAIRRO_SEM_CENTROIDE = "Ainda não sabemos a distância a partir de {bairro}."
+MOTIVO_PRECO_VISITANTE = "O preço aparece quando você entra e escolhe o pet: ele depende do peso e da pelagem."
+MOTIVO_PRECO_SEM_PET_CADASTRADO = "Cadastre o pet para ordenar por preço."
+MOTIVO_PRECO_SEM_PET = "Escolha o pet e os serviços para ordenar por preço."
+MOTIVO_PRECO_SEM_SERVICO = "Escolha os serviços para ordenar por preço."
+
 
 def _uuid_ou_404(valor):
     """O `uuid` público de pet, endereço ou parada que veio na URL ou no formulário
@@ -137,6 +150,48 @@ def _uuid_ou_404(valor):
 def _da_url(request, nome):
     """O valor do parâmetro, ou `None` se ausente ou vazio (o "Sem pet" do select)."""
     return request.GET.get(nome) or None
+
+
+def _motivo_sem_distancia(regiao_do_endereco):
+    """Por que não há de onde medir o km (§3.8.6) — ou `None`, quando há."""
+    if centroide(regiao_do_endereco) is not None:
+        return None
+    if regiao_do_endereco is None:
+        return MOTIVO_DISTANCIA_SEM_BAIRRO
+    if regiao_do_endereco.tipo != Regiao.Tipo.BAIRRO:
+        return MOTIVO_DISTANCIA_ENDERECO_SEM_BAIRRO
+    return MOTIVO_DISTANCIA_BAIRRO_SEM_CENTROIDE.format(bairro=regiao_do_endereco.nome)
+
+
+def _motivo_sem_preco(perfil, pets, pet, marcados):
+    """Por que não há preço para ordenar (§3.8.7: só com pet E serviços) — ou `None`."""
+    if pet is not None and marcados:
+        return None
+    if perfil is None:
+        return MOTIVO_PRECO_VISITANTE
+    if not pets:
+        return MOTIVO_PRECO_SEM_PET_CADASTRADO
+    if pet is None:
+        return MOTIVO_PRECO_SEM_PET
+    return MOTIVO_PRECO_SEM_SERVICO
+
+
+def _ordem_da_busca(pedida, motivo_distancia, motivo_preco):
+    """`(opções, escolhida)` do *"Ordenar por"* (§3.8.6, T-039).
+
+    As opções são `(valor, rótulo, motivo)`, na ordem da tela; `motivo` é `None` na
+    disponível e, na desativada, o texto que a tela liga só a ela. O padrão é
+    Distância quando há de onde medir, e Nota quando não há (o visitante só com a
+    cidade, `busca.html` 14). Uma ordem pedida que não está disponível — ou que nem
+    existe — é ignorada e vale o padrão: nunca erro, nunca uma lista numa ordem que a
+    tela diz não oferecer (como o `?tipo=`)."""
+    motivos = {Ordem.DISTANCIA: motivo_distancia, Ordem.PRECO: motivo_preco, Ordem.NOTA: None}
+    disponiveis = [ordem for ordem in Ordem if motivos[ordem] is None]
+    if pedida in disponiveis:
+        escolhida = Ordem(pedida)
+    else:
+        escolhida = Ordem.DISTANCIA if Ordem.DISTANCIA in disponiveis else Ordem.NOTA
+    return [(ordem.value, ordem.label, motivos[ordem]) for ordem in Ordem], escolhida
 
 
 def busca(request):
@@ -235,6 +290,21 @@ def busca(request):
     else:
         tipo = None
 
+    # "Ordenar por" (§3.8.6, T-039), depois do filtro de tipo: com "Oferece taxi dog",
+    # o preço soma a taxa de quem busca no bairro (decisão de 14/12/2026).
+    ordens, ordem = _ordem_da_busca(
+        request.GET.get("ordem"),
+        _motivo_sem_distancia(regiao_do_endereco),
+        _motivo_sem_preco(perfil, pets, pet, marcados),
+    )
+    if resultados:
+        resultados = ordenar_resultados(resultados, ordem, com_taxi_dog=tipo == FILTRO_TAXI_DOG)
+
+    # "Distância a partir de" (`busca-tablet-desktop.html` B1): o endereço de onde a
+    # conta parte, e a troca entre os endereços do tutor NESTA cidade — trocar de
+    # cidade é pelos botões de cima. O visitante com o bairro do CEP só vê o bairro.
+    enderecos_da_cidade = [e for e in enderecos if regiao is not None and cidade_da_busca(e.regiao) == regiao]
+
     consulta = [("endereco", endereco.uuid)] if endereco else []
     if pet is not None:
         consulta.append(("pet", pet.uuid))
@@ -254,6 +324,15 @@ def busca(request):
         "mostrar_filtro_tipo": mostrar_filtro_tipo,
         "tipo_escolhido": tipo or "",
         "tipos_do_filtro": [(v, r) for v, r in TIPOS_DO_FILTRO if not v or v in tipos],
+        "ordens": ordens,
+        "ordem_escolhida": ordem.value,
+        "ha_ordem_desativada": any(motivo for _, _, motivo in ordens),
+        "sem_avaliacoes": SEM_AVALIACOES,
+        "endereco": endereco,
+        "enderecos_da_cidade": enderecos_da_cidade,
+        "bairro_da_busca": regiao_do_endereco if endereco is None else None,
+        # O aviso da ODbL vai junto do número que vem do OpenStreetMap (14/12/2026).
+        "mostrar_aviso_osm": any(r.distancia_km is not None for r in resultados or []),
         "consulta": urlencode(consulta),
     }
 
