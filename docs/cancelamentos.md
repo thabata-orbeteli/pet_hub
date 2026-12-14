@@ -627,7 +627,8 @@ Trinta minutos antes de a plataforma consultar o cliente, o painel avisa:
 Com pouco volume, quem cancelou 1 de 3 agendamentos aparece com 33% — sem significado
 estatístico e injusto com quem teve um azar.
  
-**Amostra mínima: 10 atendimentos concluídos.** Abaixo disso o pet shop aparece como
+**Amostra mínima: 10 avaliações** — como o título e o C10; o texto antigo dizia *"10 atendimentos
+concluídos"* (corrigido em 14/12/2026, T-039). Abaixo disso o pet shop aparece como
 *"sem avaliações ainda"* e **não entra na ordenação por avaliação**.
  
 > ⚠️ **E a nota nunca aparece sozinha.** Sempre `★ 4,8 · 12 avaliações`, nunca `★ 4,8`.

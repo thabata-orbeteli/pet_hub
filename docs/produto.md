@@ -350,8 +350,8 @@ atende ali, o que é falso.
 │  Para quem?   [ Thor ▾ ]        (opcional)    │
 └───────────────────────────────────────────────┘
  
-Pet Shop Amigo Fiel      ★ 4,8 · 34 avaliações    1,2 km    Banho do Thor: R$ 90
-Banho & Cia              ★ 4,6 · 11 avaliações    2,0 km    Banho do Thor: R$ 75
+Pet Shop Amigo Fiel      ★ 4,8 · 34 avaliações    ~1 km    Banho do Thor: R$ 90
+Banho & Cia              ★ 4,6 · 11 avaliações    ~2 km    Banho do Thor: R$ 75
 ```
  
 **Sem pet escolhido, a lista funciona sem preço. Com pet e serviços escolhidos, o preço

@@ -130,8 +130,10 @@ A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada d
   dias, e "terça, 14h" sozinho seria lido como "esta terça". Filtro `proxima_vaga`, tabela
   fixa de dias (sem locale). Sem vaga: **"sem vaga aberta ainda"** — o móvel não sai da lista
   (`docs/arch/modelagem-dados.md` §3.5.5.8).
-- **Preço só com pet e serviços**, direto do `preco_centavos` da composição; sem
-  estrelas/avaliação (entram com a T-039, §17.11.4).
+- **Preço só com pet e serviços**, direto do `preco_centavos` da composição. ✅ **Km, nota e
+  *"Ordenar por"* (T-039, 14/12/2026):** *"~N km do seu bairro"* no Pet Shop, a nota com 10+ ou
+  *"sem avaliações ainda"*, a ordem `Distância · Preço · Nota` com a opção desativada dizendo por
+  quê, e *"Distância a partir de"* no formulário (`docs/arch/modelagem-dados.md` §3.8.6).
 - **HTMX:** o formulário troca só `#resultados`; as caixas de serviço acompanham o pet por
   *out-of-band swap* (`hx-swap-oob`, atributo, sem JS). A mesma URL devolve página ou
   fragmento, então a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` (o
@@ -524,8 +526,8 @@ G45, G47 e G50 têm o gatilho **antes do piloto**. O `guarda-de-escopo` lê esta
   atendida, porque ele não tem endereço para o cliente ir.
 - **A avaliação do pet shop é coletada no MVP** (*"Avaliar"* em Meus agendamentos,
   §17.11.16). **A nota só aparece com 10 ou mais avaliações, sempre com a quantidade**
-  (`cancelamentos.md` §8.1, C10); a nota **na busca** e a ordenação por ela entram com a T-039
-  (§17.11.4). É o *"coletar agora, exibir depois"*.
+  (`cancelamentos.md` §8.1, C10); a nota **na busca** e a ordenação por ela ✅ entraram com a
+  T-039 (§17.11.4). É o *"coletar agora, exibir depois"*.
 
 #### 17.11.8 Conta do tutor
 

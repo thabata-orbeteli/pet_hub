@@ -8,6 +8,7 @@ barulhenta (§4.23), nunca um "R$ 0,00" em silêncio.
 """
 
 import datetime
+import decimal
 
 from django import template
 
@@ -70,6 +71,21 @@ def preco_taxi_dog(centavos):
     if centavos is None:
         raise ValueError("Taxi dog sem valor: o pet shop não oferece.")
     return "Incluso" if centavos == 0 else reais(centavos)
+
+
+@register.filter
+def distancia_do_bairro(km):
+    """`"~2 km do seu bairro"` — km inteiro, arredondado meio-para-cima; abaixo de 1 km,
+    `"menos de 1 km do seu bairro"` (`architecture.md` §4.18, `marca-identidade.md` §6).
+    A borda é o valor bruto: 0,99 é "menos de 1 km", nunca "~1 km". O "~" e o "do seu
+    bairro" dizem que a conta parte do centroide do bairro, não da casa (§3.8.5).
+    `None` é o cartão sem km — quem o mostraria aqui inventaria uma distância."""
+    if km is None:
+        raise ValueError("Distância sem km: o cartão não mostra a linha.")
+    if km < 1:
+        return "menos de 1 km do seu bairro"
+    inteiro = decimal.Decimal(str(km)).quantize(decimal.Decimal(1), rounding=decimal.ROUND_HALF_UP)
+    return f"~{inteiro} km do seu bairro"
 
 
 @register.filter

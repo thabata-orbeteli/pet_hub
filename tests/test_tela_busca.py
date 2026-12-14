@@ -26,6 +26,10 @@ from tests.apoio_ids import IDS_INVALIDOS
 
 URL = "/busca/"
 
+# "a partir de R$ 45" é o que nunca aparece (§4.18). "Distância a partir de" (T-039) é
+# outra coisa: o endereço de onde o km parte.
+A_PARTIR_DE_PRECO = re.compile(r"a partir de\s*(<[^>]+>\s*)*R\$", re.IGNORECASE)
+
 
 def _tutor(username, telefone):
     user = get_user_model().objects.create_user(username=username)
@@ -103,7 +107,7 @@ def test_sem_pet_nao_ha_preco_nem_a_partir_de(tela):
     html = _html(resposta)
     assert "A Móvel" in html and "B Móvel" in html
     assert "R$" not in html
-    assert "a partir de" not in html.lower()
+    assert not A_PARTIR_DE_PRECO.search(html)
 
 
 @pytest.mark.django_db
@@ -112,7 +116,7 @@ def test_com_pet_sem_servicos_nao_ha_preco(tela):
 
     assert "A Móvel" in html
     assert "R$" not in html
-    assert "a partir de" not in html.lower()
+    assert not A_PARTIR_DE_PRECO.search(html)
 
 
 @pytest.mark.django_db
@@ -123,7 +127,7 @@ def test_com_pet_e_servicos_o_preco_e_o_da_composicao_de_cada_fornecedor(tela):
         esperado = compor_atendimento(fornecedor, tela.pet, [tela.banho], hoje_parede()).preco_centavos
         assert reais(esperado) in _card(html, fornecedor.nome)
     assert reais(9000) not in _card(html, "B Móvel")
-    assert "a partir de" not in html.lower()
+    assert not A_PARTIR_DE_PRECO.search(html)
 
 
 @pytest.mark.django_db
@@ -211,11 +215,14 @@ def test_movel_com_vaga_mostra_a_proxima_com_dia_e_data(tela):
 
 
 @pytest.mark.django_db
-def test_resultado_sem_estrelas_nem_avaliacao(tela):
+def test_sem_a_amostra_minima_nao_ha_nota_so_sem_avaliacoes_ainda(tela):
+    """C10 (`cancelamentos.md` §8.1): abaixo de 10 avaliações a nota não aparece. A
+    nota com 10+ e a ordem por ela estão em `test_tela_busca_ordem.py` (T-039)."""
     html = _html(tela.client.get(URL))
 
     assert "★" not in html
-    assert "avalia" not in html.lower()
+    assert "sem avaliações ainda" in _card(html, "A Móvel")
+    assert "sem avaliações ainda" in _card(html, "B Móvel")
 
 
 # ─── Isolamento (§16.1) ───
@@ -270,8 +277,10 @@ def test_endereco_sem_regiao_avisa_e_nao_chama_a_busca(tela, monkeypatch):
 def test_endereco_padrao_define_a_regiao_quando_nada_foi_escolhido_e_o_parametro_escolhe_o_outro(tela):
     """Desde 14/11 a região vem de botão, CEP ou sessão (§3.8.7); o endereço
     padrão é só a conveniência de quem já tem cadastro, e `?endereco=` segue
-    valendo. O seletor de endereço saiu da tela — ele reenviava o endereço a
-    cada mudança de pet e desfazia a cidade escolhida por botão."""
+    valendo. O seletor de endereço de todas as cidades saiu da tela — ele reenviava
+    o endereço a cada mudança de pet e desfazia a cidade escolhida por botão. O
+    *"Distância a partir de"* (T-039) leva só endereço da cidade buscada: reenviá-lo
+    não troca a cidade."""
     cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
     praia = endereco_em(tela.cliente, cidade_vazia, apelido="Praia")
 
@@ -280,7 +289,8 @@ def test_endereco_padrao_define_a_regiao_quando_nada_foi_escolhido_e_o_parametro
 
     assert "A Móvel" in padrao
     assert "A Móvel" not in escolhido and "Nenhum pet shop atende Cidade Vazia" in escolhido
-    assert 'name="endereco"' not in padrao
+    assert re.findall(r'name="endereco" value="([^"]+)"', padrao) == [str(tela.endereco.uuid)]
+    assert str(praia.uuid) not in padrao
 
 
 @pytest.mark.django_db
