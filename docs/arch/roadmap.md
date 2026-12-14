@@ -40,7 +40,7 @@ não tem (`architecture.md` §4.16). Desenho em `cancelamentos.md` §2.5.
 > - **Ajuste visível na chegada** (peso, pelagem): o pet shop registra **antes de começar**, e o
 >   tutor **aprova o novo valor pelo app** antes do serviço.
 > - **O que só surge depois** (atraso do tutor, remarcação tardia, dano): o pet shop registra
->   **com prova, num prazo curto**; o tutor pode **contestar em 24h úteis**; a cobrança vai para
+>   **com prova, num prazo curto**; o tutor pode **contestar em até 24 horas depois do registro do pet shop (`cancelamentos.md` §6.3)**; a cobrança vai para
 >   o **cartão salvo** (`docs/arch/financeiro.md` §14.7).
 > - **Cobrança recusada, ou tutor sem cartão salvo:** **"saldo pendente"** no app, pago por Pix
 >   ou cartão. **Enquanto houver pendência, o tutor não faz agendamento novo em nenhum pet

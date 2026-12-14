@@ -1132,7 +1132,7 @@ E o principal: **a escada de retenção só funciona porque a plataforma já tem
 ```
 1. captura → subconta do fornecedor no gateway, RETIDO
 2. ←── janela de ajuste: qualquer mudança é uma ordem via API ──→
-3. conclusão → 24h úteis de contestação → repasse na segunda
+3. conclusão → 24 horas de contestação, depois do registro do pet shop (cancelamentos.md §6.3) → repasse na segunda
 4. depois do repasse: vira negociação manual
 ```
 

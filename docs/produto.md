@@ -278,7 +278,7 @@ a escada de retenção funcionar: reter 25% só é mecânico porque a plataforma
 dinheiro. *(Step 2; no MVP, Pix direto ao fornecedor — `architecture.md` §6.)*
  
 **Ciclo de repasse: semanal, na segunda**, levando os atendimentos cuja **janela de
-contestação já fechou** (24h úteis). Espera efetiva de 4 a 10 dias — contra os 30 da
+contestação já fechou** (24 horas depois do registro do pet shop, `cancelamentos.md` §6.3). Espera efetiva de 4 a 10 dias — contra os 30 da
 maquininha.
  
 **A plataforma não cobra comissão sobre valor retido.** Se ganhasse sobre a falha do
