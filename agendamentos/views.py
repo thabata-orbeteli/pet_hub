@@ -124,11 +124,13 @@ TIPOS_DO_FILTRO = (
 )
 
 
-def _id_ou_404(valor):
-    """Id na URL que não é número não é "sem filtro" — é URL errada."""
+def _uuid_ou_404(valor):
+    """O `uuid` público de pet, endereço ou parada que veio na URL ou no formulário
+    (§4.2, T-081: a PK sequencial não sai no HTML). Valor que não é uuid — a PK
+    antiga incluída — não é "sem filtro": é URL errada, 404."""
     try:
-        return int(valor)
-    except (TypeError, ValueError):
+        return uuid.UUID(str(valor))
+    except (TypeError, ValueError, AttributeError):
         raise Http404 from None
 
 
@@ -165,11 +167,11 @@ def busca(request):
 
     endereco = None
     if perfil is not None and (id_endereco := _da_url(request, "endereco")) is not None:
-        endereco = get_object_or_404(Endereco, pk=_id_ou_404(id_endereco), cliente=perfil)
+        endereco = _endereco_do_tutor(perfil, id_endereco)
 
     pet = None
     if perfil is not None and (id_pet := _da_url(request, "pet")) is not None:
-        pet = get_object_or_404(Pet.objects.vivos(), pk=_id_ou_404(id_pet), cliente=perfil)
+        pet = _pet_do_tutor(perfil, id_pet)
 
     catalogo, marcados = [], []
     if pet is not None:
@@ -233,9 +235,9 @@ def busca(request):
     else:
         tipo = None
 
-    consulta = [("endereco", endereco.pk)] if endereco else []
+    consulta = [("endereco", endereco.uuid)] if endereco else []
     if pet is not None:
-        consulta.append(("pet", pet.pk))
+        consulta.append(("pet", pet.uuid))
         consulta += [("servico", servico.pk) for servico in marcados]
 
     contexto = {
@@ -353,14 +355,16 @@ def _perfil(request):
 
 
 def _pet_do_tutor(perfil, valor):
-    """Pet de outro tutor, id que não é número ou ausente: 404, nunca "sem pet" (§16.1).
-    O pet que faleceu (T-063) também: ele não aparece para agendar."""
-    return get_object_or_404(Pet.objects.vivos(), pk=_id_ou_404(valor), cliente=perfil)
+    """O pet pelo `uuid` (T-081). Pet de outro tutor, valor que não é uuid ou ausente:
+    404, nunca "sem pet" (§16.1). O pet que faleceu (T-063) também: ele não aparece
+    para agendar."""
+    return get_object_or_404(Pet.objects.vivos(), uuid=_uuid_ou_404(valor), cliente=perfil)
 
 
 def _endereco_do_tutor(perfil, valor):
-    """Endereço de outro tutor, id que não é número ou ausente: 404 (§16.1)."""
-    return get_object_or_404(Endereco, pk=_id_ou_404(valor), cliente=perfil)
+    """O endereço pelo `uuid` (T-081). De outro tutor, valor que não é uuid ou
+    ausente: 404 (§16.1)."""
+    return get_object_or_404(Endereco, uuid=_uuid_ou_404(valor), cliente=perfil)
 
 
 # O maior id do `BigAutoField` é 2⁶³ − 1, de 19 dígitos. O teto de tamanho barra o texto
@@ -444,7 +448,7 @@ def carrinho_adicionar_pet(request, fornecedor_uuid):
 
 @exige_cliente
 @require_POST
-def carrinho_pet(request, fornecedor_uuid, pet_pk):
+def carrinho_pet(request, fornecedor_uuid, pet_uuid):
     """O formulário do bloco: serviços marcados e observação, juntos. Quem
     desmarca tudo manda sem `servico` — o formulário é o estado inteiro do pet.
 
@@ -453,7 +457,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
     carrinho. Observação acima do limite não é gravada e vira aviso no bloco."""
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     perfil = _perfil(request)
-    pet = get_object_or_404(Pet.objects.vivos(), pk=pet_pk, cliente=perfil)
+    pet = get_object_or_404(Pet.objects.vivos(), uuid=pet_uuid, cliente=perfil)
 
     servicos = servicos_validos(fornecedor, pet, _ids_numericos(request.POST.getlist("servico")))
     observacao, aviso = None, None
@@ -484,9 +488,9 @@ def carrinho_pet(request, fornecedor_uuid, pet_pk):
 
 @exige_cliente
 @require_POST
-def carrinho_remover_pet(request, fornecedor_uuid, pet_pk):
+def carrinho_remover_pet(request, fornecedor_uuid, pet_uuid):
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
-    pet = get_object_or_404(Pet, pk=pet_pk, cliente=_perfil(request))
+    pet = get_object_or_404(Pet, uuid=pet_uuid, cliente=_perfil(request))
     remover_pet(request.session, fornecedor, pet)
     return redirect("carrinho", fornecedor_uuid=fornecedor.uuid)
 
@@ -783,13 +787,13 @@ def _escolher_horario_fixo_post(request, fornecedor, carrinho_atual):
     clique vira aviso, e a grade recarrega sem ele (§10.6)."""
     inicio = _inicio_do_post(request.POST.get("inicio"))
     arranjo = request.POST.get("arranjo")
-    ids = {_id_ou_404(valor) for valor in request.POST.getlist("pet")}
-    no_carrinho = {bloco.pet.pk: bloco for bloco in carrinho_atual.blocos}
+    ids = {_uuid_ou_404(valor) for valor in request.POST.getlist("pet")}
+    no_carrinho = {bloco.pet.uuid: bloco for bloco in carrinho_atual.blocos}
     if arranjo not in ARRANJOS_FIXO or not ids or not ids <= no_carrinho.keys():
         raise Http404
     if (arranjo == "so" and len(ids) != 1) or (arranjo != "so" and (len(ids) < 2 or ids != no_carrinho.keys())):
         raise Http404
-    pedidos = [(bloco.pet, servicos_do_bloco(bloco)) for pk, bloco in no_carrinho.items() if pk in ids]
+    pedidos = [(bloco.pet, servicos_do_bloco(bloco)) for codigo, bloco in no_carrinho.items() if codigo in ids]
 
     plano = plano_escolhido(fornecedor, pedidos, inicio, arranjo, taxi_dog=carrinho_atual.taxi_dog)
     if not plano:
@@ -810,12 +814,12 @@ def _escolher_horario_post(request, fornecedor, perfil, carrinho_atual):
     if mensagem is not None:
         return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)  # o GET mostra o porquê
 
-    parada = get_object_or_404(ParadaMovel, pk=_id_ou_404(request.POST.get("parada")), fornecedor=fornecedor)
-    ids = {_id_ou_404(valor) for valor in request.POST.getlist("pet")}
-    no_carrinho = {bloco.pet.pk: bloco.pet for bloco in carrinho_atual.blocos}
+    parada = get_object_or_404(ParadaMovel, uuid=_uuid_ou_404(request.POST.get("parada")), fornecedor=fornecedor)
+    ids = {_uuid_ou_404(valor) for valor in request.POST.getlist("pet")}
+    no_carrinho = {bloco.pet.uuid: bloco.pet for bloco in carrinho_atual.blocos}
     if not ids or not ids <= no_carrinho.keys():
         raise Http404
-    pets = [pet for pk, pet in no_carrinho.items() if pk in ids]  # na ordem do carrinho
+    pets = [pet for codigo, pet in no_carrinho.items() if codigo in ids]  # na ordem do carrinho
 
     horario = horario_da_parada(fornecedor, cidade, parada, len(pets))
     if horario is None or not horario.para_todos:

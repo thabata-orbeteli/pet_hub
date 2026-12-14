@@ -42,7 +42,7 @@ marcado (decisão de 10/12/2026). Sem formulário: não há o que mandar.
             <div class="mt-2 space-y-2">
                 {% for e in ida.na_area %}
                 <label class="flex min-h-toque items-center gap-3 rounded-xl bg-surface-raised px-3 py-3 {% if e.pk == ida.endereco.pk %}border-2 border-brand-primary{% else %}border border-border{% endif %}">
-                    <input type="radio" name="endereco" value="{{ e.pk }}"{% if e.pk == ida.endereco.pk %} checked{% endif %} class="size-5 shrink-0 accent-brand-primary">
+                    <input type="radio" name="endereco" value="{{ e.uuid }}"{% if e.pk == ida.endereco.pk %} checked{% endif %} class="size-5 shrink-0 accent-brand-primary">
                     <span class="min-w-0 flex-1">
                         <span class="block font-semibold">{{ e|nome_do_endereco }}{% if e.padrao %} <span class="ml-1 rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-text-main">Padrão</span>{% endif %}</span>
                         <span class="block text-sm text-text-main">{{ e.logradouro }}, {{ e.numero }}{% if e.complemento %}, {{ e.complemento }}{% endif %} · {% if e.regiao.pai %}{{ e.regiao.pai.nome }}{% else %}{{ e.regiao.nome }}{% endif %}</span>

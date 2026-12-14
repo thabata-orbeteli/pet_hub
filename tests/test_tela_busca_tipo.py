@@ -170,7 +170,7 @@ def tutor_com_thor(regiao_mista, client):
 def test_pet_que_tira_o_pet_shop_da_lista_tira_o_filtro_e_o_tipo_escolhido(tutor_com_thor, client):
     """Os 2+ tipos são os da lista de "Todos" da busca atual."""
     sem_pet = _html(client.get(URL, {"tipo": "FIXO"}))
-    com_pet = _html(client.get(URL, {"pet": tutor_com_thor.pk, "tipo": "FIXO"}))
+    com_pet = _html(client.get(URL, {"pet": tutor_com_thor.uuid, "tipo": "FIXO"}))
 
     assert _fornecedores(sem_pet) == {"A Fixo"}  # controle: sem o pet, o filtro vale
     assert _fornecedores(com_pet) == {"A Móvel", "B Móvel"}
@@ -182,7 +182,7 @@ def test_requisicao_htmx_do_tutor_troca_filtro_e_servicos_juntos(tutor_com_thor,
     """Trocar o pet sem recarregar: o filtro (que some, com um tipo só) e as
     caixas de serviço chegam os dois por oob."""
     sem_pet = _html(client.get(URL, {"tipo": "FIXO"}, HTTP_HX_REQUEST="true"))
-    com_pet = _html(client.get(URL, {"pet": tutor_com_thor.pk, "tipo": "FIXO"}, HTTP_HX_REQUEST="true"))
+    com_pet = _html(client.get(URL, {"pet": tutor_com_thor.uuid, "tipo": "FIXO"}, HTTP_HX_REQUEST="true"))
 
     assert re.search(r'id="filtro-tipo"[^>]*hx-swap-oob="true"', sem_pet)
     assert 'name="tipo"' in sem_pet  # controle: sem o pet, dois tipos, filtro presente

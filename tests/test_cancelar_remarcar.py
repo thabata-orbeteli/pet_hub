@@ -401,6 +401,20 @@ def test_no_detalhe_remarcar_vem_antes_de_cancelar(thor_e_mel, logado):
 
 
 @pytest.mark.django_db
+def test_outros_pet_shops_leva_o_pet_pelo_uuid_e_a_busca_abre(thor_e_mel, logado):
+    """T-081 — o link filtra a busca pelo primeiro pet da reserva pelo `uuid`: com a
+    PK, a busca daria 404 e o tutor ficaria sem saída."""
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    html = logado.get(reverse("cancelar_reserva", args=[reserva.uuid])).content.decode()
+
+    href = re.search(r'<a href="([^"]*)"[^>]*data-outros-pet-shops', html).group(1).replace("&amp;", "&")
+    assert f"pet={thor.pet.uuid}" in href
+    assert f"pet={thor.pet.pk}&" not in href + "&"
+    assert logado.get(href).status_code == 200  # controle: a busca aceita o link
+
+
+@pytest.mark.django_db
 def test_na_tela_de_cancelar_a_ordem_e_remarcar_outros_pet_shops_cancelar(thor_e_mel, logado, relogio):
     reserva, thor, _ = thor_e_mel
     pagar(reserva)

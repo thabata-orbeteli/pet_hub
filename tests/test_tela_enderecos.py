@@ -351,8 +351,8 @@ def _url(fornecedor, sufixo=""):
 
 
 def _no_carrinho(c, fornecedor):
-    c.client.post(_url(fornecedor, "pets/"), {"pet": c.pet.pk})
-    c.client.post(_url(fornecedor, f"pets/{c.pet.pk}/"), {"servico": [c.banho.pk]})
+    c.client.post(_url(fornecedor, "pets/"), {"pet": c.pet.uuid})
+    c.client.post(_url(fornecedor, f"pets/{c.pet.uuid}/"), {"servico": [c.banho.pk]})
     resposta = c.client.get(_url(fornecedor))
     assert resposta.status_code == 200
     return resposta.content.decode()

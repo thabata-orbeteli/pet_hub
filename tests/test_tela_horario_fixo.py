@@ -105,8 +105,8 @@ def _url(f):
 
 def _pronto(f, *pets):
     for pet in pets:
-        f.client.post(f"{_base(f)}/carrinho/pets/", {"pet": pet.pk})
-        f.client.post(f"{_base(f)}/carrinho/pets/{pet.pk}/", {"servico": [f.banho.pk]})
+        f.client.post(f"{_base(f)}/carrinho/pets/", {"pet": pet.uuid})
+        f.client.post(f"{_base(f)}/carrinho/pets/{pet.uuid}/", {"servico": [f.banho.pk]})
 
 
 def _pagina(f, dia=None):
@@ -116,7 +116,7 @@ def _pagina(f, dia=None):
 
 
 def _escolher(f, inicio, arranjo, *pets):
-    return f.client.post(_url(f), {"inicio": _utc(inicio).isoformat(), "arranjo": arranjo, "pet": [p.pk for p in pets]})
+    return f.client.post(_url(f), {"inicio": _utc(inicio).isoformat(), "arranjo": arranjo, "pet": [p.uuid for p in pets]})
 
 
 def _texto(html):
@@ -302,12 +302,12 @@ def test_tudo_o_que_a_tela_oferece_no_dia_o_checkout_aceita(fixo, nomes, arranjo
 
     for arranjo, corpo in formularios:
         inicio = re.search(r'name="inicio" value="([^"]+)"', corpo).group(1)
-        pets = re.findall(r'name="pet" value="(\d+)"', corpo)
+        pets = re.findall(r'name="pet" value="([^"]+)"', corpo)
         resposta = fixo.client.post(_url(fixo), {"inicio": inicio, "arranjo": arranjo, "pet": pets})
         assert resposta.status_code == 302
         selecao = _vigente(fixo)
         assert selecao is not None, (arranjo, inicio)
-        assert {str(p.pet.pk) for p in selecao.passos} == set(pets)
+        assert {str(p.pet.uuid) for p in selecao.passos} == set(pets)
         _checkout_aceita(fixo, selecao)
 
 
@@ -374,10 +374,10 @@ def test_mudar_o_carrinho_derruba_a_escolha_mas_trocar_o_endereco_nao(fixo):
     _escolher(fixo, local_(14), "so", fixo.thor)
     outro = fixo.cliente.enderecos.create(cep="09000001", logradouro="Rua Outra", numero="2", regiao=fixo.regiao)
 
-    fixo.client.get(f"{_base(fixo)}/carrinho/", {"endereco": outro.pk})  # o link da busca leva o endereço
+    fixo.client.get(f"{_base(fixo)}/carrinho/", {"endereco": outro.uuid})  # o link da busca leva o endereço
     assert _vigente(fixo) is not None  # o Pet Shop não depende do endereço do tutor
 
-    fixo.client.post(f"{_base(fixo)}/carrinho/pets/", {"pet": fixo.mel.pk})
+    fixo.client.post(f"{_base(fixo)}/carrinho/pets/", {"pet": fixo.mel.uuid})
     assert _guardada(fixo) is None  # entrou pet: "só o Thor" viraria metade da reserva
 
 
@@ -458,7 +458,7 @@ def test_composicao_recusada_na_data_vira_mensagem_e_nao_500(fixo):
 )
 def test_post_malformado_e_404_e_nada_e_guardado(fixo, corpo):
     _pronto(fixo, fixo.thor)
-    dados = {"inicio": _utc(local_(14)).isoformat(), "arranjo": "so", "pet": [fixo.thor.pk], **corpo}
+    dados = {"inicio": _utc(local_(14)).isoformat(), "arranjo": "so", "pet": [fixo.thor.uuid], **corpo}
     dados = {chave: valor for chave, valor in dados.items() if valor is not None}
 
     assert fixo.client.post(_url(fixo), dados).status_code == 404

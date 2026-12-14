@@ -53,14 +53,14 @@ def _base(loja, fornecedor=None):
 
 def _no_carrinho(loja, *pets):
     for pet in pets:
-        loja.client.post(f"{_base(loja)}/carrinho/pets/", {"pet": pet.pk})
-        loja.client.post(f"{_base(loja)}/carrinho/pets/{pet.pk}/", {"servico": [loja.banho.pk]})
+        loja.client.post(f"{_base(loja)}/carrinho/pets/", {"pet": pet.uuid})
+        loja.client.post(f"{_base(loja)}/carrinho/pets/{pet.uuid}/", {"servico": [loja.banho.pk]})
 
 
 def _ida_e_volta(loja, taxi_dog, endereco=None):
     dados = {"taxi_dog": "1" if taxi_dog else "0"}
     if endereco is not None:
-        dados["endereco"] = str(endereco.pk)
+        dados["endereco"] = str(endereco.uuid)
     return loja.client.post(f"{_base(loja)}/carrinho/ida-e-volta/", dados)
 
 
@@ -215,7 +215,7 @@ def test_com_taxi_dog_o_endereco_padrao_da_area_vem_marcado(loja):
     secao = _secao(_pagina(loja))
 
     assert "Buscar e entregar em" in secao
-    assert re.search(rf'name="endereco" value="{loja.casa.pk}"[^>]*checked', secao)
+    assert re.search(rf'name="endereco" value="{loja.casa.uuid}"[^>]*checked', secao)
     assert "Casa Padrão Rua do Tutor, 10 · Cidade Teste" in _texto(secao)  # mock 16
 
 
@@ -227,8 +227,8 @@ def test_endereco_fora_do_bairro_sai_da_lista_e_vira_texto(loja):
 
     secao = _secao(_pagina(loja))
 
-    assert f'value="{loja.na_vila.pk}"' not in secao
-    assert f'value="{loja.sem_bairro.pk}"' not in secao
+    assert f'value="{loja.na_vila.uuid}"' not in secao
+    assert f'value="{loja.sem_bairro.uuid}"' not in secao
     texto = _texto(secao)
     assert (
         "Taxi dog fora do seu bairro. O taxi dog deste pet shop não busca no bairro Vila Assunção, "
@@ -336,7 +336,7 @@ def test_sem_endereco_padrao_na_area_nada_vem_marcado(loja):
 
     _ida_e_volta(loja, True, loja.casa)
     html = _pagina(loja)
-    assert re.search(rf'name="endereco" value="{loja.casa.pk}"[^>]*checked', _secao(html))
+    assert re.search(rf'name="endereco" value="{loja.casa.uuid}"[^>]*checked', _secao(html))
     assert f'href="{_base(loja)}/horario/"' in html
 
 
@@ -402,7 +402,7 @@ def test_o_rodape_do_htmx_traz_a_linha_do_taxi_dog(loja):
     _ida_e_volta(loja, True)
 
     resposta = loja.client.post(
-        f"{_base(loja)}/carrinho/pets/{loja.pet.pk}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
+        f"{_base(loja)}/carrinho/pets/{loja.pet.uuid}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
     )
 
     assert "Taxi dog (busca e entrega) R$ 40,00 Total R$ 130,00" in _texto(resposta.content.decode())
@@ -419,7 +419,7 @@ def _horario(loja, dia=HOJE):
 
 def _escolher(loja, inicio):
     return loja.client.post(
-        f"{_base(loja)}/horario/", {"inicio": _utc(inicio), "arranjo": "so", "pet": [loja.pet.pk]}
+        f"{_base(loja)}/horario/", {"inicio": _utc(inicio), "arranjo": "so", "pet": [loja.pet.uuid]}
     )
 
 
@@ -697,7 +697,7 @@ def test_htmx_do_bloco_com_taxi_dog_que_deixou_de_valer_recarrega_a_pagina(loja)
     declarar(loja.fornecedor, NAO_OFERECE)
 
     resposta = loja.client.post(
-        f"{_base(loja)}/carrinho/pets/{loja.pet.pk}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
+        f"{_base(loja)}/carrinho/pets/{loja.pet.uuid}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
     )
 
     assert resposta["HX-Redirect"] == f"{_base(loja)}/carrinho/"
@@ -715,7 +715,7 @@ def test_htmx_do_bloco_com_endereco_que_saiu_da_area_tambem_recarrega_a_pagina(l
     Regiao.objects.filter(pk=loja.jardim.pk).update(ativa=False)
 
     resposta = loja.client.post(
-        f"{_base(loja)}/carrinho/pets/{loja.pet.pk}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
+        f"{_base(loja)}/carrinho/pets/{loja.pet.uuid}/", {"servico": [loja.banho.pk]}, HTTP_HX_REQUEST="true"
     )
 
     assert resposta["HX-Redirect"] == f"{_base(loja)}/carrinho/"
@@ -782,7 +782,7 @@ def _trabalho(loja):
 
 
 def _marcado(secao, endereco):
-    return re.search(rf'name="endereco" value="{endereco.pk}"[^>]*checked', secao) is not None
+    return re.search(rf'name="endereco" value="{endereco.uuid}"[^>]*checked', secao) is not None
 
 
 @pytest.mark.django_db
@@ -868,8 +868,8 @@ def test_endereco_fora_da_area_mandado_no_post_nao_vira_o_endereco_do_taxi_dog(l
 
     assert resposta.status_code == 302
     secao = _secao(_pagina(loja))
-    assert f'name="endereco" value="{loja.na_vila.pk}"' not in secao
-    assert re.search(rf'name="endereco" value="{loja.casa.pk}"[^>]*checked', secao)
+    assert f'name="endereco" value="{loja.na_vila.uuid}"' not in secao
+    assert re.search(rf'name="endereco" value="{loja.casa.uuid}"[^>]*checked', secao)
 
 
 @pytest.mark.django_db
