@@ -2,12 +2,18 @@ import uuid
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 
 from nucleo.managers import QuerySetComDono
 from nucleo.models import ModeloBase
 from regioes.model_fields import CampoCep
+
+# T-042 (Dúvida 3, decisão da Thábata, 14/12/2026): a conta excluída fica com um nome de
+# usuário neutro (`agendamentos.services.exclusao_de_conta`) e aparece ao pet shop assim.
+PREFIXO_CONTA_EXCLUIDA = "conta-excluida-"
+NOME_CONTA_EXCLUIDA = "Conta excluída"
 
 
 class Usuario(AbstractUser):
@@ -16,6 +22,25 @@ class Usuario(AbstractUser):
     # herda do `AbstractUser`, não do `ModeloBase`, por isso o campo é próprio; mesma
     # definição do `ModeloBase.uuid`. Também serve à T-076 (logins da equipe).
     uuid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+
+    @property
+    def conta_excluida(self):
+        """A conta foi anonimizada pela exclusão (§16.4): inativa e com o nome neutro."""
+        return not self.is_active and self.username.startswith(PREFIXO_CONTA_EXCLUIDA)
+
+    def nome_de_exibicao(self):
+        """Como o painel mostra esta pessoa: o nome, ou o login quando não há nome — e
+        *"Conta excluída"*, nunca o `conta-excluida-…` (T-042, Dúvida 3)."""
+        if self.conta_excluida:
+            return NOME_CONTA_EXCLUIDA
+        return self.get_full_name() or self.get_username()
+
+    def primeiro_nome_de_exibicao(self):
+        """O primeiro nome, sem artigo (`marca-identidade.md` §7.2), com a mesma regra
+        da conta excluída de `nome_de_exibicao`."""
+        if self.conta_excluida:
+            return NOME_CONTA_EXCLUIDA
+        return self.first_name or self.nome_de_exibicao()
 
     class Meta(AbstractUser.Meta):
         constraints = [
@@ -47,11 +72,19 @@ class PerfilCliente(ModeloBase):
         constraints = [
             # T-014: uma conta por celular, sem exceção (§17.11.8) — a corrida de dois
             # cadastros pega aqui; o serviço confere antes para dar a mensagem certa.
-            models.UniqueConstraint(fields=["telefone"], name="perfil_cliente_telefone_unico"),
+            # T-042 (A31): só onde HÁ celular, como o e-mail do `Usuario` — a conta
+            # excluída fica com `telefone=""` (§16.4), e a segunda conta anonimizada
+            # colidiria com a primeira. Nunca um telefone falso no lugar de apagar.
+            # Índice parcial com o mesmo `WHERE` (migration-segura).
+            models.UniqueConstraint(
+                fields=["telefone"],
+                condition=~models.Q(telefone=""),
+                name="perfil_cliente_telefone_unico",
+            ),
         ]
 
     def __str__(self):
-        return self.user.get_full_name() or self.user.get_username()
+        return self.user.nome_de_exibicao()
 
 
 class Membro(ModeloBase):
@@ -84,6 +117,16 @@ class Membro(ModeloBase):
 
     def __str__(self):
         return f"{self.user} @ {self.empresa} ({self.papel})"
+
+
+# §3.8.4 — o Admin e o serviço usam a mesma (G39 (b)).
+MENSAGEM_NUMERO_OBRIGATORIO = "Informe o número do endereço. Se não tiver, use S/N."
+
+
+def numero_preenchido(numero):
+    """§3.8.4 — endereço sem número é `S/N`, nunca vazio: a van precisa achar a casa,
+    e o snapshot da reserva recusa `''` no banco. Vazio ou só espaços é recusado."""
+    return bool(numero and numero.strip())
 
 
 class Endereco(ModeloBase):
@@ -144,6 +187,14 @@ class Endereco(ModeloBase):
 
     def __str__(self):
         return f"{self.logradouro}, {self.numero}"
+
+    def clean(self):
+        """G39 (b), `architecture.md` §4.1.1: o número é regra da própria linha, sem
+        consulta — mora aqui. O Admin herda pelo `full_clean()`; o serviço chama este
+        mesmo `clean()` (`contas.services.validar_numero`), porque o `save()` não roda."""
+        super().clean()
+        if not numero_preenchido(self.numero):
+            raise ValidationError({"numero": MENSAGEM_NUMERO_OBRIGATORIO})
 
     @property
     def cidade(self):

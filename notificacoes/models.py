@@ -9,6 +9,7 @@ nasce `SIMULADA` (`docs/produto.md`, *Notificações*; envio real é step 2).
 from django.db import models
 from django.db.models import Q
 
+from nucleo.managers import QuerySetComDono
 from nucleo.models import ModeloBase
 
 
@@ -77,6 +78,14 @@ class MotivoSupressao(models.TextChoices):
     PRAZO_DO_PIX = "PRAZO_DO_PIX", "O prazo do Pix já tinha acabado"
 
 
+class QuerySetDaMensagem(QuerySetComDono):
+    """§16.1 (T-042, A82): a empresa chega pela reserva — a mensagem nasceu sem
+    escopo, e o teste de isolamento por modelo a pega agora."""
+
+    campo_empresa = "reserva__fornecedor__empresa_id"
+    campo_fornecedor = "reserva__fornecedor_id"
+
+
 class MensagemEnviada(ModeloBase):
     """Uma linha por mensagem que o motor decidiu — enviada, simulada ou
     suprimida. `agendamento` é nulo quando a mensagem é da RESERVA
@@ -120,6 +129,8 @@ class MensagemEnviada(ModeloBase):
         blank=True,
         default="",
     )
+
+    objects = QuerySetDaMensagem.as_manager()
 
     class Meta:
         verbose_name = "mensagem enviada"

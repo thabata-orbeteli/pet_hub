@@ -112,7 +112,7 @@ class Atingido:
     def rotulo(self):
         local = self.inicio.astimezone(fuso_parede())
         pets = " e ".join(a.pet.nome for a in self.agendamentos)
-        tutor = self.reserva.cliente.user.get_full_name() or self.reserva.cliente.user.get_username()
+        tutor = self.reserva.cliente.user.nome_de_exibicao()
         return f"{_DIAS[local.weekday()][:3].capitalize()} {local:%d/%m} · {hora_parede(self.inicio)} · {pets} ({tutor})"
 
 

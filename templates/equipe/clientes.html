@@ -23,7 +23,7 @@
     <tbody>
         {% for linha in clientes.linhas %}
         <tr class="border-b border-border align-top" data-cliente="{{ linha.cliente.uuid }}" data-fornecedor="{{ linha.fornecedor.uuid }}">
-            <td class="py-3 pr-4">{{ linha.cliente.user.get_full_name|default:linha.cliente.user.get_username }}</td>
+            <td class="py-3 pr-4">{{ linha.cliente.user.nome_de_exibicao }}</td>
             <td class="py-3 pr-4">{{ linha.fornecedor.nome }}</td>
             <td class="py-3 pr-4 text-right">{{ linha.concluidos_ali }}</td>
             <td class="py-3 pr-4">{% include "equipe/_classificacao.html" %}</td>
@@ -36,7 +36,7 @@
 <ul class="mt-4 space-y-4 lg:hidden">
     {% for linha in clientes.linhas %}
     <li class="rounded-xl border border-border bg-surface-raised p-4" data-cliente="{{ linha.cliente.uuid }}" data-fornecedor="{{ linha.fornecedor.uuid }}">
-        <p class="font-display text-lg font-bold">{{ linha.cliente.user.get_full_name|default:linha.cliente.user.get_username }}</p>
+        <p class="font-display text-lg font-bold">{{ linha.cliente.user.nome_de_exibicao }}</p>
         <p class="text-base">{{ linha.fornecedor.nome }} · {{ linha.concluidos_ali }} concluído{{ linha.concluidos_ali|pluralize }} ali, desde o início</p>
         <p class="mt-2 flex flex-wrap items-center gap-2">{% include "equipe/_classificacao.html" %}{% if linha.cliente_do_app %}{% include "equipe/_cliente_do_app.html" %}{% endif %}</p>
     </li>

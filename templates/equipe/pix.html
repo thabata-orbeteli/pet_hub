@@ -24,7 +24,7 @@
         <tr class="border-b border-border align-top" data-reserva="{{ item.reserva.uuid }}">
             <td class="py-3 pr-4">{{ item.inicio|dia_e_hora|capfirst }} · {{ item.pets|nomes_dos_pets }}</td>
             <td class="py-3 pr-4">{{ item.reserva.fornecedor.nome }}</td>
-            <td class="py-3 pr-4">{{ item.reserva.cliente.user.get_full_name|default:item.reserva.cliente.user.get_username }} · {{ item.reserva.cliente.telefone|telefone }}</td>
+            <td class="py-3 pr-4">{{ item.reserva.cliente.user.nome_de_exibicao }} · {{ item.reserva.cliente.telefone|telefone }}</td>
             <td class="py-3 pr-4 text-right whitespace-nowrap">{{ item.valor_centavos|reais }}</td>
             <td class="py-3">{% include "equipe/_selo_expira.html" %}</td>
         </tr>
@@ -37,7 +37,7 @@
     <li class="rounded-xl border border-border bg-surface-raised p-4" data-reserva="{{ item.reserva.uuid }}">
         <p class="font-display text-lg font-bold">{{ item.inicio|dia_e_hora|capfirst }} · {{ item.pets|nomes_dos_pets }}</p>
         <p class="text-base">{{ item.reserva.fornecedor.nome }}</p>
-        <p class="text-sm text-text-muted">{{ item.reserva.cliente.user.get_full_name|default:item.reserva.cliente.user.get_username }} · {{ item.reserva.cliente.telefone|telefone }}</p>
+        <p class="text-sm text-text-muted">{{ item.reserva.cliente.user.nome_de_exibicao }} · {{ item.reserva.cliente.telefone|telefone }}</p>
         <p class="mt-2 flex flex-wrap items-center justify-between gap-2 text-base"><span>{{ item.valor_centavos|reais }}</span><span>Expira {% include "equipe/_selo_expira.html" %}</span></p>
     </li>
     {% endfor %}

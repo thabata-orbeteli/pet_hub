@@ -75,6 +75,39 @@ dois se resolvem assim:
   `False` (é `NOT NULL`, fora do CHECK; T-062). A T-042, que executa a anonimização, a inclui;
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
+> ✅ ***O que a anonimização faz*** *(14/12/2026, T-042 — `agendamentos/services/exclusao_de_conta.py`)*:
+>
+> | Dado | O que acontece |
+> |---|---|
+> | Nome e e-mail (`Usuario`) | vazios; o nome de usuário vira `conta-excluida-{uuid}`, a senha fica inutilizável e a conta inativa — toda sessão aberta cai |
+> | Celular (`PerfilCliente.telefone`) | vazio — a unicidade do celular passou a ser parcial, `~Q(telefone="")` (A31) |
+> | Endereços salvos (`Endereco`) | apagados |
+> | Endereço da reserva (os seis campos + a marca) | NULL, os seis juntos; a marca volta a `False` |
+> | `Agendamento.observacao_atendimento` | vazio (A13) |
+> | Pet sem atendimento | apagado |
+> | Pet com atendimento (`Agendamento.pet` é `PROTECT`) | fica com o pet shop, **sem** problema de saúde e observações permanentes |
+> | Comentário da avaliação (`Avaliacao.comentario`) | vazio — a nota fica |
+> | Texto da contestação do não comparecimento | troca por *"Texto apagado: o tutor excluiu a conta."* — o CHECK `contestacao_com_texto` não aceita vazio; o estado e a decisão da equipe ficam |
+> | `Agendamento.registro_tecnico` e `peso_aferido_kg`, nome do pet com atendimento, `TentativaContato` | **ficam** — anotados pelo pet shop, sem dado do tutor |
+> | `Reserva`, `Agendamento`, `AgendamentoEvento`, `MensagemEnviada` | **ficam** — registro da transação |
+> | `ConsultaViaCep` do tutor | **fica** — append-only, sem o CEP, apontando para o perfil anonimizado; sai com a limpeza por idade (G108) |
+>
+> ✅ ***Decidido (14/12/2026, Thábata — as 3 Dúvidas do PR #170 da T-042):***
+>
+> 1. **O que o tutor escreveu ao pet shop sai** — o comentário da avaliação e o texto da
+>    contestação (linhas da tabela acima): podem ter nome, endereço ou celular. O que o pet
+>    shop anotou (registro técnico, peso aferido) e o nome do pet com atendimento ficam.
+>    Descartados: manter tudo; apagar também o nome do pet.
+> 2. **A conta que também é de pet shop ou da equipe da plataforma é recusada** com *"Este
+>    login também entra no painel de um pet shop. Para excluir a conta, fale com a equipe da
+>    Auzza."* (texto sem mock), e a equipe resolve à mão — o login é o mesmo, e anonimizá-lo
+>    tiraria o acesso ao painel. Descartado no MVP: excluir só o lado tutor e manter o login.
+> 3. **O pet shop vê *"Conta excluída"***, nunca o `conta-excluida-…`, e o *"Ligar"* some
+>    onde não há celular (cartão da agenda, cancelar por falta de pagamento, devolver o Pix).
+>    A regra mora em `Usuario.nome_de_exibicao()` e `primeiro_nome_de_exibicao()`. O
+>    *"Ligar"* do cartão da busca do taxi dog **fica**: ele registra a tentativa, que é prova
+>    da busca não realizada (G63).
+
 #### 16.4.1 O fluxo da exclusão (pendência 17) → **T-042**
 
 1. **Botão no fim de Minha conta.** A confirmação diz:

@@ -206,6 +206,13 @@ class LoteEspecie(ModeloBase):
         return f"{self.fornecedor} · {self.especie}"
 
 
+class QuerySetDoLotePelagem(QuerySetComDono):
+    """§16.1 (T-042): a empresa chega pelo lote da espécie."""
+
+    campo_empresa = "lote__fornecedor__empresa_id"
+    campo_fornecedor = "lote__fornecedor_id"
+
+
 class LotePelagem(ModeloBase):
     """O acréscimo de uma pelagem sobre o pelo curto: `minutos` vale sempre (é
     agenda); `centavos` só entra com `cobra_por_pelagem`."""
@@ -214,6 +221,8 @@ class LotePelagem(ModeloBase):
     pelagem = models.CharField(max_length=12, choices=Pelagem.choices)
     minutos = models.PositiveSmallIntegerField(default=0)
     centavos = models.PositiveIntegerField(default=0)
+
+    objects = QuerySetDoLotePelagem.as_manager()
 
     class Meta:
         constraints = [
@@ -252,6 +261,13 @@ class LoteServico(ModeloBase):
         return f"{self.item_catalogo} · {self.especie} · {self.modo}"
 
 
+class QuerySetDoLotePorte(QuerySetComDono):
+    """§16.1 (T-042): a empresa chega pelo lote do serviço."""
+
+    campo_empresa = "lote__item_catalogo__fornecedor__empresa_id"
+    campo_fornecedor = "lote__item_catalogo__fornecedor_id"
+
+
 class LotePorte(ModeloBase):
     """Preço e tempo de um porte, como o dono digitou. Porte sem linha = não
     atende esse porte nesse serviço (§3.4.7)."""
@@ -260,6 +276,8 @@ class LotePorte(ModeloBase):
     porte = models.CharField(max_length=7, choices=Porte.choices)
     preco_centavos = models.PositiveIntegerField()
     duracao_minutos = models.PositiveSmallIntegerField()
+
+    objects = QuerySetDoLotePorte.as_manager()
 
     class Meta:
         constraints = [

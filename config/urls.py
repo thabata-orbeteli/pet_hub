@@ -210,6 +210,8 @@ urlpatterns = [
     path('conta/celular/', views_minha_conta.editar_celular, name='editar_celular'),
     path('conta/email/', views_minha_conta.editar_email, name='editar_email'),
     path('conta/senha/', views_minha_conta.trocar_senha, name='trocar_senha'),
+    # T-042 — excluir a conta (anonimiza, `docs/arch/seguranca-lgpd.md` §16.4.1).
+    path('conta/excluir/', views_minha_conta.excluir_conta, name='excluir_conta'),
     # T-086: a lista de endereços foi para Minha conta; o endereço antigo leva até ela.
     path('conta/enderecos/', RedirectView.as_view(pattern_name='minha_conta'), name='enderecos'),
     path('conta/enderecos/novo/', contas_views.endereco_novo, name='endereco_novo'),

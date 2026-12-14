@@ -19,8 +19,8 @@
     <h2 id="cancelar-titulo-{{ c.agendamento.uuid }}" class="font-display text-titulo font-bold">Cancelar por falta de pagamento?</h2>
     <p class="mt-2 text-sm">{{ c.pix.pets|join:", " }} · {{ c.tutor }} · {{ dia|dia }}, {{ c.inicio|hora }}</p>
     <p class="mt-2 text-base">Use só se o Pix não chegou. Confira o extrato do banco antes. A reserva é cancelada e o horário das {{ c.inicio|hora }} volta a ficar livre.</p>
-    <p class="mt-2 text-base">Se ainda não falou com o cliente, ligue antes.</p>
-    <a href="tel:{{ c.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="mt-4 inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Ligar para {{ c.tutor }}</a>
+    {% if c.telefone %}<p class="mt-2 text-base">Se ainda não falou com o cliente, ligue antes.</p>
+    <a href="tel:{{ c.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="mt-4 inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Ligar para {{ c.tutor }}</a>{% endif %}
     <form method="post" action="{% url 'agenda_cancelar_falta_de_pagamento' c.pix.reserva_uuid %}" class="mt-2" data-acao-pix>
         {% csrf_token %}
         <input type="hidden" name="dia" value="{{ dia.isoformat }}">

@@ -224,3 +224,20 @@ class FormularioTrocarSenha(forms.Form):
     senha_nova = forms.CharField(
         label="Senha nova", strip=False, max_length=128, error_messages={"required": "Crie uma senha nova."}
     )
+
+
+# ─── Excluir conta (T-042, `docs/arch/seguranca-lgpd.md` §16.4.1, `conta-tutor.html` 23–24) ───
+
+MENSAGEM_SENHA_INCORRETA = "Senha incorreta."
+MENSAGEM_DIGITE_A_SENHA = "Digite sua senha para confirmar."
+
+
+class FormularioExcluirConta(forms.Form):
+    """Só a senha, com *"mostrar"*. Quem confere é o serviço (`exclusao_de_conta`)."""
+
+    senha = forms.CharField(
+        label="Digite sua senha para confirmar",
+        strip=False,
+        max_length=128,
+        error_messages={"required": MENSAGEM_DIGITE_A_SENHA},
+    )

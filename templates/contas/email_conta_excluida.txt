@@ -1,0 +1,10 @@
+{% autoescape off %}Olá.
+
+Sua conta {{ BRAND.em }} foi excluída em {{ data|date:"d/m/Y" }}. Seus dados pessoais foram apagados: nome, celular, e-mail, endereços, pets e observações.
+
+O histórico dos atendimentos fica com os pet shops, sem o seu nome.
+
+Se não foi você que pediu, fale com a equipe {{ BRAND.de }}.
+
+{{ BRAND.name }}
+{% endautoescape %}

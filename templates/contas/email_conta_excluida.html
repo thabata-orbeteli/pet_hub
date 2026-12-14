@@ -1,0 +1,11 @@
+{# conta-tutor.html 28 (T-042, notificacoes.md §10.1). Sai antes de o e-mail ser apagado (lido antes da anonimização, enviado depois do commit). Sem prometer recuperação. O contato da equipe (WhatsApp e e-mail) entra quando ele existir em configuração (§17.11.19 H) — até lá, "fale com a equipe", como o e-mail de recusa do cadastro. #}
+<!DOCTYPE html>
+<html lang="pt-br">
+<body style="font-family: Arial, sans-serif; color: #17201F;">
+    <p style="font-size: 20px; font-weight: bold;">{{ BRAND.name }}</p>
+    <p>Olá.</p>
+    <p>Sua conta {{ BRAND.em }} foi excluída em {{ data|date:"d/m/Y" }}. Seus dados pessoais foram apagados: nome, celular, e-mail, endereços, pets e observações.</p>
+    <p>O histórico dos atendimentos fica com os pet shops, sem o seu nome.</p>
+    <p>Se não foi você que pediu, fale com a equipe {{ BRAND.de }}.</p>
+</body>
+</html>

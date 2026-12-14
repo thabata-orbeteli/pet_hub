@@ -1,16 +1,15 @@
 import dataclasses
 import uuid
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from regioes.bairros import registrar_bairro_nao_reconhecido, resolver_regiao_do_endereco
 from regioes.cep import Motivo
 from regioes.services import normalizar_cep
 
-from .models import Endereco, Membro, PerfilCliente
+from .models import MENSAGEM_NUMERO_OBRIGATORIO, Endereco, Membro, PerfilCliente
 
-# §3.8.4 — o Admin usa a mesma, no `required` do campo.
-MENSAGEM_NUMERO_OBRIGATORIO = "Informe o número do endereço. Se não tiver, use S/N."
 
 
 class NumeroObrigatorio(Exception):
@@ -20,10 +19,13 @@ class NumeroObrigatorio(Exception):
 
 
 def validar_numero(numero):
-    """Vazio ou só espaços é recusado; `S/N` passa (§3.8.4). Pública para o
-    serviço de edição, quando existir, passar pela mesma regra."""
-    if not numero or not numero.strip():
-        raise NumeroObrigatorio(MENSAGEM_NUMERO_OBRIGATORIO)
+    """Vazio ou só espaços é recusado; `S/N` passa (§3.8.4). A regra mora no
+    `Endereco.clean()` (G39 (b), §4.1.1): aqui só se chama o mesmo `clean()` antes de
+    qualquer escrita, e a recusa vira a exceção que os formulários já tratam."""
+    try:
+        Endereco(numero=numero).clean()
+    except ValidationError as erro:
+        raise NumeroObrigatorio(MENSAGEM_NUMERO_OBRIGATORIO) from erro
 
 
 def criar_endereco(cliente, cep, logradouro, numero, complemento="", bairro_texto="", apelido="", padrao=False):
