@@ -450,54 +450,6 @@ esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**. *(13/
 saiu o "Dinheiro sem regra escrita" — a regra dos trechos de valor da plataforma está escrita no
 `docs/arch/modelagem-dados.md` §3.9.7 item 2: a mesma da T-036, sem divisão por van.)*
 
-### T-076 · dados do pet shop e logins da equipe
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-de-agenda` · `revisor-de-notificacoes` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** **"Dados do pet shop"** (só o dono), reaproveitando os formulários do cadastro —
-taxi dog, cidades e bairros só em "O que atendo", com resumo e link; **logins da equipe** (`OPERADOR`)
-com usuário `{empresa}.{posto}`, senha do dono, sem limite *(12/12/2026, Thábata: a orientação
-ao pet shop é **um login de `OPERADOR` por pessoa**, para o log diferenciar quem fez o quê — a
-tela de "Equipe" diz isso, e o `{posto}` do nome de usuário passa a ser a pessoa; se o formato
-travar, é Dúvida)*; *"Entrar"* aceitando e-mail,
-celular ou usuário; e as **mudanças que atingem reservas marcadas** (vale para reservas novas;
-van ou profissional com reserva futura não sai; endereço pela mudança pendente).
-*(13/12/2026, Thábata — `architecture.md` G134, pendência 37)* **O Pet Móvel ganha a seção
-*"Equipe"***, como o Pet Shop: quem atende (banho e tosa) e quem dirige a van, e a mesma pessoa
-pode ter as duas funções, *"atende e dirige"*, nos dois tipos (`dados-do-pet-shop.html` 2, T1). É
-dessa lista que sai a equipe da van na fila do dia (T-090).
-
-**Referência.** `docs/arch/telas.md` §17.11.19 F, §17.11.14 · `docs/arch/seguranca-lgpd.md`
-§16.6 · `docs/arch/modelagem-dados.md` §3.1 · `notificacoes.md` §10 (*"Endereço novo da loja"*).
-
-**Pronto quando.**
-- testes:
-  - desativar ou trocar a senha encerra as sessões;
-  - reativar exige senha nova;
-  - o nome de usuário é único entre empresas;
-  - remover van ou profissional com reserva futura é recusado — e, desde a G134, também com
-    **viagem do taxi dog futura**; **tirar uma função** de quem tem banho ou viagem por terminar
-    é recusado (a regra já existe: `funcoes_do_profissional.salvar_profissional`, T-091);
-  - o Pet Móvel ganha a seção *"Equipe"*, com as duas funções (G134; `dados-do-pet-shop.html`
-    2, T1);
-  - tirar uma cidade não altera reservas marcadas;
-  - endereço aprovado gera o aviso a cada tutor com reserva futura (simulado);
-  - a recuperação de senha com formato de usuário nunca revela se ele existe.
-- tela: "Dados do pet shop" e "Equipe" — pendência **29**; e a **35 (c)**: *"Onde atende"* com
-  uma linha por cidade, *"Cidade inteira"* ou *"{N} bairros"* (`dados-do-pet-shop.html` 2, T1);
-  e a **40**: remover quem tem banhos e viagem marcados, tirar *"Dirige"* de quem tem viagem e o
-  último que dirige (`dados-do-pet-shop.html` 8, 8b, 8c).
-
-**Para se.** depois da T-070, da T-071, da T-022 e da T-091 · houver pendência aberta para esta
-tela em *"Pendências para o designer"* (`docs/telas.md`) — **29** e **40**.
-
 ### T-090 · equipe de cada van no dia: motorista e banhista/tosador
 
 | | |
