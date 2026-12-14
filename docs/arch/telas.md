@@ -893,8 +893,13 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 > - **Minha confiabilidade** — `painel/confiabilidade/?dias=30|90`; a base e o atraso pelo tipo
 >   estão no `architecture.md` §6 (13/12). *"Seus cancelamentos"* lista os fechamentos com link
 >   para a página do fechamento. O menu lateral é da T-075 (**G136 (f)**).
-> - Sem mock: *"Escolher outro horário"* levando o Pix, o cartão *"Devolver pelo Pix"* e a página do
->   fechamento — pendência aberta para o designer (`docs/telas.md`, **G136 (d)**).
+> - ✅ *(14/12/2026, pendência 39)* Mocks: o detalhe da reserva fechada em cada desfecho e
+>   *"Escolher outro horário"* levando o Pix, com *"Prefiro a devolução"* confirmado
+>   (`tutor-agendamentos.html` Ma–Mc, M2, Na–Nc, N2–N4); o cartão *"Devolver pelo Pix"*
+>   (`agenda-do-dia.html` V1–V8, pendência 38); a página do fechamento em três blocos —
+>   *"Devolver pelo Pix"* com a mesma linha da agenda, *"Aguardando o cliente"* e *"Sem nada a
+>   devolver"* (`painel-fechar-relatorio-confiabilidade.html` Q3a–Q3c). O que o código da T-035
+>   ainda não faz está no **G136 (d)**.
 
 #### 17.11.18 Painel da equipe — interno
 
