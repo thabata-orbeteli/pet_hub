@@ -77,3 +77,4 @@
 - T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado · descartado: a fila roda na nuvem; o rodar-fila.sh local não é usado — riscos guardados no G135 (13/12/2026, Thábata)
 - T-035 · painel: fechar o dia, relatório básico, minha confiabilidade · #162
 - T-070 · cadastro do fornecedor · #163
+- T-081 · IDs sequenciais que sobram no HTML → uuid público · #171
