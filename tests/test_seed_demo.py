@@ -926,6 +926,28 @@ def test_o_seed_nao_sobrescreve_o_telefone_nem_a_chave_que_ja_existiam(db, relog
     assert Empresa.objects.get(pk=fornecedor.empresa_id).chave_pix == "pix@dono.test"
 
 
+def test_cenario_de_desenvolvimento_tem_chave_nova_e_endereco_novo_esperando_aprovacao(db, relogio, liberado):
+    """T-071 (09/12/2026, Thábata — sem montar nada no Admin): o Amigo Fiel pede uma
+    chave Pix nova e o Banho & Cia, um endereço novo; os dois continuam com os dados
+    aprovados. Rodar de novo, depois da decisão da equipe, não refaz o pedido."""
+    from fornecedores import mudancas
+    from fornecedores.models import AcaoAdministrativa
+
+    _rodar()
+    amigo = Fornecedor.objects.select_related("empresa").get(nome="Pet Shop Amigo Fiel (demo)")
+    banho = Fornecedor.objects.get(nome="Banho & Cia (demo)")
+
+    assert amigo.empresa.chave_pix and amigo.empresa.chave_pix_nova == "financeiro@amigofiel.test"
+    assert banho.endereco_logradouro == "Avenida Industrial"
+    assert mudancas.endereco_pendente(banho).logradouro == "Rua das Figueiras"
+
+    admin = get_user_model().objects.get(username__startswith="admin@")
+    mudancas.recusar_mudanca(amigo, AcaoAdministrativa.Mudanca.CHAVE_PIX, admin, "Chave de teste.")
+    _rodar()
+
+    assert Empresa.objects.get(pk=amigo.empresa_id).chave_pix_nova is None
+
+
 # ─── O que só aparece na tela (§17.1) ───
 
 
