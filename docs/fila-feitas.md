@@ -82,3 +82,4 @@
 - T-041 · rate limit no login, criar conta, esqueci a senha e `/busca/regiao/` + prazo total do ViaCEP · #169
 - T-091 · função não exclusiva do profissional (atende e dirige) · #167
 - T-042 · exclusão de conta + teste de isolamento entre empresas + G39(b) · #170
+- T-092 · contract da função do profissional: a coluna `funcao` sai do banco · #177
