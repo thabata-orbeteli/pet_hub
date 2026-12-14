@@ -9,12 +9,13 @@ dados — senha atual antes da unicidade — é de `contas.conta_tutor`. Tudo sa
 """
 
 from django.contrib import messages
-from django.contrib.auth import update_session_auth_hash
+from django.contrib.auth import logout, update_session_auth_hash
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from agendamentos.services import exclusao_de_conta
 from nucleo.templatetags.apresentacao import telefone
 
 from . import conta_tutor, limites
@@ -23,8 +24,10 @@ from .forms import (
     MENSAGEM_ALTERACOES_SALVAS,
     MENSAGEM_JA_TEM_CONTA,
     MENSAGEM_SENHA_ATUAL_INCORRETA,
+    MENSAGEM_SENHA_INCORRETA,
     FormularioCelular,
     FormularioEmail,
+    FormularioExcluirConta,
     FormularioNome,
     FormularioTrocarSenha,
 )
@@ -173,3 +176,37 @@ def trocar_senha(request):
             update_session_auth_hash(request, usuario)
             return _salvo(request)
     return _tela_do_dado(request, formulario, "Trocar senha")
+
+
+# T-042 (`conta-tutor.html` 27): a tela inicial, já fora da conta, diz isto.
+MENSAGEM_CONTA_EXCLUIDA = "Sua conta foi excluída."
+
+
+@never_cache
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def excluir_conta(request):
+    """*"Excluir conta"*, no fim de Minha conta (`docs/arch/seguranca-lgpd.md` §16.4.1).
+    Sem reserva futura ativa: a confirmação com a senha (quadros 23 e 24, K20). Com ela:
+    a lista das reservas que impedem, cada uma com a saída dela (quadros 25 e 26, K21) —
+    nada é excluído. Excluída, a pessoa sai da conta na hora e cai na tela inicial
+    (quadro 27). A regra inteira é do serviço; aqui só a camada HTTP."""
+    perfil = perfil_do_tutor(request)
+    if exclusao_de_conta.conta_da_equipe(request.user):
+        return render(request, "contas/excluir_conta.html", {"da_equipe": True})
+    formulario = FormularioExcluirConta(request.POST or None)
+    reservas = exclusao_de_conta.reservas_que_impedem(perfil)
+    if request.method == "POST" and not reservas and formulario.is_valid():
+        try:
+            exclusao_de_conta.excluir_conta(perfil, formulario.cleaned_data["senha"])
+        except exclusao_de_conta.SenhaIncorreta:
+            formulario.add_error("senha", MENSAGEM_SENHA_INCORRETA)
+        except exclusao_de_conta.ContaComReservaAtiva as recusa:
+            reservas = recusa.reservas  # nasceu uma entre a tela e o toque
+        except exclusao_de_conta.ContaDaEquipe:
+            return render(request, "contas/excluir_conta.html", {"da_equipe": True})
+        else:
+            logout(request)
+            messages.success(request, MENSAGEM_CONTA_EXCLUIDA)
+            return redirect("inicio")
+    return render(request, "contas/excluir_conta.html", {"form": formulario, "reservas": reservas})

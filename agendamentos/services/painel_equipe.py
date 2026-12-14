@@ -336,8 +336,8 @@ def clientes(dias, momento=None):
 
 def nome_do_tutor(cliente):
     """O nome da conta; sem nome, o login (o e-mail) — a conta do tutor (T-014)
-    ainda não pede nome."""
-    return cliente.user.get_full_name() or cliente.user.get_username()
+    ainda não pede nome. A conta excluída é *"Conta excluída"* (T-042)."""
+    return cliente.user.nome_de_exibicao()
 
 
 # ─── Demanda ───

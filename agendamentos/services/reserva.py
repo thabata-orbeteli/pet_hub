@@ -56,6 +56,7 @@ import dataclasses
 import datetime
 from collections import defaultdict
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, OperationalError, connection, transaction
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
@@ -80,6 +81,8 @@ from pets.models import Pet
 from regioes.services import regiao_esta_em
 
 MENSAGEM_HORARIO_OCUPADO = "Esse horário acabou de ser ocupado."
+# T-042 — a conta foi excluída enquanto a reserva esperava os pets.
+MENSAGEM_CONTA_EXCLUIDA = "Esta conta foi excluída."
 
 __all__ = [
     "ErroDeReserva",
@@ -221,6 +224,11 @@ def criar_reserva(
         # T-013 (Dúvida 1) — o topo da cadeia (§10.9): os pets, antes do primeiro
         # INSERT. A duplicata espera aqui sem segurar nada do fornecedor.
         _travar_pets(cliente, itens)
+        # T-042 — a exclusão de conta trava estes mesmos pets primeiro
+        # (`exclusao_de_conta`): a reserva que esperou por eles relê a conta, senão
+        # nasceria com o endereço lido antes numa conta já anonimizada (§16.4).
+        if not get_user_model().objects.filter(pk=cliente.user_id, is_active=True).exists():
+            raise ReservaInvalida(MENSAGEM_CONTA_EXCLUIDA)
         # O PRIMEIRO INSERT: com a FK imediata, é aqui que o Fornecedor entra na
         # cadeia (KEY SHARE) — §10.9.
         reserva = Reserva.objects.create(

@@ -17,7 +17,15 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+from nucleo.managers import QuerySetComDono
 from nucleo.models import ModeloBase
+
+
+class QuerySetDoPedido(QuerySetComDono):
+    """§16.1 (T-042): a empresa chega pela reserva."""
+
+    campo_empresa = "reserva__fornecedor__empresa_id"
+    campo_fornecedor = "reserva__fornecedor_id"
 
 
 class PedidoRemarcacao(ModeloBase):
@@ -57,6 +65,8 @@ class PedidoRemarcacao(ModeloBase):
     fechar_ao_sair = models.JSONField(default=list, blank=True)
     estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.ABERTO)
     respondido_em = models.DateTimeField(null=True, blank=True)
+
+    objects = QuerySetDoPedido.as_manager()
 
     class Meta:
         verbose_name = "pedido de remarcação"

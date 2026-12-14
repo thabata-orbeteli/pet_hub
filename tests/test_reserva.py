@@ -1019,6 +1019,43 @@ def test_concorrencia_fixo_um_profissional_livre_so_uma_reserva_passa(fixo):
 
 
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_concorrencia_exclusao_de_conta_trava_os_pets_e_a_reserva_que_espera_recusa(fixo):
+    """T-042: a exclusão trava os pets do tutor primeiro; a reserva do mesmo tutor
+    espera em `_travar_pets` e, ao acordar, relê a conta — sem isso nasceria uma
+    reserva ativa numa conta já anonimizada. O Thor tem atendimento, então fica
+    (PROTECT) e o lock não falha por pet sumido: quem recusa é a releitura."""
+    from agendamentos.services.exclusao_de_conta import excluir_conta
+
+    senha = "cachorro-feliz-2026"
+    usuario = fixo.cliente.user
+    usuario.set_password(senha)
+    usuario.save()
+    Agendamento.objects.create(
+        reserva=fixo.reserva_a_fixo,
+        pet=fixo.pet,
+        inicio=local_(9, dia=HOJE - datetime.timedelta(days=3)),
+        fim=local_(10, dia=HOJE - datetime.timedelta(days=3)),
+        valor_centavos=9000,
+        porte=fixo.pet.porte,
+        pelagem=fixo.pet.pelagem,
+        peso_kg=fixo.pet.peso_kg,
+        condicoes_aplicadas=[],
+        buffer_minutos=0,
+        profissional=fixo.a2,
+        status=StatusAgendamento.CONCLUIDO,
+    )
+
+    de_t1, de_t2 = corrida(
+        lambda: excluir_conta(PerfilCliente.objects.select_related("user").get(pk=fixo.cliente.pk), senha),
+        lambda: criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]),
+    )
+
+    assert de_t1 is None
+    assert isinstance(de_t2, ReservaInvalida) and str(de_t2) == servico.MENSAGEM_CONTA_EXCLUIDA, de_t2
+    assert not Agendamento.objects.filter(pet=fixo.pet, inicio=local_(10)).exists()
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_concorrencia_reserva_segura_e_desativar_van_espera_e_recusa(movel):
     """Hand-off da E2.3: a reserva trava a van; `desativar_van` espera nela e,
     ao acordar, vê o atendimento marcado."""

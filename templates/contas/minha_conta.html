@@ -79,6 +79,12 @@ esquerda, pets à direita.
             {% csrf_token %}
             <button type="submit" class="flex min-h-toque w-full items-center justify-center font-semibold text-text-main">Sair</button>
         </form>
+
+        {# T-042 (conta-tutor.html 22): "Excluir conta" no fim, em vermelho, separado das ações comuns por espaço e linha; a linha embaixo diz o que acontece antes do toque. #}
+        <div class="mt-10 border-t border-border pt-4" data-excluir-conta>
+            <a href="{% url 'excluir_conta' %}" class="flex min-h-toque items-center text-base font-semibold text-danger">Excluir conta</a>
+            <p class="text-sm text-text-main">Apaga seus dados pessoais. Não dá para desfazer.</p>
+        </div>
     </div>
 </div>
 {% endblock %}

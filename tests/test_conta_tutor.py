@@ -384,9 +384,14 @@ def test_link_ja_usado_nao_troca_a_senha_de_novo(client, tutora):
 @pytest.mark.parametrize(("segundos", "vale"), [(3600, True), (3601, False)])
 def test_link_vale_uma_hora(client, tutora, monkeypatch, segundos, vale):
     assert settings.PASSWORD_RESET_TIMEOUT == 3600
+    # O relógio do token fica parado desde o pedido: com o relógio de verdade, o segundo
+    # que vira entre o pedido e o `now()` daqui fazia o caso de 3600 s medir 3601 (o
+    # token guarda segundos inteiros) e falhar de vez em quando no CI.
+    pedido = datetime.datetime(2026, 9, 16, 9, 0, 0)
+    monkeypatch.setattr(PasswordResetTokenGenerator, "_now", lambda self: pedido)
     _pedir_link(client, EMAIL)
     link = _link_do_email()
-    depois = datetime.datetime.now() + datetime.timedelta(seconds=segundos)
+    depois = pedido + datetime.timedelta(seconds=segundos)
     monkeypatch.setattr(PasswordResetTokenGenerator, "_now", lambda self: depois)
 
     html = client.get(link, follow=True).content.decode()
