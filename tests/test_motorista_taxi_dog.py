@@ -97,8 +97,8 @@ def cena(agenda, relogio):
     mel = criar_agendamento(a, as_(14), as_(15), reserva=tata, pet=_pet(a.cliente, "Mel"), profissional=a.profissional_a2)
     bidu = criar_agendamento(a, as_(15), as_(16), reserva=reserva_bia, pet=_pet(bia, "Bidu"), profissional=a.profissional_a)
     kombi = Veiculo.objects.create(fornecedor=f, apelido="Kombi", placa="AAA2A22", capacidade_pets=4)
-    jorge = Profissional.objects.create(fornecedor=f, nome="Jorge", funcao=Profissional.Funcao.DIRIGE)
-    denis = Profissional.objects.create(fornecedor=f, nome="Dênis", funcao=Profissional.Funcao.DIRIGE)
+    jorge = Profissional.objects.create(fornecedor=f, nome="Jorge", dirige=True)
+    denis = Profissional.objects.create(fornecedor=f, nome="Dênis", dirige=True)
 
     def viagem(veiculo, motorista, sentido, inicio, fim):
         return criar_viagem(
@@ -455,7 +455,7 @@ def test_operador_preso_a_uma_unidade_nao_ve_viagem_de_outra_unidade_da_empresa(
         endereco_numero="2",
     )
     carro = Veiculo.objects.create(fornecedor=outra, apelido="Van Branca", placa="CCC3C33", capacidade_pets=3)
-    quem = Profissional.objects.create(fornecedor=outra, nome="Caio", funcao=Profissional.Funcao.DIRIGE)
+    quem = Profissional.objects.create(fornecedor=outra, nome="Caio", dirige=True)
     longe = criar_viagem(
         fornecedor=outra, veiculo=carro, motorista=quem, data=DIA, sentido=SentidoViagem.IDA,
         janela_inicio=as_(13), janela_fim=as_(13, 10),

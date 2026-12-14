@@ -56,6 +56,9 @@ from catalogo.services import PrecoETempo, compor_atendimento, definir_ancora, g
 from contas.models import Membro, PerfilCliente
 from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
+from fornecedores.cadastro import EnderecoDaLoja
+from fornecedores.chave_pix import TipoDeChave
+from fornecedores.mudancas import pedir_troca_de_chave_pix, pedir_troca_de_endereco
 from fornecedores.services import (
     aprovar,
     criar_atendimento_regiao,
@@ -120,6 +123,11 @@ NOME_DO_PET_QUE_FALECEU = "Pingo"
 PATINHAS_SCS = "Patinhas — SCS"
 AMIGO_FIEL = "Pet Shop Amigo Fiel (demo)"
 BANHO_E_CIA = "Banho & Cia (demo)"
+# T-071 — as mudanças pendentes do cenário de desenvolvimento (`_mudancas_pendentes`).
+CHAVE_PIX_NOVA_DO_SEED = "financeiro@amigofiel.test"
+ENDERECO_NOVO_DO_SEED = EnderecoDaLoja(
+    cep="09040-000", logradouro="Rua das Figueiras", numero="300", complemento="", bairro_texto="Jardim"
+)
 FAMILIA_LOJA = "Família — loja"
 FAMILIA_VAN = "Família — van"
 # Área por bairro (09/12/2026): o Pet Móvel que declara só alguns bairros numa
@@ -550,6 +558,7 @@ class Command(BaseCommand):
             self._completar_deslocamento_dos_moveis()
             self._completar_contato_e_pix()
             self._completar_coordenada_dos_pet_shops()
+            self._mudancas_pendentes()
             self._autoverificar()
             self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
@@ -723,8 +732,8 @@ class Command(BaseCommand):
             {"cep": "09530-000", "logradouro": "Rua Baraldi", "numero": "45"},
         )
         for nome in ("Carla", "Pedro"):
-            self._profissional(sa, nome, Profissional.Funcao.ATENDE)
-        self._profissional(scs, "Lúcia", Profissional.Funcao.ATENDE)
+            self._profissional(sa, nome, atende=True)
+        self._profissional(scs, "Lúcia", atende=True)
         self._horario_da_loja(sa, datetime.time(9), datetime.time(18))
         self._horario_da_loja(scs, datetime.time(9), datetime.time(18))
         # Cão completo; gato gerado e depois desligado inteiro, preço preservado
@@ -745,8 +754,8 @@ class Command(BaseCommand):
             politicas={"IDOSO": 15, "AGRESSIVO": 30},
         )
         for nome in ("Amanda", "João"):
-            self._profissional(loja, nome, Profissional.Funcao.ATENDE)
-        meio_periodo = self._profissional(loja, "Maria", Profissional.Funcao.ATENDE)
+            self._profissional(loja, nome, atende=True)
+        meio_periodo = self._profissional(loja, "Maria", atende=True)
         self._horario_da_loja(loja, datetime.time(9), datetime.time(18))
         # Regra própria vale SÓ ela (§10.8 D2): a Maria não atende depois das 13h.
         self._horario_da_loja(loja, datetime.time(9), datetime.time(13), profissional=meio_periodo)
@@ -767,8 +776,8 @@ class Command(BaseCommand):
             taxi_dog_modo=Fornecedor.TaxiDogModo.COM_TAXA,
             taxi_dog_preco_centavos=PRECO_TAXI_DOG_CENTAVOS,
         )
-        self._profissional(loja, "Tânia", Profissional.Funcao.ATENDE)
-        self._profissional(loja, "Jorge", Profissional.Funcao.DIRIGE)
+        self._profissional(loja, "Tânia", atende=True)
+        self._profissional(loja, "Jorge", dirige=True)
         self._veiculo(loja, "Kombi", "BEC1A01")
         self._horario_da_loja(loja, datetime.time(9), datetime.time(13))
         self._catalogo_completo(loja, OFERTA_COMPLETA, gato=False)
@@ -831,8 +840,8 @@ class Command(BaseCommand):
             duracao_vaga_minutos=120,
         )
         for nome in ("Bia", "Caio"):
-            self._profissional(loja, nome, Profissional.Funcao.ATENDE)
-        self._profissional(loja, "Dênis", Profissional.Funcao.DIRIGE)
+            self._profissional(loja, nome, atende=True)
+        self._profissional(loja, "Dênis", dirige=True)
         self._veiculo(loja, "Kombi", "FAM1A01")
         self._horario_da_loja(loja, datetime.time(9), datetime.time(18))
         # Cão sem gigante e sem gato: São Caetano + pet gigante dá zero resultado.
@@ -880,8 +889,8 @@ class Command(BaseCommand):
             taxi_dog_modo=Fornecedor.TaxiDogModo.COM_TAXA,
             taxi_dog_preco_centavos=PRECO_TAXI_DOG_PERTINHO_CENTAVOS,
         )
-        self._profissional(loja, "Rita", Profissional.Funcao.ATENDE)
-        self._profissional(loja, "Beto", Profissional.Funcao.DIRIGE)
+        self._profissional(loja, "Rita", atende=True)
+        self._profissional(loja, "Beto", dirige=True)
         self._veiculo(loja, "Fiorino", "PRT1A01")
         self._horario_da_loja(loja, datetime.time(9), datetime.time(18), dias=range(6))  # seg a sáb
         self._catalogo_completo(loja, OFERTA_COMPLETA)
@@ -951,9 +960,14 @@ class Command(BaseCommand):
             teto_tempo_fora_minutos=TETO_TEMPO_FORA_MINUTOS,
             taxi_dog_modo=Fornecedor.TaxiDogModo.INCLUSO,
         )
+        # G134 (T-091): o Paulo atende E dirige — a pessoa que testa a trava "não
+        # está num banho e numa viagem no mesmo horário". Escolhido como motorista
+        # numa viagem em que tem banho, a montagem recusa e diz o horário; com uma
+        # viagem dele montada, a grade do tutor tira o Paulo daquela janela. A
+        # ordem de cadastro fica a de sempre (o primeiro livre é por id, §10.8 D1).
         for nome in ("Renata", "Paulo", "Sônia"):
-            self._profissional(loja, nome, Profissional.Funcao.ATENDE)
-        self._profissional(loja, "Valdir", Profissional.Funcao.DIRIGE)
+            self._profissional(loja, nome, atende=True, dirige=nome == "Paulo")
+        self._profissional(loja, "Valdir", dirige=True)
         self._veiculo(loja, "Fiorino", "BOM1A01")
         self._horario_da_loja(loja, datetime.time(8), datetime.time(18), dias=range(6))  # seg a sáb
         self._catalogo_completo(loja, OFERTA_COMPLETA)
@@ -1193,6 +1207,31 @@ class Command(BaseCommand):
             fornecedor.telefone_contato = f"114000{fornecedor.pk % 10000:04d}"
             fornecedor.save(update_fields=["telefone_contato", "atualizado_em"])
 
+    def _mudancas_pendentes(self):
+        """T-071 (09/12/2026, Thábata — dados de teste sem montar nada no Admin): no
+        cenário de desenvolvimento, o Amigo Fiel pede uma chave Pix nova e o Banho &
+        Cia, um endereço novo da loja — os dois esperando a dona aprovar (§17.11.19
+        C16). Passam pelo serviço do dono (`fornecedores.mudancas`), nunca escritos à
+        mão. Só quando nunca houve: rodar de novo não refaz o pedido que a equipe já
+        aprovou ou recusou, nem o que o dono cancelou depois — o que já tem decisão no
+        histórico fica como está."""
+        for nome, pedir in (
+            (AMIGO_FIEL, self._pedir_chave_nova),
+            (BANHO_E_CIA, self._pedir_endereco_novo),
+        ):
+            fornecedor = Fornecedor.objects.filter(nome=nome, status=Fornecedor.Status.APROVADO).select_related("empresa").first()
+            if fornecedor is None or fornecedor.acoes_administrativas.filter(mudanca__isnull=False).exists():
+                continue
+            pedir(fornecedor)
+
+    def _pedir_chave_nova(self, fornecedor):
+        if fornecedor.empresa.chave_pix_nova is None:
+            pedir_troca_de_chave_pix(fornecedor.empresa, TipoDeChave.EMAIL, CHAVE_PIX_NOVA_DO_SEED, confirmou=True)
+
+    def _pedir_endereco_novo(self, fornecedor):
+        if fornecedor.endereco_novo_cep is None:
+            pedir_troca_de_endereco(fornecedor, ENDERECO_NOVO_DO_SEED)
+
     def _completar_coordenada_dos_pet_shops(self):
         """T-038 — todo Pet Shop do seed tem a coordenada da loja, que a dona
         digitaria na aprovação (§17.11.19 A9): a busca (T-039) mede o km dela. Como
@@ -1237,11 +1276,17 @@ class Command(BaseCommand):
         if not fornecedor.veiculos.filter(apelido=apelido).exists():
             criar_veiculo(fornecedor, apelido, placa, capacidade_pets=4)
 
-    def _profissional(self, fornecedor, nome, funcao):
-        """Sem login (`user` nulo, §3.2) e sem serviço: é uma linha simples."""
-        profissional, _ = Profissional.objects.get_or_create(
-            fornecedor=fornecedor, nome=nome, defaults={"funcao": funcao}
+    def _profissional(self, fornecedor, nome, *, atende=False, dirige=False):
+        """Sem login (`user` nulo, §3.2) e sem serviço: é uma linha simples. Já
+        existindo, ganha a função do cenário que ainda não tem — só acrescenta
+        (G134): a carga nunca tira de alguém uma função que tem compromisso."""
+        profissional, criado = Profissional.objects.get_or_create(
+            fornecedor=fornecedor, nome=nome, defaults={"atende": atende, "dirige": dirige}
         )
+        if not criado and ((atende and not profissional.atende) or (dirige and not profissional.dirige)):
+            profissional.atende = profissional.atende or atende
+            profissional.dirige = profissional.dirige or dirige
+            profissional.save(update_fields=["atende", "dirige", "atualizado_em"])
         return profissional
 
     def _horario_da_loja(self, fornecedor, inicio, fim, profissional=None, dias=range(7)):
@@ -1498,9 +1543,9 @@ class Command(BaseCommand):
             falhas.append(f"'{fornecedor.nome}' é MOVEL e tem Veiculo (§3.9.2).")
         for fornecedor in Fornecedor.objects.filter(tipo=Fornecedor.Tipo.FIXO, vans__isnull=False).distinct():
             falhas.append(f"'{fornecedor.nome}' é FIXO e tem Van (§3.9.2).")
-        motoristas = Agendamento.objects.filter(profissional__funcao=Profissional.Funcao.DIRIGE).count()
+        motoristas = Agendamento.objects.filter(profissional__isnull=False, profissional__atende=False).count()
         if motoristas:
-            falhas.append(f"{motoristas} agendamento(s) com profissional DIRIGE — motorista não é recurso (§3.2).")
+            falhas.append(f"{motoristas} agendamento(s) com profissional que não atende — só dirigir não é recurso (§3.2).")
         for fornecedor in Fornecedor.objects.filter(nome=PATINHAS_SCS):
             celulas = PrecoServico.objects.filter(item_catalogo__fornecedor=fornecedor).count()
             if celulas:

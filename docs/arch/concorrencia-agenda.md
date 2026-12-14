@@ -10,18 +10,9 @@
  
 ### 10.2 As constraints do banco
  
-**Quatro, todas no mesmo formato** — possível porque `funcao` é exclusiva (`docs/arch/modelagem-dados.md` §3.2) e porque a
-van entrou no `Agendamento` (`docs/arch/modelagem-dados.md` §3.5.5.4):
-
-> ⚠️ ***A premissa caiu em 13/12/2026*** *(Thábata, `architecture.md` G134)*: a função deixa de
-> ser exclusiva, e a mesma pessoa **não pode ter taxi dog e banho no mesmo horário**. Essa trava
-> cruza `agendamento.profissional_id` com `viagem_taxi_dog.motorista_id`, duas tabelas, e não
-> cabe num `EXCLUDE`. Se ela fica num trigger ou no serviço, com `FOR UPDATE` no `Profissional`
-> em todo caminho (reserva, remarcação, remanejo, montar viagem, trocar motorista), **ainda vai
-> ser decidido com o arquiteto** (G134 (a)). Já decidido *(Thábata, 13/12, G134 (f))*: a trava
-> **só recusa o conflito** — quem atende e dirige é raro, o dono fecha a agenda de banho dessa
-> pessoa no horário do taxi dog (`Bloqueio`), e **o §10.8 D2 não muda**: a viagem não tira
-> capacidade sozinha. As quatro de baixo continuam valendo.
+**Quatro exclusion constraints, todas no mesmo formato** — cada uma numa tabela só, porque a
+van entrou no `Agendamento` (`docs/arch/modelagem-dados.md` §3.5.5.4) — **e um trigger** para a
+ocupação que cruza duas tabelas: a pessoa que atende e dirige (G134, logo abaixo).
  
 ```sql
 -- profissional não dá dois banhos ao mesmo tempo (fornecedor FIXO)
@@ -50,6 +41,60 @@ ALTER TABLE viagem_taxi_dog ADD CONSTRAINT veiculo_sem_sobreposicao
 ```
  
 **`AGUARDANDO_PAGAMENTO` entra na lista** — é o que trava o slot durante os 20 minutos.
+
+#### ✅ A mesma pessoa não está num banho e numa viagem do taxi dog *(13/12/2026, G134 — T-091)*
+
+Até 13/12 a função do profissional era exclusiva, e as duas ocupações — banho
+(`agendamento.profissional_id`) e viagem (`viagem_taxi_dog.motorista_id`) — nunca se cruzavam.
+Com as funções não exclusivas (`docs/arch/modelagem-dados.md` §3.2), cruzam, e a invariante é
+do mesmo tipo das quatro acima — **uma pessoa em dois lugares** —, então mora no **banco**
+(`architecture.md` §4.19). Como cruza duas tabelas, **não cabe numa exclusion constraint**: é
+um trigger, `motorista_sem_banho_no_horario` (`agendamentos/0025`).
+
+```
+AFTER INSERT ON agendamento                     WHEN profissional_id não nulo e status ativo
+AFTER UPDATE OF profissional_id, inicio, fim, status ON agendamento
+                                                WHEN o que ocupa MUDOU (pessoa, horário, ou o
+                                                status VOLTOU a ser ativo) e o novo é ativo
+AFTER INSERT OR UPDATE OF motorista_id, janela_inicio, janela_fim ON viagem_taxi_dog
+
+  1. FOR UPDATE no Profissional
+  2. procura a ocupação do outro lado: tstzrange(...) && tstzrange(...), borda '[)',
+     status ativos no agendamento; a viagem não tem status (desfeita = apagada)
+  3. achou → RAISE ERRCODE 'exclusion_violation', CONSTRAINT 'motorista_sem_banho_no_horario'
+```
+
+- **Por que o `FOR UPDATE` no Profissional (passo 1).** Em `READ COMMITTED`, duas transações
+  — uma gravando o banho, outra a viagem — não se enxergariam. A trava serializa as duas na
+  linha da pessoa, que **já é a linha que a reserva do fixo, o remanejo, a remarcação e o
+  bloqueio travam** (§10.9 E): quem chega depois espera, e a consulta seguinte, com snapshot
+  novo, enxerga o que o outro comitou. Para quem já travou a pessoa (o serviço), é no-op.
+  Efeito colateral: dois INSERTs crus do mesmo profissional agora **esperam um ao outro** (antes,
+  com a constraint DEFERRED, os dois passavam e o segundo falhava só no COMMIT) — o desfecho é o
+  mesmo, a `ExclusionViolation` no COMMIT; `test_concorrencia_real_a_segunda_transacao_falha_no_commit`
+  mostra a espera.
+- **Por que o `WHEN` filtra as transições.** Uma transição que sai do ativo ou continua nele
+  (`AGENDADO → EM_ANDAMENTO`, `→ CANCELADO`) não muda o que ocupa — e, se disparasse, toda
+  transição passaria a travar o Profissional **depois** do Agendamento, contra a ordem do §10.9:
+  deadlock com o fechar o dia.
+- **`exclusion_violation`, e não outro código:** chega ao Python como `ExclusionViolation`, e os
+  tradutores do §10.6 (reserva, remanejo) já o entendem — *"Esse horário acabou de ser
+  ocupado."* A montagem do taxi dog o nomeia.
+- **NOT DEFERRABLE** (trigger comum): não há troca que passe por um estado intermediário com
+  banho × viagem sobrepostos — o remanejo troca banho com banho, e a troca de motorista entre
+  viagens é o G128 (skill `migration-segura`).
+- **As portas falam antes do banco, com o horário:** a montagem (`criar_viagem`, *"Trocar
+  motorista ou veículo"*) trava a pessoa e diz *"{Nome} tem banho marcado das 14h às 15h.
+  Escolha outro motorista, ou passe o banho para outra pessoa na agenda do dia."*; o remanejo,
+  *"{Nome} está dirigindo o taxi dog das 14h às 15h."* O trigger é a garantia para a porta que
+  esquecer — inclusive Admin, shell e as que ainda não existem.
+- **O lado da oferta (§4.18):** a grade do fixo tira a pessoa da janela da viagem dela
+  (§10.8 D2), e o menu *"…"* da agenda não a oferece para remanejar.
+
+**Descartados:** só no serviço, sem trigger (como o *"pet não está em dois lugares"*, §10.9) —
+a invariante é de recurso, como as quatro do §10.2, e esta tarefa já tinha migration; tabela de
+"ocupação" única com exclusion constraint (banho e viagem gravando a mesma linha) — duplicação
+que diverge; `CONSTRAINT TRIGGER DEFERRABLE` — sem caso de remanejo que precise.
  
 **E dois CHECKs que fecham o furo do nulo** — *§10.8 D1.* `profissional_id WITH =`
 não compara nulo com nada: sem eles, um agendamento sem recurso escaparia da trava.
@@ -153,7 +198,7 @@ Nunca "erro interno". ✅ Vale para `ExclusionViolation` **e** para `DeadlockDet
 | # | Pergunta | Decisão |
 |---|---|---|
 | D1 | Quando o recurso é atribuído? | **Na criação**, em `AGUARDANDO_PAGAMENTO`. CHECK `agendamento_um_recurso`. `SET CONSTRAINTS … IMMEDIATE` na criação; `DEFERRED` no remanejo. **Primeiro livre, por ordem de cadastro**. ✅ No móvel: primeiro livre **na ordem de preferência da van escolhida** — escolhidas desta parada → livres não escolhidas em parada sobreposta → escolhidas de outra (`docs/arch/modelagem-dados.md` §3.5.5.10). Sem escolha, segue a ordem de cadastro |
-| D2 | Capacidade do fixo | **Derivada** dos profissionais `ATENDE`. O cálculo respeita `RegraDisponibilidade.profissional_id` quando preenchido e desconta `Bloqueio`. **Sem tela nova** — regra por profissional via Admin |
+| D2 | Capacidade do fixo | **Derivada** dos profissionais que atendem. O cálculo respeita `RegraDisponibilidade.profissional_id` quando preenchido e desconta `Bloqueio` — ✅ *(13/12/2026, G134)* e as **viagens do taxi dog** de quem também dirige. **Sem tela nova** — regra por profissional via Admin; ✅ *(T-091)* fechar a agenda de **uma pessoa num dia** pela folha *"Fechar"* de Horários (*"De quem"*, `docs/arch/telas.md` §17.11.10) |
 | D3 | Concorrência do teto Σ vagas ≤ vans | `SELECT FOR UPDATE` no `Fornecedor`, em todo caminho que altera o teto — **inclusive desativar `Van`** |
 | D3b | Agendamentos ativos ≤ `vagas` da parada | `SELECT FOR UPDATE` na `ParadaMovel` antes de contar. Multi-pet trava uma vez e conta +N |
 | D4 | Desempate da ordem de lock | `(inicio, recurso_id)` nas inserções; `(inicio, id)` em linhas existentes |
@@ -179,7 +224,7 @@ nunca "erro interno".
   profissional trava o mesmo registro. Fecha a corrida reserva × bloqueio. **E o outro lado de
   "agenda livre, reserva travada" (`docs/arch/modelagem-dados.md` §3.5.3):** bloqueio com agendamento ativo dentro de `[inicio, fim)`
   é **recusado** — fechar horário com reserva é "fechar o dia" (`cancelamentos.md` §5.1), fora desta
-  etapa. Bloqueio da **loja inteira** trava todos os `ATENDE` ativos, em ordem de id. **O Admin do
+  etapa. Bloqueio da **loja inteira** trava todos os ativos que atendem, em ordem de id. **O Admin do
   `Bloqueio` passa pelo serviço**, como o da `ParadaMovel`.
 - **F** — Móvel sequencial: o pet seguinte vai numa parada posterior e tenta primeiro a van do pet
   anterior (`multiplos-pets.md` §3.3). ✅ **Vale mesmo que a vaga seguinte tenha
@@ -219,7 +264,7 @@ nunca "erro interno".
   outra; `DeadlockDetected` é o que §10.6 já traduz.
 - ✅ ***Fechar o dia e remarcar levando o Pix*** *(13/12/2026, T-035)*. **O fechamento** trava
   `Pet` → `Reserva` → `Fornecedor` (`FOR UPDATE`: serializa com a criação, que pega `KEY SHARE` nele)
-  → `ParadaMovel` (móvel) ou todos os `Profissional` `ATENDE` por id (fixo) → **`ViagemTaxiDog` →
+  → `ParadaMovel` (móvel) ou todos os `Profissional` que atendem, por id (fixo) → **`ViagemTaxiDog` →
   `ParadaTaxiDog`** (por id) → `Agendamento` em `(inicio, id)`. A viagem e as paradas entram
   **antes** do agendamento porque *"a parada com história segura a reserva"* (`cancelamentos.md`
   §5.3) é decidida sob a trava, e o *"Cheguei"* do motorista (`_tocar`) trava viagem → paradas e só
@@ -231,6 +276,17 @@ nunca "erro interno".
   `ReservaFechada` → INSERT da `Reserva` nova (`KEY SHARE` no `Fornecedor`) → `ParadaMovel` →
   `Van`/`Profissional` → `Agendamento`, com o pet livre conferido como na criação. Riscos
   registrados: `architecture.md` G137 (a) (remanejo em lote) e (b) (sem teste com threads).
+- ✅ ***A viagem do taxi dog trava o motorista antes*** *(13/12/2026, T-091 — G134)*. Montar a
+  viagem (`criar_viagem`) pega **`KEY SHARE` no `Fornecedor`** (com `SET CONSTRAINTS ALL
+  IMMEDIATE`), depois o **`Profissional`** (o motorista, relido sob a trava: é a linha travada que
+  se confere — dirige, ativo), e só então insere a viagem. *"Trocar motorista ou veículo"* trava o
+  **`Profissional` antes da `ViagemTaxiDog`**. É a ordem do fechamento (`Fornecedor` →
+  `Profissional` → `ViagemTaxiDog`): sem o `KEY SHARE` no topo, a FK adiada da viagem pediria o
+  Fornecedor só no `COMMIT`, segurando o motorista, enquanto o fechar o dia segura o Fornecedor e
+  espera as pessoas — deadlock (achado do `revisor-de-agenda`, com teste). O trigger
+  `motorista_sem_banho_no_horario` trava a pessoa de novo, no-op para quem já a travou.
+  **Tirar uma função ou desativar** (`funcoes_do_profissional.conferir_mudanca_de_funcao`, o
+  Admin do Profissional) trava a mesma linha antes de procurar banho ou viagem por terminar.
 - ⚠️ **Toda constraint imediata na criação — `SET CONSTRAINTS ALL IMMEDIATE`, não só as duas de
   §10.2.** A FK do Django é `DEFERRABLE INITIALLY DEFERRED`, e o lock implícito dela (`KEY SHARE` na
   linha referenciada) só entraria no `COMMIT`, **fora da ordem da cadeia**: a reserva, já segurando a
@@ -343,10 +399,8 @@ direito com `desativar_van`, que trava a mesma linha.
 > fornecedor, e remanejar é o ato dele de **sobrepor a própria declaração** (`architecture.md` §4.21) — bloquear
 > seria o sistema discutindo com quem já decidiu. O que continua valendo é o que ele não pode
 > desfazer: a trava de sobreposição no banco e a aptidão do recurso (ativo, do mesmo
-> fornecedor, com `ATENDE` — `docs/arch/modelagem-dados.md` §3.2, quem só dirige não dá banho).
-> ✅ *(13/12/2026, G134)* Com a função não exclusiva, o remanejo também não pode levar o banho
-> para quem está numa viagem de taxi dog no mesmo horário — a trava nova do §10.2, ainda a
-> decidir com o arquiteto (G134 (a)).
+> fornecedor, **atende** — `docs/arch/modelagem-dados.md` §3.2: quem só dirige não dá banho) —
+> ✅ *(13/12/2026, G134)* e a pessoa não estar dirigindo o taxi dog naquele horário.
  
 **Remanejar para o recurso que já está lá é no-op silencioso, sem evento** — senão salvar o
 form do Admin sem tocar no campo viraria erro.

@@ -1,7 +1,8 @@
 """Cálculo de disponibilidade do fornecedor FIXO — §3.5.3, §10.8 D2.
 
-Exceção legítima ao ORM citada em §2.3: quatro queries (profissionais, regras
-do dia, bloqueios e agendamentos que tocam o dia) e o cálculo em Python.
+Exceção legítima ao ORM citada em §2.3: cinco queries (profissionais, regras
+do dia, bloqueios, agendamentos e viagens do taxi dog que tocam o dia) e o
+cálculo em Python.
 Nada de HTTP (§4.1) — a E2.4 e o worker chamam daqui.
 
 Hora de regra é PAREDE no fuso do projeto; a conversão para UTC acontece
@@ -19,6 +20,7 @@ from collections import defaultdict
 from django.db import transaction
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, Bloqueio, RegraDisponibilidade
+from agendamentos.models.taxi_dog import ViagemTaxiDog
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional
 from fornecedores.services import TipoFornecedorInvalido
 from nucleo.tempo import fuso_parede, instante_local
@@ -55,8 +57,8 @@ class HorarioLivre:
 def validar_declaracao(fornecedor, profissional=None):
     """Vale para `RegraDisponibilidade` e `Bloqueio`: só em fornecedor FIXO
     (no móvel a `ParadaMovel` faz esse papel, §3.5.5.1); e o profissional,
-    quando há, é do mesmo fornecedor e ATENDE (§3.2 — quem dirige não dá
-    banho, não tem jornada de atendimento)."""
+    quando há, é do mesmo fornecedor e atende (§3.2 — quem só dirige não tem
+    jornada de atendimento; quem atende e dirige tem, G134)."""
     if fornecedor.tipo != Fornecedor.Tipo.FIXO:
         raise TipoFornecedorInvalido(
             "Regra de disponibilidade e bloqueio só existem em fornecedor fixo (§3.5.3)."
@@ -64,8 +66,8 @@ def validar_declaracao(fornecedor, profissional=None):
     if profissional is not None:
         if profissional.fornecedor_id != fornecedor.id:
             raise ProfissionalInvalido("O profissional é de outro fornecedor.")
-        if profissional.funcao != Profissional.Funcao.ATENDE:
-            raise ProfissionalInvalido("Só quem ATENDE tem disponibilidade — motorista não dá banho (§3.2).")
+        if not profissional.atende:
+            raise ProfissionalInvalido("Só quem atende tem disponibilidade de banho (§3.2).")
 
 
 def criar_regra_disponibilidade(fornecedor, dia_semana, hora_inicio, hora_fim, profissional=None):
@@ -87,7 +89,7 @@ def _travar_profissionais(fornecedor, profissional):
     travados = Profissional.objects.select_for_update().order_by("id")
     if profissional is not None:
         return list(travados.filter(pk=profissional.pk))
-    return list(travados.filter(fornecedor=fornecedor, funcao=Profissional.Funcao.ATENDE, ativo=True))
+    return list(travados.filter(fornecedor=fornecedor, atende=True, ativo=True))
 
 
 @transaction.atomic
@@ -137,13 +139,18 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos, *, ignorar=())
     que a remarcação está movendo (T-027). Sem isso, mover o Thor das 10h para
     as 10h30 com a Amanda esbarraria no próprio horário velho.
 
-    §10.8 D2, por profissional ATENDE ativo do fornecedor:
+    §10.8 D2, por profissional que atende e está ativo no fornecedor:
     - com regra própria no dia da semana, valem SÓ as dele; sem, vale a da loja;
     - o atendimento inteiro `[inicio, inicio + duracao)` cabe dentro de UMA
       regra — não atravessa o intervalo entre duas (9–12 e 13–18);
     - descontam-se os `Bloqueio` dele e os da loja inteira, e os `Agendamento`
       em `STATUS_ATIVOS` — sobreposição meio-aberta `[)`, a mesma semântica da
-      constraint `profissional_sem_sobreposicao` (§10.2).
+      constraint `profissional_sem_sobreposicao` (§10.2);
+    - e as viagens do taxi dog em que ele é o motorista (G134, T-091): quem
+      atende e dirige não está livre para banho enquanto dirige — a mesma regra
+      que o trigger `motorista_sem_banho_no_horario` impõe, aqui do lado da
+      oferta (§4.18: o que a grade mostra, a reserva aceita). O tempo é a janela
+      da viagem, o único que o sistema enxerga (§4.22).
     """
     if fornecedor.tipo != Fornecedor.Tipo.FIXO:
         raise TipoFornecedorInvalido("Disponibilidade derivada é do fornecedor fixo; no móvel é a vaga (§3.5.5.1).")
@@ -154,10 +161,8 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos, *, ignorar=())
     janela_inicio = instante_local(data_local, datetime.time.min)
     janela_fim = instante_local(data_local + datetime.timedelta(days=1), datetime.time.min)
 
-    # Quatro queries; o resto é Python.
-    profissionais = list(
-        fornecedor.profissionais.filter(ativo=True, funcao=Profissional.Funcao.ATENDE).order_by("id")
-    )
+    # Cinco queries; o resto é Python.
+    profissionais = list(fornecedor.profissionais.filter(ativo=True, atende=True).order_by("id"))
     regras = RegraDisponibilidade.objects.filter(fornecedor=fornecedor, dia_semana=data_local.weekday())
     bloqueios = Bloqueio.objects.filter(fornecedor=fornecedor, inicio__lt=janela_fim, fim__gt=janela_inicio)
     ocupacoes = Agendamento.objects.filter(
@@ -166,6 +171,13 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos, *, ignorar=())
         inicio__lt=janela_fim,
         fim__gt=janela_inicio,
     ).exclude(pk__in=ignorar).only("profissional_id", "inicio", "fim")
+    # Toda viagem de quem atende — não só de quem tem `dirige` hoje: o trigger do
+    # banco conta qualquer viagem da pessoa, e a grade não pode prometer menos.
+    viagens = ViagemTaxiDog.objects.filter(
+        motorista__in=profissionais,
+        janela_inicio__lt=janela_fim,
+        janela_fim__gt=janela_inicio,
+    ).only("motorista_id", "janela_inicio", "janela_fim")
 
     regras_por_dono = defaultdict(list)  # None = a loja
     for regra in regras:
@@ -175,6 +187,8 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos, *, ignorar=())
         intervalos_ocupados[bloqueio.profissional_id].append((bloqueio.inicio, bloqueio.fim))
     for ocupacao in ocupacoes:
         intervalos_ocupados[ocupacao.profissional_id].append((ocupacao.inicio, ocupacao.fim))
+    for viagem in viagens:
+        intervalos_ocupados[viagem.motorista_id].append((viagem.janela_inicio, viagem.janela_fim))
 
     livres = defaultdict(list)  # inicio em UTC → profissionais, já por id; só entra quem está livre
     for profissional in profissionais:

@@ -22,10 +22,12 @@ import dataclasses
 import enum
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
 from agendamentos.models import PadraoParadaMovel, ParadaMovel, RegraDisponibilidade
+from agendamentos.services.funcoes_do_profissional import conferir_mudanca_de_funcao
 from catalogo.models import ItemCatalogo
 from catalogo.services import celulas_vendaveis
 from contas.models import Membro
@@ -37,7 +39,6 @@ from .validadores import so_digitos
 
 Status = Fornecedor.Status
 Tipo = Fornecedor.Tipo
-Funcao = Profissional.Funcao
 
 STATUS_EDITAVEIS = frozenset({Status.RASCUNHO, Status.RECUSADO})
 
@@ -174,12 +175,17 @@ def tem_onde_atende(fornecedor):
 
 def faltas_da_equipe(fornecedor):
     """O que falta em "Equipe e vans" (mock 11): ao menos uma pessoa que atende, e
-    no Pet Móvel ao menos uma van — é ela que limita os horários abertos."""
+    no Pet Móvel ao menos uma van — é ela que limita os horários abertos — e ao
+    menos uma pessoa que dirige: a van só chega ao tutor com alguém ao volante
+    (G134, Thábata 13/12/2026). Pode ser a mesma pessoa que atende."""
     faltas = []
+    equipe = Profissional.objects.filter(fornecedor=fornecedor, ativo=True)
     if fornecedor.tipo == Tipo.MOVEL and not Van.objects.filter(fornecedor=fornecedor, ativa=True).exists():
         faltas.append("uma van")
-    if not Profissional.objects.filter(fornecedor=fornecedor, ativo=True, funcao=Funcao.ATENDE).exists():
+    if not equipe.filter(atende=True).exists():
         faltas.append("uma pessoa que atende")
+    if fornecedor.tipo == Tipo.MOVEL and not equipe.filter(dirige=True).exists():
+        faltas.append("uma pessoa que dirige a van")
     return faltas
 
 
@@ -403,12 +409,11 @@ class EnderecoDaLoja:
     bairro_texto: str
 
 
-def salvar_endereco_da_loja(fornecedor, endereco):
-    """Pet Shop: o endereço da loja. A região sai do CEP pelo mesmo mecanismo do
-    Admin (`services.derivar_regiao_do_endereco`, §3.8.1) — e a consulta ao ViaCEP
-    acontece ANTES da transação (G80). A coordenada é da dona, na aprovação (A9)."""
-    if fornecedor.tipo != Tipo.FIXO:
-        raise services.TipoFornecedorInvalido("O endereço da loja é do Pet Shop.")
+def conferir_endereco_da_loja(endereco):
+    """Os campos digitados, limpos, num `EnderecoDaLoja` — ou `DadoRecusado` com o
+    erro de cada campo. Regra única do cadastro (T-070) e do endereço novo pendente
+    (T-071, `mudancas.pedir_troca_de_endereco`). O CEP sai sem conferência: quem o
+    normaliza e deriva a região é `services.derivar_regiao_do_endereco`."""
     erros = {}
     logradouro = (endereco.logradouro or "").strip()[:_TAMANHO_DA_RUA]
     numero = (endereco.numero or "").strip()
@@ -423,15 +428,31 @@ def salvar_endereco_da_loja(fornecedor, endereco):
         erros["complemento"] = f"O complemento tem até {_TAMANHO_DO_COMPLEMENTO} caracteres."
     if erros:
         raise DadoRecusado(erros)
+    return EnderecoDaLoja(
+        cep=endereco.cep,
+        logradouro=logradouro,
+        numero=numero.upper() if numero.lower() == "s/n" else numero,
+        complemento=complemento,
+        bairro_texto=(endereco.bairro_texto or "").strip()[:_TAMANHO_DO_BAIRRO],
+    )
+
+
+def salvar_endereco_da_loja(fornecedor, endereco):
+    """Pet Shop: o endereço da loja. A região sai do CEP pelo mesmo mecanismo do
+    Admin (`services.derivar_regiao_do_endereco`, §3.8.1) — e a consulta ao ViaCEP
+    acontece ANTES da transação (G80). A coordenada é da dona, na aprovação (A9)."""
+    if fornecedor.tipo != Tipo.FIXO:
+        raise services.TipoFornecedorInvalido("O endereço da loja é do Pet Shop.")
+    limpo = conferir_endereco_da_loja(endereco)
     candidato = Fornecedor(pk=fornecedor.pk, endereco_cep=endereco.cep, endereco_regiao=fornecedor.endereco_regiao)
     regiao = services.derivar_regiao_do_endereco(candidato)
     with transaction.atomic():
         atual = _travar_editavel(fornecedor)
         atual.endereco_cep = candidato.endereco_cep
-        atual.endereco_logradouro = logradouro
-        atual.endereco_numero = numero.upper() if numero.lower() == "s/n" else numero
-        atual.endereco_complemento = complemento
-        atual.endereco_bairro_texto = (endereco.bairro_texto or "").strip()[:_TAMANHO_DO_BAIRRO]
+        atual.endereco_logradouro = limpo.logradouro
+        atual.endereco_numero = limpo.numero
+        atual.endereco_complemento = limpo.complemento
+        atual.endereco_bairro_texto = limpo.bairro_texto
         atual.endereco_regiao = regiao
         atual.save(
             update_fields=[
@@ -460,45 +481,53 @@ def salvar_area_do_movel(fornecedor, escolhas):
 # ─── Etapa 4: equipe e vans ───
 
 MENSAGEM_NOME_DA_PESSOA = "Informe o nome."
-MENSAGEM_FUNCAO = "Escolha o que a pessoa faz."
-MENSAGEM_DIRIGE_NO_MOVEL = "No Pet Móvel não há taxi dog: a van já vai até o tutor."
+MENSAGEM_FUNCAO = "Marque o que a pessoa faz: atende, dirige ou as duas coisas."
 MENSAGEM_APELIDO = "Informe o apelido da van."
 MENSAGEM_EM_USO = "Esta {coisa} já está nos horários. Tire-a de lá antes de remover."
 _TAMANHO_DO_NOME_DA_PESSOA = Profissional._meta.get_field("nome").max_length
 _TAMANHO_DO_APELIDO = Van._meta.get_field("apelido").max_length
 
 
-def _conferir_pessoa(fornecedor, nome, funcao):
+def _conferir_pessoa(nome, atende, dirige):
     erros = {}
     nome = (nome or "").strip()
     if not nome:
         erros["nome"] = MENSAGEM_NOME_DA_PESSOA
     elif len(nome) > _TAMANHO_DO_NOME_DA_PESSOA:
         erros["nome"] = f"O nome tem até {_TAMANHO_DO_NOME_DA_PESSOA} caracteres."
-    if funcao not in Funcao.values:
+    if not (atende or dirige):
+        # O CHECK `profissional_tem_funcao` diria o mesmo; aqui vem no campo (§3.2, G134).
         erros["funcao"] = MENSAGEM_FUNCAO
-    elif funcao == Funcao.DIRIGE and fornecedor.tipo != Tipo.FIXO:
-        # Função exclusiva (§3.2); quem dirige é do taxi dog, que é só do Pet Shop.
-        erros["funcao"] = MENSAGEM_DIRIGE_NO_MOVEL
     if erros:
         raise DadoRecusado(erros)
     return nome
 
 
-def adicionar_pessoa(fornecedor, nome, funcao):
+def adicionar_pessoa(fornecedor, nome, *, atende, dirige):
+    """A mesma pessoa pode atender e dirigir (G134) — no Pet Shop, o taxi dog;
+    no Pet Móvel, a van."""
+    atende, dirige = bool(atende), bool(dirige)
     with transaction.atomic():
         atual = _travar_editavel(fornecedor)
-        nome = _conferir_pessoa(atual, nome, funcao)
-        return Profissional.objects.create(fornecedor=atual, nome=nome, funcao=funcao)
+        nome = _conferir_pessoa(nome, atende, dirige)
+        return Profissional.objects.create(fornecedor=atual, nome=nome, atende=atende, dirige=dirige)
 
 
-def editar_pessoa(fornecedor, pessoa, nome, funcao):
+def editar_pessoa(fornecedor, pessoa, nome, *, atende, dirige):
+    atende, dirige = bool(atende), bool(dirige)
     with transaction.atomic():
-        atual = _travar_editavel(fornecedor)
-        nome = _conferir_pessoa(atual, nome, funcao)
+        _travar_editavel(fornecedor)
+        nome = _conferir_pessoa(nome, atende, dirige)
         pessoa.nome = nome
-        pessoa.funcao = funcao
-        pessoa.save(update_fields=["nome", "funcao", "atualizado_em"])
+        pessoa.atende = atende
+        pessoa.dirige = dirige
+        # O cadastro em rascunho ainda não tem agenda, mas a regra é a mesma do
+        # Admin: tirar a função de quem tem banho ou viagem por terminar é recusado.
+        try:
+            conferir_mudanca_de_funcao(pessoa)
+        except ValidationError as erro:
+            raise DadoRecusado({"funcao": " ".join(erro.messages)}) from erro
+        pessoa.save(update_fields=["nome", "atende", "dirige", "atualizado_em"])
         return pessoa
 
 

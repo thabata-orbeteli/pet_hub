@@ -77,4 +77,5 @@
 - T-066 · fila sem supervisão: PAT só das sessões + `main` só por PR mergeado · descartado: a fila roda na nuvem; o rodar-fila.sh local não é usado — riscos guardados no G135 (13/12/2026, Thábata)
 - T-035 · painel: fechar o dia, relatório básico, minha confiabilidade · #162
 - T-070 · cadastro do fornecedor · #163
+- T-071 · chave Pix e mudanças pendentes · #168
 - T-041 · rate limit no login, criar conta, esqueci a senha e `/busca/regiao/` + prazo total do ViaCEP · #169

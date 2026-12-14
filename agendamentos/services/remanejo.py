@@ -28,9 +28,11 @@ linha.
 from django.db import connection, transaction
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, TipoEvento
+from agendamentos.models.taxi_dog import ViagemTaxiDog
 from agendamentos.services.eventos import registrar_evento
 from agendamentos.services.reserva import MENSAGEM_HORARIO_OCUPADO, HorarioOcupado, traduzindo_concorrencia
 from fornecedores.models import Fornecedor, Profissional, Van
+from nucleo.tempo import hora_parede
 
 # §10.9 — "os nomes das duas constraints continuam contrato, do remanejo (E2.5)
 # e dos testes". Este é o uso previsto.
@@ -79,9 +81,24 @@ def validar_recurso(agendamento, recurso):
     else:
         if not recurso.ativo:
             raise RemanejoInvalido(f"{recurso.nome} não está mais ativo.")
-        # §3.2 — a função é exclusiva: quem dirige não dá banho.
-        if recurso.funcao != Profissional.Funcao.ATENDE:
-            raise RemanejoInvalido(f"{recurso.nome} é motorista, não atende (§3.2).")
+        # §3.2 — só quem atende dá banho (quem também dirige, atende: G134).
+        if not recurso.atende:
+            raise RemanejoInvalido(f"{recurso.nome} só dirige, não atende (§3.2).")
+        # G134 — quem atende e dirige não pega banho na janela de uma viagem dele.
+        # A trava é do banco (`motorista_sem_banho_no_horario`); aqui é a mensagem
+        # que diz por quê, em vez do "horário ocupado" genérico.
+        viagem = (
+            ViagemTaxiDog.objects.filter(
+                motorista_id=recurso.pk, janela_inicio__lt=agendamento.fim, janela_fim__gt=agendamento.inicio
+            )
+            .order_by("janela_inicio", "id")
+            .first()
+        )
+        if viagem is not None:
+            raise RemanejoInvalido(
+                f"{recurso.nome} está dirigindo o taxi dog das {hora_parede(viagem.janela_inicio)} "
+                f"às {hora_parede(viagem.janela_fim)}."
+            )
     return campo
 
 

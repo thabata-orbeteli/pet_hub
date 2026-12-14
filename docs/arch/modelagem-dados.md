@@ -90,28 +90,34 @@ Fornecedor        a UNIDADE de atendimento
                   empresa_id                     ← 3.9
                   tipo   FIXO | MOVEL
 Profissional      fornecedor_id, nome, ativo,
-                  funcao       ATENDE | DIRIGE      ← EXCLUSIVO
+                  atende       bool   ← dá banho e tosa
+                  dirige       bool   ← taxi dog (Pet Shop) ou a van (Pet Móvel)
+                  CHECK profissional_tem_funcao: atende OR dirige
                   user_id      NULO no MVP (ver `docs/arch/roadmap.md` §8.3)
 ```
  
-> ⚠️ ***Revisto em 13/12/2026 — a função deixa de ser exclusiva*** *(Thábata, `architecture.md`
-> G134)*: a mesma pessoa pode ter `ATENDE` e `DIRIGE`, no Pet Shop e no Pet Móvel (lá, `DIRIGE` é
-> quem dirige a van), **e não pode ter taxi dog e banho no mesmo horário**. Quem atende e dirige é
-> raro: o dono fecha a agenda de banho dessa pessoa no horário do taxi dog (`Bloqueio`, 3.5.3), e
-> o sistema **só recusa o conflito**, sem distribuição automática — a capacidade derivada não
-> muda (G134 (f)). A forma nova do campo e onde mora a trava entre `Agendamento` e
-> `ViagemTaxiDog` **ainda vão ser decididos com o arquiteto** (G134 (a)). O texto abaixo descreve
-> o que está construído e **deixa de valer** quando isso fechar.
+> ✅ **As funções não são exclusivas** *(13/12/2026, Thábata — G134; T-091)*. A mesma pessoa
+> pode atender e dirigir, **no Pet Shop e no Pet Móvel** — no móvel, *dirige* é quem dirige a
+> van. Até 13/12 a função era exclusiva (`funcao ATENDE | DIRIGE`, decisão de 27/08).
 >
-> ⚠️ **`funcao` é exclusiva — não existe "ambas"**. Quem dá
-> banho não dirige o taxi dog e vice-versa; é assim na operação real do setor.
+> **A forma — dois booleanos** com o CHECK de "pelo menos um". Quem lê pergunta sempre *"esta
+> pessoa atende?"* ou *"esta pessoa dirige?"*: um filtro simples, sem JOIN. **Descartados:** uma
+> lista (`ArrayField`) — consulta por pertinência em todo filtro, por duas opções fixas; uma
+> tabela de vínculo pessoa × função — JOIN em toda consulta da agenda, para o mesmo par de
+> valores; um terceiro valor `AMBAS` no enum — toda consulta viraria `IN (ATENDE, AMBAS)`.
 >
-> **Consequência boa:** as duas ocupações nunca se cruzam — então **cada constraint vive
-> numa tabela só** e não existe ocupação cruzada entre tabelas (`docs/arch/concorrencia-agenda.md` §10.2).
+> **A invariante nova:** a mesma pessoa **não está num banho e numa viagem do taxi dog no mesmo
+> horário**. Ela cruza duas tabelas, então não cabe numa exclusion constraint: é o trigger
+> `motorista_sem_banho_no_horario` (`docs/arch/concorrencia-agenda.md` §10.2). Os dois riscos
+> que a exclusividade evitava somem juntos: a ocupação cruzada agora é vista, e ninguém precisa
+> cadastrar a mesma pessoa duas vezes.
 >
-> **Risco residual:** se alguém realmente fizer as duas coisas, o fornecedor cadastra
-> **duas pessoas com o mesmo nome** — e o sistema não vê o conflito. É a saída de
-> emergência, e é conhecida.
+> **Tirar uma função** (ou desativar) de quem tem banho ou viagem por terminar é **recusado**,
+> com o que resolver antes — como a van (3.5.5.9) e a pessoa removida
+> (`docs/arch/telas.md` §17.11.19 item 28).
+>
+> **Migração expand/contract:** a T-091 traz as colunas novas e o modelo esquece `funcao`; a
+> coluna sai do banco na **T-092**, num deploy seguinte.
  
 **Quem executa ≠ quem registra:**
  
@@ -437,8 +443,10 @@ Banheira, mesa e secador não entram no sistema: **o fornecedor já sabe quantos
 tem**, e isso é alerta, nunca bloqueio (`architecture.md` §4.19).
  
 > ⚠️ **Não confundir com capacidade de atendimento**. No fixo
-> ela é **derivada** dos profissionais `ATENDE` disponíveis em cada instante (3.5.5.1,
-> `docs/arch/concorrencia-agenda.md` §10.8 D2); no móvel é **declarada** em `vagas` (3.5.5.3).
+> ela é **derivada** dos profissionais que **atendem** e estão disponíveis em cada instante
+> (3.5.5.1, `docs/arch/concorrencia-agenda.md` §10.8 D2) — e quem também dirige **não está
+> disponível na janela de uma viagem do taxi dog dele** (G134); no móvel é **declarada** em
+> `vagas` (3.5.5.3).
  
 #### 3.5.3 Como o fornecedor **fixo** declara a disponibilidade
  
@@ -479,7 +487,7 @@ travada"*.
 ```
 Veiculo           fornecedor_id, apelido, placa, capacidade_pets
                   ← veículo de TRANSPORTE, só para fornecedor FIXO
-ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional com DIRIGE),
+ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional que dirige),
                   data, sentido (IDA | VOLTA), janela_inicio, janela_fim, ordem
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   janela_inicio, janela_fim
@@ -533,11 +541,12 @@ Fornecedor        + deslocamento_medio_minutos
 > **0** no ponto de partida: é o tempo entre o pet ficar pronto e o carro sair, só conta
 > enquanto a volta não está montada, e muda com dado do piloto.
 
-**O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
-atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.** ✅ *(13/12/2026, Thábata —
-`architecture.md` G134 (f))* Vale também para quem atende e dirige, que é raro: o dono fecha a
-agenda de banho dessa pessoa no horário do taxi dog (`Bloqueio`, 3.5.3), e a trava só recusa o
-conflito — banho e viagem da mesma pessoa no mesmo horário —, sem distribuição automática.
+**O motorista é um `Profissional` que dirige** (`dirige = true`). Para quem **só** dirige, a
+viagem não consome slot de atendimento de ninguém. ✅ *(13/12/2026, G134)* **Para quem atende
+e dirige, a janela da viagem ocupa a agenda dele**: o trigger `motorista_sem_banho_no_horario`
+recusa banho × viagem sobrepostos (`docs/arch/concorrencia-agenda.md` §10.2), e a grade tira a
+pessoa daquela janela (§10.8 D2). O tempo que conta é a **janela da viagem** — o único que o
+sistema enxerga (`architecture.md` §4.22). **Nome e placa vão na mensagem de chamada.**
  
 ⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — `docs/arch/roadmap.md` §8.18.
 

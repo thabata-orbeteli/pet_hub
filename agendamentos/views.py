@@ -926,9 +926,11 @@ def _selecao_do_confirmar(request, fornecedor, perfil):
 
 
 def _sem_chave_pix(fornecedor):
-    """Sem chave Pix o tutor não tem como pagar, e a reserva só prenderia o horário
-    até expirar. Estado que a aprovação do cadastro não deixa existir (T-071): é
-    alarme (§4.23), e a tela recusa como recusa o pet shop que não recebe."""
+    """Sem chave Pix APROVADA o tutor não tem como pagar, e a reserva só prenderia o
+    horário até expirar. A chave nova pendente nunca conta (§17.11.19 B15, 15a — T-071):
+    a empresa que já existia sem chave fica aqui até a dona aprovar a primeira. É
+    alarme (§4.23) — a loja aprovada não vende —, e a tela recusa como recusa o pet
+    shop que não recebe."""
     if fornecedor.empresa.chave_pix:
         return False
     logger.error("Fornecedor aprovado sem chave Pix na Empresa (§3.9.1): fornecedor id=%s.", fornecedor.pk)

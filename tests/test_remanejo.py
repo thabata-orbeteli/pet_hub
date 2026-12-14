@@ -245,13 +245,13 @@ def test_profissional_inativo_e_recusado(agenda, no_fixo):
 def test_motorista_e_recusado(agenda, no_fixo):
     """§3.2 — a função é exclusiva: quem dirige não dá banho."""
     motorista = Profissional.objects.create(
-        fornecedor=agenda.fornecedor_a_fixo, nome="Carlos", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=agenda.fornecedor_a_fixo, nome="Carlos", dirige=True
     )
 
     with pytest.raises(RemanejoInvalido) as excinfo:
         mover(no_fixo, motorista)
 
-    assert "motorista" in str(excinfo.value)
+    assert "não atende" in str(excinfo.value)
 
 
 @pytest.mark.django_db
@@ -363,13 +363,13 @@ def test_form_do_admin_devolve_o_10_6_no_campo_em_vez_de_500(agenda, no_fixo, re
 @pytest.mark.django_db
 def test_form_do_admin_recusa_motorista_no_campo(agenda, no_fixo, requisicao):
     motorista = Profissional.objects.create(
-        fornecedor=agenda.fornecedor_a_fixo, nome="Carlos", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=agenda.fornecedor_a_fixo, nome="Carlos", dirige=True
     )
 
     form = form_do_admin(requisicao, no_fixo, {"profissional": motorista.pk})
 
     assert not form.is_valid()
-    assert "motorista" in form.errors["profissional"][0]
+    assert "não atende" in form.errors["profissional"][0]
 
 
 @pytest.mark.django_db

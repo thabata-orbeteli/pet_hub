@@ -510,7 +510,7 @@ def _fixo_com_van():
 
 
 def _motorista_atendendo():
-    motorista = Profissional.objects.get(fornecedor=_fornecedor(BANHO_E_CIA), funcao=Profissional.Funcao.DIRIGE)
+    motorista = Profissional.objects.get(fornecedor=_fornecedor(BANHO_E_CIA), dirige=True)
     agendamento = Agendamento.objects.filter(profissional__fornecedor=_fornecedor(BANHO_E_CIA)).first()
     Agendamento.objects.filter(pk=agendamento.pk).update(profissional=motorista)
     # O horário que a Tânia perdeu fica fechado: sem isso a segunda carga o lotaria de
@@ -555,7 +555,7 @@ def _paradas_acima_do_teto():
         pytest.param(_van_e_veiculo, "Van e Veiculo", id="van-e-veiculo"),
         pytest.param(_movel_sem_van_com_veiculo, "MOVEL e tem Veiculo", id="movel-com-veiculo"),
         pytest.param(_fixo_com_van, "FIXO e tem Van", id="fixo-com-van"),
-        pytest.param(_motorista_atendendo, "DIRIGE", id="motorista-atendendo"),
+        pytest.param(_motorista_atendendo, "não atende", id="motorista-atendendo"),
         pytest.param(_preco_em_matriz_vazia, PATINHAS_SCS, id="matriz-vazia-com-preco"),
         pytest.param(_paradas_acima_do_teto, "teto", id="paradas-acima-do-teto"),
     ],
@@ -684,9 +684,9 @@ def test_nenhum_fornecedor_mistura_van_e_veiculo(db, relogio, liberado):
 def test_motorista_nunca_atende(db, relogio, liberado):
     _rodar()
 
-    assert not Agendamento.objects.filter(profissional__funcao=Profissional.Funcao.DIRIGE).exists()
-    assert Profissional.objects.filter(funcao=Profissional.Funcao.DIRIGE).count() == 3
-    assert Profissional.objects.filter(fornecedor=_fornecedor(AMIGO_FIEL), funcao=Profissional.Funcao.ATENDE).count() == 3
+    assert not Agendamento.objects.filter(profissional__isnull=False, profissional__atende=False).exists()
+    assert Profissional.objects.filter(dirige=True).count() == 3
+    assert Profissional.objects.filter(fornecedor=_fornecedor(AMIGO_FIEL), atende=True).count() == 3
 
 
 def test_as_patinhas_sa_nao_atendem_mais_gato_mas_guardam_o_preco_e_a_scs_nasce_vazia(db, relogio, liberado):
@@ -924,6 +924,28 @@ def test_o_seed_nao_sobrescreve_o_telefone_nem_a_chave_que_ja_existiam(db, relog
     fornecedor.refresh_from_db()
     assert fornecedor.telefone_contato == "11999990000"
     assert Empresa.objects.get(pk=fornecedor.empresa_id).chave_pix == "pix@dono.test"
+
+
+def test_cenario_de_desenvolvimento_tem_chave_nova_e_endereco_novo_esperando_aprovacao(db, relogio, liberado):
+    """T-071 (09/12/2026, Thábata — sem montar nada no Admin): o Amigo Fiel pede uma
+    chave Pix nova e o Banho & Cia, um endereço novo; os dois continuam com os dados
+    aprovados. Rodar de novo, depois da decisão da equipe, não refaz o pedido."""
+    from fornecedores import mudancas
+    from fornecedores.models import AcaoAdministrativa
+
+    _rodar()
+    amigo = Fornecedor.objects.select_related("empresa").get(nome="Pet Shop Amigo Fiel (demo)")
+    banho = Fornecedor.objects.get(nome="Banho & Cia (demo)")
+
+    assert amigo.empresa.chave_pix and amigo.empresa.chave_pix_nova == "financeiro@amigofiel.test"
+    assert banho.endereco_logradouro == "Avenida Industrial"
+    assert mudancas.endereco_pendente(banho).logradouro == "Rua das Figueiras"
+
+    admin = get_user_model().objects.get(username__startswith="admin@")
+    mudancas.recusar_mudanca(amigo, AcaoAdministrativa.Mudanca.CHAVE_PIX, admin, "Chave de teste.")
+    _rodar()
+
+    assert Empresa.objects.get(pk=amigo.empresa_id).chave_pix_nova is None
 
 
 # ─── O que só aparece na tela (§17.1) ───
@@ -1354,8 +1376,15 @@ def test_o_pet_shop_fixo_tem_taxi_dog_completo_em_santo_andre(db, relogio, liber
     assert loja.tipo == Fornecedor.Tipo.FIXO
     assert loja.endereco_regiao == _cidade("Santo André")
     assert loja.veiculos.count() == 1
-    assert loja.profissionais.filter(funcao=Profissional.Funcao.DIRIGE).count() == 1
-    assert loja.profissionais.filter(funcao=Profissional.Funcao.ATENDE).count() == 3
+    # G134: o Valdir só dirige; o Paulo atende e dirige — e continua o 2º por cadastro.
+    assert loja.profissionais.filter(dirige=True).count() == 2
+    assert loja.profissionais.filter(atende=True).count() == 3
+    assert list(loja.profissionais.filter(atende=True, dirige=True).values_list("nome", flat=True)) == ["Paulo"]
+    assert list(loja.profissionais.filter(atende=True).order_by("id").values_list("nome", flat=True)) == [
+        "Renata",
+        "Paulo",
+        "Sônia",
+    ]
     assert loja.deslocamento_medio_minutos
     assert loja.teto_tempo_fora_minutos
     assert set(loja.atendimentos_regiao.values_list("regiao_id", "tipo")) == _taxi_dog_em_todos_os_bairros(
