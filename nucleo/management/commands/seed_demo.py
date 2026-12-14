@@ -819,6 +819,10 @@ class Command(BaseCommand):
             movel = self._movel(pausado, "Pausado Pet Móvel (demo)", base.sao_bernardo, status=Fornecedor.Status.RASCUNHO)
             self._catalogar(movel, OFERTA_MOVEL_1)
             enviar_para_analise(movel)
+            # Aprovar exige chave Pix (A33, T-072): a do CNPJ, como no `_completar_contato_e_pix`.
+            if not pausado.chave_pix:
+                pausado.chave_pix = _cnpj_formatado(pausado.cnpj)
+                pausado.save(update_fields=["chave_pix", "atualizado_em"])
             aprovar(movel, admin)
             pausar(movel, admin, "Pausado a pedido do dono (demo).")
 

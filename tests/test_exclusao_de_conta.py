@@ -611,7 +611,7 @@ def _taxi_dog_de_hoje(casa, status, *, ida, volta=None):
     [
         # Buscado e cancelado depois (o pet shop fechou o dia, o pet faleceu): o pet
         # ainda está com o pet shop até a volta — "buscado e não entregue", sem olhar o
-        # status (G146 (f)).
+        # status (G147 (f)).
         (StatusAgendamento.CANCELADO, (6, 6), None, True),
         # O motorista chegou na volta, mas ainda não entregou.
         (StatusAgendamento.CANCELADO, (6, 6), (8, None), True),
@@ -859,7 +859,7 @@ def test_com_atendimento_hoje_a_tela_diz_a_partir_de_quando(casa, logada):
     """A94 — o atendimento de hoje não se cancela: a tela diz até quando espera (a
     meia-noite, nunca *"quando o pet voltar"*, que o sistema não sabe) e leva ao
     agendamento; a reserva futura, ao lado, segue com o *"Cancele antes"* (o controle).
-    Texto provisório, sem mock (G146 (b))."""
+    Texto provisório, sem mock (G147 (b))."""
     hoje = _hoje(casa, StatusAgendamento.EM_ANDAMENTO)
     futura = _futuro(casa, StatusAgendamento.AGENDADO, reserva=Reserva.objects.create(fornecedor=casa.agenda.fornecedor_b_fixo, cliente=casa.cliente))
 

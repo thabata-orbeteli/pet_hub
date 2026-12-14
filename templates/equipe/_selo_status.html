@@ -1,0 +1,2 @@
+{% comment %}O status do fornecedor no back-office: sempre palavra, e cor só de apoio (marca §7.5).{% endcomment %}
+<span class="inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold {% if status == 'APROVADO' %}bg-success-bg text-success{% elif status == 'PAUSADO' or status == 'EM_ANALISE' %}bg-warning-bg text-warning{% elif status == 'RECUSADO' %}bg-danger-bg text-danger{% else %}bg-surface text-text-main{% endif %}" data-status="{{ status }}">{% if status == 'APROVADO' %}Ativo{% else %}{{ rotulo }}{% endif %}</span>

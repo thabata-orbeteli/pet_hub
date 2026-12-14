@@ -206,7 +206,7 @@ def remarcar_reserva(request, reserva_uuid):
     detalhe = redirect("meu_agendamento", reserva_uuid=reserva.uuid)
     # Consultado sobre o atraso, remarcar é o da consulta, sem custo (§7.3) — também
     # para a aba aberta antes da pergunta (`/code-review` da E4, A97; a corrida no
-    # mesmo instante é o G146 (a)).
+    # mesmo instante é o G147 (a)).
     if foi_consultada(reserva) and cancelaveis(reserva, recusa_por_atraso=True):
         return redirect(f"{reverse('atraso_no_atendimento', args=[reserva.uuid])}?nao=1")
     situacao_ = situacao(reserva)

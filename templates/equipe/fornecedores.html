@@ -1,0 +1,28 @@
+{% extends "equipe/base_equipe.html" %}
+
+{% block titulo %}Fornecedores{% endblock %}
+
+{% block painel %}
+{% comment %}Fornecedores aprovados e pausados (T-072, P7 "Ver fornecedores"): os pausados primeiro. Cada um leva à ficha, onde ficam "Pausar" e "Reativar". O movimentado e os números da ficha são da T-073.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Fornecedores</h1>
+<p class="mt-1 text-sm text-text-muted">Aprovados e pausados, os pausados primeiro. Pausar só tira da busca e impede reservas novas.</p>
+
+{% if linhas %}
+<ul class="mt-4 divide-y divide-border rounded-xl border border-border bg-surface-raised">
+    {% for linha in linhas %}{% with f=linha.fornecedor %}
+    <li class="flex flex-wrap items-center justify-between gap-2 p-4" data-fornecedor="{{ f.uuid }}">
+        <div>
+            <p class="font-semibold">{{ f.nome }}</p>
+            <p class="text-sm text-text-muted">{% if f.tipo == "MOVEL" %}Pet Móvel{% else %}Pet Shop{% endif %}{% if linha.onde_atende %} · {{ linha.onde_atende }}{% endif %}</p>
+        </div>
+        <div class="flex items-center gap-3">
+            {% include "equipe/_selo_status.html" with status=f.status rotulo=f.get_status_display %}
+            <a href="{% url 'equipe_ficha' f.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir</a>
+        </div>
+    </li>
+    {% endwith %}{% endfor %}
+</ul>
+{% else %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">Nenhum fornecedor aprovado ainda.</p>
+{% endif %}
+{% endblock %}

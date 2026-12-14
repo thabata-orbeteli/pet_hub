@@ -44,7 +44,9 @@ from contas.acesso import exige_membro
 from contas.models import Membro
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, hora_parede
-from fornecedores.models import Profissional, Van
+from fornecedores.cadastro import motivo_da_pausa
+from fornecedores.models import Fornecedor, Profissional, Van
+from nucleo.contato import contato_da_equipe
 from nucleo.templatetags.apresentacao import com_de, nomes_com_de
 
 
@@ -72,6 +74,7 @@ def agenda_do_dia(request):
     membro = _membro(request.user)
     dia = _dia(request)
     recurso = request.GET.get("recurso", "")
+    dono = membro.papel == Membro.Papel.DONO
     unidades = []
     for agenda in montar_agenda(membro, dia):
         # Recurso de outra unidade (ou de outra empresa) não casa com nenhum desta:
@@ -85,7 +88,12 @@ def agenda_do_dia(request):
             "avisos": agenda.avisos_do(cartoes),
             # T-035 — o cartão "Devolver pelo Pix", só do dono (vazio para o OPERADOR).
             "devolucoes": devolucoes_pendentes(membro, agenda.fornecedor),
+            # T-072 — "Pausado · sem reservas novas" (`cadastro-fornecedor.html` 22),
+            # só para o dono: o motivo é para ele, e a agenda segue igual (D18).
+            "pausado": dono and agenda.fornecedor.status == Fornecedor.Status.PAUSADO,
         }
+        if unidade["pausado"]:
+            unidade["motivo_da_pausa"] = motivo_da_pausa(agenda.fornecedor)
         if escolhido and agenda.movel:
             # Os controles do trajeto (§7.1) são da van escolhida, só no dia de hoje.
             unidade["transito_ligado"] = escolhido.pk in agenda.transito
@@ -97,7 +105,8 @@ def agenda_do_dia(request):
         "painel/agenda_do_dia.html",
         {
             "unidades": unidades,
-            "dono": membro.papel == Membro.Papel.DONO,
+            "dono": dono,
+            "contato_da_equipe": contato_da_equipe(),
             "dia": dia,
             "hoje": dia == hoje,
             # T-035 — "Fechar este dia" (§17.11.19 item 32): só o dono, nunca em dia passado.

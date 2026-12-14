@@ -57,6 +57,8 @@ if [ ! -e .env ]; then
             echo "EMAIL_HOST_PASSWORD="  # pragma: allowlist secret — vazio: e-mail no console
             echo "DEFAULT_FROM_EMAIL="
             echo "EMAIL_PORT=587"
+            echo "EQUIPE_WHATSAPP="  # T-072: vazio, a tela diz só "Fale com a equipe"
+            echo "EQUIPE_EMAIL="
         } > .env
     )
     unset SENHA CHAVE
