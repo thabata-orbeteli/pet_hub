@@ -78,3 +78,4 @@
 - T-035 · painel: fechar o dia, relatório básico, minha confiabilidade · #162
 - T-070 · cadastro do fornecedor · #163
 - T-071 · chave Pix e mudanças pendentes · #168
+- T-081 · IDs sequenciais que sobram no HTML → uuid público · #171

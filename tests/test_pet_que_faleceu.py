@@ -283,8 +283,8 @@ def test_a_busca_nao_oferece_o_pet_que_faleceu(casa, client):
     informar_falecimento(casa.thor, ator_user=None)
     client.force_login(casa.agenda.cliente.user)
 
-    assert client.get(reverse("busca"), {"pet": casa.thor.pk}).status_code == 404
-    assert client.get(reverse("busca"), {"pet": casa.lulu.pk}).status_code == 200
+    assert client.get(reverse("busca"), {"pet": casa.thor.uuid}).status_code == 404
+    assert client.get(reverse("busca"), {"pet": casa.lulu.uuid}).status_code == 200
 
 
 @pytest.mark.django_db
