@@ -80,7 +80,7 @@ def _outros_pet_shops(reserva):
     )
     if primeiro is None:
         return reverse("busca")
-    parametros = [("pet", primeiro.pet_id), *(("servico", item.servico_id) for item in primeiro.itens.all())]
+    parametros = [("pet", primeiro.pet.uuid), *(("servico", item.servico_id) for item in primeiro.itens.all())]
     return f"{reverse('busca')}?{urlencode(parametros)}"
 
 

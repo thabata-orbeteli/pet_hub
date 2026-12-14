@@ -15,9 +15,12 @@ Regra em `docs/arch/telas.md` §17.11.8 e `docs/arch/seguranca-lgpd.md` §16.6; 
 
 from urllib.parse import urlencode, urlsplit
 
-from django.contrib.auth import login
+from django.contrib import admin
+from django.contrib.admin.forms import AdminAuthenticationForm
+from django.contrib.auth import REDIRECT_FIELD_NAME, login
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.tokens import default_token_generator
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve, reverse, reverse_lazy
@@ -28,6 +31,7 @@ from fornecedores.models import Fornecedor
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
+from . import limites
 from .conta_tutor import ContaJaExiste, criar_conta_tutor, dica_da_senha, quem_recupera_a_senha, usuario_do_link
 from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
 
@@ -58,7 +62,29 @@ def _carrinho_guardado(proximo):
     fornecedor_uuid = rota.kwargs.get("fornecedor_uuid")
     if fornecedor_uuid is None:
         return None
-    return Fornecedor.objects.filter(uuid=fornecedor_uuid).values_list("nome", flat=True).first()
+    # Só quem o tutor pode agendar (T-041, A50): um pet shop em rascunho, em análise ou
+    # pausado não tem o nome mostrado a quem digitou o uuid dele no `next`.
+    return (
+        Fornecedor.objects.filter(uuid=fornecedor_uuid, status=Fornecedor.Status.APROVADO)
+        .values_list("nome", flat=True)
+        .first()
+    )
+
+
+def muitas_tentativas(request, template, contexto, minutos):
+    """A tela que recusou, com a linha do limite e o status 429 (T-041)."""
+    return render(request, template, {**contexto, "muitas_tentativas": limites.mensagem(minutos)}, status=429)
+
+
+def limite_do_entrar(request):
+    """O limite do *"Entrar"* — o do site e o do `/admin/login/` somam no mesmo
+    contador (o mesmo backend aceita celular, e-mail e usuário nos dois). Minutos
+    até destravar, ou `None`."""
+    return limites.contar_tentativa(
+        limites.Rota.ENTRAR,
+        ip=limites.ip_do_cliente(request),
+        identificador=limites.identificador_canonico(request.POST.get("username", "")),
+    )
 
 
 class Entrar(auth_views.LoginView):
@@ -76,6 +102,14 @@ class Entrar(auth_views.LoginView):
         contexto["carrinho_guardado"] = _carrinho_guardado(_proximo(self.request))
         return contexto
 
+    def post(self, request, *args, **kwargs):
+        # Antes de olhar a senha: passou do limite, nem autentica (§16.6, T-041).
+        if (minutos := limite_do_entrar(request)) is not None:
+            formulario = self.form_class(request)  # vazio: a recusa não diz nada do que foi digitado
+            formulario.initial["username"] = request.POST.get("username", "")
+            return muitas_tentativas(request, self.template_name, self.get_context_data(form=formulario), minutos)
+        return super().post(request, *args, **kwargs)
+
 
 @require_http_methods(["GET", "POST"])
 def criar_conta(request):
@@ -85,6 +119,12 @@ def criar_conta(request):
     proximo = _proximo(request)
     formulario = FormularioCriarConta(request.POST or None)
     ja_tem_conta = None
+    if request.method == "POST" and (
+        minutos := limites.contar_tentativa(limites.Rota.CRIAR_CONTA, ip=limites.ip_do_cliente(request))
+    ) is not None:
+        contexto = {"form": FormularioCriarConta(initial={c: request.POST.get(c, "") for c in ("nome", "celular", "email")}), "next": proximo, "dica_senha": dica_da_senha()}
+        contexto["carrinho_guardado"] = _carrinho_guardado(proximo)
+        return muitas_tentativas(request, "contas/criar_conta.html", contexto, minutos)
     if request.method == "POST" and formulario.is_valid():
         dados = formulario.cleaned_data
         try:
@@ -139,6 +179,19 @@ def esqueci_a_senha(request):
     formato. O resto vai para *"Confira seu e-mail"*, exista ou não a conta."""
     proximo = _proximo(request)
     formulario = FormularioPedirLink(request.POST or None)
+    if request.method == "POST":
+        # O e-mail como foi digitado, normalizado: o *"Mandar de novo"* para a mesma caixa
+        # conta junto, de qualquer IP. Um texto que não é e-mail conta só no IP.
+        digitado = request.POST.get("email", "")
+        minutos = limites.contar_tentativa(
+            limites.Rota.LINK_SENHA,
+            ip=limites.ip_do_cliente(request),
+            identificador=limites.identificador_canonico(digitado) if "@" in digitado else None,
+        )
+        if minutos is not None:
+            contexto = {"form": FormularioPedirLink(initial={"email": digitado}), "next": proximo}
+            contexto["carrinho_guardado"] = _carrinho_guardado(proximo)
+            return muitas_tentativas(request, "contas/esqueci_a_senha.html", contexto, minutos)
     if request.method == "POST" and formulario.is_valid():
         email = formulario.cleaned_data["email"]
         _mandar_link(request, email)
@@ -189,3 +242,36 @@ class SenhaNova(auth_views.PasswordResetConfirmView):
 class SenhaNovaSalva(auth_views.PasswordResetCompleteView):
     template_name = "contas/senha_nova_salva.html"
 
+
+def entrar_no_admin(request, extra_context=None):
+    """O `/admin/login/` com o limite do *"Entrar"* (T-041, A29): o Admin aceita celular
+    e e-mail pelo mesmo backend desde a T-014, e sem isto tentar senhas contra o e-mail
+    de um superusuário ficava sem limite. Dentro do limite, é o login do próprio Admin.
+
+    Fora dele, a mesma `LoginView` que o `AdminSite.login` monta, com um formulário que
+    recusa ANTES de autenticar — a senha nem é conferida — e o status 429."""
+    if request.method != "POST" or (minutos := limite_do_entrar(request)) is None:
+        return admin.site.login(request, extra_context)
+    mensagem = limites.mensagem(minutos)
+
+    class _Travado(AdminAuthenticationForm):
+        def clean(self):
+            raise ValidationError(mensagem, code="muitas_tentativas")
+
+    contexto = {
+        **admin.site.each_context(request),
+        "title": "Entrar",
+        "subtitle": None,
+        "app_path": request.get_full_path(),
+        "username": request.user.get_username(),
+    }
+    if REDIRECT_FIELD_NAME not in request.GET and REDIRECT_FIELD_NAME not in request.POST:
+        contexto[REDIRECT_FIELD_NAME] = reverse("admin:index", current_app=admin.site.name)
+    request.current_app = admin.site.name
+    resposta = auth_views.LoginView.as_view(
+        authentication_form=_Travado,
+        template_name=admin.site.login_template or "admin/login.html",
+        extra_context=contexto,
+    )(request)
+    resposta.status_code = 429
+    return resposta

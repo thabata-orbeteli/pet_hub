@@ -25,12 +25,12 @@
     <h2 class="text-sm font-semibold text-text-main">{{ d.data|dia }}</h2>
     <ul class="mt-2 space-y-2">
         {% for h in d.horarios %}
-        <li data-parada="{{ h.parada.pk }}"{% if selecao and selecao.horario.parada.pk == h.parada.pk %} aria-current="true"{% endif %} class="rounded-lg border bg-surface-raised {% if h.para_todos %}px-3{% else %}p-3{% endif %} {% if selecao and selecao.horario.parada.pk == h.parada.pk %}border-brand-primary ring-1 ring-brand-primary{% else %}border-border{% endif %}">
+        <li data-parada="{{ h.parada.uuid }}"{% if selecao and selecao.horario.parada.pk == h.parada.pk %} aria-current="true"{% endif %} class="rounded-lg border bg-surface-raised {% if h.para_todos %}px-3{% else %}p-3{% endif %} {% if selecao and selecao.horario.parada.pk == h.parada.pk %}border-brand-primary ring-1 ring-brand-primary{% else %}border-border{% endif %}">
             {% if h.para_todos %}
             <form method="post" action="{% url 'escolher_horario' fornecedor.uuid %}">
                 {% csrf_token %}
-                <input type="hidden" name="parada" value="{{ h.parada.pk }}">
-                {% for bloco in carrinho.blocos %}<input type="hidden" name="pet" value="{{ bloco.pet.pk }}">{% endfor %}
+                <input type="hidden" name="parada" value="{{ h.parada.uuid }}">
+                {% for bloco in carrinho.blocos %}<input type="hidden" name="pet" value="{{ bloco.pet.uuid }}">{% endfor %}
                 <button type="submit" class="flex min-h-toque w-full items-center text-left font-medium">{{ h.inicio|faixa_horario }}{% if n_pets > 1 %} · {{ rotulo_todos }}{% endif %}</button>
             </form>
             {% else %}
@@ -40,8 +40,8 @@
                 {% for bloco in carrinho.blocos %}
                 <form method="post" action="{% url 'escolher_horario' fornecedor.uuid %}">
                     {% csrf_token %}
-                    <input type="hidden" name="parada" value="{{ h.parada.pk }}">
-                    <input type="hidden" name="pet" value="{{ bloco.pet.pk }}">
+                    <input type="hidden" name="parada" value="{{ h.parada.uuid }}">
+                    <input type="hidden" name="pet" value="{{ bloco.pet.uuid }}">
                     <button type="submit" class="inline-flex min-h-toque items-center rounded-full border border-brand-primary px-4 text-sm font-medium text-brand-primary">Só {{ bloco.pet|com_artigo }}</button>
                 </form>
                 {% endfor %}

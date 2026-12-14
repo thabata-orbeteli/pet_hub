@@ -106,7 +106,7 @@ def cadastro_pet(request):
     perfil = perfil_do_tutor(request)
     pet = criar_pet(cliente=perfil, **formulario.dados)
     messages.success(request, f"{pet.nome} cadastrado. Os preços já são para ele.")
-    return redirect(f"{reverse('busca')}?{urlencode({'pet': pet.pk})}")
+    return redirect(f"{reverse('busca')}?{urlencode({'pet': pet.uuid})}")
 
 
 @exige_cliente

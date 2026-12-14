@@ -1533,13 +1533,13 @@ def test_o_pet_shop_do_seed_chega_ao_confirmar_com_horario_escolhido(db, relogio
     pet = _pet("Thor")
     client.force_login(pet.cliente.user)
     base = f"/fornecedores/{loja.uuid}"
-    client.post(f"{base}/carrinho/pets/", {"pet": pet.pk})
-    client.post(f"{base}/carrinho/pets/{pet.pk}/", {"servico": [_banho().pk]})
+    client.post(f"{base}/carrinho/pets/", {"pet": pet.uuid})
+    client.post(f"{base}/carrinho/pets/{pet.uuid}/", {"servico": [_banho().pk]})
 
     html = client.get(f"{base}/horario/", follow=True).content.decode()
     inicio = re.search(r'name="inicio" value="([^"]+)"', html)
     assert inicio is not None, "o Pet Shop do seed não mostrou horário"
-    resposta = client.post(f"{base}/horario/", {"inicio": inicio.group(1), "arranjo": "so", "pet": [pet.pk]})
+    resposta = client.post(f"{base}/horario/", {"inicio": inicio.group(1), "arranjo": "so", "pet": [pet.uuid]})
     assert resposta.status_code == 302
 
     confirmar = client.get(f"{base}/confirmar/")

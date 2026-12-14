@@ -12,6 +12,7 @@ ou senha pede a senha atual (decisão de 10/12/2026, docs/arch/telas.md §17.11.
 
 <form method="post" action="{{ request.path }}" class="mt-4 space-y-4" novalidate>
     {% csrf_token %}
+    {% include "contas/_muitas_tentativas.html" %}
     {% for c in campos %}
     {% if c.senha %}
     {% include "contas/_campo_senha.html" with campo=c.campo autocomplete=c.autocomplete dica=c.dica %}

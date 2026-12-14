@@ -165,6 +165,44 @@ só para marketing** — e marketing não existe no MVP.
 - **Limite de tentativas também no *"Criar conta"* e no *"Esqueci a senha"*** *(10/12/2026,
   PR #121)* — *"Este celular já tem conta"* revela quem é tutor, e o *"Mandar de novo"* sem
   limite enche a caixa de alguém. → **T-041**.
+- **Como o limite funciona** *(14/12/2026, T-041 — `contas/limites.py`)*: contador próprio no
+  Postgres (`contas.ContadorDeTentativas`, decisão da Thábata de 13/12), um `INSERT … ON
+  CONFLICT … DO UPDATE` por chave, **janela fixa**, e **todo POST conta** (certo ou errado).
+  Passou de qualquer chave da rota: **429** com *"Muitas tentativas. Tente de novo em {minutos}
+  min."*, e a senha nem é conferida. Os números são parâmetros (`nucleo/parametros.py`,
+  `LIMITE_*`, ponto de partida):
+
+  | Rota | Chaves | Limite / janela |
+  |---|---|---|
+  | *"Entrar"* e `/admin/login/` (somam juntos) | IP · celular, e-mail ou usuário digitado | 20 · 10 / 15 min |
+  | *"Criar conta"* e a conta do pet shop (`/para-pet-shops/cadastro/conta/`, somam juntos) | IP | 10 / 1 h |
+  | *"Esqueci a senha"* e *"Mandar de novo"* | IP · e-mail digitado | 10 · 3 / 1 h |
+  | Minha conta (celular, e-mail e senha, somados) | o login | 10 / 1 h |
+  | Busca por CEP (os botões das cidades não contam) | IP | 30 / 15 min |
+
+  - **O IP é o `CF-Connecting-IP`** (o Cloudflare do Render sobrescreve o que o cliente
+    manda); sem ele, o `REMOTE_ADDR`. O `X-Forwarded-For` não serve: o primeiro item é o que o
+    cliente escreveu. IPv6 conta pelo /64.
+  - **Nada em claro no banco** (§16.3): a chave é um HMAC com a `SECRET_KEY`; as linhas saem
+    na limpeza diária do worker. Apagar a linha no Admin destrava na hora.
+  - **Conhecido:** o limite por identificador deixa alguém travar o login de outra pessoa
+    por 15 min digitando o celular dela 10 vezes — o preço de proteger a senha contra
+    tentativa espalhada por vários IPs. Vale também para a equipe da plataforma: com o e-mail
+    do superusuário travado, a saída é entrar pelo **nome de usuário** (outra chave) ou
+    `manage.py shell`. Cada conta tem duas chaves (celular e e-mail, ou e-mail e usuário),
+    então o teto real por conta é o dobro do limite.
+  - **Retenção:** o HMAC é pseudônimo, não anônimo — com o banco E a `SECRET_KEY`, celular e
+    IPv4 cabem em força bruta. A limpeza diária tira o que passou de 1 dia, mas sem worker no
+    Render (G83) ela não roda em produção: até lá, a tabela guarda essas chaves. Entra no
+    inventário do §16.5 quando a política for revisada (T-078/T-079).
+  - **Em aberto — o tempo de resposta do *"Esqueci a senha"*** *(A30, Dúvida da T-041)*: o
+    e-mail sai dentro do request só quando o e-mail tem conta, e a resposta imediata diz que
+    não tem. As opções são mandar fora do request (worker, que no piloto roda no computador
+    da Thábata — G83) ou aceitar o risco, agora limitado a 10 pedidos por IP por hora.
+    Recomendação, **não decidida**: aceitar o risco no piloto.
+- **Prazo total da consulta ao ViaCEP** *(14/12/2026, T-041, G52)*: 5 s de relógio para o
+  pedido inteiro (DNS incluído), além dos 3 s por operação de socket
+  (`regioes/viacep.py`, `PRAZO_TOTAL_SEGUNDOS`). Estourou: segue como ViaCEP fora do ar.
 - **Trocar e-mail, celular ou senha em Minha conta pede a senha atual** *(10/12/2026, decisão
   da Thábata — T-086; `docs/arch/telas.md` §17.11.8)*. A regra mora no serviço
   (`contas.conta_tutor.trocar_*`), para valer em qualquer porta:

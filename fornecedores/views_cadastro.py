@@ -25,6 +25,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from catalogo.views import _cidades_com_escolha, _ler_bairros
+from contas import limites
 from contas.conta_tutor import ContaJaExiste, criar_conta_tutor, dica_da_senha
 from contas.forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta
 from contas.models import Membro, PerfilCliente
@@ -218,6 +219,16 @@ def cadastro_conta(request):
                 celular=_celular_mascarado(request.user),
             ),
         )
+    # O mesmo limite do *"Criar conta"* do tutor, no MESMO contador (T-041, §16.6): o
+    # formulário e o *"já tem conta"* são os mesmos, e uma porta irmã sem limite
+    # contornaria o de lá.
+    if request.method == "POST" and (
+        minutos := limites.contar_tentativa(limites.Rota.CRIAR_CONTA, ip=limites.ip_do_cliente(request))
+    ) is not None:
+        formulario = FormularioCriarConta(initial={c: request.POST.get(c, "") for c in ("nome", "celular", "email")})
+        contexto = _contexto(None, Etapa.CONTA, form=formulario, dica_senha=dica_da_senha(), next=proximo)
+        contexto["muitas_tentativas"] = limites.mensagem(minutos)
+        return render(request, "cadastro/conta.html", contexto, status=429)
     formulario = FormularioCriarConta(request.POST or None)
     ja_tem_conta = None
     if request.method == "POST" and formulario.is_valid():

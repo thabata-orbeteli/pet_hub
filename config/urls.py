@@ -176,9 +176,9 @@ urlpatterns = [
     path('busca/regiao/', agendamentos_views.escolher_regiao, name='busca_regiao'),
     path('fornecedores/<uuid:fornecedor_uuid>/carrinho/', agendamentos_views.carrinho, name='carrinho'),
     path('fornecedores/<uuid:fornecedor_uuid>/carrinho/pets/', agendamentos_views.carrinho_adicionar_pet, name='carrinho_adicionar_pet'),
-    path('fornecedores/<uuid:fornecedor_uuid>/carrinho/pets/<int:pet_pk>/', agendamentos_views.carrinho_pet, name='carrinho_pet'),
+    path('fornecedores/<uuid:fornecedor_uuid>/carrinho/pets/<uuid:pet_uuid>/', agendamentos_views.carrinho_pet, name='carrinho_pet'),
     path(
-        'fornecedores/<uuid:fornecedor_uuid>/carrinho/pets/<int:pet_pk>/remover/',
+        'fornecedores/<uuid:fornecedor_uuid>/carrinho/pets/<uuid:pet_uuid>/remover/',
         agendamentos_views.carrinho_remover_pet,
         name='carrinho_remover_pet',
     ),
@@ -245,5 +245,7 @@ urlpatterns = [
     path('equipe/demanda/', views_equipe.demanda, name='equipe_demanda'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
+    # T-041: o login do Admin com o limite do "Entrar" — antes do `admin.site.urls`.
+    path('admin/login/', views_conta.entrar_no_admin),
     path('admin/', admin.site.urls),
 ]

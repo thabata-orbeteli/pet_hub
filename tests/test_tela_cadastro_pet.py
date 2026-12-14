@@ -65,7 +65,7 @@ def test_salva_e_volta_a_busca_com_o_pet_escolhido(tutor, client):
     resposta = _post(client, sexo="MACHO", castrado="SIM", problema_saude="Cardíaco")
     pet = Pet.objects.get(cliente=tutor)
     assert resposta.status_code == 302
-    assert resposta.url == f"/busca/?pet={pet.pk}"
+    assert resposta.url == f"/busca/?pet={pet.uuid}"
     assert (pet.sexo, pet.castrado, pet.acostumado_banho, pet.problema_saude) == ("MACHO", True, False, "Cardíaco")
     seguinte = client.get(resposta.url)
     assert "Thor cadastrado. Os preços já são para ele." in seguinte.content.decode()

@@ -11,6 +11,8 @@ O ViaCEP é um terceiro: lento ou fora do ar não pode prender o worker nem
 derrubar a busca. Quem chama decide o que fazer sem ele (a faixa de CEP é nossa).
 """
 
+import concurrent.futures
+import contextvars
 import http.client
 import json
 import urllib.error
@@ -24,6 +26,10 @@ URL = "https://viacep.com.br/ws/{cep}/json/"
 # prazo de CADA operação de socket, não do pedido inteiro (o DNS fica de fora) —
 # `docs/architecture.md` G52.
 TIMEOUT_SEGUNDOS = 3
+# O prazo do pedido INTEIRO — DNS, conexão, TLS e leitura (T-041, G52). O
+# `TIMEOUT_SEGUNDOS` vale por operação de socket e deixa o DNS de fora; só um
+# prazo de relógio corta tudo. Limite técnico do cliente, não regra de negócio (§4.12).
+PRAZO_TOTAL_SEGUNDOS = 5
 LIMITE_DE_BYTES = 64 * 1024
 
 
@@ -37,6 +43,12 @@ class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
 
 
 _ABRIDOR = urllib.request.build_opener(_SemRedirecionamento)
+
+# A consulta roda numa thread para o prazo total valer: quem espera é o
+# `result(timeout=…)`, e a thread presa no DNS termina sozinha depois, sem segurar
+# o request. Poucas threads de propósito — com o ViaCEP travado, as consultas seguintes
+# esperam na fila e caem no mesmo prazo, em vez de abrir uma thread cada.
+_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="viacep")
 
 
 class ViaCepIndisponivel(Exception):
@@ -59,6 +71,19 @@ def consultar_cep(cep):
     if not cep_valido(cep):
         raise ValueError("O CEP precisa ter 8 dígitos.")
 
+    # O contexto de quem chamou vai junto (`copy_context`): o escopo do Sentry mora em
+    # contextvars, e assim o breadcrumb da chamada continua no evento do request — e
+    # passando pelo `before_breadcrumb` que tira o ViaCEP (G51) — como antes da thread.
+    futuro = _EXECUTOR.submit(contextvars.copy_context().run, _consultar, cep)
+    try:
+        return futuro.result(timeout=PRAZO_TOTAL_SEGUNDOS)
+    except concurrent.futures.TimeoutError:
+        futuro.cancel()  # ainda na fila: nem sai; já saindo: termina sozinha, ninguém espera
+        raise ViaCepIndisponivel("O ViaCEP não respondeu no prazo.") from None
+
+
+def _consultar(cep):
+    """A consulta em si, sem o prazo total — chamada só por `consultar_cep`."""
     try:
         with _ABRIDOR.open(URL.format(cep=cep), timeout=TIMEOUT_SEGUNDOS) as resposta:
             corpo = resposta.read(LIMITE_DE_BYTES)

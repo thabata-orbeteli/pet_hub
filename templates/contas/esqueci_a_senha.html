@@ -11,6 +11,7 @@
 <form method="post" action="{% url 'esqueci_a_senha' %}" class="mt-4 space-y-4" novalidate>
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ next }}">
+    {% include "contas/_muitas_tentativas.html" %}
     {% include "contas/_campo.html" with campo=form.email tipo="email" autocomplete="email" inputmode="email" placeholder="ana.souza@email.com" %}
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Enviar link</button>
 </form>
