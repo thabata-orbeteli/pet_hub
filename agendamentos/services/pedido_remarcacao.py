@@ -477,10 +477,15 @@ def remarcar_pelo_pedido(pedido, inicio, *, ator_user):
     """O tutor escolheu `inicio` (uma sugestão ou outro horário da lista). O
     plano é refeito agora — a sugestão não estava reservada — e o `remarcar` da
     T-027 confere tudo sob os locks. Sem plano, ou recusado no caminho: a
-    mensagem do §17.11.11 (`MENSAGEM_OCUPADO`)."""
+    mensagem do §17.11.11 (`MENSAGEM_OCUPADO`).
+
+    O plano é TODO horário livre (`horarios_livres`), como na remarcação pelo tutor
+    (`remarcar_pelo_tutor.opcoes`) — nunca `horarios_parecidos`, que guarda um por dia:
+    o *"Ver outros horários"* lista o segundo melhor do dia de uma sugestão, e ele
+    voltaria *"ocupado"* estando livre (`/code-review` da E4, A96)."""
     if not pedido_aberto(pedido):
         raise PedidoEncerrado(MENSAGEM_RESPONDIDO if pedido.estado != PedidoRemarcacao.Estado.ABERTO else MENSAGEM_PASSOU)
-    plano = dict(horarios_parecidos(pedido.reserva, 10_000))
+    plano = dict(horarios_livres(pedido.reserva))
     movimentos = plano.get(inicio)
     if movimentos is None:
         raise RemarcacaoInvalida(MENSAGEM_OCUPADO)

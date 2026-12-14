@@ -26,6 +26,20 @@ A LGPD dá direito à eliminação, e o registro da transação precisa ficar: `
 o mesmo corte de *"reserva futura"* da T-063 (`inicio > agora`). A recusa lista cada
 reserva com a saída dela.
 
+**Nem no dia de um atendimento** (§16.4.1 item 3; `/code-review` da E4, A94 — decisões
+da Thábata, 14/12/2026): a anonimização zera o endereço de toda reserva, e o endereço e o
+celular ainda servem para devolver o pet. O sistema não sabe quando o pet volta para casa
+(sem *"Chegou"* o tutor pode entregá-lo minutos depois; concluído no balcão, pode não ter
+buscado ainda), então **todo atendimento de hoje impede, até a meia-noite**: o horário
+combinado já começou ou passou e o pet não foi cancelado, não expirou nem deixou de
+comparecer (`AGENDADO`, `EM_ANDAMENTO`, `CONCLUIDO`; o `AGENDADO` com *"Chegou"* antes do
+horário também). E o pet **buscado pelo taxi dog** (*"Com o pet"*, a `saida_real` da
+parada de ida) e **ainda não entregue** (sem a `saida_real` de uma parada de volta, o
+*"Entregue"*) impede qualquer que seja o status — cancelado depois da busca, ele ainda
+está com o pet shop. O corte é o dia de parede do horário combinado: o pet esquecido
+depois da meia-noite é do G142, e não prende a conta para sempre. Na recusa, essa
+reserva não se cancela — a tela leva ao agendamento.
+
 **Conta da equipe não se exclui por aqui:** quem também é `Membro` de um pet shop, ou da
 equipe da plataforma, usa o mesmo `Usuario` para entrar no painel, e anonimizá-lo tiraria
 esse acesso junto.
@@ -41,18 +55,29 @@ a conferência a vê) ou espera esta transação terminar — e, depois de esper
 conta e recusa a que foi excluída (`criar_reserva`).
 """
 
+import dataclasses
+import datetime
+
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 from django.template.loader import render_to_string
 
-from agendamentos.models import Agendamento, Avaliacao, ContestacaoNaoComparecimento, Reserva, StatusAgendamento
+from agendamentos.models import (
+    Agendamento,
+    Avaliacao,
+    ContestacaoNaoComparecimento,
+    ParadaTaxiDog,
+    Reserva,
+    SentidoViagem,
+    StatusAgendamento,
+)
 from agendamentos.services.agenda_do_dia import pix_no_prazo
-from agendamentos.services.minhas_reservas import reserva_do_tutor
+from agendamentos.services.minhas_reservas import ReservaDoTutor, reserva_do_tutor
 from contas.models import Endereco, Membro, PerfilCliente
 from nucleo.email import enviar_email
 from nucleo.marca import marca
-from nucleo.tempo import agora, hoje_parede
+from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
 from pets.models import Pet
 
 # O pet ainda não começou: `EM_ANDAMENTO` já é o atendimento acontecendo, e o horário
@@ -85,8 +110,9 @@ class ContaDaEquipe(Exception):
 
 
 class ContaComReservaAtiva(Exception):
-    """Há reserva futura ativa (§16.4.1 item 3) — nada foi excluído. `reservas` é a
-    lista que a tela mostra, como `reservas_que_impedem` devolve."""
+    """Há reserva futura ativa, ou atendimento de hoje (§16.4.1 item 3) — nada foi
+    excluído. `reservas` é a lista que a tela mostra, como `reservas_que_impedem`
+    devolve."""
 
     def __init__(self, reservas):
         super().__init__("Há reserva futura ativa.")
@@ -98,25 +124,68 @@ def conta_da_equipe(usuario):
     return usuario.is_staff or usuario.is_superuser or Membro.objects.filter(user=usuario).exists()
 
 
-def reservas_que_impedem(cliente, momento=None):
-    """As reservas com algum pet ainda por atender, da mais perto à mais longe, como o
-    tutor as lê em Meus agendamentos (`ReservaDoTutor`). Aguardando Pix com o prazo
-    vencido já é *"expirada"* para o tutor (T-067) e não impede. Só lê."""
-    momento = momento or agora()
-    candidatos = (
-        Agendamento.objects.filter(reserva__cliente=cliente, status__in=_ATIVOS, inicio__gt=momento)
-        .select_related("reserva")
-        .order_by("inicio", "id")
+@dataclasses.dataclass(frozen=True, slots=True)
+class ReservaQueImpede:
+    """Uma linha da recusa: a reserva como o tutor a lê em Meus agendamentos, e se ela
+    tem atendimento de hoje — essa não se cancela, espera a meia-noite."""
+
+    detalhe: ReservaDoTutor
+    de_hoje: bool
+
+    @property
+    def reserva(self):
+        return self.detalhe.reserva
+
+
+def _atendimentos_de_hoje(cliente, momento):
+    """Os agendamentos do tutor que prendem a conta até a meia-noite (A94): no dia de
+    parede do horário combinado, o atendimento que já começou ou passou (ou com *"Chegou"*
+    antes do horário), e o pet buscado pelo taxi dog e ainda não entregue."""
+    hoje = momento.astimezone(fuso_parede()).date()
+    buscado = ParadaTaxiDog.objects.filter(
+        agendamento=OuterRef("pk"), viagem__sentido=SentidoViagem.IDA, saida_real__isnull=False
     )
-    vistas = []
-    for agendamento in candidatos:
+    entregue = ParadaTaxiDog.objects.filter(
+        agendamento=OuterRef("pk"), viagem__sentido=SentidoViagem.VOLTA, saida_real__isnull=False
+    )
+    return Agendamento.objects.filter(
+        Q(status__in=(StatusAgendamento.EM_ANDAMENTO, StatusAgendamento.CONCLUIDO))
+        | Q(status=StatusAgendamento.AGENDADO, inicio__lte=momento)
+        | Q(status=StatusAgendamento.AGENDADO, chegada_real__isnull=False)
+        | (Exists(buscado) & ~Exists(entregue)),
+        reserva__cliente=cliente,
+        inicio__gte=instante_local(hoje, datetime.time.min),
+        inicio__lt=instante_local(hoje + datetime.timedelta(days=1), datetime.time.min),
+    )
+
+
+def reservas_que_impedem(cliente, momento=None):
+    """As reservas com atendimento de hoje ou com algum pet ainda por atender, da mais
+    perto à mais longe, como o tutor as lê em Meus agendamentos (`ReservaQueImpede`).
+    Aguardando Pix com o prazo vencido já é *"expirada"* para o tutor (T-067) e não
+    impede. Só lê."""
+    momento = momento or agora()
+    de_hoje = list(_atendimentos_de_hoje(cliente, momento).select_related("reserva"))
+    futuros = Agendamento.objects.filter(
+        reserva__cliente=cliente, status__in=_ATIVOS, inicio__gt=momento
+    ).select_related("reserva")
+    reservas_de_hoje = {a.reserva_id for a in de_hoje}
+    vistas = {}
+    for agendamento in sorted([*de_hoje, *futuros], key=lambda a: (a.inicio, a.pk)):
         reserva = agendamento.reserva
         if reserva.uuid in vistas:
             continue
-        if agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO and not pix_no_prazo(reserva, momento):
+        if reserva.pk not in reservas_de_hoje and (
+            agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO and not pix_no_prazo(reserva, momento)
+        ):
             continue
-        vistas.append(reserva.uuid)
-    return [r for r in (reserva_do_tutor(cliente, uuid) for uuid in vistas) if r is not None]
+        vistas[reserva.uuid] = reserva.pk in reservas_de_hoje
+    linhas = []
+    for uuid, hoje in vistas.items():
+        detalhe = reserva_do_tutor(cliente, uuid)
+        if detalhe is not None:
+            linhas.append(ReservaQueImpede(detalhe=detalhe, de_hoje=hoje))
+    return linhas
 
 
 def excluir_conta(cliente, senha):

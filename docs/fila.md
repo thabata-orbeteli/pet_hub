@@ -238,6 +238,11 @@ lê as duas listas.
 > revisado em um fechamento só. O código delas fica fora do recorte, mas é contexto: o que as
 > tarefas seguintes da E4 mudarem nele entra.
 
+> *(14/12/2026)* **Item 3 feito, antes do item 2:** o `/code-review` alto da Thábata, sobre
+> `etapa/E6-fechada`..`d3b8ab7`, trouxe sete achados (A92–A98, `docs/status.md` §15),
+> corrigidos no primeiro PR da T-049, com três decisões dela (A94, A97, A98); o que sobrou é
+> o G147. Faltam a tela, a revisão local com os revisores e a tag.
+
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —

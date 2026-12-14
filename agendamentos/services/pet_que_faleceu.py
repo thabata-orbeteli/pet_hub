@@ -172,7 +172,7 @@ def informar_falecimento(pet, *, ator_user, ator_tipo=AtorTipo.CLIENTE, cancelar
     except HorarioOcupado as erro:  # deadlock traduzido (§10.6)
         raise FalecimentoInvalido(MENSAGEM_MUDOU) from erro
     pet.falecido_em = travado.falecido_em
-    _depois_do_cancelamento({r.reserva.fornecedor for r in afetadas})
+    _depois_do_cancelamento({r.reserva.fornecedor for r in afetadas}, cancelados)
     return afetadas
 
 
@@ -201,12 +201,18 @@ def _travar_pets_do_tutor(pet):
     return next(p for p in pets if p.pk == pet.pk)
 
 
-def _depois_do_cancelamento(fornecedores):
+def _depois_do_cancelamento(fornecedores, cancelados):
     """Depois do commit, cada passo na sua transação e sem desfazer o que já deu
-    certo (§4.23): no Pet Móvel, a parada que ficou só por este cliente fecha; no
-    Pet Shop *"Só por um período"*, o buraco aberto só por ele fecha. A mesma rede
-    que a expiração do Pix chama."""
+    certo (§4.23): o pet sai da viagem do taxi dog já montada — o cancelamento do
+    tutor recusa esse caso (`cancelamento._na_viagem_do_taxi_dog`), o falecimento não
+    (`/code-review` da E4, A93), e é a mesma rede do *"Fechar o dia"*
+    (`taxi_dog.tirar_das_viagens`); no Pet Móvel, a parada que ficou só por este
+    cliente fecha; no Pet Shop *"Só por um período"*, o buraco aberto só por ele
+    fecha. A mesma rede que a expiração do Pix chama."""
     from agendamentos.services.pedido_remarcacao import fechar_buracos_do_periodo, fechar_esvaziadas
+    from agendamentos.services.taxi_dog import tirar_das_viagens
+
+    tirar_das_viagens(cancelados, depois_de="do falecimento")
 
     for fornecedor in fornecedores:
         try:

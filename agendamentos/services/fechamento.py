@@ -35,7 +35,6 @@ Sem HTTP (§4.1).
 
 import dataclasses
 import datetime
-import logging
 
 from django.db import transaction
 from django.db.models import Q
@@ -84,8 +83,6 @@ from contas.models import Membro
 from fornecedores.models import Fornecedor, Profissional
 from nucleo.tempo import agora, fuso_parede, hoje_parede, instante_local
 from pets.models import Pet
-
-logger = logging.getLogger(__name__)
 
 MENSAGEM_MUDOU = "A lista mudou desde que você abriu a tela. Confira de novo antes de cancelar."
 MENSAGEM_PASSOU = "Esse horário já passou."
@@ -442,23 +439,12 @@ def _depois_do_fechamento(fornecedor, cancelados):
     """Depois do commit, cada passo na sua transação e sem desfazer o fechamento
     (§4.23, como `cancelamento._depois_do_cancelamento`): os pets saem das viagens do
     taxi dog ainda sem história, e a viagem que ficou vazia é desfeita (Q2: *"as
-    viagens do dia são desfeitas junto"*)."""
+    viagens do dia são desfeitas junto"*) — `taxi_dog.tirar_das_viagens`, a mesma rede
+    do pet que faleceu."""
     from agendamentos.services.cancelamento import _depois_do_cancelamento
-    from agendamentos.services.taxi_dog import desfazer_viagem, tirar_parada
+    from agendamentos.services.taxi_dog import tirar_das_viagens
 
-    viagens = set()
-    for parada in ParadaTaxiDog.objects.filter(agendamento__in=cancelados).select_related("viagem"):
-        viagens.add(parada.viagem)
-        try:
-            tirar_parada(parada)
-        except Exception:
-            logger.exception("Tirar o pet da viagem falhou depois do fechamento (parada %s).", parada.pk)
-    for viagem in viagens:
-        try:
-            if not viagem.paradas.exists():
-                desfazer_viagem(viagem)
-        except Exception:
-            logger.exception("Desfazer a viagem vazia falhou depois do fechamento (viagem %s).", viagem.pk)
+    tirar_das_viagens(cancelados, depois_de="do fechamento")
     _depois_do_cancelamento(fornecedor)
 
 

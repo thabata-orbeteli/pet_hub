@@ -138,7 +138,13 @@ def cancelar_reserva(request, reserva_uuid):
         if marcados is None:
             messages.info(request, str(recusa))
             return detalhe
-        p = previa(reserva)  # a escolha da URL ficou velha: volta para todos
+        # A escolha da URL ficou velha: volta para todos — e, sem nenhum (a outra aba
+        # cancelou tudo), ao detalhe, nunca um 500 (`/code-review` da E4, A92).
+        try:
+            p = previa(reserva)
+        except CancelamentoInvalido as recusa:
+            messages.info(request, str(recusa))
+            return detalhe
     situacao_ = situacao(reserva)
     sugestoes = [] if p.antes_do_pix else _sugestoes(reserva, situacao_)
     escolhidos = {str(linha.agendamento.uuid) for linha in p.escolhidos}
@@ -198,6 +204,11 @@ def _mensagem_do_cancelado(aplicada, fornecedor):
 def remarcar_reserva(request, reserva_uuid):
     perfil, reserva = _do_tutor(request, reserva_uuid)
     detalhe = redirect("meu_agendamento", reserva_uuid=reserva.uuid)
+    # Consultado sobre o atraso, remarcar é o da consulta, sem custo (§7.3) — também
+    # para a aba aberta antes da pergunta (`/code-review` da E4, A97; a corrida no
+    # mesmo instante é o G147 (a)).
+    if foi_consultada(reserva) and cancelaveis(reserva, recusa_por_atraso=True):
+        return redirect(f"{reverse('atraso_no_atendimento', args=[reserva.uuid])}?nao=1")
     situacao_ = situacao(reserva)
     if not situacao_.remarcavel:
         messages.info(request, situacao_.motivo)
@@ -287,7 +298,13 @@ def atraso_no_atendimento(request, reserva_uuid):
                 messages.success(request, _mensagem_do_cancelado(aplicada, fornecedor))
                 return detalhe
     nao_consigo = request.GET.get("nao") == "1" or request.method == "POST"
-    p = previa(reserva, None, recusa_por_atraso=True)
+    try:
+        p = previa(reserva, None, recusa_por_atraso=True)
+    except CancelamentoInvalido as recusa:
+        # A outra aba (ou o pet shop) já cancelou, ou o atendimento começou, entre a
+        # conferência do topo e aqui: o detalhe, nunca um 500 (`/code-review` da E4, A92).
+        messages.info(request, str(recusa))
+        return detalhe
     situacao_ = situacao(reserva, origem=Origem.FORNECEDOR)
     sugestoes = _sugestoes(reserva, situacao_) if nao_consigo else []
     primeiro = pendentes[0]
