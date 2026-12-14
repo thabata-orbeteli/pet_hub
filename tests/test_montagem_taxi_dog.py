@@ -93,8 +93,8 @@ def montagem(agenda):
         thor=thor,
         mel=mel_ag,
         kombi=Veiculo.objects.create(fornecedor=f, apelido="Kombi", placa="AAA2A22", capacidade_pets=4),
-        jorge=Profissional.objects.create(fornecedor=f, nome="Jorge", funcao=Profissional.Funcao.DIRIGE),
-        denis=Profissional.objects.create(fornecedor=f, nome="Dênis", funcao=Profissional.Funcao.DIRIGE),
+        jorge=Profissional.objects.create(fornecedor=f, nome="Jorge", dirige=True),
+        denis=Profissional.objects.create(fornecedor=f, nome="Dênis", dirige=True),
     )
 
 

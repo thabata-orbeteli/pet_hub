@@ -282,7 +282,7 @@ def test_as_duas_acoes_mudam_a_reserva_inteira(d):
         cliente=cliente, nome="Zeca", especie="CAO", raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
         peso_kg="10.00", data_nascimento=datetime.date(2022, 1, 1),
     )
-    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE)
+    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True)
     reserva = _reserva(d.fornecedor_a_fixo, cliente, taxi_dog=True, taxi_dog_valor_centavos=4000)
     a1 = _agendar(reserva, pet, local_(10), status=StatusAgendamento.AGUARDANDO_PAGAMENTO, valor=18000,
                   profissional=d.profissional_a)
@@ -418,7 +418,7 @@ def test_primeira_vez_so_para_cliente_novo_neste_pet_shop(d):
     cancelado, pet_cancelado = _tutor("juca")
     _agendar(_reserva(d.fornecedor_a_fixo, cancelado), pet_cancelado, local_(10, dia=HOJE - datetime.timedelta(days=7)),
              status=StatusAgendamento.CANCELADO, profissional=d.profissional_a)
-    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE)
+    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True)
     _agendar(_reserva(d.fornecedor_a_fixo, cancelado), pet_cancelado, local_(10), profissional=rafael)
 
     (fixo, _movel) = agenda_do_dia(d.membro_dono_a, HOJE)
@@ -504,7 +504,7 @@ def test_confirmacao_do_cancelamento_nomeia_todos_os_pets_da_reserva(client, d):
         cliente=cliente, nome="Zeca", especie="CAO", raca=Raca.objects.get(nome="Labrador Retriever", especie="CAO"),
         peso_kg="10.00", data_nascimento=datetime.date(2022, 1, 1),
     )
-    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE)
+    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True)
     reserva = _reserva(d.fornecedor_a_fixo, cliente)
     _agendar(reserva, pet, local_(10), status=StatusAgendamento.AGUARDANDO_PAGAMENTO, profissional=d.profissional_a)
     _agendar(reserva, segundo, local_(10), status=StatusAgendamento.AGUARDANDO_PAGAMENTO, profissional=rafael)
@@ -560,7 +560,7 @@ def test_dia_sem_agendamento(client, d):
 def test_filtro_por_profissional(client, d):
     cliente, pet = _tutor("otto")
     _agendar(_reserva(d.fornecedor_a_fixo, cliente), pet, local_(10), profissional=d.profissional_a)
-    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE)
+    rafael = Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True)
     _entrar(client, d.membro_operador_a_fixo)
 
     html_rafael = _html(client, recurso=str(rafael.uuid))

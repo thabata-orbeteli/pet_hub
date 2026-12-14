@@ -26,8 +26,8 @@
 {% endif %}
 
 <section aria-labelledby="titulo-pessoas" class="{% if movel %}mt-6 {% endif %}space-y-3" data-pessoas>
-    <h2 id="titulo-pessoas" class="text-titulo font-semibold">{% if movel %}Quem atende{% else %}Quem trabalha na loja{% endif %}</h2>
-    {% if not movel %}<p class="text-base">Cada pessoa faz uma coisa só: atende (banho e tosa) ou dirige o taxi dog.</p>{% endif %}
+    <h2 id="titulo-pessoas" class="text-titulo font-semibold">{% if movel %}Quem vai na van{% else %}Quem trabalha na loja{% endif %}</h2>
+    {% if movel %}<p class="text-base">A van precisa de alguém que dirige. Pode ser a mesma pessoa que atende (banho e tosa).</p>{% else %}<p class="text-base">A pessoa atende (banho e tosa), dirige o taxi dog ou faz as duas coisas.</p>{% endif %}
     {% if pessoas %}
     <ul class="divide-y divide-border rounded-xl border border-border bg-surface-raised">
         {% for p in pessoas %}
@@ -44,19 +44,17 @@
         {% csrf_token %}
         <p class="font-semibold">Adicionar pessoa</p>
         {% include "cadastro/_campo.html" with nome="nome" rotulo="Nome" valor=valores.nome erro=erros.pessoa_nome maxlength=150 placeholder="Maria" %}
-        {% if funcoes|length > 1 %}
         <fieldset>
-            <legend class="text-sm font-medium text-text-main">O que faz</legend>
+            <legend class="text-sm font-medium text-text-main">O que faz <span class="font-normal text-text-muted">(pode marcar as duas)</span></legend>
             <div class="mt-1 flex gap-2">
-                {% for valor, rotulo in funcoes %}
+                {% for campo, rotulo, marcada in funcoes %}
                 <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised px-2 text-center text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
-                    <input type="radio" name="funcao" value="{{ valor }}"{% if valores.funcao == valor or not valores.funcao and forloop.first %} checked{% endif %} class="sr-only">{{ rotulo }}
+                    <input type="checkbox" name="{{ campo }}"{% if marcada %} checked{% endif %} class="sr-only">{{ rotulo }}
                 </label>
                 {% endfor %}
             </div>
             {% if erros.pessoa_funcao %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.pessoa_funcao }}</p>{% endif %}
         </fieldset>
-        {% else %}<input type="hidden" name="funcao" value="ATENDE">{% endif %}
         <button type="submit" name="acao" value="pessoa" class="inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Adicionar</button>
     </form>
     <p class="text-sm text-text-muted">Ninguém aqui precisa de login: quem usa o painel no dia a dia entra com a conta do pet shop.</p>

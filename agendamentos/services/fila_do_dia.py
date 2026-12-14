@@ -339,11 +339,15 @@ def remanejar_na_fila(membro, agendamento_uuid, recurso_uuid):
         raise AcaoRecusada(str(erro)) from None
 
 
-def recursos_livres(cartao, cartoes, recursos):
+def recursos_livres(cartao, cartoes, recursos, dirigindo=None):
     """Os recursos que o menu *"…"* oferece (F5): ativos, de atendimento, outros
     que o atual, sem atendimento ativo que se sobreponha ao bloco — o mesmo
     critério `[)` da constraint. Em memória, sobre os cartões da agenda; quem
-    decide de verdade é o banco, no remanejo (§10.2)."""
+    decide de verdade é o banco, no remanejo (§10.2).
+
+    `dirigindo`: profissional → janelas das viagens do taxi dog em que ele é o
+    motorista (G134). Quem atende e dirige não é livre durante a viagem — a
+    mesma regra do trigger `motorista_sem_banho_no_horario`."""
     agendamento = cartao.agendamento
     if agendamento.status not in (StatusAgendamento.AGENDADO, StatusAgendamento.EM_ANDAMENTO):
         return []
@@ -358,8 +362,11 @@ def recursos_livres(cartao, cartoes, recursos):
     livres = []
     for recurso in recursos:
         ativo = recurso.ativa if isinstance(recurso, Van) else (
-            recurso.ativo and recurso.funcao == Profissional.Funcao.ATENDE
+            recurso.ativo and recurso.atende
         )
-        if ativo and recurso.pk != cartao.recurso.pk and recurso.pk not in ocupados:
+        dirige_agora = any(
+            de < agendamento.fim and ate > agendamento.inicio for de, ate in (dirigindo or {}).get(recurso.pk, ())
+        )
+        if ativo and recurso.pk != cartao.recurso.pk and recurso.pk not in ocupados and not dirige_agora:
             livres.append(recurso)
     return livres

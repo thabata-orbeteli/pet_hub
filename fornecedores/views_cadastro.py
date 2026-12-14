@@ -420,41 +420,65 @@ def cadastro_onde_atende(request, fornecedor):
 # ─── Passo 4: equipe e vans ───
 
 
-def _rotulo_da_funcao(fornecedor, funcao):
-    if funcao == Profissional.Funcao.DIRIGE:
-        return "Dirige o taxi dog"
-    return "Atende"
+def _rotulo_de_dirige(fornecedor):
+    """No Pet Shop quem dirige é do taxi dog; no Pet Móvel, da van (G134)."""
+    return "Dirige o taxi dog" if fornecedor.tipo == Fornecedor.Tipo.FIXO else "Dirige a van"
+
+
+def _rotulo_da_funcao(fornecedor, pessoa):
+    partes = []
+    if pessoa.atende:
+        partes.append("Atende")
+    if pessoa.dirige:
+        dirige = _rotulo_de_dirige(fornecedor)
+        partes.append(dirige[0].lower() + dirige[1:] if partes else dirige)
+    return " e ".join(partes)
 
 
 def _equipe(fornecedor):
     pessoas = [
-        {"obj": p, "funcao": _rotulo_da_funcao(fornecedor, p.funcao)}
+        {"obj": p, "funcao": _rotulo_da_funcao(fornecedor, p)}
         for p in Profissional.objects.filter(fornecedor=fornecedor, ativo=True).order_by("criado_em", "id")
     ]
     vans = list(Van.objects.filter(fornecedor=fornecedor, ativa=True).order_by("criado_em", "id"))
     return pessoas, vans
 
 
-def _funcoes(fornecedor):
-    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-        return [(Profissional.Funcao.ATENDE.value, "Atende"), (Profissional.Funcao.DIRIGE.value, "Dirige o taxi dog")]
-    return [(Profissional.Funcao.ATENDE.value, "Atende")]
+def _funcoes(fornecedor, valores):
+    """As caixas da pessoa — pode marcar as duas (G134): `(campo, rótulo, marcada)`.
+    Pessoa nova começa com "Atende" marcado."""
+    def marcada(campo):
+        return valores.get(campo, False) if "atende" in valores else campo == "atende"
+
+    return [(campo, rotulo, marcada(campo)) for campo, rotulo in (("atende", "Atende"), ("dirige", _rotulo_de_dirige(fornecedor)))]
+
+
+def _valores_da_pessoa(post, campos=("nome",)):
+    valores = {campo: post.get(campo, "")[:200] for campo in campos}
+    valores["atende"] = post.get("atende") == "on"
+    valores["dirige"] = post.get("dirige") == "on"
+    return valores
 
 
 @never_cache
 @require_http_methods(["GET", "POST"])
 @_etapa_do_cadastro
 def cadastro_equipe(request, fornecedor):
-    """Mocks 9, 10 e 11. Cada pessoa faz uma coisa só (§3.2); no Pet Móvel, vans
-    (só o apelido) e quem atende. "Continuar" trava até ter o mínimo."""
+    """Mocks 9, 10 e 11. A pessoa atende, dirige ou as duas coisas (§3.2, G134);
+    no Pet Móvel, vans (só o apelido), quem atende e quem dirige. "Continuar"
+    trava até ter o mínimo."""
     erros = {}
     valores = {}
     if request.method == "POST":
         acao = request.POST.get("acao")
-        valores = {campo: request.POST.get(campo, "")[:200] for campo in ("nome", "funcao", "apelido")}
+        valores = _valores_da_pessoa(request.POST, ("nome", "apelido"))
+        if acao != "pessoa":  # as caixas só valem para o formulário da pessoa
+            del valores["atende"], valores["dirige"]
         try:
             if acao == "pessoa":
-                cadastro.adicionar_pessoa(fornecedor, valores["nome"], valores["funcao"])
+                cadastro.adicionar_pessoa(
+                    fornecedor, valores["nome"], atende=valores["atende"], dirige=valores["dirige"]
+                )
                 messages.success(request, f"{valores['nome'].strip()} entrou na equipe.")
             elif acao == "van":
                 cadastro.adicionar_van(fornecedor, valores["apelido"])
@@ -480,7 +504,7 @@ def cadastro_equipe(request, fornecedor):
             Etapa.EQUIPE,
             pessoas=pessoas,
             vans=vans,
-            funcoes=_funcoes(fornecedor),
+            funcoes=_funcoes(fornecedor, valores),
             faltas=cadastro.faltas_da_equipe(fornecedor),
             erros=erros,
             valores=valores,
@@ -506,15 +530,17 @@ def _do_cadastro(modelo, fornecedor, valor):
 def cadastro_editar_pessoa(request, fornecedor, pessoa_uuid):
     pessoa = _do_cadastro(Profissional, fornecedor, pessoa_uuid)
     erros = {}
-    valores = {"nome": pessoa.nome, "funcao": pessoa.funcao}
+    valores = {"nome": pessoa.nome, "atende": pessoa.atende, "dirige": pessoa.dirige}
     if request.method == "POST":
         try:
             if request.POST.get("acao") == "remover":
                 cadastro.remover_pessoa(fornecedor, pessoa)
                 messages.success(request, f"{pessoa.nome} saiu da equipe.")
             else:
-                valores = {campo: request.POST.get(campo, "")[:200] for campo in ("nome", "funcao")}
-                cadastro.editar_pessoa(fornecedor, pessoa, valores["nome"], valores["funcao"])
+                valores = _valores_da_pessoa(request.POST)
+                cadastro.editar_pessoa(
+                    fornecedor, pessoa, valores["nome"], atende=valores["atende"], dirige=valores["dirige"]
+                )
         except cadastro.DadoRecusado as recusa:
             erros = recusa.erros
         except cadastro.CadastroSoLeitura:
@@ -524,7 +550,7 @@ def cadastro_editar_pessoa(request, fornecedor, pessoa_uuid):
     return render(
         request,
         "cadastro/editar_pessoa.html",
-        _contexto(fornecedor, Etapa.EQUIPE, pessoa=pessoa, valores=valores, erros=erros, funcoes=_funcoes(fornecedor)),
+        _contexto(fornecedor, Etapa.EQUIPE, pessoa=pessoa, valores=valores, erros=erros, funcoes=_funcoes(fornecedor, valores)),
     )
 
 
@@ -670,12 +696,16 @@ def _resumo_equipe(fornecedor):
     partes = []
     if vans:
         partes.append(", ".join(v.apelido for v in vans))
-    atendem = [p["obj"].nome for p in pessoas if p["obj"].funcao == Profissional.Funcao.ATENDE]
-    dirigem = [p["obj"].nome for p in pessoas if p["obj"].funcao == Profissional.Funcao.DIRIGE]
-    if atendem:
-        partes.append(f"{_lista(atendem)} ({'atende' if len(atendem) == 1 else 'atendem'})")
-    if dirigem:
-        partes.append(f"{_lista(dirigem)} ({'dirige' if len(dirigem) == 1 else 'dirigem'} o taxi dog)")
+    o_que = "o taxi dog" if fornecedor.tipo == Fornecedor.Tipo.FIXO else "a van"
+    grupos = (
+        ((True, False), "atende", "atendem"),
+        ((True, True), f"atende e dirige {o_que}", f"atendem e dirigem {o_que}"),
+        ((False, True), f"dirige {o_que}", f"dirigem {o_que}"),
+    )
+    for funcoes, singular, plural in grupos:
+        nomes = [p["obj"].nome for p in pessoas if (p["obj"].atende, p["obj"].dirige) == funcoes]
+        if nomes:
+            partes.append(f"{_lista(nomes)} ({singular if len(nomes) == 1 else plural})")
     return " · ".join(partes)
 
 

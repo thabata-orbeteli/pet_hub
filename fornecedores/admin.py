@@ -1,8 +1,10 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.contrib import admin, messages
 from django.template.response import TemplateResponse
 from django.forms.models import InlineForeignKeyField
 
+from agendamentos.services.funcoes_do_profissional import conferir_mudanca_de_funcao
 from agendamentos.services.parada_movel import (
     TetoDeVansEstourado,
     VanComAgendamento,
@@ -266,8 +268,32 @@ class VeiculoInline(admin.TabularInline):
     extra = 0
 
 
+class ProfissionalForm(forms.ModelForm):
+    """G134 — tirar *"atende"* ou *"dirige"* (ou desativar) de quem tem banho ou
+    viagem do taxi dog por terminar é recusado, com o que resolver antes. Mesmo
+    desenho do `VanForm`: `_post_clean`, porque só aí a instância tem os valores
+    novos; o FOR UPDATE vale até o commit do `save_model`."""
+
+    class Meta:
+        model = Profissional
+        fields = "__all__"
+
+    def _post_clean(self):
+        super()._post_clean()
+        # Só quem tira uma função ou desativa trava a pessoa: no inline do
+        # Fornecedor, travar todos os profissionais a cada "Salvar", na ordem do
+        # formset, inverteria a ordem com o fechar o dia (Fornecedor → Profissional).
+        if self.errors or not {"atende", "dirige", "ativo"} & set(self.changed_data):
+            return
+        try:
+            conferir_mudanca_de_funcao(self.instance)
+        except ValidationError as erro:
+            self.add_error(None, erro)
+
+
 class ProfissionalInline(admin.TabularInline):
     model = Profissional
+    form = ProfissionalForm
     extra = 0
 
 
@@ -535,8 +561,9 @@ class VeiculoAdmin(admin.ModelAdmin):
 
 @admin.register(Profissional)
 class ProfissionalAdmin(admin.ModelAdmin):
-    list_display = ("nome", "fornecedor", "funcao", "ativo")
-    list_filter = ("funcao", "ativo")
+    form = ProfissionalForm
+    list_display = ("nome", "fornecedor", "atende", "dirige", "ativo")
+    list_filter = ("atende", "dirige", "ativo")
     search_fields = ("nome", "fornecedor__nome")
     list_select_related = ("fornecedor",)
 

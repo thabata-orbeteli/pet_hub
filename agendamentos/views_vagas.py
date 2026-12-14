@@ -50,6 +50,7 @@ from agendamentos.services.vagas_e_horarios import (
     cidades_do_movel,
     fechar_horarios,
     fechar_pedacos_livres,
+    quem_pode_ser_fechado,
     fechar_vaga_do_dia,
     grade_de_horarios,
     hora_curta,
@@ -555,14 +556,16 @@ def _plural_do_dia(dia_semana):
 
 
 def _painel_fechar(fornecedor, data, valores=None, **extra):
-    """A folha de um dia (P5): fechar o dia todo ou só alguns horários."""
+    """A folha de um dia (P5): fechar o dia todo ou só alguns horários — da loja
+    inteira ou de uma pessoa (G134: o dono tira do banho quem vai dirigir)."""
     return {
         "aba": "semanas",
         "tipo": "fechar",
         "titulo": f"{nome_do_dia(data.weekday()).capitalize()}, {data:%d/%m}",
         "data": data,
         "segunda": data - datetime.timedelta(days=data.weekday()),
-        "valores": valores or {"modo": "horarios", "de": "", "ate": "", "motivo": ""},
+        "pessoas": quem_pode_ser_fechado(fornecedor),
+        "valores": valores or {"quem": "", "modo": "horarios", "de": "", "ate": "", "motivo": ""},
         "motivo_max": MOTIVO_MAX,
         **extra,
     }
@@ -645,7 +648,15 @@ def fechar_horario(request):
     data = _data_da_tela(request.POST.get("data"))
     if data is None:
         raise Http404
-    valores = {k: request.POST.get(k, "") for k in ("modo", "de", "ate", "motivo")}
+    valores = {k: request.POST.get(k, "") for k in ("quem", "modo", "de", "ate", "motivo")}
+    profissional = None
+    if valores["quem"]:
+        # Só quem a folha oferece: atende, ativo, desta unidade. Outro valor é
+        # formulário adulterado ou pessoa que saiu entre a tela e o clique.
+        profissional = next((p for p in quem_pode_ser_fechado(fornecedor) if str(p.uuid) == valores["quem"]), None)
+        if profissional is None:
+            erro = "Essa pessoa não está mais na equipe que atende. Escolha de novo."
+            return _tela_fixo(request, fornecedor, _painel_fechar(fornecedor, data, valores, erro=erro))
     try:
         if valores["modo"] == "dia":
             inicio = instante_local(data, datetime.time(0))
@@ -657,9 +668,9 @@ def fechar_horario(request):
         return _tela_fixo(request, fornecedor, _painel_fechar(fornecedor, data, valores, erro=str(erro)))
     try:
         if request.POST.get("acao") == "livres":
-            fechar_pedacos_livres(fornecedor, inicio, fim, valores["motivo"])
+            fechar_pedacos_livres(fornecedor, inicio, fim, valores["motivo"], profissional=profissional)
         else:
-            fechar_horarios(fornecedor, inicio, fim, valores["motivo"])
+            fechar_horarios(fornecedor, inicio, fim, valores["motivo"], profissional=profissional)
     except FechamentoComCliente as erro:
         painel = _painel_fechar(
             fornecedor, data, valores, erro=erro.mensagem, livres=erro.texto_dos_livres, com_cliente=True
@@ -667,6 +678,9 @@ def fechar_horario(request):
         return _tela_fixo(request, fornecedor, painel)
     except (HorarioInvalido, HorarioOcupado, BloqueioComReserva, ValidationError) as erro:
         return _tela_fixo(request, fornecedor, _painel_fechar(fornecedor, data, valores, erro=_texto(erro)))
-    messages.success(request, f"Horário fechado em {data:%d/%m}.")
+    if profissional is not None:
+        messages.success(request, f"Agenda de {profissional.nome} fechada em {data:%d/%m}. A loja segue com os outros.")
+    else:
+        messages.success(request, f"Horário fechado em {data:%d/%m}.")
     semana = data - datetime.timedelta(days=data.weekday())
     return redirect(_url(fornecedor, aba="semanas", semana=semana.isoformat()))

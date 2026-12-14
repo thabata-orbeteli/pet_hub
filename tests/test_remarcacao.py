@@ -409,7 +409,7 @@ def test_pet_ja_numa_viagem_do_taxi_dog_nao_se_remarca_pelo_tutor(fixo):
     reserva = pagar(criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]))
     thor = do_pet(reserva, fixo.pet)
     motorista = Profissional.objects.create(
-        fornecedor=fixo.fornecedor, nome="Zé", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=fixo.fornecedor, nome="Zé", dirige=True
     )
     veiculo = Veiculo.objects.create(
         fornecedor=fixo.fornecedor, apelido="Kombi", placa="TXD0A01", capacidade_pets=4

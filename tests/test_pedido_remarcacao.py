@@ -229,8 +229,8 @@ def test_so_por_um_periodo_no_pet_shop_fecha_as_horas_que_sairam(loja):
     fecham — POR PROFISSIONAL (revisor de agenda): o buraco das 16h às 17h fica
     aberto só no profissional do Thor; a Carla fecha das 15h às 18h inteiro, e a
     Dora, que tem regra própria na segunda (D2), não segue o horário da loja."""
-    carla = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Carla", funcao=Profissional.Funcao.ATENDE)
-    dora = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Dora", funcao=Profissional.Funcao.ATENDE)
+    carla = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Carla", atende=True)
+    dora = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Dora", atende=True)
     RegraDisponibilidade.objects.create(
         fornecedor=loja.fornecedor, profissional=dora, dia_semana=DiaSemana.SEGUNDA, hora_inicio=H(9), hora_fim=H(18)
     )
@@ -247,7 +247,7 @@ def test_so_por_um_periodo_no_pet_shop_fecha_as_horas_que_sairam(loja):
         ]
         + [
             (outro, local(SEGUNDA_2, 15), local(SEGUNDA_2, 18))
-            for outro in Profissional.objects.filter(fornecedor=loja.fornecedor, funcao=Profissional.Funcao.ATENDE)
+            for outro in Profissional.objects.filter(fornecedor=loja.fornecedor, atende=True)
             .exclude(pk__in=[loja.profissional_a.pk, dora.pk])
             .values_list("pk", flat=True)
         ]
