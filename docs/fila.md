@@ -320,57 +320,6 @@ processo.
 > T-076 → T-075 → T-077 → T-078 → T-079**. *(A T-080 fica logo antes da T-014, na
 > E3.5.)* *(A T-069 fica logo depois da T-057, antes da T-013 — "Como usar".)*
 
-### T-071 · chave Pix e mudanças pendentes
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-financeiro` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Chave Pix de tipo **CNPJ, e-mail, celular ou aleatória** (formato de CPF recusado);
-o checkout mostra *"Confira se o recebedor é {razão social}"*; **CNPJ novo, chave Pix nova e
-endereço da loja** entram como **mudança pendente** — até a dona aprovar, vale o aprovado.
-
-**Referência.** `docs/arch/telas.md` §17.11.19 B, C · `docs/arch/modelagem-dados.md` §3.9.1 ·
-`notificacoes.md` §10 (*"Endereço novo da loja"*).
-
-**Pronto quando.**
-- testes:
-  - chave no formato de CPF é recusada;
-  - chave nova não aparece no checkout antes da aprovação;
-  - aprovar troca, recusar mantém a anterior;
-  - CNPJ e endereço novos seguem a mesma regra; CNPJ novo já cadastrado é recusado na hora,
-    sem virar mudança pendente (regra da T-069);
-  - o checkout mostra a razão social;
-  - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A34)* a `Empresa` criada no
-    Admin confere o `cnpj_novo` pendente das outras empresas: hoje só a unicidade de `cnpj`
-    vale ali, e o cruzamento com `cnpj_novo` mora só em `conferir_cnpj` (o serviço); quando a
-    empresa A tiver o CNPJ novo aprovado, o UNIQUE estoura em 500. O `EmpresaForm` chama o
-    mesmo serviço (§4.1.1), com teste nas duas portas.
-  - *(11/12/2026, fechamento da E3.5 — `docs/status.md` §13, A55)* a `Empresa` que já existe
-    sem chave Pix ganha uma: hoje o Admin deixa `chave_pix` só leitura em toda empresa que
-    existe, e nenhuma outra porta grava a chave — a criada sem ela só se conserta no shell, e
-    o pet shop aprovado recusa todo checkout (o A33 da T-072). *(13/12/2026, Thábata — decidido:
-    **a primeira chave passa pela análise da dona, como a troca**.)* A chave cadastrada vira
-    **mudança pendente**; até a aprovação o checkout segue recusando, como hoje, e a chave
-    pendente nunca aparece ao tutor. Teste: empresa sem chave ganha a primeira como pendente, o
-    checkout recusa até aprovar e mostra a chave depois (`docs/arch/telas.md` §17.11.19 item 15a).
-- tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
-  painel do dono — pendências **14, 15 e 24**.
-- seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: todo fornecedor do
-  `seed_demo` nasce com chave Pix aprovada, e o cenário de desenvolvimento ganha um com chave Pix nova
-  e um com endereço da loja novo esperando aprovação.
-
-**Para se.** depois da T-069 e da T-013 · houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`) — **14, 15 e 24**. *(13/12/2026: saiu o "Dinheiro sem regra escrita" — o que o
-checkout mostra já está escrito e construído (T-013: o valor do Pix, a chave e *"Confira se o
-recebedor é {razão social}"*), a chave que vale é sempre a aprovada (§17.11.19 itens 15, 15a e
-16), e a única regra em aberto, a da primeira chave (A55), a Thábata fechou em 13/12.)*
-
 ### T-072 · back-office: aprovações e ações
 
 | | |
