@@ -22,6 +22,7 @@ from django.views.generic import RedirectView
 from agendamentos import views as agendamentos_views
 from agendamentos import (
     views_avaliacao,
+    views_backoffice,
     views_busca,
     views_cancelar,
     views_equipe,
@@ -245,6 +246,21 @@ urlpatterns = [
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),
     path('equipe/demanda/', views_equipe.demanda, name='equipe_demanda'),
+    # T-072 — o back-office da dona (§17.11.19 D, E): as ações.
+    path('equipe/cadastros/', views_backoffice.cadastros, name='equipe_cadastros'),
+    path('equipe/mudancas/', views_backoffice.mudancas_pendentes, name='equipe_mudancas'),
+    path('equipe/fornecedores/', views_backoffice.fornecedores, name='equipe_fornecedores'),
+    path('equipe/fornecedores/<uuid:fornecedor_uuid>/', views_backoffice.ficha, name='equipe_ficha'),
+    path('equipe/fornecedores/<uuid:fornecedor_uuid>/aprovar/', views_backoffice.aprovar, name='equipe_aprovar'),
+    path('equipe/fornecedores/<uuid:fornecedor_uuid>/recusar/', views_backoffice.recusar, name='equipe_recusar'),
+    path('equipe/fornecedores/<uuid:fornecedor_uuid>/pausar/', views_backoffice.pausar, name='equipe_pausar'),
+    path('equipe/fornecedores/<uuid:fornecedor_uuid>/reativar/', views_backoffice.reativar, name='equipe_reativar'),
+    path(
+        'equipe/fornecedores/<uuid:fornecedor_uuid>/mudancas/<slug:nome_da_mudanca>/<slug:decisao>/',
+        views_backoffice.decidir_mudanca,
+        name='equipe_decidir_mudanca',
+    ),
+    path('equipe/link-de-senha/', views_backoffice.link_de_senha, name='equipe_link_de_senha'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     # T-041: o login do Admin com o limite do "Entrar" — antes do `admin.site.urls`.

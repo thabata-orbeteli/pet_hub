@@ -1,0 +1,47 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Cadastros em análise{% endblock %}
+
+{% block painel %}
+{% comment %}P8 (T-072): do mais antigo para o mais novo. Sem aviso de CNPJ repetido — é recusado na hora, no cadastro (§17.11.19 item 8). "Enviado em" é a última gravação da linha: em análise o cadastro é só leitura (A5). Tabela no desktop; fichas no tablet.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Cadastros em análise</h1>
+<p class="mt-1 text-sm text-text-muted">Do mais antigo para o mais novo.</p>
+
+{% if linhas %}
+<table class="mt-4 hidden w-full border-collapse text-left lg:table">
+    <thead>
+        <tr class="border-b border-border text-sm text-text-muted">
+            <th scope="col" class="py-2 pr-4 font-semibold">Pet shop</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Tipo</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Onde atende</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Enviado em</th>
+            <th scope="col" class="py-2"><span class="sr-only">Abrir</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for linha in linhas %}{% with f=linha.fornecedor %}
+        <tr class="border-b border-border align-top" data-fornecedor="{{ f.uuid }}">
+            <td class="py-3 pr-4 font-semibold">{{ f.nome }}</td>
+            <td class="py-3 pr-4">{% if f.tipo == "MOVEL" %}Pet Móvel{% else %}Pet Shop{% endif %}</td>
+            <td class="py-3 pr-4">{{ linha.onde_atende|default:"—" }}</td>
+            <td class="py-3 pr-4">{{ f.atualizado_em|dia_e_hora }}</td>
+            <td class="py-3 text-right"><a href="{% url 'equipe_ficha' f.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir</a></td>
+        </tr>
+        {% endwith %}{% endfor %}
+    </tbody>
+</table>
+<ul class="mt-4 space-y-4 lg:hidden">
+    {% for linha in linhas %}{% with f=linha.fornecedor %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-fornecedor="{{ f.uuid }}">
+        <p class="font-display text-lg font-bold">{{ f.nome }}</p>
+        <p class="text-base">{% if f.tipo == "MOVEL" %}Pet Móvel{% else %}Pet Shop{% endif %} · {{ linha.onde_atende|default:"—" }}</p>
+        <p class="text-sm text-text-muted">Enviado em {{ f.atualizado_em|dia_e_hora }}</p>
+        <a href="{% url 'equipe_ficha' f.uuid %}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir</a>
+    </li>
+    {% endwith %}{% endfor %}
+</ul>
+{% else %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">Nenhum cadastro em análise.</p>
+{% endif %}
+{% endblock %}

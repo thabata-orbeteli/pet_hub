@@ -1,0 +1,40 @@
+{% extends "equipe/base_equipe.html" %}
+
+{% block titulo %}Link de senha nova{% endblock %}
+
+{% block painel %}
+{% comment %}Gerar o link de senha nova de um tutor ou dono (T-072, 09/12/2026): a dona copia e manda pelo WhatsApp — no teste, o e-mail não chega a terceiros (G82). É o mesmo link do "Esqueci a senha" (T-014): vale 1 hora e uma vez só. A dona nunca vê nem define a senha. Tudo por POST: o e-mail e o celular nunca vão para a URL (§16.3). O link aparece uma vez, nesta resposta.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Link de senha nova</h1>
+<p class="mt-1 text-base">Para o tutor ou dono que não consegue entrar. O link é o mesmo do "Esqueci a senha": vale 1 hora e uma vez só. A senha quem cria é a pessoa.</p>
+
+{% if link %}
+<section class="mt-4 rounded-xl border-2 border-brand-primary bg-surface-raised p-4" data-link-gerado>
+    <p class="text-base font-semibold">Link para {{ achada.nome }}</p>
+    <label for="link" class="mt-2 block text-sm text-text-muted">Copie e mande pelo WhatsApp para {{ achada.nome }}. Ele não fica guardado: para outro, gere de novo.</label>
+    <input id="link" readonly value="{{ link }}" class="mt-1 min-h-toque w-full rounded-lg border border-border px-3 font-mono text-sm">
+</section>
+{% else %}
+<form method="post" class="mt-4 max-w-xl space-y-3">
+    {% csrf_token %}
+    <input type="hidden" name="passo" value="procurar">
+    <label for="conta" class="text-base font-semibold">E-mail ou celular da conta</label>
+    <input id="conta" name="conta" value="{{ conta }}" autocomplete="off" class="min-h-toque w-full rounded-lg border {% if erro %}border-danger{% else %}border-border{% endif %} px-3"{% if erro %} aria-invalid="true" aria-describedby="erro-conta"{% endif %}>
+    {% if erro %}<p id="erro-conta" class="text-sm text-danger" data-erro>{{ erro }}</p>{% endif %}
+    <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Procurar</button>
+</form>
+
+{% if achada %}
+<section class="mt-4 max-w-xl rounded-xl border border-border bg-surface-raised p-4" role="dialog" aria-labelledby="gerar-titulo" data-conta-achada>
+    <h2 id="gerar-titulo" class="font-display text-lg font-bold">Gerar o link para {{ achada.nome }}?</h2>
+    <p class="mt-1 text-base">{{ achada.email }}{% if achada.telefone %} · {{ achada.telefone }}{% endif %}</p>
+    <p class="mt-1 text-sm text-text-muted">O link vale 1 hora e uma vez só. Confira que é a pessoa que pediu antes de mandar.</p>
+    <form method="post" class="mt-3">
+        {% csrf_token %}
+        <input type="hidden" name="passo" value="gerar">
+        <input type="hidden" name="usuario" value="{{ achada.uuid }}">
+        <button type="submit" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-gerar-link>Gerar o link</button>
+    </form>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

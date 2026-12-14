@@ -324,7 +324,7 @@ processo.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — o contato da equipe pede 2 linhas no `settings.py` (lista de parada) e o rastro do link de senha pede decisão (Dúvidas do PR) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O back-office da dona com ações: aprovar e recusar cadastro e mudanças pendentes

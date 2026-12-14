@@ -41,6 +41,8 @@
         </div>
     </header>
 
+    {% if u.pausado %}{% include "painel/_pausado.html" with motivo=u.motivo_da_pausa contato=contato_da_equipe %}{% endif %}
+
     {# T-035 — "Devolver pelo Pix": só do dono (a lista vem vazia para o OPERADOR). #}
     {% if u.devolucoes %}{% include "fechamento/_devolver.html" with devolucoes=u.devolucoes voltar="agenda" %}{% endif %}
 

@@ -1,0 +1,28 @@
+{% load apresentacao %}
+{% comment %}O topo da ficha (P9, P16, P17): nome, tipo, quem enviou ou quem aprovou, o status e as ações do status atual. `com_acoes`: a ficha mostra os botões; a confirmação, não.{% endcomment %}
+<a href="{% if fornecedor.status == 'EM_ANALISE' %}{% url 'equipe_cadastros' %}{% else %}{% url 'equipe_fornecedores' %}{% endif %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">← Voltar à lista</a>
+<div class="mt-2 flex flex-wrap items-start justify-between gap-3">
+    <div>
+        <h1 class="font-display text-titulo font-bold">{{ fornecedor.nome }}</h1>
+        <p class="text-sm text-text-muted">{% if fornecedor.tipo == "MOVEL" %}Pet Móvel{% else %}Pet Shop{% endif %}{% if aprovacao %} · {{ fornecedor.empresa.razao_social }} · aprovado por {{ aprovacao.ator.nome_de_exibicao }} em {{ aprovacao.criado_em|dia_e_hora }}{% elif fornecedor.status == 'EM_ANALISE' %} · enviado em {{ fornecedor.atualizado_em|dia_e_hora }}{% endif %}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        {% include "equipe/_selo_status.html" with status=fornecedor.status rotulo=fornecedor.get_status_display %}
+        {% if com_acoes %}
+        {% if fornecedor.status == 'EM_ANALISE' %}
+        <a href="{% url 'equipe_recusar' fornecedor.uuid %}" class="inline-flex min-h-toque items-center rounded-lg border border-danger px-4 font-semibold text-danger" data-acao-ficha="recusar">Recusar</a>
+        <a href="{% url 'equipe_aprovar' fornecedor.uuid %}" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-acao-ficha="aprovar">Aprovar</a>
+        {% elif fornecedor.status == 'APROVADO' %}
+        <a href="{% url 'equipe_pausar' fornecedor.uuid %}" class="inline-flex min-h-toque items-center rounded-lg border border-danger px-4 font-semibold text-danger" data-acao-ficha="pausar">Pausar</a>
+        {% elif fornecedor.status == 'PAUSADO' %}
+        <a href="{% url 'equipe_reativar' fornecedor.uuid %}" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-acao-ficha="reativar">Reativar</a>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% if fornecedor.status == 'PAUSADO' %}
+<div class="mt-4 rounded-xl border border-warning bg-warning-bg p-4 text-text-main" data-aviso-pausado>
+    <p class="font-semibold">Pausado · sem reservas novas.</p>
+    <p class="text-base">As reservas já marcadas continuam.{% if pausa %} Pausado por {{ pausa.ator.nome_de_exibicao }} em {{ pausa.criado_em|dia_e_hora }}.{% endif %}</p>
+</div>
+{% endif %}
