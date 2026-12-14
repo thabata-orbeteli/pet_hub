@@ -304,7 +304,7 @@ Checkboxes sem tamanho em `busca/_servicos.html:7` e `carrinho/_bloco.html:19`.
 | # | Item | Onde |
 |---|---|---|
 | 1 | **Observar no autocadastro do teste** — o dono do Studio se cadastra sem conversa prévia; observar as categorias de custo que ele usa e o que cai em `OUTRO` (semente: Pessoal · Combustível · Veículo · Aluguel · Produtos · Taxas e impostos · Outro) e, no catálogo que ele lança, o que faz o preço mudar e o nome *trimming/stripping* × *deslanche* | G25 · G5 · `catalogo-servicos.md` K7 · `docs/arch/modelagem-dados.md` §3.9.4 |
-| 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão | `docs/arch/telas.md` §17.11.19 H |
+| 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão. *(14/12/2026, T-072: os valores vão nas variáveis de ambiente `EQUIPE_WHATSAPP` e `EQUIPE_EMAIL` do Render — web e demo; o WhatsApp com DDI)* | `docs/arch/telas.md` §17.11.19 H |
 
 ## 12. Achados da revisão da e3.5
 

@@ -1177,7 +1177,9 @@ pessoa da plataforma com acesso ao back-office.
 33. **WhatsApp (link `wa.me`) e e-mail da equipe ficam em configuração, nunca fixos no código.**
     Usados em: pausado, bloqueado, página 500 (§17.11.20), e-mail de exclusão
     (`docs/arch/seguranca-lgpd.md` §16.4). Os valores são pendência da Thábata
-    (`docs/status.md` §11.1).
+    (`docs/status.md` §11.1). *(14/12/2026, Thábata — T-072: variáveis de ambiente
+    `EQUIPE_WHATSAPP` e `EQUIPE_EMAIL`, lidas no `config/settings.py` e em `nucleo/contato.py`;
+    vazias, a tela diz só "Fale com a equipe", sem link — nunca um contato inventado.)*
 
 **I. Step 2** (`docs/arch/roadmap.md` §8.23–8.25)
 
