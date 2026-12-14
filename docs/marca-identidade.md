@@ -341,16 +341,17 @@ Regra completa em `docs/arch/modelagem-dados.md` §3.8.6 e `docs/arch/telas.md` 
 | Sem pet escolhido | "Escolha o pet para ver o preço certo para ele. O preço depende do peso e da pelagem." |
 | Pet sem serviço | "Escolha os serviços para ver o preço {do pet} em cada pet shop." |
 | Cartão | selo **"Vai até você"** (Pet Móvel) · Pet Shop: **bairro da loja** ("Jardim, Santo André") · "Próxima vaga: {dia}, {hora}" · "Ainda sem horários abertos" · "Para {o pet} · {serviços}" · botões "Ver horários" / "Ver serviços" |
-| Taxi dog no cartão | "Taxi dog · busca no seu bairro" · aviso: "**Taxi dog fora do seu bairro.** Dá para agendar levando {o pet} até lá." |
+| Taxi dog no cartão | "Taxi dog · busca no seu bairro · {taxa}" — "R$ 20,00" ou "Incluso" *(T-039, 14/12/2026)* · aviso: "**Taxi dog fora do seu bairro.** Dá para agendar levando {o pet} até lá." |
 | Vazio por serviço | Título: "Nenhum pet shop faz esses serviços para {o pet}". Corpo: "Em {cidade}, ninguém oferece {serviços} para {o pet}. Tire um dos serviços para ver quem faz o resto." Botão: "Limpar serviços" |
 | Vazio por tipo | Título: "Ainda não há {tipo} em {cidade}". Corpo: "Em {cidade}, por enquanto, o atendimento é com {outro tipo}…" Botão: "Ver {outro tipo}" |
 | Ninguém na cidade | Título: "Ainda não há pet shops em {cidade}". Corpo: "Se você tiver outro endereço cadastrado, dá para buscar por ele." Botão: "Usar outro endereço" |
 | CEP fora das regiões | Título: "Ainda não chegamos a esse endereço". Corpo: "A {BRAND.name} está começando por algumas cidades, e esse CEP ainda não está entre elas." |
 | Erro | "**Não foi possível atualizar.** Confira sua conexão e tente de novo. A lista abaixo é a da última busca." Botão: "Tentar de novo" · *a lista não fica esmaecida (AAA)* |
 | Distância no cartão *(`docs/telas.md`, pergunta 10)* | Pet Shop: "{bairro}, {cidade} · **~{n} km do seu bairro**" — km inteiro; abaixo de 1 km, "**menos de 1 km do seu bairro**". Pet Móvel: "Vai até você", sem km. Visitante só com a cidade: só o bairro |
-| Ordenar | **"Ordenar por"** · **"Distância"** · **"Preço"** · **"Nota"**. Opção desativada com cadeado e o motivo embaixo: "Escolha os serviços para ordenar por preço." · "Escolha o pet e os serviços para ordenar por preço." · "Cadastre o pet para ordenar por preço." · visitante: "Distância" e "Preço" desativadas, "Nota" vem marcada |
+| Ordenar | **"Ordenar por"** · **"Distância"** · **"Preço"** · **"Nota"**. Opção desativada com cadeado e o motivo embaixo: "Escolha os serviços para ordenar por preço." · "Escolha o pet e os serviços para ordenar por preço." · "Cadastre o pet para ordenar por preço." · visitante: "Distância" e "Preço" desativadas, "Nota" vem marcada — "Digite o CEP para ordenar por distância." · "O preço aparece quando você entra e escolhe o pet: ele depende do peso e da pelagem." Sem de onde medir *(T-039, 14/12/2026)*: "Sem o bairro do endereço, não dá para ordenar por distância." · "Ainda não sabemos a distância a partir de {bairro}." |
 | Nota no cartão | "{nota} · {n} avaliações" só com 10+; abaixo disso, "sem avaliações ainda" (`cancelamentos.md` §8.1) |
-| Origem da distância — tablet e desktop | Cabeçalho só com a cidade; o endereço vai em **"Distância a partir de"** "{apelido} · {bairro}" + "Trocar" |
+| Aviso do mapa *(T-039, 14/12/2026)* | Fim da lista, só quando algum cartão tem km: "Distância aproximada, do centro do bairro · bairros © **colaboradores do OpenStreetMap**" (link para a página de copyright do OSM — exigência da ODbL) |
+| Origem da distância — tablet e desktop | Cabeçalho só com a cidade; o endereço vai em **"Distância a partir de"** "{apelido} · {bairro}" + "Trocar". ✅ *Construído (T-039):* a mesma peça nos três tamanhos — com 2+ endereços na cidade, o "Trocar" é um select "{apelido} · {bairro}"; com um, só o texto; o visitante com CEP vê "{bairro}" |
 | Muitas buscas por CEP *(T-041)* | "Muitas tentativas. Tente de novo em {minutos} min." — uma linha, no padrão do login (§6.9); os botões das cidades continuam funcionando |
 
 > **"Próxima vaga" sem faixa** é disponibilidade, não o horário prometido. Data por extenso

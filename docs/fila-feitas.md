@@ -83,3 +83,4 @@
 - T-091 · função não exclusiva do profissional (atende e dirige) · #167
 - T-042 · exclusão de conta + teste de isolamento entre empresas + G39(b) · #170
 - T-092 · contract da função do profissional: a coluna `funcao` sai do banco · #177
+- T-039 · distância em km, ordenação e nota na busca · #180

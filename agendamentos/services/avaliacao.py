@@ -7,7 +7,8 @@
   (a `UniqueConstraint` segura o duplo toque).
 - **A nota nunca aparece sozinha** — sempre `★ 4,8 · 12 avaliações` — e **some
   abaixo de 10** (*"Sem avaliações ainda"*). Quem quiser mostrar a nota passa por
-  `nota_do_pet_shop`/`texto_da_nota`; não existe outra porta para a média.
+  `nota_do_pet_shop`/`texto_da_nota`, ou `notas_dos_pet_shops` para uma lista
+  (a busca, T-039); não existe outra porta para a média.
 
 O escopo é o tutor (`cliente=`), como em `minhas_reservas`: agendamento de outro
 tutor é a mesma coisa que agendamento que não existe — `None`, o 404 da view.
@@ -43,17 +44,35 @@ class NotaDoPetShop:
         return f"★ {str(self.media).replace('.', ',')} · {self.quantidade} avaliações"
 
 
+def notas_dos_pet_shops(fornecedores):
+    """`{pk do fornecedor: NotaDoPetShop}` numa consulta só — a busca mostra a nota de
+    cada cartão (T-039). Quem está abaixo da amostra mínima (C10) não entra no
+    dicionário: ausente é *"sem avaliações ainda"*."""
+    ids = [f.pk for f in fornecedores]
+    if not ids:
+        return {}
+    minima = parametro("AVALIACAO_AMOSTRA_MINIMA")
+    resumos = (
+        Avaliacao.objects.filter(agendamento__reserva__fornecedor__in=ids, alvo=Avaliacao.Alvo.PET_SHOP)
+        .values("agendamento__reserva__fornecedor")
+        .annotate(media=Avg("nota"), quantidade=Count("id"))
+        .order_by()
+    )
+    notas = {}
+    for resumo in resumos:
+        # `quantidade == 0` não chega aqui (o grupo só existe com avaliação), e por isso
+        # a amostra mínima configurada como 0 continua sem média (§4.12).
+        if resumo["quantidade"] < minima:
+            continue
+        media = decimal.Decimal(str(resumo["media"])).quantize(decimal.Decimal("0.1"), rounding=decimal.ROUND_HALF_UP)
+        notas[resumo["agendamento__reserva__fornecedor"]] = NotaDoPetShop(media=media, quantidade=resumo["quantidade"])
+    return notas
+
+
 def nota_do_pet_shop(fornecedor):
-    """A nota do pet shop, ou `None` abaixo da amostra mínima (C10)."""
-    resumo = Avaliacao.objects.filter(
-        agendamento__reserva__fornecedor=fornecedor, alvo=Avaliacao.Alvo.PET_SHOP
-    ).aggregate(media=Avg("nota"), quantidade=Count("id"))
-    # `quantidade == 0` também protege a amostra mínima configurada como 0: sem
-    # avaliação nenhuma não há média (§4.12 — o valor é configurável).
-    if resumo["quantidade"] == 0 or resumo["quantidade"] < parametro("AVALIACAO_AMOSTRA_MINIMA"):
-        return None
-    media = decimal.Decimal(str(resumo["media"])).quantize(decimal.Decimal("0.1"), rounding=decimal.ROUND_HALF_UP)
-    return NotaDoPetShop(media=media, quantidade=resumo["quantidade"])
+    """A nota do pet shop, ou `None` abaixo da amostra mínima (C10). A mesma conta da
+    busca: `notas_dos_pet_shops` é a única porta para a média."""
+    return notas_dos_pet_shops([fornecedor]).get(fornecedor.pk)
 
 
 def texto_da_nota(fornecedor):
