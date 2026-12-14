@@ -36,9 +36,10 @@ MensagemEnviada
   motivo_supressao  JANELA_DE_SILENCIO | PASSOU_DO_MOMENTO | PRAZO_DO_PIX
                                                              ← só na SUPRIMIDA (CHECK)
   faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR, na CHAMADA_TAXI,
-                  na BUSCA_NAO_FEITA, no REMARCADO, na M2–M4 da reserva remarcada (abaixo)
-                  e no ENDERECO_NOVO (a vez da aprovação de endereço do pet shop: 1, 2…;
-                  só a última aprovação avisa, e só as reservas criadas antes dela — T-076)
+                  na BUSCA_NAO_FEITA, no REMARCADO, na M2–M4 e na ATRASO_1H30 da reserva
+                  remarcada (abaixo) e no ENDERECO_NOVO (a vez da aprovação de endereço do
+                  pet shop: 1, 2…; só a última aprovação avisa, e só as reservas criadas
+                  antes dela — T-076)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
 
@@ -55,6 +56,13 @@ MensagemEnviada
 > disso **não** é do fechamento do dia — *"Fechar o dia"* é do dono, para um dia que ainda não
 > passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G142**
 > (`architecture.md` §7).
+>
+> ✅ **Uma consulta por horário combinado, não por reserva** *(14/12/2026, Thábata —
+> `/code-review` da E4, A98; `cancelamentos.md` §7.5)*. A `faixa` da `ATRASO_1H30` é o número
+> da remarcação da reserva — zero para o horário que nasceu com ela —, a mesma conta do
+> `REMARCADO` e da M2–M4 (`remarcacao.remarcacoes_da_reserva`). Só a consulta da faixa de agora
+> está aberta: remarcada a reserva, a consulta velha se encerra (não dá mais recusa sem custo),
+> e o horário novo, se atrasar, é consultado na faixa seguinte.
 
 > ✅ **As mensagens por evento (T-088, 11/12/2026):** o motor **lê o evento** (`AgendamentoEvento`,
 > as transições do último dia) — quem o grava não chama ninguém. `→ AGENDADO` é o

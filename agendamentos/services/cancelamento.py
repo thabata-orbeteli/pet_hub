@@ -63,6 +63,7 @@ from agendamentos.models import (
 )
 from agendamentos.services.eventos import TransicaoInvalida, antecedencia_minutos, transicionar
 from agendamentos.services.pet_que_faleceu import isento_de_retencao
+from agendamentos.services.remarcacao import remarcacoes_da_reserva
 from agendamentos.services.reserva import HorarioOcupado, traduzindo_concorrencia
 from notificacoes.models import MensagemEnviada, TipoMensagem
 from nucleo.parametros import parametro
@@ -195,16 +196,14 @@ class Previa:
 
 def cancelavel(agendamento, momento, *, recusa_por_atraso=False):
     """O tutor cancela o pet que ainda não começou nem chegou, antes do horário
-    combinado. Depois do horário, o caminho é a consulta por atraso (§7), que vale
-    para o pet `AGENDADO` mesmo com *"Chegou"* (§7.5: o tutor busca o pet)."""
+    combinado. Consultado sobre o atraso, o caminho é a consulta (§7), que vale para
+    o pet `AGENDADO` mesmo com *"Chegou"* (§7.5: o tutor busca o pet)."""
     if recusa_por_atraso:
-        # A recusa vale para o atraso DESTE combinado (§7.1): remarcado para depois,
-        # o horário novo ainda não passou, e cancelar volta a seguir a escada.
-        return (
-            agendamento.status == StatusAgendamento.AGENDADO
-            and agendamento.inicio <= momento
-            and not _na_viagem_do_taxi_dog(agendamento)
-        )
+        # Sem o corte do horário: o *"Perguntar ao tutor"* sai antes do combinado
+        # quando a fila já deslizou (§7.5), e a recusa vale do mesmo jeito
+        # (`/code-review` da E4, A97). A consulta é do horário consultado: quem a
+        # encerra na remarcação é o `foi_consultada`, pela faixa (A98).
+        return agendamento.status == StatusAgendamento.AGENDADO and not _na_viagem_do_taxi_dog(agendamento)
     return (
         agendamento.status in (StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO)
         and agendamento.inicio > momento
@@ -234,10 +233,15 @@ def _em_ordem(reserva, agendamentos=None):
 
 
 def foi_consultada(reserva):
-    """A reserva recebeu a consulta de 1h30 (T-089): a linha `ATRASO_1H30` da
-    reserva é a prova (`consulta_de_atraso`, *"uma consulta por reserva"*)."""
+    """O horário combinado de agora recebeu a consulta de 1h30 (T-089): a linha
+    `ATRASO_1H30` da reserva, na faixa do número de remarcações dela, é a prova
+    (`consulta_de_atraso`, *"uma consulta por horário"*). Remarcada, a consulta do
+    horário antigo se encerra (`cancelamentos.md` §7.5; `/code-review` da E4, A98)."""
     return MensagemEnviada.objects.filter(
-        reserva=reserva, agendamento__isnull=True, tipo=TipoMensagem.ATRASO_1H30
+        reserva=reserva,
+        agendamento__isnull=True,
+        tipo=TipoMensagem.ATRASO_1H30,
+        faixa=remarcacoes_da_reserva(reserva.pk),
     ).exists()
 
 
@@ -309,6 +313,15 @@ def cancelar(reserva, escolhidos_uuid, *, ator_user, devolvido_visto=None, recus
                 .select_related("pet")
                 .order_by("inicio", "id")
             )
+            # Consultada sobre o atraso, a escada não vale (A97: sem custo desde a
+            # consulta). A tela já manda para a consulta, mas a pergunta do dono pode
+            # ter chegado entre a tela e o toque — conferido aqui, sob a trava.
+            if (
+                not recusa_por_atraso
+                and foi_consultada(travada)
+                and cancelaveis(travada, momento, recusa_por_atraso=True, agendamentos=travados)
+            ):
+                raise CancelamentoInvalido(MENSAGEM_MUDOU)
             # Relido com tudo travado: entre a tela e o toque, o pet shop pode ter
             # confirmado o Pix, marcado a chegada ou outra aba ter cancelado.
             aplicada = previa(

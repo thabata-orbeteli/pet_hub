@@ -568,6 +568,101 @@ def test_sem_pet_ativo_a_reserva_com_taxi_dog_sai_da_montagem(casa):
     assert not pra_buscar().exists()
 
 
+# ─── A viagem do taxi dog já montada (/code-review da E4, A93, 14/12/2026) ───
+
+
+def _na_ida(casa, *agendamentos):
+    """Os agendamentos numa ida do taxi dog de segunda, ainda sem toque do motorista."""
+    from agendamentos.models import SentidoViagem
+    from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem
+    from fornecedores.models import Profissional
+
+    fornecedor = casa.agenda.fornecedor_a_fixo
+    jorge = Profissional.objects.create(fornecedor=fornecedor, nome="Jorge", dirige=True)
+    viagem = criar_viagem(
+        fornecedor=fornecedor,
+        veiculo=casa.agenda.veiculo_a,
+        motorista=jorge,
+        data=DIA,
+        sentido=SentidoViagem.IDA,
+        janela_inicio=local(DIA, 10),
+        janela_fim=local(DIA, 10, 30),
+    )
+    for agendamento in agendamentos:
+        adicionar_pet(viagem, agendamento)
+    return viagem
+
+
+def _na_viagem(viagem):
+    from agendamentos.models import ParadaTaxiDog
+
+    return list(ParadaTaxiDog.objects.filter(viagem=viagem).values_list("agendamento_id", flat=True))
+
+
+@pytest.mark.django_db
+def test_o_pet_que_faleceu_sai_da_viagem_do_taxi_dog_e_o_outro_segue(casa):
+    """O cancelamento do tutor recusa o pet já numa viagem montada
+    (`cancelamento._na_viagem_do_taxi_dog`), mas o falecimento cancela mesmo assim: o
+    pet sai da viagem, senão o motorista iria buscar um pet que não vem (§4.23). A Lulu
+    segue na viagem, que não é desfeita (controle)."""
+    ida = _na_ida(casa, casa.ag_thor, casa.ag_lulu)
+
+    informar_falecimento(casa.thor, ator_user=casa.agenda.cliente.user)
+
+    assert _na_viagem(ida) == [casa.ag_lulu.pk]
+    assert _status(casa.ag_thor, casa.ag_lulu) == [StatusAgendamento.CANCELADO, StatusAgendamento.AGENDADO]
+
+
+@pytest.mark.django_db
+def test_sem_pet_na_viagem_do_taxi_dog_ela_e_desfeita(casa):
+    """Cancelada a Lulu junto, a viagem fica vazia e é desfeita, como no fechar o dia."""
+    from agendamentos.models import ViagemTaxiDog
+
+    ida = _na_ida(casa, casa.ag_thor, casa.ag_lulu)
+
+    informar_falecimento(casa.thor, ator_user=casa.agenda.cliente.user, cancelar_tambem=[casa.ag_lulu.uuid])
+
+    assert not ViagemTaxiDog.objects.filter(pk=ida.pk).exists()
+
+
+@pytest.mark.django_db
+def test_a_parada_com_historia_fica_e_a_falha_vai_ao_log(casa, caplog):
+    """A parada com chegada é prova (G63) e fica; o falecimento vale, e a parada que não
+    saiu vai ao log como erro (§4.23), para o pet shop tirá-la à mão."""
+    from agendamentos.models import ParadaTaxiDog
+
+    ida = _na_ida(casa, casa.ag_thor)
+    ParadaTaxiDog.objects.filter(viagem=ida).update(chegada_real=local(DIA, 10, 5))
+
+    informar_falecimento(casa.thor, ator_user=casa.agenda.cliente.user)
+
+    assert _na_viagem(ida) == [casa.ag_thor.pk]
+    assert _status(casa.ag_thor) == [StatusAgendamento.CANCELADO]
+    assert "Tirar o pet da viagem falhou depois do falecimento" in caplog.text
+
+
+@pytest.mark.django_db
+def test_a_falha_ao_desfazer_a_viagem_vazia_vai_ao_log(casa, caplog, monkeypatch):
+    """O segundo passo da mesma rede (revisor de testes, 14/12/2026): a viagem que ficou
+    vazia não se desfaz, o falecimento vale e a falha vai ao log (§4.23). O pet saiu dela
+    (o primeiro passo não depende do segundo)."""
+    from agendamentos.models import ViagemTaxiDog
+    from agendamentos.services import taxi_dog
+
+    def quebra(_viagem):
+        raise RuntimeError("banco fora do ar")
+
+    monkeypatch.setattr(taxi_dog, "desfazer_viagem", quebra)
+    ida = _na_ida(casa, casa.ag_thor)
+
+    informar_falecimento(casa.thor, ator_user=casa.agenda.cliente.user)
+
+    assert _status(casa.ag_thor) == [StatusAgendamento.CANCELADO]
+    assert _na_viagem(ida) == []
+    assert ViagemTaxiDog.objects.filter(pk=ida.pk).exists()
+    assert "Desfazer a viagem vazia falhou depois do falecimento" in caplog.text
+
+
 @pytest.mark.django_db
 def test_o_pet_shop_nao_ve_o_motivo(casa, client):
     """O pet shop vê o cancelamento como de qualquer tutor, sem o motivo (§3.3)."""

@@ -238,6 +238,11 @@ lê as duas listas.
 > revisado em um fechamento só. O código delas fica fora do recorte, mas é contexto: o que as
 > tarefas seguintes da E4 mudarem nele entra.
 
+> *(14/12/2026)* **Item 3 feito, antes do item 2:** o `/code-review` alto da Thábata, sobre
+> `etapa/E6-fechada`..`d3b8ab7`, trouxe sete achados (A92–A98, `docs/status.md` §15),
+> corrigidos no primeiro PR da T-049, com três decisões dela (A94, A97, A98); o que sobrou é
+> o G147. Faltam a tela, a revisão local com os revisores e a tag.
+
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
@@ -270,51 +275,6 @@ processo.
 **Para se.** depois da T-038 e da T-039 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
-
-### T-072 · back-office: aprovações e ações
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** O back-office da dona com ações: aprovar e recusar cadastro e mudanças pendentes
-(antigo e novo lado a lado), **digitar a coordenada** do Pet Shop na aprovação (serviço da
-T-038), pausar e
-reativar — com a tela do fornecedor pausado *(bloquear e desbloquear tutor saíram: step 2,
-09/12/2026)*; **gerar o link de redefinição de senha** de um tutor ou dono, para a dona copiar e mandar
-pelo WhatsApp — o mesmo link do e-mail da T-014, com a mesma validade; a dona nunca vê nem
-define a senha *(09/12/2026 — no teste o e-mail não chega a terceiros, G82)*; confirmação em toda ação; atualização a cada 1 minuto; **contato da equipe em
-configuração** (§17.11.19 H).
-
-**Referência.** `docs/arch/telas.md` §17.11.18, §17.11.19 A, C, D, E, H · T-065.
-
-**Pronto quando.**
-- testes:
-  - toda ação → 403 para tutor e fornecedor;
-  - recusa sem motivo é recusada;
-  - aprovar e recusar mandam os e-mails do cadastro: `services.aprovar/recusar` com
-    `url_base=request.build_absolute_uri("/")` — sem ele nada sai (T-070, #163; hoje só a ação
-    *"Aprovar"* do Admin passa, §17.11.19 item 7);
-  - toda ação gera uma linha no histórico;
-  - o link de redefinição gerado no back-office vale uma vez e expira como o do e-mail;
-  - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A33)* **aprovar exige chave
-    Pix, no serviço:** `mudar_status` aprova sem conferir `empresa.chave_pix`, e quem barra o
-    pet shop sem chave é só a view do confirmar — a busca o lista, o tutor monta carrinho e
-    horário e só no fim recebe *"não está recebendo agendamentos"* (§4.18, §4.1);
-    `criar_reserva` também não confere. E o fornecedor **criado no Admin** nasce `RASCUNHO` e
-    não tem caminho para `EM_ANALISE` fora do `seed_demo` (o Admin só tem aprovar, pausar e
-    reativar).
-- tela: back-office (em análise, mudanças pendentes, ações) e a tela de pausado — pendência
-  **15** *(a 25, do tutor bloqueado, é step 2)*; e a **35 (c)**: na ficha de aprovação, *"Onde atende"* por cidade, com
-  *"Ver os {N} bairros"* (`painel-equipe.html` P8, P12, P13).
-
-**Para se.** depois da T-071 e da T-065 e da T-038 e da T-014 *(09/12 — o link de redefinição nasce lá)* · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **15**.
 
 ### T-073 · back-office: fichas, clientes e movimentado
 

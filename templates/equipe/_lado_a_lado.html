@@ -1,0 +1,20 @@
+{% comment %}O atual e o novo de uma mudança pendente (P14 · T7). `m.mudanca` diz o texto embaixo de cada lado.{% endcomment %}
+<div class="mt-3 grid gap-3 lg:grid-cols-2">
+    <div class="rounded-xl border border-border p-3" data-lado="atual">
+        <p class="text-sm font-semibold text-text-muted">{% if m.mudanca == "CHAVE_PIX" %}Chave atual · recebendo{% elif m.mudanca == "CNPJ" %}CNPJ atual{% else %}Endereço atual{% endif %}</p>
+        {% if atual %}
+        {% if atual.tipo %}<p class="text-sm">{{ atual.tipo }}</p>{% endif %}
+        <p class="text-base font-semibold break-all">{{ atual.valor }}</p>
+        {% if m.mudanca == "CHAVE_PIX" %}<p class="mt-1 text-sm text-text-muted">Os tutores continuam pagando por ela até a aprovação.</p>{% endif %}
+        {% else %}
+        <p class="text-base">Ainda não há chave aprovada: o checkout recusa até a aprovação.</p>
+        {% endif %}
+    </div>
+    <div class="rounded-xl border-2 border-dashed border-brand-primary p-3" data-lado="novo">
+        <p class="text-sm font-semibold text-text-muted">{% if m.mudanca == "CHAVE_PIX" %}Chave nova · em análise{% elif m.mudanca == "CNPJ" %}CNPJ novo · em análise{% else %}Endereço novo · em análise{% endif %}</p>
+        {% if novo.tipo %}<p class="text-sm">{{ novo.tipo }}</p>{% endif %}
+        <p class="text-base font-semibold break-all">{{ novo.valor }}</p>
+        <p class="mt-1 text-sm text-text-muted">{% if m.mudanca == "CHAVE_PIX" %}Passa a receber quando aprovada.{% elif m.mudanca == "ENDERECO" %}As reservas futuras passam a mostrar o endereço novo quando aprovado. A coordenada nova é digitada na aprovação.{% else %}Passa a valer quando aprovado.{% endif %}</p>
+    </div>
+</div>
+{% if m.mudanca == "CHAVE_PIX" %}<p class="mt-3 text-sm">Digite a chave no app do seu banco, sem pagar, e confira se o recebedor é {{ m.fornecedor.empresa.razao_social }}.</p>{% endif %}

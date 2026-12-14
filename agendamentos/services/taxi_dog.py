@@ -31,6 +31,7 @@ As regras que leem outra linha pela FK moram aqui, não no `Model.clean()`
 """
 
 import contextlib
+import logging
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError, connection, transaction
@@ -40,6 +41,8 @@ from agendamentos.models import STATUS_ATIVOS, Agendamento, StatusAgendamento
 from agendamentos.models.taxi_dog import ParadaTaxiDog, ResultadoContato, TentativaContato, ViagemTaxiDog
 from fornecedores.models import Fornecedor, Profissional
 from nucleo.tempo import agora, fuso_parede, hora_parede
+
+logger = logging.getLogger(__name__)
 
 STATUS_FORA_DA_VIAGEM = [
     StatusAgendamento.CANCELADO,
@@ -288,6 +291,31 @@ def desfazer_viagem(viagem):
         if travada.paradas.exists():
             raise ValidationError(MENSAGEM_VIAGEM_COM_PARADA)
         travada.delete()
+
+
+def tirar_das_viagens(agendamentos, *, depois_de):
+    """Os pets que acabaram de sair da agenda saem das viagens do taxi dog — senão o
+    motorista iria buscar um pet que não vem (§4.23). Para quem cancela por cima da
+    viagem montada: o *"Fechar o dia"* (T-035) e o pet que faleceu (T-063, A93).
+
+    Chamada DEPOIS do commit de quem cancelou, cada passo na sua transação e sem
+    desfazer o cancelamento: a parada sem história sai (`tirar_parada`), e a viagem que
+    ficou vazia é desfeita. A parada com história (chegada ou ligação, G63) é prova e
+    fica — a falha vai ao log como erro, para o pet shop tirá-la à mão. `depois_de`
+    diz no log quem cancelou: *"do fechamento"*, *"do falecimento"*."""
+    viagens = set()
+    for parada in ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related("viagem"):
+        viagens.add(parada.viagem)
+        try:
+            tirar_parada(parada)
+        except Exception:
+            logger.exception("Tirar o pet da viagem falhou depois %s (parada %s).", depois_de, parada.pk)
+    for viagem in viagens:
+        try:
+            if not viagem.paradas.exists():
+                desfazer_viagem(viagem)
+        except Exception:
+            logger.exception("Desfazer a viagem vazia falhou depois %s (viagem %s).", depois_de, viagem.pk)
 
 
 def pets_na_viagem(viagem):

@@ -841,7 +841,9 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   (`architecture.md` §2.4); os pets da reserva continuam juntos (`multiplos-pets.md` §3.3). **MVP** — depende do
   **G44** (reconferir a contiguidade com os outros pets da reserva).
 - **Consulta por atraso** (1h30 do combinado, `architecture.md` §7): *"Consigo aguardar"* / *"Não consigo"* →
-  remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).
+  remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3). Vale desde a consulta — a do
+  dono sai antes do horário combinado — e só para o horário consultado: remarcado, se encerra
+  *(14/12/2026, Thábata, `cancelamentos.md` §7.5)*.
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).
 - **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas corridas** da declaração (§6.3, 12/12/2026),
   o admin resolve, o repasse espera a janela. **Aceita, o pet shop devolve os outros R$ X em até
@@ -1177,7 +1179,9 @@ pessoa da plataforma com acesso ao back-office.
 33. **WhatsApp (link `wa.me`) e e-mail da equipe ficam em configuração, nunca fixos no código.**
     Usados em: pausado, bloqueado, página 500 (§17.11.20), e-mail de exclusão
     (`docs/arch/seguranca-lgpd.md` §16.4). Os valores são pendência da Thábata
-    (`docs/status.md` §11.1).
+    (`docs/status.md` §11.1). *(14/12/2026, Thábata — T-072: variáveis de ambiente
+    `EQUIPE_WHATSAPP` e `EQUIPE_EMAIL`, lidas no `config/settings.py` e em `nucleo/contato.py`;
+    vazias, a tela diz só "Fale com a equipe", sem link — nunca um contato inventado.)*
 
 **I. Step 2** (`docs/arch/roadmap.md` §8.23–8.25)
 

@@ -15,7 +15,7 @@ from agendamentos.services.parada_movel import (
 )
 from catalogo.admin import ItemCatalogoInline
 
-from . import mudancas
+from . import cadastro, mudancas
 from .chave_pix import ROTULOS, ChaveRecusada, TipoDeChave, chave_para_exibir, cnpj_formatado, normalizar_chave
 
 from .models import (
@@ -379,6 +379,26 @@ def _acao_de_status(servico, descricao, avisa=False):
     return acao
 
 
+@admin.action(description="Enviar para análise (rascunho → em análise)", permissions=("change",))
+def acao_enviar_para_analise(modeladmin, request, queryset):
+    """A33 (`docs/status.md` §13): o fornecedor criado no Admin nasce `RASCUNHO` e
+    não tinha caminho para `EM_ANALISE` fora do `seed_demo`. Passa pela MESMA porta
+    do "Enviar para análise" do cadastro (`cadastro.enviar`): só com as etapas
+    obrigatórias feitas (A4), e com a trava do rascunho. Depois, a aprovação é a do
+    back-office (T-072), que confere a chave Pix e pede a coordenada da loja."""
+    for fornecedor in queryset:
+        try:
+            cadastro.enviar(fornecedor)
+        except cadastro.CadastroIncompleto as falta:
+            modeladmin.message_user(
+                request, f"{fornecedor.nome}: falta {', '.join(falta.faltas)}.", level=messages.ERROR
+            )
+        except (cadastro.CadastroSoLeitura, TransicaoDeStatusInvalida) as erro:
+            modeladmin.message_user(request, f"{fornecedor.nome}: {erro}", level=messages.ERROR)
+        else:
+            modeladmin.message_user(request, f"{fornecedor.nome}: {fornecedor.get_status_display()}.")
+
+
 def _valor_para_conferir(fornecedor, mudanca):
     """O pendente como a dona confere no banco: a chave legível, o CNPJ formatado."""
     valor = mudancas.pendente(fornecedor, mudanca)
@@ -463,6 +483,7 @@ class FornecedorAdmin(admin.ModelAdmin):
         "endereco_novo_bairro_texto",
     )
     actions = [
+        acao_enviar_para_analise,
         _acao_de_status(aprovar, "Aprovar o cadastro (em análise → aprovado)", avisa=True),
         _acao_de_status(pausar, "Pausar (sai da busca; as reservas continuam)"),
         _acao_de_status(reativar, "Reativar (pausado → aprovado)"),

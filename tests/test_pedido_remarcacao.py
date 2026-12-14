@@ -17,6 +17,7 @@ Relógio da fixture `relogio`: quarta, 16/09/2026, 9h de parede.
 """
 
 import datetime
+import re
 
 import pytest
 from django.urls import reverse
@@ -36,6 +37,7 @@ from agendamentos.models import (
 from agendamentos.services.parada_movel import editar_parada, vagas_livres_movel
 from agendamentos.services.pedido_remarcacao import (
     MENSAGEM_OCUPADO,
+    QUANTOS_OUTROS,
     PedidoEncerrado,
     cancelar_pelo_pedido,
     fechar_buracos_do_periodo,
@@ -57,7 +59,8 @@ from agendamentos.services.vagas_e_horarios import (
 )
 from fornecedores.models import Profissional
 from notificacoes.models import MensagemEnviada, MotivoSupressao, StatusEntrega, TipoMensagem
-from nucleo.tempo import instante_local
+from nucleo.parametros import REGISTRO, Parametro
+from nucleo.tempo import fuso_parede, instante_local
 from tests.apoio_agenda import criar_agendamento
 from tests import test_vagas_e_horarios as vagas
 from tests.test_vagas_e_horarios import SEGUNDA, SEGUNDA_2, linha, padrao, parada_em
@@ -616,6 +619,35 @@ def test_a_pagina_do_tutor_remarca_e_volta_ao_agendamento(client, loja, pedido_d
     assert "Remarcado para sábado, 19/09, entre 16h e 16h10." in resposta.text
     pedido_do_thor.refresh_from_db()
     assert pedido_do_thor.estado == PedidoRemarcacao.Estado.REMARCADO
+
+
+@pytest.mark.django_db
+def test_a_pagina_do_tutor_remarca_para_um_outro_horario_no_dia_de_uma_sugestao(client, loja, pedido_do_thor, monkeypatch):
+    """/code-review da E4 (A96, 14/12/2026) — *"Ver outros horários"* lista, no dia de
+    uma sugestão, o segundo horário mais parecido daquele dia (a sugestão vai em
+    `evitar`). Escolhido, ele remarca: o plano do POST tem TODOS os horários livres, não
+    um por dia. Com o horizonte em 7 dias, os 8 *"outros"* chegam aos dias das sugestões
+    (o controle: existe um *"outro"* no dia de uma sugestão)."""
+    monkeypatch.setitem(REGISTRO, "ANTECEDENCIA_MAXIMA_DIAS", Parametro(7, "teste", "teste"))
+    client.force_login(loja.cliente.user)
+    quantas = len(pedido_do_thor.sugestoes)
+    valores = []
+    for numero in range(1, quantas + QUANTOS_OUTROS + 1):  # cada opção da página, marcada
+        marcada = re.search(r'name="inicio" value="([^"]+)"', client.get(_url(pedido_do_thor, outros=1, sugestao=numero)).text)
+        if marcada is None or marcada.group(1) in valores:  # acabou a lista: volta à primeira
+            break
+        valores.append(marcada.group(1))
+    dias_sugeridos = {datetime.datetime.fromisoformat(v).astimezone(fuso_parede()).date() for v in valores[:quantas]}
+    destino = next(
+        v for v in valores[quantas:] if datetime.datetime.fromisoformat(v).astimezone(fuso_parede()).date() in dias_sugeridos
+    )
+
+    resposta = client.post(_url(pedido_do_thor), {"acao": "remarcar", "inicio": destino})
+
+    assert resposta.status_code == 302
+    pedido_do_thor.refresh_from_db()
+    assert pedido_do_thor.estado == PedidoRemarcacao.Estado.REMARCADO
+    assert pedido_do_thor.reserva.agendamentos.get().inicio == datetime.datetime.fromisoformat(destino)
 
 
 @pytest.mark.django_db

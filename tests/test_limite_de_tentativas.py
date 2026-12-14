@@ -284,6 +284,26 @@ def test_minha_conta_abaixo_do_limite_salva(logada, tutora, monkeypatch):
     assert tutora.email == "nova@email.com"
 
 
+def test_minha_conta_excluir_conta_soma_no_mesmo_limite(logada, tutora, monkeypatch):
+    """/code-review da E4 (A95, 14/12/2026) — o *"Excluir conta"* também confere a senha:
+    com a sessão de alguém, testaria quantas quisesse. Soma no mesmo limite de celular,
+    e-mail e senha, e a quarta tentativa, mesmo com a senha CERTA, não exclui. O
+    controle: dentro do limite, a senha errada só diz *"Senha incorreta."*."""
+    _limite(monkeypatch, "LIMITE_MINHA_CONTA_POR_USUARIO", 3)
+    excluir = "/conta/excluir/"
+    assert logada.post("/conta/senha/", {"senha_atual": "errada", "senha_nova": SENHA_NOVA}).status_code == 200
+    for _ in range(2):
+        resposta = logada.post(excluir, {"senha": "errada"})
+        assert resposta.status_code == 200 and "Senha incorreta." in _html(resposta)
+
+    resposta = logada.post(excluir, {"senha": SENHA})
+
+    assert resposta.status_code == 429
+    assert MUITAS in _html(resposta)
+    tutora.refresh_from_db()
+    assert (tutora.is_active, tutora.email) == (True, EMAIL)
+
+
 def test_minha_conta_o_get_nao_conta(logada, monkeypatch):
     _limite(monkeypatch, "LIMITE_MINHA_CONTA_POR_USUARIO", 1)
     for _ in range(3):

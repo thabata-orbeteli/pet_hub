@@ -19,7 +19,6 @@ from django.contrib import admin
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth import REDIRECT_FIELD_NAME, login
 from django.contrib.auth import views as auth_views
-from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
@@ -32,7 +31,14 @@ from nucleo.email import enviar_email
 from nucleo.marca import marca
 
 from . import limites
-from .conta_tutor import ContaJaExiste, criar_conta_tutor, dica_da_senha, quem_recupera_a_senha, usuario_do_link
+from .conta_tutor import (
+    ContaJaExiste,
+    caminho_da_senha_nova,
+    criar_conta_tutor,
+    dica_da_senha,
+    quem_recupera_a_senha,
+    usuario_do_link,
+)
 from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
 
 # Chaves de sessão desta tela — o valor nunca vai para a URL.
@@ -154,11 +160,7 @@ def _mandar_link(request, email):
     """O e-mail do quadro 15 para quem pode recuperar a senha com esse e-mail
     (`conta_tutor.quem_recupera_a_senha`). Ninguém: nada sai, e a tela é a mesma."""
     for usuario in quem_recupera_a_senha(email):
-        caminho = reverse(
-            "senha_nova",
-            # O `uuid`, nunca a PK (regra da T-081): o `uidb64` do Django é só a PK em base64.
-            kwargs={"uidb64": str(usuario.uuid), "token": default_token_generator.make_token(usuario)},
-        )
+        caminho = caminho_da_senha_nova(usuario)
         contexto = {
             "BRAND": marca(),
             "primeiro_nome": usuario.first_name or "",

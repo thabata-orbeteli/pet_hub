@@ -1,0 +1,91 @@
+{% load apresentacao %}
+{% comment %}Os blocos da ficha (P9, P12 · T6): Empresa, Onde atende, Equipe e vans, Chave Pix, Catálogo e horários, Mudanças pendentes e o Histórico de ações. Usado pela ficha e pelas confirmações (que mostram a ficha embaixo).{% endcomment %}
+<div class="mt-6 grid gap-4 xl:grid-cols-2">
+    <section aria-labelledby="ficha-empresa" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="empresa">
+        <h2 id="ficha-empresa" class="font-display text-lg font-bold">Empresa</h2>
+        <dl class="mt-2 space-y-2 text-base">
+            <div><dt class="text-sm text-text-muted">Nome (o tutor vê)</dt><dd>{{ fornecedor.nome }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Razão social</dt><dd>{{ fornecedor.empresa.razao_social }}</dd></div>
+            <div><dt class="text-sm text-text-muted">CNPJ</dt><dd>{{ cnpj }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Telefone de contato</dt><dd>{{ fornecedor.telefone_contato|default:"—" }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Conta</dt><dd>{% for d in donos %}{{ d.nome }}{% if d.celular %} · {{ d.celular }}{% endif %}{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</dd></div>
+        </dl>
+    </section>
+
+    <section aria-labelledby="ficha-onde" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="onde-atende">
+        <h2 id="ficha-onde" class="font-display text-lg font-bold">Onde atende</h2>
+        {% if movel %}
+        <ul class="mt-2 space-y-2 text-base">
+            {% for c in cidades %}
+            <li data-cidade="{{ c.nome }}">
+                <p class="font-semibold">{{ c.nome }}</p>
+                {% if c.inteira %}<p class="text-sm">Cidade inteira</p>{% else %}
+                <details class="text-sm"><summary class="inline-flex min-h-toque cursor-pointer items-center font-semibold text-brand-primary">Ver os {{ c.bairros|length }} bairro{{ c.bairros|length|pluralize }}</summary><p>{{ c.bairros|join:", " }}</p></details>
+                {% endif %}
+            </li>
+            {% empty %}
+            <li>Ainda não informado.</li>
+            {% endfor %}
+        </ul>
+        <p class="mt-2 text-sm text-text-muted">Pet Móvel não tem endereço fixo: sem coordenada.</p>
+        {% else %}
+        <dl class="mt-2 space-y-2 text-base">
+            <div><dt class="text-sm text-text-muted">Endereço da loja</dt><dd>{{ fornecedor.endereco_logradouro }}, {{ fornecedor.endereco_numero }}{% if fornecedor.endereco_complemento %} · {{ fornecedor.endereco_complemento }}{% endif %}{% if fornecedor.endereco_bairro_texto %} · {{ fornecedor.endereco_bairro_texto }}{% endif %}{% if cidade_da_loja %} · {{ cidade_da_loja.nome }} ({{ cidade_da_loja.uf }}){% endif %} · {{ fornecedor.endereco_cep|slice:":5" }}-{{ fornecedor.endereco_cep|slice:"5:" }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Coordenada da loja</dt><dd data-coordenada>{% if fornecedor.endereco_latitude is not None %}{{ fornecedor.endereco_latitude }}, {{ fornecedor.endereco_longitude }}{% else %}Ainda não digitada — a equipe digita na aprovação.{% endif %}</dd></div>
+        </dl>
+        <p class="mt-2 text-sm text-text-muted">É da coordenada que sai a distância na busca ("~2 km do seu bairro").</p>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="ficha-equipe" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="equipe">
+        <h2 id="ficha-equipe" class="font-display text-lg font-bold">Equipe e vans</h2>
+        <dl class="mt-2 space-y-2 text-base">
+            {% for g in equipe %}<div><dt class="text-sm text-text-muted">{{ g.rotulo }}</dt><dd>{{ g.nomes|join:", "|default:"—" }}</dd></div>{% empty %}<div><dd>Ainda não informada.</dd></div>{% endfor %}
+        </dl>
+    </section>
+
+    <section aria-labelledby="ficha-chave" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="chave-pix">
+        <h2 id="ficha-chave" class="font-display text-lg font-bold">Chave Pix</h2>
+        {% if chave %}
+        <dl class="mt-2 space-y-2 text-base">
+            <div><dt class="text-sm text-text-muted">Tipo</dt><dd>{{ chave.tipo }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Chave</dt><dd class="break-all" data-chave>{{ chave.valor }}</dd></div>
+            <div><dt class="text-sm text-text-muted">Recebedor esperado</dt><dd>{{ fornecedor.empresa.razao_social }}</dd></div>
+        </dl>
+        <p class="mt-2 text-sm">Digite a chave no app do seu banco, sem pagar, e confira se o recebedor é {{ fornecedor.empresa.razao_social }}.</p>
+        {% else %}
+        <p class="mt-2 text-base" data-sem-chave>Sem chave Pix aprovada. Sem ela o tutor não consegue pagar, e o cadastro não pode ser aprovado.</p>
+        {% endif %}
+    </section>
+
+    <section aria-labelledby="ficha-catalogo" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="catalogo">
+        <h2 id="ficha-catalogo" class="font-display text-lg font-bold">Catálogo e horários</h2>
+        <p class="mt-2 text-base">Catálogo: {% if tem_catalogo %}montado{% else %}ainda não{% endif %} · Horários: {% if tem_horarios %}abertos{% else %}ainda não{% endif %}</p>
+        {% if not tem_catalogo %}<p class="mt-1 text-sm text-text-muted">Sem catálogo, o pet shop não aparece na busca.</p>{% endif %}
+    </section>
+
+    {% if mudancas_pendentes %}
+    <section aria-labelledby="ficha-mudancas" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="mudancas">
+        <h2 id="ficha-mudancas" class="font-display text-lg font-bold">Mudanças pendentes</h2>
+        <ul class="mt-2 space-y-2 text-base">
+            {% for p in mudancas_pendentes %}
+            <li class="flex flex-wrap items-center justify-between gap-2" data-mudanca="{{ p.m.mudanca }}">{{ p.m.rotulo }}<span class="flex gap-3"><a href="{% url 'equipe_decidir_mudanca' fornecedor.uuid p.url 'recusar' %}" class="inline-flex min-h-toque items-center font-semibold text-danger underline">Recusar</a><a href="{% url 'equipe_decidir_mudanca' fornecedor.uuid p.url 'aprovar' %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Aprovar</a></span></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <section aria-labelledby="ficha-historico" class="rounded-xl border border-border bg-surface-raised p-4 xl:col-span-2" data-bloco-ficha="historico">
+        <h2 id="ficha-historico" class="font-display text-lg font-bold">Histórico de ações</h2>
+        <ul class="mt-2 divide-y divide-border text-base">
+            {% for acao in historico %}
+            <li class="py-2" data-acao="{{ acao.acao }}">
+                <p class="font-semibold">{{ acao.get_acao_display }}{% if acao.mudanca %}: {{ acao.get_mudanca_display|lower }}{% endif %}</p>
+                <p class="text-sm text-text-muted">{{ acao.ator.nome_de_exibicao }} · {{ acao.criado_em|dia_e_hora }}{% if acao.motivo %} · Motivo: {{ acao.motivo }}{% endif %}</p>
+            </li>
+            {% empty %}
+            <li class="py-2 text-text-muted">Nenhuma ação da equipe ainda.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>

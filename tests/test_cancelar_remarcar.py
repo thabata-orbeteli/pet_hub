@@ -15,7 +15,7 @@ from django.urls import reverse
 from agendamentos.models import AgendamentoEvento, AtorTipo, Origem, StatusAgendamento, TipoEvento
 from agendamentos.services import cancelamento as c
 from agendamentos.services.agenda_do_dia import _pix_das_reservas
-from agendamentos.services.consulta_de_atraso import consultar_reserva
+from agendamentos.services.consulta_de_atraso import consultar_a_mao, consultar_reserva, varrer_consulta_de_atraso
 from agendamentos.services.eventos import transicionar
 from agendamentos.services.minhas_reservas import reserva_do_tutor
 from agendamentos.services.painel_equipe import pix_aguardando
@@ -259,10 +259,262 @@ def test_remarcado_depois_da_consulta_o_cancelar_volta_a_seguir_a_escada(thor_e_
     thor.refresh_from_db()
     relogio.momento = thor.inicio - datetime.timedelta(hours=1)
 
-    assert c.cancelaveis(reserva, recusa_por_atraso=True) == []
+    # Quem encerra a consulta é a faixa, não mais o relógio: a recusa vale antes do
+    # combinado quando houve consulta (A97), e a consulta é do horário consultado (A98).
+    assert not c.foi_consultada(reserva)
+    with pytest.raises(c.CancelamentoInvalido):
+        c.cancelar(reserva, None, ator_user=reserva.cliente.user, recusa_por_atraso=True)
     aplicada = c.cancelar(reserva, None, ator_user=reserva.cliente.user)
     assert aplicada.percentual == 25
     assert _evento_de_cancelamento(thor).origem == Origem.CLIENTE
+
+
+# ─── /code-review da E4 (14/12/2026): a consulta vale para o horário consultado ───
+
+
+@pytest.mark.django_db
+def test_consultada_antes_do_horario_a_recusa_e_sem_custo(thor_e_mel, fixo, logado, relogio):
+    """A97 — o *"Perguntar ao tutor"* sai antes do combinado quando a fila já deslizou
+    (`cancelamentos.md` §7.5, *"O dono pode antecipar"*), com o mesmo efeito da
+    automática (§7.3): o *"Não consigo"* às 9h40, antes das 10h do Thor, cancela os dois
+    pets da reserva consultada sem retenção, com a origem no pet shop. Decisão da
+    Thábata, 14/12/2026. O controle: antes da consulta, o cancelar é o da escada."""
+    reserva, thor, mel = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(9, 30)
+    cancelar = reverse("cancelar_reserva", args=[reserva.uuid])
+    assert logado.get(cancelar).status_code == 200
+    consultar_a_mao(fixo.membro_dono_a, thor.uuid)
+    relogio.momento = local_(9, 40)
+
+    resposta = logado.get(cancelar)
+
+    assert resposta.status_code == 302 and resposta.url.endswith("/atraso/?nao=1")
+    url = reverse("atraso_no_atendimento", args=[reserva.uuid])
+    e2 = logado.get(f"{url}?nao=1").content.decode()
+    devolvido = int(re.search(r'name="devolvido" value="(-?\d+)"', e2).group(1))
+    assert devolvido == thor.valor_centavos + mel.valor_centavos
+    assert logado.post(url, {"acao": "cancelar", "devolvido": devolvido}).status_code == 302
+    for agendamento in (thor, mel):
+        evento = _evento_de_cancelamento(agendamento)
+        assert (evento.origem, evento.dados["retencao_percentual"]) == (Origem.FORNECEDOR, 0)
+
+
+@pytest.mark.django_db
+def test_remarcada_pela_consulta_a_consulta_se_encerra(thor_e_mel, logado, relogio):
+    """A98 — a consulta é do horário consultado e se encerra na remarcação (decisão da
+    Thábata, 14/12/2026). Remarcado pelo *"Não consigo"*, passado um minuto do horário
+    novo, o cancelar volta à escada (não leva à consulta), a recusa sem custo é recusada
+    e a tela da consulta não remarca outra vez como atraso do pet shop."""
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    _consultada(reserva, relogio)
+    url = reverse("atraso_no_atendimento", args=[reserva.uuid])
+    e2 = logado.get(f"{url}?nao=1").content.decode()
+    novo = re.search(r'name="inicio" value="([^"]+)"', e2).group(1)
+    assert logado.post(url, {"acao": "remarcar", "inicio": novo}).status_code == 302
+    thor.refresh_from_db()
+    assert thor.inicio == datetime.datetime.fromisoformat(novo)
+    relogio.momento = thor.inicio + datetime.timedelta(minutes=1)
+    outro = opcoes(reserva, situacao(reserva, origem=Origem.FORNECEDOR), origem=Origem.FORNECEDOR)[-1][0]
+
+    assert logado.get(reverse("cancelar_reserva", args=[reserva.uuid])).status_code == 200
+    with pytest.raises(c.CancelamentoInvalido):
+        c.cancelar(reserva, None, ator_user=reserva.cliente.user, recusa_por_atraso=True)
+    resposta = logado.post(url, {"acao": "remarcar", "inicio": outro.isoformat()})
+    assert (resposta.status_code, resposta.url) == (302, reverse("meu_agendamento", args=[reserva.uuid]))
+    thor.refresh_from_db()
+    assert thor.inicio == datetime.datetime.fromisoformat(novo)
+    assert AgendamentoEvento.objects.filter(agendamento=thor, tipo=TipoEvento.REAGENDADO).count() == 1
+    assert set(reserva.agendamentos.values_list("status", flat=True)) == {StatusAgendamento.AGENDADO}
+
+
+@pytest.mark.django_db
+def test_o_horario_novo_atrasado_tem_a_sua_consulta(thor_e_mel, relogio):
+    """A98 — encerrada na remarcação, a consulta do horário novo sai como a primeira
+    (§7.5: a garantia do tutor não se desliga), na faixa da remarcação — a mesma régua
+    do `REMARCADO` e da M2–M4 —, e a recusa dela é sem custo."""
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    _consultada(reserva, relogio)
+    s = situacao(reserva, origem=Origem.FORNECEDOR)
+    remarcar_para(
+        reserva, opcoes(reserva, s, origem=Origem.FORNECEDOR)[0][0], ator_user=reserva.cliente.user, origem=Origem.FORNECEDOR
+    )
+    thor.refresh_from_db()
+    relogio.momento = thor.inicio + datetime.timedelta(minutes=95)
+
+    consultas = varrer_consulta_de_atraso()
+
+    assert [(m.reserva_id, m.faixa) for m in consultas] == [(reserva.pk, 1)]
+    assert varrer_consulta_de_atraso() == []  # uma por horário: a passada seguinte não repete
+    aplicada = c.cancelar(reserva, None, ator_user=reserva.cliente.user, recusa_por_atraso=True)
+    assert aplicada.retido_centavos == 0
+    assert _evento_de_cancelamento(thor).origem == Origem.FORNECEDOR
+
+
+@pytest.mark.django_db
+def test_consultada_entre_a_tela_e_o_toque_a_escada_e_recusada(thor_e_mel, fixo, relogio):
+    """A97 sob a trava (revisor financeiro, 14/12/2026): o tutor abriu o cancelar às 9h30
+    e viu a escada (25%); antes do toque, o dono perguntou sobre o atraso. O cancelar
+    pela escada é recusado — nada muda — e a recusa sem custo passa. O controle de que a
+    mesma escada cancela sem consulta são os testes da escada, acima."""
+    reserva, thor, mel = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(9, 30)
+    visto = c.numero_da_tela(c.previa(reserva))
+    consultar_a_mao(fixo.membro_dono_a, thor.uuid)
+
+    with pytest.raises(c.CancelamentoInvalido):
+        c.cancelar(reserva, None, ator_user=reserva.cliente.user, devolvido_visto=visto)
+    assert set(reserva.agendamentos.values_list("status", flat=True)) == {StatusAgendamento.AGENDADO}
+    aplicada = c.cancelar(reserva, None, ator_user=reserva.cliente.user, recusa_por_atraso=True)
+    assert aplicada.retido_centavos == 0
+
+
+@pytest.mark.django_db
+def test_consultada_a_aba_velha_do_remarcar_leva_a_consulta(thor_e_mel, fixo, logado, relogio):
+    """A97 na outra porta (revisor de agenda, 14/12/2026): a aba do *"Remarcar"* foi
+    aberta antes da pergunta à mão; o POST depois dela não remarca como tardia do tutor —
+    gastaria o limite dele e encerraria a consulta (A98) —, leva à consulta, onde
+    remarcar é sem custo. O controle: a mesma aba, sem consulta, remarca (os testes da
+    remarcação pelo tutor)."""
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(9)
+    url = reverse("remarcar_reserva", args=[reserva.uuid])
+    assert logado.get(url).status_code == 200
+    novo = opcoes(reserva, situacao(reserva))[0][0]
+    consultar_a_mao(fixo.membro_dono_a, thor.uuid)
+
+    resposta = logado.post(url, {"inicio": novo.isoformat()})
+
+    assert resposta.status_code == 302 and resposta.url.endswith("/atraso/?nao=1")
+    assert not AgendamentoEvento.objects.filter(agendamento=thor, tipo=TipoEvento.REAGENDADO).exists()
+
+
+@pytest.mark.django_db
+def test_remarcada_pela_consulta_a_escada_mede_contra_o_horario_novo(thor_e_mel, logado, relogio):
+    """A98 e §4.17 (revisor financeiro, 14/12/2026): remarcado pela consulta para o
+    último horário livre, cancelar 5h antes dele é sem custo — a escada mede contra o
+    horário NOVO. Contra o velho (já passado), seriam 25%."""
+    reserva, thor, mel = thor_e_mel
+    pagar(reserva)
+    _consultada(reserva, relogio)
+    url = reverse("atraso_no_atendimento", args=[reserva.uuid])
+    novo = opcoes(reserva, situacao(reserva, origem=Origem.FORNECEDOR), origem=Origem.FORNECEDOR)[-1][0]
+    assert logado.post(url, {"acao": "remarcar", "inicio": novo.isoformat()}).status_code == 302
+    thor.refresh_from_db()
+    assert thor.inicio == novo
+    relogio.momento = novo - datetime.timedelta(hours=5)
+
+    aplicada = c.cancelar(reserva, None, ator_user=reserva.cliente.user)
+
+    assert (aplicada.percentual, aplicada.retido_centavos) == (0, 0)
+    assert _evento_de_cancelamento(thor).origem == Origem.CLIENTE
+
+
+@pytest.mark.django_db
+def test_o_aviso_do_painel_e_a_pergunta_a_mao_seguem_o_horario(thor_e_mel, fixo, relogio):
+    """A98 nas outras portas da faixa (revisor de testes, 14/12/2026): o aviso de 1h do
+    painel (`reservas_consultadas`) deixa de ver a consulta do horário velho, e o
+    *"Perguntar ao tutor"* do horário novo grava a sua — uma vez só."""
+    from agendamentos.services.consulta_de_atraso import reservas_consultadas
+    from agendamentos.services.fila_do_dia import AcaoRecusada
+    from notificacoes.models import MensagemEnviada, TipoMensagem
+
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    _consultada(reserva, relogio)
+    assert reservas_consultadas([reserva.pk]) == {reserva.pk}
+    s = situacao(reserva, origem=Origem.FORNECEDOR)
+    remarcar_para(
+        reserva, opcoes(reserva, s, origem=Origem.FORNECEDOR)[0][0], ator_user=reserva.cliente.user, origem=Origem.FORNECEDOR
+    )
+    thor.refresh_from_db()
+    relogio.momento = thor.inicio + datetime.timedelta(minutes=30)
+
+    assert reservas_consultadas([reserva.pk]) == set()
+    consultar_a_mao(fixo.membro_dono_a, thor.uuid)
+    assert reservas_consultadas([reserva.pk]) == {reserva.pk}
+    with pytest.raises(AcaoRecusada):
+        consultar_a_mao(fixo.membro_dono_a, thor.uuid)
+    consultas = MensagemEnviada.objects.filter(reserva=reserva, agendamento__isnull=True, tipo=TipoMensagem.ATRASO_1H30)
+    assert sorted(consultas.values_list("faixa", flat=True)) == [0, 1]
+
+
+@pytest.mark.django_db
+def test_a_contagem_das_remarcacoes_e_a_mesma_nas_duas_formas(thor_e_mel, relogio):
+    """A faixa é gravada pela conta direta (`remarcacoes_da_reserva`) e lida pela
+    subconsulta (`contagem_de_remarcacoes`, também a da régua do `REMARCADO`): duas
+    remarcações de dois pets cada são 2 nas duas, e o terceiro horário é consultado na
+    faixa 2 (revisor de testes, 14/12/2026). Sem remarcação, 0 nas duas (o controle)."""
+    from django.db.models import OuterRef
+
+    from agendamentos.models import Reserva
+    from agendamentos.services.remarcacao import contagem_de_remarcacoes, remarcacoes_da_reserva
+
+    def anotada():
+        return Reserva.objects.annotate(n=contagem_de_remarcacoes(OuterRef("pk"))).get(pk=reserva.pk).n
+
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    assert (remarcacoes_da_reserva(reserva.pk), anotada()) == (0, 0)
+    _consultada(reserva, relogio)
+    for _ in range(2):
+        s = situacao(reserva, origem=Origem.FORNECEDOR)
+        remarcar_para(
+            reserva, opcoes(reserva, s, origem=Origem.FORNECEDOR)[0][0], ator_user=reserva.cliente.user, origem=Origem.FORNECEDOR
+        )
+    thor.refresh_from_db()
+    relogio.momento = thor.inicio + datetime.timedelta(minutes=95)
+
+    assert AgendamentoEvento.objects.filter(agendamento__reserva=reserva, tipo=TipoEvento.REAGENDADO).count() == 4
+    assert (remarcacoes_da_reserva(reserva.pk), anotada()) == (2, 2)
+    assert [(m.reserva_id, m.faixa) for m in varrer_consulta_de_atraso()] == [(reserva.pk, 2)]
+
+
+@pytest.mark.django_db
+def test_a_url_com_pet_de_uma_reserva_sem_nada_a_cancelar_volta_ao_detalhe(thor_e_mel, logado, relogio):
+    """A92 — a escolha da URL ficou velha e não sobrou pet para cancelar (a outra aba
+    cancelou tudo): o GET e o POST voltam ao detalhe com a mensagem, nunca um 500. O
+    controle: sobrando a Mel, a URL velha do Thor volta para a escolha de todos."""
+    reserva, thor, mel = thor_e_mel
+    pagar(reserva)
+    relogio.momento = local_(7)
+    url = f"{reverse('cancelar_reserva', args=[reserva.uuid])}?pet={thor.uuid}"
+    detalhe = reverse("meu_agendamento", args=[reserva.uuid])
+    c.cancelar(reserva, [str(thor.uuid)], ator_user=reserva.cliente.user)
+    assert logado.get(url).status_code == 200
+
+    c.cancelar(reserva, [str(mel.uuid)], ator_user=reserva.cliente.user)
+
+    for resposta in (logado.get(url), logado.post(url, {"pet": [str(thor.uuid)], "devolvido": 0})):
+        assert (resposta.status_code, resposta.url) == (302, detalhe)
+
+
+@pytest.mark.django_db
+def test_a_consulta_que_a_outra_aba_ja_cancelou_volta_ao_detalhe(thor_e_mel, logado, relogio, monkeypatch):
+    """A92 — o *"Cancelar sem custo"* da consulta falhou porque a outra aba cancelou
+    entre a conferência da tela e a trava: a tela volta ao detalhe, nunca um 500."""
+    reserva, _, _ = thor_e_mel
+    pagar(reserva)
+    _consultada(reserva, relogio)
+    url = reverse("atraso_no_atendimento", args=[reserva.uuid])
+    e2 = logado.get(f"{url}?nao=1").content.decode()
+    devolvido = int(re.search(r'name="devolvido" value="(-?\d+)"', e2).group(1))
+    cancelar_de_verdade = c.cancelar
+
+    def a_outra_aba_antes(*args, **kwargs):
+        cancelar_de_verdade(reserva, None, ator_user=reserva.cliente.user, recusa_por_atraso=True)
+        return cancelar_de_verdade(*args, **kwargs)
+
+    monkeypatch.setattr("agendamentos.views_cancelar.cancelar", a_outra_aba_antes)
+
+    resposta = logado.post(url, {"acao": "cancelar", "devolvido": devolvido})
+
+    assert (resposta.status_code, resposta.url) == (302, reverse("meu_agendamento", args=[reserva.uuid]))
+    assert set(reserva.agendamentos.values_list("status", flat=True)) == {StatusAgendamento.CANCELADO}
 
 
 # ─── Concorrência e as portas que o cancelar não abre ───

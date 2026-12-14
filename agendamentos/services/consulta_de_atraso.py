@@ -7,7 +7,7 @@ Uma régua só, **sempre contra o horário COMBINADO** (`inicio`, nunca o previs
 
 ```
 combinado + ATRASO_AVISO_PAINEL_MINUTOS (60)  → "Atrasado" no cartão e o aviso no painel
-combinado + ATRASO_CONSULTA_MINUTOS     (90)  → a consulta ao tutor, uma vez por reserva
+combinado + ATRASO_CONSULTA_MINUTOS     (90)  → a consulta ao tutor, uma vez por horário
 ```
 
 - **A consulta** é automática e não se desliga (§7.5): a varredura do motor de tempo
@@ -16,13 +16,15 @@ combinado + ATRASO_CONSULTA_MINUTOS     (90)  → a consulta ao tutor, uma vez p
   (e o `OPERADOR`, se o dono liberar — `Empresa.operador_consulta_atraso`) manda a
   mesma pergunta à mão. As duas têm o mesmo efeito (§7.3), e quem já foi consultado
   não recebe de novo.
-- **Uma consulta por reserva** (`notificacoes.md` §1.1): a trava é o `UNIQUE` de
-  `MensagemEnviada` (`ATRASO_1H30`, faixa 0, `agendamento` nulo, §15.2). A linha é a
-  prova de que o tutor foi consultado — é dela que a resposta (*"Consigo aguardar"* ·
-  *"Não consigo"*, T-033) parte. Junto, na mesma transação, o `ATRASO_INFORMADO` em
-  cada pet atrasado da reserva, com `{consulta, minutos, motivo}` e quem mandou (o
-  sistema, ou o membro que tocou). Mensagem sem evento, ou evento sem mensagem,
-  seria um log que mente.
+- **Uma consulta por horário combinado** (`notificacoes.md` §1.1): a trava é o `UNIQUE`
+  de `MensagemEnviada` (`ATRASO_1H30`, `agendamento` nulo, §15.2), na faixa do número
+  de remarcações da reserva — a consulta é do horário consultado e se encerra na
+  remarcação, e o horário novo que atrasa tem a sua (`cancelamentos.md` §7.5;
+  `/code-review` da E4, A98). A linha é a prova de que o tutor foi consultado — é
+  dela que a resposta (*"Consigo aguardar"* · *"Não consigo"*, T-033) parte. Junto,
+  na mesma transação, o `ATRASO_INFORMADO` em cada pet atrasado da reserva, com
+  `{consulta, minutos, motivo}` e quem mandou (o sistema, ou o membro que tocou).
+  Mensagem sem evento, ou evento sem mensagem, seria um log que mente.
 - **Operacional, não espera a janela de silêncio** (`notificacoes.md`, *"Atraso
   acima de 1h30 · utility · não respeita janela"*). No MVP nada sai para a Meta: a
   linha nasce `SIMULADA`, como o resto do motor.
@@ -51,11 +53,13 @@ import datetime
 import logging
 
 from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef
 
 from agendamentos.models import Agendamento, AtorTipo, MotivoAtraso, Origem, Reserva, StatusAgendamento, TipoEvento
 from agendamentos.services.deslize_da_fila import calcular_fila, fila_da_van, transito_declarado
 from agendamentos.services.eventos import registrar_evento
 from agendamentos.services.fila_do_dia import AcaoRecusada, dia_do_atendimento, fim_do_dia, no_dia
+from agendamentos.services.remarcacao import contagem_de_remarcacoes, remarcacoes_da_reserva
 from contas.models import Membro
 from fornecedores.models import Empresa
 from notificacoes.models import MensagemEnviada, StatusEntrega, TipoMensagem
@@ -123,12 +127,22 @@ def avisa_no_painel(agendamento, consultadas, momento=None):
     )
 
 
+def _consulta_do_horario(reserva, faixa):
+    """A linha da consulta da reserva `reserva` na faixa `faixa` (os dois, `OuterRef`)."""
+    return MensagemEnviada.objects.filter(
+        reserva_id=reserva, agendamento__isnull=True, tipo=TipoMensagem.ATRASO_1H30, faixa=faixa
+    )
+
+
 def reservas_consultadas(reserva_ids):
-    """As reservas cujo tutor já foi consultado — uma consulta, qualquer que seja a origem."""
+    """As reservas cujo tutor já foi consultado sobre o horário combinado de agora — uma
+    consulta, qualquer que seja a origem. A de um horário que a remarcação trocou não
+    conta (`/code-review` da E4, A98)."""
     return set(
-        MensagemEnviada.objects.filter(
-            reserva_id__in=reserva_ids, agendamento__isnull=True, tipo=TipoMensagem.ATRASO_1H30
-        ).values_list("reserva_id", flat=True)
+        Reserva.objects.filter(pk__in=reserva_ids)
+        .annotate(faixa_atual=contagem_de_remarcacoes(OuterRef("pk")))
+        .filter(Exists(_consulta_do_horario(OuterRef("pk"), OuterRef("faixa_atual"))))
+        .values_list("pk", flat=True)
     )
 
 
@@ -155,9 +169,20 @@ def _motivo(agendamento, momento):
 
 
 def _gravar_consulta(reserva_id, atrasados, momento, *, origem_da_consulta, ator_user):
-    """A linha da reserva e os eventos dos pets, juntos. `None` se a reserva já
-    tinha sido consultada — por esta varredura, por uma concorrente ou à mão."""
-    chave = {"reserva_id": reserva_id, "agendamento": None, "tipo": TipoMensagem.ATRASO_1H30, "faixa": 0}
+    """A linha da reserva e os eventos dos pets, juntos. `None` se o horário de agora
+    já tinha sido consultado — por esta varredura, por uma concorrente ou à mão.
+
+    A faixa é o número de remarcações da reserva (`docs/arch/motor-notificacoes.md`
+    §15.2, a régua do `REMARCADO` e da M2–M4): a consulta é do horário consultado e se
+    encerra na remarcação, e o horário novo atrasado tem a sua (`cancelamentos.md` §7.5;
+    `/code-review` da E4, A98). Contada com a reserva presa: o `remarcar` a pede
+    `FOR UPDATE` e espera, ou já comitou e a conta o vê."""
+    chave = {
+        "reserva_id": reserva_id,
+        "agendamento": None,
+        "tipo": TipoMensagem.ATRASO_1H30,
+        "faixa": remarcacoes_da_reserva(reserva_id),
+    }
     if MensagemEnviada.objects.filter(**chave).exists():
         return None
     motivo = _motivo(atrasados[0], momento)
@@ -224,7 +249,7 @@ def consultar_reserva(reserva_id, momento=None):
 
 
 def reservas_a_consultar(momento):
-    """As reservas com pet `AGENDADO` além da 1h30, ainda sem consulta.
+    """As reservas com pet `AGENDADO` além da 1h30, sem a consulta do horário de agora.
 
     ⚠️ Plataforma inteira, sem `.para(membro)`, de propósito: quem chama é o worker
     (§16.1 vale para tela de fornecedor). A janela de baixo é a da QUERY — um dia
@@ -236,9 +261,8 @@ def reservas_a_consultar(momento):
         Agendamento.objects.filter(
             status=StatusAgendamento.AGENDADO, inicio__lte=limite, inicio__gte=hoje - datetime.timedelta(days=1)
         )
-        .exclude(
-            reserva__mensagens__tipo=TipoMensagem.ATRASO_1H30, reserva__mensagens__agendamento__isnull=True
-        )
+        .annotate(faixa_atual=contagem_de_remarcacoes(OuterRef("reserva_id")))
+        .exclude(Exists(_consulta_do_horario(OuterRef("reserva_id"), OuterRef("faixa_atual"))))
         .order_by("reserva_id")
         .values_list("reserva_id", flat=True)
         .distinct()

@@ -18,6 +18,7 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.password_validation import (
     MinimumLengthValidator,
     get_default_password_validators,
@@ -26,6 +27,7 @@ from django.contrib.auth.password_validation import (
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.urls import reverse
 
 from .models import Membro, PerfilCliente
 
@@ -147,6 +149,30 @@ def quem_recupera_a_senha(email):
     if not email:
         return []
     return [usuario for usuario in PasswordResetForm().get_users(email) if pode_recuperar_a_senha(usuario)]
+
+
+def caminho_da_senha_nova(usuario):
+    """O caminho do link de *"Crie uma senha nova"* (quadro 12): o MESMO do e-mail de
+    *"Esqueci a senha"* e do back-office da equipe (T-072), com o mesmo token do
+    Django — vale `PASSWORD_RESET_TIMEOUT` e morre quando a senha muda. O `uuid`,
+    nunca a PK (regra da T-081): o `uidb64` do Django é só a PK em base64."""
+    return reverse(
+        "senha_nova",
+        kwargs={"uidb64": str(usuario.uuid), "token": default_token_generator.make_token(usuario)},
+    )
+
+
+def conta_para_link_da_equipe(texto):
+    """A conta de tutor ou dono que a equipe procura pelo e-mail ou pelo celular, para
+    gerar o link de senha nova e mandar pelo WhatsApp (T-072 — no teste o e-mail não
+    chega a terceiros, G82) — ou `None`. As mesmas guardas do e-mail
+    (`quem_recupera_a_senha`): conta ativa, com senha utilizável (a conta excluída
+    não tem) e que pode recuperar a senha por aqui — nunca o `OPERADOR` (quem troca
+    a senha dele é o dono) nem a equipe da plataforma (`pode_recuperar_a_senha`)."""
+    usuario = usuario_do_identificador(texto)
+    if usuario is None or not usuario.is_active or not usuario.has_usable_password():
+        return None
+    return usuario if pode_recuperar_a_senha(usuario) else None
 
 
 def usuario_do_link(texto):

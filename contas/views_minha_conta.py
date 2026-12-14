@@ -190,10 +190,17 @@ def excluir_conta(request):
     Sem reserva futura ativa: a confirmação com a senha (quadros 23 e 24, K20). Com ela:
     a lista das reservas que impedem, cada uma com a saída dela (quadros 25 e 26, K21) —
     nada é excluído. Excluída, a pessoa sai da conta na hora e cai na tela inicial
-    (quadro 27). A regra inteira é do serviço; aqui só a camada HTTP."""
+    (quadro 27). A regra inteira é do serviço; aqui só a camada HTTP.
+
+    A senha daqui soma no mesmo limite de celular, e-mail e senha (`_passou_do_limite`;
+    `/code-review` da E4, A95): com a sessão de alguém, testaria quantas quisesse."""
     perfil = perfil_do_tutor(request)
     if exclusao_de_conta.conta_da_equipe(request.user):
         return render(request, "contas/excluir_conta.html", {"da_equipe": True})
+    if (minutos := _passou_do_limite(request)) is not None:
+        contexto = _tela_de_excluir(FormularioExcluirConta(), exclusao_de_conta.reservas_que_impedem(perfil))
+        contexto["muitas_tentativas"] = limites.mensagem(minutos)
+        return render(request, "contas/excluir_conta.html", contexto, status=429)
     formulario = FormularioExcluirConta(request.POST or None)
     reservas = exclusao_de_conta.reservas_que_impedem(perfil)
     if request.method == "POST" and not reservas and formulario.is_valid():
@@ -209,4 +216,15 @@ def excluir_conta(request):
             logout(request)
             messages.success(request, MENSAGEM_CONTA_EXCLUIDA)
             return redirect("inicio")
-    return render(request, "contas/excluir_conta.html", {"form": formulario, "reservas": reservas})
+    return render(request, "contas/excluir_conta.html", _tela_de_excluir(formulario, reservas))
+
+
+def _tela_de_excluir(formulario, reservas):
+    """O atendimento de hoje (A94) e as reservas marcadas têm, cada um, a sua linha no
+    topo da recusa: o primeiro espera a meia-noite, as outras se cancelam."""
+    return {
+        "form": formulario,
+        "reservas": reservas,
+        "atendimento_de_hoje": any(r.de_hoje for r in reservas),
+        "reservas_marcadas": sum(1 for r in reservas if not r.de_hoje),
+    }
