@@ -73,6 +73,7 @@ GRUPOS_DO_ADMIN = (
             "regioes.Regiao",
             "regioes.BairroNaoReconhecido",
             "regioes.ConsultaViaCep",
+            "contas.ContadorDeTentativas",
             "agendamentos.BuscaSemResultado",
         ),
     ),

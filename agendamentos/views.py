@@ -77,6 +77,7 @@ from agendamentos.services.reserva import (
     mensagem_movel_fora_da_area,
 )
 from catalogo.services import servicos_aplicaveis, servicos_oferecidos
+from contas import limites
 from contas.acesso import exige_cliente
 from contas.models import Endereco, PerfilCliente
 from contas.views import endereco_ou_404, formulario_de_endereco
@@ -296,6 +297,14 @@ def escolher_regiao(request):
         else:
             guardar_regiao(request.session, regiao)
         return redirect("busca")
+
+    # O limite é só da busca por CEP (T-041, G52): a que pode sair para o ViaCEP. Os
+    # botões das cidades, acima, continuam funcionando. Conta todo CEP, válido ou não.
+    if (minutos := limites.contar_tentativa(limites.Rota.BUSCA_CEP, ip=limites.ip_do_cliente(request))) is not None:
+        messages.error(request, limites.mensagem(minutos))
+        resposta = busca(request)
+        resposta.status_code = 429
+        return resposta
 
     cep = normalizar_cep(request.POST.get("cep", ""))
     if not cep_valido(cep):

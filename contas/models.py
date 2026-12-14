@@ -203,3 +203,35 @@ class Endereco(ModeloBase):
         if self.regiao is None:
             return None
         return self.regiao.pai if self.regiao.pai_id is not None else self.regiao
+
+
+class ContadorDeTentativas(ModeloBase):
+    """O limite de tentativas (T-041, `docs/arch/seguranca-lgpd.md` §16.6, G52): uma linha
+    por rota, chave e janela, com quantas tentativas já vieram. O incremento é um
+    `INSERT … ON CONFLICT … DO UPDATE` só (`contas.limites`) — atômico no banco, sem
+    Redis e sem dependência nova (decisão da Thábata, 13/12/2026).
+
+    ⚠️ **Sem dado pessoal em claro** (§16.3): a `chave` é um HMAC (com a `SECRET_KEY`)
+    do IP, do celular/e-mail digitado ou do login — dá para contar, não para ler. As
+    linhas velhas saem na limpeza diária do worker (`contas.limites.limpar_contadores`).
+    Não é histórico de ninguém: apagar não perde nada."""
+
+    rota = models.CharField(max_length=20)
+    chave = models.CharField(max_length=64)
+    janela_inicio = models.DateTimeField()
+    contagem = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        verbose_name = "contador de tentativas"
+        verbose_name_plural = "contadores de tentativas"
+        constraints = [
+            # O alvo do ON CONFLICT: o incremento depende dele para ser atômico.
+            models.UniqueConstraint(fields=["rota", "chave", "janela_inicio"], name="contador_tentativas_unico"),
+        ]
+        indexes = [
+            # A limpeza apaga "janela_inicio < X".
+            models.Index(fields=["janela_inicio"], name="contador_tentativas_janela"),
+        ]
+
+    def __str__(self):
+        return f"{self.rota} · {self.contagem} desde {self.janela_inicio:%d/%m %H:%M}"

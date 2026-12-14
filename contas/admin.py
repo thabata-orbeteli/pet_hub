@@ -5,7 +5,7 @@ from django.contrib.auth.admin import UserAdmin
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
-from .models import Endereco, Membro, PerfilCliente, Usuario
+from .models import ContadorDeTentativas, Endereco, Membro, PerfilCliente, Usuario
 
 
 class EnderecoForm(forms.ModelForm):
@@ -94,3 +94,21 @@ class EnderecoAdmin(admin.ModelAdmin):
     search_fields = ("cliente__user__username",)
     list_select_related = ("cliente__user", "regiao")
     autocomplete_fields = ["regiao"]
+
+
+@admin.register(ContadorDeTentativas)
+class ContadorDeTentativasAdmin(admin.ModelAdmin):
+    """O limite de tentativas (T-041) — para a equipe ver se uma rota está sendo
+    forçada. A chave é um HMAC: não diz de quem é (§16.3). Apagar a linha destrava
+    na hora (o suporte de quem ficou preso); criar e editar, não."""
+
+    list_display = ("rota", "contagem", "janela_inicio")
+    list_filter = ("rota",)
+    date_hierarchy = "janela_inicio"
+    ordering = ("-janela_inicio", "-contagem")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
