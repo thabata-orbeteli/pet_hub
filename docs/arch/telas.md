@@ -968,9 +968,15 @@ pessoa da plataforma com acesso ao back-office.
    sempre, apagando depois de uma confirmação. *(13/12/2026, Thábata — Dúvida 2 da T-070.)*
 4. **Obrigatórios para enviar:** empresa, onde atende, equipe e vans, chave Pix. **Catálogo e
    vagas podem ficar para depois da aprovação.** *"Equipe e vans"* fica feita com **uma pessoa
-   que atende**, e no Pet Móvel também **uma van e uma pessoa que dirige** — pode ser a mesma que
+   que atende**, no Pet Móvel também **uma van e uma pessoa que dirige** — pode ser a mesma que
    atende. Cada pessoa marca **"Atende"**, **"Dirige o taxi dog"** (Pet Shop) ou **"Dirige a
    van"** (Pet Móvel), ou as duas caixas. *(13/12/2026, Thábata — G134; aplicado na T-091.)*
+   ✅ *(14/12/2026, Thábata — G144 (f))* **O Pet Shop que oferece taxi dog também precisa de quem
+   dirige**: sem essa pessoa, a etapa não fica feita, o *"Taxi dog"* do catálogo não deixa
+   oferecer (*"Falta quem dirige o taxi dog: cadastre a pessoa na equipe."*), e o último que
+   dirige não perde a função nem sai da equipe (*"Jorge é a única pessoa que dirige o taxi dog.
+   Cadastre outra pessoa que dirige, ou deixe de oferecer o taxi dog, antes."*). Vale também
+   para o Pet Móvel (*"… dirige a van. Cadastre outra pessoa que dirige antes."*).
 
    4a. **Pet Shop com CEP fora das cidades do piloto é recusado no cadastro**, com a mesma frase do
    tutor: *"Ainda não atendemos aqui."* Descartado: aceitar e deixar a dona decidir na análise.
