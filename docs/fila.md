@@ -67,7 +67,9 @@ fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os docum
 corrige. **T-070 a T-079** ficam na seção
 *"— Cadastro do fornecedor, back-office e páginas legais —"*, logo antes do *"— Endurecimento
 —"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem **T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 →
-T-079**. A T-042 depende da T-080 (e-mail).
+T-079**. A T-042 depende da T-080 (e-mail). **A T-093** *(14/12/2026)* fica na mesma seção,
+**logo depois da T-073**: a página do fechamento usa a linha do *"Devolver pelo Pix"* com o
+valor que a T-073 constrói.
 **A T-080 fica logo antes da T-014**, na E3.5,
 e a T-014 depende dela — a recuperação de senha manda e-mail.
 
@@ -447,6 +449,52 @@ escritas no `docs/arch/telas.md` §17.11.19 item 23a, com o botão *"Devolvi o P
 tarefa.)* · houver
 pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
 **15** e **38**.
+
+### T-093 · fechar o dia: o tutor e a página do fechamento seguem os mocks
+
+| | |
+|---|---|
+| **Etapa** | antes do piloto |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-seguranca` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` *(14/12/2026, Thábata)* |
+
+**Objetivo.** As telas da T-035 que nasceram sem mock passam a seguir os mocks da pendência 39
+(`architecture.md` **G136 (c)** e **(d)**): (a) a **página do fechamento**
+(`templates/fechamento/fechamento.html`) em três blocos — *"Devolver pelo Pix"* com a mesma
+linha da agenda, só com as reservas do fechamento e com a devolvida ficando de vez; *"Aguardando
+o cliente"*, com o prazo e *"Ligar"*; *"Sem nada a devolver"*, com os selos *"Remarcou"* (e o
+horário novo) e *"Não tinha pago"* —, sem bloco vazio; (b) ***"Prefiro a devolução"* pede
+confirmação na própria página** antes de gravar *(14/12/2026, Thábata)*; (c) no
+`_fechada.html` e no `outro_horario.html`, a frase de cada desfecho (*"Você pediu a
+devolução."*, *"O prazo para escolher outro horário acabou."*, o horário novo em quem remarcou),
+*"Agendar de novo"* e *"Ligar para o {pet shop}"* onde o texto manda falar com ele, a linha dos
+pets em cada horário, o *"Escolher outro horário"* no cartão da lista até o prazo, e sem o
+*": ele devolve o valor"* de quem não tinha pago; (d) o aviso depois de *"Cancelar e avisar"*
+passa a ***"Agenda fechada. {n} clientes vão ver o aviso no app."*** *(14/12/2026, Thábata)*,
+até a mensagem real existir (G2). Os comentários dos templates deixam de dizer *"Sem mock"*.
+
+**Referência.** `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5.3 · `architecture.md`
+G136 (c), (d) · `tutor-agendamentos.html` Ma–Mc, M2, Na–Nc, N2–N4 ·
+`painel-fechar-relatorio-confiabilidade.html` Q3a–Q3c · `agenda-do-dia.html` V1–V8.
+
+**Pronto quando.**
+- testes:
+  - *"Prefiro a devolução"* sem a confirmação não grava nada; só o confirmar grava a devolução
+    pedida, e *"Voltar aos horários"* não muda nada; depois do prazo, ou já remarcada, a
+    confirmação recusa com a mensagem (nunca 500);
+  - a página do fechamento põe cada reserva no bloco do desfecho dela (a devolver e devolvida no
+    cartão; aguardando até o prazo; remarcou e não tinha pago em *"Sem nada a devolver"*) e não
+    mostra bloco vazio; continua só do dono (403 ao `OPERADOR`, 404 para outra empresa);
+  - o detalhe e a *"Reserva criada"* trazem a frase de cada desfecho e nunca *"não recebeu o
+    Pix"*; quem não tinha pago lê só *"Se você já fez o Pix, fale com o {pet shop}"*;
+  - o aviso do *"Cancelar e avisar"* diz *"vão ver o aviso no app"*, nunca *"avisados"*.
+- tela: os quadros dos mocks nos três tamanhos, no Pet Móvel e no Pet Shop com e sem taxi dog.
+
+**Para se.** depois da T-073 (a linha do *"Devolver pelo Pix"* com o valor que o dono corrige) ·
+houver pendência aberta para estas telas em *"Pendências para o designer"* (`docs/telas.md`).
 
 ### T-074 · custos da plataforma
 
