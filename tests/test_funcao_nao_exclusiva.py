@@ -744,3 +744,73 @@ def test_migration_leva_funcao_aos_booleanos_e_volta():
     finally:
         executor = MigrationExecutor(connection)
         executor.migrate(executor.loader.graph.leaf_nodes())
+
+
+# ─── O contract (T-092): a coluna `funcao` sai do banco, e volta ───
+
+DROP_DA_FUNCAO = [("fornecedores", "0014_drop_coluna_funcao")]
+
+
+def _coluna_funcao():
+    """`(tipo, aceita nulo)` da coluna `funcao`, ou None se ela não existe."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT data_type, is_nullable FROM information_schema.columns "
+            "WHERE table_name = 'fornecedores_profissional' AND column_name = 'funcao'"
+        )
+        return cursor.fetchone()
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_migration_do_drop_tira_funcao_e_a_volta_recompoe_pelos_booleanos():
+    """T-092: a ida tira a coluna e não toca nas pessoas; a volta a recria nula,
+    como a 0013 a deixou, com ATENDE para quem atende e DIRIGE para o resto — quem
+    tem as duas volta como ATENDE —, e a 0013, voltando, devolve o NOT NULL."""
+    from django.db.migrations.executor import MigrationExecutor
+
+    try:
+        executor = MigrationExecutor(connection)
+        executor.migrate(DEPOIS)
+        apps = executor.loader.project_state(DEPOIS).apps
+        Empresa = apps.get_model("fornecedores", "Empresa")
+        Fornecedor = apps.get_model("fornecedores", "Fornecedor")
+        Pessoa = apps.get_model("fornecedores", "Profissional")
+        empresa = Empresa.objects.create(razao_social="Migração Ltda", cnpj="11222333000181")
+        loja = Fornecedor.objects.create(
+            empresa=empresa, nome="Loja", tipo="FIXO", endereco_cep="09725000",
+            endereco_logradouro="Rua", endereco_numero="1",
+        )
+        pessoas = {
+            (atende, dirige): Pessoa.objects.create(fornecedor=loja, nome=nome, atende=atende, dirige=dirige).pk
+            for nome, atende, dirige in (("Ana", True, False), ("Zé", False, True), ("Lia", True, True))
+        }
+        assert _coluna_funcao() == ("character varying", "YES")  # a 0013 deixou a coluna, nula
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(DROP_DA_FUNCAO)
+        assert _coluna_funcao() is None
+        Depois = executor.loader.project_state(DROP_DA_FUNCAO).apps.get_model("fornecedores", "Profissional")
+        assert {
+            (p.atende, p.dirige): p.pk for p in Depois.objects.filter(pk__in=pessoas.values())
+        } == pessoas
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(DEPOIS)
+        assert _coluna_funcao() == ("character varying", "YES")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, funcao FROM fornecedores_profissional WHERE id = ANY(%s)", [list(pessoas.values())]
+            )
+            funcao_por_pessoa = dict(cursor.fetchall())
+        assert funcao_por_pessoa == {
+            pessoas[(True, False)]: "ATENDE",
+            pessoas[(False, True)]: "DIRIGE",
+            pessoas[(True, True)]: "ATENDE",
+        }
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(ANTES)
+        assert _coluna_funcao() == ("character varying", "NO")
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())

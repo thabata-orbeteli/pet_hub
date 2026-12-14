@@ -315,40 +315,6 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-### T-092 · contract da função do profissional: a coluna `funcao` sai do banco
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `sonnet` · `medium` |
-| **Revisores** | `revisor-de-codigo` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` *(migration)* |
-
-**Objetivo.** O contract do expand/contract da T-091 (como a T-085 para a T-069): `DROP COLUMN
-"funcao"` em `fornecedores_profissional`, só banco, sem `state_operations` — o estado já não tem
-o campo desde a `fornecedores/0013`. Volta: recria a coluna nula e a recompõe pelos booleanos
-(`atende` → `ATENDE`; o resto → `DIRIGE`).
-
-**Referência.** `fornecedores/migrations/0013_profissional_funcoes_nao_exclusivas.py` ·
-`fornecedores/migrations/0008_drop_coluna_ativo.py` (o modelo) · skill `migration-segura`.
-
-**Pronto quando.**
-- testes: a migration aplica e volta numa base com uma pessoa de cada combinação.
-- tela: nenhuma (§17.11.4 — sem tela).
-
-**Para se.** depois da T-091 · a T-091 ainda não foi a produção num deploy anterior (o Render
-roda `migrate` com a versão antiga no ar: no mesmo deploy, a versão antiga leria uma coluna que
-não existe).
-
-> Decisões de arquitetura (`docs/arch/telas.md` §17.11.19–21,
-> `docs/arch/modelagem-dados.md` §3.9.7, `architecture.md` §6). Ficam antes do *"—
-> Endurecimento —"*, para a revisão da T-051 alcançá-las, e antes do piloto (T-043). A ordem física
-> é a de dependência: **T-070 → T-071 → T-072 → T-073 → T-074 →
-> T-076 → T-075 → T-077 → T-078 → T-079**. *(A T-080 fica logo antes da T-014, na
-> E3.5.)* *(A T-069 fica logo depois da T-057, antes da T-013 — "Como usar".)*
-
 ### T-072 · back-office: aprovações e ações
 
 | | |
