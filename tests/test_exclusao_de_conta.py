@@ -377,11 +377,13 @@ def test_sem_reserva_futura_ativa_a_conta_e_excluida(casa, status):
 
 @pytest.mark.django_db
 def test_o_horario_que_ja_passou_nao_e_reserva_futura(casa):
-    """O corte da T-063: *"futura"* é o horário combinado por vir (`inicio > agora`)."""
+    """O corte da T-063: *"futura"* é o horário combinado por vir (`inicio > agora`). O
+    de ontem, esquecido em `AGENDADO`, não impede (o de hoje impede até a meia-noite —
+    A94, `test_o_atendimento_de_hoje_impede_ate_a_meia_noite`)."""
     criar_agendamento(
         casa.agenda,
-        AGORA - datetime.timedelta(hours=1),
-        AGORA,
+        AGORA - datetime.timedelta(days=1, hours=1),
+        AGORA - datetime.timedelta(days=1),
         reserva=casa.agenda.reserva_b_fixo,
         profissional=casa.agenda.profissional_b,
         status=StatusAgendamento.AGENDADO,
@@ -391,13 +393,14 @@ def test_o_horario_que_ja_passou_nao_e_reserva_futura(casa):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("deslocamento", "impede"), [(datetime.timedelta(0), False), (datetime.timedelta(seconds=1), True)])
-def test_a_borda_do_horario_combinado(casa, relogio, deslocamento, impede):
-    """`inicio > agora`: no instante do horário já não é futura; um segundo antes, é."""
+@pytest.mark.parametrize(("deslocamento", "de_hoje"), [(datetime.timedelta(0), True), (datetime.timedelta(seconds=1), False)])
+def test_a_borda_do_horario_combinado(casa, relogio, deslocamento, de_hoje):
+    """`inicio > agora`: um segundo antes do horário, é reserva futura (cancela-se); no
+    instante dele, já não é — e impede como o atendimento de hoje, até a meia-noite (A94)."""
     futuro = _futuro(casa, StatusAgendamento.AGENDADO)
     relogio.momento = futuro.inicio - deslocamento
 
-    assert bool(reservas_que_impedem(casa.cliente)) is impede
+    assert [r.de_hoje for r in reservas_que_impedem(casa.cliente)] == [de_hoje]
 
 
 @pytest.mark.django_db
@@ -418,6 +421,219 @@ def test_aguardando_pix_com_o_prazo_vencido_nao_impede(casa, relogio):
     assert reservas_que_impedem(casa.cliente) == []
     excluir_conta(casa.cliente, SENHA)
     assert _usuario(casa).email == ""
+
+
+# ─── O atendimento de hoje e o pet no taxi dog (/code-review da E4, A94, 14/12/2026) ───
+
+
+def _hoje(casa, status, hora=8, **campos):
+    """Um banho do Thor hoje, com o horário já passado (o relógio está nas 9h)."""
+    campos.setdefault("reserva", casa.agenda.reserva_b_fixo)
+    campos.setdefault("profissional", casa.agenda.profissional_b)
+    return criar_agendamento(casa.agenda, local(HOJE, hora), local(HOJE, hora + 1), status=status, **campos)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("status", "campos"),
+    [
+        (StatusAgendamento.EM_ANDAMENTO, {}),
+        (StatusAgendamento.AGENDADO, {"chegada_real": AGORA - datetime.timedelta(minutes=50)}),
+        (StatusAgendamento.AGENDADO, {}),
+        (StatusAgendamento.CONCLUIDO, {}),
+    ],
+    ids=["em-andamento", "chegou", "sem-chegou", "concluido"],
+)
+def test_o_atendimento_de_hoje_impede_ate_a_meia_noite(casa, status, campos):
+    """O horário combinado já passou (não é reserva futura), mas o pet pode estar com o
+    pet shop: o celular e o endereço da reserva ainda servem para devolvê-lo. Sem *"Chegou"*,
+    o tutor pode entregar o pet logo depois; concluído, pode não ter buscado ainda — o
+    sistema não sabe. Todo atendimento de hoje impede, até a meia-noite. Decisões da
+    Thábata, 14/12/2026 (A94 e a revisão de segurança). O controle está em
+    `test_o_atendimento_de_hoje_sem_pet_no_pet_shop_nao_impede`."""
+    hoje = _hoje(casa, status, **campos)
+
+    with pytest.raises(ContaComReservaAtiva) as recusa:
+        excluir_conta(casa.cliente, SENHA)
+
+    assert [(r.reserva.pk, r.de_hoje) for r in recusa.value.reservas] == [(hoje.reserva_id, True)]
+    _intacta(casa)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "status", [StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO, StatusAgendamento.NAO_COMPARECEU]
+)
+def test_o_atendimento_de_hoje_sem_pet_no_pet_shop_nao_impede(casa, status):
+    """O controle: cancelado, expirado ou não compareceu — o pet não foi ao pet shop."""
+    _hoje(casa, status)
+
+    excluir_conta(casa.cliente, SENHA)
+
+    assert _usuario(casa).email == ""
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("entregue", [False, True], ids=["esperando-a-volta", "entregue"])
+def test_pet_buscado_pelo_taxi_dog_impede_ate_a_entrega(casa, entregue):
+    """Buscado pelo taxi dog e cancelado depois (o pet shop fechou o dia, ou o pet
+    faleceu): o pet ainda está com o pet shop, e o endereço da reserva é o da entrega.
+    Com o *"Entregue"* do motorista na volta, não impede mais (o controle) — o cancelado
+    não é atendimento de hoje que impeça por si."""
+    from agendamentos.models import ParadaTaxiDog, SentidoViagem, ViagemTaxiDog
+    from fornecedores.models import Profissional
+
+    fornecedor = casa.agenda.fornecedor_a_fixo
+    reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=casa.cliente, taxi_dog=True, taxi_dog_valor_centavos=0)
+    concluido = _hoje(
+        casa, StatusAgendamento.CANCELADO, hora=7, reserva=reserva, profissional=casa.agenda.profissional_a
+    )
+    jorge = Profissional.objects.create(fornecedor=fornecedor, nome="Jorge", dirige=True)
+
+    def parada(sentido, inicio, chegada, saida):
+        viagem = ViagemTaxiDog.objects.create(
+            fornecedor=fornecedor,
+            veiculo=casa.agenda.veiculo_a,
+            motorista=jorge,
+            data=HOJE,
+            sentido=sentido,
+            janela_inicio=local(HOJE, *inicio),
+            janela_fim=local(HOJE, *inicio) + datetime.timedelta(minutes=30),
+        )
+        return ParadaTaxiDog.objects.create(
+            viagem=viagem,
+            ordem=1,
+            agendamento=concluido,
+            janela_inicio=viagem.janela_inicio,
+            janela_fim=viagem.janela_fim,
+            chegada_real=chegada,
+            saida_real=saida,
+        )
+
+    parada(SentidoViagem.IDA, (6, 0), local(HOJE, 6, 10), local(HOJE, 6, 15))  # "Com o pet"
+    parada(SentidoViagem.VOLTA, (8, 30), local(HOJE, 8, 50) if entregue else None, local(HOJE, 8, 55) if entregue else None)
+
+    if entregue:
+        excluir_conta(casa.cliente, SENHA)
+        assert _usuario(casa).email == ""
+    else:
+        with pytest.raises(ContaComReservaAtiva) as recusa:
+            excluir_conta(casa.cliente, SENHA)
+        assert [r.reserva.pk for r in recusa.value.reservas] == [reserva.pk]
+        _intacta(casa)
+
+
+@pytest.mark.django_db
+def test_o_atendimento_de_ontem_esquecido_em_andamento_nao_prende_a_conta(casa):
+    """O corte é o dia do atendimento: depois da meia-noite, o pet esquecido em andamento
+    é assunto do G142, e não prende a conta para sempre."""
+    ontem = HOJE - datetime.timedelta(days=1)
+    criar_agendamento(
+        casa.agenda,
+        local(ontem, 15),
+        local(ontem, 16),
+        reserva=casa.agenda.reserva_b_fixo,
+        profissional=casa.agenda.profissional_b,
+        status=StatusAgendamento.EM_ANDAMENTO,
+    )
+
+    assert reservas_que_impedem(casa.cliente) == []
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("dia", "hora", "impede"),
+    [(HOJE - datetime.timedelta(days=1), 23, False), (HOJE, 0, True)],
+    ids=["ontem-23h", "hoje-0h"],
+)
+def test_a_borda_da_meia_noite(casa, dia, hora, impede):
+    """O dia de parede do horário combinado: a meia-noite de hoje entra; as 23h de ontem,
+    não (revisor de testes, 14/12/2026)."""
+    criar_agendamento(
+        casa.agenda,
+        local(dia, hora),
+        local(dia, hora, 59),
+        reserva=casa.agenda.reserva_b_fixo,
+        profissional=casa.agenda.profissional_b,
+        status=StatusAgendamento.EM_ANDAMENTO,
+    )
+
+    assert bool(reservas_que_impedem(casa.cliente)) is impede
+
+
+@pytest.mark.django_db
+def test_o_dia_e_o_de_parede_e_nao_o_do_utc(casa, relogio):
+    """Às 22h30 de parede já é amanhã em UTC: o atendimento das 21h de hoje, ainda em
+    andamento, impede — o dia é o de parede (§4.3), não a data UTC do relógio."""
+    relogio.momento = local(HOJE, 22, 30)
+    hoje = _hoje(casa, StatusAgendamento.EM_ANDAMENTO, hora=21)
+
+    assert [r.reserva.pk for r in reservas_que_impedem(casa.cliente)] == [hoje.reserva_id]
+
+
+def _taxi_dog_de_hoje(casa, status, *, ida, volta=None):
+    """Um banho de hoje com taxi dog: `ida` e `volta` são `(chegada, saida)` de cada
+    parada (`None` = a parada não existe)."""
+    from agendamentos.models import ParadaTaxiDog, SentidoViagem, ViagemTaxiDog
+    from fornecedores.models import Profissional
+
+    fornecedor = casa.agenda.fornecedor_a_fixo
+    reserva = Reserva.objects.create(fornecedor=fornecedor, cliente=casa.cliente, taxi_dog=True, taxi_dog_valor_centavos=0)
+    agendamento = _hoje(casa, status, hora=7, reserva=reserva, profissional=casa.agenda.profissional_a)
+    jorge = Profissional.objects.create(fornecedor=fornecedor, nome="Jorge", dirige=True)
+    for sentido, hora, marcas in ((SentidoViagem.IDA, 6, ida), (SentidoViagem.VOLTA, 8, volta)):
+        if marcas is None:
+            continue
+        viagem = ViagemTaxiDog.objects.create(
+            fornecedor=fornecedor,
+            veiculo=casa.agenda.veiculo_a,
+            motorista=jorge,
+            data=HOJE,
+            sentido=sentido,
+            janela_inicio=local(HOJE, hora),
+            janela_fim=local(HOJE, hora, 30),
+        )
+        ParadaTaxiDog.objects.create(
+            viagem=viagem,
+            ordem=1,
+            agendamento=agendamento,
+            janela_inicio=viagem.janela_inicio,
+            janela_fim=viagem.janela_fim,
+            chegada_real=marcas[0],
+            saida_real=marcas[1],
+        )
+    return agendamento
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("status", "ida", "volta", "impede"),
+    [
+        # Buscado e cancelado depois (o pet shop fechou o dia, o pet faleceu): o pet
+        # ainda está com o pet shop até a volta — "buscado e não entregue", sem olhar o
+        # status (G146 (f)).
+        (StatusAgendamento.CANCELADO, (6, 6), None, True),
+        # O motorista chegou na volta, mas ainda não entregou.
+        (StatusAgendamento.CANCELADO, (6, 6), (8, None), True),
+        # A ida ainda não saiu: o pet está em casa (o controle).
+        (StatusAgendamento.CANCELADO, (None, None), (None, None), False),
+    ],
+    ids=["cancelado-depois-de-buscado", "volta-chegou-sem-entregar", "ida-sem-busca"],
+)
+def test_o_taxi_dog_impede_so_com_o_pet_fora_de_casa(casa, relogio, status, ida, volta, impede):
+    relogio.momento = local(HOJE, 9)
+
+    def marca(hora):
+        return None if hora is None else local(HOJE, hora, 10)
+
+    agendamento = _taxi_dog_de_hoje(
+        casa,
+        status,
+        ida=tuple(marca(h) for h in ida),
+        volta=None if volta is None else tuple(marca(h) for h in volta),
+    )
+
+    assert [r.reserva.pk for r in reservas_que_impedem(casa.cliente)] == ([agendamento.reserva_id] if impede else [])
 
 
 @pytest.mark.django_db
@@ -639,6 +855,49 @@ def test_as_reservas_que_impedem_aparecem_com_a_saida_de_cada_uma(casa, logada):
 
 
 @pytest.mark.django_db
+def test_com_atendimento_hoje_a_tela_diz_a_partir_de_quando(casa, logada):
+    """A94 — o atendimento de hoje não se cancela: a tela diz até quando espera (a
+    meia-noite, nunca *"quando o pet voltar"*, que o sistema não sabe) e leva ao
+    agendamento; a reserva futura, ao lado, segue com o *"Cancele antes"* (o controle).
+    Texto provisório, sem mock (G146 (b))."""
+    hoje = _hoje(casa, StatusAgendamento.EM_ANDAMENTO)
+    futura = _futuro(casa, StatusAgendamento.AGENDADO, reserva=Reserva.objects.create(fornecedor=casa.agenda.fornecedor_b_fixo, cliente=casa.cliente))
+
+    html = logada.get(reverse("excluir_conta")).content.decode()
+    texto = _texto(html)
+
+    assert "Ainda não dá para excluir a conta" in texto
+    assert "Você tem um atendimento hoje. Dá para excluir a conta a partir de amanhã." in texto
+    assert "Você tem uma reserva marcada. Cancele antes de excluir a conta." in texto
+    assert texto.count("Ver o agendamento") == 1 and texto.count("Cancelar ou remarcar") == 1
+    assert reverse("meu_agendamento", args=[hoje.reserva.uuid]) in html
+    assert reverse("meu_agendamento", args=[futura.reserva.uuid]) in html
+    assert "Digite sua senha" not in texto
+
+
+@pytest.mark.django_db
+def test_no_limite_de_tentativas_a_tela_com_reserva_diz_por_que(casa, logada, monkeypatch):
+    """A95 — o 429 da tela com reserva que impede também traz a linha do limite (revisor
+    de código, 14/12/2026): sem ela, a tela parece a de sempre e o status é 429. O GET não
+    conta (o controle): três aberturas seguidas, e o primeiro POST ainda passa."""
+    from nucleo.parametros import REGISTRO, Parametro
+
+    monkeypatch.setitem(REGISTRO, "LIMITE_MINHA_CONTA_POR_USUARIO", Parametro(1, "teste", "teste"))
+    _futuro(casa, StatusAgendamento.AGENDADO)
+    for _ in range(3):
+        assert logada.get(reverse("excluir_conta")).status_code == 200
+    assert logada.post(reverse("excluir_conta"), {"senha": SENHA}).status_code == 200
+
+    resposta = logada.post(reverse("excluir_conta"), {"senha": SENHA})
+
+    assert resposta.status_code == 429
+    texto = _texto(resposta.content.decode())
+    assert "Muitas tentativas. Tente de novo em" in texto
+    assert "Você tem uma reserva marcada. Cancele antes de excluir a conta." in texto
+    _intacta(casa)
+
+
+@pytest.mark.django_db
 def test_uma_reserva_so_fica_no_singular(casa, logada):
     _futuro(casa, StatusAgendamento.AGENDADO)
 
@@ -724,23 +983,25 @@ def test_o_nome_de_exibicao_da_conta_excluida(casa):
 
 @pytest.mark.django_db
 def test_a_agenda_do_pet_shop_mostra_conta_excluida_sem_ligar(casa, client):
-    """O pet da conta excluída ainda na agenda de hoje (o horário já passou, então não
-    impede a exclusão): o cartão diz *"Conta excluída"* e não tem o "Ligar"."""
+    """O pet da conta excluída ainda na agenda — o de ontem, esquecido em `AGENDADO`
+    (o de hoje impede a exclusão até a meia-noite, A94): o cartão diz *"Conta
+    excluída"* e não tem o "Ligar"."""
+    ontem = HOJE - datetime.timedelta(days=1)
     criar_agendamento(
         casa.agenda,
-        AGORA - datetime.timedelta(hours=1),
-        AGORA - datetime.timedelta(minutes=30),
+        AGORA - datetime.timedelta(days=1, hours=1),
+        AGORA - datetime.timedelta(days=1, minutes=30),
         reserva=casa.agenda.reserva_a_fixo,
         profissional=casa.agenda.profissional_a,
         status=StatusAgendamento.AGENDADO,
     )
     client.force_login(casa.agenda.membro_dono_a.user)
-    antes = client.get("/painel/agenda/", {"dia": HOJE.isoformat()}).content.decode()
+    antes = client.get("/painel/agenda/", {"dia": ontem.isoformat()}).content.decode()
     assert "Ana" in antes and "data-ligar" in antes
 
     excluir_conta(casa.cliente, SENHA)
 
-    html = client.get("/painel/agenda/", {"dia": HOJE.isoformat()}).content.decode()
+    html = client.get("/painel/agenda/", {"dia": ontem.isoformat()}).content.decode()
     assert NOME_CONTA_EXCLUIDA in html
     assert "conta-excluida-" not in html
     assert "data-ligar" not in html

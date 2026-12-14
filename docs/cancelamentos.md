@@ -597,6 +597,17 @@ cliente está mais desamparado.
 > pode mandar (permissão que o dono libera ou não). A pergunta enviada à mão tem o mesmo efeito
 > da automática (§7.3: recusar não é cancelar, estorno integral), e a automática não repete a
 > pergunta para quem já foi consultado. Tarefa: T-089.
+
+> ✅ ***A consulta é do horário consultado*** *(14/12/2026, Thábata — `/code-review` da E4,
+> A97 e A98)*.
+> - **Vale antes do horário combinado.** A pergunta à mão sai antes dele, quando a fila já
+>   deslizou, e o *"Não consigo"* é sem custo desde a consulta, sem esperar o horário passar.
+>   A recusa vale para os pets `AGENDADO` da reserva consultada: a consulta é uma mensagem da
+>   reserva, que fala dos pets (`notificacoes.md` §1.1).
+> - **Se encerra na remarcação.** Remarcado o horário (pela consulta ou por outra porta), a
+>   consulta velha não dá mais recusa sem custo nem remarcação como atraso do pet shop. O
+>   horário novo é outro combinado (§7.2): se atrasar 1h30, tem a sua consulta. *"A automática
+>   não repete a pergunta"* vale para o mesmo horário.
  
 ### 7.6 ✅ C8 — aviso prévio ao fornecedor: **sim, a 1h de atraso**
  

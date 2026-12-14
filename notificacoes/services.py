@@ -31,9 +31,7 @@ import dataclasses
 import datetime
 import logging
 
-from django.db.models import Count, Exists, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
-from django.db.models.fields.json import KT
-from django.db.models.functions import Coalesce
+from django.db.models import Exists, Max, OuterRef, Prefetch, Q, Subquery
 
 from agendamentos.models import (
     Agendamento,
@@ -48,6 +46,7 @@ from agendamentos.services.agenda_do_dia import pix_no_prazo
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van
 from agendamentos.services.fila_do_dia import dia_do_atendimento
 from agendamentos.services.motorista_taxi_dog import PassoTaxiDog
+from agendamentos.services.remarcacao import contagem_de_remarcacoes
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
 from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
 from nucleo.parametros import parametro
@@ -316,7 +315,8 @@ def _linhas_da_regua(momento, falhas):
         .distinct()
     )
     reservas = reservas.prefetch_related(ja_gravadas, vivos).annotate(
-        remarcacoes=Coalesce(Subquery(_remarcacoes_da_reserva(), output_field=IntegerField()), 0),
+        # A mesma contagem da consulta de atraso (§15.2): a faixa é o número do horário.
+        remarcacoes=contagem_de_remarcacoes(OuterRef("pk")),
         remarcada_em=Subquery(_ultima_remarcacao_da_reserva()),
         # T-035 — a reserva que nasceu levando o Pix de uma fechada não pede Pix.
         pix_herdado=Exists(ReservaFechada.objects.filter(reserva_nova=OuterRef("pk"))),
@@ -330,18 +330,6 @@ def _linhas_da_regua(momento, falhas):
             logger.exception("Motor de notificações: a régua da reserva %s falhou.", reserva.pk)
             falhas.append(reserva.pk)
     return novas
-
-
-def _remarcacoes_da_reserva():
-    """Quantas remarcações a reserva teve — uma por chamada do `remarcar`, que
-    grava o mesmo `dados.remarcacao` em cada pet movido (T-027)."""
-    return (
-        AgendamentoEvento.objects.filter(agendamento__reserva=OuterRef("pk"), tipo=TipoEvento.REAGENDADO)
-        .order_by()
-        .values("agendamento__reserva")
-        .annotate(n=Count(KT("dados__remarcacao"), distinct=True))
-        .values("n")
-    )
 
 
 def _ultima_remarcacao_da_reserva():

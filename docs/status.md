@@ -557,3 +557,43 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 | 4 | O *"O que foi feito"* é recusado e o texto se perde: o `maxlength` conta a quebra de linha como 1, o envio manda CRLF (2) — 495 caracteres em 8 linhas chegam com 503 | [agendamentos/services/fila_do_dia.py:221] | **A90 → G124 (a)** (novo) |
 | 5 | Minutos enormes no catálogo e nas condições dão 500 (`DataError` no `smallint` ou `ValidationError` sem tratamento), e o dono perde o que digitou | [catalogo/formularios.py:33] · [fornecedores/services.py:593] | **A91 → G124 (b)** (novo) |
 | 6 | O tutor lê que *"o horário ficou livre"*, mas ele segue preso até o worker rodar — em produção, para sempre (G83) —, e o *"Agendar de novo"* não o encontra; os minutos do texto vêm do parâmetro de hoje | [agendamentos/services/minhas_reservas.py:142] | **= G83 → T-043** (o horário preso; a alternativa de expirar na leitura vai para lá) · **= A62 → G121 (a)** (os minutos e, agora, a frase) — decisão da Thábata: não bloqueia |
+
+## 15. Achados do fechamento da E4
+
+> **T-049, 14/12/2026.** O recorte é **`etapa/E6-fechada` (`b72eecf`)..`d3b8ab7`**, a `main`
+> do dia (decisão da Thábata na T-048, `docs/fila.md`). O código da T-018, T-019, T-023,
+> T-025 e T-029 já foi revisado no §14 e fica fora; o que as tarefas seguintes mudaram nele
+> entra.
+>
+> **Item 3 — o `/code-review` da Thábata** *(14/12/2026; `claude/orquestracao-e-modelos.md`
+> §10.6)*. Esforço **alto**, numa worktree com o HEAD em `etapa/E6-fechada` e os arquivos de
+> `d3b8ab7`, para que o diff fosse o recorte inteiro. Foram **sete achados, todos novos, todos
+> corrigidos** no PR da T-049, cada um com o teste vermelho antes da correção. Três pediram
+> decisão da Thábata, tomada no mesmo dia: o **A94** (o pet sob cuidado do pet shop impede a
+> exclusão da conta — fechado, depois da revisão, como *"todo atendimento de hoje
+> impede"*), o **A97** (a recusa vale antes do horário combinado quando houve consulta) e o
+> **A98** (a consulta vale só para o horário consultado e se encerra na
+> remarcação). O que sobrou das correções está no **G146**.
+>
+> **A revisão das correções** *(14/12/2026)*. Seis revisores (agenda, código, testes,
+> segurança, notificações e financeiro) leram as correções A92–A98: nada bloqueante. Três
+> ressalvas viraram correção no mesmo PR, cada uma com o teste vermelho antes: a pergunta do
+> dono que chega entre a tela e o toque do *"Cancelar"* (a escada é recusada sob a trava, A97);
+> a aba velha do *"Remarcar"* da reserva consultada (leva à consulta, A97); e o 429 da tela de
+> excluir com reserva, que passou a dizer por quê (A95). Três casos do A94 voltaram à Thábata,
+> que fechou a regra no mesmo dia (linha do A94). O resto está no **G146** (c) a (l). Esta não é
+> a revisão do item 2 da T-049, que cobre o recorte inteiro.
+>
+> **Os itens 1, 2 e 4 da T-049 seguem por fazer:** a tela (`docs/arch/telas.md` §17.4), a
+> revisão local com os revisores (obrigatório o `revisor-de-agenda`) e a tag
+> `etapa/E4-fechada`.
+
+| # | Achado do `/code-review` | Onde | Encaminhamento |
+|---|---|---|---|
+| A92 | **A tela de cancelar dava 500** quando a reserva não tinha mais nada a cancelar e a URL trazia `?pet=` (duas abas, ou a URL velha recarregada): o `previa(reserva)` de reserva voltava a recusar, sem ninguém tratar. A tela da consulta de atraso, depois de um POST que falhou, também | [agendamentos/views_cancelar.py:141, 290] | ✅ **Corrigido na T-049:** as duas voltam ao detalhe com a mensagem |
+| A93 | **O pet que faleceu ficava na viagem montada do taxi dog:** o falecimento cancela mesmo com o pet numa viagem (o cancelamento do tutor recusa esse caso), e a parada seguia na tela do motorista | [agendamentos/services/pet_que_faleceu.py:130] | ✅ **Corrigido na T-049:** depois do commit, a parada sem história sai e a viagem que ficou vazia é desfeita; a parada com história (chegada ou ligação) é prova e fica, e vai ao log como erro. É a mesma rede do *"Fechar o dia"*, agora numa função só (`taxi_dog.tirar_das_viagens`) |
+| A94 | **Excluir a conta com o pet ainda no pet shop apagava o endereço da volta:** só a reserva futura impedia, e a anonimização zera o endereço de toda reserva — inclusive a do pet em banho, esperando a volta do taxi dog | [agendamentos/services/exclusao_de_conta.py:107] | ✅ **Decisão da Thábata (14/12/2026): o pet sob cuidado do pet shop impede a exclusão.** A revisão de segurança achou três casos em que o pet ainda podia estar com o pet shop (sem *"Chegou"*, o tutor entrega logo depois; o taxi dog sem o *"Com o pet"*; concluído no balcão e ainda não buscado), e a Thábata fechou no mesmo dia: **todo atendimento de hoje impede, até a meia-noite** (salvo cancelado, expirado e não comparecimento), e o pet buscado pelo taxi dog e não entregue impede qualquer que seja o status. Regra em `docs/arch/seguranca-lgpd.md` §16.4.1 item 3; o texto da tela é provisório → **G146 (b)** |
+| A95 | 🔒 **"Excluir conta" conferia a senha sem limite de tentativas** — celular, e-mail e senha já passavam pelo limite da Minha conta; com a sessão de alguém, dava para testar senhas à vontade | [contas/views_minha_conta.py:201] | ✅ **Corrigido na T-049:** soma no mesmo limite (§16.6) e responde 429 |
+| A96 | **"Ver outros horários" do pedido de remarcação não remarcava** o horário que ficava no dia de uma sugestão: o plano do POST guardava um horário por dia (`horarios_parecidos`), e a lista mostrava o segundo melhor daquele dia — *"Esse horário acabou de ser ocupado"* com o horário livre | [agendamentos/services/pedido_remarcacao.py:483] | ✅ **Corrigido na T-049:** o plano é `horarios_livres` — todo horário livre, como na remarcação pelo tutor |
+| A97 | **Consultado antes do horário, o tutor pagava 25% ao recusar:** o *"Perguntar ao tutor"* sai antes do combinado quando a fila já deslizou, mas a recusa exigia o horário combinado já passado; até lá, o cancelar seguia a escada | [agendamentos/services/consulta_de_atraso.py:276] · [agendamentos/services/cancelamento.py:205] | ✅ **Decisão da Thábata (14/12/2026): a recusa vale antes do início quando houve consulta** — para os pets `AGENDADO` da reserva consultada (`cancelamentos.md` §7.5) |
+| A98 | **A consulta valia para sempre:** remarcada pela própria consulta, passado o horário novo, o tutor recusava de novo sem custo, ou remarcava outra vez como atraso do pet shop sem gastar o limite — e repetia. E o horário novo atrasado nunca era consultado (a trava era *"uma por reserva"*) | [agendamentos/services/cancelamento.py:236] | ✅ **Decisão da Thábata (14/12/2026): a consulta vale só para o horário consultado e se encerra na remarcação.** A `faixa` da `ATRASO_1H30` passa a ser o número da remarcação da reserva, como no `REMARCADO` e na M2–M4 (`docs/arch/motor-notificacoes.md` §15.2): o horário novo, se atrasar, tem a sua consulta. A corrida de dois toques no *"Remarcar"* da consulta → **G146 (a)** |

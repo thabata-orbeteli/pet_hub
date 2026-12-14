@@ -15,23 +15,36 @@ três tamanhos. O link da política de privacidade entra quando a página existi
 <a href="{% url 'minha_conta' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 text-base font-semibold text-brand-primary">Voltar para Minha conta</a>
 
 {% elif reservas %}
+{% comment %}
+A94 (/code-review da E4, 14/12/2026): o atendimento de hoje também impede, até a meia-noite —
+o sistema não sabe quando o pet volta para casa. Essa reserva não se cancela: a linha leva ao
+agendamento. Texto provisório, sem mock (G146 (b)).
+{% endcomment %}
 <h1 class="font-display text-titulo-pagina font-bold">Ainda não dá para excluir a conta</h1>
-<p class="mt-3 text-base text-text-main"><strong class="font-semibold">{% if reservas|length == 1 %}Você tem uma reserva marcada.{% else %}Você tem {{ reservas|length }} reservas marcadas.{% endif %}</strong> Cancele antes de excluir a conta.</p>
+{% include "contas/_muitas_tentativas.html" %}
+{% if atendimento_de_hoje %}
+<p class="mt-3 text-base text-text-main"><strong class="font-semibold">Você tem um atendimento hoje.</strong> Dá para excluir a conta a partir de amanhã.</p>
+{% endif %}
+{% if reservas_marcadas %}
+<p class="mt-3 text-base text-text-main"><strong class="font-semibold">{% if reservas_marcadas == 1 %}Você tem uma reserva marcada.{% else %}Você tem {{ reservas_marcadas }} reservas marcadas.{% endif %}</strong> Cancele antes de excluir a conta.</p>
+{% endif %}
 <ul class="mt-4 space-y-3" data-reservas-que-impedem>
-    {% for r in reservas %}
+    {% for linha in reservas %}{% with r=linha.detalhe %}
     <li class="rounded-xl border border-border bg-surface-raised p-4" data-reserva="{{ r.reserva.uuid }}">
         <div class="flex items-start justify-between gap-2">
             <p class="font-display text-lg font-bold">{{ r.data|dia|capfirst }}</p>
             {% include "agendamentos/_selo.html" with situacao=r.situacao texto=r.selo %}
         </div>
         <p class="text-sm text-text-main">{{ r.reserva.fornecedor.nome }} · {{ r.animais|nomes_dos_pets }} · {% if r.situacao == "AGUARDANDO_PAGAMENTO" %}pague até as {{ r.reserva.pix_expira_em|hora }}{% else %}{{ r.inicio|entre }}{% endif %}</p>
-        {% if r.situacao == "AGUARDANDO_PAGAMENTO" %}
+        {% if linha.de_hoje %}
+        <a href="{% url 'meu_agendamento' r.reserva.uuid %}" class="mt-1 flex min-h-toque items-center text-base font-semibold text-brand-primary">Ver o agendamento</a>
+        {% elif r.situacao == "AGUARDANDO_PAGAMENTO" %}
         <a href="{% url 'cancelar_reserva' r.reserva.uuid %}" class="mt-1 flex min-h-toque items-center text-base font-semibold text-brand-primary">Cancelar (sem custo)</a>
         {% else %}
         <a href="{% url 'meu_agendamento' r.reserva.uuid %}" class="mt-1 flex min-h-toque items-center text-base font-semibold text-brand-primary">Cancelar ou remarcar</a>
         {% endif %}
     </li>
-    {% endfor %}
+    {% endwith %}{% endfor %}
 </ul>
 <a href="{% url 'minha_conta' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 text-base font-semibold text-brand-primary">Voltar para Minha conta</a>
 
@@ -44,6 +57,7 @@ três tamanhos. O link da política de privacidade entra quando a página existi
 </ul>
 <form method="post" action="{% url 'excluir_conta' %}" class="mt-4 space-y-4" novalidate>
     {% csrf_token %}
+    {% include "contas/_muitas_tentativas.html" %}
     {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="current-password" %}
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-danger px-4 text-base font-semibold text-brand-primary-fg">Excluir minha conta</button>
 </form>

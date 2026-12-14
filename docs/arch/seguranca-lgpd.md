@@ -121,6 +121,21 @@ dois se resolvem assim:
    §17.11.19 H). **Sem prometer recuperação.** Texto em `notificacoes.md` §10.1.
 3. **Reserva aguardando Pix conta como reserva futura ativa e impede a exclusão.** A recusa
    lista: confirmada → *"Cancelar ou remarcar"*; aguardando Pix → *"Cancelar (sem custo)"*.
+
+   ✅ **O atendimento de hoje também impede, até a meia-noite** *(14/12/2026, Thábata —
+   `/code-review` da E4, A94, e a revisão de segurança do mesmo dia)*. A anonimização zera o
+   endereço de toda reserva, e o celular e o endereço ainda servem para devolver o pet. O
+   sistema não sabe quando o pet volta para casa — sem *"Chegou"*, o tutor pode entregá-lo
+   minutos depois; concluído no balcão, pode não ter buscado ainda —, então impede **todo
+   atendimento do dia** cujo horário combinado já começou ou passou (ou com *"Chegou"* antes
+   dele), salvo o cancelado, o expirado e o não comparecimento. E o pet **buscado pelo taxi
+   dog** (*"Com o pet"* na ida) e **ainda não entregue** (*"Entregue"* na volta) impede
+   qualquer que seja o status: cancelado depois da busca, ele ainda está com o pet shop. O
+   corte é o dia de parede: o pet esquecido depois da meia-noite é do G142 e não prende a
+   conta para sempre. O custo aceito: quem já está com o pet em casa espera a meia-noite. Na
+   recusa, a reserva aparece com *"Ver o agendamento"*, e a tela diz *"Você tem um
+   atendimento hoje. Dá para excluir a conta a partir de amanhã."* (texto provisório, G146
+   (b)).
 4. *(Bloquear tutor é step 2 desde 09/12/2026 — a regra abaixo fica para lá.)* **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
    item 19).
 5. **Retenção:** guarda o histórico anonimizado (permitido, LGPD art. 16, IV). **O que precisa

@@ -55,6 +55,9 @@ import datetime
 import uuid
 
 from django.db import connection, transaction
+from django.db.models import Count, IntegerField, Subquery
+from django.db.models.fields.json import KT
+from django.db.models.functions import Coalesce
 
 from agendamentos.models import (
     STATUS_ATIVOS,
@@ -90,7 +93,10 @@ __all__ = [
     "MovimentoFixo",
     "MovimentoMovel",
     "RemarcacaoInvalida",
+    "contagem_de_remarcacoes",
+    "remarcacoes_da_reserva",
     "remarcacoes_tardias",
+    "subconsulta_de_remarcacoes",
     "limite_da_remarcacao_tardia",
     "remarcar",
 ]
@@ -125,7 +131,36 @@ class MovimentoMovel:
 
 
 def _eventos_da_reserva(reserva):
-    return AgendamentoEvento.objects.filter(agendamento__reserva_id=reserva.pk, tipo=TipoEvento.REAGENDADO)
+    return _eventos_da_reserva_id(reserva.pk)
+
+
+def remarcacoes_da_reserva(reserva_id):
+    """Quantas remarcações a reserva teve, de qualquer origem — uma por chamada do
+    `remarcar`, que grava o mesmo `dados.remarcacao` em cada pet movido (T-027). É a
+    faixa do `REMARCADO`, da M2–M4 e da consulta de atraso (`docs/arch/motor-notificacoes.md`
+    §15.2): o número do horário combinado de agora."""
+    return _eventos_da_reserva_id(reserva_id).aggregate(n=Count(KT("dados__remarcacao"), distinct=True))["n"]
+
+
+def subconsulta_de_remarcacoes(reserva):
+    """O mesmo número, numa subconsulta — `reserva` é o `OuterRef` da reserva. `NULL`
+    sem remarcação: quem anota põe o `Coalesce(…, 0)`."""
+    return (
+        AgendamentoEvento.objects.filter(agendamento__reserva=reserva, tipo=TipoEvento.REAGENDADO)
+        .order_by()
+        .values("agendamento__reserva")
+        .annotate(n=Count(KT("dados__remarcacao"), distinct=True))
+        .values("n")
+    )
+
+
+def contagem_de_remarcacoes(reserva):
+    """`subconsulta_de_remarcacoes` pronta para o `annotate`, com o 0 no lugar do `NULL`."""
+    return Coalesce(Subquery(subconsulta_de_remarcacoes(reserva), output_field=IntegerField()), 0)
+
+
+def _eventos_da_reserva_id(reserva_id):
+    return AgendamentoEvento.objects.filter(agendamento__reserva_id=reserva_id, tipo=TipoEvento.REAGENDADO)
 
 
 def remarcacoes_tardias(reserva):
