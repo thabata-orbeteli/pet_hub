@@ -306,6 +306,19 @@ def test_pet_shop_nao_exige_quem_dirige(db):
     assert cadastro.faltas_da_equipe(fixo) == []
 
 
+def test_pet_shop_que_oferece_taxi_dog_exige_quem_dirige(db):
+    """Thábata, 14/12/2026 (G144 (f))."""
+    fixo = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
+    cadastro.adicionar_pessoa(fixo, "Amanda", atende=True, dirige=False)
+    Fornecedor.objects.filter(pk=fixo.pk).update(
+        taxi_dog_modo=Fornecedor.TaxiDogModo.INCLUSO, deslocamento_medio_minutos=20
+    )
+    fixo.refresh_from_db()
+    assert cadastro.faltas_da_equipe(fixo) == ["uma pessoa que dirige o taxi dog"]
+    cadastro.adicionar_pessoa(fixo, "Jorge", atende=False, dirige=True)
+    assert cadastro.faltas_da_equipe(fixo) == []
+
+
 def test_pessoa_sem_funcao_nenhuma_e_recusada(db):
     fixo = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
     with pytest.raises(cadastro.DadoRecusado) as recusa:
