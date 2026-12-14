@@ -6,7 +6,8 @@ bloqueado (step 2), na página 500 (§17.11.20) e no e-mail de exclusão
 (`docs/arch/seguranca-lgpd.md` §16.4). Os valores são pendência da Thábata
 (`docs/status.md` §11.1).
 
-Lê `settings.EQUIPE_WHATSAPP` e `settings.EQUIPE_EMAIL`. Enquanto não existem —
+Lê `settings.EQUIPE_WHATSAPP` e `settings.EQUIPE_EMAIL` — variáveis de ambiente de mesmo
+nome, lidas no `config/settings.py` (14/12/2026, Thábata). Enquanto não existem —
 ou estão vazios —, quem usa mostra só *"fale com a equipe {BRAND.de}"*, sem link:
 nunca um número ou e-mail inventado. Sem banco: a página 500 é estática
 (§17.11.20 item 2) e também vai ler daqui.

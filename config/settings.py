@@ -177,6 +177,13 @@ else:
 # Os e-mails de erro do próprio Django saem do mesmo remetente (o do Resend sem
 # domínio só entrega à conta dona da chave).
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# T-072 — contato da equipe da plataforma (`docs/arch/telas.md` §17.11.19 item 33): WhatsApp
+# e e-mail que aparecem no aviso de pausado, no bloqueado (step 2), na página 500 e no e-mail
+# de exclusão. Configuração, nunca texto fixo; lidos por `nucleo/contato.py`. Vazios por
+# padrão: sem eles a tela diz só "Fale com a equipe", sem link — nunca um contato inventado.
+# O WhatsApp aceita qualquer formatação (só os dígitos ficam); ponha o DDI: +55 11 ...
+EQUIPE_WHATSAPP = os.environ.get("EQUIPE_WHATSAPP", "")
+EQUIPE_EMAIL = os.environ.get("EQUIPE_EMAIL", "")
 # `ADMINS` fica vazio por decisão: com ele, o Django manda por e-mail o traceback do 500
 # com o corpo do POST (endereço, CEP) — por fora das proteções do Sentry acima (§16.3).
 ADMINS = []
