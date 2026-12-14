@@ -22,6 +22,7 @@ from .models import (
     Empresa,
     Fornecedor,
     PoliticaCondicao,
+    Profissional,
     Van,
     Veiculo,
 )
@@ -202,6 +203,7 @@ def criar_atendimento_regiao(fornecedor, regiao, tipo):
 # o checkout recusa (§4.18).
 
 MODOS_QUE_OFERECEM = (Fornecedor.TaxiDogModo.COM_TAXA, Fornecedor.TaxiDogModo.INCLUSO)
+MENSAGEM_TAXI_DOG_SEM_MOTORISTA = "Falta quem dirige o taxi dog: cadastre a pessoa na equipe."
 
 
 def declara_taxi_dog(fornecedor):
@@ -663,6 +665,13 @@ def salvar_taxi_dog(fornecedor, declarado):
         raise AreaIncompleta(faltas)
     continuam = []
     with transaction.atomic():
+        if oferece:
+            # G134 (Thábata, 14/12/2026): oferecer taxi dog exige alguém que dirige.
+            # A trava no Fornecedor serializa com quem tira a função do último
+            # motorista (`conferir_mudanca_de_funcao`, que trava o Fornecedor antes).
+            Fornecedor.objects.select_for_update(no_key=True).filter(pk=fornecedor.pk).first()
+            if not Profissional.objects.filter(fornecedor=fornecedor, ativo=True, dirige=True).exists():
+                raise AreaIncompleta([MENSAGEM_TAXI_DOG_SEM_MOTORISTA])
         fornecedor.taxi_dog_modo = declarado.modo
         fornecedor.taxi_dog_preco_centavos = (
             declarado.preco_centavos if declarado.modo == Fornecedor.TaxiDogModo.COM_TAXA else None

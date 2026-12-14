@@ -41,7 +41,7 @@ from agendamentos.services.disponibilidade import criar_regra_disponibilidade, h
 from agendamentos.services.funcoes_do_profissional import conferir_mudanca_de_funcao, salvar_profissional
 from agendamentos.services.remanejo import RemanejoInvalido, remanejar
 from agendamentos.services.taxi_dog import criar_viagem, trocar_motorista_e_veiculo, validar_viagem
-from fornecedores.models import Profissional, Veiculo
+from fornecedores.models import Fornecedor, Profissional, Veiculo
 from nucleo.tempo import instante_local
 from tests.apoio_agenda import constraints_imediatas, corrida, criar_agendamento, deve_falhar_com
 
@@ -475,6 +475,51 @@ def test_controle_tirar_a_funcao_sem_compromisso_futuro_passa(duas, relogio):
     duas.amanda.refresh_from_db()
     assert (duas.rafael.atende, duas.rafael.dirige) == (True, False)
     assert (duas.amanda.atende, duas.amanda.dirige) == (True, True)
+
+
+def _oferece_taxi_dog(fornecedor):
+    Fornecedor.objects.filter(pk=fornecedor.pk).update(
+        taxi_dog_modo=Fornecedor.TaxiDogModo.INCLUSO, taxi_dog_preco_centavos=None, deslocamento_medio_minutos=20
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("mudanca", [{"dirige": False, "atende": True}, {"ativo": False}])
+def test_pet_shop_com_taxi_dog_nao_fica_sem_ninguem_que_dirige(duas, relogio, mudanca):
+    """Thábata, 14/12/2026 (G144 (f)): o Pet Shop que oferece taxi dog precisa
+    de quem dirige — tirar o último motorista é recusado, como no autocadastro."""
+    _oferece_taxi_dog(duas.fornecedor_a_fixo)
+    salvar_profissional(_com(duas.rafael, dirige=False))  # ainda sobra o Jorge
+    with pytest.raises(ValidationError) as erro:
+        conferir_mudanca_de_funcao(_com(duas.jorge, **mudanca))
+    campo = "ativo" if "ativo" in mudanca else "dirige"
+    assert erro.value.message_dict[campo] == [
+        "Jorge é a única pessoa que dirige o taxi dog. "
+        "Cadastre outra pessoa que dirige, ou deixe de oferecer o taxi dog, antes."
+    ]
+
+
+@pytest.mark.django_db
+def test_controle_pet_shop_sem_taxi_dog_pode_ficar_sem_quem_dirige(duas, relogio):
+    Fornecedor.objects.filter(pk=duas.fornecedor_a_fixo.pk).update(
+        taxi_dog_modo=Fornecedor.TaxiDogModo.NAO_OFERECE, taxi_dog_preco_centavos=None
+    )
+    salvar_profissional(_com(duas.rafael, dirige=False))
+    salvar_profissional(_com(duas.jorge, ativo=False))
+    assert not Profissional.objects.filter(fornecedor=duas.fornecedor_a_fixo, ativo=True, dirige=True).exists()
+
+
+@pytest.mark.django_db
+def test_pet_movel_nao_fica_sem_ninguem_que_dirige(agenda, relogio):
+    movel = agenda.fornecedor_a_movel
+    paula = Profissional.objects.create(fornecedor=movel, nome="Paula", atende=True, dirige=True)
+    with pytest.raises(ValidationError) as erro:
+        conferir_mudanca_de_funcao(_com(paula, dirige=False))
+    assert erro.value.message_dict["dirige"] == [
+        "Paula é a única pessoa que dirige a van. Cadastre outra pessoa que dirige antes."
+    ]
+    Profissional.objects.create(fornecedor=movel, nome="Bruno", dirige=True)
+    salvar_profissional(_com(paula, dirige=False))
 
 
 @pytest.mark.django_db

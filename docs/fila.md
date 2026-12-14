@@ -313,37 +313,6 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-### T-091 · função não exclusiva do profissional (atende e dirige)
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
-| **Tipo** | `código` |
-| **Status** | `em andamento` |
-| **Merge** | `manual` *(migration)* |
-
-**Objetivo.** *(G134, decisão da Thábata, 13/12/2026.)* A mesma pessoa pode atender e dirigir,
-no Pet Shop e no Pet Móvel; só não está num banho e numa viagem do taxi dog no mesmo horário.
-Vem antes da T-070, da T-076 e da T-090, que constroem em cima do modelo.
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.2 · `docs/arch/concorrencia-agenda.md` §10.2,
-§10.8 D2, §10.9 · `docs/arch/telas.md` §17.11.10, §17.11.12, §17.11.13, §17.11.19 item 28 ·
-`architecture.md` G134, G144.
-
-**Pronto quando.**
-- testes: `atende` e `dirige` com o CHECK de pelo menos um; o banco recusa banho × viagem da
-  mesma pessoa sobrepostos, dos dois lados, com a borda `[)`, inclusive remanejar, mudar o
-  horário e reativar; a corrida reserva × montagem se serializa no `Profissional`; a grade tira
-  quem dirige da janela da viagem; montagem e remanejo dizem o horário; tirar função com banho
-  ou viagem por terminar é recusado; fechar a agenda de uma pessoa num dia; a etapa *"Equipe"*
-  do autocadastro com as duas funções e o Pet Móvel exigindo quem dirige.
-- tela: *"De quem"* na folha *"Fechar"* de Horários (sem mock — pendência 40 (c)); a etapa
-  *"Equipe"* do autocadastro (pendência 40).
-
-**Para se.** (migration — merge manual).
-
 ### T-092 · contract da função do profissional: a coluna `funcao` sai do banco
 
 | | |

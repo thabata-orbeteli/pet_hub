@@ -25,7 +25,7 @@ from catalogo.services import (
     salvar_lote,
     tabela_completa,
 )
-from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
+from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao, Profissional
 from fornecedores.services import (
     CIDADE_INTEIRA,
     AreaIncompleta,
@@ -358,6 +358,7 @@ def test_reserva_que_ja_passou_nao_entra_no_aviso(agenda, mapa, relogio):
 @pytest.mark.django_db
 def test_taxi_dog_com_taxa_grava_preco_bairros_teto_e_deslocamento(duas_empresas, mapa):
     loja = duas_empresas.fornecedor_a_fixo
+    Profissional.objects.create(fornecedor=loja, nome="Jorge", dirige=True)
 
     salvar_taxi_dog(
         loja,
@@ -394,6 +395,7 @@ def test_taxi_dog_que_oferece_sem_bairro_nem_preco_e_falta(duas_empresas, mapa):
 @pytest.mark.django_db
 def test_nao_ofereco_desliga_e_guarda_os_bairros(duas_empresas, mapa):
     loja = duas_empresas.fornecedor_a_fixo
+    Profissional.objects.create(fornecedor=loja, nome="Jorge", dirige=True)
     salvar_taxi_dog(loja, TaxiDogDeclarado("INCLUSO", None, 20, 240, {mapa["cidade"].pk: {mapa["gilda"].pk}}))
 
     salvar_taxi_dog(loja, TaxiDogDeclarado("NAO_OFERECE", None, None, None, {}))
@@ -401,6 +403,30 @@ def test_nao_ofereco_desliga_e_guarda_os_bairros(duas_empresas, mapa):
     loja.refresh_from_db()
     assert (loja.taxi_dog_modo, loja.taxi_dog_preco_centavos) == ("NAO_OFERECE", None)
     assert area_declarada(loja, AtendimentoRegiao.Tipo.TAXI_DOG) == {mapa["cidade"].pk: frozenset({mapa["gilda"].pk})}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("modo", ["COM_TAXA", "INCLUSO"])
+def test_oferecer_taxi_dog_sem_ninguem_que_dirige_e_recusado(duas_empresas, mapa, modo):
+    """G134/G144 (f) — Thábata, 14/12/2026: o Pet Shop com taxi dog cadastra quem
+    dirige. Quem atende não conta; quem dirige e está inativo também não."""
+    loja = duas_empresas.fornecedor_a_fixo
+    Profissional.objects.create(fornecedor=loja, nome="Ana", atende=True)
+    Profissional.objects.create(fornecedor=loja, nome="Zé", dirige=True, ativo=False)
+    preco = 2000 if modo == "COM_TAXA" else None
+    with pytest.raises(AreaIncompleta) as erro:
+        salvar_taxi_dog(loja, TaxiDogDeclarado(modo, preco, 20, 240, {mapa["cidade"].pk: {mapa["gilda"].pk}}))
+    assert erro.value.faltas == ["Falta quem dirige o taxi dog: cadastre a pessoa na equipe."]
+    loja.refresh_from_db()
+    assert loja.taxi_dog_modo == "NAO_OFERECE"
+
+
+@pytest.mark.django_db
+def test_nao_oferecer_taxi_dog_nao_pede_quem_dirige(duas_empresas):
+    loja = duas_empresas.fornecedor_a_fixo
+    salvar_taxi_dog(loja, TaxiDogDeclarado("NAO_OFERECE", None, None, None, {}))
+    loja.refresh_from_db()
+    assert loja.taxi_dog_modo == "NAO_OFERECE"
 
 
 @pytest.mark.django_db

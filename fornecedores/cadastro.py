@@ -177,7 +177,8 @@ def faltas_da_equipe(fornecedor):
     """O que falta em "Equipe e vans" (mock 11): ao menos uma pessoa que atende, e
     no Pet Móvel ao menos uma van — é ela que limita os horários abertos — e ao
     menos uma pessoa que dirige: a van só chega ao tutor com alguém ao volante
-    (G134, Thábata 13/12/2026). Pode ser a mesma pessoa que atende."""
+    (G134, Thábata 13/12/2026) — e no Pet Shop que oferece taxi dog também
+    (14/12/2026). Pode ser a mesma pessoa que atende."""
     faltas = []
     equipe = Profissional.objects.filter(fornecedor=fornecedor, ativo=True)
     if fornecedor.tipo == Tipo.MOVEL and not Van.objects.filter(fornecedor=fornecedor, ativa=True).exists():
@@ -186,6 +187,9 @@ def faltas_da_equipe(fornecedor):
         faltas.append("uma pessoa que atende")
     if fornecedor.tipo == Tipo.MOVEL and not equipe.filter(dirige=True).exists():
         faltas.append("uma pessoa que dirige a van")
+    if services.declara_taxi_dog(fornecedor) and not equipe.filter(dirige=True).exists():
+        # O Pet Shop que oferece taxi dog também (Thábata, 14/12/2026 — G144 (f)).
+        faltas.append("uma pessoa que dirige o taxi dog")
     return faltas
 
 
