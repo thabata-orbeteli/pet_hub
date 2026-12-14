@@ -734,68 +734,6 @@ tutor**.
 
 **Para se.** Nenhuma além da lista de parada.
 
-### T-041 · rate limit no login, criar conta, esqueci a senha e `/busca/regiao/` + prazo total do ViaCEP
-
-| | |
-|---|---|
-| **Etapa** | E7 |
-| **Modelo / esforço** | `opusplan` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Limite de tentativas no login, no *"Criar conta"* (`POST /criar-conta/`), no
-*"Esqueci a senha"* (`POST /entrar/esqueci-a-senha/`, o *"Mandar de novo"* incluído) e na busca
-por região, e prazo total (DNS incluído) na consulta ao ViaCEP. *(10/12/2026, decisão no PR #121
-da T-014: "Este celular já tem conta" revela quem é tutor, e o "Mandar de novo" sem limite
-enche a caixa de alguém.)*
-
-**Referência.** G52 · `docs/arch/seguranca-lgpd.md` §16.6, `docs/arch/modelagem-dados.md` §3.8.7 · `docs/status.md` §12 A18.
-
-**Pronto quando.**
-- testes: passar do limite → 429, abaixo dele passa (controle) — no login, no criar conta e
-  no pedido do link de recuperação; o ViaCEP corta no prazo total
-  com mensagem, não 500; na tela, um 400 do ViaCEP não dispara o alarme; um 404 conta como fora
-  do ar (observações do revisor na T-055).
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A29, A30, A50)*:
-  - **o `/admin/login/` também:** desde a T-014 ele aceita celular e e-mail pelo mesmo backend,
-    e um limite na view `Entrar` não o cobre — tentar senhas contra o e-mail de um superusuário
-    fica sem limite; teste de 429 também no Admin;
-  - **o tempo de resposta do *"Esqueci a senha"*:** o e-mail sai dentro do request (SMTP de até
-    10 s) só quando o e-mail tem conta, e a resposta imediata diz que não tem — um segundo
-    oráculo além do texto do *"Criar conta"*. Mandar fora do request (worker, T-021) ou
-    registrar como risco aceito, com a decisão no §16.6;
-  - **o `next` sem teste:** `_proximo` (`contas/views_conta.py`) valida com
-    `url_has_allowed_host_and_scheme`, mas nenhum teste passa `//evil.com`, `https://evil.com`
-    ou `javascript:` no login e no criar conta, com o controle do `next` interno; e
-    `_carrinho_guardado` mostra no login o nome do fornecedor pelo uuid sem olhar o status (um
-    pet shop em `RASCUNHO` apareceria).
-- *(10/12/2026, T-086 — `docs/arch/seguranca-lgpd.md` §16.6)*: **Minha conta** (`/conta/celular/`,
-  `/conta/email/`, `/conta/senha/`) também sem limite, e por dois caminhos:
-  - **a senha atual** — com a sessão de alguém, tentar senhas por ali não passa pelo limite do
-    login;
-  - **o *"já tem conta"* com a própria senha** *(revisor de segurança da T-086)* — qualquer um cria
-    uma conta e, sabendo a própria senha, testa em `/conta/email/` e `/conta/celular/` quantos
-    e-mails e celulares quiser: *"Este e-mail já tem conta."* confirma tutor, dono e superusuário
-    (que entram no `/admin/login/`), e contorna o limite do *"Criar conta"*. O limite conta
-    **todo POST** nessas rotas, não só os de senha errada;
-  - teste de 429 nas três, com o controle abaixo do limite.
-- tela: a mensagem de limite na conta e na busca. *(pendência 12, resolvida)* na busca
-  por CEP, uma linha: *"Muitas tentativas. Tente de novo em {minutos} min."* (`busca.html` 17,
-  `busca-tablet-desktop.html` B5); **os botões das cidades continuam funcionando** — o limite é
-  só da busca por CEP (teste: depois do 429 no CEP, a busca por cidade responde 200).
-
-**Como fazer** *(13/12/2026, Thábata)*: **o contador é próprio, numa tabela do Postgres**, sem
-dependência nova e sem Redis. O `django-ratelimit` foi descartado: só funciona com Redis ou
-memcached (o `DatabaseCache` é recusado pelo próprio check dele, por não ter incremento atômico),
-o que seria mais um serviço no Render. O contador incrementa de forma atômica no banco (um
-`INSERT … ON CONFLICT … DO UPDATE`, ou `F()` dentro da transação), com chave (rota + IP ou
-identificador) e janela de tempo, e as linhas velhas saem numa limpeza do worker. **Tem
-migration → merge manual** (o portão já segura). Limites e janelas são parâmetros (§4.12).
-
-**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`).
-
 ### T-051 · fechar a E7
 
 | | |

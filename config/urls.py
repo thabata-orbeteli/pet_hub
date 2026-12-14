@@ -245,5 +245,7 @@ urlpatterns = [
     path('equipe/demanda/', views_equipe.demanda, name='equipe_demanda'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
+    # T-041: o login do Admin com o limite do "Entrar" — antes do `admin.site.urls`.
+    path('admin/login/', views_conta.entrar_no_admin),
     path('admin/', admin.site.urls),
 ]

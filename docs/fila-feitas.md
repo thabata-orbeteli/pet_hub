@@ -79,3 +79,4 @@
 - T-070 · cadastro do fornecedor · #163
 - T-071 · chave Pix e mudanças pendentes · #168
 - T-081 · IDs sequenciais que sobram no HTML → uuid público · #171
+- T-041 · rate limit no login, criar conta, esqueci a senha e `/busca/regiao/` + prazo total do ViaCEP · #169
