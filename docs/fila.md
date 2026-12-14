@@ -880,7 +880,7 @@ pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-seguranca` · `revisor-de-testes` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — PR em rascunho com 3 Dúvidas (o que fica do histórico depois da exclusão; conta que também é de pet shop; como o tutor excluído aparece ao pet shop) |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** Excluir conta anonimiza — **só exclui conta sem reserva futura ativa**; todo modelo

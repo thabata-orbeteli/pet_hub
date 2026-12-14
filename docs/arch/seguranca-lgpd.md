@@ -75,6 +75,25 @@ dois se resolvem assim:
   `False` (é `NOT NULL`, fora do CHECK; T-062). A T-042, que executa a anonimização, a inclui;
 - **a política de privacidade precisa dizer isso em português claro**, não em juridiquês.
 
+> ✅ ***O que a anonimização faz*** *(14/12/2026, T-042 — `agendamentos/services/exclusao_de_conta.py`)*:
+>
+> | Dado | O que acontece |
+> |---|---|
+> | Nome e e-mail (`Usuario`) | vazios; o nome de usuário vira `conta-excluida-{uuid}`, a senha fica inutilizável e a conta inativa — toda sessão aberta cai |
+> | Celular (`PerfilCliente.telefone`) | vazio — a unicidade do celular passou a ser parcial, `~Q(telefone="")` (A31) |
+> | Endereços salvos (`Endereco`) | apagados |
+> | Endereço da reserva (os seis campos + a marca) | NULL, os seis juntos; a marca volta a `False` |
+> | `Agendamento.observacao_atendimento` | vazio (A13) |
+> | Pet sem atendimento | apagado |
+> | Pet com atendimento (`Agendamento.pet` é `PROTECT`) | fica com o pet shop, **sem** problema de saúde e observações permanentes |
+> | `Reserva`, `Agendamento`, `AgendamentoEvento`, `MensagemEnviada` | **ficam** — registro da transação |
+> | `ConsultaViaCep` do tutor | **fica** — append-only, sem o CEP, apontando para o perfil anonimizado; sai com a limpeza por idade (G108) |
+>
+> ⚠️ **Em aberto no PR da T-042 (Dúvida 1):** o que mais fica com o pet shop — o nome do
+> pet com atendimento, `Agendamento.registro_tecnico` e `peso_aferido_kg`, a
+> `TentativaContato`, o comentário da avaliação e o texto da contestação. A T-042 os
+> mantém (registro do atendimento, sem o tutor identificado depois da anonimização).
+
 #### 16.4.1 O fluxo da exclusão (pendência 17) → **T-042**
 
 1. **Botão no fim de Minha conta.** A confirmação diz:

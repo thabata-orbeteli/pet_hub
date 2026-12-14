@@ -2,6 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
 
@@ -47,7 +48,15 @@ class PerfilCliente(ModeloBase):
         constraints = [
             # T-014: uma conta por celular, sem exceção (§17.11.8) — a corrida de dois
             # cadastros pega aqui; o serviço confere antes para dar a mensagem certa.
-            models.UniqueConstraint(fields=["telefone"], name="perfil_cliente_telefone_unico"),
+            # T-042 (A31): só onde HÁ celular, como o e-mail do `Usuario` — a conta
+            # excluída fica com `telefone=""` (§16.4), e a segunda conta anonimizada
+            # colidiria com a primeira. Nunca um telefone falso no lugar de apagar.
+            # Índice parcial com o mesmo `WHERE` (migration-segura).
+            models.UniqueConstraint(
+                fields=["telefone"],
+                condition=~models.Q(telefone=""),
+                name="perfil_cliente_telefone_unico",
+            ),
         ]
 
     def __str__(self):
@@ -84,6 +93,16 @@ class Membro(ModeloBase):
 
     def __str__(self):
         return f"{self.user} @ {self.empresa} ({self.papel})"
+
+
+# §3.8.4 — o Admin e o serviço usam a mesma (G39 (b)).
+MENSAGEM_NUMERO_OBRIGATORIO = "Informe o número do endereço. Se não tiver, use S/N."
+
+
+def numero_preenchido(numero):
+    """§3.8.4 — endereço sem número é `S/N`, nunca vazio: a van precisa achar a casa,
+    e o snapshot da reserva recusa `''` no banco. Vazio ou só espaços é recusado."""
+    return bool(numero and numero.strip())
 
 
 class Endereco(ModeloBase):
@@ -144,6 +163,14 @@ class Endereco(ModeloBase):
 
     def __str__(self):
         return f"{self.logradouro}, {self.numero}"
+
+    def clean(self):
+        """G39 (b), `architecture.md` §4.1.1: o número é regra da própria linha, sem
+        consulta — mora aqui. O Admin herda pelo `full_clean()`; o serviço chama este
+        mesmo `clean()` (`contas.services.validar_numero`), porque o `save()` não roda."""
+        super().clean()
+        if not numero_preenchido(self.numero):
+            raise ValidationError({"numero": MENSAGEM_NUMERO_OBRIGATORIO})
 
     @property
     def cidade(self):

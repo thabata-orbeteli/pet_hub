@@ -6,13 +6,13 @@ from nucleo.email import enviar_email
 from nucleo.marca import marca
 
 from .models import Endereco, Membro, PerfilCliente, Usuario
-from .services import MENSAGEM_NUMERO_OBRIGATORIO
 
 
 class EnderecoForm(forms.ModelForm):
-    """§3.8.4 — sem número é `S/N`. O campo do form já tira os espaços, então
-    vazio e só-espaços caem os dois no `required`; aqui ele só ganha a mesma
-    mensagem de `criar_endereco`, que ensina a convenção.
+    """§3.8.4 — sem número é `S/N`. A regra mora no `Endereco.clean()` (G39 (b),
+    `architecture.md` §4.1.1), que o `full_clean()` do form roda: o campo deixa de
+    ser `required` aqui para a recusa vir de um lugar só, com a mensagem que ensina a
+    convenção (senão o `required` do Django e o `clean()` dariam a mensagem duas vezes).
 
     Sem `latitude` e `longitude`: a coordenada real do tutor nunca se guarda
     (`docs/arch/seguranca-lgpd.md` §16.3; G111 f, T-038) — o sistema usa o
@@ -21,7 +21,10 @@ class EnderecoForm(forms.ModelForm):
     class Meta:
         model = Endereco
         exclude = ("latitude", "longitude")
-        error_messages = {"numero": {"required": MENSAGEM_NUMERO_OBRIGATORIO}}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["numero"].required = False
 
 
 class EnderecoInline(admin.TabularInline):
