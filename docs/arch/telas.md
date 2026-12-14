@@ -624,6 +624,10 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   profissionais atendem · até 3 clientes ao mesmo tempo"* — a capacidade é derivada, `docs/arch/concorrencia-agenda.md` §10.8 D2) e
   **Próximas semanas** (fechar o dia todo ou alguns horários, com motivo que **só o dono vê**).
   **Horário por profissional segue pelo Admin** (`docs/arch/concorrencia-agenda.md` §10.8 D2, `docs/arch/roadmap.md` §8.12).
+  ✅ *(13/12/2026, Thábata — `architecture.md` G134 (f))* **O dono fecha a agenda de banho de uma
+  pessoa só** no horário do taxi dog, quando ela também dirige (é raro): um `Bloqueio` do
+  profissional, não a jornada (`docs/arch/modelagem-dados.md` §3.5.3). O sistema não fecha
+  sozinho. A tela ainda não existe — `docs/telas.md`, pendência 40 (c).
 - **Editar o padrão vale na hora** para as semanas já geradas **onde não há reserva**. **Exceção
   de um dia** (feriado, folga, vaga extra) **só onde não há reserva**. **Com cliente, só muda o nº
   de vagas** (`docs/arch/modelagem-dados.md` §3.5.5.9) — mudar o resto que atinge cliente é o pedido de remarcação (§17.11.11).
@@ -684,7 +688,31 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   `architecture.md` §4.2) — a devolução do resto do Pix vai para o cartão *"Devolver pelo Pix"*
   do dono, em até 24 horas da declaração (§17.11.19 item 23a, `fila-do-dia.html` F3); **remanejar** van ou profissional pelo menu *"…"* (só os livres; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
-  `notificacoes.md` §6.4).
+  `notificacoes.md` §6.4). ✅ *(13/12/2026, G134)* **Livre**, para o profissional, é sem
+  atendimento **e sem viagem de taxi dog** no horário: a função não é exclusiva, e quem também
+  dirige não recebe banho durante a viagem (`docs/arch/concorrencia-agenda.md` §10.2).
+- ✅ **Equipe da van no dia — só Pet Móvel** *(13/12/2026, Thábata · `docs/telas.md`, pendência
+  37 · `fila-do-dia.html` F12–F22 · T-090)*:
+  - **no topo da fila de cada van, quem dirige e quem dá banho e tosa** — a mesma pessoa ou duas
+    (a função não é exclusiva, `architecture.md` G134), tiradas da seção *"Equipe"* de Dados do
+    pet shop (`dados-do-pet-shop.html` 2, T1): em *"Quem dirige"* quem tem `DIRIGE`, em *"Quem dá
+    banho e tosa"* quem tem `ATENDE`; só pessoas ativas. *"Na Van 2 hoje"* **é aviso, não trava**;
+  - **a equipe é quem estava na van, não o login**: nenhum campo pede quem está operando, e a
+    tela continua sem personalizar (pendência 6);
+  - **van sem equipe:** aviso no topo, com ícone e palavra, e *"Mesma equipe"* oferece a última
+    em um toque — o sistema não copia sozinho (`architecture.md` §4.21, §4.23). **O aviso não
+    trava nada**: o atendimento concluído sem equipe fica *"Equipe não informada"* até alguém
+    informar;
+  - **a troca no meio do dia vale a partir de um atendimento, não do relógio** (*"A partir do
+    Thor · 14h"*), com *"Como fica"* antes de salvar (§4.20); não muda agenda, previsão nem
+    mensagem ao tutor — é registro;
+  - **o atendimento concluído mostra quem atendeu e quem dirigiu** (*"Atendeu e dirigiu: Paula"*
+    · *"Atendeu: Caio · Dirigiu: Rui"*), e a conclusão mostra a equipe que vai ficar registrada,
+    com *"Não foi essa equipe? Trocar"*;
+  - **corrigir um dia passado:** dono **e** operador, sem regra nova de permissão; a correção
+    fica no log com autor, hora e a equipe anterior, e o cartão diz que foi corrigido;
+  - **no Pet Shop nada muda:** quem atendeu é o profissional do agendamento, e no taxi dog, o
+    motorista da viagem.
 - ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
   `fila-do-dia.html` F1, F3, F4, F7, F9, F11)*: o login é o `OPERADOR` da empresa (`architecture.md` §6, linha de
   15/11; `docs/arch/roadmap.md` §8.3). **Van e profissional são filtros guardados no aparelho**, como na agenda v3; o
@@ -701,6 +729,12 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **por pet** a espera na gaiolinha e o tempo fora de casa; **alerta de teto** (N8) e de **pets
   da mesma reserva voltando separados** (P3), com a **preferência de volta do tutor** (P5,
   `multiplos-pets.md` §3.2.2); **nada é bloqueado** (`architecture.md` §4.19); capacidade em pets (`docs/arch/modelagem-dados.md` §3.5.4.1).
+  ✅ *(13/12/2026, G134)* **Exceção — o motorista com banho no mesmo horário:** a função não é
+  exclusiva, mas a mesma pessoa não pode ter taxi dog e banho no mesmo horário. Como o motorista
+  em duas viagens, **é recusado** — na montagem e no *"Trocar motorista ou veículo"*. **O sistema
+  só recusa o conflito** (G134 (f)): quem atende e dirige é raro, e é o dono que fecha a agenda de
+  banho dessa pessoa no horário do taxi dog; nada é fechado, remanejado nem descontado sozinho.
+  Onde a trava mora e como a tela mostra: G134 (a) e pendência 40 (`docs/telas.md`).
 - **Motorista:** paradas em ordem; *"A caminho"* (dispara o *"desça com o pet"* **só para os pets
   da viagem**, `notificacoes.md` §5.2) → *"Cheguei"* → *"Com o pet"* (ida) / *"Entregue"* (volta);
   **horários reais gravados** (`docs/arch/modelagem-dados.md` §3.7.7); *"Vai atrasar no trajeto?"*.
@@ -888,6 +922,11 @@ aqui **fica no MVP**, salvo o bloco I (step 2). As telas são as pendências de 
 pessoa da plataforma com acesso ao back-office.
 
 **A. Cadastro do fornecedor** (pendência 14) → **T-070**
+
+> ✅ ***Equipe e vans: a função não é exclusiva*** *(13/12/2026, Thábata — `architecture.md`
+> G134 (g))*: a mesma pessoa pode atender e dirigir. Para enviar (item 4), o Pet Shop precisa de
+> pelo menos uma pessoa que atende, e **o Pet Móvel, de pelo menos uma que atende e uma que dirige
+> a van** — pode ser a mesma. A etapa entrou na T-070 com uma função só; quem ajusta é a T-090.
 
 1. **O fornecedor se cadastra sozinho no MVP.** **CNPJ obrigatório**: o sistema confere só os
    dígitos verificadores, sem API. **Razão social obrigatória**, num campo separado do nome

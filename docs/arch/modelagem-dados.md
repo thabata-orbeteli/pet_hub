@@ -94,6 +94,15 @@ Profissional      fornecedor_id, nome, ativo,
                   user_id      NULO no MVP (ver `docs/arch/roadmap.md` §8.3)
 ```
  
+> ⚠️ ***Revisto em 13/12/2026 — a função deixa de ser exclusiva*** *(Thábata, `architecture.md`
+> G134)*: a mesma pessoa pode ter `ATENDE` e `DIRIGE`, no Pet Shop e no Pet Móvel (lá, `DIRIGE` é
+> quem dirige a van), **e não pode ter taxi dog e banho no mesmo horário**. Quem atende e dirige é
+> raro: o dono fecha a agenda de banho dessa pessoa no horário do taxi dog (`Bloqueio`, 3.5.3), e
+> o sistema **só recusa o conflito**, sem distribuição automática — a capacidade derivada não
+> muda (G134 (f)). A forma nova do campo e onde mora a trava entre `Agendamento` e
+> `ViagemTaxiDog` **ainda vão ser decididos com o arquiteto** (G134 (a)). O texto abaixo descreve
+> o que está construído e **deixa de valer** quando isso fechar.
+>
 > ⚠️ **`funcao` é exclusiva — não existe "ambas"**. Quem dá
 > banho não dirige o taxi dog e vice-versa; é assim na operação real do setor.
 >
@@ -525,7 +534,10 @@ Fornecedor        + deslocamento_medio_minutos
 > enquanto a volta não está montada, e muda com dado do piloto.
 
 **O motorista é um `Profissional` com função `DIRIGE`** — a viagem **não consome slot de
-atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.**
+atendimento de ninguém**. **Nome e placa vão na mensagem de chamada.** ✅ *(13/12/2026, Thábata —
+`architecture.md` G134 (f))* Vale também para quem atende e dirige, que é raro: o dono fecha a
+agenda de banho dessa pessoa no horário do taxi dog (`Bloqueio`, 3.5.3), e a trava só recusa o
+conflito — banho e viagem da mesma pessoa no mesmo horário —, sem distribuição automática.
  
 ⚠️ **`Veiculo` não é `Van`** — 3.9.2. ⚠️ **Ida e volta são um serviço só no MVP** — `docs/arch/roadmap.md` §8.18.
 

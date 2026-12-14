@@ -12,6 +12,16 @@
  
 **Quatro, todas no mesmo formato** — possível porque `funcao` é exclusiva (`docs/arch/modelagem-dados.md` §3.2) e porque a
 van entrou no `Agendamento` (`docs/arch/modelagem-dados.md` §3.5.5.4):
+
+> ⚠️ ***A premissa caiu em 13/12/2026*** *(Thábata, `architecture.md` G134)*: a função deixa de
+> ser exclusiva, e a mesma pessoa **não pode ter taxi dog e banho no mesmo horário**. Essa trava
+> cruza `agendamento.profissional_id` com `viagem_taxi_dog.motorista_id`, duas tabelas, e não
+> cabe num `EXCLUDE`. Se ela fica num trigger ou no serviço, com `FOR UPDATE` no `Profissional`
+> em todo caminho (reserva, remarcação, remanejo, montar viagem, trocar motorista), **ainda vai
+> ser decidido com o arquiteto** (G134 (a)). Já decidido *(Thábata, 13/12, G134 (f))*: a trava
+> **só recusa o conflito** — quem atende e dirige é raro, o dono fecha a agenda de banho dessa
+> pessoa no horário do taxi dog (`Bloqueio`), e **o §10.8 D2 não muda**: a viagem não tira
+> capacidade sozinha. As quatro de baixo continuam valendo.
  
 ```sql
 -- profissional não dá dois banhos ao mesmo tempo (fornecedor FIXO)
@@ -333,7 +343,10 @@ direito com `desativar_van`, que trava a mesma linha.
 > fornecedor, e remanejar é o ato dele de **sobrepor a própria declaração** (`architecture.md` §4.21) — bloquear
 > seria o sistema discutindo com quem já decidiu. O que continua valendo é o que ele não pode
 > desfazer: a trava de sobreposição no banco e a aptidão do recurso (ativo, do mesmo
-> fornecedor, `ATENDE` — `docs/arch/modelagem-dados.md` §3.2, quem dirige não dá banho).
+> fornecedor, com `ATENDE` — `docs/arch/modelagem-dados.md` §3.2, quem só dirige não dá banho).
+> ✅ *(13/12/2026, G134)* Com a função não exclusiva, o remanejo também não pode levar o banho
+> para quem está numa viagem de taxi dog no mesmo horário — a trava nova do §10.2, ainda a
+> decidir com o arquiteto (G134 (a)).
  
 **Remanejar para o recurso que já está lá é no-op silencioso, sem evento** — senão salvar o
 form do Admin sem tocar no campo viraria erro.
