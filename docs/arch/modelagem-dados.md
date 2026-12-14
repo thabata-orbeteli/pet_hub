@@ -117,7 +117,8 @@ Profissional      fornecedor_id, nome, ativo,
 > (`docs/arch/telas.md` §17.11.19 item 28).
 >
 > **Migração expand/contract:** a T-091 traz as colunas novas e o modelo esquece `funcao`; a
-> coluna sai do banco na **T-092**, num deploy seguinte.
+> coluna sai do banco na **T-092** (`fornecedores/0014`), num deploy seguinte. A volta da 0014
+> recria a coluna nula e a recompõe pelos booleanos (quem atende → `ATENDE`; o resto → `DIRIGE`).
  
 **Quem executa ≠ quem registra:**
  
