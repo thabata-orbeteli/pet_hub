@@ -186,6 +186,13 @@ só para marketing** — e marketing não existe no MVP.
   em `docs/arch/telas.md` §17.11.8; implementação na **T-014**. **Nenhuma tela revela se o e-mail tem conta**
   (*"Se houver uma conta com…"*) — `conta-tutor.html` 10–15, K7–K11 (`docs/telas.md`,
   pendência 8).
+- **Link de senha gerado pela equipe** *(T-072)*: o back-office gera o **mesmo** link do e-mail
+  (1 hora, uso único), para tutor ou dono — nunca para `OPERADOR`, equipe da plataforma ou conta
+  inativa/excluída; a busca mostra os contatos mascarados e a equipe nunca vê nem define a senha.
+  **O rastro (quem gerou, para quem) vai só ao log**, em `WARNING` com o ator e o uuid, **sem o
+  token** — o projeto não tem `LOGGING`, e `INFO` não chega a lugar nenhum. *(14/12/2026,
+  Thábata: log durante o piloto, sem migration; a trilha permanente na `AcaoAdministrativa` é o
+  G146 do `docs/architecture.md`.)*
 - **Login da equipe do pet shop** *(`docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
   aceita **e-mail, celular ou usuário da equipe** (`{empresa}.{posto}`). O operador não recupera a
   senha sozinho (*"Peça ao responsável pelo pet shop"*), e **a recuperação responde só pelo

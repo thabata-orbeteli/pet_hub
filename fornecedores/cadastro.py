@@ -252,6 +252,19 @@ def motivo_da_recusa(fornecedor):
     )
 
 
+def motivo_da_pausa(fornecedor):
+    """O motivo que a equipe escreveu na última pausa (D18, T-072) — o dono vê no
+    aviso de pausado (`cadastro-fornecedor.html` 22). Pausa feita sem motivo (pelo
+    Admin) é texto vazio: o aviso sai sem a linha do motivo."""
+    return (
+        AcaoAdministrativa.objects.filter(fornecedor=fornecedor, acao=AcaoAdministrativa.Acao.PAUSAR)
+        .order_by("-criado_em", "-id")
+        .values_list("motivo", flat=True)
+        .first()
+        or ""
+    )
+
+
 # ─── Etapa 2: empresa ───
 
 MENSAGEM_TIPO = "Escolha Pet Shop ou Pet Móvel."

@@ -1,0 +1,28 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Mudanças pendentes{% endblock %}
+
+{% block painel %}
+{% comment %}P14 · T7 (T-072, §17.11.19 C16): chave Pix, CNPJ e endereço da loja de quem já foi aprovado — o atual e o novo lado a lado (em cima e embaixo no tablet). Até a dona aprovar, vale o atual. O novo tem borda tracejada: ainda vai ser liberado (marca §7.5). Aprovar e Recusar levam à confirmação.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Mudanças pendentes</h1>
+<p class="mt-1 text-sm text-text-muted">Chave Pix, CNPJ e endereço da loja de quem já foi aprovado. Até a aprovação, vale o atual. Recusar pede motivo.</p>
+
+{% for linha in linhas %}{% with m=linha.m f=linha.m.fornecedor %}
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-mudanca="{{ m.mudanca }}" data-fornecedor="{{ f.uuid }}">
+    <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+            <h2 class="font-display text-lg font-bold">{{ f.nome }} · {{ m.rotulo }}</h2>
+            <p class="text-sm text-text-muted">Razão social: {{ f.empresa.razao_social }} · pedido em {{ m.pedido_em|dia_e_hora }}</p>
+        </div>
+        <div class="flex gap-2">
+            <a href="{% url 'equipe_decidir_mudanca' f.uuid linha.url 'recusar' %}" class="inline-flex min-h-toque items-center rounded-lg border border-danger px-4 font-semibold text-danger">Recusar</a>
+            <a href="{% url 'equipe_decidir_mudanca' f.uuid linha.url 'aprovar' %}" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Aprovar</a>
+        </div>
+    </div>
+    {% include "equipe/_lado_a_lado.html" with atual=linha.atual novo=linha.novo %}
+</section>
+{% endwith %}{% empty %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">Nenhuma mudança esperando análise.</p>
+{% endfor %}
+{% endblock %}

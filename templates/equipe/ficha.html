@@ -1,0 +1,9 @@
+{% extends "equipe/base_equipe.html" %}
+
+{% block titulo %}{{ fornecedor.nome }}{% endblock %}
+
+{% block painel %}
+{% comment %}A ficha do fornecedor no back-office (T-072 · P9, P12, P16, P17, T6, T8): as ações do status atual no topo, cada uma com confirmação; o histórico embaixo. Rascunho e recusado só se leem — quem age é o dono, no cadastro. O movimentado, os cancelamentos e a operação (P15–P17) são da T-073.{% endcomment %}
+{% include "equipe/_cabecalho_ficha.html" with com_acoes=True %}
+{% include "equipe/_ficha_corpo.html" %}
+{% endblock %}

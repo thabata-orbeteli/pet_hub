@@ -10,8 +10,10 @@ from urllib.parse import urlencode
 from django.shortcuts import render
 from django.urls import reverse
 
+from agendamentos.services import backoffice
 from agendamentos.services import painel_equipe as painel
 from contas.acesso import exige_superusuario
+from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
 from nucleo.tempo import agora
 
@@ -40,6 +42,8 @@ def _contexto(aba, **extra):
         "atualizado_em": agora(),
         "ainda_nao_disponivel": painel.AINDA_NAO_DISPONIVEL,
         "prazo_pix": parametro("PIX_PRAZO_MINUTOS"),
+        # T-072 (P7): as abas das ações levam a contagem do que espera a equipe.
+        "contagens": backoffice.contagens(),
         **extra,
     }
 
@@ -69,6 +73,10 @@ def visao_geral(request):
         demanda=painel.demanda(dias_demanda, momento),
         dias_demanda=dias_demanda,
         seletor_demanda=_seletor(request, "demanda", dias_demanda),
+        # T-072 (P7): os três blocos com ação, no topo.
+        em_analise=backoffice.cadastros_em_analise(),
+        pendentes=backoffice.mudancas_pendentes(),
+        pausados=backoffice.fornecedores_por_status(Fornecedor.Status.PAUSADO),
     )
     return render(request, "equipe/visao_geral.html", contexto)
 

@@ -4,7 +4,43 @@
 {% block painel %}
 {% comment %}Visão geral (P1, P2 · T1): seis blocos; dois por linha no tablet, três no desktop. Cada número diz o que conta (§4.20); bloco sem origem de dado diz "Ainda não disponível", nunca zero.{% endcomment %}
 <h1 class="font-display text-titulo font-bold">Painel da equipe</h1>
-<p class="mt-1 text-sm text-text-muted">Uso interno: a equipe só olha e liga. Quem confirma ou cancela o Pix é o dono, no painel dele.</p>
+<p class="mt-1 text-sm text-text-muted">Uso interno. Quem confirma ou cancela o Pix é o dono, no painel dele; a equipe aprova cadastros e mudanças, e pausa.</p>
+
+{# T-072 (P7): os três blocos com ação, no topo; cada um leva à lista. #}
+<div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-blocos-com-acao>
+    <section aria-labelledby="bloco-cadastros" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco="cadastros">
+        <h2 id="bloco-cadastros" class="font-display text-lg font-bold">Cadastros em análise</h2>
+        <p class="font-display text-titulo font-bold">{{ em_analise|length }}</p>
+        {% if em_analise %}
+        <ul class="mt-2 space-y-1 text-base">{% for f in em_analise|slice:":3" %}<li>{{ f.nome }} · {% if f.tipo == "MOVEL" %}Pet Móvel{% else %}Pet Shop{% endif %}</li>{% endfor %}</ul>
+        {% else %}
+        <p class="mt-2 text-base">Nenhum cadastro em análise.</p>
+        {% endif %}
+        <a href="{% url 'equipe_cadastros' %}" class="mt-2 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Ver cadastros</a>
+    </section>
+    <section aria-labelledby="bloco-mudancas" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco="mudancas">
+        <h2 id="bloco-mudancas" class="font-display text-lg font-bold">Mudanças pendentes</h2>
+        <p class="font-display text-titulo font-bold">{{ pendentes|length }}</p>
+        <p class="text-sm text-text-muted">chave Pix, CNPJ ou endereço da loja, depois de aprovado</p>
+        {% if pendentes %}
+        <ul class="mt-2 space-y-1 text-base">{% for m in pendentes|slice:":3" %}<li>{{ m.fornecedor.nome }} · {{ m.rotulo }}</li>{% endfor %}</ul>
+        {% else %}
+        <p class="mt-2 text-base">Nenhuma mudança esperando análise.</p>
+        {% endif %}
+        <a href="{% url 'equipe_mudancas' %}" class="mt-2 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Ver mudanças</a>
+    </section>
+    <section aria-labelledby="bloco-pausados" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco="pausados">
+        <h2 id="bloco-pausados" class="font-display text-lg font-bold">Fornecedores pausados</h2>
+        <p class="font-display text-titulo font-bold">{{ pausados|length }}</p>
+        <p class="text-sm text-text-muted">sem reservas novas enquanto pausados</p>
+        {% if pausados %}
+        <ul class="mt-2 space-y-1 text-base">{% for f in pausados|slice:":3" %}<li>{{ f.nome }}</li>{% endfor %}</ul>
+        {% else %}
+        <p class="mt-2 text-base">Nenhum fornecedor pausado.</p>
+        {% endif %}
+        <a href="{% url 'equipe_fornecedores' %}" class="mt-2 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Ver fornecedores</a>
+    </section>
+</div>
 
 <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
     <section aria-labelledby="bloco-hoje" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco="hoje">

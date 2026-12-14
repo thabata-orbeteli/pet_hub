@@ -409,6 +409,12 @@ class TransicaoDeStatusInvalida(Exception):
     """A transição não existe no §17.11.19 A5, ou faltou o ator/motivo dela."""
 
 
+MENSAGEM_APROVAR_SEM_CHAVE_PIX = (
+    "A empresa ainda não tem chave Pix aprovada: sem ela, o tutor não consegue pagar. "
+    "Peça a chave ao dono antes de aprovar."
+)
+
+
 @transaction.atomic
 def mudar_status(fornecedor, para, ator=None, motivo=""):
     """A única porta de escrita do `Fornecedor.status`. Trava a linha (FOR
@@ -431,6 +437,12 @@ def mudar_status(fornecedor, para, ator=None, motivo=""):
             raise TransicaoDeStatusInvalida("Ação administrativa precisa de quem a fez.")
         if acao == Acao.RECUSAR and not motivo:
             raise TransicaoDeStatusInvalida("A recusa exige motivo — o fornecedor vê.")
+    # A33 (`docs/status.md` §13): aprovar sem chave Pix punha na busca um pet shop
+    # que recusa todo checkout no último passo (§4.18). A regra mora aqui, e não
+    # na tela, para valer em toda porta (back-office, Admin, seed). Reativar não
+    # passa por ela: a chave aprovada não some (a troca é mudança pendente, C16).
+    if acao == Acao.APROVAR and not Empresa.objects.values_list("chave_pix", flat=True).get(pk=atual.empresa_id):
+        raise TransicaoDeStatusInvalida(MENSAGEM_APROVAR_SEM_CHAVE_PIX)
     atual.status = para
     atual.save(update_fields=["status", "atualizado_em"])
     if acao is not None:
@@ -448,12 +460,31 @@ def cancelar_envio(fornecedor):
     return mudar_status(fornecedor, Status.RASCUNHO)
 
 
-def aprovar(fornecedor, ator, url_base=None):
+MENSAGEM_CADASTRO_MUDOU = "O cadastro mudou enquanto você conferia. Abra de novo e confira a chave Pix."
+
+
+def aprovar(fornecedor, ator, url_base=None, *, latitude=None, longitude=None, conferido=None):
     """Aprova e, com `url_base` (o endereço do site, que só a requisição sabe),
     manda o e-mail *"Cadastro aprovado"* aos donos depois do commit (A7,
-    `notificacoes.md` §10.1 — T-070). Sem `url_base` (seed, shell), nada sai."""
+    `notificacoes.md` §10.1 — T-070). Sem `url_base` (seed, shell), nada sai.
+
+    Com `latitude` e `longitude` (o back-office do Pet Shop, A9 — T-072), grava a
+    coordenada da loja na MESMA transação: aprovação recusada não deixa
+    coordenada gravada, e coordenada recusada (`CoordenadaRecusada`) não aprova.
+
+    `conferido` (o back-office): `(chave_pix, razao_social)` que a tela mostrou à
+    dona — ela digita a chave no app do banco e confere o recebedor (B13). Se o dono
+    cancelou o envio, trocou a chave e reenviou no meio, a aprovação é recusada: a
+    dona nunca aprova o que não viu (o mesmo `esperado` da T-071). Conferido com a
+    `Empresa` travada, depois do `Fornecedor` — a ordem das escritas do cadastro."""
     with transaction.atomic():
+        if latitude is not None or longitude is not None:
+            definir_coordenada(fornecedor, latitude, longitude)
         mudar_status(fornecedor, Status.APROVADO, ator=ator)
+        if conferido is not None:
+            empresa = Empresa.objects.select_for_update().get(pk=fornecedor.empresa_id)
+            if (empresa.chave_pix, empresa.razao_social) != tuple(conferido):
+                raise TransicaoDeStatusInvalida(MENSAGEM_CADASTRO_MUDOU)
         if url_base:
             from .avisos import avisar_aprovacao
 

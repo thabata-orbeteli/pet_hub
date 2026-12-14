@@ -1,0 +1,82 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Confirmar · {{ fornecedor.nome }}{% endblock %}
+
+{% block painel %}
+{% comment %}Toda ação do back-office tem confirmação (§17.11.19 item 24 · P10–P13, P16): a pergunta, o efeito, o campo que a ação pede e o botão que age. A ação que falha volta aqui com o erro e "Nada foi alterado" (P13). Esta página não se atualiza sozinha. A ficha fica embaixo, para conferir.{% endcomment %}
+{% include "equipe/_cabecalho_ficha.html" with com_acoes=False %}
+
+<section class="mt-6 rounded-xl border-2 border-brand-primary bg-surface-raised p-5" role="dialog" aria-labelledby="confirmar-titulo" data-confirmar="{{ acao }}">
+    {% if acao == "aprovar" %}
+    <h2 id="confirmar-titulo" class="font-display text-lg font-bold">Aprovar {{ fornecedor.nome }}?</h2>
+    <p class="mt-1 text-base">{{ fornecedor.nome }} recebe o aviso por e-mail e pode montar catálogo e vagas.</p>
+    {% if faltas_para_a_busca %}<p class="mt-2 rounded-lg bg-warning-bg p-3 text-base text-warning" data-falta-para-a-busca><strong>Ainda não aparece na busca.</strong> Falta: {{ faltas_para_a_busca|join:", " }}.</p>{% endif %}
+    {% elif acao == "recusar" %}
+    <h2 id="confirmar-titulo" class="font-display text-lg font-bold">Recusar o cadastro de {{ fornecedor.nome }}?</h2>
+    <p class="mt-1 text-base">O dono recebe o motivo no painel, com "Corrigir e reenviar".</p>
+    {% elif acao == "pausar" %}
+    <h2 id="confirmar-titulo" class="font-display text-lg font-bold">Pausar {{ fornecedor.nome }}?</h2>
+    <p class="mt-1 text-base" data-impacto>{{ impacto.futuras }} reserva{{ impacto.futuras|pluralize }} futura{{ impacto.futuras|pluralize }} e {{ impacto.aguardando_pix }} aguardando Pix continuam valendo. O pet shop atende normalmente; só não recebe reservas novas.</p>
+    {% elif acao == "reativar" %}
+    <h2 id="confirmar-titulo" class="font-display text-lg font-bold">Reativar {{ fornecedor.nome }}?</h2>
+    <p class="mt-1 text-base">Volta a aparecer na busca e a receber reservas novas.</p>
+    {% else %}
+    <h2 id="confirmar-titulo" class="font-display text-lg font-bold">{% if decisao == "aprovar" %}Aprovar{% else %}Recusar{% endif %} {{ m.rotulo|lower }} nova de {{ fornecedor.nome }}?</h2>
+    <p class="mt-1 text-base">{% if decisao == "aprovar" %}{% if m.mudanca == "CHAVE_PIX" %}A chave nova passa a receber os Pix a partir de agora.{% elif m.mudanca == "CNPJ" %}O CNPJ novo passa a valer.{% else %}As reservas futuras passam a mostrar o endereço novo.{% endif %}{% else %}O dono vê o motivo, e o atual continua valendo.{% endif %}</p>
+    {% include "equipe/_lado_a_lado.html" with atual=lado.atual novo=lado.novo %}
+    {% endif %}
+
+    {% if erro or nada_alterado %}<div class="mt-3 rounded-lg bg-danger-bg p-3 text-danger" role="alert" data-erro>{% if erro %}<p class="font-semibold">{{ erro }}</p>{% endif %}{% if nada_alterado %}<p>{{ nada_alterado }}</p>{% endif %}</div>{% endif %}
+
+    <form method="post" class="mt-4 space-y-3">
+        {% csrf_token %}
+        {% if acao == "aprovar" %}
+        <input type="hidden" name="chave_conferida" value="{{ fornecedor.empresa.chave_pix|default:'' }}">
+        <input type="hidden" name="razao_conferida" value="{{ fornecedor.empresa.razao_social }}">
+        {% endif %}
+        {% if m %}
+        {% if m.mudanca == "ENDERECO" %}
+        <input type="hidden" name="esperado_cep" value="{{ m.novo.cep }}"><input type="hidden" name="esperado_logradouro" value="{{ m.novo.logradouro }}"><input type="hidden" name="esperado_numero" value="{{ m.novo.numero }}"><input type="hidden" name="esperado_complemento" value="{{ m.novo.complemento }}"><input type="hidden" name="esperado_bairro_texto" value="{{ m.novo.bairro_texto }}">
+        {% else %}
+        <input type="hidden" name="esperado" value="{{ m.novo }}">
+        {% endif %}
+        {% endif %}
+
+        {% if acao == "aprovar" and loja or acao == "aprovar_mudanca" and m.mudanca == "ENDERECO" %}
+        <fieldset>
+            <legend class="text-base font-semibold">Coordenada da loja{% if m %} no endereço novo{% endif %}</legend>
+            <p class="text-sm text-text-muted">Digitada pela equipe. É dela que sai a distância na busca ("~2 km do seu bairro").</p>
+            <div class="mt-2 grid gap-3 md:grid-cols-2">
+                <div>
+                    <label for="latitude" class="text-sm font-semibold">Latitude</label>
+                    <input id="latitude" name="latitude" inputmode="decimal" value="{{ valores.latitude }}" placeholder="-23,6639" class="mt-1 min-h-toque w-full rounded-lg border {% if erros.latitude %}border-danger{% else %}border-border{% endif %} px-3"{% if erros.latitude %} aria-invalid="true" aria-describedby="erro-latitude"{% endif %}>
+                    {% if erros.latitude %}<p id="erro-latitude" class="mt-1 text-sm text-danger" data-erro-campo="latitude">{{ erros.latitude }}</p>{% endif %}
+                </div>
+                <div>
+                    <label for="longitude" class="text-sm font-semibold">Longitude</label>
+                    <input id="longitude" name="longitude" inputmode="decimal" value="{{ valores.longitude }}" placeholder="-46,5383" class="mt-1 min-h-toque w-full rounded-lg border {% if erros.longitude %}border-danger{% else %}border-border{% endif %} px-3"{% if erros.longitude %} aria-invalid="true" aria-describedby="erro-longitude"{% endif %}>
+                    {% if erros.longitude %}<p id="erro-longitude" class="mt-1 text-sm text-danger" data-erro-campo="longitude">{{ erros.longitude }}</p>{% endif %}
+                </div>
+            </div>
+        </fieldset>
+        {% endif %}
+
+        {% if acao == "recusar" or acao == "pausar" or acao == "recusar_mudanca" %}
+        <div>
+            <label for="motivo" class="text-base font-semibold">Motivo (o dono vê este texto)</label>
+            <textarea id="motivo" name="motivo" rows="3" maxlength="500" class="mt-1 w-full rounded-lg border {% if erros.motivo %}border-danger{% else %}border-border{% endif %} p-3"{% if erros.motivo %} aria-invalid="true" aria-describedby="erro-motivo"{% endif %}>{{ motivo }}</textarea>
+            {% if erros.motivo %}<p id="erro-motivo" class="mt-1 text-sm text-danger" data-erro-campo="motivo">{{ erros.motivo }}</p>{% endif %}
+            {% if acao == "pausar" %}<p class="mt-1 text-sm text-text-muted">O dono vê "Pausado · sem reservas novas. As já marcadas continuam." e o contato da equipe.</p>{% endif %}
+        </div>
+        {% endif %}
+
+        <div class="flex flex-wrap justify-end gap-2">
+            <a href="{% if m %}{% url 'equipe_mudancas' %}{% else %}{% url 'equipe_ficha' fornecedor.uuid %}{% endif %}" class="inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Voltar</a>
+            <button type="submit" class="inline-flex min-h-toque items-center rounded-lg {% if acao == 'recusar' or acao == 'pausar' or acao == 'recusar_mudanca' %}bg-danger{% else %}bg-brand-primary{% endif %} px-4 font-semibold text-brand-primary-fg" data-botao-confirmar>{% if acao == "aprovar" %}{% if erro %}Tentar de novo{% else %}Aprovar{% endif %}{% elif acao == "recusar" %}Recusar cadastro{% elif acao == "pausar" %}Pausar{% elif acao == "reativar" %}Reativar{% elif acao == "aprovar_mudanca" %}Aprovar{% else %}Recusar{% endif %}</button>
+        </div>
+    </form>
+</section>
+
+{% include "equipe/_ficha_corpo.html" %}
+{% endblock %}
