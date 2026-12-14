@@ -164,10 +164,10 @@ def duas_empresas(db):
     )
 
     profissional_a = Profissional.objects.create(
-        fornecedor=fornecedor_a_fixo, nome="Amanda", funcao=Profissional.Funcao.ATENDE
+        fornecedor=fornecedor_a_fixo, nome="Amanda", atende=True
     )
     profissional_b = Profissional.objects.create(
-        fornecedor=fornecedor_b_fixo, nome="Beto", funcao=Profissional.Funcao.ATENDE
+        fornecedor=fornecedor_b_fixo, nome="Beto", atende=True
     )
 
     atendimento_a = AtendimentoRegiao.objects.create(
@@ -236,7 +236,7 @@ def agenda(duas_empresas):
         data_nascimento=datetime.date(2022, 1, 1),
     )
     profissional_a2 = Profissional.objects.create(
-        fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE
+        fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True
     )
     return SimpleNamespace(
         **vars(d),

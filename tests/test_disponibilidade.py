@@ -76,7 +76,7 @@ def loja(agenda):
 
 @pytest.mark.django_db
 def test_so_regra_da_loja_9_18_com_60_min_da_inicios_de_9_a_17(loja, django_assert_num_queries):
-    with django_assert_num_queries(4):  # §2.3: regras, bloqueios, agendamentos, profissionais — o resto é Python
+    with django_assert_num_queries(5):  # §2.3: regras, bloqueios, agendamentos, profissionais, viagens do taxi dog (G134) — o resto é Python
         resultado = horarios_livres_fixo(loja.fornecedor, DIA, 60)
 
     assert inicios(resultado) == [local_(9) + i * datetime.timedelta(minutes=30) for i in range(17)]
@@ -174,9 +174,9 @@ def test_adjacencia_agendamento_10_11_nao_bloqueia_o_inicio_11(loja):
 @pytest.mark.django_db
 def test_profissional_inativo_e_motorista_nunca_aparecem(loja):
     inativo = Profissional.objects.create(
-        fornecedor=loja.fornecedor, nome="Saiu", funcao=Profissional.Funcao.ATENDE, ativo=False
+        fornecedor=loja.fornecedor, nome="Saiu", atende=True, ativo=False
     )
-    motorista = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Zeca", funcao=Profissional.Funcao.DIRIGE)
+    motorista = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Zeca", dirige=True)
 
     resultado = horarios_livres_fixo(loja.fornecedor, DIA, 60)
 
@@ -191,7 +191,7 @@ def test_profissional_inativo_e_motorista_nunca_aparecem(loja):
 def test_profissionais_livres_vem_por_ordem_de_cadastro_e_nao_por_nome(loja):
     """§10.8 D1 — "o primeiro livre, por ordem de cadastro". `Beto` vem antes
     de `Rafael` no alfabeto, mas foi cadastrado depois."""
-    beto = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Beto", funcao=Profissional.Funcao.ATENDE)
+    beto = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Beto", atende=True)
 
     resultado = horarios_livres_fixo(loja.fornecedor, DIA, 60)
 
@@ -263,7 +263,7 @@ def test_profissional_de_outro_fornecedor_e_erro(agenda, criar):
 @pytest.mark.parametrize("criar", [criar_regra, criar_bloqueio_], ids=["regra", "bloqueio"])
 def test_profissional_que_dirige_e_erro(agenda, criar):
     motorista = Profissional.objects.create(
-        fornecedor=agenda.fornecedor_a_fixo, nome="Zeca", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=agenda.fornecedor_a_fixo, nome="Zeca", dirige=True
     )
     with pytest.raises(ProfissionalInvalido):
         criar(agenda.fornecedor_a_fixo, profissional=motorista)
@@ -334,13 +334,13 @@ def test_form_do_admin_rejeita_profissional_de_outro_fornecedor(agenda, Form, da
 @pytest.mark.parametrize("Form, dados", FORMS, ids=FORMS_IDS)
 def test_form_do_admin_rejeita_profissional_que_dirige(agenda, Form, dados):
     motorista = Profissional.objects.create(
-        fornecedor=agenda.fornecedor_a_fixo, nome="Zeca", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=agenda.fornecedor_a_fixo, nome="Zeca", dirige=True
     )
     form = Form(data=dados(agenda.fornecedor_a_fixo, motorista))
 
     assert not form.is_valid()
     assert list(form.errors) == ["profissional"]
-    assert "ATENDE" in form.errors["profissional"][0]
+    assert "atende" in form.errors["profissional"][0]
 
 
 @pytest.mark.django_db

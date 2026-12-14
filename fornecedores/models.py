@@ -455,19 +455,32 @@ class Veiculo(ModeloBase):
 
 
 class Profissional(ModeloBase):
-    """Pessoa vinculada ao fornecedor — função exclusiva, nunca as duas
-    (§3.2). Sem login no MVP: `user` fica nulo (§8.3)."""
+    """Pessoa vinculada ao fornecedor (§3.2). Sem login no MVP: `user` fica
+    nulo (§8.3).
 
-    class Funcao(models.TextChoices):
-        ATENDE = "ATENDE", "Atende"
-        DIRIGE = "DIRIGE", "Dirige"
+    As funções **não são exclusivas** (G134, decisão de 13/12/2026): a mesma
+    pessoa pode atender e dirigir, no Pet Shop (o taxi dog) e no Pet Móvel (a
+    van). Dois booleanos, e não uma lista nem uma tabela de vínculo, porque as
+    funções são duas e fixas, e quem lê pergunta sempre "esta pessoa atende?" ou
+    "esta pessoa dirige?" — um filtro simples, indexável, sem JOIN. O CHECK
+    `profissional_tem_funcao` recusa a pessoa sem função nenhuma.
+
+    O que a não exclusividade cria — a mesma pessoa não está num banho e numa
+    viagem do taxi dog no mesmo horário — é a trava `motorista_sem_banho_no_horario`
+    (`docs/arch/concorrencia-agenda.md` §10.2), um trigger no banco: a ocupação
+    cruza duas tabelas e não cabe numa exclusion constraint."""
 
     # PROTECT pelo mesmo motivo de Van: Agendamento.profissional é registro
     # histórico de quem executou (§3.2).
     fornecedor = models.ForeignKey(Fornecedor, on_delete=models.PROTECT, related_name="profissionais")
     nome = models.CharField(max_length=150)
     ativo = models.BooleanField(default=True)
-    funcao = models.CharField(max_length=6, choices=Funcao.choices)
+    atende = models.BooleanField("atende", default=False, help_text="Dá banho e tosa.")
+    dirige = models.BooleanField(
+        "dirige",
+        default=False,
+        help_text="Dirige o taxi dog (Pet Shop) ou a van (Pet Móvel).",
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -481,9 +494,23 @@ class Profissional(ModeloBase):
     class Meta:
         verbose_name = "profissional"
         verbose_name_plural = "profissionais"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(atende=True) | Q(dirige=True),
+                name="profissional_tem_funcao",
+                violation_error_message="Marque o que a pessoa faz: atende, dirige ou as duas coisas.",
+            ),
+        ]
 
     def __str__(self):
         return self.nome
+
+    @property
+    def funcoes_display(self):
+        """*"Atende"*, *"Dirige"* ou *"Atende e dirige"* — o rótulo das telas."""
+        if self.atende and self.dirige:
+            return "Atende e dirige"
+        return "Atende" if self.atende else "Dirige"
 
 
 class AtendimentoRegiao(ModeloBase):

@@ -18,6 +18,7 @@ com os testes da E2.2 em diante.
 """
 
 import datetime
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -325,18 +326,39 @@ def inserir_sem_orm(conexao, agenda, inicio, fim):
 def test_concorrencia_real_a_segunda_transacao_falha_no_commit(agenda):
     """Duas conexões de verdade (`connection.copy()` — a API do Django "for
     tests that require two connections to the same database"), sem mock.
-    Cada uma insere o mesmo profissional no mesmo horário sem comitar: como a
-    constraint é DEFERRED, os dois INSERTs passam. A primeira comita; a
-    segunda falha NO COMMIT com ExclusionViolation — a corrida do §10.6
-    ("esse horário acabou de ser ocupado")."""
+    Cada uma insere o mesmo profissional no mesmo horário sem comitar. Desde
+    a T-091 (G134) o trigger `motorista_sem_banho_no_horario` trava a linha do
+    Profissional no INSERT, então o segundo INSERT ESPERA o primeiro (a ordem
+    do §10.9 — o serviço da reserva já travava a pessoa antes). Como a
+    constraint é DEFERRED, o segundo INSERT passa quando a espera acaba, e a
+    falha vem NO COMMIT com ExclusionViolation — a corrida do §10.6 ("esse
+    horário acabou de ser ocupado")."""
     conexao_1 = connection.copy()
     conexao_2 = connection.copy()
     try:
         for conexao in (conexao_1, conexao_2):
             conexao.set_autocommit(False)
-            inserir_sem_orm(conexao, agenda, as_(14), as_(15))
+        inserir_sem_orm(conexao_1, agenda, as_(14), as_(15))
+
+        erros = []
+
+        def segundo_insert():
+            try:
+                inserir_sem_orm(conexao_2, agenda, as_(14), as_(15))
+            except Exception as erro:  # noqa: BLE001 — conferido abaixo
+                erros.append(erro)
+
+        conexao_2.inc_thread_sharing()  # a conexão é usada por outra thread
+        segunda = threading.Thread(target=segundo_insert)
+        segunda.start()
+        segunda.join(timeout=1)
+        assert segunda.is_alive(), ("o segundo INSERT devia esperar a trava do Profissional", erros)
 
         conexao_1.commit()
+        segunda.join(timeout=10)
+        assert not segunda.is_alive()
+        conexao_2.dec_thread_sharing()
+        assert erros == []  # DEFERRED: o INSERT passa; quem recusa é o COMMIT
 
         with pytest.raises(IntegrityError) as excinfo:
             conexao_2.commit()

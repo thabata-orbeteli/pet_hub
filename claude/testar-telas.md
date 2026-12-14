@@ -47,14 +47,14 @@ python manage.py seed_demo --movel    # base + empresas com fornecedor MÓVEL
 | **Frota Pet Móvel** | Frota — SBC | MÓVEL | SBC e SA | 3 vans · vaga 120 | completo, cão e gato, todos os portes | SBC 14h, 3 vagas · **nenhuma em SA** |
 | | Frota — SCS | MÓVEL | SCS | 2 vans · vaga 120 | completo, **sem GIGANTE** | SCS 10h, 2 vagas · **1 das 2 de amanhã ocupada** |
 | **Banho Solo** | Banho Solo | MÓVEL | SA | 1 van · **vaga 60** | só banho e higiênica, cão e gato | SA 9h e 14h, 1 vaga cada |
-| **Rede Patinhas** | Patinhas — SA | FIXO (SA) | — | 2 ATENDE | cão completo · **gato todo `NAO_OFERECE`**, preço guardado | loja 9h–18h |
-| | Patinhas — SCS | FIXO (SCS) | — | 1 ATENDE | **matriz vazia** (zero células) | loja 9h–18h |
-| **Pet Shop Amigo Fiel** | Amigo Fiel | FIXO (SBC) | — | 3 ATENDE, uma só até as 13h | completo, cão e gato, **com GIGANTE** | loja 9h–18h · a Maria 9h–13h |
-| **Banho & Cia** | Banho & Cia | FIXO (SA) + taxi dog | taxi dog nos bairros de SA, **com taxa de R$ 40,00** | 1 ATENDE + 1 DIRIGE + 1 veículo | cão completo com gigante, **sem gato** | loja 9h–13h · **amanhã sem nenhum horário livre**, demais dias livres |
-| **Família Pet Serviços** | Família — loja | FIXO (SCS) | — | 2 ATENDE + 1 DIRIGE + 1 veículo | cão **sem GIGANTE**, sem gato | loja 9h–18h |
+| **Rede Patinhas** | Patinhas — SA | FIXO (SA) | — | 2 atendem | cão completo · **gato todo `NAO_OFERECE`**, preço guardado | loja 9h–18h |
+| | Patinhas — SCS | FIXO (SCS) | — | 1 atende | **matriz vazia** (zero células) | loja 9h–18h |
+| **Pet Shop Amigo Fiel** | Amigo Fiel | FIXO (SBC) | — | 3 atendem, uma só até as 13h | completo, cão e gato, **com GIGANTE** | loja 9h–18h · a Maria 9h–13h |
+| **Banho & Cia** | Banho & Cia | FIXO (SA) + taxi dog | taxi dog nos bairros de SA, **com taxa de R$ 40,00** | 1 atende + 1 dirige + 1 veículo | cão completo com gigante, **sem gato** | loja 9h–13h · **amanhã sem nenhum horário livre**, demais dias livres |
+| **Família Pet Serviços** | Família — loja | FIXO (SCS) | — | 2 atendem + 1 dirige + 1 veículo | cão **sem GIGANTE**, sem gato | loja 9h–18h |
 | | Família — van | MÓVEL | SBC | 2 vans · vaga 120 | completo, cão e gato | SBC 9h, 2 vagas |
 | **Vizinhança Pet Móvel** | Vizinhança | MÓVEL | **SA só em 3 bairros** (Vila Bastos, Vila Assunção, Campestre) · **SCS inteira** | 1 van · vaga 120 | completo, cão e gato | SA 10h e 15h, 1 vaga cada · nenhuma em SCS |
-| **Pet Shop Pertinho** | Pertinho | FIXO (SA) + taxi dog | taxi dog **só em Vila Bastos e Campestre**, com taxa de R$ 25,00 | 1 ATENDE + 1 DIRIGE + 1 veículo | completo, cão e gato | loja 9h–18h, seg a sáb |
+| **Pet Shop Pertinho** | Pertinho | FIXO (SA) + taxi dog | taxi dog **só em Vila Bastos e Campestre**, com taxa de R$ 25,00 | 1 atende + 1 dirige + 1 veículo | completo, cão e gato | loja 9h–18h, seg a sáb |
 
 **Políticas de condição** (`PoliticaCondicao`): Frota — SBC atende `IDOSO` (+15 min) e recusa
 `AGRESSIVO`; Amigo Fiel atende `IDOSO` (+15) e `AGRESSIVO` (+30). Nos demais as três linhas existem com
@@ -109,7 +109,7 @@ lista, sem ViaCEP — caem no mesmo bairro em qualquer máquina). O ocupante tem
 
 ### Logins
 
-Todos com a **mesma senha**, a impressa pelo comando, menos o `admin`, que tem a própria. Profissional (ATENDE/DIRIGE) não tem login.
+Todos com a **mesma senha**, a impressa pelo comando, menos o `admin`, que tem a própria. Profissional (quem atende e quem dirige) não tem login.
 
 | Login (`@pethub.test`) | Papel | Empresa · unidade | Cai em |
 |---|---|---|---|
@@ -247,7 +247,7 @@ request, no breadcrumb do ViaCEP e nas variáveis das frames.
 | Empresa · unidade | Tipo | Cobre | Recursos | Agenda |
 |---|---|---|---|---|
 | **Studio Pet Móvel** | MÓVEL · **vaga de 60 min** · deslocamento 20 min | SBC, SA e SCS | 3 vans | **só em Santo André**, 3 vagas por parada: seg–sex 8h às 16h (a última fecha às 17h), sáb 8h às 14h (fecha às 15h), domingo nada |
-| **Pet Shop Bom Pelo (demo)** | FIXO (SA) | taxi dog nos bairros de SA, **incluso** | 3 ATENDE + 1 DIRIGE + 1 veículo (4 pets) · deslocamento 20 · teto 4 h fora | loja seg–sáb 8h–18h, domingo fechado |
+| **Pet Shop Bom Pelo (demo)** | FIXO (SA) | taxi dog nos bairros de SA, **incluso** | 3 atendem (Renata, **Paulo**, Sônia) + Valdir dirige · **o Paulo atende e dirige** (G134) + 1 veículo (4 pets) · deslocamento 20 · teto 4 h fora | loja seg–sáb 8h–18h, domingo fechado |
 
 **Serviços do Studio:** banho, tosa higiênica, tosa na máquina, tosa na tesoura, trimming,
 stripping (os dois só em pelo duplo e duro, e nunca em gato), corte de unhas (incluso no banho em
@@ -371,6 +371,29 @@ celular)
 1. Entrar leva a `/painel/agenda/`.
 2. **Ainda não:** a agenda do dia por profissional é a **T-017**.
 3. **Ainda não:** a montagem das viagens é a **T-030**, e a tela do motorista é a **T-031**.
+
+**A mesma pessoa no banho e no taxi dog** (`dono.bompelo` · tablet; G134, T-091) — o **Paulo**
+atende e dirige.
+1. *Taxi dog* → montar uma ida num dia em que o Paulo tem banho (a agenda do dia mostra quando)
+   e escolhê-lo como motorista na janela do banho: a montagem recusa com *"Paulo tem banho
+   marcado das {h} às {h}. Escolha outro motorista, ou passe o banho para outra pessoa na agenda
+   do dia."* — e nada é criado. Com o Valdir, passa.
+2. Montar uma ida com o Paulo numa janela **sem** banho dele: passa. Na agenda do dia, o menu
+   *"…"* de um banho naquela janela não oferece o Paulo para remanejar.
+3. Como tutor (`tutor.gabi`), escolher horário no Bom Pelo no dia da viagem: na janela dela a
+   loja vende com a Renata e a Sônia, não com o Paulo (quando as duas estão ocupadas, o horário
+   some).
+4. *Horários* → *Próximas semanas* → *"Mudar só neste dia"*: a folha *"Fechar"* pergunta
+   **"De quem"**. Escolher o Paulo, das 8h às 9h → *"Agenda de Paulo fechada em {data}. A loja
+   segue com os outros."*; o dia mostra *"Paulo · fechado das 8h às 9h"*. Com cliente do Paulo
+   no meio, a folha oferece só os horários livres dele.
+5. `/admin/` → Profissional → Paulo: desmarcar *"dirige"* com uma viagem dele por vir é recusado
+   (*"Paulo é motorista do taxi dog em {data} às {h}. Troque o motorista da viagem antes."*).
+6. Autocadastro (`/para-pet-shops`, conta nova, celular) → *Pet Móvel* → *"Equipe e vans"*: com
+   uma van e uma pessoa só com *"Atende"*, o *"Continuar"* diz *"Falta: uma pessoa que dirige a
+   van."*; editar a pessoa e marcar também *"Dirige a van"* libera — a lista mostra *"Atende e
+   dirige a van"*. No Pet Shop as caixas são *"Atende"* e *"Dirige o taxi dog"*, e ninguém que
+   dirige é exigido.
 
 **Admin** (desktop)
 1. `/admin/` mostra o Studio com as 3 vans e as paradas só em Santo André, e o Bom Pelo com o

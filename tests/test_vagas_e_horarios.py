@@ -471,6 +471,67 @@ def test_fechar_so_neste_dia_aparece_nas_proximas_semanas_com_o_motivo(loja):
     assert segunda.fechados[0].motivo == "consulta médica"
 
 
+# ─── G134 (T-091): fechar a agenda de uma pessoa só ───
+
+
+@pytest.mark.django_db
+def test_fechar_a_agenda_de_uma_pessoa_tira_so_ela_da_grade(loja):
+    """O dono fecha o Rafael das 8h às 9h (ele vai dirigir o taxi dog): a loja
+    continua vendendo com a Amanda, e o `Bloqueio` é dele, não da loja."""
+    from agendamentos.services.disponibilidade import horarios_livres_fixo
+
+    fechar_horarios(loja.fornecedor, local(9), local(11), "taxi dog", profissional=loja.profissional_a2)
+
+    [bloqueio] = Bloqueio.objects.all()
+    assert bloqueio.profissional == loja.profissional_a2
+    livres = {h.inicio: h.profissionais for h in horarios_livres_fixo(loja.fornecedor, SEGUNDA, 60)}
+    assert livres[local(9)] == [loja.profissional_a]
+    assert livres[local(11)] == [loja.profissional_a, loja.profissional_a2]
+
+
+@pytest.mark.django_db
+def test_fechar_a_agenda_de_uma_pessoa_so_conta_os_clientes_dela(loja):
+    """O cliente da Amanda não impede fechar o Rafael; o do Rafael impede, com a
+    saída de passar o banho para outra pessoa — não a de cancelar."""
+    agendar_na_loja(loja, local(15), local(16))  # da Amanda
+    fechar_horarios(loja.fornecedor, local(14), local(16), profissional=loja.profissional_a2)
+    criar_agendamento(
+        loja, local(10), local(11), profissional=loja.profissional_a2, reserva=loja.reserva_a_fixo
+    )
+
+    with pytest.raises(FechamentoComCliente) as erro:
+        fechar_horarios(loja.fornecedor, local(9), local(12), profissional=loja.profissional_a2)
+
+    assert erro.value.mensagem == (
+        "Às 10h Rafael tem cliente agendado (Thor). Feche só os horários livres, "
+        "ou passe o banho para outra pessoa na agenda do dia."
+    )
+    fechar_pedacos_livres(loja.fornecedor, local(9), local(12), profissional=loja.profissional_a2)
+    assert sorted((b.inicio, b.fim) for b in Bloqueio.objects.filter(profissional=loja.profissional_a2)) == [
+        (local(9), local(10)),
+        (local(11), local(12)),
+        (local(14), local(16)),
+    ]
+
+
+@pytest.mark.django_db
+def test_a_agenda_fechada_de_uma_pessoa_aparece_com_o_nome_nas_proximas_semanas(loja):
+    fechar_horarios(loja.fornecedor, local(8), local(9), "taxi dog", profissional=loja.profissional_a2)
+
+    segunda = proximas_semanas_fixo(loja.fornecedor, SEGUNDA)[0]
+    assert [str(f) for f in segunda.fechados] == ["Rafael · fechado das 8h às 9h"]
+
+
+@pytest.mark.django_db
+def test_so_quem_atende_entra_na_escolha_e_com_uma_pessoa_so_ela_some(loja):
+    from agendamentos.services.vagas_e_horarios import quem_pode_ser_fechado
+
+    Profissional.objects.create(fornecedor=loja.fornecedor, nome="Jorge", dirige=True)
+    assert quem_pode_ser_fechado(loja.fornecedor) == [loja.profissional_a, loja.profissional_a2]
+    Profissional.objects.filter(pk=loja.profissional_a2.pk).update(ativo=False)
+    assert quem_pode_ser_fechado(loja.fornecedor) == []
+
+
 @pytest.mark.django_db
 def test_fechar_horario_que_ja_passou_e_recusado(loja):
     with pytest.raises(HorarioInvalido):
@@ -604,6 +665,84 @@ def test_pet_shop_fecha_horario_pela_tela_e_avisa_o_cliente_no_meio(dono, loja):
     assert "Fechar das 14h às 15h e das 16h às 18h" in conflito.text
     assert livres.status_code == 302
     assert Bloqueio.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_pet_shop_fecha_a_agenda_de_uma_pessoa_pela_tela(dono, loja):
+    """G134 — a folha P5 pergunta *"De quem"*; escolhida uma pessoa, só ela fecha."""
+    folha = dono.get(URL, {"unidade": loja.fornecedor.uuid, "aba": "semanas", "data": "2026-09-21"}).text
+    assert "De quem" in folha and "A loja inteira" in folha and "Rafael" in folha
+
+    resposta = dono.post(
+        reverse("horarios_fechar"),
+        {
+            "unidade": loja.fornecedor.uuid,
+            "data": "2026-09-21",
+            "quem": str(loja.profissional_a2.uuid),
+            "modo": "horarios",
+            "de": "09:00",
+            "ate": "10:00",
+        },
+        follow=True,
+    )
+
+    assert "Agenda de Rafael fechada em 21/09. A loja segue com os outros." in resposta.text
+    [bloqueio] = Bloqueio.objects.all()
+    assert bloqueio.profissional == loja.profissional_a2
+
+
+@pytest.mark.django_db
+def test_pet_shop_recusa_pessoa_que_nao_e_da_unidade(dono, loja):
+    resposta = dono.post(
+        reverse("horarios_fechar"),
+        {
+            "unidade": loja.fornecedor.uuid,
+            "data": "2026-09-21",
+            "quem": str(loja.profissional_b.uuid),
+            "modo": "horarios",
+            "de": "09:00",
+            "ate": "10:00",
+        },
+    )
+
+    assert "Essa pessoa não está mais na equipe que atende." in resposta.text
+    assert not Bloqueio.objects.exists()
+
+
+@pytest.mark.django_db
+def test_pet_shop_recusa_fechar_a_agenda_de_quem_so_dirige(dono, loja):
+    jorge = Profissional.objects.create(fornecedor=loja.fornecedor, nome="Jorge", dirige=True)
+    resposta = dono.post(
+        reverse("horarios_fechar"),
+        {"unidade": loja.fornecedor.uuid, "data": "2026-09-21", "quem": str(jorge.uuid), "modo": "dia"},
+    )
+
+    assert "Essa pessoa não está mais na equipe que atende." in resposta.text
+    assert not Bloqueio.objects.exists()
+
+
+@pytest.mark.django_db
+def test_fechar_os_livres_de_uma_pessoa_pela_tela(dono, loja):
+    criar_agendamento(loja, local(10), local(11), profissional=loja.profissional_a2, reserva=loja.reserva_a_fixo)
+    dados = {
+        "unidade": loja.fornecedor.uuid,
+        "data": "2026-09-21",
+        "quem": str(loja.profissional_a2.uuid),
+        "modo": "horarios",
+        "de": "09:00",
+        "ate": "12:00",
+    }
+
+    conflito = dono.post(reverse("horarios_fechar"), dados)
+    assert "Às 10h Rafael tem cliente agendado (Thor)." in conflito.text
+    assert "Fechar com os clientes" not in conflito.text  # é da loja inteira
+    livres = dono.post(reverse("horarios_fechar"), {**dados, "acao": "livres"})
+
+    assert livres.status_code == 302
+    assert sorted((b.inicio, b.fim) for b in Bloqueio.objects.filter(profissional=loja.profissional_a2)) == [
+        (local(9), local(10)),
+        (local(11), local(12)),
+    ]
 
 
 @pytest.mark.django_db

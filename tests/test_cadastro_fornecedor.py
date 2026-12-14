@@ -97,7 +97,7 @@ def cadastro_completo_fixo(usuario, viacep_ativo=True):
     cadastro.salvar_endereco_da_loja(
         fornecedor, cadastro.EnderecoDaLoja(cep="09040000", logradouro="Rua Bahia", numero="50", complemento="", bairro_texto="Jardim")
     )
-    cadastro.adicionar_pessoa(fornecedor, "Amanda", Profissional.Funcao.ATENDE)
+    cadastro.adicionar_pessoa(fornecedor, "Amanda", atende=True, dirige=False)
     cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ_FORMATADO, confirmou=True)
     fornecedor.refresh_from_db()
     return fornecedor
@@ -264,25 +264,67 @@ def test_pet_movel_declara_por_cidade_a_cidade_inteira_ou_bairros(db, cidades):
 def test_pet_shop_precisa_de_quem_atende_e_movel_tambem_de_van(db):
     fixo = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
     assert cadastro.faltas_da_equipe(fixo) == ["uma pessoa que atende"]
-    cadastro.adicionar_pessoa(fixo, "Carlos", Profissional.Funcao.DIRIGE)
+    cadastro.adicionar_pessoa(fixo, "Carlos", atende=False, dirige=True)
     assert cadastro.faltas_da_equipe(fixo) == ["uma pessoa que atende"]
-    cadastro.adicionar_pessoa(fixo, "Amanda", Profissional.Funcao.ATENDE)
+    cadastro.adicionar_pessoa(fixo, "Amanda", atende=True, dirige=False)
     assert cadastro.faltas_da_equipe(fixo) == []
 
     movel = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa(tipo=Fornecedor.Tipo.MOVEL, cnpj=OUTRO_CNPJ))
-    cadastro.adicionar_pessoa(movel, "Paula", Profissional.Funcao.ATENDE)
-    assert cadastro.faltas_da_equipe(movel) == ["uma van"]
+    cadastro.adicionar_pessoa(movel, "Paula", atende=True, dirige=False)
+    assert cadastro.faltas_da_equipe(movel) == ["uma van", "uma pessoa que dirige a van"]
     van = cadastro.adicionar_van(movel, "Van 1")
     assert van.placa == ""
+    assert cadastro.faltas_da_equipe(movel) == ["uma pessoa que dirige a van"]
+    cadastro.adicionar_pessoa(movel, "Bruno", atende=False, dirige=True)
     assert cadastro.faltas_da_equipe(movel) == []
 
 
-def test_no_pet_movel_ninguem_dirige(db):
-    """Função exclusiva (§3.2); quem dirige é do taxi dog, só do Pet Shop."""
+def test_no_pet_movel_a_mesma_pessoa_atende_e_dirige(db):
+    """G134 (Thábata, 13/12/2026): a van precisa de alguém que dirige, e
+    normalmente é quem atende — uma pessoa só fecha a equipe."""
     movel = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa(tipo=Fornecedor.Tipo.MOVEL))
+    cadastro.adicionar_van(movel, "Van 1")
+    paula = cadastro.adicionar_pessoa(movel, "Paula", atende=True, dirige=True)
+    assert (paula.atende, paula.dirige) == (True, True)
+    assert cadastro.faltas_da_equipe(movel) == []
+
+
+def test_quem_dirige_inativo_nao_conta_no_movel(db):
+    movel = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa(tipo=Fornecedor.Tipo.MOVEL))
+    cadastro.adicionar_van(movel, "Van 1")
+    cadastro.adicionar_pessoa(movel, "Paula", atende=True, dirige=False)
+    bruno = cadastro.adicionar_pessoa(movel, "Bruno", atende=False, dirige=True)
+    Profissional.objects.filter(pk=bruno.pk).update(ativo=False)
+    assert cadastro.faltas_da_equipe(movel) == ["uma pessoa que dirige a van"]
+
+
+def test_pet_shop_nao_exige_quem_dirige(db):
+    """O motorista é exigência do Pet Móvel; o Pet Shop com taxi dog sem
+    motorista é a G144 (f), a decidir."""
+    fixo = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
+    cadastro.adicionar_pessoa(fixo, "Amanda", atende=True, dirige=False)
+    assert cadastro.faltas_da_equipe(fixo) == []
+
+
+def test_pessoa_sem_funcao_nenhuma_e_recusada(db):
+    fixo = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
     with pytest.raises(cadastro.DadoRecusado) as recusa:
-        cadastro.adicionar_pessoa(movel, "Bruno", Profissional.Funcao.DIRIGE)
-    assert recusa.value.erros["funcao"] == cadastro.MENSAGEM_DIRIGE_NO_MOVEL
+        cadastro.adicionar_pessoa(fixo, "Bruno", atende=False, dirige=False)
+    assert recusa.value.erros["funcao"] == cadastro.MENSAGEM_FUNCAO
+    assert not Profissional.objects.filter(fornecedor=fixo).exists()
+
+
+def test_editar_pessoa_troca_as_funcoes(db):
+    fixo = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
+    pessoa = cadastro.adicionar_pessoa(fixo, "Carlos", atende=True, dirige=False)
+    cadastro.editar_pessoa(fixo, pessoa, "Carlos", atende=True, dirige=True)
+    pessoa.refresh_from_db()
+    assert (pessoa.atende, pessoa.dirige) == (True, True)
+    with pytest.raises(cadastro.DadoRecusado) as recusa:
+        cadastro.editar_pessoa(fixo, pessoa, "Carlos", atende=False, dirige=False)
+    assert recusa.value.erros["funcao"] == cadastro.MENSAGEM_FUNCAO
+    pessoa.refresh_from_db()
+    assert (pessoa.atende, pessoa.dirige) == (True, True)
 
 
 def test_pet_shop_nao_cadastra_van(db):
@@ -362,7 +404,7 @@ def test_enviar_exige_as_quatro_obrigatorias_e_nao_catalogo_nem_horarios(db, cid
     cadastro.salvar_endereco_da_loja(
         fornecedor, cadastro.EnderecoDaLoja(cep="09040000", logradouro="Rua Bahia", numero="50", complemento="", bairro_texto="")
     )
-    cadastro.adicionar_pessoa(fornecedor, "Amanda", Profissional.Funcao.ATENDE)
+    cadastro.adicionar_pessoa(fornecedor, "Amanda", atende=True, dirige=False)
     with pytest.raises(cadastro.CadastroIncompleto) as falta:
         cadastro.enviar(fornecedor)
     assert falta.value.faltas == ["Chave Pix"]
@@ -377,10 +419,10 @@ def test_enviar_exige_as_quatro_obrigatorias_e_nao_catalogo_nem_horarios(db, cid
     assert fornecedor.status == Status.EM_ANALISE
 
 
-def test_movel_envia_com_area_van_e_quem_atende(db, cidades):
+def test_movel_envia_com_area_van_e_quem_atende_e_dirige(db, cidades):
     fornecedor = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa(tipo=Fornecedor.Tipo.MOVEL))
     cadastro.salvar_area_do_movel(fornecedor, {cidades["sao_bernardo"].pk: CIDADE_INTEIRA})
-    cadastro.adicionar_pessoa(fornecedor, "Paula", Profissional.Funcao.ATENDE)
+    cadastro.adicionar_pessoa(fornecedor, "Paula", atende=True, dirige=True)
     with pytest.raises(cadastro.CadastroIncompleto) as falta:
         cadastro.enviar(fornecedor)
     assert falta.value.faltas == ["Equipe e vans", "Chave Pix"]
@@ -402,7 +444,7 @@ def test_em_analise_o_cadastro_e_so_leitura(db, cidades, viacep):
         lambda: cadastro.salvar_endereco_da_loja(
             fornecedor, cadastro.EnderecoDaLoja(cep="09040000", logradouro="Rua X", numero="1", complemento="", bairro_texto="")
         ),
-        lambda: cadastro.adicionar_pessoa(fornecedor, "Nova", Profissional.Funcao.ATENDE),
+        lambda: cadastro.adicionar_pessoa(fornecedor, "Nova", atende=True, dirige=False),
         lambda: cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True),
         lambda: cadastro.remover_pessoa(fornecedor, Profissional.objects.get(fornecedor=fornecedor)),
     ]
@@ -648,9 +690,17 @@ def test_tela_da_equipe_trava_o_continuar_e_diz_o_que_falta(client, db):
     client.force_login(usuario)
     texto = client.get(reverse("cadastro_equipe")).content.decode()
     assert "Nenhuma van cadastrada." in texto
-    assert "Falta: uma van, uma pessoa que atende." in texto
+    assert "Falta: uma van, uma pessoa que atende, uma pessoa que dirige a van." in texto
+    assert "Dirige a van" in texto
     client.post(reverse("cadastro_equipe"), {"acao": "van", "apelido": "Van 1"})
-    client.post(reverse("cadastro_equipe"), {"acao": "pessoa", "nome": "Paula", "funcao": "ATENDE"})
+    client.post(reverse("cadastro_equipe"), {"acao": "pessoa", "nome": "Paula", "atende": "on"})
+    texto = client.post(reverse("cadastro_equipe"), {"acao": "continuar"}).content.decode()
+    assert "Falta: uma pessoa que dirige a van." in texto
+    client.post(reverse("cadastro_equipe"), {"acao": "pessoa", "nome": "Bruno", "atende": "on", "dirige": "on"})
+    bruno = Profissional.objects.get(nome="Bruno")
+    assert (bruno.atende, bruno.dirige) == (True, True)
+    texto = client.get(reverse("cadastro_equipe")).content.decode()
+    assert "Atende e dirige a van" in texto
     resposta = client.post(reverse("cadastro_equipe"), {"acao": "continuar"})
     assert resposta["Location"] == reverse("cadastro_catalogo")
 
@@ -690,6 +740,34 @@ def test_revisar_trava_o_envio_e_diz_o_que_falta(client, db):
     assert cadastro.cadastro_do_usuario(usuario).status == Status.RASCUNHO
 
 
+def test_revisar_resume_quem_atende_e_dirige(client, db, cidades, viacep):
+    """G134: o resumo separa quem só atende, quem faz as duas coisas e quem só dirige."""
+    usuario = criar_usuario()
+    fornecedor = cadastro_completo_fixo(usuario)
+    cadastro.adicionar_pessoa(fornecedor, "Paulo", atende=True, dirige=True)
+    cadastro.adicionar_pessoa(fornecedor, "Valdir", atende=False, dirige=True)
+    client.force_login(usuario)
+    texto = client.get(reverse("cadastro_revisar")).content.decode()
+    assert "Amanda (atende) · Paulo (atende e dirige o taxi dog) · Valdir (dirige o taxi dog)" in texto
+
+
+def test_tela_de_editar_pessoa_marca_as_duas_funcoes(client, db, cidades, viacep):
+    usuario = criar_usuario()
+    fornecedor = cadastro_completo_fixo(usuario)
+    amanda = Profissional.objects.get(fornecedor=fornecedor)
+    client.force_login(usuario)
+    url = reverse("cadastro_editar_pessoa", args=[amanda.uuid])
+    assert "Dirige o taxi dog" in client.get(url).content.decode()
+    resposta = client.post(url, {"acao": "salvar", "nome": "Amanda", "atende": "on", "dirige": "on"})
+    assert resposta["Location"] == reverse("cadastro_equipe")
+    amanda.refresh_from_db()
+    assert (amanda.atende, amanda.dirige) == (True, True)
+    texto = client.post(url, {"acao": "salvar", "nome": "Amanda"}).content.decode()
+    assert cadastro.MENSAGEM_FUNCAO in texto
+    amanda.refresh_from_db()
+    assert (amanda.atende, amanda.dirige) == (True, True)
+
+
 def test_tela_envia_e_em_analise_e_so_leitura(client, db, cidades, viacep):
     usuario = criar_usuario()
     fornecedor = cadastro_completo_fixo(usuario)
@@ -701,7 +779,7 @@ def test_tela_envia_e_em_analise_e_so_leitura(client, db, cidades, viacep):
     assert "Cancelar envio e editar" in texto
     # Toda etapa devolve à tela do status, e nada muda.
     for nome in ("cadastro_empresa", "cadastro_onde_atende", "cadastro_equipe", "cadastro_chave_pix", "cadastro_revisar"):
-        resposta = client.post(reverse(nome), {"nome": "Outro", "acao": "pessoa", "funcao": "ATENDE"})
+        resposta = client.post(reverse(nome), {"nome": "Outro", "acao": "pessoa", "atende": "on"})
         assert resposta["Location"] == reverse("cadastro_fornecedor"), nome
     fornecedor.refresh_from_db()
     assert fornecedor.nome == "Pet Shop Amigo Fiel"

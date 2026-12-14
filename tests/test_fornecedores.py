@@ -383,7 +383,8 @@ def formset_de_profissionais(fornecedor, profissionais, apagando, request):
             f"{prefixo}-{i}-id": str(p.pk),
             f"{prefixo}-{i}-fornecedor": str(fornecedor.pk),
             f"{prefixo}-{i}-nome": p.nome,
-            f"{prefixo}-{i}-funcao": p.funcao,
+            f"{prefixo}-{i}-atende": "on" if p.atende else "",
+            f"{prefixo}-{i}-dirige": "on" if p.dirige else "",
             f"{prefixo}-{i}-ativo": "on" if p.ativo else "",
         }
         if p.pk == apagando.pk:

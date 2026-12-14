@@ -79,10 +79,10 @@ def taxi(agenda):
             fornecedor=a.fornecedor_a_fixo, apelido="Kombi", placa="AAA2A22", capacidade_pets=4
         ),
         "jorge": Profissional.objects.create(
-            fornecedor=a.fornecedor_a_fixo, nome="Jorge", funcao=Profissional.Funcao.DIRIGE
+            fornecedor=a.fornecedor_a_fixo, nome="Jorge", dirige=True
         ),
         "denis": Profissional.objects.create(
-            fornecedor=a.fornecedor_a_fixo, nome="Dênis", funcao=Profissional.Funcao.DIRIGE
+            fornecedor=a.fornecedor_a_fixo, nome="Dênis", dirige=True
         ),
     }
 
@@ -279,7 +279,7 @@ def test_clean_recusa_motorista_que_atende_e_recurso_de_outro_pet_shop(taxi):
     assert set(erro.value.message_dict) == {"veiculo", "motorista"}
 
     v.veiculo, v.motorista = a.veiculo_a, Profissional.objects.create(
-        fornecedor=a.fornecedor_b_fixo, nome="Zé", funcao=Profissional.Funcao.DIRIGE
+        fornecedor=a.fornecedor_b_fixo, nome="Zé", dirige=True
     )
     with pytest.raises(ValidationError) as erro:
         validar_viagem(v)

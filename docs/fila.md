@@ -313,63 +313,70 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
+### T-091 · função não exclusiva do profissional (atende e dirige)
+
+| | |
+|---|---|
+| **Etapa** | antes do piloto |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-codigo` · `revisor-de-testes` · `revisor-de-agenda` |
+| **Tipo** | `código` |
+| **Status** | `em andamento` |
+| **Merge** | `manual` *(migration)* |
+
+**Objetivo.** *(G134, decisão da Thábata, 13/12/2026.)* A mesma pessoa pode atender e dirigir,
+no Pet Shop e no Pet Móvel; só não está num banho e numa viagem do taxi dog no mesmo horário.
+Vem antes da T-070, da T-076 e da T-090, que constroem em cima do modelo.
+
+**Referência.** `docs/arch/modelagem-dados.md` §3.2 · `docs/arch/concorrencia-agenda.md` §10.2,
+§10.8 D2, §10.9 · `docs/arch/telas.md` §17.11.10, §17.11.12, §17.11.13, §17.11.19 item 28 ·
+`architecture.md` G134, G144.
+
+**Pronto quando.**
+- testes: `atende` e `dirige` com o CHECK de pelo menos um; o banco recusa banho × viagem da
+  mesma pessoa sobrepostos, dos dois lados, com a borda `[)`, inclusive remanejar, mudar o
+  horário e reativar; a corrida reserva × montagem se serializa no `Profissional`; a grade tira
+  quem dirige da janela da viagem; montagem e remanejo dizem o horário; tirar função com banho
+  ou viagem por terminar é recusado; fechar a agenda de uma pessoa num dia; a etapa *"Equipe"*
+  do autocadastro com as duas funções e o Pet Móvel exigindo quem dirige.
+- tela: *"De quem"* na folha *"Fechar"* de Horários (sem mock — pendência 40 (c)); a etapa
+  *"Equipe"* do autocadastro (pendência 40).
+
+**Para se.** (migration — merge manual).
+
+### T-092 · contract da função do profissional: a coluna `funcao` sai do banco
+
+| | |
+|---|---|
+| **Etapa** | antes do piloto |
+| **Modelo / esforço** | `sonnet` · `medium` |
+| **Revisores** | `revisor-de-codigo` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` *(migration)* |
+
+**Objetivo.** O contract do expand/contract da T-091 (como a T-085 para a T-069): `DROP COLUMN
+"funcao"` em `fornecedores_profissional`, só banco, sem `state_operations` — o estado já não tem
+o campo desde a `fornecedores/0013`. Volta: recria a coluna nula e a recompõe pelos booleanos
+(`atende` → `ATENDE`; o resto → `DIRIGE`).
+
+**Referência.** `fornecedores/migrations/0013_profissional_funcoes_nao_exclusivas.py` ·
+`fornecedores/migrations/0008_drop_coluna_ativo.py` (o modelo) · skill `migration-segura`.
+
+**Pronto quando.**
+- testes: a migration aplica e volta numa base com uma pessoa de cada combinação.
+- tela: nenhuma (§17.11.4 — sem tela).
+
+**Para se.** depois da T-091 · a T-091 ainda não foi a produção num deploy anterior (o Render
+roda `migrate` com a versão antiga no ar: no mesmo deploy, a versão antiga leria uma coluna que
+não existe).
+
 > Decisões de arquitetura (`docs/arch/telas.md` §17.11.19–21,
 > `docs/arch/modelagem-dados.md` §3.9.7, `architecture.md` §6). Ficam antes do *"—
 > Endurecimento —"*, para a revisão da T-051 alcançá-las, e antes do piloto (T-043). A ordem física
 > é a de dependência: **T-070 → T-071 → T-072 → T-073 → T-074 →
 > T-076 → T-075 → T-077 → T-078 → T-079**. *(A T-080 fica logo antes da T-014, na
 > E3.5.)* *(A T-069 fica logo depois da T-057, antes da T-013 — "Como usar".)*
-
-### T-071 · chave Pix e mudanças pendentes
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-financeiro` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Chave Pix de tipo **CNPJ, e-mail, celular ou aleatória** (formato de CPF recusado);
-o checkout mostra *"Confira se o recebedor é {razão social}"*; **CNPJ novo, chave Pix nova e
-endereço da loja** entram como **mudança pendente** — até a dona aprovar, vale o aprovado.
-
-**Referência.** `docs/arch/telas.md` §17.11.19 B, C · `docs/arch/modelagem-dados.md` §3.9.1 ·
-`notificacoes.md` §10 (*"Endereço novo da loja"*).
-
-**Pronto quando.**
-- testes:
-  - chave no formato de CPF é recusada;
-  - chave nova não aparece no checkout antes da aprovação;
-  - aprovar troca, recusar mantém a anterior;
-  - CNPJ e endereço novos seguem a mesma regra; CNPJ novo já cadastrado é recusado na hora,
-    sem virar mudança pendente (regra da T-069);
-  - o checkout mostra a razão social;
-  - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A34)* a `Empresa` criada no
-    Admin confere o `cnpj_novo` pendente das outras empresas: hoje só a unicidade de `cnpj`
-    vale ali, e o cruzamento com `cnpj_novo` mora só em `conferir_cnpj` (o serviço); quando a
-    empresa A tiver o CNPJ novo aprovado, o UNIQUE estoura em 500. O `EmpresaForm` chama o
-    mesmo serviço (§4.1.1), com teste nas duas portas.
-  - *(11/12/2026, fechamento da E3.5 — `docs/status.md` §13, A55)* a `Empresa` que já existe
-    sem chave Pix ganha uma: hoje o Admin deixa `chave_pix` só leitura em toda empresa que
-    existe, e nenhuma outra porta grava a chave — a criada sem ela só se conserta no shell, e
-    o pet shop aprovado recusa todo checkout (o A33 da T-072). *(13/12/2026, Thábata — decidido:
-    **a primeira chave passa pela análise da dona, como a troca**.)* A chave cadastrada vira
-    **mudança pendente**; até a aprovação o checkout segue recusando, como hoje, e a chave
-    pendente nunca aparece ao tutor. Teste: empresa sem chave ganha a primeira como pendente, o
-    checkout recusa até aprovar e mostra a chave depois (`docs/arch/telas.md` §17.11.19 item 15a).
-- tela: chave Pix no cadastro e em "Dados do pet shop", a linha do checkout e o *"pendente"* no
-  painel do dono — pendências **14, 15 e 24**.
-- seed *(09/12/2026, Thábata — dados de teste sem montar nada no Admin)*: todo fornecedor do
-  `seed_demo` nasce com chave Pix aprovada, e o cenário de desenvolvimento ganha um com chave Pix nova
-  e um com endereço da loja novo esperando aprovação.
-
-**Para se.** depois da T-069 e da T-013 · houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`) — **14, 15 e 24**. *(13/12/2026: saiu o "Dinheiro sem regra escrita" — o que o
-checkout mostra já está escrito e construído (T-013: o valor do Pix, a chave e *"Confira se o
-recebedor é {razão social}"*), a chave que vale é sempre a aprovada (§17.11.19 itens 15, 15a e
-16), e a única regra em aberto, a da primeira chave (A55), a Thábata fechou em 13/12.)*
 
 ### T-072 · back-office: aprovações e ações
 
@@ -536,19 +543,19 @@ dessa lista que sai a equipe da van na fila do dia (T-090).
   - desativar ou trocar a senha encerra as sessões;
   - reativar exige senha nova;
   - o nome de usuário é único entre empresas;
-  - remover van ou profissional com reserva futura é recusado;
-  - *(G134)* o Pet Móvel cadastra a equipe, e a mesma pessoa tem as duas funções nos dois tipos;
-    remover quem tem **viagem de taxi dog** futura, e tirar uma função de quem tem reserva ou
-    viagem futura com ela, seguem a regra que a G134 (a) fechar;
+  - remover van ou profissional com reserva futura é recusado — e, desde a G134, também com
+    **viagem do taxi dog futura**; **tirar uma função** de quem tem banho ou viagem por terminar
+    é recusado (a regra já existe: `funcoes_do_profissional.salvar_profissional`, T-091);
+  - o Pet Móvel ganha a seção *"Equipe"*, com as duas funções (G134; `dados-do-pet-shop.html`
+    2, T1);
   - tirar uma cidade não altera reservas marcadas;
   - endereço aprovado gera o aviso a cada tutor com reserva futura (simulado);
   - a recuperação de senha com formato de usuário nunca revela se ele existe.
 - tela: "Dados do pet shop" e "Equipe" — pendência **29**; e a **35 (c)**: *"Onde atende"* com
   uma linha por cidade, *"Cidade inteira"* ou *"{N} bairros"* (`dados-do-pet-shop.html` 2, T1).
 
-**Para se.** depois da T-070 e da T-071 e da T-022 · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **29** e **40** · a forma do campo da função
-(G134 (a)) não estiver fechada.
+**Para se.** depois da T-070, da T-071, da T-022 e da T-091 · houver pendência aberta para esta
+tela em *"Pendências para o designer"* (`docs/telas.md`) — **29** e **40**.
 
 ### T-090 · equipe de cada van no dia: motorista e banhista/tosador
 
@@ -565,13 +572,15 @@ dessa lista que sai a equipe da van na fila do dia (T-090).
 motorista e quem foi o banhista/tosador de cada van em cada dia** — podem ser a mesma pessoa ou
 pessoas diferentes —, **independente de qual login operou o sistema**. Serve para saber quem
 atendeu cada pet e resolver reclamações. Reaproveitar o `Profissional` com as funções que já
-existem (`ATENDE`, `DIRIGE` — a mesma do motorista do taxi dog), sem cadastro paralelo de
-pessoas. *(13/12/2026, Thábata — `architecture.md` G134, pendência 37)* **A função não é
-exclusiva** (a mesma pessoa pode atender e dirigir; no Pet Móvel, `DIRIGE` é quem dirige a van),
+existem (`atende` e `dirige` — a mesma do motorista do taxi dog; **não exclusivas** desde a
+T-091), sem cadastro paralelo de pessoas. *(13/12/2026, Thábata — `architecture.md` G134, pendência 37)* **A função não é
+exclusiva** (a mesma pessoa pode atender e dirigir; no Pet Móvel, *dirige* é quem dirige a van),
 e **a troca no meio do dia vale a partir de um atendimento, não do relógio** — por isso o
 registro **não é uma linha por van e dia**: é a equipe da van a partir de um atendimento, com
 `motorista` e `atende` (FK `Profissional`, a mesma pessoa pode estar nas duas), preenchida na fila
-do dia; o agendamento concluído aponta para a equipe que valia nele. **Orientação ao pet shop**: um
+do dia; o agendamento concluído aponta para a equipe que valia nele. **Dono e operador corrigem
+a equipe de um dia passado**, sem regra nova de permissão — o log diz quem foi (G134). Na fila,
+*"na Van 2 hoje"* para quem já está noutra van é **aviso, não trava**. **Orientação ao pet shop**: um
 login de `OPERADOR` por pessoa (T-076), para a auditoria do log diferenciar quem fez o quê — a
 equipe da van é outra coisa: é quem estava na van, mesmo que o login usado tenha sido outro.
 
@@ -582,7 +591,7 @@ ator) · `docs/telas.md`, *Pendências para o designer* **37**.
 **Pronto quando.**
 - testes: a equipe de uma van num dia tem motorista e banhista/tosador, podendo ser a mesma
   pessoa; profissional de outra empresa é recusado (§16.1); o profissional precisa ter a função
-  (`DIRIGE` para dirigir, `ATENDE` para atender); o agendamento concluído naquele dia mostra quem
+  (`dirige` para dirigir, `atende` para atender); o agendamento concluído naquele dia mostra quem
   atendeu, mesmo que outro login tenha tocado "Concluir"; trocar a equipe depois do atendimento
   fica no log, com autor e horário.
 - testes *(13/12/2026, G134 (d))*: a troca a partir de um atendimento muda só os atendimentos dali
@@ -592,14 +601,9 @@ ator) · `docs/telas.md`, *Pendências para o designer* **37**.
 - tela: a equipe da van na fila do dia (Pet Móvel), três tamanhos — pendência **37**
   (`fila-do-dia.html` F12–F22; regra em `docs/arch/telas.md` §17.11.12).
 
-**Para se.** houver pendência aberta para esta tela em *"Pendências para o designer"*
-(`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair
-no "decida e registre" com limite (base de outra tarefa, agenda) · *(13/12/2026)* a forma do campo
-da função não exclusiva (G134 a) não estiver fechada com o arquiteto. **Esta tarefa também
-ajusta a etapa *"Equipe e vans"* do autocadastro** (T-070, #163, `fornecedores/cadastro.py` e
-`templates/cadastro/`): hoje ela aceita uma função só por pessoa e recusa `DIRIGE` no Pet Móvel;
-com a G134 a pessoa pode ter as duas, e o Pet Móvel passa a exigir **pelo menos uma pessoa que
-dirige** para enviar (`cadastro-fornecedor.html` 9, 10, CT2).
+**Para se.** depois da T-091 · houver pendência aberta para esta tela em *"Pendências para o
+designer"* (`docs/telas.md`) — **37** · a forma do registro (tabela própria × colunas na van do dia) cair
+no "decida e registre" com limite (base de outra tarefa, agenda).
 
 ### T-075 · navegação do painel e troca de papel
 

@@ -351,7 +351,7 @@ def _travar_cadeia(fornecedor, inicio, fim, reserva_ids):
     else:
         list(
             Profissional.objects.select_for_update()
-            .filter(fornecedor=fornecedor, funcao=Profissional.Funcao.ATENDE, ativo=True)
+            .filter(fornecedor=fornecedor, atende=True, ativo=True)
             .order_by("id")
             .values_list("pk", flat=True)
         )
@@ -409,7 +409,7 @@ def _fechar_o_periodo(fornecedor, inicio, fim, motivo, texto):
         if not Bloqueio.objects.filter(fornecedor=fornecedor, profissional__isnull=True, inicio__lte=i, fim__gte=f).exists():
             salvar_bloqueio(Bloqueio(fornecedor=fornecedor, inicio=i, fim=f, motivo=motivo_do_bloqueio))
     # Onde ficou cliente com um profissional, os colegas dele também param.
-    profissionais = Profissional.objects.filter(fornecedor=fornecedor, funcao=Profissional.Funcao.ATENDE, ativo=True).order_by("id")
+    profissionais = Profissional.objects.filter(fornecedor=fornecedor, atende=True, ativo=True).order_by("id")
     for profissional in profissionais:
         dele = [(i, f) for p, i, f in ocupados if p == profissional.pk]
         for i, f in _menos(_livres(inicio, fim, dele), da_loja):

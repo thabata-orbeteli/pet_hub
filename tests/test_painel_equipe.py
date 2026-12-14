@@ -120,7 +120,7 @@ def equipe(client, db):
 def _segundo_profissional(d):
     """O segundo pet da mesma reserva no Pet Shop, em paralelo: outro profissional,
     senão a exclusion constraint recusa no fim do teste."""
-    return Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE)
+    return Profissional.objects.create(fornecedor=d.fornecedor_a_fixo, nome="Rafael", atende=True)
 
 
 def _reserva(fornecedor, cliente, pet, inicio, **kwargs):

@@ -170,7 +170,7 @@ def _lado(agenda, x):
         mudanca="não atende mais às segundas",
         inicio_atingido=agendamento.inicio,
     )
-    motorista = Profissional.objects.create(fornecedor=fixo, nome=f"Motorista {x}", funcao=Profissional.Funcao.DIRIGE)
+    motorista = Profissional.objects.create(fornecedor=fixo, nome=f"Motorista {x}", dirige=True)
     viagem = ViagemTaxiDog.objects.create(
         fornecedor=fixo,
         veiculo=d.veiculo,

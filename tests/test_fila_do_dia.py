@@ -100,7 +100,7 @@ def d(duas_empresas, relogio):
         hora_fim=datetime.time(12),
     )
     duas_empresas.rafael = Profissional.objects.create(
-        fornecedor=duas_empresas.fornecedor_a_fixo, nome="Rafael", funcao=Profissional.Funcao.ATENDE
+        fornecedor=duas_empresas.fornecedor_a_fixo, nome="Rafael", atende=True
     )
     duas_empresas.relogio = relogio
     return duas_empresas
@@ -375,6 +375,33 @@ def test_menu_oferece_so_recurso_livre(d, bob):
     [unidade] = [a for a in agenda_do_dia(d.membro_dono_a, HOJE) if a.fornecedor == d.fornecedor_a_fixo]
     cartao_bob = next(c for c in unidade.cartoes if c.agendamento == bob)
     assert cartao_bob.livres == (d.rafael,)
+
+
+def test_menu_nao_oferece_quem_esta_dirigindo_o_taxi_dog(d, bob):
+    """G134 (T-091) — o fio `agenda_do_dia` → `recursos_livres(..., dirigindo)`: com
+    o Rafael (atende e dirige) numa viagem que cruza o banho do Bob, o menu não o
+    oferece; com a viagem encostada no fim do banho (borda `[)`), oferece."""
+    from agendamentos.models import SentidoViagem, ViagemTaxiDog
+    from fornecedores.models import Veiculo
+
+    Profissional.objects.filter(pk=d.rafael.pk).update(dirige=True)
+    veiculo = Veiculo.objects.create(fornecedor=d.fornecedor_a_fixo, apelido="Kombi", placa="KOM1B11", capacidade_pets=4)
+    viagem = ViagemTaxiDog.objects.create(
+        fornecedor=d.fornecedor_a_fixo, veiculo=veiculo, motorista=d.rafael, data=HOJE,
+        sentido=SentidoViagem.IDA, janela_inicio=local_(10, 59), janela_fim=local_(12),
+    )
+
+    def livres():
+        [unidade] = [a for a in agenda_do_dia(d.membro_dono_a, HOJE) if a.fornecedor == d.fornecedor_a_fixo]
+        return next(c for c in unidade.cartoes if c.agendamento == bob).livres
+
+    assert livres() == ()  # um minuto de sobreposição já tira
+    ViagemTaxiDog.objects.filter(pk=viagem.pk).delete()
+    ViagemTaxiDog.objects.create(
+        fornecedor=d.fornecedor_a_fixo, veiculo=veiculo, motorista=d.rafael, data=HOJE,
+        sentido=SentidoViagem.IDA, janela_inicio=local_(11), janela_fim=local_(12),
+    )
+    assert livres() == (d.rafael,)
 
 
 def test_remanejar_para_livre_registra_previsto_e_foi(client, d, bob):
