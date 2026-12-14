@@ -91,8 +91,8 @@ def _url(h):
 def _pronto(h, *pets):
     """O carrinho como a C3 deixa: os pets dentro, cada um com o banho."""
     for pet in pets:
-        h.client.post(f"{_carrinho(h.fornecedor)}pets/", {"pet": pet.pk})
-        h.client.post(f"{_carrinho(h.fornecedor)}pets/{pet.pk}/", {"servico": [h.banho.pk]})
+        h.client.post(f"{_carrinho(h.fornecedor)}pets/", {"pet": pet.uuid})
+        h.client.post(f"{_carrinho(h.fornecedor)}pets/{pet.uuid}/", {"servico": [h.banho.pk]})
 
 
 def _parada(h, dia, hora, minuto=0, vagas=1, fornecedor=None, regiao=None):
@@ -129,7 +129,7 @@ def _pagina(h, **consulta):
 
 
 def _escolher(h, parada, *pets):
-    return h.client.post(_url(h), {"parada": parada.pk, "pet": [pet.pk for pet in pets]})
+    return h.client.post(_url(h), {"parada": parada.uuid, "pet": [pet.uuid for pet in pets]})
 
 
 def _texto(html):
@@ -138,7 +138,7 @@ def _texto(html):
 
 def _li(html, parada):
     """O trecho do horário de UMA parada — cada `<li>` leva `data-parada`."""
-    inicio = html.index(f'data-parada="{parada.pk}"')
+    inicio = html.index(f'data-parada="{parada.uuid}"')
     fim = html.find('data-parada="', inicio + 1)
     return html[inicio:] if fim == -1 else html[inicio:fim]
 
@@ -162,15 +162,15 @@ def test_parada_lotada_nao_aparece_e_a_livre_sim(horario, abertas):
 
     html = _pagina(horario)
 
-    assert f'data-parada="{abertas.terca.pk}"' in html  # controle: a livre está lá
-    assert f'data-parada="{horario.parada_a.pk}"' not in html
+    assert f'data-parada="{abertas.terca.uuid}"' in html  # controle: a livre está lá
+    assert f'data-parada="{horario.parada_a.uuid}"' not in html
     assert _faixa(horario.parada_a) not in html
 
 
 @pytest.mark.django_db
 def test_post_numa_parada_que_lotou_entre_a_grade_e_o_clique_recarrega_sem_ela(horario, abertas):
     _pronto(horario, horario.pet)
-    assert f'data-parada="{horario.parada_a.pk}"' in _pagina(horario)  # controle: estava na grade
+    assert f'data-parada="{horario.parada_a.uuid}"' in _pagina(horario)  # controle: estava na grade
     _ocupar(horario, horario.parada_a)  # alguém ganhou a corrida
 
     resposta = _escolher(horario, horario.parada_a, horario.pet)
@@ -179,7 +179,7 @@ def test_post_numa_parada_que_lotou_entre_a_grade_e_o_clique_recarrega_sem_ela(h
     assert resposta["Location"] == _url(horario)
     html = _pagina(horario)
     assert "Esse horário não está mais disponível" in html
-    assert f'data-parada="{horario.parada_a.pk}"' not in html
+    assert f'data-parada="{horario.parada_a.uuid}"' not in html
     assert 'aria-current="true"' not in html  # nada foi guardado
     assert horario.client.get(f"{_base(horario.fornecedor)}/confirmar/").status_code == 302
 
@@ -236,7 +236,7 @@ def test_um_pet_so_escolhe_pela_faixa_sem_palavra_a_mais(horario):
     li = _li(_pagina(horario), horario.parada_a)
 
     assert "os dois" not in li and "Só " not in li and "Cabe" not in li
-    assert f'name="pet" value="{horario.pet.pk}"' in li
+    assert f'name="pet" value="{horario.pet.uuid}"' in li
 
 
 @pytest.mark.django_db
@@ -324,9 +324,9 @@ def test_horario_fora_da_janela_nao_aparece(horario):
     html = _pagina(horario)
 
     for livre in (dentro, ultimo_dia_dentro):
-        assert f'data-parada="{livre.pk}"' in html  # controles: a borda de dentro aparece
+        assert f'data-parada="{livre.uuid}"' in html  # controles: a borda de dentro aparece
     for fora in (cedo, ultimo_dia_fora, depois):
-        assert f'data-parada="{fora.pk}"' not in html
+        assert f'data-parada="{fora.uuid}"' not in html
 
 
 @pytest.mark.django_db
@@ -341,8 +341,8 @@ def test_teto_da_antecedencia_e_inclusivo_na_grade_e_na_escolha(horario):
 
     html = _pagina(horario)
 
-    assert f'data-parada="{no_teto.pk}"' in html
-    assert f'data-parada="{depois_do_teto.pk}"' not in html
+    assert f'data-parada="{no_teto.uuid}"' in html
+    assert f'data-parada="{depois_do_teto.uuid}"' not in html
     _escolher(horario, no_teto, horario.pet)  # a outra porta: a escolha relê a mesma janela
     assert 'aria-current="true"' in _li(_pagina(horario), no_teto)
     assert horario.client.get(f"{_base(horario.fornecedor)}/confirmar/").status_code == 200
@@ -376,8 +376,8 @@ def test_parada_de_outra_cidade_do_mesmo_fornecedor_nao_aparece_nem_e_escolhida(
 
     html = _pagina(horario)
 
-    assert f'data-parada="{abertas.terca.pk}"' in html  # controle: a da cidade do endereço está lá
-    assert f'data-parada="{la.pk}"' not in html
+    assert f'data-parada="{abertas.terca.uuid}"' in html  # controle: a da cidade do endereço está lá
+    assert f'data-parada="{la.uuid}"' not in html
     _recusada(horario, la)
 
 
@@ -385,13 +385,13 @@ def test_parada_de_outra_cidade_do_mesmo_fornecedor_nao_aparece_nem_e_escolhida(
 def test_parada_desativada_nao_aparece_nem_e_escolhida(horario, abertas):
     fechada = _parada(horario, datetime.date(2026, 9, 23), 10)
     _pronto(horario, horario.pet)
-    assert f'data-parada="{fechada.pk}"' in _pagina(horario)  # controle: ativa, aparecia
+    assert f'data-parada="{fechada.uuid}"' in _pagina(horario)  # controle: ativa, aparecia
     ParadaMovel.objects.filter(pk=fechada.pk).update(ativa=False)  # "fechar horário livre" (§3.5.3)
 
     html = _pagina(horario)
 
-    assert f'data-parada="{abertas.terca.pk}"' in html  # controle: as ativas continuam
-    assert f'data-parada="{fechada.pk}"' not in html
+    assert f'data-parada="{abertas.terca.uuid}"' in html  # controle: as ativas continuam
+    assert f'data-parada="{fechada.uuid}"' not in html
     assert "quarta, 23/09" not in html  # o dia que só tinha ela some
     _recusada(horario, fechada)
 
@@ -440,7 +440,7 @@ def test_endereco_de_outra_cidade_vira_texto_no_carrinho_e_nunca_e_o_da_grade(ho
     _escolher_endereco(horario, longe)  # o rádio nem existe; o POST forjado não muda a grade
     html = _pagina(horario)
     assert _onde(html) == "Rua do Tutor, 10"
-    assert f'data-parada="{abertas.terca.pk}"' in html
+    assert f'data-parada="{abertas.terca.uuid}"' in html
 
 
 @pytest.mark.django_db
@@ -481,7 +481,7 @@ def test_bairro_da_cidade_e_opcao_e_bairro_de_outra_cidade_e_texto(horario, aber
     assert "Fora da área. Esse lugar não atende Outra Cidade." in _texto(carrinho)
 
     _escolher_endereco(horario, no_bairro)
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)
+    assert f'data-parada="{abertas.terca.uuid}"' in _pagina(horario)
 
 
 @pytest.mark.django_db
@@ -505,7 +505,7 @@ def test_movel_por_bairro_so_oferece_o_bairro_declarado(horario, abertas):
     assert "Fora da área. Esse lugar não atende Cidade Teste." in _texto(carrinho)  # o da `agenda`: só a cidade
 
     _escolher_endereco(horario, no_centro)
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)
+    assert f'data-parada="{abertas.terca.uuid}"' in _pagina(horario)
 
 
 @pytest.mark.django_db
@@ -529,7 +529,7 @@ def test_cidade_desativada_tira_o_endereco_da_area(horario, abertas):
     """§3.8.2 — região desativada: a plataforma não sabe, então não promete. A área
     do móvel só conta região ativa (T-082)."""
     _pronto(horario, horario.pet)
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle
+    assert f'data-parada="{abertas.terca.uuid}"' in _pagina(horario)  # controle
     Regiao.objects.filter(pk=horario.regiao.pk).update(ativa=False)
 
     assert "Fora da área. Esse lugar não atende Cidade Teste." in _texto(_pagina_do_carrinho(horario))
@@ -598,7 +598,7 @@ def test_escolher_o_endereco_no_carrinho_guarda_sobrevive_a_recarregar_e_nao_mud
 def test_endereco_da_busca_entra_na_sessao_pelo_carrinho(horario, abertas):
     outro = endereco_em(horario.cliente, horario.regiao, logradouro="Rua da Busca")
 
-    horario.client.get(f"{_carrinho(horario.fornecedor)}?pet={horario.pet.pk}&servico={horario.banho.pk}&endereco={outro.pk}")
+    horario.client.get(f"{_carrinho(horario.fornecedor)}?pet={horario.pet.uuid}&servico={horario.banho.pk}&endereco={outro.uuid}")
 
     assert _onde(_pagina(horario)) == "Rua da Busca, 10"
 
@@ -630,7 +630,7 @@ def test_movel_sem_duracao_da_vaga_nao_mostra_horario_e_dispara_o_alarme(horario
     """O `clean()` barra o móvel sem `duracao_vaga_minutos`, o banco não (Admin antigo,
     `update()`): a tela não promete horário e o erro não é silencioso (§4.23)."""
     _pronto(horario, horario.pet)
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle: com a duração há grade
+    assert f'data-parada="{abertas.terca.uuid}"' in _pagina(horario)  # controle: com a duração há grade
     Fornecedor.objects.filter(pk=horario.fornecedor.pk).update(duracao_vaga_minutos=None)
 
     with caplog.at_level(logging.ERROR, logger="agendamentos.views"):
@@ -669,7 +669,7 @@ def test_post_num_movel_sem_duracao_da_vaga_volta_com_a_mensagem_e_nao_500(horar
     _pronto(horario, horario.pet)
     Fornecedor.objects.filter(pk=horario.fornecedor.pk).update(duracao_vaga_minutos=None)
 
-    resposta = horario.client.post(_url(horario), {"parada": abertas.terca.pk, "pet": [horario.pet.pk]}, follow=True)
+    resposta = horario.client.post(_url(horario), {"parada": abertas.terca.uuid, "pet": [horario.pet.uuid]}, follow=True)
 
     assert resposta.status_code == 200
     assert "A Móvel ainda não abriu horários." in _texto(resposta.content.decode())
@@ -699,7 +699,7 @@ def test_carrinho_vazio_ou_incompleto_volta_ao_carrinho_com_mensagem(horario, ab
     resposta = horario.client.get(_url(horario))  # vazio
     assert resposta.status_code == 302 and resposta["Location"] == _carrinho(horario.fornecedor)
 
-    horario.client.post(f"{_carrinho(horario.fornecedor)}pets/", {"pet": horario.pet.pk})  # pet sem serviço
+    horario.client.post(f"{_carrinho(horario.fornecedor)}pets/", {"pet": horario.pet.uuid})  # pet sem serviço
     resposta = horario.client.get(_url(horario), follow=True)
     assert resposta.redirect_chain[-1][0] == _carrinho(horario.fornecedor)
     assert "Marque ao menos um serviço" in resposta.content.decode()
@@ -760,7 +760,7 @@ def test_tirar_pet_do_carrinho_derruba_a_escolha(horario, abertas):
     _escolher(horario, abertas.dupla, horario.pet, horario.mel)
     assert 'aria-current="true"' in _pagina(horario)  # controle
 
-    horario.client.post(f"{_carrinho(horario.fornecedor)}pets/{horario.mel.pk}/remover/")
+    horario.client.post(f"{_carrinho(horario.fornecedor)}pets/{horario.mel.uuid}/remover/")
 
     assert 'aria-current="true"' not in _pagina(horario)
 
@@ -771,7 +771,7 @@ def test_trocar_so_a_observacao_nao_derruba_a_escolha(horario, abertas):
     _escolher(horario, abertas.terca, horario.pet)
 
     horario.client.post(
-        f"{_carrinho(horario.fornecedor)}pets/{horario.pet.pk}/", {"servico": [horario.banho.pk], "observacao": "tosa"}
+        f"{_carrinho(horario.fornecedor)}pets/{horario.pet.uuid}/", {"servico": [horario.banho.pk], "observacao": "tosa"}
     )
 
     assert 'aria-current="true"' in _pagina(horario)
@@ -841,13 +841,13 @@ def test_endereco_alheio_e_404_na_grade_e_no_carrinho(horario, abertas, alheio):
     do_outro = endereco_em(alheio.cliente, horario.regiao)
     _pronto(horario, horario.pet)
 
-    assert horario.client.get(_url(horario), {"endereco": do_outro.pk}).status_code == 404
+    assert horario.client.get(_url(horario), {"endereco": do_outro.uuid}).status_code == 404
     assert horario.client.get(_url(horario), {"endereco": "abc"}).status_code == 404
     assert (
-        horario.client.get(_carrinho(horario.fornecedor), {"pet": horario.pet.pk, "endereco": do_outro.pk}).status_code
+        horario.client.get(_carrinho(horario.fornecedor), {"pet": horario.pet.uuid, "endereco": do_outro.uuid}).status_code
         == 404
     )
-    assert horario.client.get(_url(horario), {"endereco": horario.endereco.pk}).status_code == 302  # controle
+    assert horario.client.get(_url(horario), {"endereco": horario.endereco.uuid}).status_code == 302  # controle
 
 
 @pytest.mark.django_db
@@ -857,7 +857,7 @@ def test_pet_alheio_e_pet_fora_do_carrinho_sao_404_no_post(horario, abertas, alh
     assert _escolher(horario, abertas.terca, alheio.pet).status_code == 404
     assert _escolher(horario, abertas.terca, horario.mel).status_code == 404  # é do tutor, mas não está no carrinho
     assert _escolher(horario, abertas.terca).status_code == 404  # sem pet nenhum
-    assert horario.client.post(_url(horario), {"parada": abertas.terca.pk, "pet": "abc"}).status_code == 404
+    assert horario.client.post(_url(horario), {"parada": abertas.terca.uuid, "pet": "abc"}).status_code == 404
     assert _escolher(horario, abertas.terca, horario.pet).status_code == 302  # controle
 
 
@@ -867,11 +867,11 @@ def test_parada_de_outro_fornecedor_e_404_e_nada_e_guardado(horario, abertas):
     _pronto(horario, horario.pet)
 
     assert _escolher(horario, de_b, horario.pet).status_code == 404
-    assert horario.client.post(_url(horario), {"parada": "abc", "pet": horario.pet.pk}).status_code == 404
-    assert horario.client.post(_url(horario), {"pet": horario.pet.pk}).status_code == 404
+    assert horario.client.post(_url(horario), {"parada": "abc", "pet": horario.pet.uuid}).status_code == 404
+    assert horario.client.post(_url(horario), {"pet": horario.pet.uuid}).status_code == 404
 
     assert 'aria-current="true"' not in _pagina(horario)
-    assert f'data-parada="{abertas.terca.pk}"' in _pagina(horario)  # controle: a do próprio fornecedor aparece
+    assert f'data-parada="{abertas.terca.uuid}"' in _pagina(horario)  # controle: a do próprio fornecedor aparece
 
 
 @pytest.mark.django_db
@@ -891,9 +891,9 @@ def test_sessao_com_endereco_e_escolha_alheios_e_ignorada(horario, abertas, alhe
     html = resposta.content.decode()
 
     assert resposta.status_code == 200
-    assert f'data-parada="{abertas.terca.pk}"' in html  # controle: o endereço do tutor segue valendo
+    assert f'data-parada="{abertas.terca.uuid}"' in html  # controle: o endereço do tutor segue valendo
     assert "Rua do Outro Tutor" not in html
-    assert f'<option value="{do_outro.pk}"' not in html
+    assert str(do_outro.uuid) not in html  # nem pelo identificador público
     assert 'aria-current="true"' not in html
     assert "Rex" not in html
 
@@ -925,7 +925,7 @@ def test_lixo_na_sessao_nao_derruba_a_tela(horario, abertas, lixo):
 
     html = _pagina(horario)
 
-    assert f'data-parada="{abertas.terca.pk}"' in html  # cai no endereço padrão, e a grade aparece
+    assert f'data-parada="{abertas.terca.uuid}"' in html  # cai no endereço padrão, e a grade aparece
     assert horario.client.get(f"{_base(horario.fornecedor)}/confirmar/").status_code == 302
 
 
@@ -943,7 +943,7 @@ ROTAS = [
 def _chamar(h, parada, metodo, sufixo, corpo, client=None):
     url = f"{_base(h.fornecedor)}/{sufixo}"
     corpo = {
-        chave: valor.format(pet=h.pet.pk, parada=parada.pk) if isinstance(valor, str) else valor
+        chave: valor.format(pet=h.pet.uuid, parada=parada.uuid) if isinstance(valor, str) else valor
         for chave, valor in corpo.items()
     }
     chamada = getattr(client or h.client, metodo)

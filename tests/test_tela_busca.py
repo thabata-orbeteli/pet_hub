@@ -108,7 +108,7 @@ def test_sem_pet_nao_ha_preco_nem_a_partir_de(tela):
 
 @pytest.mark.django_db
 def test_com_pet_sem_servicos_nao_ha_preco(tela):
-    html = _html(tela.client.get(URL, {"pet": tela.pet.pk}))
+    html = _html(tela.client.get(URL, {"pet": tela.pet.uuid}))
 
     assert "A Móvel" in html
     assert "R$" not in html
@@ -117,7 +117,7 @@ def test_com_pet_sem_servicos_nao_ha_preco(tela):
 
 @pytest.mark.django_db
 def test_com_pet_e_servicos_o_preco_e_o_da_composicao_de_cada_fornecedor(tela):
-    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [tela.banho.pk]}))
+    html = _html(tela.client.get(URL, {"pet": tela.pet.uuid, "servico": [tela.banho.pk]}))
 
     for fornecedor in (tela.fornecedor_a_movel, tela.fornecedor_b_movel):
         esperado = compor_atendimento(fornecedor, tela.pet, [tela.banho], hoje_parede()).preco_centavos
@@ -132,7 +132,7 @@ def test_servico_bloqueado_para_o_pet_e_descartado_sem_quebrar_a_tela(tela):
     URL (ou sobrado de outro pet) não vira 500 nem preço: a busca roda sem ele."""
     bloqueado = Servico.objects.get(slug="tosa-maquina")
 
-    resposta = tela.client.get(URL, {"pet": tela.pet.pk, "servico": [bloqueado.pk]})
+    resposta = tela.client.get(URL, {"pet": tela.pet.uuid, "servico": [bloqueado.pk]})
 
     html = _html(resposta)
     assert resposta.status_code == 200
@@ -158,7 +158,7 @@ def test_id_de_servico_que_nao_e_numero_ascii_e_ignorado_sem_500(tela, como):
     """T-053 — "²", o pk do banho escrito em outro alfabeto e um id de 5.000 dígitos:
     a busca roda sem o filtro. Sem serviço não há preço, então "R$" ausente prova que
     nem o pk que os dígitos de outro alfabeto apontam foi aplicado."""
-    resposta = tela.client.get(URL, {"pet": tela.pet.pk, "servico": [IDS_INVALIDOS[como](tela.banho.pk)]})
+    resposta = tela.client.get(URL, {"pet": tela.pet.uuid, "servico": [IDS_INVALIDOS[como](tela.banho.pk)]})
 
     html = _html(resposta)
     assert resposta.status_code == 200
@@ -169,7 +169,7 @@ def test_id_de_servico_que_nao_e_numero_ascii_e_ignorado_sem_500(tela, como):
 @pytest.mark.django_db
 def test_id_de_servico_ascii_continua_filtrando(tela):
     """Controle do anterior: o mesmo pk, em dígitos ASCII, põe o preço na tela."""
-    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [str(tela.banho.pk)]}))
+    html = _html(tela.client.get(URL, {"pet": tela.pet.uuid, "servico": [str(tela.banho.pk)]}))
 
     assert reais(9000) in _card(html, "A Móvel")
 
@@ -181,7 +181,7 @@ def test_id_invalido_ao_lado_de_um_valido_nao_derruba_o_valido(tela, como):
     inteira também passaria nos testes acima."""
     servicos = [IDS_INVALIDOS[como](tela.banho.pk), str(tela.banho.pk)]
 
-    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": servicos}))
+    html = _html(tela.client.get(URL, {"pet": tela.pet.uuid, "servico": servicos}))
 
     assert reais(9000) in _card(html, "A Móvel")
 
@@ -226,7 +226,7 @@ def test_pet_de_outro_tutor_e_404(tela):
     _, outro = _tutor("outro_tutor", "11966665555")
     pet_alheio = _labrador(outro, nome="Rex")
 
-    assert tela.client.get(URL, {"pet": pet_alheio.pk}).status_code == 404
+    assert tela.client.get(URL, {"pet": pet_alheio.uuid}).status_code == 404
 
 
 @pytest.mark.django_db
@@ -234,7 +234,7 @@ def test_endereco_de_outro_tutor_e_404(tela):
     _, outro = _tutor("outro_tutor", "11966665555")
     endereco_alheio = endereco_em(outro, tela.regiao)
 
-    assert tela.client.get(URL, {"endereco": endereco_alheio.pk}).status_code == 404
+    assert tela.client.get(URL, {"endereco": endereco_alheio.uuid}).status_code == 404
 
 
 @pytest.mark.django_db
@@ -259,7 +259,7 @@ def test_endereco_sem_regiao_avisa_e_nao_chama_a_busca(tela, monkeypatch):
     monkeypatch.setattr("agendamentos.views.buscar_fornecedores", nao_deveria_ser_chamada)
     sem_regiao = endereco_em(tela.cliente, None, apelido="Sítio")
 
-    resposta = tela.client.get(URL, {"endereco": sem_regiao.pk})
+    resposta = tela.client.get(URL, {"endereco": sem_regiao.uuid})
 
     assert resposta.status_code == 200
     assert "Ainda não atendemos esse endereço." in _html(resposta)
@@ -276,7 +276,7 @@ def test_endereco_padrao_define_a_regiao_quando_nada_foi_escolhido_e_o_parametro
     praia = endereco_em(tela.cliente, cidade_vazia, apelido="Praia")
 
     padrao = _html(tela.client.get(URL))
-    escolhido = _html(tela.client.get(URL, {"endereco": praia.pk}))
+    escolhido = _html(tela.client.get(URL, {"endereco": praia.uuid}))
 
     assert "A Móvel" in padrao
     assert "A Móvel" not in escolhido and "Nenhum pet shop atende Cidade Vazia" in escolhido
@@ -291,8 +291,8 @@ def test_o_endereco_que_vai_ao_carrinho_e_o_da_regiao_buscada(tela):
 
     html = _html(tela.client.get(URL))
 
-    assert f"endereco={tela.endereco.pk}" in html  # o da cidade buscada, não o da Praia
-    assert f"endereco={praia.pk}" not in html
+    assert f"endereco={tela.endereco.uuid}" in html  # o da cidade buscada, não o da Praia
+    assert f"endereco={praia.uuid}" not in html
 
 
 @pytest.mark.django_db
@@ -307,7 +307,7 @@ def test_tutor_sem_endereco_na_cidade_buscada_vai_ao_carrinho_sem_endereco_de_ou
     html = _html(tela.client.get(URL))
 
     assert "A Móvel" in html and "/carrinho/" in html
-    assert f"endereco={praia.pk}" not in html and "endereco=" not in html
+    assert f"endereco={praia.uuid}" not in html and "endereco=" not in html
 
 
 @pytest.mark.django_db
@@ -315,7 +315,7 @@ def test_cidade_escolhida_por_botao_vence_o_endereco_padrao_e_nao_e_desfeita_ao_
     cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
 
     tela.client.post("/busca/regiao/", {"cidade": str(cidade_vazia.uuid)})
-    depois_de_trocar_o_pet = _html(tela.client.get(URL, {"pet": tela.pet.pk}))
+    depois_de_trocar_o_pet = _html(tela.client.get(URL, {"pet": tela.pet.uuid}))
 
     assert "Nenhum pet shop atende Cidade Vazia" in depois_de_trocar_o_pet
 
@@ -354,7 +354,7 @@ def test_lista_vazia_diz_claramente_e_a_busca_grava(tela):
     cidade_vazia = Regiao.objects.create(nome="Cidade Vazia", uf="SP", tipo=Regiao.Tipo.CIDADE)
     endereco = endereco_em(tela.cliente, cidade_vazia, apelido="Praia")
 
-    html = _html(tela.client.get(URL, {"endereco": endereco.pk}))
+    html = _html(tela.client.get(URL, {"endereco": endereco.uuid}))
 
     assert "Nenhum pet shop atende Cidade Vazia" in html
     assert BuscaSemResultado.objects.filter(regiao=cidade_vazia).count() == 1
@@ -365,7 +365,7 @@ def test_lista_vazia_diz_claramente_e_a_busca_grava(tela):
 
 @pytest.mark.django_db
 def test_requisicao_htmx_devolve_so_o_fragmento_da_lista(tela):
-    resposta = tela.client.get(URL, {"pet": tela.pet.pk}, HTTP_HX_REQUEST="true")
+    resposta = tela.client.get(URL, {"pet": tela.pet.uuid}, HTTP_HX_REQUEST="true")
 
     html = _html(resposta)
     assert "<html" not in html
@@ -408,11 +408,11 @@ def test_restauracao_de_historico_do_htmx_recebe_a_pagina_inteira(tela):
 
 @pytest.mark.django_db
 def test_card_leva_ao_carrinho_do_fornecedor_com_a_query_atual(tela):
-    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": [tela.banho.pk]}))
+    html = _html(tela.client.get(URL, {"pet": tela.pet.uuid, "servico": [tela.banho.pk]}))
 
     link = f"/fornecedores/{tela.fornecedor_a_movel.uuid}/carrinho/?"
     assert link in _card(html, "A Móvel")
-    assert f"pet={tela.pet.pk}" in _card(html, "A Móvel")
+    assert f"pet={tela.pet.uuid}" in _card(html, "A Móvel")
 
 
 @pytest.mark.django_db
@@ -433,11 +433,11 @@ def test_rotas_do_fornecedor_abrem_pelo_uuid_e_a_pk_ou_uuid_alheio_e_404(tela):
     for chave in (fornecedor.pk, uuid.uuid4(), "nao-e-uuid"):
         base = f"/fornecedores/{chave}"
         assert tela.client.get(f"{base}/carrinho/").status_code == 404, chave
-        assert tela.client.post(f"{base}/carrinho/pets/", {"pet": tela.pet.pk}).status_code == 404, chave
-        assert tela.client.post(f"{base}/carrinho/pets/{tela.pet.pk}/").status_code == 404, chave
-        assert tela.client.post(f"{base}/carrinho/pets/{tela.pet.pk}/remover/").status_code == 404, chave
+        assert tela.client.post(f"{base}/carrinho/pets/", {"pet": tela.pet.uuid}).status_code == 404, chave
+        assert tela.client.post(f"{base}/carrinho/pets/{tela.pet.uuid}/").status_code == 404, chave
+        assert tela.client.post(f"{base}/carrinho/pets/{tela.pet.uuid}/remover/").status_code == 404, chave
         assert tela.client.get(f"{base}/horario/").status_code == 404, chave
-        assert tela.client.post(f"{base}/horario/", {"pet": tela.pet.pk}).status_code == 404, chave
+        assert tela.client.post(f"{base}/horario/", {"pet": tela.pet.uuid}).status_code == 404, chave
         assert tela.client.get(f"{base}/confirmar/").status_code == 404, chave
 
 
@@ -472,10 +472,10 @@ def _tela_vazia(tela):
 def test_recarregar_e_trocar_filtro_nao_criam_linha_nova(tela):
     a, end_a, _, _ = _tela_vazia(tela)
 
-    tela.client.get(URL, {"endereco": end_a.pk})
-    tela.client.get(URL, {"endereco": end_a.pk})  # recarga
-    tela.client.get(URL, {"endereco": end_a.pk, "pet": tela.pet.pk}, HTTP_HX_REQUEST="true")  # filtro por HTMX
-    tela.client.get(URL, {"endereco": end_a.pk, "pet": tela.pet.pk, "servico": tela.banho.pk}, HTTP_HX_REQUEST="true")
+    tela.client.get(URL, {"endereco": end_a.uuid})
+    tela.client.get(URL, {"endereco": end_a.uuid})  # recarga
+    tela.client.get(URL, {"endereco": end_a.uuid, "pet": tela.pet.uuid}, HTTP_HX_REQUEST="true")  # filtro por HTMX
+    tela.client.get(URL, {"endereco": end_a.uuid, "pet": tela.pet.uuid, "servico": tela.banho.pk}, HTTP_HX_REQUEST="true")
 
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 1
 
@@ -485,13 +485,13 @@ def test_outra_regiao_e_outro_dia_criam_linha(tela, relogio):
     """Controle: a trava é por região + dia, não um 'já gravou alguma vez'."""
     a, end_a, b, end_b = _tela_vazia(tela)
 
-    tela.client.get(URL, {"endereco": end_a.pk})
-    tela.client.get(URL, {"endereco": end_b.pk})
+    tela.client.get(URL, {"endereco": end_a.uuid})
+    tela.client.get(URL, {"endereco": end_b.uuid})
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 1
     assert BuscaSemResultado.objects.filter(regiao=b).count() == 1
 
     relogio.momento += datetime.timedelta(days=1)
-    tela.client.get(URL, {"endereco": end_a.pk})
+    tela.client.get(URL, {"endereco": end_a.uuid})
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
 
 
@@ -499,11 +499,11 @@ def test_outra_regiao_e_outro_dia_criam_linha(tela, relogio):
 def test_outro_visitante_conta_a_sua_demanda(tela, client):
     """Controle: dois visitantes na mesma região e dia são duas linhas."""
     a, end_a, _, _ = _tela_vazia(tela)
-    tela.client.get(URL, {"endereco": end_a.pk})
+    tela.client.get(URL, {"endereco": end_a.uuid})
 
     outro = client.__class__()
     outro.force_login(tela.user)
-    outro.get(URL, {"endereco": end_a.pk})
+    outro.get(URL, {"endereco": end_a.uuid})
 
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
 
@@ -533,10 +533,10 @@ def test_virada_do_dia_e_a_de_parede(tela, relogio):
 
     a, end_a, _, _ = _tela_vazia(tela)
     relogio.momento = instante_local(HOJE, datetime.time(23, 59))
-    tela.client.get(URL, {"endereco": end_a.pk})
+    tela.client.get(URL, {"endereco": end_a.uuid})
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 1
     relogio.momento = instante_local(HOJE + datetime.timedelta(days=1), datetime.time(0, 1))
-    tela.client.get(URL, {"endereco": end_a.pk})
+    tela.client.get(URL, {"endereco": end_a.uuid})
     assert BuscaSemResultado.objects.filter(regiao=a).count() == 2
 
 
@@ -589,8 +589,8 @@ def test_com_endereco_o_movel_por_bairro_aparece_sem_a_linha_ou_nao_aparece(tela
     no_centro = endereco_em(tela.cliente, centro, apelido="Centro")
     na_vila = endereco_em(tela.cliente, vila, apelido="Vila")
 
-    html_centro = _html(tela.client.get(URL, {"endereco": no_centro.pk}))
-    html_vila = _html(tela.client.get(URL, {"endereco": na_vila.pk}))
+    html_centro = _html(tela.client.get(URL, {"endereco": no_centro.uuid}))
+    html_vila = _html(tela.client.get(URL, {"endereco": na_vila.uuid}))
 
     assert 'data-fornecedor="A Móvel"' in html_centro and 'data-fornecedor="B Móvel"' in html_centro
     assert ALGUNS_BAIRROS not in html_centro
@@ -607,7 +607,7 @@ def test_busca_escreve_o_artigo_do_sexo_do_pet(tela, sexo, artigo):
 
     Pet.objects.filter(pk=tela.pet.pk).update(sexo=sexo)
 
-    html = _html(tela.client.get(URL, {"pet": tela.pet.pk, "servico": tela.banho.pk}))
+    html = _html(tela.client.get(URL, {"pet": tela.pet.uuid, "servico": tela.banho.pk}))
     texto = " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
     assert f"Para {artigo}Thor: R$ 90,00" in texto

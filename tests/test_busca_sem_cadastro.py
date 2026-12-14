@@ -251,7 +251,7 @@ def test_visitante_nao_tem_filtro_de_pet_e_pet_e_endereco_de_tutor_sao_ignorados
     endereco = endereco_em(perfil, cidade.regiao, logradouro="Rua Secreta")
     _escolher(client, cidade.regiao)
 
-    resposta = client.get(BUSCA, {"pet": pet.pk, "endereco": endereco.pk, "servico": "1"})
+    resposta = client.get(BUSCA, {"pet": pet.uuid, "endereco": endereco.uuid, "servico": "1"})
 
     assert resposta.status_code == 200
     html = _html(resposta)
@@ -511,8 +511,8 @@ def _rotas_do_agendamento(fornecedor):
     return [
         ("get", f"{base}/carrinho/"),
         ("post", f"{base}/carrinho/pets/"),
-        ("post", f"{base}/carrinho/pets/1/"),
-        ("post", f"{base}/carrinho/pets/1/remover/"),
+        ("post", f"{base}/carrinho/pets/{uuid.uuid4()}/"),
+        ("post", f"{base}/carrinho/pets/{uuid.uuid4()}/remover/"),
         ("post", f"{base}/carrinho/ida-e-volta/"),
         ("get", f"{base}/horario/"),
         ("post", f"{base}/horario/"),

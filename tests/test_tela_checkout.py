@@ -91,15 +91,15 @@ def _base(fornecedor):
 def _pronto(h, *pets, client=None, observacao=None):
     client = client or h.client
     for pet in pets:
-        client.post(f"{_base(h.fornecedor)}/carrinho/pets/", {"pet": pet.pk})
+        client.post(f"{_base(h.fornecedor)}/carrinho/pets/", {"pet": pet.uuid})
         dados = {"servico": [h.banho.pk]}
         if observacao is not None:
             dados["observacao"] = observacao
-        client.post(f"{_base(h.fornecedor)}/carrinho/pets/{pet.pk}/", dados)
+        client.post(f"{_base(h.fornecedor)}/carrinho/pets/{pet.uuid}/", dados)
 
 
 def _escolher_parada(h, parada, *pets, client=None):
-    return (client or h.client).post(f"{_base(h.fornecedor)}/horario/", {"parada": parada.pk, "pet": [p.pk for p in pets]})
+    return (client or h.client).post(f"{_base(h.fornecedor)}/horario/", {"parada": parada.uuid, "pet": [p.uuid for p in pets]})
 
 
 def _confirmar(h, client=None):
@@ -170,7 +170,7 @@ def test_o_fixo_cria_a_reserva_com_o_profissional_do_plano_e_a_loja_como_onde(ag
     client.force_login(agenda.cliente.user)
     _pronto(loja, loja.pet)
     inicio = datetime.datetime.combine(DIA, datetime.time(10), tzinfo=fuso_parede())
-    client.post(f"{_base(loja.fornecedor)}/horario/", {"inicio": inicio.isoformat(), "arranjo": "so", "pet": [loja.pet.pk]})
+    client.post(f"{_base(loja.fornecedor)}/horario/", {"inicio": inicio.isoformat(), "arranjo": "so", "pet": [loja.pet.uuid]})
 
     reserva = _reserva_criada(_postar(loja))
 
@@ -536,7 +536,7 @@ def test_agendar_pet_de_outro_tutor_ou_pela_pk_e_404_e_nada_entra(movel):
 @pytest.mark.django_db
 def test_agendar_nao_mexe_no_carrinho_de_outro_pet_shop(movel):
     outro_fornecedor = movel.fornecedor_a_fixo
-    movel.client.post(f"{_base(outro_fornecedor)}/carrinho/pets/", {"pet": movel.thor.pk})
+    movel.client.post(f"{_base(outro_fornecedor)}/carrinho/pets/", {"pet": movel.thor.uuid})
     antes = movel.client.session[f"carrinho:{outro_fornecedor.uuid}"]
 
     movel.client.get(f"{_base(movel.fornecedor)}/carrinho/agendar/", {"pet": str(movel.mel.uuid)})
@@ -683,13 +683,13 @@ def loja_so_um(agenda, relogio, client):
 
 
 def _taxi_dog(loja):
-    loja.client.post(f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(loja.casa.pk)})
+    loja.client.post(f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(loja.casa.uuid)})
 
 
 def _escolher_fixo(loja, hora, *pets):
     inicio = datetime.datetime.combine(DIA, datetime.time(hora), tzinfo=fuso_parede())
     return loja.client.post(
-        f"{_base(loja.fornecedor)}/horario/", {"inicio": inicio.isoformat(), "arranjo": "so", "pet": [p.pk for p in pets]}
+        f"{_base(loja.fornecedor)}/horario/", {"inicio": inicio.isoformat(), "arranjo": "so", "pet": [p.uuid for p in pets]}
     )
 
 
@@ -773,7 +773,7 @@ def test_endereco_do_taxi_dog_que_saiu_da_area_entre_o_confirmar_e_o_post_nao_cr
     trabalho = endereco_em(loja.cliente, loja.jardim, apelido="Trabalho", logradouro="Rua do Trabalho", numero="20")
     _pronto(loja, loja.pet)
     loja.client.post(
-        f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(trabalho.pk)}
+        f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(trabalho.uuid)}
     )
     _escolher_fixo(loja, 10, loja.pet)
     html = _confirmar(loja)
@@ -806,7 +806,7 @@ def test_endereco_do_taxi_dog_que_saiu_da_area_sem_padrao_na_area_volta_ao_carri
     Endereco.objects.filter(pk=loja.casa.pk).update(padrao=False)
     _pronto(loja, loja.pet)
     loja.client.post(
-        f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(trabalho.pk)}
+        f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/", {"taxi_dog": "1", "endereco": str(trabalho.uuid)}
     )
     _escolher_fixo(loja, 10, loja.pet)
     vista = _conferencia(_confirmar(loja))

@@ -45,7 +45,7 @@
         <select name="pet" id="id_pet" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
             <option value="">Sem pet</option>
             {% for p in pets %}
-            <option value="{{ p.pk }}"{% if p.pk == pet.pk %} selected{% endif %}>{{ p.nome }}</option>
+            <option value="{{ p.uuid }}"{% if p.pk == pet.pk %} selected{% endif %}>{{ p.nome }}</option>
             {% endfor %}
         </select>
     </div>
