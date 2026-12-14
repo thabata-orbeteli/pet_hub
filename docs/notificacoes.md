@@ -508,7 +508,7 @@ cedo é também a mais barata.**
 > | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
 > | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
-> | Não comparecimento declarado | *"Os outros R$ 145,00 voltam para você"* |
+> | Não comparecimento declarado | ✅ *"O {pet shop} devolve os outros R$ 145,00 pelo Pix, em até 24 horas."* — no lugar de *"voltam para você"*; o prazo conta da declaração *(13/12/2026, Thábata, `architecture.md` G143)* |
 > | Endereço novo da loja | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
 > | Fechar o dia, reserva que ainda não foi paga | texto novo, abaixo — *"não há nada a pagar"* |
 >
@@ -721,7 +721,7 @@ tela do tutor e para o pedido de remarcação aceito (N13) — as duas são esco
 > O Pet Shop Bicho Feliz registrou que o **Thor** não compareceu sábado, 30/08, entre
 > 14h00 e 14h10.
 > Do total de **R$ 290,00**, foi retido **50% — R$ 145,00**.
-> Os outros **R$ 145,00** voltam para você.
+> O Pet Shop Bicho Feliz devolve os outros **R$ 145,00** pelo Pix, em até 24 horas.
 > Não foi isso que aconteceu?
 > `[ Contestar ]` — até **domingo, 31/08, 14h00**.
  
@@ -776,7 +776,7 @@ O contato da equipe vem da configuração (`docs/arch/telas.md` §17.11.19 H).
 
 | E-mail | Quando sai | O que diz |
 |---|---|---|
-| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) | que o cadastro foi aprovado, e o que ainda falta para aparecer na busca (catálogo, vagas) |
+| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) — até o back-office (T-072), pela ação *"Aprovar"* do Django Admin | que o cadastro foi aprovado e, se falta, *"Para aparecer na busca, falta montar o catálogo."* — **só o catálogo**: vaga aberta não é condição para aparecer (§17.11.19 item 6) *(13/12/2026, Thábata — Dúvida 3 da T-070; dizia "catálogo, vagas")* |
 | **Cadastro recusado** | a dona recusa, **com o motivo** | o motivo e o caminho para corrigir e reenviar |
 | **Conta excluída** | **antes** de apagar o e-mail da conta (`docs/arch/seguranca-lgpd.md` §16.4.1) | *"Sua conta foi excluída"* + *"Se não foi você que pediu, fale com a equipe: {contato}"*; **sem prometer recuperação** |
 

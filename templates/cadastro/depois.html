@@ -1,0 +1,23 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 12 · CT4, CD4 (T-070). Catálogo e Horários (Vagas no Pet Móvel) podem ficar para depois da aprovação (A4). "Agora" abre a tela do painel; "Fazer depois" segue.{% endcomment %}
+{% block passo %}
+<section class="space-y-3 rounded-xl border border-border bg-surface-raised p-4" data-pode-depois>
+    {% if feito %}
+    {% include "cadastro/_estado.html" with estado="Feito" %}
+    {% else %}
+    {% include "cadastro/_estado.html" with estado="Depois" %}
+    {% endif %}
+    {% if etapa == "catalogo" %}
+    <p class="text-base">Serviços, preço e tempo por porte e pelagem, e o que você atende. Leva uns 15 minutos.</p>
+    <p class="text-base">Sem isso, o pet shop é aprovado mas não aparece na busca. O painel mostra o que falta.</p>
+    {% else %}
+    <p class="text-base">{% if movel %}As vagas da van: em que cidade ela está em cada dia, e quantos atendimentos cabem.{% else %}Os dias e horários em que a loja atende.{% endif %}</p>
+    <p class="text-base">Dá para abrir depois da aprovação, pelo painel.</p>
+    {% endif %}
+</section>
+<div class="mt-6 space-y-3">
+    <a href="{{ url_agora }}" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">{% if etapa == "catalogo" %}{% if feito %}Editar o catálogo{% else %}Montar o catálogo agora{% endif %}{% elif feito %}Editar {% if movel %}as vagas{% else %}os horários{% endif %}{% else %}Abrir {% if movel %}as vagas{% else %}os horários{% endif %} agora{% endif %}</a>
+    <a href="{{ url_seguir }}" class="flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">{% if feito %}Continuar{% else %}Fazer depois da aprovação{% endif %}</a>
+    <a href="{{ url_voltar }}" class="flex min-h-toque w-full items-center justify-center px-4 font-semibold text-brand-primary">Voltar</a>
+</div>
+{% endblock %}

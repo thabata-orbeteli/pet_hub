@@ -330,7 +330,7 @@ Vem antes da T-070, da T-076 e da T-090, que constroem em cima do modelo.
 
 **Referência.** `docs/arch/modelagem-dados.md` §3.2 · `docs/arch/concorrencia-agenda.md` §10.2,
 §10.8 D2, §10.9 · `docs/arch/telas.md` §17.11.10, §17.11.12, §17.11.13, §17.11.19 item 28 ·
-`architecture.md` G134, G143.
+`architecture.md` G134, G144.
 
 **Pronto quando.**
 - testes: `atende` e `dirige` com o CHECK de pelo menos um; o banco recusa banho × viagem da
@@ -342,8 +342,7 @@ Vem antes da T-070, da T-076 e da T-090, que constroem em cima do modelo.
 - tela: *"De quem"* na folha *"Fechar"* de Horários (sem mock — pendência 40 (c)); a etapa
   *"Equipe"* do autocadastro (pendência 40).
 
-**Para se.** (migration — merge manual) · o #163 (T-070) ainda não entrou: a etapa *"Equipe"*
-espera por ele.
+**Para se.** (migration — merge manual).
 
 ### T-092 · contract da função do profissional: a coluna `funcao` sai do banco
 
@@ -378,43 +377,6 @@ não existe).
 > é a de dependência: **T-070 → T-071 → T-072 → T-073 → T-074 →
 > T-076 → T-075 → T-077 → T-078 → T-079**. *(A T-080 fica logo antes da T-014, na
 > E3.5.)* *(A T-069 fica logo depois da T-057, antes da T-013 — "Como usar".)*
-
-### T-070 · cadastro do fornecedor
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-financeiro` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** O fornecedor se cadastra sozinho: **`/para-pet-shops`**, as etapas (conta →
-empresa → onde atende → equipe e vans → catálogo → vagas → chave Pix → *"Enviar para análise"*),
-**rascunho**, envio, *"Cancelar envio e editar"*, e os **e-mails de aprovação e de recusa**
-(com o motivo).
-
-**Referência.** `docs/arch/telas.md` §17.11.19 A · `notificacoes.md` §10.1 ·
-`docs/arch/modelagem-dados.md` §3.1, §3.9.1.
-
-**Pronto quando.**
-- testes: enviar exige empresa, onde atende, equipe e vans e chave Pix (catálogo e vagas não);
-  em análise o cadastro é só leitura; *"Cancelar envio e editar"* volta a `RASCUNHO`; `RECUSADO`
-  corrige e volta a `EM_ANALISE`; Pet Móvel declara, por cidade, a cidade inteira ou bairros
-  (`docs/arch/modelagem-dados.md` §3.8.3); a mesma conta pode ser tutor e
-  dono; os e-mails de aprovação e recusa saem (backend de teste).
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A35)* **criar o fornecedor é
-  atômico:** `Fornecedor.save()` insere o fornecedor e depois as três `PoliticaCondicao`
-  padrão; fora do `atomic` do Admin, uma falha no segundo passo deixa um fornecedor sem as
-  políticas — a linha ausente que o §4.9 proíbe. O autocadastro cria dentro de
-  `transaction.atomic()` (ou o `save()` passa a abrir uma), com teste da falha no meio.
-- tela: `/para-pet-shops` e as etapas, nos três tamanhos — pendência **14**.
-
-**Para se.** depois da T-069 e da T-080 · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **14** e **35**, item (a). *(13/12/2026,
-G134)* A etapa *"Equipe"* com as duas funções (caixas, não escolha de uma só) e o Pet Móvel
-exigindo quem dirige é da **T-091**, que ajusta este cadastro depois que ele entrar.
 
 ### T-071 · chave Pix e mudanças pendentes
 
@@ -493,6 +455,9 @@ configuração** (§17.11.19 H).
 - testes:
   - toda ação → 403 para tutor e fornecedor;
   - recusa sem motivo é recusada;
+  - aprovar e recusar mandam os e-mails do cadastro: `services.aprovar/recusar` com
+    `url_base=request.build_absolute_uri("/")` — sem ele nada sai (T-070, #163; hoje só a ação
+    *"Aprovar"* do Admin passa, §17.11.19 item 7);
   - toda ação gera uma linha no histórico;
   - o link de redefinição gerado no back-office vale uma vez e expira como o do e-mail;
   - *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A33)* **aprovar exige chave
@@ -525,7 +490,18 @@ telefone, e ficha) e o **"Movimentado pelo app"** por fornecedor — Pix confirm
 devoluções, com reservas, pets atendidos e ticket médio, em 7 dias, 30 dias e no mês; **nunca
 "ganhos"**. E o botão ***"Devolvi o Pix"*** na reserva cancelada, na agenda do pet shop, com o
 valor calculado preenchido — é ele que registra a devolução *(13/12/2026, Thábata;
-§17.11.19 item 23a)*.
+§17.11.19 item 23a)*. **O valor é um campo editável**, pré-preenchido com o cálculo
+da escada, de **R$ 0,01 até o total do Pix** da reserva; **o movimentado desconta o valor
+digitado**, não o calculado *(13/12/2026, Thábata — pendência 38)*. Vale também para o
+*"Devolvi o Pix"* do cartão *"Devolver pelo Pix"* do fechamento do dia (T-035, #162, já na
+`main`), que hoje marca a devolução sem valor (o valor fixo da `ReservaFechada`): os dois botões
+passam a gravar o valor digitado, com a mesma regra. **O cartão é um só para todo Pix a
+devolver** *(13/12/2026, Thábata, G143)*: além do cancelamento e do fechamento do dia, o **não
+comparecimento** (o resto do Pix, em até 24 horas da declaração) e a **contestação aceita** (os
+outros 50%, em até 24 horas da decisão do admin, T-034) — uma linha por pet e por motivo; a
+soma das devoluções do mesmo Pix não passa do total; a vencida só o dono vê
+(`agenda-do-dia.html` V1–V8). A folha de declarar não comparecimento
+(`templates/painel/_dialogos_fila.html`) ganha a frase do `fila-do-dia.html` F3, sem valor.
 
 **Referência.** `docs/arch/telas.md` §17.11.19 E · `architecture.md` §4.20.
 
@@ -535,8 +511,15 @@ valor calculado preenchido — é ele que registra a devolução *(13/12/2026, T
   - *(13/12/2026)* só a devolução marcada com *"Devolvi o Pix"* desconta; o período segue a
     data do Pix confirmado; reservas e ticket médio só com Pix confirmado (expiradas fora);
     pets atendidos só `CONCLUIDO` (§17.11.19 item 23a);
-  - *"Devolvi o Pix"* só aparece em reserva cancelada com valor a devolver, e só para a equipe
-    daquele pet shop;
+  - *"Devolvi o Pix"* só aparece onde há Pix a devolver — reserva cancelada, não comparecimento
+    e contestação aceita *(13/12/2026, G143)* —, e só para o dono daquele pet shop;
+  - *(13/12/2026, G143)* o prazo é de 24 horas do cancelamento, da declaração do não
+    comparecimento ou da decisão da contestação; a soma das devoluções do mesmo Pix não passa do
+    total (no serviço, na view e no banco);
+  - *(13/12/2026)* o valor do *"Devolvi o Pix"* vem pré-preenchido com a escada, aceita de
+    R$ 0,01 até o total do Pix (0, negativo e acima do total recusados no serviço, na view e no
+    banco) e é o valor digitado que o movimentado desconta — nos dois botões (reserva cancelada
+    e fechamento do dia da T-035);
   - a ficha do cliente → 403 para quem não é da equipe.
 - tela: fichas e lista de clientes — pendência **15**; e o *"Devolvi o Pix"* na agenda do pet
   shop, nos três tamanhos — pendência **38**.

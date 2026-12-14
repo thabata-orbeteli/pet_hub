@@ -389,6 +389,11 @@ atende e dirige.
    no meio, a folha oferece só os horários livres dele.
 5. `/admin/` → Profissional → Paulo: desmarcar *"dirige"* com uma viagem dele por vir é recusado
    (*"Paulo é motorista do taxi dog em {data} às {h}. Troque o motorista da viagem antes."*).
+6. Autocadastro (`/para-pet-shops`, conta nova, celular) → *Pet Móvel* → *"Equipe e vans"*: com
+   uma van e uma pessoa só com *"Atende"*, o *"Continuar"* diz *"Falta: uma pessoa que dirige a
+   van."*; editar a pessoa e marcar também *"Dirige a van"* libera — a lista mostra *"Atende e
+   dirige a van"*. No Pet Shop as caixas são *"Atende"* e *"Dirige o taxi dog"*, e ninguém que
+   dirige é exigido.
 
 **Admin** (desktop)
 1. `/admin/` mostra o Studio com as 3 vans e as paradas só em Santo André, e o Bom Pelo com o

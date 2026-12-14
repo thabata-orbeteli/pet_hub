@@ -1,0 +1,68 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}cadastro-fornecedor.html 9 (Pet Shop), 10 e 11 (Pet Móvel) · CT3, CD3 (T-070). Cada pessoa faz uma coisa só: atende ou dirige o taxi dog (§3.2). Ninguém aqui tem login: os logins da equipe são da T-076. "Continuar" fica desativado e diz o que falta.{% endcomment %}
+{% block passo %}
+{% if movel %}
+<section aria-labelledby="titulo-vans" class="space-y-3" data-vans>
+    <h2 id="titulo-vans" class="text-titulo font-semibold">Vans</h2>
+    {% if vans %}
+    <ul class="divide-y divide-border rounded-xl border border-border bg-surface-raised">
+        {% for van in vans %}
+        <li class="flex min-h-toque items-center justify-between gap-3 px-4 py-2">
+            <span class="flex items-center gap-3"><span aria-hidden="true" class="inline-flex size-8 items-center justify-center rounded-full bg-surface font-semibold">V</span><span class="font-medium">{{ van.apelido }}</span></span>
+            <a href="{% url 'cadastro_editar_van' van.uuid %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Editar<span class="sr-only"> {{ van.apelido }}</span></a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="rounded-xl border-2 border-dashed border-border p-4 text-base">Nenhuma van cadastrada. Cadastre suas vans primeiro: são elas que limitam quantos horários você abre ao mesmo tempo.</p>
+    {% endif %}
+    <form method="post" action="{% url 'cadastro_equipe' %}" class="space-y-3 rounded-xl border border-border p-4" data-adicionar-van>
+        {% csrf_token %}
+        <p class="font-semibold">Adicionar van</p>
+        {% include "cadastro/_campo.html" with nome="apelido" rotulo="Apelido da van" valor=valores.apelido erro=erros.van_apelido maxlength=50 placeholder="Van 1" %}
+        <button type="submit" name="acao" value="van" class="inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Adicionar</button>
+    </form>
+</section>
+{% endif %}
+
+<section aria-labelledby="titulo-pessoas" class="{% if movel %}mt-6 {% endif %}space-y-3" data-pessoas>
+    <h2 id="titulo-pessoas" class="text-titulo font-semibold">{% if movel %}Quem vai na van{% else %}Quem trabalha na loja{% endif %}</h2>
+    {% if movel %}<p class="text-base">A van precisa de alguém que dirige. Pode ser a mesma pessoa que atende (banho e tosa).</p>{% else %}<p class="text-base">A pessoa atende (banho e tosa), dirige o taxi dog ou faz as duas coisas.</p>{% endif %}
+    {% if pessoas %}
+    <ul class="divide-y divide-border rounded-xl border border-border bg-surface-raised">
+        {% for p in pessoas %}
+        <li class="flex min-h-toque items-center justify-between gap-3 px-4 py-2">
+            <span class="flex items-center gap-3"><span aria-hidden="true" class="inline-flex size-8 items-center justify-center rounded-full bg-surface font-semibold">{{ p.obj.nome|first|upper }}</span><span><span class="block font-medium">{{ p.obj.nome }}</span><span class="block text-sm text-text-muted">{{ p.funcao }}</span></span></span>
+            <a href="{% url 'cadastro_editar_pessoa' p.obj.uuid %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Editar<span class="sr-only"> {{ p.obj.nome }}</span></a>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="rounded-xl border-2 border-dashed border-border p-4 text-base">Cadastre quem atende para abrir horários.</p>
+    {% endif %}
+    <form method="post" action="{% url 'cadastro_equipe' %}" class="space-y-3 rounded-xl border border-border p-4" data-adicionar-pessoa>
+        {% csrf_token %}
+        <p class="font-semibold">Adicionar pessoa</p>
+        {% include "cadastro/_campo.html" with nome="nome" rotulo="Nome" valor=valores.nome erro=erros.pessoa_nome maxlength=150 placeholder="Maria" %}
+        <fieldset>
+            <legend class="text-sm font-medium text-text-main">O que faz <span class="font-normal text-text-muted">(pode marcar as duas)</span></legend>
+            <div class="mt-1 flex gap-2">
+                {% for campo, rotulo, marcada in funcoes %}
+                <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised px-2 text-center text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                    <input type="checkbox" name="{{ campo }}"{% if marcada %} checked{% endif %} class="sr-only">{{ rotulo }}
+                </label>
+                {% endfor %}
+            </div>
+            {% if erros.pessoa_funcao %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.pessoa_funcao }}</p>{% endif %}
+        </fieldset>
+        <button type="submit" name="acao" value="pessoa" class="inline-flex min-h-toque items-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Adicionar</button>
+    </form>
+    <p class="text-sm text-text-muted">Ninguém aqui precisa de login: quem usa o painel no dia a dia entra com a conta do pet shop.</p>
+    {% if movel %}<p class="text-sm text-text-muted">No Pet Móvel não há taxi dog: a van já vai até o tutor.</p>{% endif %}
+</section>
+
+<form method="post" action="{% url 'cadastro_equipe' %}" id="form-passo">
+    {% csrf_token %}
+    {% include "cadastro/_continuar.html" with nome_botao="acao" valor_botao="continuar" %}
+</form>
+{% endblock %}

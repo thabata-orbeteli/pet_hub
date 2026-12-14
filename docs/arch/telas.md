@@ -635,7 +635,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   Depois de fechar: *"Agenda de {nome} fechada em {data}. A loja segue com os outros."*; nas
   próximas semanas o dia mostra *"{nome} · fechado das 8h às 9h"*. O fechamento **recorrente**
   por pessoa (toda segunda das 8h às 9h) continua no horário por profissional do Admin
-  (`architecture.md` G143). ⚠️ **Nasceu sem mock**, no padrão da folha P5 — layout com o
+  (`architecture.md` G144). ⚠️ **Nasceu sem mock**, no padrão da folha P5 — layout com o
   designer (pendência 40 (c)).
 - ✅ **A capacidade do Pet Shop cai nos horários de viagem** *(G134)*: quem atende e dirige sai
   da grade na janela da viagem dele (`docs/arch/concorrencia-agenda.md` §10.8 D2). O *"3
@@ -699,7 +699,8 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   *"Concluir e chamar o {próximo}"* (`notificacoes.md` §6.1); *"Previsto {hora} · combinado
   {hora}"* quando a fila desliza (`architecture.md` §4.17, `docs/arch/modelagem-dados.md` §3.6.9); **aviso de 1h de atraso** (C8); *"Não
   compareceu"* **só após o fim do bloco + 15 min, até o fim do dia** (`cancelamentos.md` §4.1,
-  `architecture.md` §4.2); **remanejar** van ou profissional pelo menu *"…"* (só os livres —
+  `architecture.md` §4.2) — a devolução do resto do Pix vai para o cartão *"Devolver pelo Pix"*
+  do dono, em até 24 horas da declaração (§17.11.19 item 23a, `fila-do-dia.html` F3); **remanejar** van ou profissional pelo menu *"…"* (só os livres —
   ✅ *(G134)* "livre" é **sem banho e sem viagem do taxi dog** no horário; registra *"Previsto ·
   Foi"*, `docs/arch/concorrencia-agenda.md` §10.10 item 4); *"Trânsito pesado hoje"* e *"Vai atrasar no trajeto?"* (+15/+30/+45,
   `notificacoes.md` §6.4).
@@ -807,7 +808,9 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   remarcar, outros pet shops ou estorno integral; **sem custo** (§7.3).
 - **Avaliação:** estrelas + comentário, **uma por pet**, só do pet shop (§17.11.7).
 - **Contestar não comparecimento:** começa pelo total (`architecture.md` §4.20), prazo de **24 horas corridas** da declaração (§6.3, 12/12/2026),
-  o admin resolve, o repasse espera a janela.
+  o admin resolve, o repasse espera a janela. **Aceita, o pet shop devolve os outros R$ X em até
+  24 horas da decisão do admin**, pelo cartão *"Devolver pelo Pix"* da agenda (§17.11.19 item 23a,
+  `agenda-do-dia.html` V8) *(13/12/2026, Thábata, G143)*.
 - ✅ **Quem devolve, no MVP** *(`docs/telas.md`, pendência 5 e pergunta 12 ·
   `tutor-agendamentos.html` B, B2, C, C2, C3, C4, E, E2, G)*: cancelar, remarcar e contestar dizem
   **quem devolve e em quanto tempo** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
@@ -920,8 +923,21 @@ pessoa da plataforma com acesso ao back-office.
 3. **Etapas:** conta → empresa (nome, razão social, CNPJ, telefone, tipo Pet Shop ou Pet Móvel)
    → onde atende → equipe e vans → catálogo → vagas → chave Pix → *"Enviar para análise"*. **Dá
    para salvar como rascunho e continuar depois.**
+
+   3a. **O tipo (Pet Shop ou Pet Móvel) troca à vontade no rascunho enquanto onde atende, equipe e
+   vans, catálogo e horários estão vazios; depois de preencher qualquer um deles, trava**, com o
+   aviso *"O tipo não muda depois de preencher..."*. **Por quê:** trocar depois apagaria o que não
+   serve no outro tipo (vans, área, horários), e nada se apaga em silêncio. Descartado: trocar
+   sempre, apagando depois de uma confirmação. *(13/12/2026, Thábata — Dúvida 2 da T-070.)*
 4. **Obrigatórios para enviar:** empresa, onde atende, equipe e vans, chave Pix. **Catálogo e
-   vagas podem ficar para depois da aprovação.**
+   vagas podem ficar para depois da aprovação.** *"Equipe e vans"* fica feita com **uma pessoa
+   que atende**, e no Pet Móvel também **uma van e uma pessoa que dirige** — pode ser a mesma que
+   atende. Cada pessoa marca **"Atende"**, **"Dirige o taxi dog"** (Pet Shop) ou **"Dirige a
+   van"** (Pet Móvel), ou as duas caixas. *(13/12/2026, Thábata — G134; aplicado na T-091.)*
+
+   4a. **Pet Shop com CEP fora das cidades do piloto é recusado no cadastro**, com a mesma frase do
+   tutor: *"Ainda não atendemos aqui."* Descartado: aceitar e deixar a dona decidir na análise.
+   *(13/12/2026, Thábata — Dúvida 4 da T-070.)*
 5. **Status:** `RASCUNHO → EM_ANALISE → APROVADO | RECUSADO`.
    - `RECUSADO` corrige e volta a `EM_ANALISE`.
    - `APROVADO ↔ PAUSADO`.
@@ -943,7 +959,10 @@ pessoa da plataforma com acesso ao back-office.
    (`architecture.md` §6, 09/12/2026).
 7. **A aprovação é sempre manual, pela dona.** **A recusa exige motivo, que o fornecedor vê.**
    Aviso de aprovação e de recusa **por e-mail** (o WhatsApp real é step 2;
-   `notificacoes.md` §10.1), e o estado aparece no painel.
+   `notificacoes.md` §10.1), e o estado aparece no painel. **Até o back-office (T-072), a porta
+   da aprovação é a ação *"Aprovar"* do Django Admin, e é ela que manda o e-mail**; a T-072 passa
+   a mandar pelo back-office. *(13/12/2026, Thábata — Dúvida 5 da T-070.)* O e-mail de aprovação
+   cita **só o catálogo** como o que falta (item 6; Dúvida 3 da T-070).
 8. **CNPJ já cadastrado é recusado** — **no cadastro e na troca de CNPJ**, com a mensagem *"Este CNPJ já está
    cadastrado na {BRAND.name}. Se a empresa já tem conta, fale com a equipe."* (`{BRAND.name}` =
    *Auzza* hoje). **`Empresa.cnpj` é único.** **Por quê:** na multi-unidade (`docs/arch/roadmap.md` §8.19) as
@@ -960,6 +979,12 @@ pessoa da plataforma com acesso ao back-office.
 11. **Uma conta por celular. A mesma conta pode ser tutor e dono**, com a troca *"Meus pets /
     Meu pet shop"* (T-075). O modelo já permite: `PerfilCliente` e `Membro` são tabelas
     independentes (`docs/arch/modelagem-dados.md` §3.1).
+
+    11a. **A conta do dono é a conta de tutor:** o passo 1 do cadastro é o *"Criar conta"* do
+    tutor (mesmos campos e erros), e por isso cria também o `PerfilCliente` — é lá que o celular
+    mora e é único. Todo dono é também tutor (vê *"Agendamentos"* e *"Minha conta"*). Descartado:
+    dono sem `PerfilCliente`, com o celular numa coluna nova (migration, e a unicidade entre duas
+    tabelas vira regra de serviço). *(13/12/2026, Thábata — Dúvida 1 da T-070.)*
 
 **B. Chave Pix** → **T-071**
 
@@ -1026,6 +1051,19 @@ pessoa da plataforma com acesso ao back-office.
        o valor calculado pela escada já preenchido** *(13/12/2026, Thábata)*. Ex.: a Mel cancelou
        e tem R$ 60 a devolver; o pet shop faz o Pix de volta pelo banco e toca *"Devolvi o Pix"*;
        o movimentado desconta os R$ 60. Construção: **T-073**.
+       **O valor preenchido é um campo que o dono corrige**, se devolveu outro (de R$ 0,01 até o
+       total do Pix), e **o movimentado desconta o valor confirmado** *(13/12/2026, Thábata,
+       pendência 38)*. Ex.: o pet shop abriu mão da retenção e devolveu os R$ 80 inteiros → o
+       movimentado da Mel fica R$ 0. A marcação mora no cartão *"Devolver pelo Pix"* do topo da
+       agenda, só do dono, o mesmo do *"Fechar o dia"* (`agenda-do-dia.html` V1–V8).
+       **Vale para todo Pix a devolver, não só o da reserva cancelada** *(13/12/2026, Thábata,
+       G143)*: o **não comparecimento** (o pet shop fica com 50% e devolve o resto, **em até 24
+       horas da declaração**) e a **contestação aceita** (devolve os outros 50%, **em até 24 horas
+       da decisão do admin**) entram no mesmo cartão, com o mesmo campo editável, e descontam do
+       movimentado. **Uma linha por pet e por motivo** — o não comparecimento e a contestação são
+       por pet, e a mesma reserva pode ter duas linhas. **A soma das devoluções do mesmo Pix não
+       passa do total dele**: na contestação aceita, o campo vai até o que resta. A devolução
+       vencida **só o dono vê** — nenhum aviso para a equipe da plataforma.
     2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*). Ex.: Pix
        confirmado em 30/11 para um banho em 02/12 entra em novembro.
     3. **"Reservas" e o ticket médio contam só as reservas com Pix confirmado**; as expiradas

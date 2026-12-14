@@ -1,0 +1,12 @@
+{# cadastro-fornecedor.html 26 (T-070, notificacoes.md §10.1). O motivo é o que a equipe escreveu ao recusar. O contato da equipe entra quando ele existir em configuração (§17.11.19 H, T-072). #}
+<!DOCTYPE html>
+<html lang="pt-br">
+<body style="font-family: Arial, sans-serif; color: #17201F;">
+    <p style="font-size: 20px; font-weight: bold;">{{ BRAND.name }}</p>
+    <p>Olá, {{ primeiro_nome }}.</p>
+    <p>O cadastro do {{ fornecedor.nome }} ainda não pôde ser liberado pela equipe {{ BRAND.de }}.</p>
+    <p style="font-weight: bold; margin-bottom: 4px;">Motivo</p>
+    <p style="margin-top: 0; white-space: pre-line;">{{ motivo }}</p>
+    <p><a href="{{ link }}" class="min-h-toque" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0E5A5C; color: #ffffff; font-weight: bold; text-decoration: none;">Corrigir e reenviar</a></p>
+</body>
+</html>

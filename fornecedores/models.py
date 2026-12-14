@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q, Value
 from django.db.models.functions import Mod
 from django.db.models.lookups import Exact
@@ -386,15 +386,21 @@ class Fornecedor(ModeloBase):
             raise ValidationError(erros)
 
     def save(self, *args, **kwargs):
-        eh_novo = self._state.adding
-        super().save(*args, **kwargs)
-        if eh_novo:
-            # Import local: services importa models (Fornecedor, PoliticaCondicao),
-            # o inverso fecharia o ciclo. Fica no save(), não só no Admin, porque
-            # o invariante do §4.9 (nunca linha ausente) não pode depender de
-            # quem criou o Fornecedor — Admin, ORM direto ou fixture de teste.
-            from .services import criar_politicas_condicao_padrao
+        if not self._state.adding:
+            super().save(*args, **kwargs)
+            return
+        # Import local: services importa models (Fornecedor, PoliticaCondicao),
+        # o inverso fecharia o ciclo. Fica no save(), não só no Admin, porque
+        # o invariante do §4.9 (nunca linha ausente) não pode depender de
+        # quem criou o Fornecedor — Admin, ORM direto, autocadastro ou fixture.
+        from .services import criar_politicas_condicao_padrao
 
+        # T-070 (A35, `docs/status.md` §13): inserir o fornecedor e as três
+        # políticas é UM passo. Fora de um `atomic`, uma falha no segundo deixaria
+        # um fornecedor sem as políticas — a linha ausente que o §4.9 proíbe. Dentro
+        # do `atomic` de quem chama, vira um savepoint.
+        with transaction.atomic():
+            super().save(*args, **kwargs)
             criar_politicas_condicao_padrao(self)
 
     @property

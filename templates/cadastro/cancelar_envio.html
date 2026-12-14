@@ -1,0 +1,12 @@
+{% extends "cadastro/_status_base.html" %}
+{% comment %}cadastro-fornecedor.html 19 (T-070). A confirmação diz o que acontece (sai da fila da equipe) e como voltar.{% endcomment %}
+{% block titulo_status %}Cancelar o envio?{% endblock %}
+{% block status %}
+<h1 class="mt-1 font-display text-titulo-pagina font-bold">Cancelar o envio?</h1>
+<p class="mt-2 text-base">O cadastro volta a ser rascunho e sai da fila da equipe. Depois de editar, é só enviar de novo.</p>
+<form method="post" action="{% url 'cadastro_cancelar_envio' %}" class="mt-6 space-y-3">
+    {% csrf_token %}
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Cancelar envio e editar</button>
+    <a href="{% url 'cadastro_fornecedor' %}" class="flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Manter em análise</a>
+</form>
+{% endblock %}

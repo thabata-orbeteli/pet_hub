@@ -1,0 +1,23 @@
+{% extends "cadastro/_base_passo.html" %}
+{% comment %}"Editar" de uma pessoa da equipe (cadastro-fornecedor.html 9, 10 · T-070): nome, o que faz, e remover. No rascunho não há reserva; quem já está nos horários não sai sem antes sair de lá.{% endcomment %}
+{% block passo %}
+<form method="post" class="space-y-4" novalidate data-editar-pessoa>
+    {% csrf_token %}
+    {% include "cadastro/_campo.html" with nome="nome" rotulo="Nome" valor=valores.nome erro=erros.nome maxlength=150 %}
+    <fieldset>
+        <legend class="text-sm font-medium text-text-main">O que faz <span class="font-normal text-text-muted">(pode marcar as duas)</span></legend>
+        <div class="mt-1 flex gap-2">
+            {% for campo, rotulo, marcada in funcoes %}
+            <label class="flex min-h-toque flex-1 cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised px-2 text-center text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                <input type="checkbox" name="{{ campo }}"{% if marcada %} checked{% endif %} class="sr-only">{{ rotulo }}
+            </label>
+            {% endfor %}
+        </div>
+        {% if erros.funcao %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.funcao }}</p>{% endif %}
+    </fieldset>
+    {% if erros.remover %}<p class="text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.remover }}</p>{% endif %}
+    <button type="submit" name="acao" value="salvar" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Salvar</button>
+    <button type="submit" name="acao" value="remover" class="flex min-h-toque w-full items-center justify-center rounded-lg border border-danger px-4 font-semibold text-danger">Remover {{ pessoa.nome }}</button>
+    <a href="{% url 'cadastro_equipe' %}" class="flex min-h-toque w-full items-center justify-center px-4 font-semibold text-brand-primary">Voltar</a>
+</form>
+{% endblock %}

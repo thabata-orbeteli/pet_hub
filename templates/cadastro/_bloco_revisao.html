@@ -1,0 +1,9 @@
+{% comment %}Um bloco de "Revisar e enviar" (cadastro-fornecedor.html 15, 16): título, estado (ícone + palavra), o resumo e "Editar". Variáveis: titulo, estado, url, conteudo (texto) ou o bloco "linhas".{% endcomment %}
+<li class="rounded-xl border border-border bg-surface-raised p-4" data-bloco="{{ titulo }}">
+    <div class="flex items-center justify-between gap-3">
+        <h2 class="text-base font-semibold">{{ titulo }}</h2>
+        {% include "cadastro/_estado.html" with estado=estado %}
+    </div>
+    <p class="mt-1 text-sm text-text-main">{{ conteudo }}</p>
+    {% if url %}<a href="{{ url }}" class="mt-1 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Editar<span class="sr-only"> {{ titulo }}</span></a>{% endif %}
+</li>
