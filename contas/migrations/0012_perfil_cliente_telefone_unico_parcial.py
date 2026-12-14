@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("contas", "0010_alter_endereco_options_alter_membro_options_and_more"),
+        ("contas", "0011_contador_de_tentativas"),
     ]
 
     operations = [
