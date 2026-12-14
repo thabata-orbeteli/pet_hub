@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+{% comment %}T-071 — o segundo passo da ação "Aprovar a chave Pix nova / o CNPJ novo" do Admin (porta de emergência até o back-office da T-072). A dona confere o pendente (na chave, digita no app do banco, sem pagar, e confere se o recebedor é a razão social — §17.11.19 B13) e só então aprova; o valor que ela viu volta como `esperado`, e o serviço recusa se o pendente mudou no meio.{% endcomment %}
+{% block content %}
+<form method="post">{% csrf_token %}
+  {% if chave %}<p>Digite cada chave nova no app do banco, <strong>sem pagar</strong>, e confira se o recebedor é a razão social. Aprove só a que conferiu.</p>{% endif %}
+  <table>
+    <thead><tr><th>Fornecedor</th><th>Razão social</th><th>Atual</th><th>Nova · em análise</th></tr></thead>
+    <tbody>
+    {% for linha in linhas %}
+      <tr>
+        <td>{{ linha.fornecedor.nome }}<input type="hidden" name="_selected_action" value="{{ linha.fornecedor.pk }}"><input type="hidden" name="esperado_{{ linha.fornecedor.pk }}" value="{{ linha.esperado }}"></td>
+        <td>{{ linha.fornecedor.empresa.razao_social }}</td>
+        <td>{{ linha.atual|default:"—" }}</td>
+        <td>{{ linha.pendente|default:"nada pendente" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <input type="hidden" name="action" value="{{ acao }}">
+  <input type="hidden" name="confirmado" value="1">
+  <p><input type="submit" value="Aprovar" class="default min-h-toque"> <a href="" class="button cancel-link min-h-toque">Voltar</a></p>
+</form>
+{% endblock %}
