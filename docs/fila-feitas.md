@@ -78,3 +78,4 @@
 - T-035 · painel: fechar o dia, relatório básico, minha confiabilidade · #162
 - T-070 · cadastro do fornecedor · #163
 - T-071 · chave Pix e mudanças pendentes · #168
+- T-091 · função não exclusiva do profissional (atende e dirige) · #167
