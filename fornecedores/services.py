@@ -97,6 +97,16 @@ def _ler_coordenada(valor, campo, maxima, mensagem_fora_da_faixa):
     return numero.quantize(CASAS_DA_COORDENADA, rounding=ROUND_HALF_UP)
 
 
+def ler_coordenadas(latitude, longitude):
+    """`(latitude, longitude)` em `Decimal` de 6 casas, ou `CoordenadaRecusada`
+    com o campo — a leitura única da coordenada que a dona digita, na aprovação do
+    cadastro (A9) e na do endereço novo da loja (T-071)."""
+    return (
+        _ler_coordenada(latitude, "latitude", LATITUDE_MAXIMA, MENSAGEM_LATITUDE_FORA_DA_FAIXA),
+        _ler_coordenada(longitude, "longitude", LONGITUDE_MAXIMA, MENSAGEM_LONGITUDE_FORA_DA_FAIXA),
+    )
+
+
 @transaction.atomic
 def definir_coordenada(fornecedor, latitude, longitude):
     """Grava a coordenada da loja, digitada pela dona na aprovação (A9). A
@@ -115,8 +125,7 @@ def definir_coordenada(fornecedor, latitude, longitude):
     **Serviço da equipe da plataforma, sem escopo de empresa:** quem chama (a
     view da T-072) confere que é a equipe — um dono que chegasse aqui com o `pk`
     de outra loja mudaria a distância dela na busca (§16.1)."""
-    latitude = _ler_coordenada(latitude, "latitude", LATITUDE_MAXIMA, MENSAGEM_LATITUDE_FORA_DA_FAIXA)
-    longitude = _ler_coordenada(longitude, "longitude", LONGITUDE_MAXIMA, MENSAGEM_LONGITUDE_FORA_DA_FAIXA)
+    latitude, longitude = ler_coordenadas(latitude, longitude)
     atual = Fornecedor.objects.select_for_update().get(pk=fornecedor.pk)
     if atual.tipo != Fornecedor.Tipo.FIXO:
         raise CoordenadaRecusada(MENSAGEM_COORDENADA_SO_PET_SHOP)

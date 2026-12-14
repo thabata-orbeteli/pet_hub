@@ -56,6 +56,9 @@ from catalogo.services import PrecoETempo, compor_atendimento, definir_ancora, g
 from contas.models import Membro, PerfilCliente
 from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
+from fornecedores.cadastro import EnderecoDaLoja
+from fornecedores.chave_pix import TipoDeChave
+from fornecedores.mudancas import pedir_troca_de_chave_pix, pedir_troca_de_endereco
 from fornecedores.services import (
     aprovar,
     criar_atendimento_regiao,
@@ -120,6 +123,11 @@ NOME_DO_PET_QUE_FALECEU = "Pingo"
 PATINHAS_SCS = "Patinhas — SCS"
 AMIGO_FIEL = "Pet Shop Amigo Fiel (demo)"
 BANHO_E_CIA = "Banho & Cia (demo)"
+# T-071 — as mudanças pendentes do cenário de desenvolvimento (`_mudancas_pendentes`).
+CHAVE_PIX_NOVA_DO_SEED = "financeiro@amigofiel.test"
+ENDERECO_NOVO_DO_SEED = EnderecoDaLoja(
+    cep="09040-000", logradouro="Rua das Figueiras", numero="300", complemento="", bairro_texto="Jardim"
+)
 FAMILIA_LOJA = "Família — loja"
 FAMILIA_VAN = "Família — van"
 # Área por bairro (09/12/2026): o Pet Móvel que declara só alguns bairros numa
@@ -550,6 +558,7 @@ class Command(BaseCommand):
             self._completar_deslocamento_dos_moveis()
             self._completar_contato_e_pix()
             self._completar_coordenada_dos_pet_shops()
+            self._mudancas_pendentes()
             self._autoverificar()
             self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
@@ -1192,6 +1201,31 @@ class Command(BaseCommand):
         for fornecedor in Fornecedor.objects.filter(telefone_contato="").order_by("id"):
             fornecedor.telefone_contato = f"114000{fornecedor.pk % 10000:04d}"
             fornecedor.save(update_fields=["telefone_contato", "atualizado_em"])
+
+    def _mudancas_pendentes(self):
+        """T-071 (09/12/2026, Thábata — dados de teste sem montar nada no Admin): no
+        cenário de desenvolvimento, o Amigo Fiel pede uma chave Pix nova e o Banho &
+        Cia, um endereço novo da loja — os dois esperando a dona aprovar (§17.11.19
+        C16). Passam pelo serviço do dono (`fornecedores.mudancas`), nunca escritos à
+        mão. Só quando nunca houve: rodar de novo não refaz o pedido que a equipe já
+        aprovou ou recusou, nem o que o dono cancelou depois — o que já tem decisão no
+        histórico fica como está."""
+        for nome, pedir in (
+            (AMIGO_FIEL, self._pedir_chave_nova),
+            (BANHO_E_CIA, self._pedir_endereco_novo),
+        ):
+            fornecedor = Fornecedor.objects.filter(nome=nome, status=Fornecedor.Status.APROVADO).select_related("empresa").first()
+            if fornecedor is None or fornecedor.acoes_administrativas.filter(mudanca__isnull=False).exists():
+                continue
+            pedir(fornecedor)
+
+    def _pedir_chave_nova(self, fornecedor):
+        if fornecedor.empresa.chave_pix_nova is None:
+            pedir_troca_de_chave_pix(fornecedor.empresa, TipoDeChave.EMAIL, CHAVE_PIX_NOVA_DO_SEED, confirmou=True)
+
+    def _pedir_endereco_novo(self, fornecedor):
+        if fornecedor.endereco_novo_cep is None:
+            pedir_troca_de_endereco(fornecedor, ENDERECO_NOVO_DO_SEED)
 
     def _completar_coordenada_dos_pet_shops(self):
         """T-038 — todo Pet Shop do seed tem a coordenada da loja, que a dona

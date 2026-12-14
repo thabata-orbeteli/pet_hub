@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
+from django.template.response import TemplateResponse
 from django.forms.models import InlineForeignKeyField
 
 from agendamentos.services.parada_movel import (
@@ -11,6 +12,9 @@ from agendamentos.services.parada_movel import (
     salvar_duracao_vaga,
 )
 from catalogo.admin import ItemCatalogoInline
+
+from . import mudancas
+from .chave_pix import ROTULOS, ChaveRecusada, TipoDeChave, chave_para_exibir, cnpj_formatado, normalizar_chave
 
 from .models import (
     AcaoAdministrativa,
@@ -24,6 +28,8 @@ from .models import (
 )
 from .services import (
     AreaDeTaxiDogInvalida,
+    CadastroRecusado,
+    conferir_cnpj,
     TransicaoDeStatusInvalida,
     aprovar,
     pausar,
@@ -103,8 +109,52 @@ class FornecedorInline(admin.TabularInline):
     show_change_link = True
 
 
+class EmpresaForm(forms.ModelForm):
+    """Na criação, o CNPJ e a chave passam pelas MESMAS regras do cadastro (§4.1.1):
+
+    - CNPJ por `conferir_cnpj` — também recusa o CNPJ que outra empresa espera
+      aprovar (`cnpj_novo`); sem isto, aprovar a troca da outra estouraria o UNIQUE
+      (A34, `docs/status.md` §13);
+    - chave por `normalizar_chave`, com o tipo escolhido — formato de CPF recusado
+      (B12) e a chave gravada no formato do DICT.
+
+    Na empresa que já existe os dois só se leem (`get_readonly_fields`): a troca é
+    mudança pendente, e a primeira chave de quem não tem também (15a)."""
+
+    tipo_da_chave = forms.ChoiceField(
+        label="Tipo da chave Pix",
+        choices=[("", "—"), *((t.value, ROTULOS[t]) for t in TipoDeChave)],
+        required=False,
+        help_text="Obrigatório com a chave. Chave no formato de CPF é recusada.",
+    )
+
+    class Meta:
+        model = Empresa
+        fields = "__all__"
+
+    def clean_cnpj(self):
+        cnpj = self.cleaned_data.get("cnpj")
+        if self.instance.pk is not None or not cnpj:
+            return cnpj
+        try:
+            return conferir_cnpj(cnpj)
+        except CadastroRecusado as recusa:
+            raise forms.ValidationError(str(recusa)) from recusa
+
+    def clean(self):
+        dados = super().clean()
+        chave = dados.get("chave_pix")
+        if self.instance.pk is None and chave:
+            try:
+                dados["chave_pix"] = normalizar_chave(dados.get("tipo_da_chave"), chave)
+            except ChaveRecusada as recusa:
+                self.add_error("chave_pix", str(recusa))
+        return dados
+
+
 @admin.register(Empresa)
 class EmpresaAdmin(admin.ModelAdmin):
+    form = EmpresaForm
     list_display = ("razao_social", "cnpj", "subconta_gateway_id")
     search_fields = ("razao_social", "cnpj")
     # Mudança pendente só se lê aqui: quem a escreve, aprova e recusa é o
@@ -118,6 +168,13 @@ class EmpresaAdmin(admin.ModelAdmin):
         Na criação, o Admin ainda precisa digitá-los."""
         campos = super().get_readonly_fields(request, obj)
         return (*campos, "cnpj", "chave_pix") if obj is not None else campos
+
+    def get_fields(self, request, obj=None):
+        campos = list(super().get_fields(request, obj))
+        # O tipo só serve para digitar a chave — na empresa que já existe, ela só se lê.
+        if obj is not None and "tipo_da_chave" in campos:
+            campos.remove("tipo_da_chave")
+        return campos
 
     def save_formset(self, request, form, formset, change):
         instancias = formset.save(commit=False)
@@ -296,6 +353,72 @@ def _acao_de_status(servico, descricao, avisa=False):
     return acao
 
 
+def _valor_para_conferir(fornecedor, mudanca):
+    """O pendente como a dona confere no banco: a chave legível, o CNPJ formatado."""
+    valor = mudancas.pendente(fornecedor, mudanca)
+    if valor is None:
+        return None
+    return chave_para_exibir(valor) if mudanca == AcaoAdministrativa.Mudanca.CHAVE_PIX else cnpj_formatado(valor)
+
+
+def _acao_de_aprovar_mudanca(mudanca, descricao):
+    """Aprovar a mudança pendente da empresa pela ficha do fornecedor, até o
+    back-office (T-072) — a porta de emergência, como `_acao_de_status`. Grava o
+    histórico com quem clicou e o fornecedor como alvo (D20).
+
+    **Em dois passos:** o primeiro clique mostra, de cada fornecedor marcado, a
+    razão social, o valor atual e o pendente (B13: a dona digita a chave no app do
+    banco e confere o recebedor); só o "Aprovar" dessa página aprova, e aprova o
+    valor que ela viu (`esperado`). Se o dono cancelou e pediu outro no meio, o
+    serviço recusa — a dona nunca aprova uma chave que não conferiu.
+
+    Recusar não está aqui: exige motivo, e o back-office que o pede é da T-072. O
+    endereço também não: a aprovação pede a coordenada nova (A9)."""
+
+    def acao(modeladmin, request, queryset):
+        fornecedores = list(queryset.select_related("empresa"))
+        if request.POST.get("confirmado") != "1":
+            linhas = [
+                {
+                    "fornecedor": f,
+                    "atual": (
+                        chave_para_exibir(f.empresa.chave_pix)
+                        if mudanca == AcaoAdministrativa.Mudanca.CHAVE_PIX
+                        else cnpj_formatado(f.empresa.cnpj)
+                    ),
+                    "pendente": _valor_para_conferir(f, mudanca),
+                    "esperado": mudancas.pendente(f, mudanca) or "",
+                }
+                for f in fornecedores
+            ]
+            return TemplateResponse(
+                request,
+                "admin/fornecedores/confirmar_mudanca.html",
+                {
+                    **modeladmin.admin_site.each_context(request),
+                    "title": descricao,
+                    "linhas": linhas,
+                    "acao": acao.__name__,
+                    "chave": mudanca == AcaoAdministrativa.Mudanca.CHAVE_PIX,
+                    "opts": modeladmin.model._meta,
+                },
+            )
+        for fornecedor in fornecedores:
+            esperado = request.POST.get(f"esperado_{fornecedor.pk}") or None
+            try:
+                mudancas.aprovar_mudanca(fornecedor, mudanca, ator=request.user, esperado=esperado)
+            except mudancas.MudancaRecusada as erro:
+                modeladmin.message_user(request, f"{fornecedor.nome}: {erro}", level=messages.ERROR)
+            else:
+                modeladmin.message_user(request, f"{fornecedor.nome}: {descricao.lower()} — feito.")
+        return None
+
+    acao.short_description = descricao
+    acao.allowed_permissions = ("change",)
+    acao.__name__ = f"acao_aprovar_{mudanca.lower()}"
+    return acao
+
+
 @admin.register(Fornecedor)
 class FornecedorAdmin(admin.ModelAdmin):
     form = FornecedorForm
@@ -317,6 +440,10 @@ class FornecedorAdmin(admin.ModelAdmin):
         _acao_de_status(aprovar, "Aprovar o cadastro (em análise → aprovado)", avisa=True),
         _acao_de_status(pausar, "Pausar (sai da busca; as reservas continuam)"),
         _acao_de_status(reativar, "Reativar (pausado → aprovado)"),
+        _acao_de_aprovar_mudanca(
+            AcaoAdministrativa.Mudanca.CHAVE_PIX, "Aprovar a chave Pix nova da empresa"
+        ),
+        _acao_de_aprovar_mudanca(AcaoAdministrativa.Mudanca.CNPJ, "Aprovar o CNPJ novo da empresa"),
     ]
     inlines = [
         VanInline,

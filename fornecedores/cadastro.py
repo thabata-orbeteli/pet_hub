@@ -403,12 +403,11 @@ class EnderecoDaLoja:
     bairro_texto: str
 
 
-def salvar_endereco_da_loja(fornecedor, endereco):
-    """Pet Shop: o endereço da loja. A região sai do CEP pelo mesmo mecanismo do
-    Admin (`services.derivar_regiao_do_endereco`, §3.8.1) — e a consulta ao ViaCEP
-    acontece ANTES da transação (G80). A coordenada é da dona, na aprovação (A9)."""
-    if fornecedor.tipo != Tipo.FIXO:
-        raise services.TipoFornecedorInvalido("O endereço da loja é do Pet Shop.")
+def conferir_endereco_da_loja(endereco):
+    """Os campos digitados, limpos, num `EnderecoDaLoja` — ou `DadoRecusado` com o
+    erro de cada campo. Regra única do cadastro (T-070) e do endereço novo pendente
+    (T-071, `mudancas.pedir_troca_de_endereco`). O CEP sai sem conferência: quem o
+    normaliza e deriva a região é `services.derivar_regiao_do_endereco`."""
     erros = {}
     logradouro = (endereco.logradouro or "").strip()[:_TAMANHO_DA_RUA]
     numero = (endereco.numero or "").strip()
@@ -423,15 +422,31 @@ def salvar_endereco_da_loja(fornecedor, endereco):
         erros["complemento"] = f"O complemento tem até {_TAMANHO_DO_COMPLEMENTO} caracteres."
     if erros:
         raise DadoRecusado(erros)
+    return EnderecoDaLoja(
+        cep=endereco.cep,
+        logradouro=logradouro,
+        numero=numero.upper() if numero.lower() == "s/n" else numero,
+        complemento=complemento,
+        bairro_texto=(endereco.bairro_texto or "").strip()[:_TAMANHO_DO_BAIRRO],
+    )
+
+
+def salvar_endereco_da_loja(fornecedor, endereco):
+    """Pet Shop: o endereço da loja. A região sai do CEP pelo mesmo mecanismo do
+    Admin (`services.derivar_regiao_do_endereco`, §3.8.1) — e a consulta ao ViaCEP
+    acontece ANTES da transação (G80). A coordenada é da dona, na aprovação (A9)."""
+    if fornecedor.tipo != Tipo.FIXO:
+        raise services.TipoFornecedorInvalido("O endereço da loja é do Pet Shop.")
+    limpo = conferir_endereco_da_loja(endereco)
     candidato = Fornecedor(pk=fornecedor.pk, endereco_cep=endereco.cep, endereco_regiao=fornecedor.endereco_regiao)
     regiao = services.derivar_regiao_do_endereco(candidato)
     with transaction.atomic():
         atual = _travar_editavel(fornecedor)
         atual.endereco_cep = candidato.endereco_cep
-        atual.endereco_logradouro = logradouro
-        atual.endereco_numero = numero.upper() if numero.lower() == "s/n" else numero
-        atual.endereco_complemento = complemento
-        atual.endereco_bairro_texto = (endereco.bairro_texto or "").strip()[:_TAMANHO_DO_BAIRRO]
+        atual.endereco_logradouro = limpo.logradouro
+        atual.endereco_numero = limpo.numero
+        atual.endereco_complemento = limpo.complemento
+        atual.endereco_bairro_texto = limpo.bairro_texto
         atual.endereco_regiao = regiao
         atual.save(
             update_fields=[

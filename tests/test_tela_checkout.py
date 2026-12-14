@@ -983,3 +983,69 @@ def test_pet_ja_agendado_em_outro_pet_shop_volta_a_grade_com_a_mensagem(movel):
     pagina = _texto(movel.client.get(resposta["Location"]).content.decode())
     assert "Thor já tem um agendamento às 11h nesse dia." in pagina
     assert not _novas(movel).exists()
+
+
+# ─── T-071: a chave que vale é sempre a aprovada (§17.11.19 B15, 15a, C16) ───
+
+
+@pytest.mark.django_db
+def test_chave_nova_pendente_nunca_aparece_ao_tutor_ate_a_aprovacao(movel):
+    """A troca pedida não muda o checkout nem a *"Reserva criada"*: o tutor paga pela
+    chave aprovada, com a razão social para conferir (B14). Aprovada, a mesma página
+    passa a mostrar a nova."""
+    from django.contrib.auth import get_user_model
+
+    from fornecedores import mudancas
+    from fornecedores.chave_pix import TipoDeChave
+    from fornecedores.models import AcaoAdministrativa
+
+    mudancas.pedir_troca_de_chave_pix(movel.empresa_a, TipoDeChave.EMAIL, "nova@empresa-a.test", confirmou=True)
+    _pronto(movel, movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+
+    confirmar = _texto(_confirmar(movel))
+    reserva = _reserva_criada(_postar(movel))
+    pagina = _texto(movel.client.get(f"/reservas/{reserva.uuid}/").content.decode())
+
+    assert "nova@empresa-a.test" not in confirmar and "nova@empresa-a.test" not in pagina
+    assert "Chave Pix 11.111.111/0001-11" in pagina
+    assert "Confira se o recebedor é Empresa A Banho e Tosa Ltda" in pagina
+
+    equipe = get_user_model().objects.create_user(username="equipe@auzza.test", is_staff=True)
+    mudancas.aprovar_mudanca(movel.fornecedor, AcaoAdministrativa.Mudanca.CHAVE_PIX, equipe, esperado="nova@empresa-a.test")
+    depois = _texto(movel.client.get(f"/reservas/{reserva.uuid}/").content.decode())
+
+    assert "Chave Pix nova@empresa-a.test" in depois and "11.111.111/0001-11" not in depois
+
+
+@pytest.mark.django_db
+def test_primeira_chave_pendente_segue_recusando_o_checkout_ate_aprovar(movel):
+    """15a (A55): a empresa que já existia sem chave pede a primeira; até a dona
+    aprovar não há chave aprovada, e o checkout recusa como hoje."""
+    from django.contrib.auth import get_user_model
+
+    from fornecedores import mudancas
+    from fornecedores.chave_pix import TipoDeChave
+    from fornecedores.models import AcaoAdministrativa
+
+    Empresa.objects.filter(pk=movel.empresa_a.pk).update(chave_pix=None)
+    movel.empresa_a.refresh_from_db()
+    mudancas.pedir_troca_de_chave_pix(movel.empresa_a, TipoDeChave.EMAIL, "primeira@empresa-a.test", confirmou=True)
+    _pronto(movel, movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+
+    antes = _texto(_confirmar(movel))
+    assert "Esse pet shop não está recebendo agendamentos." in antes
+    assert "primeira@empresa-a.test" not in antes
+
+    equipe = get_user_model().objects.create_user(username="equipe@auzza.test", is_staff=True)
+    # O POST também recusa antes da aprovação, não só a tela.
+    recusado = movel.client.post(f"{_base(movel.fornecedor)}/confirmar/", {"pagamento": "PIX", "conferencia": "x"})
+    assert recusado.status_code == 200 and not _novas(movel).exists()
+
+    mudancas.aprovar_mudanca(
+        movel.fornecedor, AcaoAdministrativa.Mudanca.CHAVE_PIX, equipe, esperado="primeira@empresa-a.test"
+    )
+    reserva = _reserva_criada(_postar(movel))
+
+    assert "Chave Pix primeira@empresa-a.test" in _texto(movel.client.get(f"/reservas/{reserva.uuid}/").content.decode())

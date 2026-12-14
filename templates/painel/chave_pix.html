@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Chave Pix · {{ BRAND.name }}{% endblock %}
+
+{% block registro %}balcao{% endblock %}
+
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+
+{% block content %}
+{% comment %}A chave Pix no painel do dono (T-071) — `cadastro-fornecedor.html` 23 (chave nova em análise) e 24 (recusada); o formulário é o do passo 7 do cadastro (13, 14). A chave que vale é sempre a aprovada (§17.11.19 B15, C16); a primeira chave de quem não tem também passa pela análise (15a). Só o dono abre esta tela; a empresa é a do login (§16.1).{% endcomment %}
+<h1 class="font-display text-titulo-pagina font-bold">Chave Pix</h1>
+<p class="mt-1 text-base">{{ empresa.razao_social }}</p>
+
+<div class="mt-6 max-w-xl space-y-3">
+    {% if nova %}
+    <div class="flex gap-2 rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-estado="em-analise">
+        <svg class="mt-0.5 size-5 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <div>{% if atual %}<p class="font-semibold">Chave nova em análise</p><p>Os pagamentos continuam na chave atual.</p>{% else %}<p class="font-semibold">Chave em análise</p><p>Até a aprovação, o pet shop não recebe agendamentos.</p>{% endif %}</div>
+    </div>
+    {% elif recusa %}
+    <div class="flex gap-2 rounded-xl bg-danger-bg px-3 py-3 text-base text-text-main" role="alert" data-estado="recusada">
+        <span class="mt-0.5 shrink-0 text-danger" aria-hidden="true">⚠</span>
+        <div><p class="font-semibold">{% if atual %}Chave nova recusada{% else %}Chave recusada{% endif %}</p><p>Motivo: {{ recusa.motivo }}</p><p>{% if atual %}Os pagamentos continuam na chave atual.{% else %}Cadastre outra chave da conta da empresa.{% endif %}</p></div>
+    </div>
+    {% elif not atual %}
+    <div class="flex gap-2 rounded-xl bg-warning-bg px-3 py-3 text-base text-text-main" data-estado="sem-chave">
+        <span class="mt-0.5 shrink-0 text-warning" aria-hidden="true">⚠</span>
+        <div><p class="font-semibold">A empresa ainda não tem chave Pix</p><p>Sem ela, o pet shop não recebe agendamentos. A chave passa pela análise da equipe.</p></div>
+    </div>
+    {% endif %}
+
+    {% if atual %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-chave-atual>
+        <p class="text-sm font-semibold">Chave atual · recebendo</p>
+        <p class="mt-1 text-base break-all">{{ atual }}</p>
+    </section>
+    {% endif %}
+
+    {% if nova %}
+    <section class="rounded-xl border-2 border-dashed border-text-muted bg-surface p-4" data-chave-nova>
+        <p class="text-sm font-semibold">{% if atual %}Chave nova · em análise{% else %}Chave · em análise{% endif %}</p>
+        <p class="mt-1 text-base break-all">{{ nova }}</p>
+    </section>
+    <p class="text-sm text-text-main">A equipe confere se a chave {% if atual %}nova {% endif %}é da conta da empresa ({{ empresa.razao_social }}).{% if atual %} Até lá, os tutores continuam pagando pela chave atual.{% endif %}</p>
+    <form method="post">{% csrf_token %}
+        <input type="hidden" name="acao" value="cancelar">
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center gap-2 rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">Cancelar a troca</button>
+    </form>
+    {% elif mostrar_formulario %}
+    <form method="post" class="space-y-4 rounded-xl border border-border bg-surface-raised p-4" novalidate data-trocar-chave>
+        {% csrf_token %}
+        <h2 class="text-lg font-semibold">{% if atual %}Trocar chave{% else %}Cadastrar chave{% endif %}</h2>
+        <fieldset>
+            <legend class="text-sm font-medium text-text-main">Tipo de chave</legend>
+            <div class="mt-1 grid grid-cols-2 gap-2 md:grid-cols-4">
+                {% for valor, rotulo in tipos %}
+                <label class="flex min-h-toque cursor-pointer items-center justify-center rounded-lg border border-text-muted bg-surface-raised text-sm has-[:checked]:border-brand-primary has-[:checked]:bg-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary-fg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary">
+                    <input type="radio" name="tipo" value="{{ valor }}"{% if valores.tipo == valor %} checked{% endif %} class="sr-only">{{ rotulo }}
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        {% include "cadastro/_campo.html" with nome="chave" rotulo="Chave Pix" valor=valores.chave erro=erros.chave maxlength=120 autocomplete="off" %}
+        <p class="text-sm text-text-main">{% if atual %}A chave nova passa pela análise da equipe. Até a aprovação, os tutores continuam pagando pela chave atual.{% else %}A chave passa pela análise da equipe.{% endif %} Ela precisa ser da conta da empresa ({{ empresa.razao_social }}). O dinheiro não passa {{ BRAND.por }}.</p>
+        <div>
+            <label class="flex min-h-toque cursor-pointer items-start gap-3 text-base">
+                <input type="checkbox" name="confirmo" value="sim"{% if valores.confirmo %} checked{% endif %}{% if erros.confirmo %} aria-invalid="true" aria-describedby="erro-confirmo"{% endif %} class="mt-1 size-5 shrink-0">
+                <span>Confirmo que a chave é da conta da empresa {{ empresa.razao_social }}.</span>
+            </label>
+            {% if erros.confirmo %}<p id="erro-confirmo" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.confirmo }}</p>{% endif %}
+        </div>
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary text-base font-semibold text-brand-primary-fg">Enviar para análise</button>
+        {% if atual %}<a href="{% url 'painel_chave_pix' %}" class="flex min-h-toque w-full items-center justify-center text-base font-semibold text-text-main">Cancelar</a>{% endif %}
+    </form>
+    {% else %}
+    <a href="?trocar=1" class="flex min-h-toque w-full items-center justify-center gap-2 rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">{% if recusa %}Corrigir e reenviar{% else %}Trocar chave{% endif %}</a>
+    {% endif %}
+</div>
+
+<a href="{% url 'agenda_do_dia' %}" class="mt-6 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Voltar à agenda</a>
+{% endblock %}

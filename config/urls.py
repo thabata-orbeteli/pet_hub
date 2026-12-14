@@ -38,6 +38,7 @@ from contas import views_minha_conta
 from financeiro import views as financeiro_views
 from fornecedores import views as fornecedores_views
 from fornecedores import views_cadastro
+from fornecedores import views_chave_pix
 from nucleo import views as nucleo_views
 from pets import views as pets_views
 
@@ -163,6 +164,7 @@ urlpatterns = [
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/remanejar/', fornecedores_views.fila_remanejar, name='fila_remanejar'),
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/consultar/', fornecedores_views.fila_consultar, name='fila_consultar'),
     path('painel/configuracoes/', fornecedores_views.configuracoes, name='configuracoes'),
+    path('painel/chave-pix/', views_chave_pix.chave_pix, name='painel_chave_pix'),
     path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
     path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
