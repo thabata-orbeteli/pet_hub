@@ -378,38 +378,6 @@ G136 (c), (d) · `tutor-agendamentos.html` Ma–Mc, M2, Na–Nc, N2–N4 ·
 **Para se.** depois da T-073 (a linha do *"Devolver pelo Pix"* com o valor que o dono corrige) ·
 houver pendência aberta para estas telas em *"Pendências para o designer"* (`docs/telas.md`).
 
-### T-074 · custos da plataforma
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-financeiro` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** A área de custos da Pet Hub no back-office, **numa tabela separada** da dos pet
-shops: em reais, valor da fatura, mensal ou avulso com **trechos de valor**, categorias
-(infraestrutura, serviços, jurídico, marca), total do mês e acumulado, espaço para a receita do
-step 2; permissão **"ver custos da plataforma"**, só da dona.
-
-**Referência.** `docs/arch/modelagem-dados.md` §3.9.7, §3.9.4 (trechos de valor) ·
-`docs/arch/telas.md` §17.11.19 item 25 · `custos.md`.
-
-**Pronto quando.**
-- testes:
-  - sem a permissão → 403 (inclusive para outra pessoa da equipe);
-  - um pet shop nunca lê essa tabela;
-  - a regra de trechos de valor é a mesma da T-036 (editar um trecho não altera meses
-    anteriores; encerrar remove as mudanças posteriores).
-- tela: custos da plataforma no back-office — pendência **28**.
-
-**Para se.** depois da T-072 e da T-036 · houver pendência aberta para
-esta tela em *"Pendências para o designer"* (`docs/telas.md`) — **28**. *(13/12/2026, Thábata:
-saiu o "Dinheiro sem regra escrita" — a regra dos trechos de valor da plataforma está escrita no
-`docs/arch/modelagem-dados.md` §3.9.7 item 2: a mesma da T-036, sem divisão por van.)*
-
 ### T-076 · dados do pet shop e logins da equipe
 
 | | |
