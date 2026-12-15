@@ -1,0 +1,111 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}{% if custo %}Editar custo{% else %}Adicionar custo{% endif %}{% endblock %}
+
+{% block painel %}
+{% comment %}Adicionar e editar custo da plataforma — T-074 · `docs/arch/modelagem-dados.md` §3.9.7 · `painel-equipe.html` P23, P24, T11. O mesmo formulário do pet shop (`financeiro/custo_form.html`), sem van nem rateio: valor em reais, o da fatura, sem conversão; nada vem marcado; a categoria é obrigatória. No custo que repete, a edição muda o valor "a partir de qual mês" e vale até a próxima mudança; os meses anteriores ficam. Mês que já passou: a janela de confirmação lista os meses que mudam. Coluna estreita (max-w-xl).{% endcomment %}
+<div class="max-w-xl">
+<header class="space-y-1">
+    <p class="text-sm text-text-muted">Custos da plataforma{% if not custo %} · {{ nome_do_mes }}{% endif %}</p>
+    <h1 class="font-display text-titulo-pagina font-bold">{% if custo %}Editar custo{% else %}Adicionar custo{% endif %}</h1>
+</header>
+
+{% if faltas %}
+<div class="mt-4 rounded-xl bg-danger-bg p-4 text-danger" role="alert" data-faltas>
+    <p class="text-base font-semibold">{% if faltas == 1 %}Falta 1 resposta. Ela está marcada abaixo.{% else %}Faltam {{ faltas }} respostas. Elas estão marcadas abaixo.{% endif %}</p>
+</div>
+{% endif %}
+
+<form method="post" id="custo-form" class="mt-4 space-y-5" data-custo-form novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="mes_da_lista" value="{{ mes_da_lista|date:'Y-m' }}">
+
+    <div>
+        <label for="descricao" class="block font-semibold">Descrição</label>
+        <input id="descricao" name="descricao" type="text" maxlength="120" value="{{ campos.descricao }}" placeholder="Ex.: servidor, domínio, advogado" class="mt-1 min-h-toque w-full rounded-lg border {% if erros.descricao %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3"{% if erros.descricao %} aria-invalid="true" aria-describedby="erro-descricao"{% endif %}>
+        {% if erros.descricao %}<p id="erro-descricao" class="mt-1 text-sm text-danger">{{ erros.descricao }}</p>{% endif %}
+    </div>
+
+    {% if mensal_salvo and trechos|length > 1 %}
+    <section data-valores>
+        <h2 class="font-semibold">Valores deste custo</h2>
+        <ul class="mt-1 divide-y divide-border rounded-lg border border-border bg-surface-raised">
+            {% for t in trechos %}<li class="flex justify-between gap-4 px-3 py-2 text-base"><span>{{ t.periodo }}{% if t.atual %} · <strong class="font-semibold">atual</strong>{% endif %}</span><span class="font-semibold whitespace-nowrap">{{ t.valor|reais }}</span></li>{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <div>
+        <label for="valor" class="block font-semibold">Valor</label>
+        <div class="mt-1 flex items-center gap-2"><span aria-hidden="true">R$</span><input id="valor" name="valor" type="text" inputmode="decimal" value="{{ campos.valor }}" placeholder="0,00" class="min-h-toque w-full rounded-lg border {% if erros.valor %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3" aria-describedby="dica-valor{% if erros.valor %} erro-valor{% endif %}"{% if erros.valor %} aria-invalid="true"{% endif %}></div>
+        <p id="dica-valor" class="mt-1 text-sm text-text-muted">Em reais, o valor da fatura: o que saiu da conta.</p>
+        {% if erros.valor %}<p id="erro-valor" class="mt-1 text-sm text-danger">{{ erros.valor }}</p>{% endif %}
+    </div>
+
+    <fieldset>
+        <legend class="font-semibold">Com que frequência?</legend>
+        {% if mensal_salvo %}
+        <p class="mt-1 text-base" data-desde>Todo mês, desde {{ desde }}</p>
+        {% elif custo %}
+        <p class="mt-1 text-base">Só neste mês</p>
+        {% else %}
+        <div class="mt-1">{% include "catalogo/_seletor.html" with nome="frequencia" valor=campos.frequencia opcoes=frequencias rotulo="Com que frequência?" %}</div>
+        {% if erros.frequencia %}<p class="mt-1 text-sm text-danger">{{ erros.frequencia }}</p>{% endif %}
+        {% endif %}
+    </fieldset>
+
+    <div>
+        <label for="mes" class="block font-semibold" data-rotulo-mes>{% if mensal_salvo or campos.frequencia == 'MENSAL' %}A partir de qual mês?{% else %}Em qual mês?{% endif %}</label>
+        <select id="mes" name="mes" class="mt-1 min-h-toque w-full rounded-lg border {% if erros.mes %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised px-3">
+            {% for v, r in meses_da_edicao|default:meses %}<option value="{{ v }}"{% if campos.mes == v %} selected{% endif %}>{{ r }}</option>{% endfor %}
+        </select>
+        <p class="mt-1 text-sm text-text-muted" data-dica-mes>{% if mensal_salvo %}Vale deste mês em diante, até a próxima mudança. Os meses anteriores não mudam.{% elif campos.frequencia == 'MENSAL' %}Repete todo mês até parar.{% elif campos.frequencia == 'AVULSO' %}Entra inteiro neste mês, mesmo que dure mais.{% endif %}</p>
+        {% if erros.mes %}<p class="mt-1 text-sm text-danger">{{ erros.mes }}</p>{% endif %}
+    </div>
+
+    <fieldset>
+        <legend class="font-semibold{% if erros.categoria %} text-danger{% endif %}">Categoria</legend>
+        <div class="mt-1">{% include "catalogo/_seletor.html" with nome="categoria" valor=campos.categoria opcoes=categorias rotulo="Categoria" %}</div>
+        {% if erros.categoria %}<p class="mt-1 text-sm font-semibold text-danger" data-erro-categoria>{{ erros.categoria }}</p>{% endif %}
+    </fieldset>
+
+    <div class="space-y-2">
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-salvar>{% if mensal_salvo %}Salvar a partir do mês escolhido{% else %}Salvar custo{% endif %}</button>
+        {% if custo and mensal_salvo %}
+        <a href="{% url 'equipe_custo_parar' custo.uuid %}?mes={{ mes_da_lista|date:'Y-m' }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger" data-parar>Parar de repetir</a>
+        {% elif custo %}
+        <a href="{% url 'equipe_custo_apagar' custo.uuid %}?mes={{ mes_da_lista|date:'Y-m' }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger" data-apagar>Apagar custo</a>
+        {% endif %}
+        <a href="{{ url_lista }}" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Cancelar</a>
+    </div>
+</form>
+</div>
+
+{% if confirmar %}
+<dialog class="m-auto w-full max-w-md rounded-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40" aria-labelledby="confirmar-titulo" data-confirmar data-abrir>
+    <h2 id="confirmar-titulo" class="font-display text-titulo font-bold">{{ confirmar.titulo }}</h2>
+    <p class="mt-2 text-base" data-meses-afetados>{{ confirmar.frase }}</p>
+    {% if confirmar.depois %}<p class="mt-1 text-base">{{ confirmar.depois }}</p>{% endif %}
+    <button type="submit" form="custo-form" name="confirmado" value="sim" class="mt-4 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-confirmar-salvar>Salvar</button>
+    <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+</dialog>
+{% endif %}
+
+<script>
+(function () {
+    var abrir = document.querySelector("dialog[data-abrir]");
+    if (abrir && abrir.showModal) { abrir.showModal(); }
+    var form = document.querySelector("[data-custo-form]");
+    if (!form) { return; }
+    form.addEventListener("change", function () {
+        var el = form.querySelector('input[name="frequencia"]:checked');
+        var rotulo = form.querySelector("[data-rotulo-mes]");
+        var dica = form.querySelector("[data-dica-mes]");
+        if (!el || !rotulo || !dica) { return; }
+        rotulo.textContent = el.value === "MENSAL" ? "A partir de qual mês?" : "Em qual mês?";
+        dica.textContent = el.value === "MENSAL" ? "Repete todo mês até parar." : "Entra inteiro neste mês, mesmo que dure mais.";
+    });
+})();
+</script>
+{% endblock %}

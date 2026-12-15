@@ -37,6 +37,7 @@ from contas import views as contas_views
 from contas import views_conta
 from contas import views_minha_conta
 from financeiro import views as financeiro_views
+from financeiro import views_plataforma
 from fornecedores import views as fornecedores_views
 from fornecedores import views_cadastro
 from fornecedores import views_chave_pix
@@ -262,6 +263,12 @@ urlpatterns = [
         name='equipe_decidir_mudanca',
     ),
     path('equipe/link-de-senha/', views_backoffice.link_de_senha, name='equipe_link_de_senha'),
+    # T-074 — custos da plataforma, só com a permissão "ver custos da plataforma".
+    path('equipe/custos/', views_plataforma.custos, name='equipe_custos'),
+    path('equipe/custos/novo/', views_plataforma.custo_novo, name='equipe_custo_novo'),
+    path('equipe/custos/<uuid:custo_uuid>/', views_plataforma.custo_editar, name='equipe_custo_editar'),
+    path('equipe/custos/<uuid:custo_uuid>/parar/', views_plataforma.custo_parar, name='equipe_custo_parar'),
+    path('equipe/custos/<uuid:custo_uuid>/apagar/', views_plataforma.custo_apagar, name='equipe_custo_apagar'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     # T-041: o login do Admin com o limite do "Entrar" — antes do `admin.site.urls`.
