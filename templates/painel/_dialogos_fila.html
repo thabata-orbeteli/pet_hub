@@ -17,6 +17,19 @@
             <textarea id="feito-{{ c.agendamento.uuid }}" name="registro_tecnico" rows="3" maxlength="{{ registro_tecnico_max }}" placeholder="Ex: pente 7 no corpo, tesoura na orelha" class="mt-1 w-full rounded-lg border-2 border-border bg-surface-raised p-3 text-base" aria-describedby="feito-ajuda-{{ c.agendamento.uuid }}"></textarea>
             <p id="feito-ajuda-{{ c.agendamento.uuid }}" class="mt-1 text-sm">Fica no histórico {{ c.pet|com_de }} para o próximo atendimento, mesmo com outro profissional.</p>
         </div>
+        {% if c.equipe %}
+        {# T-090 — F18: quem fica registrado como quem atendeu e dirigiu, só de leitura; o "Concluir" nunca trava por falta de equipe. #}
+        <div class="rounded-xl bg-surface p-3" data-equipe-na-conclusao>
+            {% if c.equipe.equipe %}
+            <p class="text-base font-semibold">{{ c.equipe.texto }}</p>
+            <p class="text-sm">Equipe da {{ c.recurso }} {% if c.equipe.desde %}a partir {{ c.equipe.desde.pet|com_de }}{% else %}desde o começo do dia{% endif %}.</p>
+            <button type="button" data-abrir="equipe-{{ c.recurso.uuid }}" data-a-partir="{{ c.agendamento.uuid }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Não foi essa equipe? Trocar</button>
+            {% else %}
+            <p class="flex items-center gap-1 text-base font-semibold"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg>Equipe da {{ c.recurso }} não informada</p>
+            <button type="button" data-abrir="equipe-{{ c.recurso.uuid }}" data-a-partir="{{ c.agendamento.uuid }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Informar</button>
+            {% endif %}
+        </div>
+        {% endif %}
         <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">{% if c.chama %}Concluir e chamar {{ c.chama|com_artigo }}{% else %}Concluir{% endif %}</button>
         <p class="text-sm">Os dois campos são opcionais. Dá para concluir sem preencher.</p>
     </form>
