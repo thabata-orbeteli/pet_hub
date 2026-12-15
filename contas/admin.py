@@ -1,10 +1,12 @@
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.models import Group, Permission
 
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
+from .acesso import PERMISSAO_CUSTOS_DA_PLATAFORMA, ve_custos_da_plataforma
 from .models import ContadorDeTentativas, Endereco, Membro, PerfilCliente, Usuario
 
 
@@ -34,9 +36,68 @@ class EnderecoInline(admin.TabularInline):
     autocomplete_fields = ["regiao"]
 
 
+def _permissao_de_custos():
+    app_label, codename = PERMISSAO_CUSTOS_DA_PLATAFORMA
+    return Permission.objects.filter(content_type__app_label=app_label, codename=codename).first()
+
+
+def pode_dar_permissao_de_custos(usuario):
+    """T-074 — "ver custos da plataforma" é só da dona (`docs/arch/telas.md`
+    §17.11.19 item 25). Toda a equipe é superusuário e entra no Admin: sem esta
+    trava, qualquer um marcaria a permissão na própria conta (ou entraria num grupo
+    que a tem). Só quem já a tem dá ou tira — e, enquanto ninguém a tem, o primeiro
+    superusuário a dá (é como a dona a recebe em produção)."""
+    permissao = _permissao_de_custos()
+    if permissao is None or ve_custos_da_plataforma(usuario):
+        return True
+    return not (permissao.user_set.exists() or permissao.group_set.filter(user__isnull=False).exists())
+
+
+class _GuardaDaPermissaoDeCustos:
+    """Desfaz, depois de salvar, a mudança de acesso aos custos da plataforma feita
+    por quem não pode dá-la (`pode_dar_permissao_de_custos`) e avisa na tela."""
+
+    def _fotografar(self, obj):
+        raise NotImplementedError
+
+    def _restaurar(self, obj, foto):
+        raise NotImplementedError
+
+    def save_related(self, request, form, formsets, change):
+        obj = form.instance
+        pode = pode_dar_permissao_de_custos(request.user)
+        foto = self._fotografar(obj) if obj.pk else None
+        super().save_related(request, form, formsets, change)
+        if pode or foto is None:
+            return
+        if self._restaurar(obj, foto):
+            self.message_user(
+                request,
+                "A permissão “ver custos da plataforma” não mudou: só quem já a tem pode dá-la ou tirá-la.",
+                messages.WARNING,
+            )
+
+
 @admin.register(Usuario)
-class UsuarioAdmin(UserAdmin):
+class UsuarioAdmin(_GuardaDaPermissaoDeCustos, UserAdmin):
     actions = ["mandar_email_de_teste"]
+
+    def _fotografar(self, obj):
+        permissao = _permissao_de_custos()
+        direta = permissao is not None and obj.user_permissions.filter(pk=permissao.pk).exists()
+        return direta, set(obj.groups.values_list("pk", flat=True)), ve_custos_da_plataforma(obj)
+
+    def _restaurar(self, obj, foto):
+        direta, grupos, acesso = foto
+        permissao = _permissao_de_custos()
+        mudou = permissao is not None and obj.user_permissions.filter(pk=permissao.pk).exists() != direta
+        if mudou:
+            (obj.user_permissions.add if direta else obj.user_permissions.remove)(permissao)
+        obj = type(obj).objects.get(pk=obj.pk)
+        if ve_custos_da_plataforma(obj) != acesso:
+            obj.groups.set(grupos)
+            mudou = True
+        return mudou
 
     def get_actions(self, request):
         """O teste de e-mail é só do superusuário: o Render Free não tem Shell, e é
@@ -112,3 +173,22 @@ class ContadorDeTentativasAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+admin.site.unregister(Group)
+
+
+@admin.register(Group)
+class GrupoAdmin(_GuardaDaPermissaoDeCustos, GroupAdmin):
+    """T-074 — o grupo não vira atalho para a permissão dos custos da plataforma."""
+
+    def _fotografar(self, obj):
+        permissao = _permissao_de_custos()
+        return permissao is not None and obj.permissions.filter(pk=permissao.pk).exists()
+
+    def _restaurar(self, obj, tinha):
+        permissao = _permissao_de_custos()
+        if permissao is None or obj.permissions.filter(pk=permissao.pk).exists() == tinha:
+            return False
+        (obj.permissions.add if tinha else obj.permissions.remove)(permissao)
+        return True

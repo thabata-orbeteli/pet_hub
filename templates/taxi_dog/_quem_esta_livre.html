@@ -1,0 +1,47 @@
+{% comment %}Quem está livre na janela — T-094 · `taxi-dog.html` X16–X19 · G144 (i). `livres` é um `QuemEstaLivre`; `escolha_veiculo` e `escolha_motorista` são os uuids já escolhidos (ou o da viagem, no "Trocar"); `id` separa as listas de cada formulário; `sem_padrao` (o "Trocar") não marca ninguém sozinho — se o atual saiu da lista, o dono escolhe. A oferta é o que o sistema aceita (§4.18): quem está livre é escolha (padrão segmentado, ✓ e quadro branco, `marca-identidade.md` §7.5); quem está ocupado fica embaixo, em texto com o motivo, sem caixa. Sem janela, as duas listas dizem por quê.{% endcomment %}
+<div id="{{ id }}" class="grid gap-3 {% if lado_a_lado %}md:grid-cols-2{% endif %}" data-quem-esta-livre>
+    <fieldset data-lista="veiculo">
+        <legend class="text-sm font-semibold">Veículo</legend>
+        {% if livres.sem_janela %}
+        <p class="mt-1 text-base text-text-main" data-sem-janela>{{ livres.sem_janela }}</p>
+        {% else %}
+        <div class="mt-1 flex flex-col gap-2">
+            {% for ve in livres.veiculos %}
+            <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border bg-surface-raised px-3 has-[:checked]:border-2 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary" data-livre="{{ ve.uuid }}"><input type="radio" name="veiculo" value="{{ ve.uuid }}" required{% if ve.uuid|stringformat:"s" == escolha_veiculo or not escolha_veiculo and forloop.first and not sem_padrao %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ ve.apelido }} · {{ ve.placa }} · {{ ve.capacidade_pets }} pets</label>
+            {% empty %}
+            <p class="text-base text-text-main" data-ninguem-livre>Nenhum veículo está livre {{ livres.janela }}.</p>
+            {% endfor %}
+        </div>
+        {% if livres.veiculos_ocupados %}
+        <div class="mt-2" data-ocupados="veiculo">
+            <p class="text-sm font-semibold text-text-main">Ocupado{{ livres.veiculos_ocupados|length|pluralize }} {{ livres.janela }}</p>
+            <ul class="mt-1 space-y-1">{% for o in livres.veiculos_ocupados %}<li class="text-base text-text-main" data-ocupado="{{ o.nome }}"><span class="font-semibold">{{ o.nome }}</span> · {{ o.motivo }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        {% endif %}
+    </fieldset>
+    <fieldset data-lista="motorista">
+        <legend class="text-sm font-semibold">Motorista</legend>
+        {% if livres.sem_janela %}
+        <p class="mt-1 text-base text-text-main" data-sem-janela>{{ livres.sem_janela }}</p>
+        {% else %}
+        <div class="mt-1 flex flex-col gap-2">
+            {% for mo in livres.motoristas %}
+            <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border bg-surface-raised px-3 has-[:checked]:border-2 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary" data-livre="{{ mo.uuid }}"><input type="radio" name="motorista" value="{{ mo.uuid }}" required{% if mo.uuid|stringformat:"s" == escolha_motorista or not escolha_motorista and forloop.first and not sem_padrao %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ mo.nome }}</label>
+            {% empty %}
+            <p class="text-base text-text-main" data-ninguem-livre>Ninguém que dirige está livre {{ livres.janela }}.</p>
+            {% endfor %}
+        </div>
+        {% if livres.motoristas_ocupados %}
+        <div class="mt-2" data-ocupados="motorista">
+            <p class="text-sm font-semibold text-text-main">Ocupado{{ livres.motoristas_ocupados|length|pluralize }} {{ livres.janela }}</p>
+            <ul class="mt-1 space-y-1">{% for o in livres.motoristas_ocupados %}<li class="text-base text-text-main" data-ocupado="{{ o.nome }}"><span class="font-semibold">{{ o.nome }}</span> · {{ o.motivo }}</li>{% endfor %}</ul>
+            {% if livres.algum_banho %}
+            <p class="mt-2 text-sm text-text-main">Para liberar quem tem banho, passe o banho para outra pessoa na agenda do dia.</p>
+            <a href="{% url 'agenda_do_dia' %}?dia={{ dia.isoformat }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline" data-abrir-agenda>Abrir a agenda do dia</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% endif %}
+    </fieldset>
+</div>

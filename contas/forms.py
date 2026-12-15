@@ -61,7 +61,8 @@ def salvar_como_do_apelido(apelido):
 MENSAGEM_ENTRAR_INCORRETO = "Celular, e-mail, usuário ou senha incorretos."
 MENSAGEM_CELULAR_INVALIDO = "Confira o celular digitado."
 MENSAGEM_EMAIL_INVALIDO = "Confira o e-mail digitado."
-MENSAGEM_EQUIPE_SEM_RECUPERACAO = "Peça ao responsável pelo pet shop."
+# `dados-do-pet-shop.html` 13 (T-076).
+MENSAGEM_EQUIPE_SEM_RECUPERACAO = "Logins da equipe não recuperam a senha por aqui. Peça ao responsável pelo pet shop."
 MENSAGEM_JA_TEM_CONTA = {"celular": "Este celular já tem conta.", "email": "Este e-mail já tem conta."}
 
 

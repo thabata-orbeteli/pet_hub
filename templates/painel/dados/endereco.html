@@ -1,0 +1,31 @@
+{% extends "painel/dados/_base.html" %}
+{% block titulo %}Endereço da loja{% endblock %}
+{% block h1 %}Endereço da loja{% endblock %}
+{% block corpo %}
+{% comment %}`dados-do-pet-shop.html` 7 (T-076). O endereço pelo CEP, como no cadastro (cadastro-fornecedor.html 7): o CEP consulta e abre o resto; salvar consulta de novo — o servidor decide a região. O CEP vai no corpo do POST, nunca na URL (§16.3). Vai para análise; até a aprovação vale o atual, e aprovado, cada tutor com reserva futura recebe o aviso (§17.11.19 C16, C17).{% endcomment %}
+<p class="text-base">Mudar o endereço da loja vai para análise. Até a aprovação, vale o endereço atual. Os clientes com reserva serão avisados quando for aprovado.</p>
+<form method="post" class="space-y-4" novalidate data-form-endereco>
+    {% csrf_token %}
+    {% if etapa_cep %}
+    {% include "cadastro/_campo.html" with nome="cep" rotulo="CEP" valor=cep erro=erro_cep inputmode="numeric" autocomplete="postal-code" maxlength=9 placeholder="00000-000" %}
+    <button type="submit" name="passo" value="cep" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Continuar</button>
+    {% else %}
+    <input type="hidden" name="cep_consultado" value="{{ cep }}">
+    <div>
+        <label for="id_cep" class="text-sm font-medium text-text-main">CEP</label>
+        <div class="mt-1 flex gap-2">
+            <input type="text" name="cep" id="id_cep" value="{{ cep }}" inputmode="numeric" autocomplete="postal-code" maxlength="9" class="min-h-toque w-full rounded-lg border border-text-muted bg-surface-raised px-3 text-base">
+            <button type="submit" name="passo" value="cep" class="inline-flex min-h-toque shrink-0 items-center rounded-lg border border-brand-primary px-3 text-sm font-medium text-brand-primary">Trocar CEP</button>
+        </div>
+        {% if erros.cep %}<p class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.cep }}</p>{% endif %}
+        {% if resumo.cidade or resumo.bairro %}<p class="mt-2 flex items-start gap-2 text-sm text-text-main" data-resumo-cep><span aria-hidden="true" class="text-success">✓</span><span>{% if resumo.rua and not pede_rua %}{{ resumo.rua }} · {% endif %}{% if resumo.bairro %}{{ resumo.bairro }} · {% endif %}{{ resumo.cidade }}{% if resumo.uf %} ({{ resumo.uf }}){% endif %}</span></p>{% endif %}
+    </div>
+    {% if pede_rua %}{% include "cadastro/_campo.html" with nome="logradouro" rotulo="Rua" valor=valores.logradouro erro=erros.logradouro autocomplete="address-line1" maxlength=200 %}{% elif erros.logradouro %}<p class="text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.logradouro }}</p>{% endif %}
+    {% include "cadastro/_campo.html" with nome="numero" rotulo="Número" valor=valores.numero erro=erros.numero maxlength=20 dica="Sem número? Use S/N." %}
+    {% include "cadastro/_campo.html" with nome="complemento" rotulo="Complemento (opcional)" valor=valores.complemento erro=erros.complemento autocomplete="address-line2" maxlength=100 placeholder="Sala, loja" %}
+    <button type="submit" name="passo" value="salvar" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Enviar para análise</button>
+    {% endif %}
+    <a href="{% url 'dados_do_pet_shop' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Cancelar</a>
+</form>
+{% endblock %}
+{% block voltar %}{% endblock %}

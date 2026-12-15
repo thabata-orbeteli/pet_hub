@@ -1,0 +1,35 @@
+{% extends "painel/dados/_base.html" %}
+{% block titulo %}Logins da equipe{% endblock %}
+{% block h1 %}{% if modo == "novo" %}Criar login de operador{% elif modo == "senha" %}Trocar senha{% elif modo == "desativar" %}Desativar {{ usuario.username }}?{% else %}Reativar login{% endif %}{% endblock %}
+{% block corpo %}
+{% comment %}Logins da equipe (`dados-do-pet-shop.html` 9, 10, 11, 15 · T-076 · §17.11.19 item 27, §16.6). Usuário {empresa}.{posto}, com o começo preenchido e fixo; sem e-mail, sem celular, sem limite. O dono define a senha. Um login por pessoa (Thábata, 12/12/2026): o histórico diferencia quem fez o quê. Trocar a senha e desativar encerram as sessões abertas; reativar exige senha nova.{% endcomment %}
+<form method="post" class="space-y-4" novalidate data-form-login="{{ modo }}">
+    {% csrf_token %}
+    {% if modo == "novo" %}
+    <div>
+        <label for="id_posto" class="block text-sm font-medium text-text-main">Nome de usuário</label>
+        <div class="mt-1 flex items-center rounded-lg border {% if erros.posto %}border-danger{% else %}border-text-muted{% endif %} bg-surface-raised">
+            <span class="pl-3 text-base text-text-muted" aria-hidden="true">{{ prefixo }}.</span>
+            <input type="text" name="posto" id="id_posto" value="{{ valores.posto }}" maxlength="30" autocomplete="off" autocapitalize="none"{% if erros.posto %} aria-invalid="true" aria-describedby="erro-posto"{% else %} aria-describedby="dica-posto"{% endif %} class="block min-h-toque w-full rounded-lg bg-transparent px-1 text-base">
+        </div>
+        {% if erros.posto %}<p id="erro-posto" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.posto }}</p>{% endif %}
+        <p id="dica-posto" class="mt-1 text-sm text-text-muted">O começo vem da empresa ({{ prefixo }}.). Complete com o nome de quem vai usar: um login para cada pessoa.</p>
+    </div>
+    {% elif modo != "desativar" %}
+    <p class="text-base">Login <strong class="font-semibold break-all">{{ usuario.username }}</strong>{% if modo == "reativar" %} · desativado{% endif %}</p>
+    {% endif %}
+    {% if modo == "desativar" %}
+    <p class="text-base">Quem estiver usando este login sai na hora.</p>
+    <p class="text-base">Para usar de novo, reative com uma senha nova.</p>
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Desativar</button>
+    <a href="{% url 'dados_do_pet_shop' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Voltar</a>
+    {% else %}
+    {% if modo == "novo" %}{% include "cadastro/_campo.html" with nome="senha" rotulo="Senha" tipo="password" erro=erros.senha autocomplete="new-password" maxlength=128 dica="Quem vai usar o login recebe a senha do responsável. Para trocar, é aqui mesmo." %}
+    {% elif modo == "senha" %}{% include "cadastro/_campo.html" with nome="senha" rotulo="Senha nova" tipo="password" erro=erros.senha autocomplete="new-password" maxlength=128 dica="Quem estiver usando este login sai na hora e entra de novo com a senha nova." %}
+    {% else %}{% include "cadastro/_campo.html" with nome="senha" rotulo="Senha nova" tipo="password" erro=erros.senha autocomplete="new-password" maxlength=128 dica="A senha antiga não volta a valer." %}{% endif %}
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">{% if modo == "novo" %}Criar login{% elif modo == "senha" %}Trocar senha{% else %}Reativar login{% endif %}</button>
+    <a href="{% url 'dados_do_pet_shop' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Cancelar</a>
+    {% endif %}
+</form>
+{% endblock %}
+{% block voltar %}{% endblock %}

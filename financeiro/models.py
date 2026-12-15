@@ -228,3 +228,107 @@ class ParteDoTrecho(models.Model):
 
     def __str__(self):
         return f"{self.trecho} → {self.van}"
+
+
+# ─── Custos da plataforma (T-074) ───
+#
+# `docs/arch/modelagem-dados.md` §3.9.7 · mock `painel-equipe.html` P22–P26, T10–T11.
+# O custo da Pet Hub, lançado no back-office pela dona. **Tabela separada** da dos pet
+# shops para o isolamento ser garantido pelo modelo (item 1): nenhuma FK alcança uma
+# `Empresa` ou um `Fornecedor`, e o manager é o padrão do Django — nenhum
+# `.para(membro)` chega aqui. A barreira de quem vê é a view
+# (`contas.acesso.exige_custos_da_plataforma`): superusuário **com** a permissão
+# própria, dada à pessoa — o superusuário não a ganha por ser superusuário.
+#
+# A regra no tempo é a mesma do custo do pet shop (item 2; §3.9.4 itens 6 e 7), sem
+# van, loja nem rateio, e **sem limite inferior**: o custo de antes do lançamento é
+# custo da Pet Hub.
+
+
+class CategoriaCustoPlataforma(models.TextChoices):
+    """§3.9.7 item 2. Obrigatória (mock P23): sem `OUTRO` e sem padrão."""
+
+    INFRAESTRUTURA = "INFRAESTRUTURA", "Infraestrutura"
+    SERVICOS = "SERVICOS", "Serviços"
+    JURIDICO = "JURIDICO", "Jurídico"
+    MARCA = "MARCA", "Marca"
+
+
+class CustoPlataforma(ModeloBase):
+    """Um custo da Pet Hub — o valor mora nos trechos (`TrechoCustoPlataforma`)."""
+
+    descricao = models.CharField("descrição", max_length=120)
+    categoria = models.CharField(max_length=16, choices=CategoriaCustoPlataforma.choices)
+    frequencia = models.CharField("frequência", max_length=6, choices=CustoFornecedor.Frequencia.choices)
+    # O PRIMEIRO mês sem o custo, como no `CustoFornecedor`. NULO = repete até parar.
+    mes_encerramento = models.DateField("parou a partir de", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "custo da plataforma"
+        verbose_name_plural = "custos da plataforma"
+        # Sem as permissões padrão (ver/criar/mudar/apagar): a única que existe é a
+        # da tela, e o Admin não tem esta tabela (§17.11.19 item 25).
+        default_permissions = ()
+        permissions = [("ver_custos_da_plataforma", "Ver custos da plataforma")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(categoria__in=["INFRAESTRUTURA", "SERVICOS", "JURIDICO", "MARCA"]),
+                name="custo_plataforma_categoria_valida",
+                violation_error_message="Escolha uma categoria.",
+            ),
+            models.CheckConstraint(
+                condition=Q(frequencia__in=["MENSAL", "AVULSO"]),
+                name="custo_plataforma_frequencia_valida",
+                violation_error_message="Escolha a frequência.",
+            ),
+            models.CheckConstraint(
+                condition=Q(mes_encerramento__isnull=True) | Q(frequencia="MENSAL"),
+                name="custo_plataforma_encerramento_so_no_mensal",
+                violation_error_message="Só o custo que repete para de repetir.",
+            ),
+            models.CheckConstraint(
+                condition=Q(mes_encerramento__isnull=True) | Q(mes_encerramento__day=1),
+                name="custo_plataforma_encerramento_no_dia_1",
+                violation_error_message="O mês do custo é guardado no dia 1.",
+            ),
+            models.CheckConstraint(
+                condition=~Q(descricao=""),
+                name="custo_plataforma_descricao_preenchida",
+                violation_error_message="Diga o que é o custo.",
+            ),
+        ]
+
+    def __str__(self):
+        return self.descricao
+
+
+class TrechoCustoPlataforma(ModeloBase):
+    """Um valor do custo da plataforma, de `mes_inicio` até o próximo trecho (ou o
+    encerramento) — a mesma regra do `TrechoCusto` (§3.9.4 item 6)."""
+
+    # CASCADE: o trecho não existe sem o custo — apagar o avulso leva o valor junto.
+    custo = models.ForeignKey(CustoPlataforma, on_delete=models.CASCADE, related_name="trechos")
+    mes_inicio = models.DateField("a partir de")
+    valor_centavos = models.PositiveIntegerField("valor (centavos)")
+
+    class Meta:
+        verbose_name = "valor do custo da plataforma"
+        verbose_name_plural = "valores do custo da plataforma"
+        default_permissions = ()
+        ordering = ["custo_id", "mes_inicio"]
+        constraints = [
+            models.UniqueConstraint(fields=["custo", "mes_inicio"], name="trecho_plataforma_um_por_mes"),
+            models.CheckConstraint(
+                condition=Q(valor_centavos__gt=0),
+                name="trecho_plataforma_valor_positivo",
+                violation_error_message="Digite o valor.",
+            ),
+            models.CheckConstraint(
+                condition=Q(mes_inicio__day=1),
+                name="trecho_plataforma_mes_no_dia_1",
+                violation_error_message="O mês do custo é guardado no dia 1.",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.custo.descricao} · {self.mes_inicio:%m/%Y}"

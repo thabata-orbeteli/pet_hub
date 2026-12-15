@@ -41,6 +41,7 @@ from types import SimpleNamespace
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.models import Q
@@ -53,7 +54,13 @@ from agendamentos.services.pet_que_faleceu import informar_falecimento
 from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import PrecoETempo, compor_atendimento, definir_ancora, gerar_matriz
+from contas.acesso import PERMISSAO_CUSTOS_DA_PLATAFORMA
 from contas.models import Membro, PerfilCliente
+from financeiro.models import CategoriaCustoPlataforma, CustoPlataforma
+from financeiro.services.custos_plataforma import DadosDoCustoPlataforma
+from financeiro.services.custos_plataforma import criar as criar_custo_da_plataforma
+from financeiro.services.custos_plataforma import editar_mensal as editar_mensal_da_plataforma
+from financeiro.services.meses import mes_atual, somar_meses
 from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
 from fornecedores.cadastro import EnderecoDaLoja
@@ -559,6 +566,7 @@ class Command(BaseCommand):
             self._completar_contato_e_pix()
             self._completar_coordenada_dos_pet_shops()
             self._mudancas_pendentes()
+            self._permissao_de_custos_ao_admin()
             self._autoverificar()
             self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
@@ -586,6 +594,8 @@ class Command(BaseCommand):
         # O pet do tutor que faleceu (T-063) — com qualquer flag; a reserva cancelada
         # que fica no histórico, só onde há Pet Shop.
         self._pet_que_faleceu(base, Fornecedor.objects.filter(nome=PATINHAS_SA).first() if fixo else None)
+        # Os custos da plataforma (T-074) — com qualquer flag; nunca no `--teste`.
+        self._custos_da_plataforma()
 
     def _base(self, banho):
         """Admin, tutor, ocupante, pets e endereços — entra sempre."""
@@ -1401,6 +1411,43 @@ class Command(BaseCommand):
             PrecoServico.objects.bulk_create(novas)
             if slug == "corte-unhas" and item.incluido_em_id is None:
                 definir_ancora(item, Servico.objects.get(slug="banho"))
+
+    def _permissao_de_custos_ao_admin(self):
+        """T-074: o `admin` faz o papel da dona — a permissão "ver custos da
+        plataforma" é dada a ele, à pessoa (o superusuário não a herda). Nos dois
+        cenários: no `--teste`, a aba aparece vazia."""
+        admin = get_user_model().objects.get(username=f"admin@{DOMINIO}")
+        app_label, codename = PERMISSAO_CUSTOS_DA_PLATAFORMA
+        admin.user_permissions.add(Permission.objects.get(content_type__app_label=app_label, codename=codename))
+
+    def _custos_da_plataforma(self):
+        """T-074 (P22): um custo por categoria, para a aba "Custos" ter o que mostrar —
+        o servidor que repete desde três meses atrás e mudou de valor no mês passado, um
+        serviço que repete, o advogado e o INPI deste mês. Idempotente pela descrição;
+        lançados pelo serviço, já confirmados (o passado pede confirmação)."""
+        atual = mes_atual()
+        mensais = [
+            ("Render · servidor e banco", CategoriaCustoPlataforma.INFRAESTRUTURA, 3900, somar_meses(atual, -3)),
+            ("Claude", CategoriaCustoPlataforma.SERVICOS, 10300, somar_meses(atual, -2)),
+        ]
+        avulsos = [
+            ("Advogado · termos de uso e privacidade", CategoriaCustoPlataforma.JURIDICO, 150000, atual),
+            ("INPI · pedido de registro da marca", CategoriaCustoPlataforma.MARCA, 14200, atual),
+        ]
+        for descricao, categoria, valor, mes in [*mensais, *avulsos]:
+            if CustoPlataforma.objects.filter(descricao=descricao).exists():
+                continue
+            frequencia = "MENSAL" if (descricao, categoria, valor, mes) in mensais else "AVULSO"
+            custo = criar_custo_da_plataforma(
+                DadosDoCustoPlataforma(descricao, valor, frequencia, mes, categoria), confirmado=True
+            )
+            if descricao.startswith("Render"):
+                # A fatura em dólar que mudou: R$ 39 até o mês retrasado, R$ 42 desde o passado.
+                editar_mensal_da_plataforma(
+                    custo,
+                    DadosDoCustoPlataforma(descricao, 4200, None, somar_meses(atual, -1), categoria),
+                    confirmado=True,
+                )
 
     def _membro(self, usuario, empresa, papel, fornecedor=None):
         """`fornecedor` nulo = todas as unidades da empresa (§3.1)."""

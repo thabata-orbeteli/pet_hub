@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Dados do pet shop · {{ BRAND.name }}{% endblock %}
+{% block registro %}balcao{% endblock %}
+{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
+{% block content %}
+{% comment %}"Dados do pet shop" (T-076 · `dados-do-pet-shop.html` 1, 2, 5–7, 11, D1, T1 · `docs/arch/telas.md` §17.11.19 F). Só o dono. Uma seção por assunto, com o resumo e "Editar", que abre o formulário do cadastro. Taxi dog e cidades: só o resumo, com "Editar em O que atendo" (§17.11.14). CNPJ novo, chave nova e endereço novo vão para análise, e até lá vale o aprovado (C16). Celular: uma coluna; tablet e desktop: duas. Os "Documentos" (aceite versionado) são da T-079.{% endcomment %}
+<p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+<h1 class="font-display text-titulo-pagina font-bold">Dados do pet shop</h1>
+
+<div class="mt-4 space-y-3">
+    {% if cnpj_novo %}
+    {% include "painel/dados/_aviso.html" with estado="em-analise" titulo="O CNPJ novo está em análise." texto="Até lá, os dados atuais continuam valendo: o pet shop segue na busca e recebendo reservas. As reservas marcadas não mudam." extra="CNPJ novo: "|add:cnpj_novo acao="cancelar_cnpj" rotulo_acao="Cancelar a troca" %}
+    {% elif recusa_cnpj %}
+    {% url 'dados_empresa' as url_empresa %}
+    {% include "painel/dados/_aviso.html" with estado="recusada" titulo="O CNPJ novo foi recusado." motivo=recusa_cnpj.motivo texto="Os dados atuais continuam valendo." link=url_empresa rotulo_link="Corrigir e reenviar" %}
+    {% endif %}
+    {% if endereco_novo %}
+    {% include "painel/dados/_aviso.html" with estado="em-analise" titulo="O endereço novo está em análise." texto="Os clientes com reserva serão avisados quando for aprovado. Até lá, vale o endereço atual." extra="Endereço novo: "|add:endereco_novo acao="cancelar_endereco" rotulo_acao="Cancelar a troca" %}
+    {% elif recusa_endereco %}
+    {% url 'dados_endereco' as url_endereco %}
+    {% include "painel/dados/_aviso.html" with estado="recusada" titulo="O endereço novo foi recusado." motivo=recusa_endereco.motivo texto="O endereço atual continua valendo." link=url_endereco rotulo_link="Corrigir e reenviar" %}
+    {% endif %}
+</div>
+
+<div class="mt-4 max-w-xl space-y-4">
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="empresa">
+        <h2 class="text-lg font-semibold">Empresa</h2>
+        <dl class="mt-2">
+            {% include "painel/dados/_linha.html" with rotulo="Nome" valor=fornecedor.nome %}
+            {% include "painel/dados/_linha.html" with rotulo="Razão social" valor=empresa.razao_social %}
+            {% include "painel/dados/_linha.html" with rotulo="CNPJ" valor=cnpj %}
+            {% include "painel/dados/_linha.html" with rotulo="Telefone" valor=fornecedor.telefone_contato %}
+        </dl>
+        <a href="{% url 'dados_empresa' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Editar</a>
+    </section>
+
+    {% if loja %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="endereco">
+        <h2 class="text-lg font-semibold">Endereço da loja</h2>
+        <dl class="mt-2">{% include "painel/dados/_linha.html" with rotulo="Endereço" valor=endereco %}</dl>
+        {% if not endereco_novo %}<a href="{% url 'dados_endereco' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Editar</a>{% endif %}
+    </section>
+    {% else %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="onde-atende">
+        <h2 class="text-lg font-semibold">Onde atende</h2>
+        <ul class="mt-2 space-y-1 text-base">{% for linha in onde_atende %}<li>{{ linha }}</li>{% empty %}<li class="text-text-muted">Nenhuma cidade ainda.</li>{% endfor %}</ul>
+        <a href="{% url 'catalogo_o_que_atendo' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Editar em O que atendo</a>
+    </section>
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="vans">
+        <h2 class="text-lg font-semibold">Vans</h2>
+        <ul class="mt-2 divide-y divide-border">
+            {% for van in vans %}
+            <li class="flex min-h-toque items-center justify-between gap-3 py-1">
+                <span>{{ van.apelido }}{% if van.placa %} <span class="text-sm text-text-muted">· {{ van.placa }}</span>{% endif %}</span>
+                {% if van.ativa %}<span class="flex gap-3"><a href="{% url 'dados_van' van.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Editar</a><a href="{% url 'dados_remover_van' van.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-danger underline">Remover</a></span>{% else %}<span class="text-sm text-text-muted">removida</span>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        <a href="{% url 'dados_van_nova' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Adicionar van</a>
+    </section>
+    {% endif %}
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="equipe">
+        <h2 class="text-lg font-semibold">Equipe</h2>
+        <p class="mt-1 text-sm text-text-main">Quem atende e quem dirige {% if loja %}o taxi dog{% else %}a van{% endif %}. A mesma pessoa pode fazer os dois.</p>
+        <ul class="mt-2 divide-y divide-border">
+            {% for p in equipe %}
+            <li class="flex min-h-toque flex-wrap items-center justify-between gap-x-3 py-1" data-pessoa>
+                <span>{{ p.obj.nome }} <span class="text-sm text-text-muted">· {{ p.funcao|lower }}</span></span>
+                <span class="flex gap-3"><a href="{% url 'dados_pessoa' p.obj.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Editar</a><a href="{% url 'dados_remover_pessoa' p.obj.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-danger underline">Remover</a></span>
+            </li>
+            {% empty %}<li class="py-1 text-text-muted">Ninguém na equipe ainda.</li>
+            {% endfor %}
+        </ul>
+        <a href="{% url 'dados_pessoa_nova' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Adicionar pessoa</a>
+    </section>
+
+    {% if loja %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="taxi-dog">
+        <h2 class="text-lg font-semibold">Taxi dog</h2>
+        <dl class="mt-2">{% include "painel/dados/_linha.html" with rotulo="Situação" valor=taxi_dog %}</dl>
+        <a href="{% url 'catalogo_o_que_atendo' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Editar em O que atendo</a>
+    </section>
+    {% endif %}
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="chave-pix">
+        <h2 class="text-lg font-semibold">Chave Pix</h2>
+        {% if chave %}
+        <dl class="mt-2">
+            {% include "painel/dados/_linha.html" with rotulo="Tipo" valor=chave.tipo %}
+            {% include "painel/dados/_linha.html" with rotulo="Chave" valor=chave.chave %}
+        </dl>
+        {% else %}<p class="mt-2 text-base">A empresa ainda não tem chave Pix aprovada.</p>{% endif %}
+        {% if chave_nova %}<p class="mt-2 text-sm text-text-main">Há uma chave nova em análise.</p>{% endif %}
+        <a href="{% url 'painel_chave_pix' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">{% if chave %}Trocar chave{% else %}Cadastrar chave{% endif %}</a>
+    </section>
+
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="logins">
+        <h2 class="text-lg font-semibold">Logins da equipe</h2>
+        <p class="mt-1 text-sm text-text-main">Um login para cada pessoa da equipe: assim o histórico mostra quem fez o quê. Quem usa um login de equipe vê a agenda, a fila e o taxi dog.</p>
+        <ul class="mt-2 divide-y divide-border">
+            <li class="flex min-h-toque flex-wrap items-center justify-between gap-x-3 py-1"><span class="break-all">Responsável · {{ responsavel }}</span><span class="text-sm text-text-muted">dono</span></li>
+            {% for login in logins %}
+            <li class="flex min-h-toque flex-wrap items-center justify-between gap-x-3 py-1" data-login="{{ login.usuario }}">
+                <span class="break-all">{{ login.usuario }} <span class="text-sm text-text-muted">· {% if login.em_uso %}operador{% else %}desativado{% endif %}</span></span>
+                <span class="flex gap-3">
+                    {% if login.em_uso %}
+                    <a href="{% url 'dados_login_senha' login.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Trocar senha</a>
+                    <a href="{% url 'dados_login_desativar' login.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-danger underline">Desativar</a>
+                    {% else %}
+                    <a href="{% url 'dados_login_reativar' login.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Reativar</a>
+                    {% endif %}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        <a href="{% url 'dados_login_novo' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">Criar login de operador</a>
+    </section>
+</div>
+
+<a href="{% url 'agenda_do_dia' %}" class="mt-6 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Voltar à agenda</a>
+{% endblock %}

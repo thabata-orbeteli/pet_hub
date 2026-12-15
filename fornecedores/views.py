@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from psycopg.errors import DeadlockDetected
 
-from agendamentos.models import Agendamento, Reserva
+from agendamentos.models import Agendamento, EquipeVan, Reserva
 from agendamentos.services.agenda_do_dia import agenda_do_dia as montar_agenda
 from agendamentos.services.consulta_de_atraso import SemPermissao, consultar_a_mao, liberar_para_o_operador
 from agendamentos.services.deslize_da_fila import (
@@ -23,6 +23,7 @@ from agendamentos.services.deslize_da_fila import (
     atrasar_trajeto,
     ligar_transito,
 )
+from agendamentos.services.equipe_da_van import EquipeRecusada, informar_equipe
 from agendamentos.services.eventos import TransicaoInvalida
 from agendamentos.services.fechamento import devolucoes_pendentes
 from agendamentos.services.fila_do_dia import (
@@ -85,6 +86,8 @@ def agenda_do_dia(request):
             "agenda": agenda,
             "escolhido": escolhido,
             "cartoes": cartoes,
+            # T-094 — a lista do celular: os cartões e a viagem de quem atende e dirige.
+            "itens": agenda.itens(escolhido),
             "avisos": agenda.avisos_do(cartoes),
             # T-035 — o cartão "Devolver pelo Pix", só do dono (vazio para o OPERADOR).
             "devolucoes": devolucoes_pendentes(membro, agenda.fornecedor),
@@ -98,6 +101,8 @@ def agenda_do_dia(request):
             # Os controles do trajeto (§7.1) são da van escolhida, só no dia de hoje.
             unidade["transito_ligado"] = escolhido.pk in agenda.transito
             unidade["proximo"] = agenda.proximo_do_recurso(escolhido)
+            # T-090 — a equipe da van escolhida no topo da fila (F12, F14, F17).
+            unidade["equipe"] = agenda.equipe_da(escolhido)
         unidades.append(unidade)
     hoje = hoje_parede()
     return render(
@@ -316,6 +321,49 @@ def fila_atrasar(request, van_uuid):
     else:
         previsao = hora_parede(agendamento.inicio_previsto)
         messages.success(request, f"Previsão {com_de(agendamento.pet)} agora às {previsao}.")
+    return redirect(_voltar(request))
+
+
+# ─── a equipe da van no dia (T-090, `fila-do-dia.html` F12–F22) ───
+# Só Pet Móvel. Dono e `OPERADOR` fazem o mesmo, inclusive corrigir um dia que já
+# passou (G134): o registro guarda quem foi. Van de outra empresa é 404 (§16.1).
+
+
+@require_POST
+@exige_membro
+def fila_equipe(request, van_uuid):
+    """Informar (F13), trocar a partir de um atendimento (F15) e corrigir um dia
+    passado (F16) são o mesmo formulário: quem dirige, quem atende e, quando a
+    van já tem equipe, a partir de qual atendimento. *"Mesma equipe"* (F12) manda
+    as duas pessoas da última equipe, sem atendimento."""
+    membro = _membro(request.user)
+    try:
+        dia = datetime.date.fromisoformat(request.POST.get("dia", ""))
+    except ValueError:
+        # Um dia ilegível nunca vira "hoje" em silêncio: a correção de ontem
+        # cairia na equipe de hoje (achado do `revisor-de-agenda`).
+        messages.error(request, "Não deu para saber o dia. Abra a agenda de novo e tente outra vez.")
+        return redirect(_voltar(request))
+    try:
+        equipe = informar_equipe(
+            membro,
+            van_uuid,
+            dia,
+            request.POST.get("motorista", ""),
+            request.POST.get("atende", ""),
+            request.POST.get("a_partir_de", "") or None,
+        )
+    except Van.DoesNotExist:
+        raise Http404 from None
+    except EquipeRecusada as erro:
+        messages.error(request, str(erro))
+    else:
+        if dia < hoje_parede() and EquipeVan.objects.filter(van=equipe.van, data=dia, id__lt=equipe.id).exists():
+            messages.success(request, f"Equipe da {equipe.van} corrigida. Fica registrado quem corrigiu e a equipe de antes.")
+        elif equipe.a_partir_de is not None:
+            messages.success(request, f"Equipe da {equipe.van} trocada a partir {com_de(equipe.a_partir_de.pet)}.")
+        else:
+            messages.success(request, f"Equipe da {equipe.van} salva.")
     return redirect(_voltar(request))
 
 

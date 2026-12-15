@@ -30,6 +30,8 @@
                class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3 py-2">
         <a href="{% url 'esqueci_a_senha' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="mt-1 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Esqueci a senha</a>
     </div>
+    {# `dados-do-pet-shop.html` 12 (T-076): o operador não recupera a senha sozinho (§16.6). #}
+    <p class="text-sm text-text-main" data-linha-operador>Login da equipe de um pet shop (usuário como <span class="font-semibold">petshop.ana</span>)? Peça a senha ao responsável pelo pet shop.</p>
 
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Entrar</button>
 </form>

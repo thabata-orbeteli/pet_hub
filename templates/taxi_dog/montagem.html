@@ -32,21 +32,13 @@
         <h1 class="font-display text-titulo-pagina font-bold">Taxi dog · viagens {% if hoje %}de hoje{% else %}do dia{% endif %}</h1>
         <p class="text-sm text-text-muted">Você monta; o sistema mostra a espera e o tempo fora de casa de cada pet. Nada é bloqueado.</p>
     </div>
-    <a href="#nova-viagem" class="inline-flex min-h-toque items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Nova viagem</a>
+    <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ dia.isoformat }}&amp;nova=1" data-abrir="nova-viagem" class="inline-flex min-h-toque items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Nova viagem</a>
 </div>
 
 {% if cartoes_da_busca %}
 <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-cartoes-da-busca>
     {% for cartao in cartoes_da_busca %}{% include "taxi_dog/_cartao_busca.html" %}{% endfor %}
 </div>
-<script>
-    document.addEventListener("click", function (evento) {
-        var botao = evento.target.closest("[data-abrir]");
-        if (!botao) return;
-        var dialogo = document.getElementById(botao.dataset.abrir);
-        if (dialogo) dialogo.showModal();
-    });
-</script>
 {% endif %}
 
 {% if montagem.teto_minutos is None %}
@@ -64,7 +56,7 @@
         {% endif %}
     </section>
 
-    {% for v in montagem.viagens %}
+    {% for v, livres in viagens %}
     <section class="rounded-xl {% if v.ida %}border-2 border-brand-primary{% else %}border border-border{% endif %} bg-surface-raised p-4" data-viagem="{{ v.uuid }}">
         <div class="flex items-start justify-between gap-2">
             <div>
@@ -101,18 +93,20 @@
             <button type="submit" class="inline-flex min-h-toque items-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Adicionar</button>
         </form>
         {% endif %}
-        {# Decisão de 11/12/2026: trocar num passo só, sem desfazer a viagem. #}
-        <details class="mt-2" data-trocar>
+        {# Decisão de 11/12/2026: trocar num passo só, sem desfazer a viagem. T-094 (X17–X19): só quem está livre na janela da viagem é escolha; a recusa da lista velha abre a troca com a frase do serviço e "Nada mudou". #}
+        <details class="mt-2" data-trocar{% if troca.uuid == v.uuid %} open{% endif %}>
             <summary class="inline-flex min-h-toque cursor-pointer items-center text-sm font-semibold text-brand-primary underline">Trocar motorista ou veículo</summary>
-            <form method="post" action="{% url 'taxi_dog_trocar' v.uuid %}" class="mt-2 grid gap-2">{% csrf_token %}
+            {% if troca.uuid == v.uuid %}
+            <div class="mt-2 rounded-lg bg-danger-bg p-3 text-danger" role="alert" data-erro-troca>
+                {% for e in troca.erros %}<p class="font-semibold">{{ e }}</p>{% endfor %}
+                <p class="mt-1 text-text-main" data-nada-mudou>Nada mudou: a viagem segue com {{ troca.segue_com }}.</p>
+            </div>
+            {% endif %}
+            <form method="post" action="{% url 'taxi_dog_trocar' v.uuid %}" class="mt-2 grid gap-3">{% csrf_token %}
                 <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
-                <label><span class="block text-sm font-semibold">Veículo</span>
-                    <select name="veiculo" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for ve in veiculos %}<option value="{{ ve.uuid }}"{% if ve.uuid|stringformat:"s" == v.veiculo_uuid %} selected{% endif %}>{{ ve.apelido }} · {{ ve.placa }} · {{ ve.capacidade_pets }} pets</option>{% endfor %}</select>
-                </label>
-                <label><span class="block text-sm font-semibold">Motorista</span>
-                    <select name="motorista" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for mo in motoristas %}<option value="{{ mo.uuid }}"{% if mo.uuid|stringformat:"s" == v.motorista_uuid %} selected{% endif %}>{{ mo.nome }}</option>{% endfor %}</select>
-                </label>
-                <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Salvar troca</button>
+                <p class="text-base font-semibold" data-janela-da-viagem>Janela da viagem: {{ v.janela_inicio|hora }} às {{ v.janela_fim|hora }}</p>
+                {% include "taxi_dog/_quem_esta_livre.html" with id="livres-"|add:v.uuid escolha_veiculo=v.veiculo_uuid escolha_motorista=v.motorista_uuid lado_a_lado=True sem_padrao=True %}
+                <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary md:w-auto">Salvar troca</button>
             </form>
         </details>
         {% if not v.pets %}
@@ -125,34 +119,66 @@
     {% endfor %}
 </div>
 
-<section id="nova-viagem" class="mt-6 rounded-xl border border-border bg-surface-raised p-4">
-    <h2 class="font-display text-lg font-bold">Nova viagem</h2>
+{# T-094 (X16): a janela vem antes do veículo e do motorista, porque quem está livre depende dela; as listas se refazem quando ela muda (o htmx troca só as listas). Desktop: painel ao lado das viagens; tablet e celular: folha de baixo para cima. Sem JavaScript, o link abre o painel com `?nova=1`. #}
+<dialog id="nova-viagem" class="m-0 mt-auto max-h-[90vh] w-full max-w-none overflow-y-auto rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 xl:ml-auto xl:mr-0 xl:mt-0 xl:h-full xl:max-h-none xl:w-[28rem] xl:rounded-none xl:rounded-l-xl" aria-labelledby="nova-viagem-titulo"{% if nova.aberta %} open{% endif %} data-nova-viagem>
+    <div class="flex items-start justify-between gap-2">
+        <h2 id="nova-viagem-titulo" class="font-display text-titulo font-bold">Nova viagem</h2>
+        <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ dia.isoformat }}" data-fechar-dialogo class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Fechar</a>
+    </div>
+    {% if nova.erros %}
+    <div class="mt-3 rounded-lg bg-danger-bg p-3 text-danger" role="alert" data-erro-nova>{% for e in nova.erros %}<p class="font-semibold">{{ e }}</p>{% endfor %}</div>
+    {% endif %}
     {% if veiculos and motoristas %}
-    <form method="post" action="{% url 'taxi_dog_nova_viagem' %}" class="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-3">{% csrf_token %}
+    <form method="post" action="{% url 'taxi_dog_nova_viagem' %}" id="nova-viagem-form" class="mt-3 grid gap-4">{% csrf_token %}
         <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
         <input type="hidden" name="dia" value="{{ dia.isoformat }}">
-        <fieldset class="md:col-span-2 xl:col-span-3"><legend class="text-sm font-semibold">Sentido</legend>
+        <fieldset><legend class="text-sm font-semibold">Sentido</legend>
             <div class="mt-1 flex gap-2">
                 {% for valor, rotulo in sentidos %}
-                <label class="inline-flex min-h-toque items-center gap-2 rounded-lg border border-border px-3"><input type="radio" name="sentido" value="{{ valor }}"{% if forloop.first %} checked{% endif %} class="size-5 accent-brand-primary">{{ rotulo }}</label>
+                <label class="group inline-flex min-h-toque cursor-pointer items-center rounded-lg border border-border px-3 has-[:checked]:border-2 has-[:checked]:border-brand-primary has-[:checked]:font-semibold has-[:checked]:text-brand-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-primary"><input type="radio" name="sentido" value="{{ valor }}"{% if nova.sentido == valor %} checked{% endif %} class="sr-only"><span class="hidden group-has-[:checked]:inline" aria-hidden="true">✓&nbsp;</span>{{ rotulo }}</label>
                 {% endfor %}
             </div>
         </fieldset>
-        <label><span class="block text-sm font-semibold">Veículo</span>
-            <select name="veiculo" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for ve in veiculos %}<option value="{{ ve.uuid }}">{{ ve.apelido }} · {{ ve.placa }} · {{ ve.capacidade_pets }} pets</option>{% endfor %}</select>
-        </label>
-        <label><span class="block text-sm font-semibold">Motorista</span>
-            <select name="motorista" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">{% for m in motoristas %}<option value="{{ m.uuid }}">{{ m.nome }}</option>{% endfor %}</select>
-        </label>
-        <div class="flex gap-2">
-            <label class="flex-1"><span class="block text-sm font-semibold">Início</span><input type="time" name="inicio" step="300" required class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3"></label>
-            <label class="flex-1"><span class="block text-sm font-semibold">Fim</span><input type="time" name="fim" step="300" required class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3"></label>
+        <fieldset hx-get="{% url 'taxi_dog' %}" hx-trigger="change" hx-include="#nova-viagem-form [name=unidade], #nova-viagem-form [name=dia], #nova-viagem-form [name=inicio], #nova-viagem-form [name=fim], #nova-viagem-form [name=veiculo]:checked, #nova-viagem-form [name=motorista]:checked" hx-target="#livres-nova" hx-select="#livres-nova" hx-swap="outerHTML" data-janela>
+            <legend class="text-sm font-semibold">Janela</legend>
+            <div class="mt-1 flex gap-2">
+                <label class="flex-1"><span class="block text-sm">Início</span><input type="time" name="inicio" step="300" required value="{{ nova.inicio|time:'H:i' }}" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3"></label>
+                <label class="flex-1"><span class="block text-sm">Fim</span><input type="time" name="fim" step="300" required value="{{ nova.fim|time:'H:i' }}" class="mt-1 min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3"></label>
+            </div>
+            <p class="mt-1 text-sm text-text-muted">Na ida, o início e o fim são a janela de busca. Na volta, o início é a saída da loja.</p>
+        </fieldset>
+        <div id="livres-nova">
+            {% include "taxi_dog/_quem_esta_livre.html" with id="livres-nova-listas" livres=livres_da_nova escolha_veiculo=nova.veiculo escolha_motorista=nova.motorista lado_a_lado=False %}
+            <div class="mt-4">
+                {% if livres_da_nova.sem_janela or livres_da_nova.falta %}
+                {# Desativado no padrão único da §7.5: tracejado, cadeado e o que falta. #}
+                <button type="submit" disabled{% if livres_da_nova.falta %} aria-describedby="nova-viagem-falta"{% endif %} class="inline-flex min-h-toque w-full cursor-not-allowed items-center justify-center rounded-xl border-2 border-dashed border-border bg-surface px-4 text-lg font-semibold text-text-main" data-criar-desativado><svg class="mr-2 size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Criar viagem</button>
+                {% if livres_da_nova.falta %}<p id="nova-viagem-falta" class="mt-1 text-sm text-text-main" data-falta>{{ livres_da_nova.falta }}</p>{% endif %}
+                {% else %}
+                <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg" data-criar>Criar viagem</button>
+                {% endif %}
+            </div>
         </div>
-        <p class="text-sm text-text-muted md:col-span-2 xl:col-span-3">Na ida, o início e o fim são a janela de busca. Na volta, o início é a saída da loja.</p>
-        <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg md:col-span-2 xl:col-span-1">Criar viagem</button>
     </form>
     {% else %}
     <p class="mt-2 text-base text-text-main" data-sem-veiculo>Para montar uma viagem, cadastre um veículo e um motorista.</p>
     {% endif %}
-</section>
+</dialog>
+<script>
+    document.addEventListener("click", function (evento) {
+        var fechar = evento.target.closest("[data-fechar-dialogo]");
+        if (fechar) {
+            var aberto = fechar.closest("dialog");
+            if (aberto) { evento.preventDefault(); aberto.close(); }
+            return;
+        }
+        var botao = evento.target.closest("[data-abrir]");
+        if (!botao) return;
+        var dialogo = document.getElementById(botao.dataset.abrir);
+        if (!dialogo) return;
+        evento.preventDefault();
+        if (dialogo.open) dialogo.close();
+        dialogo.showModal();
+    });
+</script>
 {% endblock %}
