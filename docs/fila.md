@@ -276,7 +276,7 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-### T-093 · fechar o dia: o tutor e a página do fechamento seguem os mocks
+### T-093 · encerrar o dia do pet shop: o tutor e a página do fechamento seguem os mocks
 
 | | |
 |---|---|
@@ -321,38 +321,6 @@ G136 (c), (d) · `tutor-agendamentos.html` Ma–Mc, M2, Na–Nc, N2–N4 ·
 
 **Para se.** depois da T-073 (a linha do *"Devolver pelo Pix"* com o valor que o dono corrige) ·
 houver pendência aberta para estas telas em *"Pendências para o designer"* (`docs/telas.md`).
-
-### T-075 · navegação do painel e troca de papel
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** O menu do painel (Agenda do dia · Fila · Vagas/Horários · Catálogo · Taxi dog ·
-Resultado, com a aba Relatório · Custos · Confiabilidade · Dados do pet shop; no fim, Termos para
-pet shops · Política de privacidade · Fale com a equipe); **o operador vê só agenda, fila e taxi
-dog**; e a troca *"Meus pets / Meu pet shop"* na mesma conta.
-
-**Referência.** `docs/arch/telas.md` §17.11.19 G, item 11 · `docs/arch/seguranca-lgpd.md` §16.2.
-
-**Pronto quando.**
-- testes:
-  - o operador acessa só agenda, fila e taxi dog;
-  - o menu do operador não lista o resto;
-  - a mesma conta troca entre tutor e dono.
-  - *(11/12/2026, fechamento da E6 — `docs/status.md` §14, A83)* o 403 ao `OPERADOR` também
-    em **toda porta `POST`** das telas do dono (vagas e horários, catálogo, *"Onde atende"*) —
-    hoje os testes só fazem `GET` —, e o A×B no `POST` do roteiro com a `linha` de outra
-    empresa (hoje só a vaga tem).
-- tela: o menu nos três tamanhos — pendência **30**.
-
-**Para se.** depois da T-076 e da T-035 e da T-036 · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **30**.
 
 ### T-077 · páginas de erro
 

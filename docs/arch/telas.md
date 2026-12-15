@@ -1170,9 +1170,13 @@ pessoa da plataforma com acesso ao back-office.
 
 **G. Navegação do painel** (pendência 30) → **T-075**
 
-29. **Menu:** Agenda do dia · Fila · Vagas/Horários · Catálogo · Taxi dog · Resultado (com a aba
+29. **Menu:** Agenda do dia · Vagas/Horários · Catálogo · Taxi dog · Resultado (com a aba
     Relatório) · Custos · Confiabilidade · Dados do pet shop. **No fim do menu:** Termos para pet
-    shops · Política de privacidade · Fale com a equipe.
+    shops · Política de privacidade · Fale com a equipe. ✅ ***Sem item "Fila"*** *(15/12/2026,
+    Thábata — Dúvida da T-075)*: a agenda do dia e a fila do dia são a mesma tela (§17.11.12, C6);
+    dois itens para o mesmo lugar confundiam. A barra do celular tem dois itens e o *"Mais"*
+    (Agenda e Vagas/Horários; no Pet Shop com taxi dog, Agenda e Taxi dog) —
+    `painel-navegacao.html` N1–N10.
 30. **O operador vê só agenda, fila e taxi dog.** O resto é só do dono.
 31. **"Fechar o dia" fica em Vagas/Horários**, com o atalho *"Fechar este dia"* na Agenda do dia
     **só para o dono** — para o operador, o atalho **não existe, nem desativado**.

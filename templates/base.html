@@ -11,6 +11,8 @@
 </head>
 {# data-registro: "tutor" (48px de toque) ou "balcao" (56px) — o painel sobrescreve o bloco. #}
 <body data-registro="{% block registro %}tutor{% endblock %}" class="min-h-screen bg-surface font-body text-text-main" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    {# O painel do pet shop troca a estrutura inteira pelo menu dele (`painel/base_painel.html`, T-075). #}
+    {% block estrutura %}
     <header class="border-b border-border bg-surface-raised">
         {# A largura é da tela: o tutor é uma coluna de celular; o Painel da equipe é desktop e tablet (§17.11.18). #}
         <div class="mx-auto flex {% block largura_cabecalho %}max-w-md{% endblock %} items-center justify-between px-4 py-1">
@@ -18,7 +20,7 @@
                 {% if BRAND.logo %}<img src="{% static BRAND.logo %}" alt="{{ BRAND.name }}" class="h-7 w-auto">{% else %}<span class="font-display text-xl font-bold lowercase text-brand-primary" data-logo>{{ BRAND.name }}</span>{% endif %}
             </a>
             <div class="flex items-center gap-4">
-                {# O painel troca o bloco pelo próprio (só "Sair" por ora): a navegação do dono é outra (T-075). #}
+                {# O painel não passa por aqui: a navegação dele é a do `painel/base_painel.html` (T-075). #}
                 {% block nav %}
                 {% url 'busca' as url_busca %}
                 <a href="{{ url_busca }}"{% if request.path == url_busca %} aria-current="page"{% endif %} class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Buscar</a>
@@ -28,6 +30,10 @@
                 {% url 'minha_conta' as url_conta %}
                 <a href="{{ url_agendamentos }}"{% if request.path == url_agendamentos %} aria-current="page"{% endif %} class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Agendamentos</a>
                 <a href="{{ url_conta }}"{% if request.path == url_conta %} aria-current="page"{% endif %} class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Minha conta</a>
+                {% if user|eh_dono %}
+                {# T-075 — a troca "Meus pets · Meu pet shop" (§17.11.19 item 11): a volta ao painel, para quem é tutor e dono. #}
+                <a href="{% url 'agenda_do_dia' %}" data-meu-pet-shop class="inline-flex min-h-toque min-w-toque items-center justify-center text-sm font-semibold text-brand-primary">Meu pet shop</a>
+                {% endif %}
                 {% elif user.is_authenticated %}
                 {% include "contas/_sair.html" %}
                 {% endif %}
@@ -44,20 +50,11 @@
     </header>
 
     <main class="mx-auto {% block largura %}max-w-md{% endblock %} px-4 py-6">
-        {% if messages %}
-        <ul class="mb-4 space-y-2" role="status">
-            {% for message in messages %}
-            <li class="rounded-lg px-4 py-3 text-sm
-                {% if message.level_tag == 'success' %}bg-success-bg text-success
-                {% elif message.level_tag == 'error' %}bg-danger-bg text-danger
-                {% elif message.level_tag == 'warning' %}bg-warning-bg text-warning
-                {% else %}border border-border bg-surface-raised text-text-main{% endif %}">{{ message }}</li>
-            {% endfor %}
-        </ul>
-        {% endif %}
+        {% include "_mensagens.html" %}
 
         {% block content %}{% endblock %}
     </main>
+    {% endblock %}
 
     <script src="{% static 'js/htmx.min.js' %}"></script>
 </body>

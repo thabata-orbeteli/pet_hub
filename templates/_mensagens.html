@@ -1,0 +1,12 @@
+{# As mensagens do Django — no `base.html` e no `painel/base_painel.html` (T-075). #}
+{% if messages %}
+<ul class="mb-4 space-y-2" role="status">
+    {% for message in messages %}
+    <li class="rounded-lg px-4 py-3 text-sm
+        {% if message.level_tag == 'success' %}bg-success-bg text-success
+        {% elif message.level_tag == 'error' %}bg-danger-bg text-danger
+        {% elif message.level_tag == 'warning' %}bg-warning-bg text-warning
+        {% else %}border border-border bg-surface-raised text-text-main{% endif %}">{{ message }}</li>
+    {% endfor %}
+</ul>
+{% endif %}

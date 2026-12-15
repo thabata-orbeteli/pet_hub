@@ -1,0 +1,10 @@
+{# O fim do menu (T-075 · §17.11.19 item 29 · N2, N8). "Termos para pet shops" e "Política de privacidade" entram com as páginas da T-079. "Fale com a equipe" usa o contato configurado (item 33); sem ele, só o texto — nunca um contato inventado. #}
+<div class="space-y-1 text-sm" data-rodape-menu>
+    {% if contato.link_whatsapp %}
+    <a href="{{ contato.link_whatsapp }}" target="_blank" rel="noopener" class="flex min-h-toque items-center px-3 text-text-muted underline">Fale com a equipe</a>
+    {% elif contato.email %}
+    <a href="mailto:{{ contato.email }}" class="flex min-h-toque items-center px-3 text-text-muted underline">Fale com a equipe</a>
+    {% else %}
+    <p class="px-3 py-2 text-text-muted">Fale com a equipe {{ BRAND.de }}</p>
+    {% endif %}
+</div>

@@ -1,10 +1,6 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 
 {% block title %}Configurações · {{ BRAND.name }}{% endblock %}
-
-{% block registro %}balcao{% endblock %}
-
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
 
 {% block content %}
 {% comment %}Configurações do dono (T-089). Por ora, uma só: quem pode mandar à mão a consulta de atraso ao tutor, antes da automática (`cancelamentos.md` §7.5). Só o dono abre esta tela; o `OPERADOR` leva 403. A empresa é a do login, nunca da URL (§16.1). Quando os "Logins da equipe" (T-076, `docs/arch/telas.md` §17.11.19 F) existirem, a liberação pode morar lá — ver o PR da T-089.{% endcomment %}
@@ -23,7 +19,7 @@
 </form>
 
 <a href="{% url 'painel_chave_pix' %}" class="mt-6 flex min-h-toque items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised p-4 text-lg font-semibold text-brand-primary" data-link-chave-pix>Chave Pix<span aria-hidden="true">›</span></a>
-{# T-076 — até a navegação do painel (T-075), "Dados do pet shop" se abre daqui. #}
+{# T-076 — "Dados do pet shop" também está no menu do painel (T-075). #}
 <a href="{% url 'dados_do_pet_shop' %}" class="mt-3 flex min-h-toque items-center justify-between gap-3 rounded-xl border border-border bg-surface-raised p-4 text-lg font-semibold text-brand-primary" data-link-dados>Dados do pet shop<span aria-hidden="true">›</span></a>
 
 <a href="{% url 'agenda_do_dia' %}" class="mt-6 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Voltar à agenda</a>

@@ -1,14 +1,11 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}{% if movel %}Vagas{% else %}Horários{% endif %} · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-6xl{% endblock %}
 {% block largura %}max-w-6xl{% endblock %}
 
 {% block content %}
-{% comment %}Vagas (Pet Móvel) e Horários (Pet Shop) — T-023 · `docs/arch/telas.md` §17.11.10 · `vagas-e-horarios.html` 1–8, T1, T2, D1, D2 (móvel) e P1–P5, T3, D3 (pet shop) · textos em `marca-identidade.md` §7.3. Celular: a lista da semana, e a folha de edição cobre a lista. Tablet e desktop: a semana em 7 colunas e a folha à direita, com a semana visível. A unidade vai em todo link e formulário. *"Qual van vai? · opcional"* e a etiqueta da van (T-028, mock 2, M11, D5). Fica para depois: o menu lateral (T-075) e o cadastro de vans (T-070/T-076).{% endcomment %}
+{% comment %}Vagas (Pet Móvel) e Horários (Pet Shop) — T-023 · `docs/arch/telas.md` §17.11.10 · `vagas-e-horarios.html` 1–8, T1, T2, D1, D2 (móvel) e P1–P5, T3, D3 (pet shop) · textos em `marca-identidade.md` §7.3. Celular: a lista da semana, e a folha de edição cobre a lista. Tablet e desktop: a semana em 7 colunas e a folha à direita, com a semana visível. A unidade vai em todo link e formulário. *"Qual van vai? · opcional"* e a etiqueta da van (T-028, mock 2, M11, D5). O menu é o do `painel/base_painel.html` (T-075).{% endcomment %}
 <header class="space-y-1">
     <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
     <h1 class="font-display text-titulo-pagina font-bold">{% if movel %}Vagas{% else %}Horários{% endif %}</h1>

@@ -1,14 +1,11 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}Fechar a agenda · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-5xl{% endblock %}
 {% block largura %}max-w-xl{% endblock %}
 
 {% block content %}
-{% comment %}Fechar o dia com clientes — T-035 · `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5 · `painel-fechar-relatorio-confiabilidade.html` Qa–Qc (Pet Móvel), Q2a–Q2c (Pet Shop com taxi dog). O dia todo ou um período; quem já pagou (com o valor a devolver) separado de quem ainda aguarda o Pix; o motivo da lista fechada C7 ("Outro" exige texto); a mensagem que cada um recebe, com os nomes reais; o que acontece. A reserva com pet que já chegou fica e a tela diz. Só o dono (§16.2). O menu lateral é da T-075. Sem JS: o período vai na URL.{% endcomment %}
+{% comment %}Fechar o dia com clientes — T-035 · `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §5 · `painel-fechar-relatorio-confiabilidade.html` Qa–Qc (Pet Móvel), Q2a–Q2c (Pet Shop com taxi dog). O dia todo ou um período; quem já pagou (com o valor a devolver) separado de quem ainda aguarda o Pix; o motivo da lista fechada C7 ("Outro" exige texto); a mensagem que cada um recebe, com os nomes reais; o que acontece. A reserva com pet que já chegou fica e a tela diz. Só o dono (§16.2). O menu é o do `painel/base_painel.html` (T-075). Sem JS: o período vai na URL.{% endcomment %}
 <header class="space-y-1">
     <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
     <h1 class="font-display text-titulo-pagina font-bold">Fechar a agenda</h1>

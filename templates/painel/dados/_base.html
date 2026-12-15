@@ -1,7 +1,5 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% block title %}{% block titulo %}Dados do pet shop{% endblock %} · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
 {% block content %}
 <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
 <h1 class="font-display text-titulo-pagina font-bold">{% block h1 %}Dados do pet shop{% endblock %}</h1>

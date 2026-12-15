@@ -1,7 +1,5 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% block title %}Dados do pet shop · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
 {% block content %}
 {% comment %}"Dados do pet shop" (T-076 · `dados-do-pet-shop.html` 1, 2, 5–7, 11, D1, T1 · `docs/arch/telas.md` §17.11.19 F). Só o dono. Uma seção por assunto, com o resumo e "Editar", que abre o formulário do cadastro. Taxi dog e cidades: só o resumo, com "Editar em O que atendo" (§17.11.14). CNPJ novo, chave nova e endereço novo vão para análise, e até lá vale o aprovado (C16). Celular: uma coluna; tablet e desktop: duas. Os "Documentos" (aceite versionado) são da T-079.{% endcomment %}
 <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>

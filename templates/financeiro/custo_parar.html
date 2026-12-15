@@ -1,10 +1,7 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}Parar de repetir · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-5xl{% endblock %}
 
 {% block content %}
 {% comment %}Parar de repetir — T-036 · `custos-pet-shop.html` 8, 21 · `docs/arch/modelagem-dados.md` §3.9.4 itens 6 e 7. Para um custo mensal, "apagar" é parar a partir de um mês: a frase diz até quando ele continua no resultado, os meses que já passaram e mudam, e cada mudança de valor marcada depois que sai junto. Botão vermelho, "Voltar" sem cor. Não existe "retomar": para voltar a ter o custo, cria-se outro.{% endcomment %}
