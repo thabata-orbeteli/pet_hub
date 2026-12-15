@@ -6,6 +6,7 @@
 {% block painel %}
 {% comment %}Clientes (P5 · T4). Uma linha por tutor e pet shop. O período escolhe quem aparece; a classificação olha o histórico inteiro. Recorrente = 2+ concluídos ali, por reserva; "Cliente do app" = concluído em outro pet shop.{% endcomment %}
 <h1 class="font-display text-titulo font-bold">Clientes</h1>
+{% include "equipe/_busca_clientes.html" %}
 <p class="mt-1 text-sm text-text-muted">Tutores com atendimento concluído nos últimos {{ clientes.dias }} dias, por pet shop</p>
 {% include "equipe/_seletor.html" with opcoes=seletor rotulo="Período" %}
 

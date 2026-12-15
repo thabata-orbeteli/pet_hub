@@ -8,9 +8,10 @@ período e desenha.
 from urllib.parse import urlencode
 
 from django.shortcuts import render
+from django.views.decorators.cache import never_cache
 from django.urls import reverse
 
-from agendamentos.services import backoffice
+from agendamentos.services import backoffice, clientes_da_equipe
 from agendamentos.services import painel_equipe as painel
 from contas.acesso import exige_superusuario
 from fornecedores.models import Fornecedor
@@ -87,9 +88,15 @@ def pix(request):
     return render(request, "equipe/pix.html", _contexto("hoje", pix=painel.pix_aguardando()))
 
 
+@never_cache
 @exige_superusuario
 def clientes(request):
-    """P5 · T4 — uma linha por tutor e pet shop."""
+    """P5 · T4 — uma linha por tutor e pet shop. Com `?q=`, a busca por nome ou
+    telefone (P18, T-073), que leva à ficha do cliente."""
+    termo = request.GET.get("q")
+    if termo is not None:
+        contexto = _contexto("clientes", busca=clientes_da_equipe.buscar(termo))
+        return render(request, "equipe/clientes_busca.html", contexto)
     dias = _periodo(request, "dias")
     contexto = _contexto("clientes", clientes=painel.clientes(dias), seletor=_seletor(request, "dias", dias))
     return render(request, "equipe/clientes.html", contexto)

@@ -46,7 +46,7 @@ from fornecedores.chave_pix import (
 from fornecedores.models import AcaoAdministrativa, Fornecedor
 from nucleo.tempo import agora
 
-from .services import backoffice
+from .services import backoffice, clientes_da_equipe, movimentado
 
 logger = logging.getLogger(__name__)
 
@@ -197,11 +197,46 @@ def fornecedores(request):
 @exige_superusuario
 @require_GET
 def ficha(request, fornecedor_uuid):
-    """P9, P12 (em análise) · P16, P17 (aprovado, pausado) — a ficha com as ações
-    do status atual. O movimentado e os números da operação são da T-073."""
+    """P9, P12 (em análise) · P15, P17, T8 (aprovado, pausado) — a ficha com as
+    ações do status atual. O *"Movimentado pelo app"* (T-073, E23) só aparece em
+    quem já foi aprovado: antes disso não há reserva."""
     fornecedor = _fornecedor(fornecedor_uuid)
     aba = "cadastros" if fornecedor.status == Status.EM_ANALISE else "fornecedores"
-    return render(request, "equipe/ficha.html", _contexto(aba, **_ficha(fornecedor)))
+    extra = {}
+    if fornecedor.status in (Status.APROVADO, Status.PAUSADO):
+        periodo = movimentado.periodo_da_url(request.GET.get("movimentado", ""))
+        extra = {
+            "movimentado": movimentado.movimentado(fornecedor, periodo),
+            "seletor_movimentado": _seletor_do_movimentado(request, periodo),
+        }
+    return render(request, "equipe/ficha.html", _contexto(aba, **_ficha(fornecedor), **extra))
+
+
+def _seletor_do_movimentado(request, escolhido):
+    """*"7 dias · 30 dias · Mês"* (P15): cada opção troca só o próprio parâmetro."""
+    opcoes = []
+    for chave, rotulo in movimentado.PERIODOS.items():
+        parametros = request.GET.copy()
+        parametros["movimentado"] = chave
+        opcoes.append({"rotulo": rotulo, "url": f"?{parametros.urlencode()}", "escolhido": chave == escolhido})
+    return opcoes
+
+
+# ─── A ficha do cliente (P19) ───
+
+
+@never_cache
+@exige_superusuario
+@require_GET
+def ficha_do_cliente(request, cliente_uuid):
+    """P19 — pets, reservas e pet shops usados; o telefone completo só aqui (P18).
+    Bloquear é step 2 (D19): a ficha não tem ação."""
+    cliente = get_object_or_404(PerfilCliente.objects.select_related("user"), uuid=cliente_uuid)
+    # Rastro de quem abriu o contato completo de um tutor (§16.6, como o link de
+    # senha da T-072): ator e uuid, nunca o contato. WARNING: sem `LOGGING` no
+    # settings, INFO não sai.
+    logger.warning("Ficha do cliente aberta: cliente=%s por=%s", cliente.uuid, request.user.uuid)
+    return render(request, "equipe/ficha_cliente.html", _contexto("clientes", ficha=clientes_da_equipe.ficha(cliente)))
 
 
 # ─── Aprovar e recusar o cadastro (A7, A9, A13) ───

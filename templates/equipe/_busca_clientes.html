@@ -1,0 +1,7 @@
+{% comment %}A busca de clientes (T-073 · P18): nome ou telefone. GET, para a URL guardar a busca (o "Voltar à lista" da ficha volta a ela) e a página de cada minuto repetir a mesma.{% endcomment %}
+<form method="get" action="{% url 'equipe_clientes' %}" role="search" class="mt-3 flex flex-wrap items-end gap-2" data-busca-clientes>
+    <label class="flex min-w-64 flex-1 flex-col gap-1 text-sm font-semibold">Buscar por nome ou telefone
+        <input type="search" name="q" value="{{ termo|default:'' }}" maxlength="100" autocomplete="off" class="min-h-toque rounded-lg border border-border bg-surface-raised px-3 text-base font-normal">
+    </label>
+    <button type="submit" class="inline-flex min-h-toque items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Buscar</button>
+</form>

@@ -284,7 +284,7 @@ processo.
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-financeiro` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — PR em rascunho com 3 Dúvidas: onde mora a devolução com valor (tabela nova de dinheiro, bloqueia o "Devolvi o Pix" editável e o cartão de toda devolução); período da devolução; reserva devolvida no ticket. Movimentado, busca e ficha do cliente já feitos |
 | **Merge** | `manual` |
 
 **Objetivo.** Ficha do fornecedor (com o histórico), clientes (lista com busca por nome ou

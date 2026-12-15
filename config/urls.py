@@ -245,6 +245,7 @@ urlpatterns = [
     path('equipe/', views_equipe.visao_geral, name='equipe'),
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),
+    path('equipe/clientes/<uuid:cliente_uuid>/', views_backoffice.ficha_do_cliente, name='equipe_ficha_do_cliente'),
     path('equipe/demanda/', views_equipe.demanda, name='equipe_demanda'),
     # T-072 — o back-office da dona (§17.11.19 D, E): as ações.
     path('equipe/cadastros/', views_backoffice.cadastros, name='equipe_cadastros'),
