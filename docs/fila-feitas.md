@@ -91,3 +91,4 @@
 - T-094 · a viagem de quem atende e dirige: agenda, fila, Horários e montagem do taxi dog · #186
 - T-073 · back-office: fichas, clientes e movimentado · #183
 - T-075 · navegação do painel e troca de papel · #187
+- T-093 · encerrar o dia do pet shop: o tutor e a página do fechamento seguem os mocks · #188
