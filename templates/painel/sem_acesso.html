@@ -1,0 +1,12 @@
+{% extends "painel/base_painel.html" %}
+
+{% block title %}Só do responsável · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}N5 (T-075 · `painel-navegacao.html` N5 · §16.2): o operador que abre um endereço do dono (resultado, custos, confiabilidade, dados, catálogo, horários) vê este aviso, sem número nenhum, com o menu dele, e volta para a agenda. A resposta continua 403. Nada diz "você" nem o nome de quem entrou: o login é da empresa (pendência 6).{% endcomment %}
+<div class="flex items-start gap-3 rounded-xl border border-border bg-surface-raised p-4" role="status" data-so-do-dono>
+    <svg class="size-6 shrink-0 text-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <p class="text-base font-semibold">Esta área é só do responsável pelo pet shop.</p>
+</div>
+<a href="{% url 'agenda_do_dia' %}" class="mt-4 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Ir para a agenda do dia</a>
+{% endblock %}

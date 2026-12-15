@@ -1,10 +1,7 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao custos %}
 
 {% block title %}{% if custo %}Editar custo{% else %}Adicionar custo{% endif %} · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-5xl{% endblock %}
 
 {% block content %}
 {% comment %}Adicionar e editar custo — T-036 · `docs/arch/modelagem-dados.md` §3.9.4 · `custos-pet-shop.html` 3–5, 7, 9, 13–21, D2, T2. Nada vem marcado: frequência, van e divisão são respostas que faltam até o dono escolher. "Da empresa" abre "Dividir entre as vans?"; "Dividir entre" abre "Entre quais vans?" (Todas as vans ativas, resolvidas em cada mês, ou Só as que eu marcar) e "Como?" (Igual, Pelo faturamento, Valor por van — este com o valor de cada van marcada, que somam o valor). Pet Shop com taxi dog pergunta "De onde?". Categoria opcional: sem escolha, grava "Outro". No custo que repete, a edição muda o valor "a partir de qual mês" e mostra os valores deste custo (19); para onde ele vai não muda aqui. Mês que já passou: a janela de confirmação lista os meses que mudam (15, 16, 20). Coluna de até 560 px no desktop.{% endcomment %}

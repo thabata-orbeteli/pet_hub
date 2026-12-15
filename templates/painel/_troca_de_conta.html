@@ -1,0 +1,8 @@
+{# A troca "Meus pets · Meu pet shop" (T-075 · §17.11.19 item 11 · N2, N9): só para quem é dono e tutor. No painel, "Meu pet shop" é o atual. #}
+<nav aria-label="Conta" data-troca>
+    <p class="px-1 text-xs font-semibold text-text-muted">Conta</p>
+    <div class="mt-1 grid {% if estreita %}grid-cols-1 xl:grid-cols-2{% else %}grid-cols-2{% endif %} gap-1 rounded-lg border border-border bg-surface p-1">
+        <a href="{% url 'meus_agendamentos' %}" class="inline-flex min-h-toque items-center justify-center rounded-md px-2 text-center text-sm font-semibold text-brand-primary">Meus pets</a>
+        <a href="{% url 'agenda_do_dia' %}" aria-current="page" class="inline-flex min-h-toque items-center justify-center rounded-md bg-brand-primary px-2 text-center text-sm font-semibold text-brand-primary-fg">Meu pet shop</a>
+    </div>
+</nav>

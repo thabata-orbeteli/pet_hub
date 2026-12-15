@@ -1,14 +1,11 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}Minha confiabilidade · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-5xl{% endblock %}
 {% block largura %}max-w-xl{% endblock %}
 
 {% block content %}
-{% comment %}Minha confiabilidade — T-035 · `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §8 (estágio 1), §8.1, §9 · `painel-fechar-relatorio-confiabilidade.html` Sa–Sc, S2. Só o dono vê; nada muda na busca. As métricas contam pela origem (a recusa do cliente por atraso conta para o pet shop). A nota sempre com a quantidade (C10). O menu lateral é da T-075.{% endcomment %}
+{% comment %}Minha confiabilidade — T-035 · `docs/arch/telas.md` §17.11.17 · `cancelamentos.md` §8 (estágio 1), §8.1, §9 · `painel-fechar-relatorio-confiabilidade.html` Sa–Sc, S2. Só o dono vê; nada muda na busca. As métricas contam pela origem (a recusa do cliente por atraso conta para o pet shop). A nota sempre com a quantidade (C10). O menu é o do `painel/base_painel.html` (T-075).{% endcomment %}
 <header class="space-y-1">
     <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
     <h1 class="font-display text-titulo-pagina font-bold">Minha confiabilidade</h1>

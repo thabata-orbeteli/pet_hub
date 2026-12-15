@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load static painel %}
+{% comment %}A estrutura de toda tela do painel do pet shop — T-075 · `docs/arch/telas.md` §17.11.19 G (itens 29–32) · `docs/arch/seguranca-lgpd.md` §16.2 · `painel-navegacao.html` N1–N10. Celular: a barra fixa embaixo com os três itens do dia a dia e "Mais" (N1–N3); o operador tem só os dele, sem "Mais", e o "Sair" no cabeçalho (N4). Tablet: a barra lateral estreita, ícone e palavra (N6, N7). Desktop: a barra lateral larga, com o fim do menu (N8–N10). Quais itens aparecem é do `fornecedores/menu_do_painel.py`; quem entra em cada tela continua sendo de cada view. As telas só mudam o `largura` e o `content`.{% endcomment %}
+
+{% block registro %}balcao{% endblock %}
+
+{% block estrutura %}{% menu_do_painel as menu %}
+<div class="md:flex">
+    {% if menu %}
+    <aside class="sticky top-0 hidden h-screen w-26 shrink-0 flex-col overflow-y-auto border-r border-border bg-surface-raised md:flex xl:w-62" data-menu-lateral>
+        <a href="{% url 'agenda_do_dia' %}" class="flex min-h-toque items-center justify-center px-2 pt-2 xl:justify-start xl:px-5">
+            {% if BRAND.logo %}<img src="{% static BRAND.logo %}" alt="{{ BRAND.name }}" class="h-7 w-auto">{% else %}<span class="font-display text-xl font-bold lowercase text-brand-primary" data-logo>{{ BRAND.name }}</span>{% endif %}
+        </a>
+        {% if menu.troca %}<div class="px-2 pt-3">{% include "painel/_troca_de_conta.html" with estreita=True %}</div>{% endif %}
+        <nav aria-label="Menu do painel" class="mt-3 flex flex-col gap-1 px-2" data-menu="lateral">
+            {% for item in menu.itens %}
+            <a href="{% url item.url_name %}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-toque flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-semibold xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-base {% if item.atual %}bg-brand-primary text-brand-primary-fg{% else %}text-text-main{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}<span class="xl:hidden">{{ item.curto }}</span><span class="hidden xl:inline">{{ item.rotulo }}</span></a>
+            {% endfor %}
+        </nav>
+        <div class="mt-auto space-y-2 px-2 pb-4 pt-6">
+            <div class="hidden xl:block">{% include "painel/_rodape_do_menu.html" with contato=menu.contato %}</div>
+            {% include "painel/_sair_do_menu.html" with compacto=True %}
+        </div>
+    </aside>
+    {% endif %}
+
+    <div class="min-w-0 flex-1 {% if menu %}pb-24 md:pb-0{% endif %}">
+        {# Celular: só a marca e, para o operador (e para quem não tem menu), o "Sair" (N4). O dono sai pelo "Mais" (N2). #}
+        <header class="border-b border-border bg-surface-raised {% if menu %}md:hidden{% endif %}">
+            <div class="flex items-center justify-between px-4 py-1">
+                <a href="{% url 'agenda_do_dia' %}" class="flex min-h-toque items-center">
+                    {% if BRAND.logo %}<img src="{% static BRAND.logo %}" alt="{{ BRAND.name }}" class="h-7 w-auto">{% else %}<span class="font-display text-xl font-bold lowercase text-brand-primary" data-logo>{{ BRAND.name }}</span>{% endif %}
+                </a>
+                {% if not menu.dono %}{% include "contas/_sair.html" %}{% endif %}
+            </div>
+        </header>
+
+        <main class="mx-auto {% block largura %}max-w-md{% endblock %} px-4 py-6">
+            {% if menu.falta_catalogo %}{% include "painel/_falta_para_a_busca.html" with unidade=menu.falta_catalogo %}{% endif %}
+            {% include "_mensagens.html" %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    {% if menu %}
+    <nav aria-label="Menu do painel" class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-border bg-surface-raised md:hidden" data-menu="barra">
+        {% for item in menu.barra %}
+        <a href="{% url item.url_name %}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-16 min-h-toque flex-col items-center justify-center gap-1 text-xs font-semibold {% if item.atual %}text-brand-primary{% else %}text-text-muted{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}{{ item.curto }}</a>
+        {% endfor %}
+        {% if menu.dono %}
+        {# "Mais" (N2): sem JavaScript — o <details> abre a folha com o resto do menu, a troca de conta, o fim do menu e o "Sair". #}
+        <details data-mais>
+            <summary class="flex min-h-16 cursor-pointer list-none flex-col items-center justify-center gap-1 text-xs font-semibold {% if menu.mais_atual %}text-brand-primary{% else %}text-text-muted{% endif %}">{% include "painel/_icone.html" with nome="mais" %}Mais</summary>
+            <div class="fixed inset-x-0 bottom-16 max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-border bg-surface-raised p-4" role="dialog" aria-label="Mais">
+                <h2 class="font-display text-lg font-bold">Mais</h2>
+                {% if menu.troca %}<div class="mt-3">{% include "painel/_troca_de_conta.html" %}</div>{% endif %}
+                <nav aria-label="Mais itens do painel" class="mt-3 divide-y divide-border">
+                    {% for item in menu.mais %}
+                    <a href="{% url item.url_name %}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-toque items-center gap-3 px-1 text-base font-semibold {% if item.atual %}text-brand-primary{% else %}text-text-main{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}{{ item.rotulo }}</a>
+                    {% endfor %}
+                </nav>
+                <div class="mt-3 border-t border-border pt-3">{% include "painel/_rodape_do_menu.html" with contato=menu.contato %}</div>
+                <div class="mt-2">{% include "painel/_sair_do_menu.html" %}</div>
+            </div>
+        </details>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

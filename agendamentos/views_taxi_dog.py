@@ -12,8 +12,7 @@ ligar (a tentativa de contato, com o *"Conseguiu falar?"*), marcar a busca não
 realizada, e decidir se volta quando o tutor pede. As regras moram em
 `services.busca_nao_realizada`.
 
-Fica de fora, por tarefa: o cartão da entrega sem ninguém em casa (X7) e o menu
-lateral do painel (T-075).
+Fica de fora, por tarefa: o cartão da entrega sem ninguém em casa (X7).
 """
 
 import datetime

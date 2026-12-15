@@ -240,24 +240,26 @@ def test_visitante_nao_tem_a_navegacao_do_tutor(client):
 
 
 def test_agenda_do_dono_nao_tem_buscar_no_cabecalho(client, usuario, membro):
-    """O painel é a tela do dono; a navegação dele é outra (T-075)."""
+    """O painel é a tela do dono; a navegação dele é outra (T-075): o "Sair" do dono
+    fica no menu — no "Mais" do celular e no pé da barra lateral (N2, N6, N8)."""
     client.force_login(usuario)
 
     html = client.get("/painel/agenda/").content.decode()
 
     assert "/busca/" not in html
-    assert "Sair" in _cabecalho(html)
+    assert html.count('data-sair') == 2
 
 
 def test_quem_e_membro_e_tutor_tem_sair_no_painel(client, usuario, membro, perfil_cliente):
-    """O *"Sair"* do tutor foi para Minha conta, mas no painel ele continua no cabeçalho —
-    inclusive para quem também é tutor, que não tem Minha conta à vista ali."""
+    """O *"Sair"* do tutor foi para Minha conta, mas no painel ele continua à vista —
+    no menu do painel (T-075, N2, N9) —, inclusive para quem também é tutor, que não
+    tem Minha conta ali: a volta ao lado do tutor é a troca *"Meus pets"*."""
     client.force_login(usuario)
 
-    cabecalho = _cabecalho(client.get("/painel/agenda/").content.decode())
+    html = client.get("/painel/agenda/").content.decode()
 
-    assert "Sair" in cabecalho and 'action="/sair/"' in cabecalho
-    assert "/conta/" not in cabecalho
+    assert html.count('data-sair') == 2 and 'action="/sair/"' in html
+    assert "/conta/" not in html
 
 
 def test_pagina_logada_manda_o_csrf_em_todo_pedido_htmx(client, usuario, membro):
@@ -294,16 +296,16 @@ def test_base_mostra_as_mensagens_do_django(usuario):
         "/painel/catalogo/o-que-atendo/onde-atende/",
     ],
 )
-def test_as_telas_do_catalogo_tem_sair_no_cabecalho(client, duas_empresas, url):
-    """Cada template que troca o bloco `nav` inclui o *"Sair"* (T-086) — sem ele, o dono
-    ficaria sem sair dali. *"Onde atende"* é só do Pet Móvel: a unidade vai na URL."""
+def test_as_telas_do_catalogo_tem_o_sair_do_menu(client, duas_empresas, url):
+    """Toda tela do painel herda o menu (T-075), e com ele o *"Sair"* (T-086) — sem ele,
+    o dono ficaria sem sair dali. *"Onde atende"* é só do Pet Móvel: a unidade vai na URL."""
     client.force_login(duas_empresas.membro_dono_a.user)
 
     resposta = client.get(url, {"unidade": str(duas_empresas.fornecedor_a_movel.uuid)})
 
     assert resposta.status_code == 200
-    cabecalho = _cabecalho(resposta.content.decode())
-    assert 'action="/sair/"' in cabecalho and "/busca/" not in cabecalho
+    html = resposta.content.decode()
+    assert html.count("data-sair") == 2 and 'action="/sair/"' in html and "/busca/" not in html
 
 
 @pytest.mark.django_db

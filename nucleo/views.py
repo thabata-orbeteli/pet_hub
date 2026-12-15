@@ -46,6 +46,21 @@ def inicio(request):
     raise PermissionDenied
 
 
+def sem_acesso(request, exception=None):
+    """O 403 do site (`handler403`). O `OPERADOR` que abre uma tela do dono vê o
+    aviso N5 com o menu dele (T-075 · `painel-navegacao.html` N5 · §16.2) — sem
+    número nenhum, e a resposta continua 403. Os demais, o `403.html` de sempre. Só
+    apresentação: quem decide o 403 é cada view, antes de chegar aqui."""
+    usuario = getattr(request, "user", None)
+    # Só no painel (um 403 de outra área não vira "só do responsável"), e pelo mesmo
+    # vínculo que o menu e as views usam: o primeiro, por cadastro.
+    membro = None
+    if usuario is not None and usuario.is_authenticated and request.path.startswith("/painel/"):
+        membro = Membro.objects.filter(user=usuario).order_by("id").first()
+    operador = membro is not None and membro.papel != Membro.Papel.DONO
+    return render(request, "painel/sem_acesso.html" if operador else "403.html", status=403)
+
+
 def erro_controlado(request):
     """T-005 — conferência do G51 num evento REAL do Sentry: o CEP digitado não
     pode chegar lá pelo corpo do POST, pelo breadcrumb do ViaCEP nem pela

@@ -1,14 +1,11 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}Resultado do mês · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-5xl{% endblock %}
 {% block largura %}max-w-5xl{% endblock %}
 
 {% block content %}
-{% comment %}Resultado do mês — T-036 · `docs/arch/telas.md` §17.11.15 · `resultado-do-mes.html` R1–R7. Pet Móvel: por van, a margem (decide) separada do resultado com rateio (só fecha o total), a linha "Custos da empresa, sem dividir" e o lucro (`modelagem-dados.md` §3.9.5, `architecture.md` §4.20). Celular: um cartão por van (R3); tablet e desktop: a tabela (R1, R4). Pet Shop: a loja inteira, o taxi dog em linha própria só com custo lançado (R2, R5, R6). Mês sem custo: só a receita (R7). Só o dono (§16.2). O menu lateral é da T-075.{% endcomment %}
+{% comment %}Resultado do mês — T-036 · `docs/arch/telas.md` §17.11.15 · `resultado-do-mes.html` R1–R7. Pet Móvel: por van, a margem (decide) separada do resultado com rateio (só fecha o total), a linha "Custos da empresa, sem dividir" e o lucro (`modelagem-dados.md` §3.9.5, `architecture.md` §4.20). Celular: um cartão por van (R3); tablet e desktop: a tabela (R1, R4). Pet Shop: a loja inteira, o taxi dog em linha própria só com custo lançado (R2, R5, R6). Mês sem custo: só a receita (R7). Só o dono (§16.2). O menu é o do `painel/base_painel.html` (T-075).{% endcomment %}
 <header class="flex flex-wrap items-end justify-between gap-3">
     <div class="space-y-1">
         <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>

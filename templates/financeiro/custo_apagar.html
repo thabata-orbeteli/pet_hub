@@ -1,10 +1,7 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}Apagar custo · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-5xl{% endblock %}
 
 {% block content %}
 {% comment %}Apagar custo de um mês só — T-036 · `custos-pet-shop.html` 10. Confirmação com o valor e o mês que muda; num mês que já passou, também "Isso muda o resultado de {mês}." Botão vermelho, "Voltar" sem cor.{% endcomment %}

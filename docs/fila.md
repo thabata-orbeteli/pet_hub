@@ -330,7 +330,7 @@ houver pendência aberta para estas telas em *"Pendências para o designer"* (`d
 | **Modelo / esforço** | `opus` · `high` |
 | **Revisores** | `revisor-de-codigo` · `revisor-de-seguranca` |
 | **Tipo** | `código` |
-| **Status** | `a fazer` |
+| **Status** | `parado` — PR em rascunho com 1 Dúvida: o item "Fila" do menu abre a mesma agenda do dia (no código, agenda e fila são uma tela só) — manter, tirar o item ou separar. Menu, troca de papel, aviso N5 e os testes do 403 já feitos |
 | **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
 
 **Objetivo.** O menu do painel (Agenda do dia · Fila · Vagas/Horários · Catálogo · Taxi dog ·

@@ -1,14 +1,11 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 {% load apresentacao %}
 
 {% block title %}Taxi dog · {{ BRAND.name }}{% endblock %}
-{% block registro %}balcao{% endblock %}
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
-{% block largura_cabecalho %}max-w-6xl{% endblock %}
 {% block largura %}max-w-6xl{% endblock %}
 
 {% block content %}
-{% comment %}Montagem das viagens do taxi dog — T-030 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X1 (desktop: "Sem viagem ainda" e as viagens em três colunas), X2 (tablet: duas colunas, "Sem viagem ainda" embaixo), X3 (celular: lista, "Sem viagem ainda" em cima). O dono monta; o sistema mostra a espera e o tempo fora de casa de cada pet e alerta — teto (N8), volta separada (P3) com a preferência do tutor (P5). Nada é bloqueado. Nome do tutor sem artigo (`marca-identidade.md` §7.2). Os cartões da busca (X6, X8, X9 — T-032) ficam no topo, só no dia de hoje. Ficam para depois: o cartão da entrega sem ninguém em casa (X7) e o menu lateral (T-075).{% endcomment %}
+{% comment %}Montagem das viagens do taxi dog — T-030 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X1 (desktop: "Sem viagem ainda" e as viagens em três colunas), X2 (tablet: duas colunas, "Sem viagem ainda" embaixo), X3 (celular: lista, "Sem viagem ainda" em cima). O dono monta; o sistema mostra a espera e o tempo fora de casa de cada pet e alerta — teto (N8), volta separada (P3) com a preferência do tutor (P5). Nada é bloqueado. Nome do tutor sem artigo (`marca-identidade.md` §7.2). Os cartões da busca (X6, X8, X9 — T-032) ficam no topo, só no dia de hoje. Ficam para depois: o cartão da entrega sem ninguém em casa (X7).{% endcomment %}
 <header class="flex flex-wrap items-end justify-between gap-3 border-b border-border pb-3">
     <div>
         <p class="text-base text-text-muted">{{ fornecedor.nome }}</p>

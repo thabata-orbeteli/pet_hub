@@ -1,0 +1,5 @@
+{# "Sair" do menu do painel (T-075 · N2, N4, N6, N8): POST, como o `contas/_sair.html`. #}
+<form method="post" action="{% url 'sair' %}" data-sair>
+    {% csrf_token %}
+    <button type="submit" class="flex min-h-toque w-full items-center {% if compacto %}flex-col justify-center gap-1 text-xs xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-base{% else %}gap-3 px-3 text-base{% endif %} rounded-lg font-semibold text-text-muted">{% include "painel/_icone.html" with nome="sair" %}Sair</button>
+</form>

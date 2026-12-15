@@ -1,0 +1,5 @@
+{# A faixa "Para aparecer na busca falta" (T-075 · N1, N6, N8 · §17.11.19 item 6): no topo de toda tela do dono, enquanto faltar catálogo; vaga aberta não é condição. O operador não vê. #}
+<div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning-bg p-4 text-warning" role="status" data-falta-para-a-busca>
+    <p class="text-base font-semibold">Para aparecer na busca falta: catálogo.</p>
+    <a href="{% url 'catalogo_servicos' %}?unidade={{ unidade.uuid }}" class="inline-flex min-h-toque items-center font-semibold underline">Montar o catálogo</a>
+</div>

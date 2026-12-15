@@ -1,10 +1,6 @@
-{% extends "base.html" %}
+{% extends "painel/base_painel.html" %}
 
 {% block title %}Chave Pix · {{ BRAND.name }}{% endblock %}
-
-{% block registro %}balcao{% endblock %}
-
-{% block nav %}{% include "contas/_sair.html" %}{% endblock %}
 
 {% block content %}
 {% comment %}A chave Pix no painel do dono (T-071) — `cadastro-fornecedor.html` 23 (chave nova em análise) e 24 (recusada); o formulário é o do passo 7 do cadastro (13, 14). A chave que vale é sempre a aprovada (§17.11.19 B15, C16); a primeira chave de quem não tem também passa pela análise (15a). Só o dono abre esta tela; a empresa é a do login (§16.1).{% endcomment %}
