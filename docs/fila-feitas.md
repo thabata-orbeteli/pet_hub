@@ -85,3 +85,4 @@
 - T-092 · contract da função do profissional: a coluna `funcao` sai do banco · #177
 - T-039 · distância em km, ordenação e nota na busca · #180
 - T-072 · back-office da dona: aprovações, ações, link de senha e tela de pausado · #179
+- T-090 · equipe de cada van no dia: motorista e banhista/tosador · #185
