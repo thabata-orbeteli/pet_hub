@@ -276,7 +276,7 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-### T-093 · fechar o dia: o tutor e a página do fechamento seguem os mocks
+### T-093 · encerrar o dia do pet shop: o tutor e a página do fechamento seguem os mocks
 
 | | |
 |---|---|

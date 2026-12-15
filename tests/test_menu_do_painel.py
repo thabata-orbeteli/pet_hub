@@ -3,7 +3,7 @@ itens 29–32 · `docs/arch/seguranca-lgpd.md` §16.2 · `painel-navegacao.html`
 
 Duas coisas separadas, e os testes provam as duas:
 - **o que o menu mostra** (`fornecedores/menu_do_painel.py`) — o operador vê só agenda,
-  fila e taxi dog; o dono vê o resto; a troca *"Meus pets · Meu pet shop"* só para quem
+  (com a fila, que é a própria agenda) e taxi dog; o dono vê o resto; a troca *"Meus pets · Meu pet shop"* só para quem
   é dono e tutor;
 - **quem entra** — o 403 de cada tela do dono, inclusive em **toda porta `POST`** (A83:
   até aqui os testes só faziam `GET`), e o isolamento A×B no `POST` do roteiro com a
@@ -140,15 +140,15 @@ def _o_que_a_porta_grava():
 
 
 @pytest.mark.django_db
-def test_operador_ve_so_agenda_e_fila_sem_taxi_dog(client, duas_empresas):
-    """N4, N10 — o Pet Shop sem taxi dog: a barra tem só Agenda e Fila, e nenhum
-    endereço do dono aparece na página."""
+def test_operador_ve_so_a_agenda_sem_taxi_dog(client, duas_empresas):
+    """N4, N10 — o Pet Shop sem taxi dog: a barra tem só a Agenda (a fila do dia é a
+    própria agenda — sem item "Fila", 15/12/2026), e nenhum endereço do dono aparece."""
     client.force_login(duas_empresas.membro_operador_a_fixo.user)
 
     html = _html(client.get(reverse("agenda_do_dia")))
 
-    assert _itens(html, "lateral") == ["agenda", "fila"]
-    assert _itens(html, "barra") == ["agenda", "fila"]
+    assert _itens(html, "lateral") == ["agenda"]
+    assert _itens(html, "barra") == ["agenda"]
     for tela in TELAS_DO_DONO:
         assert f'href="{reverse(tela)}"' not in html, tela
     assert "data-mais" not in html  # N4: sem "Mais"
@@ -162,7 +162,7 @@ def test_operador_do_pet_shop_com_taxi_dog_ve_o_taxi_dog_do_motorista(client, du
 
     html = _html(client.get(reverse("agenda_do_dia")))
 
-    assert _itens(html, "barra") == ["agenda", "fila", "taxi_dog"]
+    assert _itens(html, "barra") == ["agenda", "taxi_dog"]
     assert f'href="{reverse("motorista")}"' in html
     assert f'href="{reverse("taxi_dog")}"' not in html
 
@@ -180,31 +180,31 @@ def test_operador_sai_pelo_cabecalho_no_celular(client, duas_empresas):
 
 @pytest.mark.django_db
 def test_dono_do_pet_movel_tem_o_menu_inteiro(client, relogio):
-    """Item 29, N1, N2, N6 — Agenda do dia · Fila · Vagas · Catálogo · Resultado · Custos ·
-    Confiabilidade · Dados; a barra do celular tem Agenda, Fila e Vagas, e o resto vai
-    para o "Mais"."""
+    """Item 29, N1, N2, N6 — Agenda do dia · Vagas · Catálogo · Resultado · Custos ·
+    Confiabilidade · Dados (sem "Fila": é a própria agenda); a barra do celular tem
+    Agenda e Vagas, e o resto vai para o "Mais"."""
     _fornecedor, dono = _so_movel()
     client.force_login(dono)
 
     html = _html(client.get(reverse("agenda_do_dia")))
 
-    esperado = ["agenda", "fila", "vagas", "catalogo", "resultado", "custos", "confiabilidade", "dados"]
+    esperado = ["agenda", "vagas", "catalogo", "resultado", "custos", "confiabilidade", "dados"]
     assert _itens(html, "lateral") == esperado
-    assert _itens(html, "barra") == esperado[:3]
+    assert _itens(html, "barra") == esperado[:2]
     mais = re.search(r'<nav aria-label="Mais itens do painel".*?</nav>', html, re.S).group(0)
-    assert re.findall(r'data-item="([a-z_]+)"', mais) == esperado[3:]
+    assert re.findall(r'data-item="([a-z_]+)"', mais) == esperado[2:]
     assert ">Vagas<" in html and "Horários" not in html
 
 
 @pytest.mark.django_db
 def test_dono_do_pet_shop_com_taxi_dog_poe_o_taxi_dog_na_barra(duas_empresas):
-    """N3, N8 — no Pet Shop com taxi dog, o terceiro da barra é o Taxi dog (a montagem do
+    """N3, N8 — no Pet Shop com taxi dog, o segundo da barra é o Taxi dog (a montagem do
     dono) e Horários vai para o "Mais"."""
     _com_taxi_dog(duas_empresas.fornecedor_b_fixo)
 
     menu = _menu(duas_empresas.membro_dono_b.user)
 
-    assert [i.chave for i in menu.barra] == ["agenda", "fila", "taxi_dog"]
+    assert [i.chave for i in menu.barra] == ["agenda", "taxi_dog"]
     assert [i.chave for i in menu.mais][0] == "vagas"
     assert next(i for i in menu.itens if i.chave == "taxi_dog").url_name == "taxi_dog"
     assert next(i for i in menu.itens if i.chave == "vagas").rotulo == "Horários"
@@ -272,7 +272,7 @@ def test_operador_leva_403_com_o_aviso_n5(client, duas_empresas, tela):
     html = _html(resposta)
     assert "Esta área é só do responsável pelo pet shop." in html
     assert "R$" not in html
-    assert _itens(html, "barra") == ["agenda", "fila"]
+    assert _itens(html, "barra") == ["agenda"]
     assert f'href="{reverse("agenda_do_dia")}"' in html
 
 

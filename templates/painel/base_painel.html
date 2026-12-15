@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static painel %}
-{% comment %}A estrutura de toda tela do painel do pet shop — T-075 · `docs/arch/telas.md` §17.11.19 G (itens 29–32) · `docs/arch/seguranca-lgpd.md` §16.2 · `painel-navegacao.html` N1–N10. Celular: a barra fixa embaixo com os três itens do dia a dia e "Mais" (N1–N3); o operador tem só os dele, sem "Mais", e o "Sair" no cabeçalho (N4). Tablet: a barra lateral estreita, ícone e palavra (N6, N7). Desktop: a barra lateral larga, com o fim do menu (N8–N10). Quais itens aparecem é do `fornecedores/menu_do_painel.py`; quem entra em cada tela continua sendo de cada view. As telas só mudam o `largura` e o `content`.{% endcomment %}
+{% comment %}A estrutura de toda tela do painel do pet shop — T-075 · `docs/arch/telas.md` §17.11.19 G (itens 29–32) · `docs/arch/seguranca-lgpd.md` §16.2 · `painel-navegacao.html` N1–N10. Celular: a barra fixa embaixo com os dois itens do dia a dia e "Mais" (N1–N3; sem item "Fila", a fila é a própria agenda); o operador tem só os dele, sem "Mais", e o "Sair" no cabeçalho (N4). Tablet: a barra lateral estreita, ícone e palavra (N6, N7). Desktop: a barra lateral larga, com o fim do menu (N8–N10). Quais itens aparecem é do `fornecedores/menu_do_painel.py`; quem entra em cada tela continua sendo de cada view. As telas só mudam o `largura` e o `content`.{% endcomment %}
 
 {% block registro %}balcao{% endblock %}
 

@@ -6,10 +6,12 @@ tela — isso continua em cada view (`unidade_do_dono`, o 403 de cada tela do do
 Tirar um item do menu do `OPERADOR` sem o 403 da tela seria segurança pela
 aparência; por isso os testes provam as duas coisas separadas.
 
-- **Dono:** Agenda do dia · Fila · Vagas/Horários · Catálogo · Taxi dog (só Pet Shop
+- **Dono:** Agenda do dia · Vagas/Horários · Catálogo · Taxi dog (só Pet Shop
   que oferece) · Resultado (com a aba Relatório) · Custos · Confiabilidade · Dados do
   pet shop; no fim, *"Fale com a equipe"* (Termos e Política entram com a T-079).
-- **Operador:** só Agenda, Fila e Taxi dog (§16.2) — o Taxi dog dele é a tela do
+- **Sem item "Fila"** *(15/12/2026, Thábata — Dúvida da T-075)*: a agenda do dia e a fila
+  do dia são a mesma tela (C6, `/painel/agenda/`); dois itens para o mesmo lugar confundiam.
+- **Operador:** só Agenda e Taxi dog (§16.2; a fila do dia é a própria agenda) — o Taxi dog dele é a tela do
   motorista (T-031); o do dono é a montagem (T-030).
 - **A troca *"Meus pets · Meu pet shop"*** só para quem é dono **e** tutor
   (§17.11.19 item 11).
@@ -46,7 +48,7 @@ _ITEM_DA_TELA = {
 _PREFIXOS = (("catalogo_", "catalogo"), ("dados_", "dados"), ("fila_", "agenda"))
 
 # Quantos itens cabem na barra de baixo do celular antes do "Mais" (N1–N4).
-ITENS_NA_BARRA = 3
+ITENS_NA_BARRA = 2
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -69,7 +71,7 @@ class Menu:
 
     @property
     def barra(self):
-        """Celular: os três primeiros (Agenda, Fila e Vagas/Horários — ou Taxi dog, no
+        """Celular: os dois primeiros (Agenda e Vagas/Horários — ou Agenda e Taxi dog, no
         Pet Shop que oferece, N3); o resto vai para o "Mais" (N2). O operador não tem
         "Mais" (N4): a barra é o menu inteiro."""
         return self.itens if not self.dono else self.itens[:ITENS_NA_BARRA]
@@ -116,10 +118,10 @@ def montar_menu(request):
 
     vagas = "Vagas" if movel else "Horários"
     if dono:
-        lista = [("agenda", "Agenda do dia", "Agenda", "agenda_do_dia"), ("fila", "Fila", "Fila", "agenda_do_dia")]
+        lista = [("agenda", "Agenda do dia", "Agenda", "agenda_do_dia")]
         terceiro = [("taxi_dog", "Taxi dog", "Taxi dog", "taxi_dog")] if taxi_dog else []
         vagas_item = [("vagas", vagas, vagas, "vagas_e_horarios")]
-        # N3: no Pet Shop com taxi dog, o terceiro da barra é o Taxi dog e Horários vai
+        # N3: no Pet Shop com taxi dog, o segundo da barra é o Taxi dog e Horários vai
         # para o "Mais"; no desktop (N8) a ordem é a do item 29.
         lista += terceiro + vagas_item if taxi_dog else vagas_item
         lista += [
@@ -130,7 +132,7 @@ def montar_menu(request):
             ("dados", "Dados do pet shop", "Dados", "dados_do_pet_shop"),
         ]
     else:
-        lista = [("agenda", "Agenda do dia", "Agenda", "agenda_do_dia"), ("fila", "Fila", "Fila", "agenda_do_dia")]
+        lista = [("agenda", "Agenda do dia", "Agenda", "agenda_do_dia")]
         if taxi_dog:
             lista.append(("taxi_dog", "Taxi dog", "Taxi dog", "motorista"))
 
