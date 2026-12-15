@@ -885,7 +885,35 @@ PadraoParadaMovelVan   padrao (FK) · van (FK, PROTECT) · UNIQUE (padrao, van)
 > em paradas sobrepostas com escolhas cruzadas (achado do `revisor-de-agenda`). **"Só por um
 > período"** confere a van da folha em cada parada mudada e recusa como no M11 (o dono está na
 > tela); o gerador e a linha *"para sempre"* deixam de fora com alerta. Pendências no G130.
- 
+
+##### 3.5.5.11 Equipe da van no dia ✅ *construído na T-090 (15/12/2026)*
+
+```
+EquipeVan   van (FK, PROTECT) · data (dia de parede) · a_partir_de (FK Agendamento, nulo = começo do dia)
+            · a_partir_de_inicio (o combinado dele, congelado) · motorista (FK Profissional)
+            · atende (FK Profissional) · registrada_por (FK User) · criado_em
+            CHECK equipe_van_a_partir_de_com_inicio (os dois nulos ou os dois preenchidos)
+```
+
+- **Só Pet Móvel** (G134, `docs/arch/telas.md` §17.11.12). No Pet Shop quem atendeu é o
+  `Agendamento.profissional`; no taxi dog, o motorista da viagem.
+- **Cada linha é uma declaração**, não "a equipe do dia": *"desta van, neste dia, a partir deste
+  atendimento, quem dirige é X e quem atende é Y"*. A equipe de um atendimento é a da declaração
+  **mais nova (maior `id`) entre as que começam nele ou antes dele**, na ordem da fila `(inicio, id)`,
+  com a posição da troca **congelada** em `a_partir_de_inicio` — remarcar o atendimento da troca
+  não move a troca (§4.17) —
+  `agendamentos.services.equipe_da_van.equipe_efetiva`. Assim a troca vale do atendimento
+  escolhido até a próxima troca, e não do relógio.
+- **Append-only, com trigger** (`equipe_van_append_only`, como o `AgendamentoEvento`, §3.7.5):
+  as linhas são o log. Corrigir um dia passado é declarar de novo; a equipe de antes é a efetiva
+  sem a declaração nova, com autor e hora em `registrada_por`/`criado_em`.
+- **O `Agendamento` não ganhou coluna**: o atendimento *aponta* para a equipe pela regra acima,
+  lida na hora. Uma FK gravada na conclusão seria uma segunda cópia do fato, que cada correção
+  teria de reescrever (§4.23).
+- **Na declaração:** pessoas da unidade da van, ativas e com a função (`dirige` / `atende`) —
+  outra empresa ou unidade é recusada (§16.1); o atendimento é desta van e deste dia; dia futuro
+  é recusado. Dono e `OPERADOR` fazem igual (G134). *"Na Van 2 hoje"* é aviso, não trava.
+
 #### 3.5.6 ⚠️ No MVP o cliente escolhe o **horário**, não o recurso
  
 > ✅ O cliente escolhe o horário e o sistema atribui o

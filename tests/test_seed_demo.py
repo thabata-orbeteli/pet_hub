@@ -1688,3 +1688,37 @@ def test_o_seed_nao_sobrescreve_a_coordenada_que_ja_existia(db, relogio, liberad
 
     loja.refresh_from_db()
     assert (loja.endereco_latitude, loja.endereco_longitude) == (Decimal("-23.500000"), Decimal("-46.500000"))
+
+
+def test_custos_da_plataforma_e_a_permissao_do_admin(db, relogio, liberado):
+    """T-074 — o `admin` faz o papel da dona: tem a permissão "ver custos da
+    plataforma" (dada à pessoa) e a aba mostra um custo por categoria, com o servidor
+    que mudou de valor. Rodar de novo não duplica; o `--teste` só ganha a permissão."""
+    from contas.acesso import ve_custos_da_plataforma
+    from financeiro.models import CustoPlataforma
+    from financeiro.services.custos_plataforma import resumo, valor_no_mes
+    from financeiro.services.meses import mes_atual, somar_meses
+
+    _rodar()
+    _rodar()
+    admin = get_user_model().objects.get(username="admin@pethub.test")
+    assert ve_custos_da_plataforma(admin)
+    assert sorted(CustoPlataforma.objects.values_list("categoria", flat=True)) == [
+        "INFRAESTRUTURA",
+        "JURIDICO",
+        "MARCA",
+        "SERVICOS",
+    ]
+    render = CustoPlataforma.objects.get(categoria="INFRAESTRUTURA")
+    atual = mes_atual()
+    assert [valor_no_mes(render, somar_meses(atual, n)) for n in (-3, -2, -1, 0)] == [3900, 3900, 4200, 4200]
+    assert resumo(atual).total_do_mes == 4200 + 10300 + 150000 + 14200
+
+
+def test_cenario_do_teste_so_ganha_a_permissao_de_custos(db, relogio, liberado):
+    from contas.acesso import ve_custos_da_plataforma
+    from financeiro.models import CustoPlataforma
+
+    _rodar(teste=True)
+    assert ve_custos_da_plataforma(get_user_model().objects.get(username="admin@pethub.test"))
+    assert not CustoPlataforma.objects.exists()

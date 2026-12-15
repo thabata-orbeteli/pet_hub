@@ -1,0 +1,14 @@
+{% extends "painel/dados/_base.html" %}
+{% block titulo %}Vans{% endblock %}
+{% block h1 %}{% if van %}{{ van.apelido }}{% else %}Adicionar van{% endif %}{% endblock %}
+{% block corpo %}
+{% comment %}Van do Pet Móvel (T-076): apelido e placa. A placa fica em branco desde o cadastro (cadastro-fornecedor.html 10) até o dono a informar aqui.{% endcomment %}
+<form method="post" class="space-y-4" novalidate data-form-van>
+    {% csrf_token %}
+    {% include "cadastro/_campo.html" with nome="apelido" rotulo="Apelido" valor=valores.apelido erro=erros.apelido maxlength=50 placeholder="Van 1" %}
+    {% include "cadastro/_campo.html" with nome="placa" rotulo="Placa (opcional)" valor=valores.placa erro=erros.placa maxlength=10 autocomplete="off" %}
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Salvar</button>
+    <a href="{% url 'dados_do_pet_shop' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Cancelar</a>
+</form>
+{% endblock %}
+{% block voltar %}{% endblock %}

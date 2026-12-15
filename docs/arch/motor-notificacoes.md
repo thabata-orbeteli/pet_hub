@@ -28,6 +28,7 @@ MensagemEnviada
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
                   | PEDIDO_REMARCAR (N13, T-024) | BUSCA_NAO_FEITA (G63, T-032)
                   | REMARCADO (G125 (a), T-033) | FECHOU_O_DIA (T-035)
+                  | ENDERECO_NOVO (T-076)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
@@ -36,7 +37,9 @@ MensagemEnviada
                                                              ← só na SUPRIMIDA (CHECK)
   faixa           0, salvo no DESLIZE_FILA, no PEDIDO_REMARCAR, na CHAMADA_TAXI,
                   na BUSCA_NAO_FEITA, no REMARCADO, na M2–M4 e na ATRASO_1H30 da reserva
-                  remarcada (abaixo)
+                  remarcada (abaixo) e no ENDERECO_NOVO (a vez da aprovação de endereço do
+                  pet shop: 1, 2…; só a última aprovação avisa, e só as reservas criadas
+                  antes dela — T-076)
   UNIQUE (reserva_id, agendamento_id, tipo, faixa)     ← a trava
 ```
 

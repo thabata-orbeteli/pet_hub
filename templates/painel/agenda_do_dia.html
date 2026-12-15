@@ -75,6 +75,17 @@
     </form>
     {% endif %}
 
+    {# T-090 — a equipe da van (`fila-do-dia.html` F12–F22): no topo da fila da van escolhida; em "Todas", um bloco por van no celular e o cabeçalho da coluna no tablet e no desktop. Só Pet Móvel, até hoje. #}
+    {% if u.equipe and u.equipe.atendimentos %}{% include "painel/_equipe_da_van.html" with e=u.equipe %}{% endif %}
+    {% if not u.escolhido and a.equipes and a.cartoes %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4 {% if a.linhas %}md:hidden{% endif %}" aria-labelledby="equipes-{{ a.fornecedor.uuid }}" data-equipes-do-dia>
+        <h2 id="equipes-{{ a.fornecedor.uuid }}" class="font-display text-lg font-bold">Equipes {% if hoje %}de hoje{% else %}deste dia{% endif %}</h2>
+        <ul class="mt-2 divide-y divide-border">
+            {% for e in a.equipes %}{% if e.atendimentos %}<li class="py-2">{% include "painel/_equipe_resumo.html" with com_nome=True %}</li>{% endif %}{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
     {% if a.taxi_dog_hoje %}
     <p class="rounded-xl border border-border bg-surface-raised p-3 text-base" data-taxi-dog-hoje><strong class="font-semibold">Taxi dog hoje:</strong> {% for c in a.taxi_dog_hoje %}{{ c.inicio|hora }} ({{ c.pet.nome }}){% if not forloop.last %} · {% endif %}{% endfor %}{% if dono %} · <a href="{% url 'taxi_dog' %}?unidade={{ a.fornecedor.uuid }}&amp;dia={{ dia.isoformat }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline" data-montar-viagens>Montar as viagens</a>{% endif %}</p>
     {% endif %}
@@ -94,7 +105,7 @@
     <div class="hidden overflow-x-auto md:block" data-grade>
         <table class="w-full table-fixed border-separate border-spacing-2">
             <thead>
-                <tr><th scope="col" class="w-16"><span class="sr-only">Hora</span></th>{% for r in a.recursos %}<th scope="col" class="text-left font-display text-lg font-bold">{{ r }}</th>{% endfor %}</tr>
+                <tr><th scope="col" class="w-16"><span class="sr-only">Hora</span></th>{% if a.equipes %}{% for e in a.equipes %}<th scope="col" class="align-top text-left font-normal"><span class="block font-display text-lg font-bold">{{ e.van }}</span>{% if e.atendimentos %}<span class="mt-1 block">{% include "painel/_equipe_resumo.html" with com_nome=False %}</span>{% endif %}</th>{% endfor %}{% else %}{% for r in a.recursos %}<th scope="col" class="text-left font-display text-lg font-bold">{{ r }}</th>{% endfor %}{% endif %}</tr>
             </thead>
             <tbody>
                 {% for linha in a.linhas %}
@@ -139,6 +150,7 @@
     {% endif %}
     {# As confirmações do Pix, uma vez por cartão: fora da grade e da lista, que repetem o cartão e escondem uma das duas conforme o tamanho — dentro de um bloco escondido a janela não abriria. #}
     {% for c in u.cartoes %}{% if c.pix %}{% include "painel/_dialogos_pix.html" %}{% endif %}{% if c.passo == "pronto" or c.nao_compareceu or c.livres %}{% include "painel/_dialogos_fila.html" %}{% endif %}{% endfor %}
+    {% for e in a.equipes %}{% if e.atendimentos %}{% include "painel/_dialogo_equipe.html" %}{% endif %}{% endfor %}
     {% endif %}
 </section>
 {% endwith %}{% empty %}
@@ -204,7 +216,60 @@
         if (!botao) return;
         if (semConexao || !navigator.onLine) { mostrarFaixa(); return; }
         var dialogo = document.getElementById(botao.dataset.abrir);
-        if (dialogo) dialogo.showModal();
+        if (!dialogo) return;
+        dialogo.showModal();
+        // T-090 — "Não foi essa equipe? Trocar" (F18) abre a folha da equipe com o
+        // atendimento da conclusão já marcado.
+        if (botao.dataset.aPartir) {
+            var marcado = dialogo.querySelector('input[name="a_partir_de"][value="' + botao.dataset.aPartir + '"]');
+            if (marcado) marcado.checked = true;
+        }
+        comoFica(dialogo);
+    });
+
+    // T-090 — o "Como fica" da folha da equipe (F13, F15, F16, §4.20): o resultado
+    // antes de salvar, e quais atendimentos concluídos mudam de equipe.
+    function juntar(nomes) {
+        return nomes.length > 1 ? nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1] : nomes.join("");
+    }
+    function comoFica(folha) {
+        if (!folha || !folha.hasAttribute("data-folha-equipe")) return;
+        var caixa = folha.querySelector("[data-como-fica]");
+        var aviso = folha.querySelector("[data-aviso-correcao]");
+        var motorista = folha.querySelector('input[name="motorista"]:checked');
+        var atende = folha.querySelector('input[name="atende"]:checked');
+        aviso.classList.add("hidden");
+        caixa.replaceChildren();
+        function linha(texto, forte) {
+            var p = document.createElement("p");
+            if (forte) p.className = "font-semibold";
+            p.textContent = texto;
+            caixa.appendChild(p);
+        }
+        if (!motorista || !atende) { linha("Escolha quem dirige e quem dá banho e tosa."); return; }
+        var nova = motorista.dataset.pessoa === atende.dataset.pessoa
+            ? "Dirige e atende: " + motorista.dataset.nome
+            : "Dirige: " + motorista.dataset.nome + " · Atende: " + atende.dataset.nome;
+        if (folha.dataset.informada !== "1") { linha(caixa.dataset.total, true); linha(nova); return; }
+        var atendimentos = Array.prototype.slice.call(folha.querySelectorAll('input[name="a_partir_de"]'));
+        var escolhido = atendimentos.findIndex(function (r) { return r.checked; });
+        if (escolhido < 0) { linha("Escolha a partir de qual atendimento."); return; }
+        var grupos = [];
+        var mudam = [];
+        atendimentos.forEach(function (r, i) {
+            var texto = i < escolhido ? r.dataset.equipeAtual : nova;
+            if (i >= escolhido && r.dataset.concluido === "1" && r.dataset.equipeAtual !== nova) mudam.push(r.dataset.pet);
+            if (grupos.length && grupos[grupos.length - 1].texto === texto) grupos[grupos.length - 1].pets.push(r.dataset.pet);
+            else grupos.push({ texto: texto, pets: [r.dataset.pet] });
+        });
+        grupos.forEach(function (g) { linha(juntar(g.pets), true); linha(g.texto); });
+        if (mudam.length) {
+            aviso.textContent = "Muda quem atendeu " + juntar(mudam) + ", já concluído" + (mudam.length > 1 ? "s" : "") + ". Fica registrado quem corrigiu, quando, e a equipe de antes.";
+            aviso.classList.remove("hidden");
+        }
+    }
+    document.addEventListener("change", function (evento) {
+        comoFica(evento.target.closest("[data-folha-equipe]"));
     });
     document.addEventListener("submit", function (evento) {
         var form = evento.target.closest("[data-acao-pix], [data-acao-fila]");

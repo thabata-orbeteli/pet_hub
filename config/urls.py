@@ -37,9 +37,10 @@ from contas import views as contas_views
 from contas import views_conta
 from contas import views_minha_conta
 from financeiro import views as financeiro_views
+from financeiro import views_plataforma
 from fornecedores import views as fornecedores_views
 from fornecedores import views_cadastro
-from fornecedores import views_chave_pix
+from fornecedores import views_chave_pix, views_dados
 from nucleo import views as nucleo_views
 from pets import views as pets_views
 
@@ -166,8 +167,22 @@ urlpatterns = [
     path('painel/agenda/atendimentos/<uuid:agendamento_uuid>/consultar/', fornecedores_views.fila_consultar, name='fila_consultar'),
     path('painel/configuracoes/', fornecedores_views.configuracoes, name='configuracoes'),
     path('painel/chave-pix/', views_chave_pix.chave_pix, name='painel_chave_pix'),
+    path('painel/dados/', views_dados.dados_do_pet_shop, name='dados_do_pet_shop'),
+    path('painel/dados/empresa/', views_dados.dados_empresa, name='dados_empresa'),
+    path('painel/dados/endereco/', views_dados.dados_endereco, name='dados_endereco'),
+    path('painel/dados/equipe/nova/', views_dados.dados_pessoa, name='dados_pessoa_nova'),
+    path('painel/dados/equipe/<uuid:pessoa_uuid>/', views_dados.dados_pessoa, name='dados_pessoa'),
+    path('painel/dados/equipe/<uuid:pessoa_uuid>/remover/', views_dados.dados_remover_pessoa, name='dados_remover_pessoa'),
+    path('painel/dados/vans/nova/', views_dados.dados_van, name='dados_van_nova'),
+    path('painel/dados/vans/<uuid:van_uuid>/', views_dados.dados_van, name='dados_van'),
+    path('painel/dados/vans/<uuid:van_uuid>/remover/', views_dados.dados_remover_van, name='dados_remover_van'),
+    path('painel/dados/logins/novo/', views_dados.login_novo, name='dados_login_novo'),
+    path('painel/dados/logins/<uuid:usuario_uuid>/senha/', views_dados.login_senha, name='dados_login_senha'),
+    path('painel/dados/logins/<uuid:usuario_uuid>/desativar/', views_dados.login_desativar, name='dados_login_desativar'),
+    path('painel/dados/logins/<uuid:usuario_uuid>/reativar/', views_dados.login_reativar, name='dados_login_reativar'),
     path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
     path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
+    path('painel/agenda/vans/<uuid:van_uuid>/equipe/', fornecedores_views.fila_equipe, name='fila_equipe'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('pets/<uuid:pet_uuid>/', pets_views.editar_pet, name='editar_pet'),
@@ -261,6 +276,12 @@ urlpatterns = [
         name='equipe_decidir_mudanca',
     ),
     path('equipe/link-de-senha/', views_backoffice.link_de_senha, name='equipe_link_de_senha'),
+    # T-074 — custos da plataforma, só com a permissão "ver custos da plataforma".
+    path('equipe/custos/', views_plataforma.custos, name='equipe_custos'),
+    path('equipe/custos/novo/', views_plataforma.custo_novo, name='equipe_custo_novo'),
+    path('equipe/custos/<uuid:custo_uuid>/', views_plataforma.custo_editar, name='equipe_custo_editar'),
+    path('equipe/custos/<uuid:custo_uuid>/parar/', views_plataforma.custo_parar, name='equipe_custo_parar'),
+    path('equipe/custos/<uuid:custo_uuid>/apagar/', views_plataforma.custo_apagar, name='equipe_custo_apagar'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     # T-041: o login do Admin com o limite do "Entrar" — antes do `admin.site.urls`.

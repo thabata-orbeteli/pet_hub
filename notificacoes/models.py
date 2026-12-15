@@ -50,6 +50,11 @@ class TipoMensagem(models.TextChoices):
     # `template` diz qual: `FECHOU_O_DIA_PAGO` (escolha outro horário levando o Pix,
     # ou o pet shop devolve) × `FECHOU_O_DIA_SEM_PIX` (nada a pagar).
     FECHOU_O_DIA = "FECHOU_O_DIA", "Fechar o dia · o pet shop cancelou"
+    # T-076 (`notificacoes.md` §10, *"Endereço novo da loja"*; `docs/arch/telas.md`
+    # §17.11.19 item 17) — da reserva: a dona aprovou o endereço novo da loja, uma por
+    # reserva futura do pet shop. Respeita a janela. A `faixa` é o número da aprovação
+    # de endereço do pet shop (1, 2…): uma segunda mudança avisa de novo.
+    ENDERECO_NOVO = "ENDERECO_NOVO", "Endereço novo da loja"
 
 
 class StatusEntrega(models.TextChoices):

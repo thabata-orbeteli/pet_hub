@@ -1,0 +1,12 @@
+{% extends "equipe/base_equipe.html" %}
+
+{% block titulo %}Custos da plataforma{% endblock %}
+
+{% block painel %}
+{% comment %}P26 — T-074. Quem é da equipe e não tem a permissão "ver custos da plataforma" e abre o endereço direto: este aviso, sem nenhum número (403). O resto do back-office continua igual.{% endcomment %}
+<section class="rounded-xl border border-border bg-surface-raised p-6" data-sem-permissao>
+    <h1 class="flex items-center gap-2 font-display text-titulo font-bold"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Esta área precisa da permissão “ver custos da plataforma”.</h1>
+    <p class="mt-2 text-base">Peça a quem administra a equipe.</p>
+    <a href="{% url 'equipe' %}" class="mt-4 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Ir para a visão geral</a>
+</section>
+{% endblock %}

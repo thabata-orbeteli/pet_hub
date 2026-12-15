@@ -1,0 +1,16 @@
+{% load apresentacao %}
+{% comment %}T-090 · a equipe de agora de uma van, numa linha (`fila-do-dia.html` F19 no celular, F20 e F22 no cabeçalho da coluna): se houve troca, desde quando e quem estava antes; sem equipe, o ícone, a palavra e *"Informar"*.{% endcomment %}
+{% with t=e.trechos|last %}
+<div class="flex flex-wrap items-start justify-between gap-2" data-equipe-resumo="{{ e.van.uuid }}">
+    <div class="min-w-0">
+        {% if com_nome %}<p class="font-display text-lg font-bold">{{ e.van }}</p>{% endif %}
+        {% if t.equipe %}
+        <p class="text-base font-semibold">{{ t.texto }}</p>
+        {% if e.anterior_ao_atual %}<p class="text-sm text-text-main">Desde {{ t.desde.pet|com_artigo }} · {{ t.desde.inicio|hora }}.{% if e.antes_do_atual %} Antes, {{ e.antes_do_atual }}.{% endif %}</p>{% endif %}
+        {% else %}
+        <p class="flex items-center gap-1 text-base font-semibold" data-equipe-nao-informada><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg>Equipe não informada</p>
+        {% endif %}
+    </div>
+    <button type="button" data-abrir="equipe-{{ e.van.uuid }}" class="inline-flex min-h-toque shrink-0 items-center justify-center rounded-lg border-2 border-brand-primary bg-surface-raised px-3 text-base font-semibold text-brand-primary">{% if not e.informada %}Informar{% if not com_nome %} equipe{% endif %}{% elif e.passado %}Corrigir{% else %}Trocar{% if not com_nome %} equipe{% endif %}{% endif %}</button>
+</div>
+{% endwith %}
