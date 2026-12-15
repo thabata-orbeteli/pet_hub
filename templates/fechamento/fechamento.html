@@ -2,42 +2,61 @@
 {% load apresentacao %}
 
 {% block title %}Agenda fechada · {{ BRAND.name }}{% endblock %}
-{% block largura %}max-w-xl{% endblock %}
+{% block largura %}max-w-xl md:max-w-2xl lg:max-w-3xl{% endblock %}
 
 {% block content %}
-{% comment %}A página de um fechamento — T-035 (sem mock: pendência aberta para o designer, `docs/telas.md`). O destino do "Cancelar e avisar" e dos "Seus cancelamentos" da confiabilidade: o período, o motivo e, por reserva, o que ficou para resolver — aguardando o cliente (com o prazo), remarcou (com o horário novo), a devolver (com o prazo e "Devolvi o Pix"), devolvido, não tinha pago. Só o dono (§16.2).{% endcomment %}
+{% comment %}A página de um fechamento — T-035, nos mocks da pendência 39 desde a T-093 (`painel-fechar-relatorio-confiabilidade.html` Q3a–Q3c · `docs/arch/telas.md` §17.11.17 · G136 (d)). O destino do "Cancelar e avisar" e dos "Seus cancelamentos" da confiabilidade. O cabeçalho diz o que foi fechado, o motivo e quando; depois, três blocos pela situação do dinheiro, com o que cabe ao dono fazer em primeiro: "Devolver pelo Pix" (o mesmo cartão e a mesma linha da agenda, só com as reservas deste fechamento; a devolvida fica de vez), "Aguardando o cliente" (com o prazo congelado e "Ligar") e "Sem nada a devolver" (selos Remarcou · Não tinha pago). Bloco vazio não aparece. Só o dono (§16.2).{% endcomment %}
 <header class="space-y-1">
-    <p class="text-sm text-text-muted">{{ fornecedor.nome }}</p>
+    <p class="text-base text-text-muted">{{ fornecedor.nome }}</p>
     <h1 class="font-display text-titulo-pagina font-bold">Agenda fechada</h1>
-    <p class="text-base" data-periodo>{{ dia_do_fechamento|dia|capfirst }} · {% if f.dia_todo %}dia todo{% else %}das {{ f.inicio|hora }} às {{ f.fim|hora }}{% endif %} · {{ pets }} pet{{ pets|pluralize }}</p>
-    <p class="text-base text-text-muted" data-motivo>{{ f.get_motivo_display }}{% if f.motivo_texto %}: {{ f.motivo_texto }}{% endif %}</p>
+    <p class="text-xl" data-periodo>{{ dia_do_fechamento|dia|capfirst }} · {% if f.dia_todo %}dia todo{% else %}das {{ f.inicio|hora }} às {{ f.fim|hora }}{% endif %} · {{ p.pets }} pet{{ p.pets|pluralize }}</p>
+    <p class="text-base" data-motivo>Motivo: {{ f.get_motivo_display }}{% if f.motivo_texto %}: {{ f.motivo_texto }}{% endif %} · você fechou {{ f.criado_em|quando }}</p>
 </header>
 
-<ul class="mt-4 space-y-3">
-    {% for l in linhas %}
-    <li class="rounded-xl border border-border bg-surface-raised p-4" data-reserva-fechada="{{ l.rf.uuid }}" data-desfecho="{{ l.rf.desfecho }}">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <p class="text-base font-semibold">{{ l.pets.0.inicio|hora }} · {% for a in l.pets %}{{ a.pet.nome }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %} · {{ l.tutor }}</p>
-            {% if l.rf.pago %}<p class="font-semibold whitespace-nowrap">{{ l.rf.valor_centavos|reais }}</p>{% endif %}
-        </div>
-        {% if not l.rf.pago %}
-        <p class="mt-1 text-base">Não tinha pago: nada a devolver.</p>
-        {% elif l.rf.desfecho == "REMARCOU" %}
-        <p class="mt-1 text-base">Remarcou para {{ l.nova_inicio|proxima_vaga }}, levando o Pix.</p>
-        {% elif l.rf.devolvido_em %}
-        <p class="mt-1 text-base">Devolvido em {{ l.rf.devolvido_em|ate_o_dia }}.</p>
-        {% elif l.a_devolver %}
-        <p class="mt-1 text-base font-semibold text-text-main">Devolver {{ l.rf.valor_centavos|reais }} até {{ l.devolver_ate|ate_o_dia }}.</p>
-        {% elif l.ainda_pode_remarcar %}
-        <p class="mt-1 text-base">Aguardando o cliente até {{ f.remarcar_ate|ate_o_dia }}. Se ele não remarcar, você devolve o valor pelo Pix.</p>
-        {% endif %}
-    </li>
-    {% endfor %}
-</ul>
+<div class="mt-4 space-y-4">
+    {% if p.cartao %}{% include "painel/_devolver_pelo_pix.html" with cartao=p.cartao voltar=f.uuid de_vez=True %}{% endif %}
 
-{% if devolucoes %}<div class="mt-4">{% include "painel/_devolver_pelo_pix.html" with cartao=devolucoes voltar=f.uuid %}</div>{% endif %}
+    {% if p.aguardando %}
+    <section class="rounded-xl border border-border bg-surface-raised p-3 md:p-4" aria-labelledby="aguardando-titulo" data-bloco="aguardando">
+        <h2 id="aguardando-titulo" class="flex items-center gap-2 font-display text-2xl font-bold"><svg class="size-6 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Aguardando o cliente</h2>
+        <p class="mt-1 text-base">Podem escolher outro horário sem custo até <strong class="font-semibold">{{ f.remarcar_ate|quando }}</strong>. Quem não escolher passa para "Devolver pelo Pix".</p>
+        <ul class="mt-1 divide-y divide-border">
+            {% for l in p.aguardando %}
+            <li class="flex items-center justify-between gap-3 py-3" data-reserva-fechada="{{ l.rf.uuid }}" data-desfecho="{{ l.rf.desfecho }}">
+                <div class="min-w-0">
+                    <p class="text-xl font-semibold">{{ l.inicio|hora }} · {{ l.pets|nomes_dos_pets }}</p>
+                    <p class="text-base">{{ l.tutor }} · {{ l.servicos }}</p>
+                    <p class="text-base">Pix de {{ l.rf.valor_centavos|reais }}</p>
+                </div>
+                {% if l.telefone %}<a href="tel:{{ l.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}" aria-label="Ligar para {{ l.tutor }}" class="flex min-h-toque shrink-0 items-center gap-2 rounded-xl border-2 border-brand-primary bg-surface-raised px-3 text-lg font-semibold text-brand-primary" data-ligar><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Ligar</a>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
 
-<a href="{% url 'agenda_do_dia' %}" class="mt-4 inline-flex min-h-toque items-center font-semibold text-brand-primary">Voltar para a agenda</a>
+    {% if p.sem_nada %}
+    <section class="rounded-xl border border-border bg-surface-raised p-3 md:p-4" aria-labelledby="sem-nada-titulo" data-bloco="sem-nada">
+        <h2 id="sem-nada-titulo" class="font-display text-2xl font-bold">Sem nada a devolver</h2>
+        <ul class="mt-1 divide-y divide-border">
+            {% for l in p.sem_nada %}
+            <li class="py-3" data-reserva-fechada="{{ l.rf.uuid }}" data-desfecho="{{ l.rf.desfecho }}">
+                {% if l.selo == "REMARCOU" %}
+                <span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-success-bg px-2.5 text-base font-semibold text-success" data-selo="remarcou"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/><path d="m9 15 2 2 4-4"/></svg>Remarcou</span>
+                {% elif l.selo == "NAO_TINHA_PAGO" %}
+                <span class="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-base font-semibold text-text-main" data-selo="nao-tinha-pago"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Não tinha pago</span>
+                {% endif %}
+                <p class="mt-1 text-xl font-semibold">{{ l.inicio|hora }} · {{ l.pets|nomes_dos_pets }}</p>
+                <p class="text-base">{{ l.tutor }} · {{ l.servicos }}</p>
+                {% if l.horario_novo %}<p class="text-base">Horário novo: {{ l.horario_novo|ate_o_dia }}, levando o Pix de {{ l.rf.valor_centavos|reais }}.</p>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    <a href="{% url 'agenda_do_dia' %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-border bg-surface-raised px-4 text-xl font-semibold text-text-main md:max-w-[360px]">Voltar para a agenda</a>
+</div>
 
 <script>
 (function () {

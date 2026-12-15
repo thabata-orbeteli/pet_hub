@@ -43,7 +43,7 @@
         {% elif falta_de_pagamento %}
         <p class="mt-2 text-base">Reserva cancelada: o pet shop não recebeu o Pix. Se você já pagou, fale com o {{ f.nome }}.</p>
         {% endif %}
-        {% if f.telefone_contato %}
+        {% if f.telefone_contato and not r.fechada %}{# a reserva fechada tem o "Ligar" dela, onde o texto manda falar com o pet shop (T-093) #}
         <a href="tel:{{ f.telefone_contato|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-ligar><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Ligar para o {{ f.nome }}</a>
         {% endif %}
     </section>

@@ -88,6 +88,9 @@ class ReservaDoTutor:
     # Pagou, ainda não decidiu e o prazo de remarcar não passou: o botão *"Escolher
     # outro horário"* (levando o Pix) aparece.
     remarcar_levando_o_pix: bool = False
+    # T-093 — o primeiro atendimento da reserva que levou o Pix (`REMARCOU`): o horário
+    # novo entra na frase do detalhe (`tutor-agendamentos.html` M2, 4).
+    horario_novo: datetime.datetime | None = None
 
     @property
     def selo(self):
@@ -97,6 +100,11 @@ class ReservaDoTutor:
     def animais(self):
         """Os `Pet` da reserva, na ordem dos atendimentos — "Thor e Lulu"."""
         return [p.agendamento.pet for p in self.pets]
+
+    @property
+    def data_nova(self):
+        """A data local do horário novo — "quinta, 19/11" (M2, 4)."""
+        return self.horario_novo.astimezone(fuso_parede()).date() if self.horario_novo else None
 
     @property
     def cancelada(self):
@@ -121,9 +129,20 @@ def _consulta(cliente):
         Reserva.objects.filter(cliente=cliente)
         .annotate(primeiro_inicio=Min("agendamentos__inicio"))
         .filter(primeiro_inicio__isnull=False)
-        .select_related("fornecedor", "endereco_regiao__pai", "reserva_fechada__fechamento", "reserva_fechada__reserva_nova")
+        .select_related(
+            "fornecedor",
+            "endereco_regiao__pai",
+            "reserva_fechada__fechamento",
+            "reserva_fechada__reserva_nova",
+            "reserva_fechada__devolucao_pix",
+        )
         .prefetch_related(
             Prefetch("agendamentos", queryset=agendamentos),
+            Prefetch(
+                "reserva_fechada__reserva_nova__agendamentos",
+                queryset=Agendamento.objects.order_by("inicio", "id"),
+                to_attr="agendamentos_novos",
+            ),
             Prefetch(
                 "pedidos_de_remarcacao",
                 queryset=PedidoRemarcacao.objects.filter(estado=PedidoRemarcacao.Estado.ABERTO),
@@ -222,7 +241,17 @@ def _montar(reserva):
         ),
         fechada=fechada,
         remarcar_levando_o_pix=fechada is not None and ainda_pode_remarcar(fechada, momento),
+        horario_novo=_horario_novo(fechada),
     )
+
+
+def _horario_novo(fechada):
+    if fechada is None or fechada.reserva_nova is None:
+        return None
+    novos = getattr(fechada.reserva_nova, "agendamentos_novos", None)
+    if novos is None:  # sem o prefetch (a reserva veio de outra consulta)
+        novos = list(fechada.reserva_nova.agendamentos.order_by("inicio", "id"))
+    return novos[0].inicio if novos else None
 
 
 def _fechada(reserva):

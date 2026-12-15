@@ -917,7 +917,7 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
 >   devolver"* (`painel-fechar-relatorio-confiabilidade.html` Q3a–Q3c). O aviso depois de
 >   *"Cancelar e avisar"* é *"Agenda fechada. {n} clientes vão ver o aviso no app."* até a
 >   mensagem real existir (Thábata, 14/12/2026; **G136 (c)**). O que o código da T-035 ainda não
->   faz está no **G136 (d)** e é a **T-093**.
+>   fazia está no **G136 (d)** e foi feito na **T-093** *(15/12/2026)*.
 
 #### 17.11.18 Painel da equipe — interno
 

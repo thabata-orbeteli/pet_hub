@@ -208,7 +208,8 @@ def _reais(centavos):
     return reais(centavos)
 
 
-def _servicos(agendamentos, reserva):
+def servicos_da_linha(agendamentos, reserva):
+    """`Banho · Tosa · taxi dog` — os serviços dos pets da linha, sem repetir."""
     nomes = []
     for agendamento in agendamentos:
         for item in agendamento.itens.all():
@@ -377,7 +378,7 @@ def _linhas_de_cancelamento(reservas):
                     reserva=reserva,
                     pix_de_id=reserva_id,
                     pets=[a.pet for a in agendamentos],
-                    servicos=_servicos(agendamentos, reserva),
+                    servicos=servicos_da_linha(agendamentos, reserva),
                     inicio=agendamentos[0].inicio,
                     prazo=primeiro.criado_em + datetime.timedelta(hours=parametro("DEVOLUCAO_PIX_HORAS")),
                     total_centavos=total,
@@ -415,7 +416,7 @@ def _linhas_de_nao_comparecimento(reservas):
                 reserva=agendamento.reserva,
                 pix_de_id=agendamento.reserva_id,
                 pets=[agendamento.pet],
-                servicos=_servicos([agendamento], agendamento.reserva),
+                servicos=servicos_da_linha([agendamento], agendamento.reserva),
                 inicio=agendamento.inicio,
                 prazo=evento.criado_em + datetime.timedelta(hours=parametro("DEVOLUCAO_PIX_HORAS")),
                 total_centavos=valores.total_centavos,
@@ -464,7 +465,7 @@ def _linhas_de_contestacao(reservas):
                 reserva=agendamento.reserva,
                 pix_de_id=agendamento.reserva_id,
                 pets=[agendamento.pet],
-                servicos=_servicos([agendamento], agendamento.reserva),
+                servicos=servicos_da_linha([agendamento], agendamento.reserva),
                 inicio=agendamento.inicio,
                 prazo=contestacao.decidida_em + datetime.timedelta(hours=parametro("DEVOLUCAO_PIX_HORAS")),
                 total_centavos=valores.retido_centavos,
@@ -479,11 +480,14 @@ def _linhas_de_contestacao(reservas):
 
 def _linhas_de_fechamento(membro, fornecedor, fechamento):
     momento = agora()
+    # A devolvida fica na agenda até a meia-noite (o recibo do dia, V4); na página do
+    # fechamento, de vez — lá é o registro do fechamento (T-093, Q3c).
+    devolvida = Q(devolucao_pix__isnull=False) if fechamento is not None else Q(devolucao_pix__criado_em__gte=_de_hoje())
     consulta = (
         ReservaFechada.objects.para(membro)
         .filter(pago=True)
         .filter(
-            Q(devolucao_pix__criado_em__gte=_de_hoje())
+            devolvida
             | Q(
                 devolvido_em__isnull=True,
                 devolucao_pix__isnull=True,
@@ -519,7 +523,7 @@ def _linhas_de_fechamento(membro, fornecedor, fechamento):
                 reserva=rf.reserva,
                 pix_de_id=rf.reserva_id,
                 pets=pets[rf.pk],
-                servicos=_servicos(agendamentos, rf.reserva),
+                servicos=servicos_da_linha(agendamentos, rf.reserva),
                 inicio=agendamentos[0].inicio,
                 prazo=servico_fechamento.devolver_ate(rf),
                 total_centavos=rf.valor_centavos,

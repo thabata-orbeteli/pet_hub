@@ -1,15 +1,15 @@
 {% load apresentacao %}
-{% comment %}O cartão "Devolver pelo Pix" (T-035, T-073 · `agenda-do-dia.html` V1–V8 · `docs/arch/telas.md` §17.11.19 item 23a · G143): só do dono, no topo da agenda e na página do fechamento. Todo Pix a devolver — cancelamento, "Fechar o dia", não comparecimento e contestação aceita —, uma linha por fato, o prazo mais perto primeiro; a vencida fica vermelha e não some sozinha; a devolvida fica no fim até a meia-noite. "Devolvi o Pix" abre a confirmação com a conta e o valor que o dono corrige, de R$ 0,01 até o que resta do Pix (V2, V3, V7, V8). Celular: as duas primeiras e "Ver as outras {n}"; tablet e desktop: três por fileira (V5). Parâmetros: cartao (`devolucao_pix.Cartao`), voltar ("agenda" ou o uuid do fechamento).{% endcomment %}
+{% comment %}O cartão "Devolver pelo Pix" (T-035, T-073 · `agenda-do-dia.html` V1–V8 · `docs/arch/telas.md` §17.11.19 item 23a · G143): só do dono, no topo da agenda e na página do fechamento. Todo Pix a devolver — cancelamento, "Fechar o dia", não comparecimento e contestação aceita —, uma linha por fato, o prazo mais perto primeiro; a vencida fica vermelha e não some sozinha; a devolvida fica no fim até a meia-noite. "Devolvi o Pix" abre a confirmação com a conta e o valor que o dono corrige, de R$ 0,01 até o que resta do Pix (V2, V3, V7, V8). Celular: as duas primeiras e "Ver as outras {n}"; tablet e desktop: três por fileira (V5). Parâmetros: cartao (`devolucao_pix.Cartao`), voltar ("agenda" ou o uuid do fechamento), de_vez (a página do fechamento, T-093 · Q3c: a devolvida fica de vez, e as linhas em até duas colunas).{% endcomment %}
 <section class="rounded-xl border-2 {% if cartao.pendentes %}border-warning bg-warning-bg{% else %}border-border bg-surface-raised{% endif %} p-3 text-text-main md:p-4" aria-labelledby="devolver-titulo" data-devolver>
     <div class="md:flex md:flex-wrap md:items-baseline md:gap-x-3">
         <h2 id="devolver-titulo" class="flex items-center gap-2 font-display text-2xl font-bold"><svg class="size-6 shrink-0 {% if cartao.pendentes %}text-warning{% else %}text-text-muted{% endif %}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Devolver pelo Pix</h2>
         {% if cartao.pendentes %}
         <p class="mt-1 text-base md:mt-0">Faça o Pix de volta pelo banco e marque aqui.</p>
         {% else %}
-        <p class="mt-1 text-base md:mt-0" data-tudo-devolvido>Tudo devolvido. As linhas saem à meia-noite.</p>
+        <p class="mt-1 text-base md:mt-0" data-tudo-devolvido>Tudo devolvido.{% if not de_vez %} As linhas saem à meia-noite.{% endif %}</p>
         {% endif %}
     </div>
-    <ul class="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+    <ul class="mt-3 grid gap-2 md:grid-cols-2{% if not de_vez %} lg:grid-cols-3{% endif %}">
         {% for linha in cartao.pendentes %}
         {% if forloop.counter == 3 %}{% include "painel/_linha_devolver.html" with classes="hidden md:flex" %}{% elif forloop.counter <= 3 %}{% include "painel/_linha_devolver.html" %}{% endif %}
         {% endfor %}
@@ -17,7 +17,7 @@
     {% with n=cartao.pendentes|length %}{% if n > 2 %}
     <details class="mt-2{% if n == 3 %} md:hidden{% endif %}" data-ver-as-outras>
         <summary class="flex min-h-toque cursor-pointer items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-4 text-lg font-semibold text-brand-primary"><span class="md:hidden">Ver as outras {{ n|add:"-2" }}</span><span class="hidden md:inline">Ver as outras {{ n|add:"-3" }}</span></summary>
-        <ul class="mt-2 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+        <ul class="mt-2 grid gap-2 md:grid-cols-2{% if not de_vez %} lg:grid-cols-3{% endif %}">
             {% for linha in cartao.pendentes %}
             {% if forloop.counter == 3 %}{% include "painel/_linha_devolver.html" with classes="flex md:hidden" %}{% elif forloop.counter > 3 %}{% include "painel/_linha_devolver.html" %}{% endif %}
             {% endfor %}
@@ -25,7 +25,7 @@
     </details>
     {% endif %}{% endwith %}
     {% if cartao.devolvidas %}
-    <ul class="mt-2 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+    <ul class="mt-2 grid gap-2 md:grid-cols-2{% if not de_vez %} lg:grid-cols-3{% endif %}">
         {% for linha in cartao.devolvidas %}
         <li class="flex flex-col rounded-xl border border-border bg-surface-raised px-3 py-2" data-devolvida="{{ linha.chave }}">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-success-bg px-2.5 text-base font-semibold text-success ring-1 ring-success"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Devolvido</span><span class="text-base">{{ linha.devolucao.criado_em|quando }}</span></div>
