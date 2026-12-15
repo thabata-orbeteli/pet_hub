@@ -85,6 +85,8 @@ def agenda_do_dia(request):
             "agenda": agenda,
             "escolhido": escolhido,
             "cartoes": cartoes,
+            # T-094 — a lista do celular: os cartões e a viagem de quem atende e dirige.
+            "itens": agenda.itens(escolhido),
             "avisos": agenda.avisos_do(cartoes),
             # T-035 — o cartão "Devolver pelo Pix", só do dono (vazio para o OPERADOR).
             "devolucoes": devolucoes_pendentes(membro, agenda.fornecedor),

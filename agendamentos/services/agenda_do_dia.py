@@ -25,7 +25,7 @@ import dataclasses
 import datetime
 from collections import defaultdict
 
-from django.db.models import Prefetch
+from django.db.models import Count, Prefetch, Q
 
 from agendamentos.models import (
     Agendamento,
@@ -37,6 +37,7 @@ from agendamentos.models import (
     ParadaMovel,
     ParadaMovelVan,
     RegraDisponibilidade,
+    SentidoViagem,
     StatusAgendamento,
     TipoEvento,
     TransitoPesado,
@@ -46,6 +47,8 @@ from agendamentos.services import consulta_de_atraso as atraso
 from agendamentos.services import fila_do_dia as fila
 from agendamentos.services.cancelamento import valor_do_pix
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van, minutos_de_deslize
+from agendamentos.services.disponibilidade import MOTIVO_DO_PERIODO
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
@@ -169,9 +172,34 @@ class Cartao:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class ViagemNaAgenda:
+    """A viagem do taxi dog de quem ATENDE e dirige (G134, T-094 · `agenda-do-dia.html`
+    S6–S8, `fila-do-dia.html` F23, F24): na coluna da pessoa, o bloco *"No taxi
+    dog"* no lugar de *"Livre"*; na lista, um cartão pela hora, com o nome dela.
+    Não é cliente: sem telefone, sem valor, sem botão de próximo passo — a viagem
+    anda na tela do motorista. Quem só dirige não tem coluna, e a viagem dele não
+    entra aqui."""
+
+    recurso: Profissional
+    uuid: str
+    sentido: str
+    inicio: datetime.datetime  # a janela da viagem, UTC (§4.3)
+    fim: datetime.datetime
+    veiculo: str
+    pets: int  # pets distintos na agenda (`services.taxi_dog.pets_na_viagem`)
+
+    eh_viagem = True  # a lista mistura cartões e viagens; o template pergunta
+
+    @property
+    def ida(self):
+        return self.sentido == SentidoViagem.IDA
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class Celula:
-    tipo: str  # "cartao" · "livre" · "continua" · "vazio"
+    tipo: str  # "cartao" · "livre" · "continua" · "vazio" · "viagem" · "no_taxi_dog" · "fechado"
     cartao: Cartao | None = None
+    viagem: ViagemNaAgenda | None = None  # "viagem": o bloco *"No taxi dog"*
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -197,6 +225,8 @@ class AgendaDaUnidade:
     transito: frozenset = frozenset()
     # O aviso de 1h de atraso (C8, T-089), pela hora combinada.
     avisos: tuple = ()
+    # Pet Shop: as viagens de quem atende e dirige (T-094), pela hora.
+    viagens: tuple = ()
 
     @property
     def movel(self):
@@ -232,6 +262,15 @@ class AgendaDaUnidade:
 
     def do_recurso(self, recurso):
         return [cartao for cartao in self.cartoes if cartao.recurso == recurso]
+
+    def itens(self, recurso=None):
+        """A lista do celular (ou de um recurso só): os cartões e as viagens de
+        quem atende e dirige, pela hora — a viagem antes do cartão no mesmo
+        horário (S7: *"13h · No taxi dog"* depois do *"13h · Thor"* é de outra
+        pessoa; na mesma pessoa os dois não coexistem, a trava do banco)."""
+        cartoes = self.do_recurso(recurso) if recurso is not None else self.cartoes
+        viagens = [v for v in self.viagens if recurso is None or v.recurso == recurso]
+        return sorted([*cartoes, *viagens], key=lambda item: (item.inicio, 1 if isinstance(item, ViagemNaAgenda) else 0))
 
     def proximo_do_recurso(self, recurso):
         """O próximo cliente da van — o primeiro que ela ainda não alcançou. É a
@@ -293,12 +332,10 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
         )
         recursos = _recursos(profissionais, cartoes)
     # G134 — quem atende e dirige não é "livre" na janela de uma viagem dele.
+    viagens = _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_fim)
     dirigindo = defaultdict(list)
-    if fornecedor.tipo == Fornecedor.Tipo.FIXO:
-        for motorista_id, de, ate in ViagemTaxiDog.objects.para(membro).filter(
-            fornecedor=fornecedor, janela_inicio__lt=janela_fim, janela_fim__gt=janela_inicio
-        ).values_list("motorista_id", "janela_inicio", "janela_fim"):
-            dirigindo[motorista_id].append((de, ate))
+    for viagem in viagens:
+        dirigindo[viagem.recurso.pk].append((viagem.inicio, viagem.fim))
     # O menu "…" de cada cartão, antes da grade — ela repete os mesmos cartões.
     cartoes = [
         dataclasses.replace(cartao, livres=tuple(fila.recursos_livres(cartao, cartoes, recursos, dirigindo)))
@@ -314,9 +351,46 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
             .values_list("van_id", flat=True)
         )
     else:
-        linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
+        linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes, viagens)
         vagas_abertas, cidades = 0, []
-    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito, tuple(avisos))
+    return AgendaDaUnidade(
+        fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito, tuple(avisos), tuple(viagens)
+    )
+
+
+def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_fim):
+    """As viagens do dia cujo motorista tem coluna (quem atende). Só Pet Shop —
+    o móvel não tem taxi dog. Uma consulta, com os pets contados como na
+    montagem: agendamentos distintos que seguem na agenda."""
+    if fornecedor.tipo != Fornecedor.Tipo.FIXO:
+        return []
+    por_pk = {recurso.pk: recurso for recurso in recursos}
+    viagens = (
+        ViagemTaxiDog.objects.para(membro)
+        .filter(fornecedor=fornecedor, janela_inicio__lt=janela_fim, janela_fim__gt=janela_inicio)
+        .select_related("veiculo")
+        .annotate(
+            pets=Count(
+                "paradas__agendamento",
+                filter=~Q(paradas__agendamento__status__in=STATUS_FORA_DA_VIAGEM),
+                distinct=True,
+            )
+        )
+        .order_by("janela_inicio", "id")
+    )
+    return [
+        ViagemNaAgenda(
+            recurso=por_pk[viagem.motorista_id],
+            uuid=str(viagem.uuid),
+            sentido=viagem.sentido,
+            inicio=viagem.janela_inicio,
+            fim=viagem.janela_fim,
+            veiculo=viagem.veiculo.apelido,
+            pets=viagem.pets,
+        )
+        for viagem in viagens
+        if viagem.motorista_id in por_pk
+    ]
 
 
 def _com_atraso(membro, cartoes, momento):
@@ -528,10 +602,12 @@ def _previsto(agendamento, previstos):
 # ─── a grade ───
 
 
-def _celulas(recursos, inicio, fim, cartoes_do, livre, *, parada=None):
+def _celulas(recursos, inicio, fim, cartoes_do, livre, *, parada=None, ocupacao=None):
     """Uma célula por recurso para a linha `[inicio, fim)`. No Pet Móvel o cartão é
     da PARADA dele, nunca só do horário: duas paradas no mesmo horário em cidades
-    diferentes existem (unicidade por região, §3.5.5.6)."""
+    diferentes existem (unicidade por região, §3.5.5.6). `ocupacao` (Pet Shop,
+    T-094): a célula do que não é cliente e tira a pessoa do *"Livre"* — a viagem
+    do taxi dog e o horário fechado só dela —, ou `None`."""
     celulas = []
     for recurso in recursos:
         if parada is None:
@@ -542,6 +618,8 @@ def _celulas(recursos, inicio, fim, cartoes_do, livre, *, parada=None):
             celulas.append(Celula("cartao", comeca))
         elif any(c.inicio < inicio < c.fim for c in cartoes_do[recurso.pk]):
             celulas.append(Celula("continua"))
+        elif ocupacao is not None and (celula := ocupacao(recurso)) is not None:
+            celulas.append(celula)
         elif livre(recurso):
             celulas.append(Celula("livre"))
         else:
@@ -556,9 +634,15 @@ def _por_recurso(cartoes):
     return cartoes_do
 
 
-def _grade_fixo(membro, fornecedor, dia, recursos, cartoes):
-    """Passos de 30 min da primeira jornada (ou cartão) à última. Uma query para
-    as regras do dia e outra para os bloqueios; o resto é Python (§2.3)."""
+def _grade_fixo(membro, fornecedor, dia, recursos, cartoes, viagens=()):
+    """Passos de 30 min da primeira jornada (ou cartão, ou viagem) à última. Uma
+    query para as regras do dia e outra para os bloqueios; o resto é Python (§2.3).
+
+    T-094 (S6, S8): na coluna de quem também dirige, a primeira linha que a janela
+    da viagem pega é o bloco *"No taxi dog"*, e as seguintes, *"↳ no taxi dog"*. O
+    horário fechado SÓ para a pessoa (o *"De quem"* de Horários) é *"Fechado"*,
+    com cadeado, dentro da jornada dela; o fechamento da loja inteira segue sem
+    célula, como antes."""
     fuso = fuso_parede()
     passo = datetime.timedelta(minutes=MINUTOS_DA_GRADE)
     regras_do = defaultdict(list)  # None = a loja
@@ -576,14 +660,27 @@ def _grade_fixo(membro, fornecedor, dia, recursos, cartoes):
         fornecedor=fornecedor, inicio__lt=janela_fim, fim__gt=janela_inicio
     ):
         bloqueios_do[bloqueio.profissional_id].append((bloqueio.inicio, bloqueio.fim))
+    # *"Fechado"* é o que o dono fechou para a pessoa (*"De quem"*); os de uma pessoa
+    # que o *"Só por um período"* cria são a mecânica do horário novo, não um
+    # fechamento — como em Próximas semanas, ficam sem célula.
+    fechados_do = defaultdict(list)
+    for bloqueio in Bloqueio.objects.para(membro).filter(
+        fornecedor=fornecedor, profissional__isnull=False, inicio__lt=janela_fim, fim__gt=janela_inicio
+    ).exclude(motivo=MOTIVO_DO_PERIODO):
+        fechados_do[bloqueio.profissional_id].append((bloqueio.inicio, bloqueio.fim))
 
     jornada_do = {r.pk: regras_do.get(r.pk) or regras_do.get(None, []) for r in recursos}
     limites = [i for intervalos in jornada_do.values() for intervalo in intervalos for i in intervalo]
     limites += [c.inicio for c in cartoes] + [c.fim for c in cartoes]
+    limites += [v.inicio for v in viagens] + [v.fim for v in viagens]
     if not limites:
         return []
     primeiro, ultimo = max(min(limites), janela_inicio), min(max(limites), janela_fim)
     cartoes_do = _por_recurso(cartoes)
+    viagens_do = defaultdict(list)
+    for viagem in viagens:
+        viagens_do[viagem.recurso.pk].append(viagem)
+    mostradas = set()  # a viagem já tem o bloco numa linha de cima
 
     linhas = []
     inicio = primeiro
@@ -595,7 +692,19 @@ def _grade_fixo(membro, fornecedor, dia, recursos, cartoes):
             ocupado = bloqueios_do.get(None, []) + bloqueios_do.get(recurso.pk, [])
             return dentro and not any(o_inicio < fim and o_fim > inicio for o_inicio, o_fim in ocupado)
 
-        linhas.append(Linha(inicio, _celulas(recursos, inicio, fim, cartoes_do, livre)))
+        def ocupacao(recurso, inicio=inicio, fim=fim):
+            viagem = next((v for v in viagens_do[recurso.pk] if v.inicio < fim and v.fim > inicio), None)
+            if viagem is not None:
+                if viagem.uuid in mostradas:
+                    return Celula("no_taxi_dog", viagem=viagem)
+                mostradas.add(viagem.uuid)
+                return Celula("viagem", viagem=viagem)
+            dentro = any(j_inicio <= inicio and fim <= j_fim for j_inicio, j_fim in jornada_do[recurso.pk])
+            fechado = any(o_inicio < fim and o_fim > inicio for o_inicio, o_fim in fechados_do.get(recurso.pk, []))
+            loja_fechada = any(o_inicio < fim and o_fim > inicio for o_inicio, o_fim in bloqueios_do.get(None, []))
+            return Celula("fechado") if dentro and fechado and not loja_fechada else None
+
+        linhas.append(Linha(inicio, _celulas(recursos, inicio, fim, cartoes_do, livre, ocupacao=ocupacao)))
         inicio = fim
     return linhas
 

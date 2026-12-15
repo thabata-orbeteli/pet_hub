@@ -47,7 +47,13 @@ from agendamentos.models import (
     PedidoRemarcacao,
     RegraDisponibilidade,
 )
-from agendamentos.services.disponibilidade import _travar_profissionais, salvar_bloqueio, validar_declaracao
+from agendamentos.models.taxi_dog import ViagemTaxiDog
+from agendamentos.services.disponibilidade import (
+    _travar_profissionais,
+    horarios_livres_fixo,
+    salvar_bloqueio,
+    validar_declaracao,
+)
 from agendamentos.services.pedido_remarcacao import (
     MOTIVO_DO_PERIODO,
     agendamentos_nas_paradas,
@@ -1158,12 +1164,66 @@ class FechadoNoDia:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class ViagemNoDia:
+    """A viagem do taxi dog de quem também atende, num dia de Próximas semanas
+    (T-094, G144 (c) · `vagas-e-horarios.html` P8, D6): a queda da capacidade
+    naquele horário, com o número que o tutor consegue reservar (§4.18)."""
+
+    nome: str
+    inicio: datetime.datetime
+    fim: datetime.datetime
+    clientes: int
+
+    @property
+    def janela(self):
+        return f"{hora_parede(self.inicio)}–{hora_parede(self.fim)}"
+
+    @property
+    def ate(self):
+        return f"até {self.clientes} cliente{'' if self.clientes == 1 else 's'}" if self.clientes else "nenhum cliente"
+
+    def __str__(self):
+        return (
+            f"{self.nome} dirige o taxi dog das {hora_parede(self.inicio)} às {hora_parede(self.fim)}"
+            f" · {self.ate} nesse horário"
+        )
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class DiaDaSemanaDaLoja:
     data: datetime.date
     intervalos: list
     agendamentos: int
     fechados: list
     passado: bool
+    viagens: tuple = ()  # `ViagemNoDia`, pela hora
+
+
+def _capacidade_do_dia(fornecedor, data, agendamentos):
+    """Início (UTC) → quantas pessoas a grade do tutor oferece, sem os agendamentos
+    do dia (`ignorar`): uma conta por dia, não por viagem."""
+    return {
+        h.inicio: len(h.profissionais)
+        for h in horarios_livres_fixo(fornecedor, data, MINUTOS_DA_GRADE, ignorar=agendamentos)
+    }
+
+
+def _clientes_na_janela(livres, inicio, fim):
+    """O {n} do *"até {n} clientes nesse horário"*: quantas pessoas a grade do tutor
+    oferece em cada início de 30 min que a janela pega, o menor deles — a MESMA
+    conta da grade (`horarios_livres_fixo`, §10.8 D2), que já tira quem dirige na
+    janela da viagem e desconta os bloqueios. É a capacidade do horário: os
+    agendamentos do dia não entram (`ignorar`), como no *"até 3 clientes ao mesmo
+    tempo"* do cabeçalho; o que já está vendido a agenda mostra."""
+    passo = datetime.timedelta(minutes=MINUTOS_DA_GRADE)
+    local = inicio.astimezone(fuso_parede())
+    comeco = local.replace(minute=local.minute - local.minute % MINUTOS_DA_GRADE, second=0, microsecond=0)
+    inicio_da_linha = comeco.astimezone(datetime.UTC)
+    contagens = []
+    while inicio_da_linha < fim:
+        contagens.append(livres.get(inicio_da_linha, 0))
+        inicio_da_linha += passo
+    return min(contagens) if contagens else 0
 
 
 def _limites_do_dia(data):
@@ -1193,11 +1253,40 @@ def proximas_semanas_fixo(fornecedor, segunda):
     ).values_list("inicio", flat=True):
         dia = inicio.astimezone(fuso).date()
         contagem[dia] = contagem.get(dia, 0) + 1
+    # T-094 — as viagens de quem também atende (quem só dirige não tira ninguém da grade).
+    viagens_do_dia = {}
+    for viagem in (
+        ViagemTaxiDog.objects.filter(
+            fornecedor=fornecedor,
+            motorista__atende=True,
+            motorista__ativo=True,
+            janela_inicio__lt=fim_semana,
+            janela_fim__gt=inicio_semana,
+        )
+        .select_related("motorista")
+        .order_by("janela_inicio", "id")
+    ):
+        viagens_do_dia.setdefault(viagem.janela_inicio.astimezone(fuso).date(), []).append(viagem)
     hoje = hoje_parede()
     dias = []
     for n in range(7):
         data = segunda + datetime.timedelta(days=n)
         comeco, fim = _limites_do_dia(data)
+        viagens = viagens_do_dia.get(data, [])
+        if viagens:
+            do_dia = list(
+                _agendamentos_da_loja(fornecedor).filter(inicio__lt=fim, fim__gt=comeco).values_list("pk", flat=True)
+            )
+            capacidade = _capacidade_do_dia(fornecedor, data, do_dia)
+            viagens = tuple(
+                ViagemNoDia(
+                    v.motorista.nome,
+                    v.janela_inicio,
+                    v.janela_fim,
+                    _clientes_na_janela(capacidade, v.janela_inicio, v.janela_fim),
+                )
+                for v in viagens
+            )
         dias.append(
             DiaDaSemanaDaLoja(
                 data,
@@ -1215,6 +1304,7 @@ def proximas_semanas_fixo(fornecedor, segunda):
                     if b.inicio < fim and b.fim > comeco
                 ],
                 data < hoje,
+                tuple(viagens),
             )
         )
     return dias

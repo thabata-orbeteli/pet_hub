@@ -105,7 +105,10 @@
                     <td class="align-top">
                         {% if celula.tipo == "cartao" %}{% include "painel/_cartao.html" with c=celula.cartao com_hora=False com_recurso=False %}
                         {% elif celula.tipo == "livre" %}<p class="rounded-xl border-2 border-dashed border-border p-3 text-base" data-livre>Livre</p>
-                        {% elif celula.tipo == "continua" %}<p class="p-3 text-base" data-continua>↳ continua</p>{% endif %}
+                        {% elif celula.tipo == "continua" %}<p class="p-3 text-base" data-continua>↳ continua</p>
+                        {% elif celula.tipo == "viagem" %}{% include "painel/_viagem.html" with v=celula.viagem com_hora=False com_recurso=False unidade=a.fornecedor %}
+                        {% elif celula.tipo == "no_taxi_dog" %}<p class="p-3 text-base" data-no-taxi-dog>↳ no taxi dog</p>
+                        {% elif celula.tipo == "fechado" %}<p class="inline-flex w-full items-center gap-1 rounded-xl border border-border bg-surface p-3 text-base text-text-main" data-fechado-pessoa><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Fechado</p>{% endif %}
                     </td>
                     {% endfor %}
                 </tr>
@@ -117,7 +120,7 @@
 
     {# Celular, e qualquer tamanho com um recurso só: a lista pela hora. #}
     <div class="space-y-3 {% if not u.escolhido and a.linhas %}md:hidden{% endif %}" data-lista>
-        {% for c in u.cartoes %}{% include "painel/_cartao.html" with com_hora=True com_recurso=u.escolhido|yesno:",1" %}{% endfor %}
+        {% for item in u.itens %}{% if item.eh_viagem %}{% include "painel/_viagem.html" with v=item com_hora=True com_recurso=u.escolhido|yesno:",1" unidade=a.fornecedor %}{% else %}{% include "painel/_cartao.html" with c=item com_hora=True com_recurso=u.escolhido|yesno:",1" %}{% endif %}{% endfor %}
     </div>
     {% if u.proximo and hoje %}
     {# "Vai atrasar no trajeto?" (`marca-identidade.md` §7.1 · `fila-do-dia.html` F1): soma na previsão do próximo cliente da van, nunca no combinado. #}

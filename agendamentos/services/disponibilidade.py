@@ -42,6 +42,12 @@ class BloqueioComReserva(Exception):
     (`cancelamentos.md` §5.1), com notificação e estorno, fora desta etapa."""
 
 
+# O motivo do `Bloqueio` que o *"Só por um período"* do Pet Shop cria (só o dono vê,
+# `services.pedido_remarcacao`). Não é um fechamento que o dono pediu: Próximas
+# semanas e a agenda do dia não o mostram como *"Fechado"*.
+MOTIVO_DO_PERIODO = "Horário do período"
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class HorarioLivre:
     """Um início livre na grade e quem pode atendê-lo, por ordem de cadastro

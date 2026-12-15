@@ -34,7 +34,7 @@ from agendamentos.services.busca_nao_realizada import (
     marcar_busca_nao_realizada,
     nao_consigo_voltar,
 )
-from agendamentos.services.montagem_taxi_dog import montagem_do_dia
+from agendamentos.services.montagem_taxi_dog import montagem_do_dia, quem_esta_livre
 from agendamentos.services.taxi_dog import (
     adicionar_pet,
     criar_viagem,
@@ -98,25 +98,65 @@ def _mensagens_de(request, erro):
 @exige_membro
 @require_GET
 def taxi_dog(request):
+    """A montagem do dia. `?nova=1` abre a *"Nova viagem"*; o `inicio` e o `fim` da
+    janela (e o veículo e o motorista escolhidos) refazem as listas de quem está
+    livre — é o pedido que o htmx faz quando a janela muda (X16)."""
     fornecedor, membro = _pet_shop_do_dono(request)
     dia = _dia(request.GET.get("dia"))
+    nova = _nova(request.GET, aberta=request.GET.get("nova") == "1")
+    return _tela(request, fornecedor, membro, dia, nova=nova)
+
+
+def _nova(dados, *, aberta, erros=()):
+    """O estado do formulário da *"Nova viagem"*: o que já foi escolhido volta
+    escolhido, e a janela decide quem está livre."""
+    sentido = dados.get("sentido")
+    return {
+        "aberta": aberta,
+        "sentido": sentido if sentido in SentidoViagem.values else SentidoViagem.IDA,
+        "inicio": _hora(dados.get("inicio")),
+        "fim": _hora(dados.get("fim")),
+        "veiculo": dados.get("veiculo") or "",
+        "motorista": dados.get("motorista") or "",
+        "erros": list(erros),
+    }
+
+
+def _janela(dia, inicio, fim):
+    if inicio is None or fim is None:
+        return None, None
+    return instante_local(dia, inicio), instante_local(dia, fim)
+
+
+def _tela(request, fornecedor, membro, dia, *, nova, troca=None):
+    """Desenha a montagem. `troca`: a recusa do *"Trocar motorista ou veículo"*
+    (X19) — a viagem, a frase do serviço e com quem ela segue."""
     montagem = montagem_do_dia(membro, fornecedor, dia)
+    inicio, fim = _janela(dia, nova["inicio"], nova["fim"])
     return render(
         request,
         "taxi_dog/montagem.html",
         {
             "fornecedor": fornecedor,
             "montagem": montagem,
+            # Cada viagem com quem está livre na janela DELA (ela mesma não ocupa).
+            "viagens": [
+                (v, quem_esta_livre(membro, fornecedor, v.janela_inicio, v.janela_fim, viagem=v))
+                for v in montagem.viagens
+            ],
             "dia": dia,
             "hoje": dia == hoje_parede(),
             "dia_anterior": (dia - datetime.timedelta(days=1)).isoformat(),
             "dia_seguinte": (dia + datetime.timedelta(days=1)).isoformat(),
             "atualizado_em": agora(),
-            "veiculos": Veiculo.objects.para(membro).filter(fornecedor=fornecedor).order_by("apelido", "id"),
+            "veiculos": Veiculo.objects.para(membro).filter(fornecedor=fornecedor).exists(),
             "motoristas": Profissional.objects.para(membro)
             .filter(fornecedor=fornecedor, ativo=True, dirige=True)
-            .order_by("nome", "id"),
+            .exists(),
             "sentidos": SentidoViagem.choices,
+            "nova": nova,
+            "livres_da_nova": quem_esta_livre(membro, fornecedor, inicio, fim),
+            "troca": troca,
             "cartoes_da_busca": cartoes_da_busca(membro, fornecedor, dia),
             "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
             "prazo_resposta": parametro("BUSCA_NAO_REALIZADA_PRAZO_MINUTOS"),
@@ -124,11 +164,17 @@ def taxi_dog(request):
     )
 
 
+def _textos(erro):
+    return [m for ms in (erro.message_dict.values() if hasattr(erro, "error_dict") else [erro.messages]) for m in ms]
+
+
 @exige_membro
 @require_POST
 def nova_viagem(request):
-    """*"Nova viagem"*: sentido, veículo, motorista e a janela — na ida, a busca;
-    na volta, a saída da loja e o fim das entregas."""
+    """*"Nova viagem"*: sentido, a janela, veículo e motorista — na ida, a janela é
+    a busca; na volta, a saída da loja e o fim das entregas. A recusa (a lista que
+    ficou velha, X19) redesenha a tela com o painel aberto e a frase do serviço no
+    topo dele, as listas refeitas — nada gravado, nunca 500."""
     fornecedor, membro = _pet_shop_do_dono(request)
     dia = _dia(request.POST.get("dia"))
     sentido = request.POST.get("sentido")
@@ -137,8 +183,8 @@ def nova_viagem(request):
     veiculo, motorista = _recursos(request, membro, fornecedor)
     inicio, fim = _hora(request.POST.get("inicio")), _hora(request.POST.get("fim"))
     if inicio is None or fim is None:
-        messages.error(request, "Diga o início e o fim da janela.")
-        return _volta(fornecedor, dia)
+        nova = _nova(request.POST, aberta=True, erros=["Diga o início e o fim da janela."])
+        return _tela(request, fornecedor, membro, dia, nova=nova)
     try:
         criar_viagem(
             fornecedor=fornecedor,
@@ -150,9 +196,8 @@ def nova_viagem(request):
             janela_fim=instante_local(dia, fim),
         )
     except ValidationError as erro:
-        _mensagens_de(request, erro)
-    else:
-        messages.success(request, "Viagem criada.")
+        return _tela(request, fornecedor, membro, dia, nova=_nova(request.POST, aberta=True, erros=_textos(erro)))
+    messages.success(request, "Viagem criada.")
     return _volta(fornecedor, dia)
 
 
@@ -162,7 +207,9 @@ def _recursos(request, membro, fornecedor):
     veiculo = Veiculo.objects.para(membro).filter(fornecedor=fornecedor, uuid=_uuid(request.POST.get("veiculo"))).first()
     motorista = (
         Profissional.objects.para(membro)
-        .filter(fornecedor=fornecedor, ativo=True, uuid=_uuid(request.POST.get("motorista")))
+        # Sem `ativo=True`: quem saiu da equipe com a lista aberta é recusado pelo
+        # serviço com a mensagem (*"Esta pessoa não está mais na equipe."*), não 404.
+        .filter(fornecedor=fornecedor, uuid=_uuid(request.POST.get("motorista")))
         .first()
     )
     if veiculo is None or motorista is None:
@@ -173,16 +220,24 @@ def _recursos(request, membro, fornecedor):
 @exige_membro
 @require_POST
 def viagem_trocar(request, viagem_uuid):
-    """*"Trocar motorista ou veículo"*, num passo só (decisão de 11/12/2026)."""
+    """*"Trocar motorista ou veículo"*, num passo só (decisão de 11/12/2026). A
+    recusa redesenha a tela com a troca aberta: a frase do serviço, *"Nada mudou:
+    a viagem segue com {motorista}."* e as listas refeitas (X19)."""
     fornecedor, membro = _pet_shop_do_dono(request)
     viagem = _viagem(membro, fornecedor, viagem_uuid)
     veiculo, motorista = _recursos(request, membro, fornecedor)
     try:
         trocar_motorista_e_veiculo(viagem, motorista=motorista, veiculo=veiculo)
     except ValidationError as erro:
-        _mensagens_de(request, erro)
-    else:
-        messages.success(request, "Viagem atualizada.")
+        # Relida: o que segue valendo. Se ela sumiu (outra aba desfez), a recusa é a
+        # mensagem do serviço na montagem do dia, como antes (§10.6) — nunca 404.
+        atual = ViagemTaxiDog.objects.para(membro).filter(fornecedor=fornecedor, uuid=viagem_uuid).select_related("motorista").first()
+        if atual is None:
+            _mensagens_de(request, erro)
+            return _volta(fornecedor, viagem.data)
+        troca = {"uuid": str(atual.uuid), "erros": _textos(erro), "segue_com": atual.motorista.nome}
+        return _tela(request, fornecedor, membro, atual.data, nova=_nova({}, aberta=False), troca=troca)
+    messages.success(request, "Viagem atualizada.")
     return _volta(fornecedor, viagem.data)
 
 

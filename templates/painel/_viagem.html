@@ -1,0 +1,12 @@
+{% load apresentacao %}
+{% comment %}A viagem do taxi dog de quem atende e dirige — T-094 · `agenda-do-dia.html` S6–S8, `fila-do-dia.html` F23, F24 · G144 (c). `v` é um `ViagemNaAgenda`. Na grade, no lugar de "Livre"; na lista, um cartão pela hora (`com_hora`), com o nome da pessoa (`com_recurso`). Fundo `surface` e borda cheia: não é cliente (cartão branco) nem horário livre (tracejado). Sem telefone, sem "Ligar", sem próximo passo nem "…": a viagem anda na tela do motorista. "Ver viagem": o dono abre a montagem do dia; o `OPERADOR` (que não abre a montagem, §16.2), a tela do motorista desta viagem.{% endcomment %}
+<article class="rounded-xl border border-border bg-surface p-3" data-viagem-na-agenda="{{ v.uuid }}">
+    <div class="flex flex-wrap items-baseline gap-x-2">
+        {% if com_hora %}<span class="font-display text-titulo font-bold">{{ v.inicio|hora }}</span>{% endif %}
+        <p class="inline-flex items-center gap-1 font-display text-lg font-bold"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17H3v-5l2-5h11l3 5h2v5h-2"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/><path d="M9.5 17.5h5M4 12h17"/></svg>No taxi dog</p>
+    </div>
+    {% if com_recurso %}<span class="mt-1 inline-flex items-center rounded-lg border border-border px-2 py-1 text-sm font-semibold" data-recurso>{{ v.recurso }}</span>{% endif %}
+    <p class="mt-1 text-base text-text-main">{% if v.ida %}Ida · busca entre {{ v.inicio|hora }} e {{ v.fim|hora }}{% else %}Volta · saída {{ v.inicio|hora }}{% endif %}</p>
+    <p class="text-sm text-text-main">{{ v.veiculo }} · {{ v.pets }} pet{{ v.pets|pluralize }}</p>
+    <a href="{% if dono %}{% url 'taxi_dog' %}?unidade={{ unidade.uuid }}&amp;dia={{ dia.isoformat }}{% else %}{% url 'motorista_viagem' v.uuid %}{% endif %}" class="mt-1 inline-flex min-h-toque items-center font-semibold text-brand-primary underline" data-ver-viagem>Ver viagem</a>
+</article>
