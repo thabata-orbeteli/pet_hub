@@ -56,7 +56,12 @@ from agendamentos.models import (
     Reserva,
     StatusAgendamento,
 )
-from agendamentos.services.disponibilidade import BloqueioComReserva, horarios_livres_fixo, salvar_bloqueio
+from agendamentos.services.disponibilidade import (
+    MOTIVO_DO_PERIODO,
+    BloqueioComReserva,
+    horarios_livres_fixo,
+    salvar_bloqueio,
+)
 from agendamentos.services.eventos import transicionar
 from agendamentos.services.parada_movel import editar_parada, vagas_livres_movel
 from agendamentos.services.remarcacao import MovimentoFixo, MovimentoMovel, RemarcacaoInvalida, remarcar
@@ -77,8 +82,9 @@ from regioes.models import Regiao
 logger = logging.getLogger(__name__)
 
 QUANTAS_SUGESTOES = 2
-# O motivo do `Bloqueio` que o *"Só por um período"* do Pet Shop cria (só o dono vê).
-MOTIVO_DO_PERIODO = "Horário do período"
+# O motivo do `Bloqueio` que o *"Só por um período"* do Pet Shop cria (só o dono vê)
+# mora em `services.disponibilidade` desde a T-094 (a agenda do dia o lê, e daqui
+# ela não pode importar: ciclo com `notificacoes.services`); segue exportado daqui.
 # "Ver outros horários" na página do tutor: os próximos livres parecidos.
 QUANTOS_OUTROS = 8
 

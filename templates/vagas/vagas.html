@@ -107,6 +107,11 @@
                 <p class="text-sm">{% if dia.agendamentos %}{{ dia.agendamentos }} agendamento{{ dia.agendamentos|pluralize }}{% else %}nenhum agendamento{% endif %}</p>
                 <p class="text-sm">{% for i in dia.intervalos %}{{ i }}{% if not forloop.last %} · {% endif %}{% empty %}Fechado{% endfor %}</p>
                 {% for f in dia.fechados %}<p class="mt-1 rounded-md bg-danger-bg px-2 py-1 text-sm text-danger" data-fechado>{{ f }}{% if f.motivo %} · {{ f.motivo }}{% endif %}</p>{% endfor %}
+                {# T-094 (P8, D6 · G144 (c)): a viagem de quem também atende tira a pessoa da grade na janela; o {n} é o da grade do tutor. Celular: a frase; tablet e desktop: o bloco no pé do cartão, uma informação por linha. #}
+                {% for v in dia.viagens %}
+                <p class="mt-1 text-sm text-text-main lg:hidden" data-viagem-do-dia>{{ v }}</p>
+                <div class="mt-2 hidden border-t border-border pt-1 text-sm text-text-main lg:block" data-viagem-do-dia-bloco><p class="font-semibold">Taxi dog</p><p>{{ v.janela }}</p><p>{{ v.nome }}</p><p>{{ v.ate }}</p></div>
+                {% endfor %}
                 {% if not dia.passado %}<a href="?unidade={{ fornecedor.uuid }}&amp;aba=semanas&amp;data={{ dia.data|date:'Y-m-d' }}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Mudar só neste dia</a>{% endif %}
                 {% if not dia.passado and dia.agendamentos %}<a href="{% url 'fechar_o_dia' %}?unidade={{ fornecedor.uuid }}&amp;dia={{ dia.data|date:'Y-m-d' }}" class="inline-flex min-h-toque items-center font-semibold text-danger" data-fechar-o-dia>Fechar o dia</a>{% endif %}
                 {% endif %}

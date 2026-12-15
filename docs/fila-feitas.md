@@ -88,3 +88,4 @@
 - T-076 · dados do pet shop e logins da equipe · #182
 - T-074 · custos da plataforma · #184
 - T-090 · equipe de cada van no dia: motorista e banhista/tosador · #185
+- T-094 · a viagem de quem atende e dirige: agenda, fila, Horários e montagem do taxi dog · #186

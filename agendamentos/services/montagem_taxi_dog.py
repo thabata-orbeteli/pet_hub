@@ -31,12 +31,22 @@ import dataclasses
 import datetime
 from collections import defaultdict
 
-from agendamentos.models import Agendamento, ParadaTaxiDog, SentidoViagem, StatusAgendamento, ViagemTaxiDog
+from django.db.models import Q
+
+from agendamentos.models import (
+    STATUS_ATIVOS,
+    Agendamento,
+    ParadaTaxiDog,
+    SentidoViagem,
+    StatusAgendamento,
+    ViagemTaxiDog,
+)
 from agendamentos.models.reserva import VoltaDosPets
 from agendamentos.services.motorista_taxi_dog import atrasos_avisados
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
+from fornecedores.models import Profissional, Veiculo
 from nucleo.parametros import parametro
-from nucleo.tempo import instante_local
+from nucleo.tempo import hora_parede, instante_local
 
 # Saem da agenda do dia (§3.7.3) — e da lista "Sem viagem ainda".
 _FORA_DA_AGENDA = (StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO)
@@ -371,3 +381,119 @@ def _alerta_da_volta(pets, ida_de, volta_de, deslocamento, folga, teto):
         estoura_pet=estoura[0].pet.nome if estoura else None,
         estoura_minutos=estoura[1] if estoura else None,
     )
+
+
+# ─── Quem está livre na janela (T-094 — G144 (i), `taxi-dog.html` X16–X19) ───
+
+MENSAGEM_ESCOLHA_A_JANELA = "Escolha o início e o fim para ver quem está livre."
+MENSAGEM_JANELA_INVERTIDA = "O fim da janela vem depois do início."
+_SENTIDO_NO_MOTIVO = {SentidoViagem.IDA: "ida", SentidoViagem.VOLTA: "volta"}
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Ocupado:
+    """Quem não pode ser escolhido na janela, com o motivo — em texto, sem caixa
+    (`marca-identidade.md` §7.5, *"não se pode colocar"*)."""
+
+    nome: str  # "Rafael" · "Carro 1"
+    motivo: str  # "tem banho das 13h às 14h30" · "dirige a ida das 13h30 às 13h40" · "na ida das …"
+    por_banho: bool = False
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class QuemEstaLivre:
+    """As duas listas da *"Nova viagem"* e do *"Trocar motorista ou veículo"*.
+
+    **A oferta é o que é aceito** (§4.18): livre é quem nenhuma trava do banco
+    recusaria nesta janela — o veículo e o motorista sem outra viagem sobreposta
+    (`veiculo_sem_sobreposicao`, `motorista_sem_sobreposicao`) e o motorista sem
+    banho ativo sobreposto (`motorista_sem_banho_no_horario`). Mesma borda `[)` e
+    mesmos status ativos das travas; a recusa continua para a lista que ficou
+    velha (X19)."""
+
+    inicio: datetime.datetime | None
+    fim: datetime.datetime | None
+    veiculos: list  # `Veiculo` livres, por apelido
+    motoristas: list  # `Profissional` livres, por nome
+    veiculos_ocupados: list  # `Ocupado`
+    motoristas_ocupados: list  # `Ocupado`
+    sem_janela: str = ""  # a frase das duas listas quando a janela falta ou não serve
+
+    @property
+    def janela(self):
+        return f"das {hora_parede(self.inicio)} às {hora_parede(self.fim)}" if self.inicio else ""
+
+    @property
+    def algum_banho(self):
+        """*"Para liberar quem tem banho, passe o banho para outra pessoa na agenda do dia."*"""
+        return any(o.por_banho for o in self.motoristas_ocupados)
+
+    @property
+    def falta(self):
+        """O que falta para o *"Criar viagem"* (§7.5): o botão fica desativado e diz isso."""
+        if self.sem_janela:
+            return ""
+        if not self.motoristas:
+            return "Falta: um motorista livre na janela."
+        if not self.veiculos:
+            return "Falta: um veículo livre na janela."
+        return ""
+
+
+def _janela_em_texto(viagem):
+    return f"das {hora_parede(viagem.janela_inicio)} às {hora_parede(viagem.janela_fim)}"
+
+
+def quem_esta_livre(membro, fornecedor, inicio, fim, *, viagem=None):
+    """Os veículos e os motoristas do pet shop livres em `[inicio, fim)` e os
+    ocupados, com o motivo. `viagem`: a do *"Trocar"* — ela não ocupa ninguém (o
+    motorista e o veículo dela continuam na lista). Toda consulta por
+    `.para(membro)` (§16.1); `fornecedor` já veio por ele (a view).
+
+    Sem janela, ou com o fim antes do início, as listas ficam vazias e dizem por
+    quê: quem está livre depende da janela (X16)."""
+    veiculos = list(Veiculo.objects.para(membro).filter(fornecedor=fornecedor).order_by("apelido", "id"))
+    motoristas = list(
+        Profissional.objects.para(membro).filter(fornecedor=fornecedor, ativo=True, dirige=True).order_by("nome", "id")
+    )
+    if inicio is None or fim is None:
+        return QuemEstaLivre(None, None, [], [], [], [], sem_janela=MENSAGEM_ESCOLHA_A_JANELA)
+    if fim <= inicio:
+        return QuemEstaLivre(None, None, [], [], [], [], sem_janela=MENSAGEM_JANELA_INVERTIDA)
+
+    outras = (
+        ViagemTaxiDog.objects.para(membro)
+        .filter(janela_inicio__lt=fim, janela_fim__gt=inicio)
+        .filter(Q(veiculo__in=veiculos) | Q(motorista__in=motoristas))
+        .order_by("janela_inicio", "id")
+    )
+    if viagem is not None:  # o modelo ou o `ViagemNaTela` — os dois têm o uuid
+        outras = outras.exclude(uuid=viagem.uuid)
+    motivo_do_veiculo, motivo_do_motorista = {}, {}
+    for outra in outras:
+        sentido = _SENTIDO_NO_MOTIVO[outra.sentido]
+        motivo_do_veiculo.setdefault(outra.veiculo_id, Ocupado("", f"na {sentido} {_janela_em_texto(outra)}"))
+        motivo_do_motorista.setdefault(outra.motorista_id, Ocupado("", f"dirige a {sentido} {_janela_em_texto(outra)}"))
+    for banho in (
+        Agendamento.objects.para(membro)
+        .filter(profissional__in=motoristas, status__in=STATUS_ATIVOS, inicio__lt=fim, fim__gt=inicio)
+        .order_by("inicio", "id")
+    ):
+        motivo_do_motorista.setdefault(
+            banho.profissional_id,
+            Ocupado("", f"tem banho das {hora_parede(banho.inicio)} às {hora_parede(banho.fim)}", por_banho=True),
+        )
+
+    def separar(recursos, motivos, nome):
+        livres, ocupados = [], []
+        for recurso in recursos:
+            motivo = motivos.get(recurso.pk)
+            if motivo is None:
+                livres.append(recurso)
+            else:
+                ocupados.append(dataclasses.replace(motivo, nome=nome(recurso)))
+        return livres, ocupados
+
+    veiculos_livres, veiculos_ocupados = separar(veiculos, motivo_do_veiculo, lambda v: v.apelido)
+    motoristas_livres, motoristas_ocupados = separar(motoristas, motivo_do_motorista, lambda p: p.nome)
+    return QuemEstaLivre(inicio, fim, veiculos_livres, motoristas_livres, veiculos_ocupados, motoristas_ocupados)
