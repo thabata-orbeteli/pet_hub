@@ -89,3 +89,4 @@
 - T-074 · custos da plataforma · #184
 - T-090 · equipe de cada van no dia: motorista e banhista/tosador · #185
 - T-094 · a viagem de quem atende e dirige: agenda, fila, Horários e montagem do taxi dog · #186
+- T-073 · back-office: fichas, clientes e movimentado · #183

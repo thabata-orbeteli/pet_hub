@@ -62,7 +62,7 @@ from agendamentos.services.disponibilidade import (
     horarios_livres_fixo,
     salvar_bloqueio,
 )
-from agendamentos.services.eventos import transicionar
+from agendamentos.services.eventos import novo_toque, transicionar
 from agendamentos.services.parada_movel import editar_parada, vagas_livres_movel
 from agendamentos.services.remarcacao import MovimentoFixo, MovimentoMovel, RemarcacaoInvalida, remarcar
 from agendamentos.services.reserva import (
@@ -535,6 +535,7 @@ def cancelar_pelo_pedido(pedido, *, ator_user):
             ativos = _ativos_da_reserva(travado.reserva)
             if not _ainda_no_horario_atingido(travado, ativos):
                 raise PedidoEncerrado(MENSAGEM_PASSOU)
+            toque = novo_toque()  # T-073: uma linha no "Devolver pelo Pix"
             for agendamento in ativos:
                 transicionar(
                     agendamento,
@@ -542,6 +543,7 @@ def cancelar_pelo_pedido(pedido, *, ator_user):
                     ator_user=ator_user,
                     ator_tipo=AtorTipo.CLIENTE,
                     origem=Origem.MUDANCA_AGENDA_FORNECEDOR,
+                    dados={"toque": toque},
                 )
             travado.estado = PedidoRemarcacao.Estado.CANCELADO
             travado.respondido_em = agora()

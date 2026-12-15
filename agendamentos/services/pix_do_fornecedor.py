@@ -51,7 +51,7 @@ def receber_pix(membro, reserva_uuid):
     """*"Recebi o Pix"* — `AGUARDANDO_PAGAMENTO → AGENDADO`, com ator e origem
     `FORNECEDOR`. Devolve os agendamentos que mudaram."""
     reserva, pendentes = _pendentes(membro, reserva_uuid)
-    return [
+    confirmados = [
         transicionar(
             agendamento,
             StatusAgendamento.AGENDADO,
@@ -61,6 +61,13 @@ def receber_pix(membro, reserva_uuid):
         )
         for agendamento in pendentes
     ]
+    # T-073 — o Pix que entrou, congelado: o teto das devoluções (`DevolucaoPix`).
+    # Com a reserva travada e os pets já `AGENDADO`, é o `valor_do_pix` de agora.
+    from agendamentos.services.cancelamento import valor_do_pix
+
+    reserva.pix_confirmado_centavos = valor_do_pix(reserva)
+    reserva.save(update_fields=["pix_confirmado_centavos", "atualizado_em"])
+    return confirmados
 
 
 @transaction.atomic

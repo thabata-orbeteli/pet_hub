@@ -311,6 +311,9 @@ def declarar_nao_comparecimento(membro, agendamento_uuid, momento=None):
         ator_user=membro.user,
         ator_tipo=AtorTipo.FORNECEDOR,
         origem=Origem.CLIENTE,
+        # T-073 — o percentual congelado na declaração (§4.17): a devolução e a
+        # contestação aceita contam com ele, mesmo que o parâmetro mude depois.
+        dados={"retencao_percentual": parametro("RETENCAO_NAO_COMPARECEU_PERCENTUAL")},
     )
     return agendamento
 

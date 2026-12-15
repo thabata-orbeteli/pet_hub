@@ -276,62 +276,6 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-### T-073 · back-office: fichas, clientes e movimentado
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-financeiro` · `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `parado` — PR em rascunho com 3 Dúvidas: onde mora a devolução com valor (tabela nova de dinheiro, bloqueia o "Devolvi o Pix" editável e o cartão de toda devolução); período da devolução; reserva devolvida no ticket. Movimentado, busca e ficha do cliente já feitos |
-| **Merge** | `manual` |
-
-**Objetivo.** Ficha do fornecedor (com o histórico), clientes (lista com busca por nome ou
-telefone, e ficha) e o **"Movimentado pelo app"** por fornecedor — Pix confirmado menos
-devoluções, com reservas, pets atendidos e ticket médio, em 7 dias, 30 dias e no mês; **nunca
-"ganhos"**. E o botão ***"Devolvi o Pix"*** na reserva cancelada, na agenda do pet shop, com o
-valor calculado preenchido — é ele que registra a devolução *(13/12/2026, Thábata;
-§17.11.19 item 23a)*. **O valor é um campo editável**, pré-preenchido com o cálculo
-da escada, de **R$ 0,01 até o total do Pix** da reserva; **o movimentado desconta o valor
-digitado**, não o calculado *(13/12/2026, Thábata — pendência 38)*. Vale também para o
-*"Devolvi o Pix"* do cartão *"Devolver pelo Pix"* do fechamento do dia (T-035, #162, já na
-`main`), que hoje marca a devolução sem valor (o valor fixo da `ReservaFechada`): os dois botões
-passam a gravar o valor digitado, com a mesma regra. **O cartão é um só para todo Pix a
-devolver** *(13/12/2026, Thábata, G143)*: além do cancelamento e do fechamento do dia, o **não
-comparecimento** (o resto do Pix, em até 24 horas da declaração) e a **contestação aceita** (os
-outros 50%, em até 24 horas da decisão do admin, T-034) — uma linha por pet e por motivo; a
-soma das devoluções do mesmo Pix não passa do total; a vencida só o dono vê
-(`agenda-do-dia.html` V1–V8). A folha de declarar não comparecimento
-(`templates/painel/_dialogos_fila.html`) ganha a frase do `fila-do-dia.html` F3, sem valor.
-
-**Referência.** `docs/arch/telas.md` §17.11.19 E · `architecture.md` §4.20.
-
-**Pronto quando.**
-- testes:
-  - o movimentado bate com Pix confirmado menos devoluções;
-  - *(13/12/2026)* só a devolução marcada com *"Devolvi o Pix"* desconta; o período segue a
-    data do Pix confirmado; reservas e ticket médio só com Pix confirmado (expiradas fora);
-    pets atendidos só `CONCLUIDO` (§17.11.19 item 23a);
-  - *"Devolvi o Pix"* só aparece onde há Pix a devolver — reserva cancelada, não comparecimento
-    e contestação aceita *(13/12/2026, G143)* —, e só para o dono daquele pet shop;
-  - *(13/12/2026, G143)* o prazo é de 24 horas do cancelamento, da declaração do não
-    comparecimento ou da decisão da contestação; a soma das devoluções do mesmo Pix não passa do
-    total (no serviço, na view e no banco);
-  - *(13/12/2026)* o valor do *"Devolvi o Pix"* vem pré-preenchido com a escada, aceita de
-    R$ 0,01 até o total do Pix (0, negativo e acima do total recusados no serviço, na view e no
-    banco) e é o valor digitado que o movimentado desconta — nos dois botões (reserva cancelada
-    e fechamento do dia da T-035);
-  - a ficha do cliente → 403 para quem não é da equipe.
-- tela: fichas e lista de clientes — pendência **15**; e o *"Devolvi o Pix"* na agenda do pet
-  shop, nos três tamanhos — pendência **38**.
-
-**Para se.** depois da T-072 · *(13/12/2026, Thábata: as quatro regras do movimentado estão
-escritas no `docs/arch/telas.md` §17.11.19 item 23a, com o botão *"Devolvi o Pix"* desta
-tarefa.)* · houver
-pendência aberta para esta tela em *"Pendências para o designer"* (`docs/telas.md`) —
-**15** e **38**.
-
 ### T-093 · fechar o dia: o tutor e a página do fechamento seguem os mocks
 
 | | |

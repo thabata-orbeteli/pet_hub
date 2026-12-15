@@ -43,8 +43,8 @@
 
     {% if u.pausado %}{% include "painel/_pausado.html" with motivo=u.motivo_da_pausa contato=contato_da_equipe %}{% endif %}
 
-    {# T-035 — "Devolver pelo Pix": só do dono (a lista vem vazia para o OPERADOR). #}
-    {% if u.devolucoes %}{% include "fechamento/_devolver.html" with devolucoes=u.devolucoes voltar="agenda" %}{% endif %}
+    {# T-035, T-073 — "Devolver pelo Pix" (V1–V8): só do dono (o cartão vem vazio para o OPERADOR). #}
+    {% if u.devolucoes %}{% include "painel/_devolver_pelo_pix.html" with cartao=u.devolucoes voltar="agenda" %}{% endif %}
 
     {% if a.recursos|length > 1 %}
     <nav class="-mx-4 flex gap-2 overflow-x-auto px-4" aria-label="{% if a.movel %}Vans{% else %}Profissionais{% endif %}">

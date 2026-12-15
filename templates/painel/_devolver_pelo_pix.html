@@ -1,0 +1,115 @@
+{% load apresentacao %}
+{% comment %}O cartão "Devolver pelo Pix" (T-035, T-073 · `agenda-do-dia.html` V1–V8 · `docs/arch/telas.md` §17.11.19 item 23a · G143): só do dono, no topo da agenda e na página do fechamento. Todo Pix a devolver — cancelamento, "Fechar o dia", não comparecimento e contestação aceita —, uma linha por fato, o prazo mais perto primeiro; a vencida fica vermelha e não some sozinha; a devolvida fica no fim até a meia-noite. "Devolvi o Pix" abre a confirmação com a conta e o valor que o dono corrige, de R$ 0,01 até o que resta do Pix (V2, V3, V7, V8). Celular: as duas primeiras e "Ver as outras {n}"; tablet e desktop: três por fileira (V5). Parâmetros: cartao (`devolucao_pix.Cartao`), voltar ("agenda" ou o uuid do fechamento).{% endcomment %}
+<section class="rounded-xl border-2 {% if cartao.pendentes %}border-warning bg-warning-bg{% else %}border-border bg-surface-raised{% endif %} p-3 text-text-main md:p-4" aria-labelledby="devolver-titulo" data-devolver>
+    <div class="md:flex md:flex-wrap md:items-baseline md:gap-x-3">
+        <h2 id="devolver-titulo" class="flex items-center gap-2 font-display text-2xl font-bold"><svg class="size-6 shrink-0 {% if cartao.pendentes %}text-warning{% else %}text-text-muted{% endif %}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Devolver pelo Pix</h2>
+        {% if cartao.pendentes %}
+        <p class="mt-1 text-base md:mt-0">Faça o Pix de volta pelo banco e marque aqui.</p>
+        {% else %}
+        <p class="mt-1 text-base md:mt-0" data-tudo-devolvido>Tudo devolvido. As linhas saem à meia-noite.</p>
+        {% endif %}
+    </div>
+    <ul class="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+        {% for linha in cartao.pendentes %}
+        {% if forloop.counter == 3 %}{% include "painel/_linha_devolver.html" with classes="hidden md:flex" %}{% elif forloop.counter <= 3 %}{% include "painel/_linha_devolver.html" %}{% endif %}
+        {% endfor %}
+    </ul>
+    {% with n=cartao.pendentes|length %}{% if n > 2 %}
+    <details class="mt-2{% if n == 3 %} md:hidden{% endif %}" data-ver-as-outras>
+        <summary class="flex min-h-toque cursor-pointer items-center justify-center rounded-xl border-2 border-brand-primary bg-surface-raised px-4 text-lg font-semibold text-brand-primary"><span class="md:hidden">Ver as outras {{ n|add:"-2" }}</span><span class="hidden md:inline">Ver as outras {{ n|add:"-3" }}</span></summary>
+        <ul class="mt-2 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+            {% for linha in cartao.pendentes %}
+            {% if forloop.counter == 3 %}{% include "painel/_linha_devolver.html" with classes="flex md:hidden" %}{% elif forloop.counter > 3 %}{% include "painel/_linha_devolver.html" %}{% endif %}
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}{% endwith %}
+    {% if cartao.devolvidas %}
+    <ul class="mt-2 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+        {% for linha in cartao.devolvidas %}
+        <li class="flex flex-col rounded-xl border border-border bg-surface-raised px-3 py-2" data-devolvida="{{ linha.chave }}">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1"><span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-success-bg px-2.5 text-base font-semibold text-success ring-1 ring-success"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Devolvido</span><span class="text-base">{{ linha.devolucao.criado_em|quando }}</span></div>
+            <p class="mt-1 font-display text-2xl font-bold">{{ linha.pets|nomes_dos_pets }}</p>
+            <p class="text-base">{{ linha.tutor }} · {{ linha.servicos }} · {{ linha.inicio|quando }}</p>
+            <div class="mt-auto">
+                <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border pt-2"><span class="text-xl font-semibold">Valor devolvido</span><span class="whitespace-nowrap font-display text-[28px] font-bold">{{ linha.devolucao.valor_centavos|reais }}</span></p>
+                {% if linha.devolucao.valor_centavos != linha.devolucao.valor_calculado_centavos %}<p class="text-base">{{ linha.rotulo_da_conta }}, eram {{ linha.devolucao.valor_calculado_centavos|reais }}.</p>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>
+{% for linha in cartao.pendentes %}
+<dialog id="{{ linha.id_html }}" class="m-0 mt-auto w-full max-w-none rounded-t-[24px] bg-surface-raised px-4 pb-6 pt-5 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="{{ linha.id_html }}-titulo">
+    <div class="space-y-3">
+        <h2 id="{{ linha.id_html }}-titulo" class="font-display text-2xl font-bold leading-tight">Devolveu o Pix para {{ linha.tutor }}?</h2>
+        <p class="text-xl">{{ linha.pets|nomes_dos_pets }} · {{ linha.inicio|quando }}</p>
+        <div class="rounded-xl bg-surface p-3">
+            <p class="flex justify-between gap-3 text-base"><span>Pix recebido{% if linha.motivo == "FECHAMENTO" %} · você fechou o dia{% endif %}</span><span class="whitespace-nowrap">{{ linha.pix_centavos|reais }}</span></p>
+            {% for j in linha.ja_devolvido %}<p class="mt-1 flex justify-between gap-3 text-base"><span>Já devolvido · {{ j.rotulo }}</span><span class="whitespace-nowrap">− {{ j.valor_centavos|reais }}</span></p>{% endfor %}
+            {% if linha.retido_centavos %}<p class="mt-1 flex justify-between gap-3 text-base"><span>Fica com você · {{ linha.retido_por }}</span><span class="whitespace-nowrap">− {{ linha.retido_centavos|reais }}</span></p>{% endif %}
+            <p class="mt-1 flex items-baseline justify-between gap-3 border-t border-border pt-2"><span class="text-xl font-semibold">{{ linha.rotulo_da_conta }}</span><span class="whitespace-nowrap font-display text-[28px] font-bold">{{ linha.calculado_centavos|reais }}</span></p>
+        </div>
+        <form method="post" action="{% url 'devolvi_o_pix' linha.motivo|lower linha.chave %}" class="space-y-3" data-acao-pix data-devolvi data-maximo="{{ linha.restante_centavos }}" data-calculado="{{ linha.calculado_centavos }}">
+            {% csrf_token %}
+            <input type="hidden" name="voltar" value="{{ voltar }}">
+            <div>
+                <label for="{{ linha.id_html }}-valor" class="block text-xl font-semibold">Quanto você devolveu?</label>
+                <div class="mt-1.5 flex min-h-toque items-center gap-2 rounded-xl border-2 border-text-muted bg-surface-raised px-3 focus-within:border-brand-primary" data-campo>
+                    <span class="text-xl">R$</span>
+                    <input id="{{ linha.id_html }}-valor" name="valor" type="text" inputmode="decimal" autocomplete="off" value="{{ linha.valor_inicial }}" aria-describedby="{{ linha.id_html }}-ajuda" class="min-h-toque w-full min-w-0 bg-transparent font-display text-[28px] font-bold text-text-main outline-none">
+                </div>
+                <p id="{{ linha.id_html }}-ajuda" class="mt-1.5 text-base" data-ajuda data-texto="Devolveu outro valor? Corrija aqui. No máximo {{ linha.restante_centavos|reais }}, {% if linha.resta_parte %}o que resta do Pix{% else %}o total do Pix{% endif %}." data-abaixo="Menos que os {{ linha.calculado_centavos|reais }} {% if linha.motivo == 'NAO_COMPARECIMENTO' %}do não comparecimento{% elif linha.motivo == 'CONTESTACAO_ACEITA' %}da contestação{% else %}do cancelamento{% endif %}, o valor que o cliente viu na tela dele." data-acima="{% if linha.resta_parte %}Do Pix de {{ linha.pix_centavos|reais }}, restam {{ linha.restante_centavos|reais }}{% else %}O Pix foi de {{ linha.pix_centavos|reais }}{% endif %}. Digite até esse valor." data-vazio="Digite o valor que você devolveu.">Devolveu outro valor? Corrija aqui. No máximo {{ linha.restante_centavos|reais }}, {% if linha.resta_parte %}o que resta do Pix{% else %}o total do Pix{% endif %}.</p>
+            </div>
+            <p class="flex items-start gap-2 text-base"><svg class="mt-0.5 size-5 shrink-0 text-brand-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Confira no extrato do banco antes de confirmar. Não dá para desfazer.</p>
+            <button type="submit" class="flex min-h-toque w-full items-center justify-center gap-2 rounded-xl bg-brand-primary text-xl font-semibold text-brand-primary-fg"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Devolvi o Pix</button>
+        </form>
+        <form method="dialog"><button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-border bg-surface-raised text-xl font-semibold">Voltar</button></form>
+    </div>
+</dialog>
+{% endfor %}
+<script>
+// T-073 — o campo do "Devolvi o Pix" (V3): abaixo do cálculo avisa e não bloqueia;
+// vazio, zero ou acima do que resta do Pix recusa sem enviar. O servidor confere de novo.
+(function () {
+    if (window.devolviPixLigado) return;
+    window.devolviPixLigado = true;
+    function centavos(texto) {
+        texto = (texto || "").replace(/R\$|\s/g, "");
+        if (!texto) return null;
+        if (texto.indexOf(",") >= 0) texto = texto.replace(/\./g, "").replace(",", ".");
+        if (!/^\d+(\.\d{1,2})?$/.test(texto)) return null;
+        return Math.round(parseFloat(texto) * 100);
+    }
+    function conferir(form) {
+        var ajuda = form.querySelector("[data-ajuda]");
+        var campo = form.querySelector("[data-campo]");
+        var valor = centavos(form.querySelector('input[name="valor"]').value);
+        var maximo = parseInt(form.dataset.maximo, 10);
+        var calculado = parseInt(form.dataset.calculado, 10);
+        var erro = null;
+        var texto = ajuda.dataset.texto;
+        if (valor === null || valor <= 0) erro = ajuda.dataset.vazio;
+        else if (valor > maximo) erro = ajuda.dataset.acima;
+        else if (valor < calculado) texto = ajuda.dataset.abaixo;
+        ajuda.textContent = erro || texto;
+        ajuda.classList.toggle("text-danger", !!erro);
+        ajuda.classList.toggle("font-semibold", !!erro);
+        campo.classList.toggle("border-danger", !!erro);
+        campo.classList.toggle("border-text-muted", !erro);
+        return !erro;
+    }
+    document.addEventListener("input", function (evento) {
+        var form = evento.target.closest("[data-devolvi]");
+        if (form) conferir(form);
+    });
+    document.addEventListener("submit", function (evento) {
+        var form = evento.target.closest("[data-devolvi]");
+        if (form && !conferir(form)) {
+            evento.preventDefault();
+            evento.stopImmediatePropagation();
+        }
+    }, true);
+})();
+</script>

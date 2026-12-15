@@ -26,10 +26,12 @@ from agendamentos.models import (
     Bloqueio,
     BuscaNaoRealizada,
     ContestacaoNaoComparecimento,
+    DevolucaoPix,
     EquipeVan,
     FechamentoAgenda,
     ItemAgendamento,
     MotivoCancelamento,
+    MotivoDevolucao,
     Origem,
     PadraoParadaMovel,
     PadraoParadaMovelVan,
@@ -139,6 +141,13 @@ def _lado(agenda, x):
     o["agendamentos.ContestacaoNaoComparecimento"] = ContestacaoNaoComparecimento.objects.create(
         agendamento=agendamento, texto="Eu estava lá."
     )
+    # T-073 — o "Devolvi o Pix" (a contestação acima, aceita): o Pix congelado é o teto.
+    Reserva.objects.filter(pk=reserva.pk).update(pix_confirmado_centavos=100)
+    o["agendamentos.DevolucaoPix"] = DevolucaoPix.objects.create(
+        reserva=reserva, pix_de=reserva, motivo=MotivoDevolucao.CONTESTACAO_ACEITA,
+        contestacao=o["agendamentos.ContestacaoNaoComparecimento"], valor_centavos=1, valor_calculado_centavos=1,
+        devolvido_por=dono.user,
+    )
     fechamento = FechamentoAgenda.objects.create(
         fornecedor=fixo,
         inicio=_local(10, DIA + datetime.timedelta(days=8)),
@@ -242,6 +251,7 @@ FABRICAS = (
     "agendamentos.ContestacaoNaoComparecimento",
     "agendamentos.FechamentoAgenda",
     "agendamentos.ReservaFechada",
+    "agendamentos.DevolucaoPix",
     "agendamentos.TransitoPesado",
     "agendamentos.EquipeVan",
     "agendamentos.PadraoParadaMovel",

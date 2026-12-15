@@ -110,6 +110,14 @@ class Reserva(ModeloBase):
     # nova; a tela, as ações do dono e a varredura leem daqui (`prazo_do_pix`).
     pix_expira_em = models.DateTimeField("Pix vale até", editable=False)
 
+    # ─── O Pix confirmado, congelado no "Recebi o Pix" (T-073, Dúvida 1 do PR #183) ───
+    # `cancelamento.valor_do_pix` no instante da confirmação: o teto da soma das
+    # devoluções (`DevolucaoPix`, trigger da migration 0027). Nulo enquanto o Pix não
+    # foi confirmado — e na reserva que nasceu levando o Pix de outra (o Pix é o da
+    # original, a raiz da cadeia). Foto: o valor vivo da reserva muda quando um pet
+    # sai, o Pix que entrou não (§4.17).
+    pix_confirmado_centavos = models.PositiveIntegerField("Pix confirmado (centavos)", null=True, blank=True)
+
     # ─── A reserva que nasce de outra (G63, §3.6.2) — T-032 ───
     # Referência opcional à reserva de origem. **Genérica, não do taxi dog**: o
     # primeiro produtor é o *"Remarcar com taxi dog"* da busca não realizada

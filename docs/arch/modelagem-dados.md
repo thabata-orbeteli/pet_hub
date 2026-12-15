@@ -1448,6 +1448,30 @@ por reserva** e o **horizonte de 30 dias**.
 > prazo da devolução é (`decidido_em` ou `remarcar_ate`) + `devolucao_horas` (congelado, §4.17). A
 > reserva nova confere **Pix pago = Pix herdado** antes de gravar `REMARCOU` — se a conta não fecha,
 > nada é gravado e a falha é barulhenta (§4.23).
+>
+> **A devolução com valor — `DevolucaoPix`** *(15/12/2026, T-073 · Dúvida 1 do PR #183, fechada
+> pela Thábata; `docs/arch/telas.md` §17.11.19 item 23a, `architecture.md` G143)*. O
+> *"Devolvi o Pix"* de **todo** Pix a devolver — cancelamento, fechar o dia, não comparecimento e
+> contestação aceita — grava **o valor que o dono digitou**, e é ele que o movimentado desconta.
+> A linha *"a devolver"* continua derivada na leitura (do log, das contestações e da
+> `ReservaFechada`); a tabela guarda só o toque do dono, append-only
+> (`agendamentos/models/devolucao.py`):
+>
+> ```
+> Reserva.pix_confirmado_centavos  ← congelado no "Recebi o Pix" (valor_do_pix); nulo sem Pix
+>                                     e na reserva nova que levou o Pix de outra
+> DevolucaoPix   reserva (a da linha), pix_de (a reserva do "Recebi o Pix" — a raiz da cadeia
+>                reserva_nova), motivo CANCELAMENTO | FECHAMENTO | NAO_COMPARECIMENTO |
+>                CONTESTACAO_ACEITA, evento (UNIQUE, nulo) | reserva_fechada (UNIQUE, nula) |
+>                contestacao (UNIQUE, nula), valor_centavos (digitado), valor_calculado_centavos
+>                (foto da escada), devolvido_por, criado_em
+>   CHECK valor_centavos > 0 · cada motivo aponta para o seu fato, e só para ele
+>   TRIGGER soma(valor_centavos) por pix_de ≤ pix_de.pix_confirmado_centavos (trava a reserva)
+> ```
+>
+> A linha do cancelamento é **um toque** (`dados.toque` nos eventos que cancelaram juntos); a do
+> não comparecimento é a declaração; a da contestação, a contestação aceita. O *"Devolvi o Pix"*
+> do fechamento também preenche `ReservaFechada.devolvido_em`, que o tutor lê.
 
 #### 3.7.7 Log para auditoria, coluna para cálculo
  

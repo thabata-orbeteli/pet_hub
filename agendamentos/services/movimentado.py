@@ -7,13 +7,10 @@ pet shop ganhou (a linha da tela diz isso).
 
 As quatro regras (item 23a, Thábata, 13/12/2026):
 
-1. **Devolução é o que o pet shop marcou como devolvido no app.** Sem a marcação,
-   nada é descontado — o valor que a escada calcula no cancelamento não conta
-   sozinho. Hoje a única marcação que existe é o *"Devolvi o Pix"* do fechamento do
-   dia (T-035), que devolve **o valor inteiro** do Pix da reserva fechada
-   (`ReservaFechada.valor_centavos`). A marcação com valor digitado, e a do
-   cancelamento, do não comparecimento e da contestação aceita, esperam a Dúvida 1
-   do PR da T-073 — quando existirem, entram em `_devolvido_por_reserva`, e só ali.
+1. **Devolução é o que o pet shop marcou como devolvido no app** — o *"Devolvi o
+   Pix"* (`DevolucaoPix`, T-073), com **o valor que o dono digitou**, não o que a
+   escada calculou. Sem a marcação, nada é descontado. Vale para todo Pix a
+   devolver: cancelamento, *"Fechar o dia"*, não comparecimento e contestação aceita.
 2. **A data que põe o valor no período é a do Pix confirmado** (*"Recebi o Pix"*): a
    transição `AGUARDANDO_PAGAMENTO → AGENDADO` do log (§3.7.5). A devolução desconta
    do período do Pix que ela devolve (a conta é por reserva).
@@ -43,6 +40,7 @@ from nucleo.tempo import agora, fuso_parede, instante_local
 from ..models import (
     Agendamento,
     AgendamentoEvento,
+    DevolucaoPix,
     Reserva,
     ReservaFechada,
     StatusAgendamento,
@@ -162,13 +160,13 @@ def _raizes(fornecedor):
 
 
 def _devolvido_por_reserva(fornecedor, raizes):
-    """`{reserva que pagou: centavos devolvidos}` — só o que o pet shop marcou
-    (regra 1). Hoje: o *"Devolvi o Pix"* do fechamento do dia, que devolve o valor
-    inteiro do Pix da reserva fechada (T-035)."""
+    """`{reserva que pagou: centavos devolvidos}` — só o que o pet shop marcou, com o
+    valor digitado (regra 1). `DevolucaoPix.pix_de` já é a raiz da cadeia; o
+    `raizes` fica como rede para a reserva nova que ainda não apareceu como raiz."""
     devolvido = defaultdict(int)
-    for reserva_id, valor in ReservaFechada.objects.filter(
-        fechamento__fornecedor=fornecedor, pago=True, devolvido_em__isnull=False
-    ).values_list("reserva_id", "valor_centavos"):
+    for reserva_id, valor in DevolucaoPix.objects.filter(pix_de__fornecedor=fornecedor).values_list(
+        "pix_de_id", "valor_centavos"
+    ):
         devolvido[raizes.get(reserva_id, reserva_id)] += valor
     return devolvido
 

@@ -45,6 +45,9 @@ movel = base.movel
 
 
 def pagar(reserva):
+    """O *"Recebi o Pix"* sem o dono: as transições e o Pix congelado (T-073)."""
+    from agendamentos.services.cancelamento import valor_do_pix
+
     for agendamento in reserva.agendamentos.all():
         transicionar(
             agendamento,
@@ -53,6 +56,8 @@ def pagar(reserva):
             ator_tipo=AtorTipo.FORNECEDOR,
             origem=Origem.FORNECEDOR,
         )
+    reserva.pix_confirmado_centavos = valor_do_pix(reserva)
+    reserva.save(update_fields=["pix_confirmado_centavos", "atualizado_em"])
     return reserva
 
 

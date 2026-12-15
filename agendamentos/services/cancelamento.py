@@ -61,7 +61,7 @@ from agendamentos.models import (
     StatusAgendamento,
     TipoEvento,
 )
-from agendamentos.services.eventos import TransicaoInvalida, antecedencia_minutos, transicionar
+from agendamentos.services.eventos import TransicaoInvalida, antecedencia_minutos, novo_toque, transicionar
 from agendamentos.services.pet_que_faleceu import isento_de_retencao
 from agendamentos.services.remarcacao import remarcacoes_da_reserva
 from agendamentos.services.reserva import HorarioOcupado, traduzindo_concorrencia
@@ -330,8 +330,10 @@ def cancelar(reserva, escolhidos_uuid, *, ator_user, devolvido_visto=None, recus
             if devolvido_visto is not None and devolvido_visto != numero_da_tela(aplicada):
                 raise CancelamentoInvalido(MENSAGEM_VALOR_MUDOU)
             origem = Origem.FORNECEDOR if recusa_por_atraso else Origem.CLIENTE
+            # T-073 — os pets do mesmo toque são UMA linha no "Devolver pelo Pix" (V5).
+            toque = novo_toque()
             for linha in aplicada.escolhidos:  # já em (inicio, id), a ordem do §10.7 (D4)
-                dados = {"retencao_percentual": linha.percentual}
+                dados = {"retencao_percentual": linha.percentual, "toque": toque}
                 if recusa_por_atraso:
                     dados["motivo"] = MOTIVO_RECUSA_POR_ATRASO
                 if aplicada.taxi_dog is not None and linha is aplicada.escolhidos[-1]:

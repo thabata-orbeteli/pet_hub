@@ -14,7 +14,7 @@ from django import template
 
 from catalogo.models import PrecoServico
 from nucleo.parametros import parametro
-from nucleo.tempo import fuso_parede, hora_parede
+from nucleo.tempo import fuso_parede, hoje_parede, hora_parede
 from pets.models import Sexo
 from pets.services import preposicao_de
 
@@ -319,3 +319,16 @@ def hora_do_dia(hora):
     if isinstance(hora, datetime.datetime) or not isinstance(hora, datetime.time):
         raise ValueError("hora_do_dia exige datetime.time; para instante use `hora`.")
     return f"{hora.hour}h" if hora.minute == 0 else f"{hora.hour}h{hora.minute:02d}"
+
+
+@register.filter
+def quando(instante):
+    """`hoje, 11h` · `amanhã, 8h50` · `ontem, 15h` · `domingo, 15/11, 14h` — o dia
+    perto de hoje pelo nome, o resto com a data (`agenda-do-dia.html` V1–V8: o prazo
+    da devolução e o horário do pet). Hora de parede; naive é recusado."""
+    if instante.tzinfo is None:
+        raise ValueError("quando exige datetime com fuso (aware).")
+    data = instante.astimezone(fuso_parede()).date()
+    diferenca = (data - hoje_parede()).days
+    nome = {0: "hoje", 1: "amanhã", -1: "ontem"}.get(diferenca)
+    return f"{nome or dia(data)}, {hora_parede(instante)}"

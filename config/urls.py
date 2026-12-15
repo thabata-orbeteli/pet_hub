@@ -77,7 +77,7 @@ urlpatterns = [
     path('painel/fechar-o-dia/', views_fechamento.fechar_o_dia, name='fechar_o_dia'),
     path('painel/fechamentos/<uuid:fechamento_uuid>/', views_fechamento.fechamento, name='fechamento'),
     path(
-        'painel/fechamentos/reservas/<uuid:reserva_fechada_uuid>/devolvi-o-pix/',
+        'painel/devolver-pelo-pix/<slug:motivo>/<uuid:chave>/devolvi-o-pix/',
         views_fechamento.devolvi_o_pix,
         name='devolvi_o_pix',
     ),

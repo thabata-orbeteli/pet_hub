@@ -30,6 +30,7 @@ from agendamentos.models import (
     MotivoCancelamento,
     Origem,
     Reserva,
+    DevolucaoPix,
     ReservaFechada,
     StatusAgendamento,
     TipoEvento,
@@ -126,7 +127,22 @@ def _paga(fornecedor, cliente, pets_e_valores, *, pix_em, inicio, status=S.AGEND
         a = _agendar(reserva, pet, inicio, status=status, valor=valor, profissional=prof)
         _evento(a, S.AGUARDANDO_PAGAMENTO, S.AGENDADO, em=pix_em)
         agendamentos.append(a)
+    # O "Recebi o Pix" congela o Pix (T-073): o teto das devoluções.
+    reserva.pix_confirmado_centavos = sum(v for _, v in pets_e_valores) + (taxi_dog or 0)
+    reserva.save(update_fields=["pix_confirmado_centavos"])
     return reserva, agendamentos
+
+
+def _devolvido(rf, pix_de, valor, em, por):
+    """O "Devolvi o Pix" do fechamento, gravado como a T-073 grava: a `DevolucaoPix`
+    com o valor digitado, e o `devolvido_em` da reserva fechada."""
+    devolucao = DevolucaoPix.objects.create(
+        reserva=rf.reserva, pix_de=pix_de, motivo=DevolucaoPix.Motivo.FECHAMENTO, reserva_fechada=rf,
+        valor_centavos=valor, valor_calculado_centavos=rf.valor_centavos, devolvido_por=por,
+    )
+    DevolucaoPix.objects.filter(pk=devolucao.pk).update(criado_em=em)
+    ReservaFechada.objects.filter(pk=rf.pk).update(devolvido_em=em, devolvido_por=por)
+    return devolucao
 
 
 _RELOGIO = {}
@@ -168,11 +184,11 @@ def test_movimentado_bate_com_pix_confirmado_menos_devolucoes(cenario):
         fornecedor=f, inicio=local_(dia_(2), 8), fim=local_(dia_(2), 18), dia_todo=True,
         motivo=MotivoCancelamento.SAUDE, feito_por=d.membro_dono_a.user,
     )
-    ReservaFechada.objects.create(
+    rf2 = ReservaFechada.objects.create(
         fechamento=fechamento, reserva=r2, pago=True, valor_centavos=6000,
         desfecho=ReservaFechada.Desfecho.DEVOLUCAO_PEDIDA, decidido_em=AGORA,
-        devolvido_em=AGORA, devolvido_por=d.membro_dono_a.user,
     )
+    _devolvido(rf2, r2, 6000, AGORA, d.membro_dono_a.user)
     # Controles que NÃO contam:
     # a expirada sem Pix (nunca teve o "Recebi o Pix");
     expirada = Reserva.objects.create(fornecedor=f, cliente=d.bia)
@@ -306,10 +322,11 @@ def test_devolucao_da_reserva_nova_desconta_do_pix_que_pagou(cenario):
     a = _agendar(nova, d.thor, local_(dia_(3), 10), status=S.CANCELADO, valor=9000)
     _evento(a, None, S.AGENDADO, tipo=TipoEvento.CRIADO, origem=Origem.FORNECEDOR, ator=AtorTipo.CLIENTE)
     _fechar(d, original, local_(dia_(1), 8), valor_centavos=9000, desfecho=ReservaFechada.Desfecho.REMARCOU, reserva_nova=nova, decidido_em=AGORA)
-    _fechar(
+    rf = _fechar(
         d, nova, local_(dia_(3), 8), valor_centavos=9000, desfecho=ReservaFechada.Desfecho.DEVOLUCAO_PEDIDA,
-        decidido_em=AGORA, devolvido_em=AGORA, devolvido_por=d.membro_dono_a.user,
+        decidido_em=AGORA,
     )
+    _devolvido(rf, original, 9000, AGORA, d.membro_dono_a.user)
 
     m = _mov(f)
 
@@ -324,11 +341,11 @@ def test_devolucao_conta_no_periodo_do_pix_e_nao_no_do_devolvi_o_pix(cenario, re
     d = cenario
     f = d.fornecedor_a_fixo
     r, (mel,) = _paga(f, d.bia, [(d.mel, 6000)], pix_em=local_(datetime.date(2026, 8, 31), 23, 50), inicio=local_(datetime.date(2026, 9, 4), 10))
-    _fechar(
+    rf = _fechar(
         d, r, local_(datetime.date(2026, 9, 4), 8), valor_centavos=6000, desfecho=ReservaFechada.Desfecho.DEVOLUCAO_PEDIDA,
-        decidido_em=local_(datetime.date(2026, 9, 4), 9), devolvido_em=local_(datetime.date(2026, 9, 5), 10),
-        devolvido_por=d.membro_dono_a.user,
+        decidido_em=local_(datetime.date(2026, 9, 4), 9),
     )
+    _devolvido(rf, r, 6000, local_(datetime.date(2026, 9, 5), 10), d.membro_dono_a.user)
 
     mes, trinta = _mov(f, "mes"), _mov(f, "30")
 
