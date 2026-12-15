@@ -1,0 +1,21 @@
+{% load apresentacao %}
+{% comment %}Uma linha a devolver do cartão "Devolver pelo Pix" (`agenda-do-dia.html` V1, V5, V6, V8): o selo (A devolver · Prazo vencido, com ícone), o prazo, o pet, o tutor e o serviço, o motivo com a conta e o valor em destaque. Parâmetros: linha (`devolucao_pix.Linha`), classes (extra, para o "Ver as outras").{% endcomment %}
+<li class="{{ classes|default:'flex' }} flex-col rounded-xl {% if linha.vencida %}border-2 border-danger{% else %}border border-border{% endif %} bg-surface-raised px-3 py-2" data-devolver-linha="{{ linha.chave }}" data-motivo="{{ linha.motivo }}">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {% if linha.vencida %}
+        <span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-danger-bg px-2.5 text-base font-semibold text-danger ring-1 ring-danger" data-vencida><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></svg>Prazo vencido</span><span class="text-base font-semibold text-danger">venceu {{ linha.prazo|quando }}</span>
+        {% else %}
+        <span class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-warning-bg px-2.5 text-base font-semibold text-warning ring-1 ring-warning"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>A devolver</span><span class="text-base">até {{ linha.prazo|quando }}</span>
+        {% endif %}
+    </div>
+    <p class="mt-1 font-display text-2xl font-bold">{{ linha.pets|nomes_dos_pets }}</p>
+    <p class="text-base">{{ linha.tutor }} · {{ linha.servicos }} · {{ linha.inicio|quando }}</p>
+    <p class="text-base" data-texto-motivo>{{ linha.texto }}</p>
+    <div class="mt-auto">
+        <p class="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border pt-2"><span class="text-xl font-semibold">Devolver</span><span class="whitespace-nowrap font-display text-[28px] font-bold" data-valor>{{ linha.calculado_centavos|reais }}</span></p>
+        <div class="mt-2 flex flex-wrap gap-2">
+            {% if linha.telefone %}<a href="tel:{{ linha.telefone|cut:' '|cut:'('|cut:')'|cut:'-' }}" aria-label="Ligar para {{ linha.tutor }}" class="flex min-h-toque shrink-0 items-center gap-2 rounded-xl border-2 border-brand-primary bg-surface-raised px-3 text-lg font-semibold text-brand-primary"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Ligar</a>{% endif %}
+            <button type="button" data-abrir="{{ linha.id_html }}" class="flex min-h-toque flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-brand-primary px-3 text-lg font-semibold text-brand-primary-fg"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Devolvi o Pix</button>
+        </div>
+    </div>
+</li>

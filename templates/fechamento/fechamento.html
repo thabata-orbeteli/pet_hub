@@ -38,7 +38,7 @@
     {% endfor %}
 </ul>
 
-{% if devolucoes %}<div class="mt-4">{% include "fechamento/_devolver.html" with voltar="fechamento" %}</div>{% endif %}
+{% if devolucoes %}<div class="mt-4">{% include "painel/_devolver_pelo_pix.html" with cartao=devolucoes voltar=f.uuid %}</div>{% endif %}
 
 <a href="{% url 'agenda_do_dia' %}" class="mt-4 inline-flex min-h-toque items-center font-semibold text-brand-primary">Voltar para a agenda</a>
 

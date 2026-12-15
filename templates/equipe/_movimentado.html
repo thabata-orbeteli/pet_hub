@@ -1,0 +1,24 @@
+{% load apresentacao %}
+{% comment %}"Movimentado pelo app" (T-073 · §17.11.19 item 23 e 23a · P15, P17, P21, T8): Pix confirmado pelo pet shop menos as devoluções que ele marcou; reservas e ticket médio só com Pix confirmado; pets atendidos só os concluídos. Nunca "ganhos" — a linha embaixo do número diz o que ele é (§4.20).{% endcomment %}
+<section aria-labelledby="ficha-movimentado" class="mt-6 rounded-xl border border-border bg-surface-raised p-4" data-bloco-ficha="movimentado" data-periodo="{{ movimentado.periodo }}">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="ficha-movimentado" class="font-display text-lg font-bold">Movimentado pelo app{% if not movimentado.reservas %} · {{ movimentado.rotulo }}{% endif %}</h2>
+        <nav aria-label="Período do movimentado" class="flex rounded-xl border border-border bg-surface p-1">
+            {% for opcao in seletor_movimentado %}
+            <a href="{{ opcao.url }}"{% if opcao.escolhido %} aria-current="true"{% endif %} class="flex min-h-toque items-center justify-center gap-1 rounded-lg px-4 text-sm font-semibold {% if opcao.escolhido %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">{% if opcao.escolhido %}<svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{% endif %}{{ opcao.rotulo }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+    {% if movimentado.reservas %}
+    <p class="mt-3 font-display text-titulo font-bold" data-movimentado-total>{{ movimentado.total_centavos|reais }}</p>
+    <p class="text-sm text-text-main">Pix confirmado pelo pet shop, menos devoluções. Não é o que o pet shop ganhou: é o que passou pelo app.</p>
+    <dl class="mt-4 space-y-2 text-base">
+        <div class="flex justify-between gap-4"><dt>Reservas</dt><dd class="text-right font-semibold" data-movimentado-reservas>{{ movimentado.reservas }}</dd></div>
+        <div class="flex justify-between gap-4 border-t border-border pt-2"><dt>Pets atendidos</dt><dd class="text-right font-semibold" data-movimentado-pets>{{ movimentado.pets_atendidos }}</dd></div>
+        <div class="flex justify-between gap-4 border-t border-border pt-2"><dt>Ticket médio por reserva</dt><dd class="text-right font-semibold" data-movimentado-ticket>{{ movimentado.ticket_medio_centavos|reais }}</dd></div>
+        {% if movimentado.devolvido_centavos %}<div class="flex justify-between gap-4 border-t border-border pt-2"><dt>Devolvido pelo pet shop</dt><dd class="text-right font-semibold" data-movimentado-devolvido>{{ movimentado.devolvido_centavos|reais }}</dd></div>{% endif %}
+    </dl>
+    {% else %}
+    <p class="mt-3 text-base" data-movimentado-vazio>Nenhuma reserva confirmada no período.</p>
+    {% endif %}
+</section>

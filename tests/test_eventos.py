@@ -158,7 +158,7 @@ def test_truncate_nao_e_bloqueado_pelo_trigger(agenda):
     )
 
     with connection.cursor() as cursor:
-        cursor.execute(f"TRUNCATE {TABELA}")
+        cursor.execute(f"TRUNCATE {TABELA}, agendamentos_devolucaopix")
 
     assert AgendamentoEvento.objects.count() == 0
 

@@ -1,0 +1,46 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}{{ ficha.nome }}{% endblock %}
+
+{% block painel %}
+{% comment %}Ficha do cliente (T-073 · P19, §17.11.19 item 22): pets, reservas e pet shops usados; o telefone completo só aqui (P18). Bloquear e o histórico de ações do cliente são step 2 (item 19) — sem botão. Tudo por reserva, menos o não comparecimento (por pet).{% endcomment %}
+<a href="{% url 'equipe_clientes' %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">← Voltar à lista</a>
+<h1 class="mt-2 font-display text-titulo font-bold">{{ ficha.nome }}</h1>
+<p class="text-base" data-contato>Cliente desde {{ ficha.desde|date:"d/m/Y" }}{% if ficha.celular %} · {{ ficha.celular|telefone }}{% endif %}{% if ficha.email %} · {{ ficha.email }}{% endif %}</p>
+{% if ficha.excluida %}<p class="mt-2 rounded-xl border border-border bg-surface p-3 text-sm" data-conta-excluida>A conta foi excluída: nome, e-mail e telefone foram apagados.</p>{% endif %}
+
+<div class="mt-6 grid gap-4 xl:grid-cols-2">
+    <section aria-labelledby="cliente-pets" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-cliente="pets">
+        <h2 id="cliente-pets" class="font-display text-lg font-bold">Pets</h2>
+        <ul class="mt-2 space-y-2 text-base">
+            {% for pet in ficha.pets %}
+            <li data-pet="{{ pet.uuid }}"><p class="font-semibold">{{ pet.nome }}{% if pet.falecido_em %} · faleceu{% endif %}</p><p class="text-sm">{{ pet.raca.nome }} · {{ pet.peso_kg|floatformat:"-1" }} kg · {{ pet.get_pelagem_display|lower }}</p></li>
+            {% empty %}
+            <li>Nenhum pet cadastrado.</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section aria-labelledby="cliente-reservas" class="rounded-xl border border-border bg-surface-raised p-4" data-bloco-cliente="reservas">
+        <h2 id="cliente-reservas" class="font-display text-lg font-bold">Reservas</h2>
+        <dl class="mt-2 space-y-2 text-base">
+            <div class="flex justify-between gap-4"><dt>Próximas</dt><dd class="text-right font-semibold" data-proximas>{{ ficha.proximas|length }}{% if ficha.proximas %} · {% for inicio in ficha.proximas %}{{ inicio|date:"d/m" }}{% if not forloop.last %}{% if forloop.revcounter == 2 %} e {% else %}, {% endif %}{% endif %}{% endfor %}{% endif %}</dd></div>
+            <div class="flex justify-between gap-4 border-t border-border pt-2"><dt>Concluídas</dt><dd class="text-right font-semibold" data-concluidas>{{ ficha.concluidas }}</dd></div>
+            <div class="flex justify-between gap-4 border-t border-border pt-2"><dt>Canceladas pelo cliente</dt><dd class="text-right font-semibold" data-canceladas>{{ ficha.canceladas_pelo_cliente }}</dd></div>
+            <div class="flex justify-between gap-4 border-t border-border pt-2"><dt>Não comparecimentos</dt><dd class="text-right font-semibold" data-nao-compareceu>{{ ficha.nao_comparecimentos }}</dd></div>
+        </dl>
+    </section>
+
+    <section aria-labelledby="cliente-pet-shops" class="rounded-xl border border-border bg-surface-raised p-4 xl:col-span-2" data-bloco-cliente="pet-shops">
+        <h2 id="cliente-pet-shops" class="font-display text-lg font-bold">Pet shops usados</h2>
+        <ul class="mt-2 space-y-2 text-base">
+            {% for p in ficha.pet_shops %}
+            <li class="flex justify-between gap-4"><span>{{ p.nome }}</span><span class="font-semibold">{{ p.atendimentos }} atendimento{{ p.atendimentos|pluralize }}</span></li>
+            {% empty %}
+            <li>Nenhum atendimento concluído ainda.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+{% endblock %}

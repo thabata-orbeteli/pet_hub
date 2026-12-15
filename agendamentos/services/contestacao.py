@@ -52,9 +52,26 @@ class ValoresDoNaoComparecimento:
     devolvido_centavos: int
 
 
+def percentual_da_declaracao(agendamento):
+    """O percentual que a declaração gravou (`dados.retencao_percentual`, desde a
+    T-073) — nunca o parâmetro de hoje (§4.17). Declaração anterior, sem o número:
+    o parâmetro."""
+    if agendamento.pk is not None:
+        evento = (
+            AgendamentoEvento.objects.filter(
+                agendamento=agendamento, tipo=TipoEvento.TRANSICAO, para_status=StatusAgendamento.NAO_COMPARECEU
+            )
+            .order_by("-criado_em", "-id")
+            .first()
+        )
+        if evento is not None and "retencao_percentual" in (evento.dados or {}):
+            return evento.dados["retencao_percentual"]
+    return parametro("RETENCAO_NAO_COMPARECEU_PERCENTUAL")
+
+
 def valores_do_nao_comparecimento(agendamento):
     total = agendamento.valor_centavos
-    percentual = parametro("RETENCAO_NAO_COMPARECEU_PERCENTUAL")
+    percentual = percentual_da_declaracao(agendamento)
     retido = total * percentual // 100
     return ValoresDoNaoComparecimento(
         total_centavos=total, percentual=percentual, retido_centavos=retido, devolvido_centavos=total - retido

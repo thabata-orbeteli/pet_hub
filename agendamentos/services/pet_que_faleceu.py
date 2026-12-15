@@ -32,7 +32,7 @@ import logging
 from django.db import transaction
 
 from agendamentos.models import AtorTipo, Origem, Reserva, StatusAgendamento
-from agendamentos.services.eventos import TransicaoInvalida, transicionar
+from agendamentos.services.eventos import TransicaoInvalida, novo_toque, transicionar
 from agendamentos.services.reserva import HorarioOcupado, traduzindo_concorrencia
 from nucleo.tempo import agora
 from pets.models import Pet
@@ -156,6 +156,7 @@ def informar_falecimento(pet, *, ator_user, ator_tipo=AtorTipo.CLIENTE, cancelar
             cancelados = sorted(
                 (a for afetada in afetadas for a in afetada.cancelados(escolhidos)), key=lambda a: (a.inicio, a.pk)
             )
+            toque = novo_toque()  # T-073: uma linha por reserva no "Devolver pelo Pix"
             for agendamento in cancelados:
                 transicionar(
                     agendamento,
@@ -163,7 +164,7 @@ def informar_falecimento(pet, *, ator_user, ator_tipo=AtorTipo.CLIENTE, cancelar
                     ator_user=ator_user,
                     ator_tipo=ator_tipo,
                     origem=Origem.CLIENTE,
-                    dados={"motivo": MOTIVO_PET_FALECEU},
+                    dados={"motivo": MOTIVO_PET_FALECEU, "toque": toque},
                 )
             travado.falecido_em = momento
             travado.save(update_fields=["falecido_em", "atualizado_em"])

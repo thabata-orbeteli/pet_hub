@@ -226,6 +226,14 @@ REGISTRO = {
         "cancelamentos.md topo, §5.3 · docs/telas.md pendência 5",
         "Prazo do pet shop para devolver o Pix pelo Pix, contado da recusa do tutor ou do fim do prazo de remarcar",
     ),
+    # ─── Devolver pelo Pix (T-073) — docs/arch/telas.md §17.11.19 item 23a, G143 ───
+    "DEVOLUCAO_PIX_HORAS": Parametro(
+        24,
+        "cancelamentos.md topo, §4.3 · docs/arch/telas.md §17.11.19 item 23a · architecture.md G143",
+        "Prazo do pet shop para devolver o Pix pelo Pix, contado do cancelamento, da declaração do não "
+        "comparecimento ou da decisão do admin na contestação aceita (o do 'Fechar o dia' é "
+        "FECHAR_DIA_DEVOLUCAO_HORAS, congelado no fechamento)",
+    ),
     "CONFIABILIDADE_ATRASO_MINUTOS": Parametro(
         20,
         "docs/arch/telas.md §17.11.17 · cancelamentos.md §8 · T-035",

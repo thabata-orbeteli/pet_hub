@@ -11,6 +11,7 @@ from fornecedores.services import TipoFornecedorInvalido
 from .models import (
     Agendamento,
     AgendamentoEvento,
+    DevolucaoPix,
     AtorTipo,
     Avaliacao,
     Bloqueio,
@@ -635,6 +636,26 @@ class ReservaFechadaAdmin(admin.ModelAdmin):
     list_display = ("criado_em", "reserva", "pago", "valor_centavos", "desfecho", "decidido_em", "devolvido_em")
     list_filter = ("desfecho", "pago")
     list_select_related = ("reserva__fornecedor",)
+    ordering = ("-criado_em",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(DevolucaoPix)
+class DevolucaoPixAdmin(admin.ModelAdmin):
+    """T-073 — só leitura: o *"Devolvi o Pix"* do dono, com o valor que ele digitou.
+    Append-only, como o log: devolução registrada não se desfaz (§3.7.3)."""
+
+    list_display = ("criado_em", "reserva", "motivo", "valor_centavos", "valor_calculado_centavos", "devolvido_por")
+    list_filter = ("motivo",)
+    list_select_related = ("reserva__fornecedor", "devolvido_por")
     ordering = ("-criado_em",)
 
     def has_add_permission(self, request):

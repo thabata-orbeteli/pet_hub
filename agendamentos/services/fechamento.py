@@ -549,26 +549,27 @@ def devolucoes_pendentes(membro, fornecedor=None):
     return sorted(devolucoes(consulta), key=lambda d: (d.devolver_ate, d.rf.pk))
 
 
-def registrar_devolucao(membro, reserva_fechada_uuid):
-    """*"Devolvi o Pix"* — sem desfazer, como o *"Recebi o Pix"* (§3.7.3)."""
+def registrar_devolucao(membro, reserva_fechada_uuid, valor_centavos):
+    """*"Devolvi o Pix"* da reserva fechada — sem desfazer, como o *"Recebi o Pix"*
+    (§3.7.3). Desde a T-073 grava o valor digitado (`DevolucaoPix`, de R$ 0,01 até o
+    que resta do Pix): é o mesmo *"Devolvi o Pix"* do cartão da agenda
+    (`devolucao_pix.registrar`), com as recusas do fechamento antes."""
+    from agendamentos.services import devolucao_pix
+
     if membro is None or membro.papel != Membro.Papel.DONO:
         raise SoODono
-    with transaction.atomic():
-        travada = (
-            ReservaFechada.objects.para(membro)
-            .select_for_update(of=("self",))
-            .select_related("fechamento")
-            .get(uuid=reserva_fechada_uuid)
-        )
-        if travada.devolvido_em is not None:
-            return travada  # o segundo toque não muda nada
-        if not travada.pago or travada.desfecho == ReservaFechada.Desfecho.REMARCOU:
-            raise FechamentoInvalido(MENSAGEM_NADA_A_DEVOLVER)
-        if ainda_pode_remarcar(travada):
-            raise FechamentoInvalido(MENSAGEM_AINDA_PODE_REMARCAR)
-        travada.devolvido_em = agora()
-        travada.devolvido_por = membro.user
-        travada.save(update_fields=["devolvido_em", "devolvido_por", "atualizado_em"])
+    travada = ReservaFechada.objects.para(membro).select_related("fechamento").get(uuid=reserva_fechada_uuid)
+    if travada.devolvido_em is not None:
+        return travada  # o segundo toque não muda nada
+    if not travada.pago or travada.desfecho == ReservaFechada.Desfecho.REMARCOU:
+        raise FechamentoInvalido(MENSAGEM_NADA_A_DEVOLVER)
+    if ainda_pode_remarcar(travada):
+        raise FechamentoInvalido(MENSAGEM_AINDA_PODE_REMARCAR)
+    try:
+        devolucao_pix.registrar(membro, devolucao_pix.MotivoDevolucao.FECHAMENTO, travada.uuid, valor_centavos)
+    except devolucao_pix.DevolucaoInvalida as recusa:
+        raise FechamentoInvalido(str(recusa)) from None
+    travada.refresh_from_db()
     return travada
 
 

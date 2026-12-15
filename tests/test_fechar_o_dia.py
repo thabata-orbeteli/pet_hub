@@ -893,11 +893,11 @@ def test_prefiro_a_devolucao_vai_ao_cartao_e_devolvi_o_pix_tira(cenario, relogio
     assert f.devolucoes_pendentes(cenario.membro_operador_a_fixo) == []
     assert f.devolucoes_pendentes(cenario.membro_dono_b) == []  # §16.1
     with pytest.raises(SoODono):
-        f.registrar_devolucao(cenario.membro_operador_a_fixo, rf.uuid)
+        f.registrar_devolucao(cenario.membro_operador_a_fixo, rf.uuid, rf.valor_centavos)
     with pytest.raises(ReservaFechada.DoesNotExist):
-        f.registrar_devolucao(cenario.membro_dono_b, rf.uuid)
+        f.registrar_devolucao(cenario.membro_dono_b, rf.uuid, rf.valor_centavos)
 
-    f.registrar_devolucao(cenario.dono, rf.uuid)
+    f.registrar_devolucao(cenario.dono, rf.uuid, rf.valor_centavos)
 
     assert f.devolucoes_pendentes(cenario.dono) == []
     rf.refresh_from_db()
@@ -910,9 +910,9 @@ def test_devolvi_o_pix_depois_do_prazo_sem_pedido_e_registrar_de_novo_nao_muda(c
     relogio.momento = fechamento.remarcar_ate
     rf = _rf(cenario.paga)
 
-    primeira = f.registrar_devolucao(cenario.dono, rf.uuid)
+    primeira = f.registrar_devolucao(cenario.dono, rf.uuid, rf.valor_centavos)
     relogio.momento += datetime.timedelta(minutes=5)
-    segunda = f.registrar_devolucao(cenario.dono, rf.uuid)
+    segunda = f.registrar_devolucao(cenario.dono, rf.uuid, 1)
 
     assert primeira.devolvido_em == segunda.devolvido_em == fechamento.remarcar_ate
     assert f.devolucoes_pendentes(cenario.dono) == []
@@ -923,9 +923,9 @@ def test_devolvi_o_pix_antes_do_prazo_do_cliente_e_recusado(cenario):
     fechar(cenario)
 
     with pytest.raises(f.FechamentoInvalido, match="ainda pode escolher"):
-        f.registrar_devolucao(cenario.dono, _rf(cenario.paga).uuid)
+        f.registrar_devolucao(cenario.dono, _rf(cenario.paga).uuid, 100)
     with pytest.raises(f.FechamentoInvalido, match="Não há valor a devolver"):
-        f.registrar_devolucao(cenario.dono, _rf(cenario.aguardando).uuid)
+        f.registrar_devolucao(cenario.dono, _rf(cenario.aguardando).uuid, 100)
 
 
 # ─── As telas do painel ───
@@ -999,7 +999,7 @@ def test_o_operador_leva_403_em_todas_as_portas_e_nao_ve_o_atalho(client, cenari
     assert client.get(_url_fechar(), {"dia": DIA.isoformat()}).status_code == 403
     assert client.post(_url_fechar(), {"dia": DIA.isoformat(), "motivo": SAUDE}).status_code == 403
     assert client.get(reverse("fechamento", args=[fechamento.uuid])).status_code == 403
-    assert client.post(reverse("devolvi_o_pix", args=[rf.uuid])).status_code == 403
+    assert client.post(reverse("devolvi_o_pix", args=["fechamento", rf.uuid])).status_code == 403
     agenda = client.get(reverse("agenda_do_dia"), {"dia": DIA.isoformat()}).content.decode()
     assert "data-fechar-este-dia" not in agenda
     # O controle: o dono vê o atalho no mesmo dia.
@@ -1014,7 +1014,7 @@ def test_o_fechamento_de_outra_empresa_e_404(client, cenario):
     client.force_login(cenario.membro_dono_b.user)
 
     assert client.get(reverse("fechamento", args=[fechamento.uuid])).status_code == 404
-    assert client.post(reverse("devolvi_o_pix", args=[rf.uuid])).status_code == 404
+    assert client.post(reverse("devolvi_o_pix", args=["fechamento", rf.uuid])).status_code == 404
 
 
 @pytest.mark.django_db
@@ -1036,9 +1036,13 @@ def test_o_cartao_devolver_pelo_pix_aparece_na_agenda_do_dono(dono, cenario):
 
     agenda = dono.get(reverse("agenda_do_dia")).content.decode()
 
-    assert f'data-devolver-reserva="{rf.uuid}"' in agenda
-    assert dono.post(reverse("devolvi_o_pix", args=[rf.uuid]), {"voltar": "agenda"}).url == reverse("agenda_do_dia")
-    assert "data-devolver-reserva" not in dono.get(reverse("agenda_do_dia")).content.decode()
+    assert f'data-devolver-linha="{rf.uuid}"' in agenda
+    resposta = dono.post(reverse("devolvi_o_pix", args=["fechamento", rf.uuid]), {"voltar": "agenda", "valor": "180,00"})
+    assert resposta.url == reverse("agenda_do_dia")
+    depois = dono.get(reverse("agenda_do_dia")).content.decode()
+    # Sai das linhas a devolver e fica como recibo do dia (V4).
+    assert "data-devolver-linha" not in depois
+    assert f'data-devolvida="{rf.uuid}"' in depois
 
 
 @pytest.mark.django_db

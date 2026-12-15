@@ -16,6 +16,7 @@ de captura do §4.13: a E5 não conseguiria recompor esse número depois, porque
 """
 
 import datetime
+import uuid
 
 from django.db import transaction
 
@@ -181,6 +182,14 @@ def transicionar(
     # adiante regravaria o status velho por cima.
     agendamento.status = para_status
     return atual
+
+
+def novo_toque():
+    """`dados["toque"]` dos cancelamentos de um mesmo toque (T-073): o cartão
+    *"Devolver pelo Pix"* mostra os pets cancelados juntos numa linha só, com um valor
+    só — foi um Pix, é uma devolução (`agenda-do-dia.html` V5). Quem cancela vários
+    pets de uma vez grava o mesmo toque em cada evento."""
+    return str(uuid.uuid4())
 
 
 def registrar_criacao(reserva, ator_user):

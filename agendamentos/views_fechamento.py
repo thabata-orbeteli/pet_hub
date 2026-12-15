@@ -13,6 +13,7 @@ empresa é 404 (§16.1). Do lado do tutor, reserva de outro tutor também é 404
 """
 
 import datetime
+import uuid
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -21,7 +22,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from agendamentos.models import MotivoCancelamento, ReservaFechada
+from agendamentos.models import FechamentoAgenda, MotivoCancelamento
+from agendamentos.services import devolucao_pix
 from agendamentos.services import fechamento as servico
 from agendamentos.services.confiabilidade import PERIODOS, confiabilidade
 from agendamentos.services.minhas_reservas import reserva_do_tutor
@@ -33,7 +35,7 @@ from contas.acesso import exige_cliente, exige_membro, perfil_do_tutor, unidade_
 from contas.models import Membro
 from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
-from nucleo.templatetags.apresentacao import dia, entre
+from nucleo.templatetags.apresentacao import dia, entre, reais
 from nucleo.tempo import agora, fuso_parede, hoje_parede
 
 # Quantos dias a tela de escolher outro horário mostra na faixa de dias.
@@ -190,7 +192,8 @@ def fechamento(request, fechamento_uuid):
         "dia_do_fechamento": fechamento_.inicio.astimezone(fuso_parede()).date(),
         "linhas": linhas,
         "pets": sum(len(linha["pets"]) for linha in linhas),
-        "devolucoes": servico.devolucoes(linha["rf"] for linha in linhas if linha["a_devolver"]),
+        # T-073 — a mesma linha do cartão da agenda, só com as reservas deste fechamento.
+        "devolucoes": devolucao_pix.cartao(_membro(request), fechamento_.fornecedor, fechamento=fechamento_),
     }
     return render(request, "fechamento/fechamento.html", contexto)
 
@@ -202,23 +205,38 @@ def _tutor(reserva):
 
 @require_POST
 @exige_membro
-def devolvi_o_pix(request, reserva_fechada_uuid):
-    """*"Devolvi o Pix"* — da agenda do dia ou da página do fechamento (`voltar`)."""
+def devolvi_o_pix(request, motivo, chave):
+    """*"Devolvi o Pix"* de uma linha do cartão *"Devolver pelo Pix"* (T-073, V2–V4):
+    o valor digitado, de R$ 0,01 até o que resta do Pix. Da agenda do dia ou da
+    página do fechamento (`voltar` = o uuid do fechamento). Só o dono (403); fato de
+    outra empresa, ou que não tem o que devolver, 404 (§16.1)."""
     membro = _membro(request)
+    motivo = motivo.upper()
+    valor = devolucao_pix.valor_digitado(request.POST.get("valor"))
     try:
-        rf = servico.registrar_devolucao(membro, reserva_fechada_uuid)
+        devolucao = devolucao_pix.registrar(membro, motivo, chave, valor)
     except SoODono:
         raise PermissionDenied from None
-    except ReservaFechada.DoesNotExist:
-        raise Http404 from None
-    except servico.FechamentoInvalido as recusa:
+    except devolucao_pix.DevolucaoInvalida as recusa:
         messages.error(request, str(recusa))
-        rf = ReservaFechada.objects.para(membro).select_related("fechamento").get(uuid=reserva_fechada_uuid)
     else:
-        messages.success(request, "Devolução registrada.")
-    if request.POST.get("voltar") == "agenda":
-        return redirect("agenda_do_dia")
-    return redirect("fechamento", fechamento_uuid=rf.fechamento.uuid)
+        if devolucao is None:
+            raise Http404
+        tutor = devolucao.reserva.cliente.user.primeiro_nome_de_exibicao()
+        messages.success(request, f"Devolução de {reais(devolucao.valor_centavos)} para {tutor} registrada.")
+    voltar = request.POST.get("voltar", "")
+    fechamento_ = FechamentoAgenda.objects.para(membro).filter(uuid=voltar).first() if _e_uuid(voltar) else None
+    if fechamento_ is not None:
+        return redirect("fechamento", fechamento_uuid=fechamento_.uuid)
+    return redirect("agenda_do_dia")
+
+
+def _e_uuid(valor):
+    try:
+        uuid.UUID(valor)
+    except ValueError:
+        return False
+    return True
 
 
 # ─── Minha confiabilidade ───

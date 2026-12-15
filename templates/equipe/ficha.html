@@ -3,7 +3,8 @@
 {% block titulo %}{{ fornecedor.nome }}{% endblock %}
 
 {% block painel %}
-{% comment %}A ficha do fornecedor no back-office (T-072 · P9, P12, P16, P17, T6, T8): as ações do status atual no topo, cada uma com confirmação; o histórico embaixo. Rascunho e recusado só se leem — quem age é o dono, no cadastro. O movimentado, os cancelamentos e a operação (P15–P17) são da T-073.{% endcomment %}
+{% comment %}A ficha do fornecedor no back-office (T-072 · P9, P12, P16, P17, T6, T8): as ações do status atual no topo, cada uma com confirmação; o histórico embaixo. Rascunho e recusado só se leem — quem age é o dono, no cadastro. O movimentado (P15, P17, T8) é da T-073, só de quem já foi aprovado.{% endcomment %}
 {% include "equipe/_cabecalho_ficha.html" with com_acoes=True %}
+{% if movimentado %}{% include "equipe/_movimentado.html" %}{% endif %}
 {% include "equipe/_ficha_corpo.html" %}
 {% endblock %}

@@ -25,7 +25,7 @@ from agendamentos.services.deslize_da_fila import (
 )
 from agendamentos.services.equipe_da_van import EquipeRecusada, informar_equipe
 from agendamentos.services.eventos import TransicaoInvalida
-from agendamentos.services.fechamento import devolucoes_pendentes
+from agendamentos.services.devolucao_pix import cartao as cartao_de_devolucao
 from agendamentos.services.fila_do_dia import (
     AcaoRecusada,
     comecar_atendimento,
@@ -89,8 +89,9 @@ def agenda_do_dia(request):
             # T-094 — a lista do celular: os cartões e a viagem de quem atende e dirige.
             "itens": agenda.itens(escolhido),
             "avisos": agenda.avisos_do(cartoes),
-            # T-035 — o cartão "Devolver pelo Pix", só do dono (vazio para o OPERADOR).
-            "devolucoes": devolucoes_pendentes(membro, agenda.fornecedor),
+            # T-035, T-073 — o cartão "Devolver pelo Pix" (V1–V8): todo Pix a devolver
+            # da unidade, só do dono (vazio para o OPERADOR).
+            "devolucoes": cartao_de_devolucao(membro, agenda.fornecedor),
             # T-072 — "Pausado · sem reservas novas" (`cadastro-fornecedor.html` 22),
             # só para o dono: o motivo é para ele, e a agenda segue igual (D18).
             "pausado": dono and agenda.fornecedor.status == Fornecedor.Status.PAUSADO,

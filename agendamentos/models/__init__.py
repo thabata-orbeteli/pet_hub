@@ -1,5 +1,6 @@
 from .avaliacao import Avaliacao, ContestacaoNaoComparecimento
 from .busca import BuscaSemResultado
+from .devolucao import DevolucaoPix, MotivoDevolucao
 from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
 from .equipe_van import EquipeVan
 from .eventos import AgendamentoEvento, AtorTipo, MotivoAtraso, MotivoCancelamento, Origem, TipoEvento
@@ -31,12 +32,14 @@ __all__ = [
     "BuscaSemResultado",
     "Confirmacao",
     "ContestacaoNaoComparecimento",
+    "DevolucaoPix",
     "DiaSemana",
     "EquipeVan",
     "FechamentoAgenda",
     "ItemAgendamento",
     "MotivoAtraso",
     "MotivoCancelamento",
+    "MotivoDevolucao",
     "Origem",
     "PadraoParadaMovel",
     "PadraoParadaMovelVan",

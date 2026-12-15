@@ -58,7 +58,7 @@ from agendamentos.models import (
     TipoEvento,
     ViagemTaxiDog,
 )
-from agendamentos.services.eventos import registrar_evento, transicionar
+from agendamentos.services.eventos import novo_toque, registrar_evento, transicionar
 from agendamentos.services.motorista_taxi_dog import PassoTaxiDog, _grupos
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, incluir_parada
 from nucleo.parametros import parametro
@@ -387,6 +387,7 @@ def remarcar_com_taxi_dog(perfil, busca_uuid, momento=None):
         raise BuscaRecusada("Esta reserva não tem mais pet na agenda.")
     if momento >= _prazo_do_cliente(busca):
         raise BuscaRecusada("O prazo para responder acabou.")
+    toque = novo_toque()  # T-073: uma linha no "Devolver pelo Pix"
     for agendamento in ativos:
         transicionar(
             agendamento,
@@ -394,7 +395,7 @@ def remarcar_com_taxi_dog(perfil, busca_uuid, momento=None):
             ator_user=perfil.user,
             ator_tipo=AtorTipo.CLIENTE,
             origem=Origem.CLIENTE,
-            dados={"desfecho": DESFECHO_REMARCOU_COM_TAXI_DOG, "busca": str(busca.uuid)},
+            dados={"desfecho": DESFECHO_REMARCOU_COM_TAXI_DOG, "busca": str(busca.uuid), "toque": toque},
         )
     busca.estado = BuscaNaoRealizada.Estado.REMARCOU_COM_TAXI_DOG
     busca.respondida_em = momento

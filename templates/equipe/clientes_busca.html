@@ -1,0 +1,50 @@
+{% extends "equipe/base_equipe.html" %}
+
+{% block titulo %}Clientes{% endblock %}
+
+{% block painel %}
+{% comment %}Clientes · busca (T-073 · P18, P21): nome ou telefone. Telefone mascarado na lista; completo só na ficha. O link da ficha não leva o termo: o nome ou o celular digitado não vai para outra URL (§16.3, como o CEP). A coluna "Situação" do mock (Ativa/Bloqueada) é do bloquear, step 2 (§17.11.19 item 19): fica de fora.{% endcomment %}
+<a href="{% url 'equipe_clientes' %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">← Voltar aos clientes do período</a>
+<h1 class="mt-2 font-display text-titulo font-bold">Clientes</h1>
+{% include "equipe/_busca_clientes.html" with termo=busca.termo %}
+
+{% if busca.curto %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base" data-busca-curta>Digite pelo menos 2 letras do nome ou 4 dígitos do telefone.</p>
+{% elif busca.clientes %}
+<p class="mt-3 text-sm text-text-muted" data-busca-quantos>Busca por nome ou telefone · {{ busca.clientes|length }} resultado{{ busca.clientes|length|pluralize }}{% if busca.mais_que_o_limite %} — há mais; digite mais do nome ou do telefone{% endif %}</p>
+<table class="mt-4 hidden w-full border-collapse text-left lg:table">
+    <thead>
+        <tr class="border-b border-border text-sm text-text-muted">
+            <th scope="col" class="py-2 pr-4 font-semibold">Nome</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Telefone</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Pets</th>
+            <th scope="col" class="py-2 pr-4 text-right font-semibold">Reservas</th>
+            <th scope="col" class="py-2 font-semibold"><span class="sr-only">Abrir</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for linha in busca.clientes %}
+        <tr class="border-b border-border align-top" data-cliente="{{ linha.cliente.uuid }}">
+            <td class="py-3 pr-4">{{ linha.nome }}</td>
+            <td class="py-3 pr-4 whitespace-nowrap" data-celular>{{ linha.celular|default:"—" }}</td>
+            <td class="py-3 pr-4">{{ linha.pets|join:", "|default:"—" }}</td>
+            <td class="py-3 pr-4 text-right">{{ linha.reservas }}</td>
+            <td class="py-3 text-right"><a href="{% url 'equipe_ficha_do_cliente' linha.cliente.uuid %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir</a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<ul class="mt-4 space-y-4 lg:hidden">
+    {% for linha in busca.clientes %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-cliente="{{ linha.cliente.uuid }}">
+        <p class="font-display text-lg font-bold">{{ linha.nome }}</p>
+        <p class="text-base" data-celular>{{ linha.celular|default:"—" }}</p>
+        <p class="text-base">{{ linha.pets|join:", "|default:"Sem pet cadastrado" }} · {{ linha.reservas }} reserva{{ linha.reservas|pluralize }}</p>
+        <a href="{% url 'equipe_ficha_do_cliente' linha.cliente.uuid %}" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Abrir</a>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base" data-busca-vazia>Nenhum cliente com esse nome ou telefone.</p>
+{% endif %}
+{% endblock %}
