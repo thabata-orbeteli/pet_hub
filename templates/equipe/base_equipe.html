@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load apresentacao %}
+{% load apresentacao custos %}
 
 {% block title %}{% block titulo %}Painel da equipe{% endblock %} · {{ BRAND.name }}{% endblock %}
 
@@ -32,6 +32,10 @@
         <a href="{{ url_clientes }}"{% if aba == "clientes" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "clientes" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">Clientes</a>
         <a href="{{ url_demanda }}"{% if aba == "demanda" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "demanda" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">Demanda</a>
         <a href="{{ url_link }}"{% if aba == "link_de_senha" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "link_de_senha" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}" data-aba="link-de-senha">Link de senha</a>
+        {# T-074 (P22, P26): a aba "Custos", com cadeado, só para quem tem a permissão "ver custos da plataforma". #}
+        {% if request.user|ve_custos_da_plataforma %}{% url 'equipe_custos' as url_custos %}
+        <a href="{{ url_custos }}"{% if aba == "custos" %} aria-current="page"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-sm font-semibold {% if aba == "custos" %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}" data-aba="custos"><svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Custos</a>
+        {% endif %}
     </nav>
 
     <div class="mt-6">

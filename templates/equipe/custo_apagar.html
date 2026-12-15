@@ -1,0 +1,19 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Apagar custo{% endblock %}
+
+{% block painel %}
+{% comment %}Apagar custo da plataforma de um mês só — T-074 · P24 ("custo de um mês só edita e apaga livremente") com a confirmação do pet shop (`custos-pet-shop.html` 10): o valor e o mês; num mês que já passou, também "Isso muda o resultado de {mês}."{% endcomment %}
+<section class="max-w-xl rounded-xl border border-border bg-surface-raised p-4" role="alertdialog" aria-labelledby="apagar-titulo" data-apagar>
+    <h1 id="apagar-titulo" class="font-display text-titulo font-bold">Apagar “{{ custo.descricao }}”?</h1>
+    <p class="mt-2 text-base">Os {{ valor|reais }} saem dos custos de {{ mes_curto }}. Não dá para desfazer.</p>
+    {% if passou %}<p class="mt-1 text-base" data-meses-afetados>Isso muda o resultado de {{ mes_curto }}.</p>{% endif %}
+    <form method="post" class="mt-4">
+        {% csrf_token %}
+        <input type="hidden" name="mes_da_lista" value="{{ mes_da_lista|date:'Y-m' }}">
+        <button type="submit" name="confirmado" value="sim" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-surface-raised" data-confirmar-apagar>Apagar</button>
+    </form>
+    <a href="{{ url_voltar }}" class="mt-2 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</a>
+</section>
+{% endblock %}
