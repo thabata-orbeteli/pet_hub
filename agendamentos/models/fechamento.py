@@ -24,6 +24,7 @@ remarcação "vencido"). Sem worker: o prazo congelado na criação é a âncora
 import datetime
 
 from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 from django.db.models import F, Q
 
@@ -222,6 +223,16 @@ class ReservaFechada(ModeloBase):
                 violation_error_message="Devolução só de reserva paga que não remarcou.",
             ),
         ]
+
+    @property
+    def valor_devolvido_centavos(self):
+        """O que o pet shop confirmou no *"Devolvi o Pix"* (T-073: o campo que ele
+        corrige) — é o que o tutor lê depois da devolução (`tutor-agendamentos.html`
+        M2, 3). Sem a `DevolucaoPix`, o Pix inteiro da reserva."""
+        try:
+            return self.devolucao_pix.valor_centavos
+        except ObjectDoesNotExist:
+            return self.valor_centavos
 
     @property
     def devolucao_horas(self):

@@ -964,8 +964,9 @@ def test_a_tela_mostra_a_lista_e_o_post_fecha_e_leva_ao_fechamento(dono, cenario
     assert resposta.status_code == 302
     assert resposta.url == reverse("fechamento", args=[fechamento.uuid])
     pagina = _texto(dono.get(resposta.url).content.decode())
-    assert "Aguardando o cliente até" in pagina
-    assert "Não tinha pago: nada a devolver." in pagina
+    assert "Aguardando o cliente" in pagina
+    assert "Sem nada a devolver" in pagina
+    assert "Não tinha pago" in pagina
 
 
 @pytest.mark.django_db
@@ -1088,7 +1089,7 @@ def test_a_lista_do_tutor_leva_a_escolher_outro_horario(tutor, cenario):
     html = tutor.get(reverse("meus_agendamentos")).content.decode()
 
     assert reverse("outro_horario", args=[cenario.paga.uuid]) in html
-    assert "O pet shop precisou cancelar." in _texto(html)
+    assert f"O {cenario.fornecedor.nome} precisou cancelar." in _texto(html)
 
 
 @pytest.mark.django_db
@@ -1150,7 +1151,7 @@ def test_o_outro_horario_de_outro_tutor_e_404_e_o_post_nao_muda_nada(client, cen
 def test_prefiro_a_devolucao_pela_tela(tutor, cenario):
     fechar(cenario)
 
-    tutor.post(reverse("outro_horario", args=[cenario.paga.uuid]), {"acao": "devolucao"})
+    tutor.post(reverse("outro_horario", args=[cenario.paga.uuid]), {"acao": "devolucao", "confirmado": "1"})
 
     assert _rf(cenario.paga).desfecho == ReservaFechada.Desfecho.DEVOLUCAO_PEDIDA
     r = reserva_do_tutor(cenario.cliente, cenario.paga.uuid)

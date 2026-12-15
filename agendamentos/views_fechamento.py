@@ -25,6 +25,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from agendamentos.models import FechamentoAgenda, MotivoCancelamento
 from agendamentos.services import devolucao_pix
 from agendamentos.services import fechamento as servico
+from agendamentos.services import pagina_do_fechamento
 from agendamentos.services.confiabilidade import PERIODOS, confiabilidade
 from agendamentos.services.minhas_reservas import reserva_do_tutor
 from agendamentos.services.pix_do_fornecedor import SoODono
@@ -105,8 +106,11 @@ def fechar_o_dia(request):
         except servico.FechamentoInvalido as recusa:
             erro = str(recusa)
         else:
+            # Q3b (Thábata, 14/12/2026, G136 (c)): no MVP a mensagem é simulada — o
+            # tutor vê o cancelamento ao abrir o app. Nunca "avisados" até o G2.
             n = fechamento.reservas.count()
-            messages.success(request, f"Agenda fechada. {n} cliente{'s' if n != 1 else ''} avisado{'s' if n != 1 else ''}.")
+            vao = "1 cliente vai" if n == 1 else f"{n} clientes vão"
+            messages.success(request, f"Agenda fechada. {vao} ver o aviso no app.")
             return redirect("fechamento", fechamento_uuid=fechamento.uuid)
 
     lista = None
@@ -166,41 +170,17 @@ def _do_dono(request, fechamento_uuid):
 @require_http_methods(["GET"])
 @exige_membro
 def fechamento(request, fechamento_uuid):
-    """O que ficou para resolver em cada reserva: aguardando o cliente, remarcou,
-    a devolver (com *"Devolvi o Pix"*), devolvido, não tinha pago."""
-    _, fechamento_ = _do_dono(request, fechamento_uuid)
-    reservas = (
-        fechamento_.reservas.select_related("reserva__cliente__user", "reserva_nova", "devolvido_por", "fechamento")
-        .prefetch_related("reserva__agendamentos__pet", "reserva_nova__agendamentos")
-        .order_by("id")
-    )
-    linhas = [
-        {
-            "rf": rf,
-            "pets": sorted(rf.reserva.agendamentos.all(), key=lambda a: (a.inicio, a.pk)),
-            "tutor": _tutor(rf.reserva),
-            "a_devolver": servico.a_devolver(rf),
-            "ainda_pode_remarcar": servico.ainda_pode_remarcar(rf),
-            "devolver_ate": servico.devolver_ate(rf) if rf.pago else None,
-            "nova_inicio": min((a.inicio for a in rf.reserva_nova.agendamentos.all()), default=None) if rf.reserva_nova else None,
-        }
-        for rf in reservas
-    ]
+    """Q3a–Q3c: o cabeçalho e os três blocos — *"Devolver pelo Pix"* (a mesma linha da
+    agenda; a devolvida fica de vez), *"Aguardando o cliente"* e *"Sem nada a
+    devolver"* (`pagina_do_fechamento`)."""
+    membro, fechamento_ = _do_dono(request, fechamento_uuid)
     contexto = {
         "fornecedor": fechamento_.fornecedor,
         "f": fechamento_,
         "dia_do_fechamento": fechamento_.inicio.astimezone(fuso_parede()).date(),
-        "linhas": linhas,
-        "pets": sum(len(linha["pets"]) for linha in linhas),
-        # T-073 — a mesma linha do cartão da agenda, só com as reservas deste fechamento.
-        "devolucoes": devolucao_pix.cartao(_membro(request), fechamento_.fornecedor, fechamento=fechamento_),
+        "p": pagina_do_fechamento.pagina(membro, fechamento_),
     }
     return render(request, "fechamento/fechamento.html", contexto)
-
-
-def _tutor(reserva):
-    usuario = reserva.cliente.user
-    return usuario.primeiro_nome_de_exibicao()
 
 
 @require_POST
@@ -265,9 +245,39 @@ def minha_confiabilidade(request):
 # ─── O tutor: escolher outro horário levando o Pix ───
 
 
-def _opcao(inicio):
+def _opcao(inicio, movimentos):
     local = inicio.astimezone(fuso_parede()).date()
-    return {"inicio": inicio, "valor": inicio.isoformat(), "data": local, "entre": entre(inicio)}
+    return {
+        "inicio": inicio,
+        "valor": inicio.isoformat(),
+        "data": local,
+        "entre": entre(inicio),
+        "pets": _como_vao_os_pets(inicio, movimentos),
+    }
+
+
+def _como_vao_os_pets(inicio, movimentos):
+    """A linha de baixo do horário (`tutor-agendamentos.html` Na): *"Thor entre 9h e
+    9h10 · Lulu em seguida"* — os pets vão juntos e no arranjo da reserva. Um pet só
+    não precisa da linha (Nb). Pet Shop: o início de cada pet vem do plano; Pet Móvel:
+    a vaga é uma só, e a ordem é a da reserva."""
+    if len(movimentos) < 2:
+        return ""
+    grupos = []  # [[início, [nomes]]], na ordem do dia
+    for movimento in movimentos:
+        comeco = getattr(movimento, "inicio", None) or movimento.agendamento.inicio
+        if grupos and grupos[-1][0] == comeco:
+            grupos[-1][1].append(movimento.agendamento.pet.nome)
+        else:
+            grupos.append([comeco, [movimento.agendamento.pet.nome]])
+    if len(grupos) == 1:
+        return f"{_e(grupos[0][1])} ao mesmo tempo"
+    partes = [f"{_e(grupos[0][1])} {entre(inicio)}"] + [f"{_e(nomes)} em seguida" for _, nomes in grupos[1:]]
+    return " · ".join(partes)
+
+
+def _e(nomes):
+    return nomes[0] if len(nomes) == 1 else f"{', '.join(nomes[:-1])} e {nomes[-1]}"
 
 
 def _instante(valor):
@@ -290,7 +300,12 @@ def outro_horario(request, reserva_uuid):
     if rf is None or r is None:
         raise Http404
     erro = None
-    if request.method == "POST":
+    # N2 (Thábata, 14/12/2026): "Prefiro a devolução" pede confirmação na própria
+    # página — o primeiro toque só mostra a confirmação; só o confirmar grava.
+    confirmar_devolucao = request.GET.get("devolucao") == "1"
+    if request.method == "POST" and request.POST.get("acao") == "devolucao" and request.POST.get("confirmado") != "1":
+        confirmar_devolucao = True  # sem a confirmação, não grava nada: mostra a N2
+    elif request.method == "POST":
         try:
             if request.POST.get("acao") == "devolucao":
                 servico.preferir_devolucao(rf)
@@ -307,6 +322,7 @@ def outro_horario(request, reserva_uuid):
             # `ErroDeReserva`: a conferência sob a trava — o pet já marcado no horário
             # (`PetJaAgendado`), a antecedência que passou no meio — vira mensagem (§10.6).
             erro = str(recusa)
+            confirmar_devolucao = False
             rf.refresh_from_db()
         else:
             messages.success(
@@ -315,7 +331,7 @@ def outro_horario(request, reserva_uuid):
             return redirect("meu_agendamento", reserva_uuid=nova.uuid)
 
     pode = servico.ainda_pode_remarcar(rf)
-    livres = [_opcao(inicio) for inicio, _ in servico.horarios_para_remarcar(rf)] if pode else []
+    livres = [_opcao(inicio, movimentos) for inicio, movimentos in servico.horarios_para_remarcar(rf)] if pode else []
     dias = []
     for opcao in livres:
         if opcao["data"] not in dias:
@@ -332,5 +348,7 @@ def outro_horario(request, reserva_uuid):
         "dia_escolhido": escolhido,
         "horarios": [o for o in livres if o["data"] == escolhido],
         "erro": erro,
+        # Depois do prazo (ou já decidida) a confirmação não aparece: a tela diz o que vale.
+        "confirmar_devolucao": confirmar_devolucao and pode,
     }
     return render(request, "agendamentos/outro_horario.html", contexto, status=409 if erro else 200)
