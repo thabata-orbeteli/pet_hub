@@ -1,6 +1,7 @@
 from .avaliacao import Avaliacao, ContestacaoNaoComparecimento
 from .busca import BuscaSemResultado
 from .disponibilidade import Bloqueio, DiaSemana, RegraDisponibilidade
+from .equipe_van import EquipeVan
 from .eventos import AgendamentoEvento, AtorTipo, MotivoAtraso, MotivoCancelamento, Origem, TipoEvento
 from .fechamento import FechamentoAgenda, ReservaFechada
 from .fila import TransitoPesado
@@ -31,6 +32,7 @@ __all__ = [
     "Confirmacao",
     "ContestacaoNaoComparecimento",
     "DiaSemana",
+    "EquipeVan",
     "FechamentoAgenda",
     "ItemAgendamento",
     "MotivoAtraso",

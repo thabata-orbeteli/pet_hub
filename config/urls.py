@@ -168,6 +168,7 @@ urlpatterns = [
     path('painel/chave-pix/', views_chave_pix.chave_pix, name='painel_chave_pix'),
     path('painel/agenda/vans/<uuid:van_uuid>/transito/', fornecedores_views.fila_transito, name='fila_transito'),
     path('painel/agenda/vans/<uuid:van_uuid>/atrasar/', fornecedores_views.fila_atrasar, name='fila_atrasar'),
+    path('painel/agenda/vans/<uuid:van_uuid>/equipe/', fornecedores_views.fila_equipe, name='fila_equipe'),
     path('pets/novo/', pets_views.cadastro_pet, name='cadastro_pet'),
     path('pets/porte/', pets_views.porte_do_peso, name='porte_do_peso'),
     path('pets/<uuid:pet_uuid>/', pets_views.editar_pet, name='editar_pet'),
