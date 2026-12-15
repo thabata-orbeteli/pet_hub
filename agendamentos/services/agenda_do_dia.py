@@ -43,6 +43,7 @@ from agendamentos.models import (
 )
 from agendamentos.models.taxi_dog import ViagemTaxiDog
 from agendamentos.services import consulta_de_atraso as atraso
+from agendamentos.services import equipe_da_van
 from agendamentos.services import fila_do_dia as fila
 from agendamentos.services.cancelamento import valor_do_pix
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van, minutos_de_deslize
@@ -131,6 +132,10 @@ class Cartao:
     consultar: bool = False
     # A reserva já teve a consulta (automática ou à mão).
     consultado: bool = False
+    # ─── a equipe da van (T-090, F14, F18) ───
+    # `equipe_da_van.EquipeDoAtendimento` no Pet Móvel, até o dia de hoje; None no
+    # Pet Shop (quem atendeu é o profissional do agendamento) e no dia futuro.
+    equipe: object | None = None
 
     @property
     def status_na_tela(self):
@@ -197,6 +202,9 @@ class AgendaDaUnidade:
     transito: frozenset = frozenset()
     # O aviso de 1h de atraso (C8, T-089), pela hora combinada.
     avisos: tuple = ()
+    # Pet Móvel, até hoje: a equipe de cada van (`equipe_da_van.EquipeDoDia`), na
+    # ordem de `recursos` (T-090). Vazio no Pet Shop e no dia futuro.
+    equipes: tuple = ()
 
     @property
     def movel(self):
@@ -229,6 +237,9 @@ class AgendaDaUnidade:
         """Os avisos de 1h dos cartões na tela — com um recurso escolhido, só os dele."""
         pks = {cartao.agendamento.pk for cartao in cartoes}
         return [aviso for aviso in self.avisos if aviso.agendamento.pk in pks]
+
+    def equipe_da(self, van):
+        return next((equipe for equipe in self.equipes if equipe.van == van), None)
 
     def do_recurso(self, recurso):
         return [cartao for cartao in self.cartoes if cartao.recurso == recurso]
@@ -305,8 +316,15 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
         for cartao in cartoes
     ]
     transito = frozenset()
+    equipes = ()
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
         cartoes = _com_chamada(cartoes, dia)
+        # T-090 — a equipe se informa no dia, ou depois para corrigir; o dia
+        # futuro não tem equipe nem cartão concluído.
+        if dia <= momento.astimezone(fuso_parede()).date():
+            equipes, registros = equipe_da_van.equipes_da_agenda(membro, fornecedor, dia, recursos, cartoes, momento)
+            equipes = tuple(equipes)
+            cartoes = [dataclasses.replace(c, equipe=registros.get(c.agendamento.pk)) for c in cartoes]
         linhas, vagas_abertas, cidades = _grade_movel(membro, fornecedor, dia, recursos, cartoes)
         transito = frozenset(
             TransitoPesado.objects.para(membro)
@@ -316,7 +334,9 @@ def _agenda_da_unidade(membro, fornecedor, dia, momento):
     else:
         linhas = _grade_fixo(membro, fornecedor, dia, recursos, cartoes)
         vagas_abertas, cidades = 0, []
-    return AgendaDaUnidade(fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito, tuple(avisos))
+    return AgendaDaUnidade(
+        fornecedor, recursos, cartoes, linhas, vagas_abertas, cidades, transito, tuple(avisos), equipes
+    )
 
 
 def _com_atraso(membro, cartoes, momento):

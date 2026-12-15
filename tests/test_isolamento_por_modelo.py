@@ -26,6 +26,7 @@ from agendamentos.models import (
     Bloqueio,
     BuscaNaoRealizada,
     ContestacaoNaoComparecimento,
+    EquipeVan,
     FechamentoAgenda,
     ItemAgendamento,
     MotivoCancelamento,
@@ -153,6 +154,10 @@ def _lado(agenda, x):
         fechamento=fechamento, reserva=reserva, pago=False, valor_centavos=0, desfecho=Desfecho.SEM_PIX
     )
     o["agendamentos.TransitoPesado"] = TransitoPesado.objects.create(van=d.van, data=DIA, ligado_por=dono.user)
+    da_van = Profissional.objects.create(fornecedor=movel, nome=f"Equipe {x}", atende=True, dirige=True)
+    o["agendamentos.EquipeVan"] = EquipeVan.objects.create(
+        van=d.van, data=DIA, motorista=da_van, atende=da_van, registrada_por=dono.user
+    )
     padrao = PadraoParadaMovel.objects.create(
         fornecedor=movel, regiao=agenda.regiao, dia_semana=0, horario_inicio=datetime.time(hora), vagas=1
     )
@@ -238,6 +243,7 @@ FABRICAS = (
     "agendamentos.FechamentoAgenda",
     "agendamentos.ReservaFechada",
     "agendamentos.TransitoPesado",
+    "agendamentos.EquipeVan",
     "agendamentos.PadraoParadaMovel",
     "agendamentos.PadraoParadaMovelVan",
     "agendamentos.ParadaMovel",
@@ -325,6 +331,7 @@ NAO_SAO_DO_FIXO = {
     "fornecedores.Van",
     "fornecedores.AtendimentoRegiao",
     "agendamentos.TransitoPesado",
+    "agendamentos.EquipeVan",
     "agendamentos.PadraoParadaMovel",
     "agendamentos.PadraoParadaMovelVan",
     "agendamentos.ParadaMovel",
