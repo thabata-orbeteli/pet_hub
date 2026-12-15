@@ -1,0 +1,38 @@
+{% extends "painel/dados/_base.html" %}
+{% load apresentacao %}
+{% block titulo %}Remover {{ nome }}{% endblock %}
+{% block h1 %}{% if compromissos or ultima_que_dirige or erro %}Ainda não dá para remover {{ nome }}{% else %}Remover {{ nome }}?{% endif %}{% endblock %}
+{% block corpo %}
+{% comment %}`dados-do-pet-shop.html` 8 e 8c (T-076 · §17.11.19 item 28, G134, G144 (f)). Bloqueado enquanto houver banho por terminar com a pessoa (ou atendimento na van) ou viagem do taxi dog em que ela é motorista: a tela separa "Banhos", com "Remanejar" (a agenda do dia), e "Viagens do taxi dog", com "Trocar motorista" (o taxi dog do dia). A última pessoa que dirige onde precisa de motorista não sai: "Adicionar pessoa" e, no Pet Shop, "Deixar de oferecer o taxi dog". Sem nada marcado, só a confirmação. O nome vai sem artigo (marca §7.5). A regra final é do serviço, sob a trava: o que mudou entre o GET e o POST volta como erro.{% endcomment %}
+{% if compromissos %}
+<p class="text-base" data-bloqueio>{{ frase }}</p>
+{% if compromissos.banhos %}
+<section data-banhos>
+    <h2 class="text-lg font-semibold">{% if van %}Atendimentos{% else %}Banhos{% endif %}</h2>
+    <ul class="mt-2 divide-y divide-border rounded-xl border border-border bg-surface-raised">
+        {% for a in compromissos.banhos %}
+        <li class="flex min-h-toque flex-wrap items-center justify-between gap-x-3 px-3 py-2"><span>{{ a.inicio|date:"D, d/m" }} · {{ a.inicio|hora }} · {{ a.pet.nome }}</span><a href="{% url 'agenda_do_dia' %}?dia={{ a.inicio|date:'Y-m-d' }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Remanejar</a></li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% if compromissos.viagens %}
+<section data-viagens>
+    <h2 class="text-lg font-semibold">Viagens do taxi dog</h2>
+    <ul class="mt-2 divide-y divide-border rounded-xl border border-border bg-surface-raised">
+        {% for v in compromissos.viagens %}
+        <li class="flex min-h-toque flex-wrap items-center justify-between gap-x-3 px-3 py-2"><span>{{ v.janela_inicio|date:"D, d/m" }} · {{ v.janela_inicio|hora }} às {{ v.janela_fim|hora }} · {{ v.get_sentido_display }} · {{ v.veiculo.apelido }}</span><a href="{% url 'taxi_dog' %}?dia={{ v.janela_inicio|date:'Y-m-d' }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Trocar motorista</a></li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% elif ultima_que_dirige %}
+<p class="text-base" data-ultima-que-dirige>{{ ultima_que_dirige }}</p>
+<a href="{% url 'dados_pessoa_nova' %}" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Adicionar pessoa</a>
+{% if fornecedor.tipo == "FIXO" %}<a href="{% url 'catalogo_o_que_atendo' %}" class="flex min-h-toque w-full items-center justify-center rounded-lg border border-brand-primary px-4 font-semibold text-brand-primary">Deixar de oferecer o taxi dog</a>{% endif %}
+{% else %}
+{% if erro %}<p class="rounded-lg bg-danger-bg px-4 py-3 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erro }}</p>{% else %}<p class="text-base">{% if van %}A van sai das vagas e do roteiro que ainda não começaram.{% else %}{{ nome }} sai da equipe. O histórico de quem atendeu continua.{% endif %}</p>{% endif %}
+<form method="post">{% csrf_token %}<button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Remover</button></form>
+{% endif %}
+{% endblock %}
+{% block voltar %}<a href="{% url 'dados_do_pet_shop' %}" class="mt-6 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Voltar para a equipe</a>{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "painel/dados/_base.html" %}
+{% block titulo %}Empresa{% endblock %}
+{% block h1 %}Empresa{% endblock %}
+{% block corpo %}
+{% comment %}`dados-do-pet-shop.html` 3, 3b, 4 (T-076). O formulário do cadastro; o tipo não muda depois de aprovado. O CNPJ novo vai para análise depois da confirmação; o CNPJ já cadastrado é recusado no campo e nunca vira pendência (§17.11.19 A8, C16).{% endcomment %}
+<form method="post" class="space-y-4" novalidate data-form-empresa>
+    {% csrf_token %}
+    {% include "cadastro/_campo.html" with nome="nome" rotulo="Nome do pet shop" valor=valores.nome erro=erros.nome maxlength=150 %}
+    {% include "cadastro/_campo.html" with nome="razao_social" rotulo="Razão social" valor=valores.razao_social erro=erros.razao_social maxlength=200 %}
+    {% include "cadastro/_campo.html" with nome="cnpj" rotulo="CNPJ" valor=valores.cnpj erro=erros.cnpj inputmode="numeric" maxlength=18 dica="Um CNPJ novo vai para análise. Até a aprovação, seus dados atuais continuam valendo." %}
+    {% include "cadastro/_campo.html" with nome="telefone" rotulo="Telefone do pet shop" valor=valores.telefone erro=erros.telefone inputmode="tel" autocomplete="tel" maxlength=20 %}
+    {% if confirmar %}
+    <div class="space-y-3 rounded-xl border-2 border-brand-primary bg-surface-raised p-4" role="alertdialog" aria-labelledby="titulo-confirmar" data-confirmar-cnpj>
+        <p id="titulo-confirmar" class="text-lg font-semibold">Enviar o CNPJ novo para análise?</p>
+        <p class="text-base">Até a aprovação, o pet shop continua na busca e recebendo reservas com os dados atuais. As reservas marcadas não mudam.</p>
+        <button type="submit" name="confirmo_cnpj" value="sim" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary font-semibold text-brand-primary-fg">Enviar para análise</button>
+        <a href="{% url 'dados_empresa' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Voltar</a>
+    </div>
+    {% else %}
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary font-semibold text-brand-primary-fg">Salvar</button>
+    <a href="{% url 'dados_do_pet_shop' %}" class="flex min-h-toque w-full items-center justify-center font-semibold text-brand-primary">Cancelar</a>
+    {% endif %}
+</form>
+{% endblock %}
+{% block voltar %}{% endblock %}
