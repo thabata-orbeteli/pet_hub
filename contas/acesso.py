@@ -9,7 +9,9 @@ import functools
 import uuid
 
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404
 
 from fornecedores.models import Fornecedor
@@ -55,6 +57,24 @@ def exige_superusuario(view):
         return view(request, *args, **kwargs)
 
     return envolvida
+
+
+PERMISSAO_CUSTOS_DA_PLATAFORMA = ("financeiro", "ver_custos_da_plataforma")
+
+
+def ve_custos_da_plataforma(usuario):
+    """A permissão "ver custos da plataforma" (`docs/arch/telas.md` §17.11.19 item 25),
+    só da dona. **Dada à pessoa** — direto ou por grupo —, e não herdada do
+    superusuário: toda a equipe do back-office é superusuário (`exige_superusuario`),
+    e o `has_perm` do Django diria sim a todos. Fora do back-office, ninguém."""
+    if not getattr(usuario, "is_authenticated", False) or not usuario.is_active or not usuario.is_superuser:
+        return False
+    app_label, codename = PERMISSAO_CUSTOS_DA_PLATAFORMA
+    return (
+        Permission.objects.filter(content_type__app_label=app_label, codename=codename)
+        .filter(Q(user=usuario) | Q(group__user=usuario))
+        .exists()
+    )
 
 
 def unidade_do_dono(request):

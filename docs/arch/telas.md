@@ -737,6 +737,11 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
     fica no log com autor, hora e a equipe anterior, e o cartão diz que foi corrigido;
   - **no Pet Shop nada muda:** quem atendeu é o profissional do agendamento, e no taxi dog, o
     motorista da viagem.
+  - ✅ **Como foi construído (T-090, 15/12/2026):** `EquipeVan`, uma declaração por troca,
+    append-only (`docs/arch/modelagem-dados.md` §3.5.5.11); a folha é a mesma para informar, trocar
+    e corrigir (`POST /painel/agenda/vans/<uuid>/equipe/`), e o *"Como fica"* é montado no
+    aparelho. A equipe aparece **até o dia de hoje** — dia futuro não tem equipe nem folha.
+    *"Mesma equipe"* só é oferecida quando as duas pessoas seguem ativas e com a função.
 - ✅ **Sem personalizar pela pessoa logada** *(`docs/telas.md`, pendência 6 ·
   `fila-do-dia.html` F1, F3, F4, F7, F9, F11)*: o login é o `OPERADOR` da empresa (`architecture.md` §6, linha de
   15/11; `docs/arch/roadmap.md` §8.3). **Van e profissional são filtros guardados no aparelho**, como na agenda v3; o

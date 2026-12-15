@@ -1,0 +1,52 @@
+{% load apresentacao %}
+{% comment %}T-090 · a folha da equipe da van (`fila-do-dia.html` F13 informar, F15 trocar, F16 corrigir um dia passado; no tablet e no desktop, o painel lateral do F21). Duas perguntas com a seção Equipe de Dados do pet shop: em "Quem dirige" quem dirige, em "Quem dá banho e tosa" quem atende — a mesma pessoa pode estar nas duas (G134); só pessoas ativas. *"na Van 2 hoje"* é aviso, não trava. Com equipe já informada, "A partir de qual atendimento?": vem marcado o primeiro que ainda não começou. *"Como fica"* mostra o resultado antes de salvar (§4.20), e a correção diz quais atendimentos concluídos mudam de equipe. Nenhum campo pede o login de quem está operando.{% endcomment %}
+<dialog id="equipe-{{ e.van.uuid }}" class="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:my-0 md:mr-0 md:ml-auto md:h-dvh md:max-h-dvh md:w-[400px] md:max-w-[400px] md:rounded-none" aria-labelledby="equipe-folha-titulo-{{ e.van.uuid }}" data-folha-equipe data-informada="{{ e.informada|yesno:'1,0' }}">
+    <h2 id="equipe-folha-titulo-{{ e.van.uuid }}" class="font-display text-titulo font-bold">{% if not e.informada %}Quem estava na {{ e.van }} {% if e.passado %}neste dia{% else %}hoje{% endif %}?{% elif e.passado %}Corrigir a equipe da {{ e.van }}{% else %}Trocar a equipe da {{ e.van }}{% endif %}</h2>
+    <p class="mt-1 text-base">{{ e.dia|dia|capfirst }} · {{ e.atendimentos|length }} atendimento{{ e.atendimentos|length|pluralize }}{% if e.informada %}{% with t=e.trechos|last %} · {{ t.texto }}{% endwith %}{% endif %}</p>
+    <form method="post" action="{% url 'fila_equipe' e.van.uuid %}" class="mt-3 space-y-4" data-acao-fila>
+        {% csrf_token %}
+        <input type="hidden" name="dia" value="{{ e.dia.isoformat }}">
+        {% if e.informada %}
+        <fieldset class="space-y-2">
+            <legend class="text-base font-semibold">A partir de qual atendimento?</legend>
+            <p class="text-sm">A equipe nova vale desse pet em diante, até a próxima troca.</p>
+            {% for item in e.atendimentos %}{% with ag=item.cartao.agendamento %}
+            <label class="flex min-h-toque items-center gap-3 rounded-lg border-2 border-border p-3">
+                <input type="radio" name="a_partir_de" value="{{ ag.uuid }}" class="size-5" required{% if ag == e.marcado %} checked{% endif %} data-pet="{{ ag.pet.nome }}" data-concluido="{{ item.concluido|yesno:'1,0' }}" data-equipe-atual="{{ item.registro.texto_agora }}">
+                <span class="flex flex-1 flex-wrap items-center justify-between gap-2"><span class="text-base font-semibold">{{ ag.inicio|hora }} · {{ ag.pet.nome }}</span>{% if item.cartao.status %}{% include "painel/_status_fila.html" with chave=item.cartao.status_na_tela texto=item.cartao.rotulo_do_status %}{% endif %}</span>
+            </label>
+            {% endwith %}{% endfor %}
+        </fieldset>
+        {% endif %}
+        <fieldset class="space-y-2">
+            <legend class="text-base font-semibold">Quem dirige</legend>
+            {% for o in e.motoristas %}
+            <label class="flex min-h-toque items-center gap-3 rounded-lg border-2 border-border p-3">
+                <input type="radio" name="motorista" value="{{ o.pessoa.uuid }}" class="size-5" required data-nome="{{ o.pessoa.nome }}" data-pessoa="{{ o.pessoa.uuid }}">
+                <span><span class="block text-base font-semibold">{{ o.pessoa.nome }}</span>{% if o.outra_van %}<span class="block text-sm" data-em-outra-van>na {{ o.outra_van }} {% if e.passado %}neste dia{% else %}hoje{% endif %}</span>{% endif %}</span>
+            </label>
+            {% empty %}
+            <p class="text-base" data-ninguem-dirige>Ninguém da equipe está marcado como quem dirige.</p>
+            {% endfor %}
+        </fieldset>
+        <fieldset class="space-y-2">
+            <legend class="text-base font-semibold">Quem dá banho e tosa</legend>
+            {% for o in e.atendentes %}
+            <label class="flex min-h-toque items-center gap-3 rounded-lg border-2 border-border p-3">
+                <input type="radio" name="atende" value="{{ o.pessoa.uuid }}" class="size-5" required data-nome="{{ o.pessoa.nome }}" data-pessoa="{{ o.pessoa.uuid }}">
+                <span><span class="block text-base font-semibold">{{ o.pessoa.nome }}</span>{% if o.outra_van %}<span class="block text-sm" data-em-outra-van>na {{ o.outra_van }} {% if e.passado %}neste dia{% else %}hoje{% endif %}</span>{% endif %}</span>
+            </label>
+            {% empty %}
+            <p class="text-base" data-ninguem-atende>Ninguém da equipe está marcado como quem atende.</p>
+            {% endfor %}
+        </fieldset>
+        <div class="rounded-xl bg-surface p-3" aria-live="polite">
+            <p class="text-base font-semibold">Como fica</p>
+            <div class="mt-1 space-y-1 text-base" data-como-fica data-total="{% if e.passado %}Os {{ e.atendimentos|length }} atendimentos deste dia{% else %}Os {{ e.atendimentos|length }} atendimentos de hoje{% endif %}"><p>Escolha quem dirige e quem dá banho e tosa.</p></div>
+            <p class="mt-2 hidden text-sm font-semibold" data-aviso-correcao></p>
+        </div>
+        <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg"{% if not e.motoristas or not e.atendentes %} disabled{% endif %}>{% if not e.informada %}Salvar a equipe{% elif e.passado %}Corrigir a equipe{% else %}Salvar a troca{% endif %}</button>
+    </form>
+    <p class="mt-3 text-sm">Falta alguém na lista? O dono inclui em Dados do pet shop › Equipe.</p>
+    <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+</dialog>

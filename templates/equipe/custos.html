@@ -1,0 +1,98 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Custos da plataforma{% endblock %}
+
+{% block painel %}
+{% comment %}Custos da plataforma — T-074 · `docs/arch/modelagem-dados.md` §3.9.7 · `painel-equipe.html` P22, P25, T10. Só com a permissão "ver custos da plataforma" (só a dona). No topo, o mês e o acumulado desde o primeiro lançamento; a receita tem o lugar reservado, tracejado e com cadeado, sem número (step 2, G64). Mês sem custo: os totais do topo somem (P25). Lista agrupada por categoria, com o filtro em cima; o lápis abre a edição. No tablet, os três blocos do topo empilham (T10).{% endcomment %}
+<div class="space-y-5" data-custos-da-plataforma>
+    <h1 class="font-display text-titulo-pagina font-bold">Custos da plataforma</h1>
+
+    <div class="grid gap-4 lg:grid-cols-3">
+        {% if r.total_do_mes %}
+        <section class="rounded-xl border border-border bg-surface-raised p-5" data-total-do-mes>
+            <p class="text-base">Custos de {{ nome_do_mes }}</p>
+            <p class="font-display text-titulo-pagina font-bold">{{ r.total_do_mes|reais }}</p>
+            <p class="text-sm text-text-muted">o que saiu da conta no mês</p>
+        </section>
+        <section class="rounded-xl border border-border bg-surface-raised p-5" data-acumulado>
+            <p class="text-base">Desde o início</p>
+            <p class="font-display text-titulo-pagina font-bold">{{ r.acumulado|reais }}</p>
+            <p class="text-sm text-text-muted">{{ desde }} a {{ nome_do_mes }}</p>
+        </section>
+        {% endif %}
+        <section class="rounded-xl border-2 border-dashed border-text-muted bg-surface p-5" data-receita>
+            <p class="flex items-center gap-2 text-base font-semibold"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Receita</p>
+            <p class="mt-1 text-base">Começa com a comissão, no step 2.</p>
+        </section>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        {% include "financeiro/_mes.html" %}
+        <a href="{{ url_novo }}" class="inline-flex min-h-toque items-center justify-center rounded-lg bg-brand-primary px-5 font-semibold text-brand-primary-fg" data-adicionar>Adicionar custo</a>
+    </div>
+
+    {% if mes_passou %}
+    <p class="rounded-xl bg-warning-bg px-4 py-3 text-base text-warning" data-mes-passou>{{ mes_curto|capfirst }} já passou. Mudar algo aqui muda os custos de {{ mes_curto }}. Antes de salvar, o app avisa.</p>
+    {% endif %}
+
+    <div>
+        <p class="text-sm font-semibold">Categoria</p>
+        <nav aria-label="Categoria" class="mt-1.5 flex w-fit flex-wrap gap-1 rounded-xl border border-border bg-surface p-1" data-filtro>
+            {% for f in filtros %}
+            <a href="{{ f.url }}"{% if f.escolhido %} aria-current="true"{% endif %} class="inline-flex min-h-toque items-center gap-1 rounded-lg px-4 text-base font-semibold {% if f.escolhido %}bg-surface-raised text-brand-primary shadow-sm{% else %}text-text-main{% endif %}">{% if f.escolhido %}<span aria-hidden="true">✓</span>{% endif %}{{ f.rotulo }}</a>
+            {% endfor %}
+        </nav>
+    </div>
+
+    {% if not grupos %}
+    <section class="rounded-xl border border-border bg-surface-raised p-6" data-sem-custos>
+        {% if not algum_custo %}
+        <p class="text-base font-semibold">Nenhum custo lançado ainda.</p>
+        {% elif categoria %}
+        <p class="text-base font-semibold">Nenhum custo de {{ nome_da_categoria|lower }} em {{ mes_curto }}.</p>
+        {% else %}
+        <p class="text-base font-semibold">Nenhum custo lançado em {{ mes_curto }}.</p>
+        {% endif %}
+        <p class="mt-1 text-base">Os custos que repetem todo mês, depois de lançados, aparecem sozinhos nos meses seguintes.</p>
+    </section>
+    {% else %}
+    <div class="overflow-x-auto rounded-xl border border-border bg-surface-raised px-5 pb-5 pt-3">
+        <table class="w-full">
+            <thead>
+                <tr>
+                    <th scope="col" class="text-left text-sm font-semibold">Custo</th>
+                    <th scope="col" class="text-left text-sm font-semibold">Frequência</th>
+                    <th scope="col" class="text-right text-sm font-semibold">Valor</th>
+                    <th scope="col"><span class="sr-only">Editar</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in grupos %}
+                <tr class="border-t-2 border-border" data-grupo="{{ g.titulo }}">
+                    <th scope="colgroup" colspan="2" class="pb-1 pt-4 text-left font-display text-base font-bold">{{ g.titulo }}</th>
+                    <td class="pb-1 pt-4 text-right text-base font-semibold whitespace-nowrap" data-total-grupo>{{ g.total|reais }}</td>
+                    <td></td>
+                </tr>
+                {% for l in g.linhas %}
+                <tr class="border-t border-border" data-custo="{{ l.custo.descricao }}">
+                    <td class="py-3 text-base font-semibold">{{ l.custo.descricao }}</td>
+                    <td class="py-3 text-sm"><span aria-hidden="true">{% if l.custo.frequencia == 'MENSAL' %}↻{% else %}▢{% endif %}</span> {{ l.frequencia }}</td>
+                    <td class="py-3 text-right font-display text-lg font-bold whitespace-nowrap">{{ l.valor_centavos|reais }}</td>
+                    <td class="w-14"><a href="{% url 'equipe_custo_editar' l.custo.uuid %}?mes={{ mes|date:'Y-m' }}" class="ml-auto inline-flex min-h-toque min-w-toque items-center justify-center text-brand-primary" aria-label="Editar {{ l.custo.descricao }}" data-editar>✎</a></td>
+                </tr>
+                {% endfor %}
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr class="border-t-2 border-text-main">
+                    <td colspan="2" class="pt-3 text-lg font-semibold">Total{% if categoria %} de {{ nome_da_categoria|lower }}{% endif %} em {{ mes_curto }}</td>
+                    <td class="pt-3 text-right font-display text-titulo font-bold whitespace-nowrap" data-total>{{ total_filtrado|reais }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
