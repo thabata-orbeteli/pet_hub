@@ -1,0 +1,112 @@
+{% comment %}Termos para pet shops — VERSÃO 1, texto provisório da T-078 (`docs/legal/`), publicado pela T-079. NÃO EDITE: o texto aceito é este, e o hash dele está em `contas/documentos_legais.py`. Mudar o texto = arquivo novo com a versão seguinte, num PR (`docs/arch/modelagem-dados.md` §3.1.1).{% endcomment %}
+<p>Estes termos valem para a empresa que oferece seus serviços em {{ BRAND.name }} — pet shop com loja (com ou sem taxi dog) ou pet móvel. Quem aceita é o <strong>dono, em nome da empresa</strong>: um aceite por empresa vale para todos os donos dela. Veja também a <a href="{% url 'politica_de_privacidade' %}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Política de privacidade</a>.</p>
+<section id="secao-1" aria-labelledby="titulo-secao-1">
+<h2 id="titulo-secao-1">1. O que {{ BRAND.name }} faz — e o que não faz</h2>
+<p>{{ BRAND.name }} <strong>conecta</strong> tutores a pet shops: mostra seu pet shop na busca, recebe as reservas e organiza a sua agenda, a fila e o taxi dog.</p>
+<p><strong>{{ BRAND.name }} não presta o serviço.</strong> O atendimento, os profissionais, o veículo do taxi dog, a van do pet móvel, o cuidado com o pet e as licenças e obrigações do seu negócio são responsabilidade da sua empresa.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-2" aria-labelledby="titulo-secao-2">
+<h2 id="titulo-secao-2">2. Período de teste e custo</h2>
+<ul>
+    <li>{{ BRAND.name }} está em teste. Funcionalidades podem mudar, entrar ou sair, e pode haver falhas.</li>
+    <li><strong>Sem custo por enquanto.</strong> Durante o teste não há mensalidade nem comissão. <strong>Isso não é uma promessa de gratuidade para sempre:</strong> qualquer cobrança futura será avisada com antecedência e só valerá depois de você aceitar uma versão nova destes termos.</li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-3" aria-labelledby="titulo-secao-3">
+<h2 id="titulo-secao-3">3. Cadastro e análise</h2>
+<ul>
+    <li>O cadastro pede dados verdadeiros da empresa: <strong>CNPJ, razão social</strong>, nome exibido ao tutor, telefone, onde atende, equipe, vans ou veículo e <strong>chave Pix</strong>. A chave Pix precisa ser da empresa — <strong>chave no formato de CPF não é aceita</strong>.</li>
+    <li><strong>Todo cadastro passa por análise manual</strong> da equipe {{ BRAND.de }}. A recusa sempre vem com o motivo, e você pode corrigir e enviar de novo.</li>
+    <li><strong>Trocar CNPJ, chave Pix ou endereço da loja também passa por análise.</strong> Até a aprovação, vale o que já estava aprovado: seu pet shop continua na busca, recebendo na chave atual.</li>
+    <li>A equipe {{ BRAND.de }} pode <strong>pausar</strong> seu pet shop. Pausado, ele sai da busca e não recebe reservas novas; <strong>as reservas já feitas continuam valendo e devem ser atendidas.</strong></li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-4" aria-labelledby="titulo-secao-4">
+<h2 id="titulo-secao-4">4. Contas da equipe</h2>
+<ul>
+    <li>O dono pode criar logins para a equipe (motorista e banhista entram como operador). <strong>O dono é responsável pelos logins que cria</strong> e por desativar quem sai.</li>
+    <li>O operador vê a agenda, a fila e o taxi dog — o serviço, o pet, o horário, o endereço e o celular do tutor. <strong>Não vê valores, extrato nem custos.</strong></li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-5" aria-labelledby="titulo-secao-5">
+<h2 id="titulo-secao-5">5. Pagamento: Pix direto para a sua empresa</h2>
+<ul>
+    <li>O tutor paga <strong>antecipado, por Pix, direto na chave da sua empresa.</strong> {{ BRAND.name }} não recebe, não guarda e não repassa esse dinheiro.</li>
+    <li><strong>Confirme com "Recebi o Pix" só depois de ver o valor no seu extrato.</strong> O tutor tem 20 minutos para pagar; sem a sua confirmação nesse prazo, <strong>a reserva expira sozinha</strong> e o horário volta a ficar livre. Não há confirmação depois do prazo.</li>
+    <li>Se o Pix não chegar, você pode <strong>cancelar por falta de pagamento</strong> até a reserva expirar.</li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-6" aria-labelledby="titulo-secao-6">
+<h2 id="titulo-secao-6">6. Devoluções — obrigação do pet shop</h2>
+<p>Como o dinheiro está com a sua empresa, <strong>é ela quem devolve, pelo Pix, em até 24 horas</strong>, nestes casos:</p>
+<div class="legal-tabela"><table>
+    <thead><tr><th scope="col">Situação</th><th scope="col">Quanto devolver</th></tr></thead>
+    <tbody>
+        <tr><td>Tutor cancela ou remarca com <strong>mais de 4 horas</strong></td><td><strong>tudo</strong></td></tr>
+        <tr><td>Tutor <strong>cancela com menos de 4 horas</strong></td><td><strong>75%</strong> (a empresa fica com 25%)</td></tr>
+        <tr><td>Tutor <strong>não comparece</strong></td><td><strong>50%</strong> (a empresa fica com 50%)</td></tr>
+        <tr><td><strong>Seu pet shop cancela</strong> — inclusive fechando o dia ou um horário com cliente</td><td><strong>tudo</strong></td></tr>
+        <tr><td>Tutor cancela por um <strong>pedido de remarcação</strong> seu (mudança de horário ou roteiro)</td><td><strong>tudo</strong></td></tr>
+        <tr><td>Atendimento <strong>atrasa mais de 1h30</strong> e o tutor recusa</td><td><strong>tudo</strong></td></tr>
+        <tr><td><strong>Contestação</strong> de não comparecimento aceita pela equipe {{ BRAND.de }}</td><td>o que a decisão da equipe indicar</td></tr>
+        <tr><td>Tutor pagou <strong>depois que a reserva expirou</strong> ou depois de você cancelar por falta de pagamento</td><td><strong>tudo</strong></td></tr>
+    </tbody>
+</table></div>
+<p>Os percentuais são sobre o valor de cada pet cancelado. As telas mostram o valor exato de cada devolução.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-7" aria-labelledby="titulo-secao-7">
+<h2 id="titulo-secao-7">7. Agenda e atendimento</h2>
+<ul>
+    <li><strong>Mantenha horários, vagas e catálogo em dia.</strong> O tutor reserva no que você abriu.</li>
+    <li><strong>Fechar um horário ou dia que já tem cliente é cancelamento do pet shop</strong>, com motivo de uma lista (saúde, problema no veículo, problema no estabelecimento, falta de profissional ou outro, com texto).</li>
+    <li><strong>Mudar o horário da loja ou o roteiro da van</strong> quando isso atinge clientes gera um pedido de remarcação a eles. Sem resposta do tutor, <strong>o horário reservado continua valendo</strong> e deve ser atendido.</li>
+    <li><strong>Atraso:</strong> passando de 1h30 do horário reservado, o tutor é consultado e pode recusar. O painel avisa você meia hora antes.</li>
+    <li><strong>Peso:</strong> se o pet tiver peso diferente do cadastro, registre a medição na conclusão. O perfil do pet é corrigido para as próximas reservas; <strong>o atendimento do dia não é cobrado de novo</strong>.</li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-8" aria-labelledby="titulo-secao-8">
+<h2 id="titulo-secao-8">8. Não comparecimento</h2>
+<p>Registrar que o tutor não compareceu tem efeito no dinheiro dele. Por isso:</p>
+<ul>
+    <li><strong>só é possível depois do prazo de chegada</strong> (fim do horário reservado mais 15 minutos) e <strong>até o fim do dia</strong>;</li>
+    <li>no taxi dog, a busca não realizada só pode ser marcada com chegada registrada, aviso enviado, ligação ao tutor registrada e 15 minutos de espera;</li>
+    <li>o tutor pode <strong>contestar em até 24 horas</strong>, e a equipe {{ BRAND.de }} decide com base no que ficou registrado. <strong>Registre só o que aconteceu de fato.</strong></li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-9" aria-labelledby="titulo-secao-9">
+<h2 id="titulo-secao-9">9. Dados do tutor e do pet</h2>
+<ul>
+    <li>Sua empresa recebe nome, celular, dados dos pets, observações e, no taxi dog e no pet móvel, o endereço do tutor. <strong>Use esses dados só para prestar o serviço reservado e falar com o tutor sobre ele.</strong> Não os repasse a terceiros.</li>
+    <li>O que sua equipe registra — <strong>"O que foi feito"</strong>, o <strong>peso medido</strong>, os horários do atendimento, as <strong>ligações ao tutor</strong> no taxi dog e o não comparecimento — fica guardado com o nome de quem registrou e o horário, e pode ser visto pelo tutor e pela equipe {{ BRAND.de }}. Escreva com respeito e só o que for necessário ao atendimento.</li>
+    <li>Os custos que você lança na área de custos aparecem só para o dono no painel.</li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-10" aria-labelledby="titulo-secao-10">
+<h2 id="titulo-secao-10">10. Avaliações</h2>
+<p>O tutor pode avaliar seu pet shop depois do atendimento. Sua empresa não edita nem apaga avaliações. A nota aparece na busca a partir de 10 avaliações.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-11" aria-labelledby="titulo-secao-11">
+<h2 id="titulo-secao-11">11. Mudanças nestes termos</h2>
+<p>Quando estes termos mudarem, publicamos uma versão nova, com a data, e o dono aceita de novo pela empresa. <strong>Enquanto a versão nova não for aceita, o pet shop cumpre o que já está combinado</strong> — agenda, fila, taxi dog, "Recebi o Pix" e fechar o dia —, <strong>mas não altera catálogo, vagas, dados do pet shop nem custos.</strong> A equipe (operadores) trabalha normalmente.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-12" aria-labelledby="titulo-secao-12">
+<h2 id="titulo-secao-12">12. Saída</h2>
+<p>Sua empresa pode deixar a plataforma falando com a equipe {{ BRAND.de }}. <strong>As reservas já feitas devem ser atendidas ou canceladas pelas regras acima, com as devoluções devidas.</strong></p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-13" aria-labelledby="titulo-secao-13">
+<h2 id="titulo-secao-13">13. Lei e contato</h2>
+<p>Estes termos seguem a lei brasileira. Dúvidas: <strong>{{ CONTATO_EQUIPE }}</strong>.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>

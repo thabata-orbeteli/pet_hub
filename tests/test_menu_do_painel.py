@@ -435,5 +435,7 @@ def test_sem_contato_configurado_fale_com_a_equipe_nao_tem_link(client, duas_emp
     html = _html(client.get(reverse("agenda_do_dia")))
     rodape = re.search(r"<div[^>]*data-rodape-menu>.*?</div>", html, re.S).group(0)
 
-    assert "Fale com a equipe" in rodape and "href" not in rodape
+    # T-079: o fim do menu ganhou os links dos documentos; o "Fale com a equipe" segue sem link.
+    fale = re.search(r"<(\w+)[^>]*>Fale com a equipe[^<]*</\1>", rodape).group(0)
+    assert fale.startswith("<p") and "href" not in fale
 

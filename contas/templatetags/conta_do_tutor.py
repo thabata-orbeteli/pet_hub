@@ -6,7 +6,10 @@ de parada. A pergunta é a mesma do `contas.acesso.exige_cliente` — tem `Perfi
 
 from django import template
 
+from contas import documentos_legais
+from contas.acesso import pendencias_do_pedido
 from contas.models import Membro, PerfilCliente
+from nucleo.contato import contato_da_equipe as _contato_da_equipe
 
 register = template.Library()
 
@@ -24,3 +27,21 @@ def eh_dono(usuario):
     Meu pet shop"* (T-075, `docs/arch/telas.md` §17.11.19 item 11): o tutor que também é
     dono vê *"Meu pet shop"* no cabeçalho. O login da equipe (`OPERADOR`) não é tutor."""
     return bool(usuario.is_authenticated and Membro.objects.filter(user=usuario, papel=Membro.Papel.DONO).exists())
+
+
+@register.simple_tag(takes_context=True)
+def pendencias_de_aceite(context):
+    """O que falta o usuário logado aceitar (T-079) — a faixa *"Para continuar usando
+    tudo, aceite os termos atualizados."* (A3, A4). Uma vez por requisição
+    (`documentos_legais.pendencias_do_pedido`); sem `request` no contexto, nada."""
+    request = context.get("request")
+    if request is None:
+        return documentos_legais.SEM_PENDENCIA
+    return pendencias_do_pedido(request)
+
+
+@register.simple_tag
+def contato_da_equipe():
+    """O *"Fale com a equipe"* do rodapé do tutor (T-079), o mesmo contato configurado do
+    fim do menu do painel (`nucleo.contato`)."""
+    return _contato_da_equipe()

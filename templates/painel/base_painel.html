@@ -14,7 +14,7 @@
         {% if menu.troca %}<div class="px-2 pt-3">{% include "painel/_troca_de_conta.html" with estreita=True %}</div>{% endif %}
         <nav aria-label="Menu do painel" class="mt-3 flex flex-col gap-1 px-2" data-menu="lateral">
             {% for item in menu.itens %}
-            <a href="{% url item.url_name %}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-toque flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-semibold xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-base {% if item.atual %}bg-brand-primary text-brand-primary-fg{% else %}text-text-main{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}<span class="xl:hidden">{{ item.curto }}</span><span class="hidden xl:inline">{{ item.rotulo }}</span></a>
+            <a href="{{ item.href }}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-toque flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-semibold xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-base {% if item.atual %}bg-brand-primary text-brand-primary-fg{% else %}text-text-main{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}<span class="xl:hidden">{{ item.curto }}</span><span class="hidden xl:inline">{{ item.rotulo }}</span>{% if item.travado %}{% include "painel/_travado.html" %}{% endif %}</a>
             {% endfor %}
         </nav>
         <div class="mt-auto space-y-2 px-2 pb-4 pt-6">
@@ -36,6 +36,8 @@
         </header>
 
         <main class="mx-auto {% block largura %}max-w-md{% endblock %} px-4 py-6">
+            {# T-079 (A4): o dono sem o novo aceite vê a faixa no topo de toda tela liberada. #}
+            {% if menu.aceite_pendente %}{% include "legal/_faixa_de_aceite.html" %}{% endif %}
             {% if menu.falta_catalogo %}{% include "painel/_falta_para_a_busca.html" with unidade=menu.falta_catalogo %}{% endif %}
             {% include "_mensagens.html" %}
 
@@ -46,7 +48,7 @@
     {% if menu %}
     <nav aria-label="Menu do painel" class="fixed inset-x-0 bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t border-border bg-surface-raised md:hidden" data-menu="barra">
         {% for item in menu.barra %}
-        <a href="{% url item.url_name %}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-16 min-h-toque flex-col items-center justify-center gap-1 text-xs font-semibold {% if item.atual %}text-brand-primary{% else %}text-text-muted{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}{{ item.curto }}</a>
+        <a href="{{ item.href }}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-16 min-h-toque flex-col items-center justify-center gap-1 text-xs font-semibold {% if item.atual %}text-brand-primary{% else %}text-text-muted{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}{{ item.curto }}{% if item.travado %}<span class="sr-only"> — aceite os termos</span>{% endif %}</a>
         {% endfor %}
         {% if menu.dono %}
         {# "Mais" (N2): sem JavaScript — o <details> abre a folha com o resto do menu, a troca de conta, o fim do menu e o "Sair". #}
@@ -57,7 +59,7 @@
                 {% if menu.troca %}<div class="mt-3">{% include "painel/_troca_de_conta.html" %}</div>{% endif %}
                 <nav aria-label="Mais itens do painel" class="mt-3 divide-y divide-border">
                     {% for item in menu.mais %}
-                    <a href="{% url item.url_name %}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-toque items-center gap-3 px-1 text-base font-semibold {% if item.atual %}text-brand-primary{% else %}text-text-main{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}{{ item.rotulo }}</a>
+                    <a href="{{ item.href }}"{% if item.atual %} aria-current="page"{% endif %} data-item="{{ item.chave }}" class="flex min-h-toque items-center gap-3 px-1 text-base font-semibold {% if item.atual %}text-brand-primary{% else %}text-text-main{% endif %}">{% include "painel/_icone.html" with nome=item.chave %}{{ item.rotulo }}{% if item.travado %}{% include "painel/_travado.html" with texto=True %}{% endif %}</a>
                     {% endfor %}
                 </nav>
                 <div class="mt-3 border-t border-border pt-3">{% include "painel/_rodape_do_menu.html" with contato=menu.contato %}</div>

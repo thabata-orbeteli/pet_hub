@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% comment %}A tela de novo aceite — T-079 · `docs/arch/telas.md` §17.11.21 itens 4–7 · `termos-e-privacidade.html` A1 (tutor), A2 e A6 (dono), A5 (os dois papéis), A7 (tablet), A8 (mudou só um). Lista só o que mudou, cada documento com a versão dele. "Aceitar e continuar" segue para onde a pessoa ia; sem aceitar, a linha diz o que continua liberado. Coluna de até 480 px nos três tamanhos.{% endcomment %}
+
+{% block title %}Termos atualizados · {{ BRAND.name }}{% endblock %}
+{% block nav %}{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-[480px] space-y-4 py-2" data-novo-aceite>
+    <h1 class="font-display text-[24px] font-bold leading-tight">{{ titulo }}</h1>
+    <ul class="list-none rounded-xl border border-border bg-surface-raised px-4">
+        {% for documento in documentos %}
+        <li class="border-t border-border first:border-t-0">
+            <a href="{{ documento.url }}" class="flex min-h-14 min-h-toque items-center justify-between gap-2 py-1 text-base font-semibold text-brand-primary" data-documento="{{ documento.rotulo }}">
+                <span>{{ documento.rotulo }}<span class="block text-sm font-normal text-text-main">Versão de {{ documento.versao_de|date:"d/m/Y" }}</span></span>
+                <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+
+    <form method="post" action="{% url 'novo_aceite' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% for documento in documentos %}<input type="hidden" name="documento" value="{{ documento.uuid }}">{% endfor %}
+        <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-5 text-base font-semibold text-brand-primary-fg">Aceitar e continuar</button>
+    </form>
+
+    <p class="pt-2 text-base" data-o-que-continua>{% if os_dois %}Quem tem os dois papéis aceita os dois termos de uma vez.{% elif dono %}Sem aceitar, a agenda, a fila, o taxi dog, "Recebi o Pix" e fechar o dia continuam funcionando. Catálogo, vagas, dados do pet shop e custos ficam fechados até aceitar.{% else %}Sem aceitar, dá para ver e cancelar seus agendamentos, pagar um Pix pendente, sair ou excluir a conta.{% endif %}</p>
+
+    {% if tutor %}
+    <a href="{% url 'meus_agendamentos' %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 text-base font-semibold text-brand-primary">Ver meus agendamentos</a>
+    {% elif dono %}
+    <a href="{% url 'agenda_do_dia' %}" class="flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 text-base font-semibold text-brand-primary">Ir para a agenda do dia</a>
+    {% endif %}
+
+    <div class="flex justify-center gap-6">
+        <form method="post" action="{% url 'sair' %}">
+            {% csrf_token %}
+            <button type="submit" class="flex min-h-toque items-center text-base font-semibold text-text-main">Sair</button>
+        </form>
+        {% if pode_excluir %}<a href="{% url 'excluir_conta' %}" class="flex min-h-toque items-center text-base font-semibold text-text-main underline">Excluir minha conta</a>{% endif %}
+    </div>
+</div>
+{% endblock %}

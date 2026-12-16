@@ -78,7 +78,7 @@ from agendamentos.services.reserva import (
 )
 from catalogo.services import servicos_aplicaveis, servicos_oferecidos
 from contas import limites
-from contas.acesso import exige_cliente
+from contas.acesso import aceite_do_tutor, exige_cliente
 from contas.models import Endereco, PerfilCliente
 from contas.views import endereco_ou_404, formulario_de_endereco
 from fornecedores.models import Fornecedor
@@ -194,6 +194,7 @@ def _ordem_da_busca(pedida, motivo_distancia, motivo_preco):
     return [(ordem.value, ordem.label, motivos[ordem]) for ordem in Ordem], escolhida
 
 
+@aceite_do_tutor
 def busca(request):
     """Tela de busca (E3.5 C2, §17.2) — PÚBLICA desde 14/11/2026 (§3.8.7): o
     visitante busca pet shops sem conta; pet e login só são exigidos no
@@ -349,6 +350,7 @@ def busca(request):
 
 
 @require_POST
+@aceite_do_tutor
 def escolher_regiao(request):
     """Escolhe a região da busca (§3.8.7) — a ÚNICA porta que grava a escolha, e
     só por POST: um botão de cidade (`cidade`, o uuid público, §4.2) ou o CEP
@@ -482,6 +484,7 @@ def _montar_e_avisar(request, fornecedor, perfil):
 
 @exige_cliente
 @require_GET
+@aceite_do_tutor
 def carrinho(request, fornecedor_uuid):
     """O carrinho (E3.5 C3, §17.2) — um bloco por pet, o preço de cada um vindo de
     `compor_atendimento`. Nenhuma função nova na camada de serviço (§17.3).
@@ -518,6 +521,7 @@ def carrinho(request, fornecedor_uuid):
 
 @exige_cliente
 @require_POST
+@aceite_do_tutor
 def carrinho_adicionar_pet(request, fornecedor_uuid):
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     pet = _pet_do_tutor(_perfil(request), request.POST.get("pet"))
@@ -527,6 +531,7 @@ def carrinho_adicionar_pet(request, fornecedor_uuid):
 
 @exige_cliente
 @require_POST
+@aceite_do_tutor
 def carrinho_pet(request, fornecedor_uuid, pet_uuid):
     """O formulário do bloco: serviços marcados e observação, juntos. Quem
     desmarca tudo manda sem `servico` — o formulário é o estado inteiro do pet.
@@ -567,6 +572,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_uuid):
 
 @exige_cliente
 @require_POST
+@aceite_do_tutor
 def carrinho_remover_pet(request, fornecedor_uuid, pet_uuid):
     fornecedor = _fornecedor_aprovado(fornecedor_uuid)
     pet = get_object_or_404(Pet, uuid=pet_uuid, cliente=_perfil(request))
@@ -579,6 +585,7 @@ OPCOES_IDA_E_VOLTA = {"0": False, "1": True}
 
 @exige_cliente
 @require_POST
+@aceite_do_tutor
 def carrinho_ida_e_volta(request, fornecedor_uuid):
     """O "Ida e volta" do Pet Shop (T-011): `taxi_dog` "0" (*"Eu levo até a loja"*)
     ou "1" (taxi dog) e, com taxi dog, o `endereco` onde buscar. Opção fora dessas
@@ -636,6 +643,7 @@ def _pede_endereco(fornecedor):
 
 @exige_cliente
 @require_POST
+@aceite_do_tutor
 def carrinho_endereco(request, fornecedor_uuid):
     """Escolhe o endereço do atendimento do Pet Móvel (T-062, `carrinho.html` 12 e
     17): `endereco` é o `uuid` (§4.2, regra da T-081). Endereço de outro tutor: 404,
@@ -674,6 +682,7 @@ def _cidade_que_o_fornecedor_nao_atende(fornecedor):
 
 @exige_cliente
 @require_http_methods(["GET", "POST"])
+@aceite_do_tutor
 def carrinho_endereco_novo(request, fornecedor_uuid):
     """*"Adicionar endereço"* no carrinho (`carrinho.html` 13–15, 22–24): o mesmo
     formulário da conta, com a recusa da cidade que este fornecedor não atende. O
@@ -736,6 +745,7 @@ def _rotulo_todos(n_pets):
 
 @exige_cliente
 @require_http_methods(["GET", "POST"])
+@aceite_do_tutor
 def escolher_horario(request, fornecedor_uuid):
     """A escolha de horário (E3.5 C4, §17.2): as vagas por dia, em faixa de
     ~10 min (§4.18), e o multi-pet tudo-ou-nada (§10.5). Só abre com o carrinho
@@ -1042,6 +1052,7 @@ class _PrecoMudou(Exception):
 
 @exige_cliente
 @require_http_methods(["GET", "POST"])
+@aceite_do_tutor
 def confirmar(request, fornecedor_uuid):
     """A C5 (T-013): revisão, seletor de pagamento e o `POST` que cria a reserva.
 
@@ -1214,6 +1225,7 @@ def reserva_criada(request, reserva_uuid):
 
 @exige_cliente
 @require_GET
+@aceite_do_tutor
 def carrinho_agendar(request, fornecedor_uuid):
     """*"Agendar {o pet}"* e *"Agendar de novo"* (§17.10 c; `checkout-pix.html` S4, E1):
     recoloca os pets no carrinho DESTE pet shop. GET, como o link da busca — funciona

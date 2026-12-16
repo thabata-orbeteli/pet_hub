@@ -32,7 +32,7 @@ from agendamentos.services.pix_do_fornecedor import SoODono
 from agendamentos.services.remarcacao import RemarcacaoInvalida
 from agendamentos.services.reserva import ErroDeReserva
 from agendamentos.services.vagas_e_horarios import MOTIVO_MAX, grade_de_horarios, hora_curta
-from contas.acesso import exige_cliente, exige_membro, perfil_do_tutor, unidade_do_dono
+from contas.acesso import aceite_do_dono, exige_cliente, exige_membro, perfil_do_tutor, unidade_do_dono
 from contas.models import Membro
 from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
@@ -224,6 +224,7 @@ def _e_uuid(valor):
 
 @require_http_methods(["GET"])
 @exige_membro
+@aceite_do_dono
 def minha_confiabilidade(request):
     """Sa–Sc, S2 — estágio 1 (`cancelamentos.md` §8): só o dono vê."""
     fornecedor = unidade_do_dono(request)

@@ -12,10 +12,13 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Permission
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, HttpResponse
+from django.shortcuts import redirect
 
 from fornecedores.models import Fornecedor
 
+from . import documentos_legais
+from .views_legais import com_proximo
 from .models import Membro, PerfilCliente
 
 
@@ -97,3 +100,55 @@ def unidade_do_dono(request):
     if fornecedor is None:
         raise Http404
     return fornecedor
+
+
+def pendencias_do_pedido(request):
+    """`documentos_legais.pendencias(request.user)` uma vez por requisição — o cabeçalho, a faixa, o menu e
+    a trava perguntam a mesma coisa."""
+    if not hasattr(request, "_pendencias_de_aceite"):
+        request._pendencias_de_aceite = documentos_legais.pendencias(request.user)
+    return request._pendencias_de_aceite
+
+
+# ─── Sem o novo aceite, só o combinado (T-079 · `docs/arch/telas.md` §17.11.21 item 7) ───
+
+
+def _ao_novo_aceite(request):
+    """A tela de novo aceite, com a volta para onde a pessoa ia. No htmx, o
+    `HX-Redirect` leva a página inteira — um 302 seria trocado só no pedaço da tela."""
+    destino = com_proximo("novo_aceite", request.get_full_path() if request.method == "GET" else "")
+    if request.headers.get("HX-Request"):
+        resposta = HttpResponse(status=204)
+        resposta["HX-Redirect"] = destino
+        return resposta
+    return redirect(destino)
+
+
+def aceite_do_tutor(view):
+    """Reserva nova pede os termos de uso e a política vigentes: a busca e o caminho do
+    carrinho levam à tela de novo aceite (A3). Meus agendamentos (ver, cancelar, pagar o
+    Pix), os documentos, sair e excluir a conta seguem livres — essas views não usam
+    esta trava. O visitante e quem não é tutor passam."""
+
+    @functools.wraps(view)
+    def envolvida(request, *args, **kwargs):
+        if not pendencias_do_pedido(request).tutor_em_dia:
+            return _ao_novo_aceite(request)
+        return view(request, *args, **kwargs)
+
+    return envolvida
+
+
+def aceite_do_dono(view):
+    """Catálogo, vagas e horários, dados do pet shop (com a chave Pix e os logins), custos,
+    resultado e confiabilidade pedem os termos para pet shops e a política vigentes (A4).
+    Agenda, fila, taxi dog, *"Recebi o Pix"* e fechar o dia não usam esta trava. O
+    `OPERADOR` nunca tem pendência — e essas telas já são 403 para ele."""
+
+    @functools.wraps(view)
+    def envolvida(request, *args, **kwargs):
+        if not pendencias_do_pedido(request).dono_em_dia:
+            return _ao_novo_aceite(request)
+        return view(request, *args, **kwargs)
+
+    return envolvida

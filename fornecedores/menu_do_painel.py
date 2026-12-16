@@ -15,10 +15,17 @@ aparência; por isso os testes provam as duas coisas separadas.
   motorista (T-031); o do dono é a montagem (T-030).
 - **A troca *"Meus pets · Meu pet shop"*** só para quem é dono **e** tutor
   (§17.11.19 item 11).
+- **Sem o novo aceite** (T-079, `docs/arch/telas.md` §17.11.21 item 7 · A4): os itens
+  fechados continuam no menu, tocáveis, com cadeado e *"aceite os termos"* — e levam à
+  tela de novo aceite. A trava de verdade é a da view (`contas.acesso.aceite_do_dono`).
 """
 
 import dataclasses
+from urllib.parse import urlencode
 
+from django.urls import reverse
+
+from contas.acesso import pendencias_do_pedido
 from contas.models import Membro, PerfilCliente
 from fornecedores.cadastro import tem_catalogo
 from fornecedores.models import Fornecedor
@@ -47,6 +54,10 @@ _ITEM_DA_TELA = {
 }
 _PREFIXOS = (("catalogo_", "catalogo"), ("dados_", "dados"), ("fila_", "agenda"))
 
+# O que fica fechado para o dono sem o novo aceite (A4): o resto — agenda, fila, taxi
+# dog, "Recebi o Pix", fechar o dia — continua.
+TRAVADOS_SEM_ACEITE = frozenset({"vagas", "catalogo", "resultado", "custos", "confiabilidade", "dados"})
+
 # Quantos itens cabem na barra de baixo do celular antes do "Mais" (N1–N4).
 ITENS_NA_BARRA = 2
 
@@ -58,6 +69,14 @@ class Item:
     curto: str  # o da barra do celular e do tablet (N1, N6): "Agenda", "Dados"
     url_name: str
     atual: bool = False
+    travado: bool = False  # T-079: sem o novo aceite, leva à tela de aceite (A4)
+
+    @property
+    def href(self):
+        url = reverse(self.url_name)
+        if self.travado:
+            return f"{reverse('novo_aceite')}?{urlencode({'next': url})}"
+        return url
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -68,6 +87,7 @@ class Menu:
     troca: bool  # "Meus pets · Meu pet shop" (N2, N9)
     falta_catalogo: object  # a unidade sem catálogo (faixa N1, item 6), ou None
     contato: object
+    aceite_pendente: bool = False  # T-079: a faixa "aceite os termos atualizados" (A4)
 
     @property
     def barra(self):
@@ -136,7 +156,11 @@ def montar_menu(request):
         if taxi_dog:
             lista.append(("taxi_dog", "Taxi dog", "Taxi dog", "motorista"))
 
-    itens = tuple(Item(chave, rotulo, curto, url_name, atual=chave == atual) for chave, rotulo, curto, url_name in lista)
+    aceite_pendente = dono and not pendencias_do_pedido(request).dono_em_dia
+    itens = tuple(
+        Item(chave, rotulo, curto, url_name, atual=chave == atual, travado=aceite_pendente and chave in TRAVADOS_SEM_ACEITE)
+        for chave, rotulo, curto, url_name in lista
+    )
     falta = None
     if dono:
         falta = next((u for u in unidades if not tem_catalogo(u)), None)
@@ -147,4 +171,5 @@ def montar_menu(request):
         troca=dono and PerfilCliente.objects.filter(user=usuario).exists(),
         falta_catalogo=falta,
         contato=contato_da_equipe(),
+        aceite_pendente=aceite_pendente,
     )

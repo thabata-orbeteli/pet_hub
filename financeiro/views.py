@@ -22,7 +22,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from contas.acesso import exige_membro, unidade_do_dono
+from contas.acesso import aceite_do_dono, exige_membro, unidade_do_dono
 from fornecedores.models import Fornecedor
 
 from .models import CategoriaCusto, CustoFornecedor
@@ -123,6 +123,7 @@ def _navegacao(fornecedor, mes, nome):
 
 
 @exige_membro
+@aceite_do_dono
 def resultado(request):
     fornecedor = unidade_do_dono(request)
     mes = _mes_pedido(request)
@@ -147,6 +148,7 @@ def resultado(request):
 
 
 @exige_membro
+@aceite_do_dono
 def relatorio(request):
     """Ra–Rc, R2a–R2c — `?periodo=hoje|semana|mes`. Só o dono (§16.2): o OPERADOR
     não vê dinheiro."""
@@ -169,6 +171,7 @@ def relatorio(request):
 
 
 @exige_membro
+@aceite_do_dono
 def custos(request):
     fornecedor = unidade_do_dono(request)
     mes = _mes_pedido(request)
@@ -387,6 +390,7 @@ def _confirmacao_de_salvar(meses, titulo):
 
 @exige_membro
 @require_http_methods(["GET", "POST"])
+@aceite_do_dono
 def custo_novo(request):
     fornecedor = unidade_do_dono(request)
     mes_da_lista = _mes_pedido(request)
@@ -419,6 +423,7 @@ def custo_novo(request):
 
 @exige_membro
 @require_http_methods(["GET", "POST"])
+@aceite_do_dono
 def custo_editar(request, custo_uuid):
     fornecedor = unidade_do_dono(request)
     custo = _custo(fornecedor, custo_uuid)
@@ -472,6 +477,7 @@ def custo_editar(request, custo_uuid):
 
 @exige_membro
 @require_http_methods(["GET", "POST"])
+@aceite_do_dono
 def custo_parar(request, custo_uuid):
     """Mock 8, 21: *"Parar a partir de qual mês?"* e a confirmação, que diz até quando
     o custo fica e quais mudanças marcadas saem junto."""
@@ -522,6 +528,7 @@ def custo_parar(request, custo_uuid):
 
 @exige_membro
 @require_http_methods(["GET", "POST"])
+@aceite_do_dono
 def custo_apagar(request, custo_uuid):
     """Mock 10: confirmação com o valor e o mês; num mês que já passou, a frase diz
     que muda o resultado dele. Só o avulso se apaga."""

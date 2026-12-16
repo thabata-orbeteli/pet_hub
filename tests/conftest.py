@@ -46,6 +46,28 @@ def _worker_desligado(settings):
     settings.PETHUB_WORKER_ATIVO = False
 
 
+@pytest.fixture
+def aceite_de_verdade():
+    """Pede as travas do aceite (T-079) de verdade — os testes de
+    `tests/test_documentos_legais.py` e quem mais provar o aceite."""
+
+
+@pytest.fixture(autouse=True)
+def _documentos_legais_aceitos(request, monkeypatch):
+    """T-079: sem o novo aceite, o tutor não reserva e o dono não edita o catálogo. Os
+    tutores e donos da suíte nascem sem aceite (são criados direto no ORM), e a trava
+    os mandaria todos à tela de aceite. Aqui todos estão em dia — salvo quem pede
+    `aceite_de_verdade`, onde a regra roda inteira.
+
+    O patch é no ponto único que as travas, a faixa e o menu perguntam
+    (`documentos_legais.pendencias`); o login também pergunta a ele."""
+    if "aceite_de_verdade" in request.fixturenames:
+        return
+    from contas import documentos_legais
+
+    monkeypatch.setattr(documentos_legais, "pendencias", lambda usuario: documentos_legais.SEM_PENDENCIA)
+
+
 @pytest.fixture(autouse=True)
 def _viacep_do_endereco_sem_rede(monkeypatch):
     """Gravar endereço consulta o ViaCEP pelo bairro (§3.8.1, T-009). Nenhum teste

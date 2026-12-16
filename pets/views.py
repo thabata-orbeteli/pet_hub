@@ -17,7 +17,7 @@ from agendamentos.services.pet_que_faleceu import (
     informar_falecimento,
     reservas_afetadas,
 )
-from contas.acesso import exige_cliente, perfil_do_tutor
+from contas.acesso import aceite_do_tutor, exige_cliente, perfil_do_tutor
 from contas.forms import MENSAGEM_ALTERACOES_SALVAS
 from nucleo.templatetags.apresentacao import com_artigo
 
@@ -93,6 +93,7 @@ def _contexto(post=None, formulario=None, pet=None):
 
 @exige_cliente
 @require_http_methods(["GET", "POST"])
+@aceite_do_tutor  # T-079: dado novo pede a política vigente (§17.11.21 item 7)
 def cadastro_pet(request):
     """Cadastro do pet (E3.5, `docs/arch/telas.md` §17.11.9) — uma página, três
     blocos. O botão fica sempre ativo; a validação é do servidor e devolve o que o

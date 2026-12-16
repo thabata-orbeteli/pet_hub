@@ -1,0 +1,108 @@
+{% comment %}Política de privacidade — VERSÃO 1, texto provisório da T-078 (`docs/legal/`), publicado pela T-079. NÃO EDITE: o texto aceito é este, e o hash dele está em `contas/documentos_legais.py`. Mudar o texto = arquivo novo com a versão seguinte, num PR (`docs/arch/modelagem-dados.md` §3.1.1).{% endcomment %}
+<p>Esta política diz, em português claro, quais dados {{ BRAND.name }} guarda, para quê, com quem eles são compartilhados e o que você pode pedir. Vale para tutores, pet shops e as equipes dos pet shops.</p>
+<section id="secao-1" aria-labelledby="titulo-secao-1">
+<h2 id="titulo-secao-1">1. Quem cuida dos seus dados</h2>
+<p>O responsável pelos dados tratados na plataforma é <strong>{{ LEGAL.razao_social }}</strong>, CNPJ <strong>{{ LEGAL.cnpj }}</strong>. Para qualquer assunto de privacidade, o canal é <strong>{{ CONTATO_PRIVACIDADE }}</strong>.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-2" aria-labelledby="titulo-secao-2">
+<h2 id="titulo-secao-2">2. Que dados guardamos</h2>
+<h3>Se você é tutor</h3>
+<ul>
+    <li><strong>Conta:</strong> nome, celular, e-mail e senha. A senha é guardada de forma cifrada — ninguém da equipe consegue lê-la.</li>
+    <li><strong>Endereços:</strong> CEP, rua, número, complemento, bairro, cidade e um apelido (como "Casa"). O endereço é pedido na primeira reserva que precisa dele — taxi dog ou pet móvel.</li>
+    <li><strong>Pets:</strong> nome, espécie, raça, sexo, peso, porte, pelagem, mês e ano de nascimento, se é castrado, se está acostumado com banho, se é bravo, se tem necessidades especiais, problemas de saúde e observações que você escreveu.</li>
+    <li><strong>Reservas:</strong> pet shop, serviços, horários, valores, a observação que você deixou para o atendimento, cancelamentos, remarcações e respostas a consultas. Quando há taxi dog ou pet móvel, a reserva guarda <strong>uma cópia do endereço daquele dia</strong>, para que o histórico continue verdadeiro mesmo se você mudar o endereço depois.</li>
+    <li><strong>Avaliações e contestações</strong> que você escreveu.</li>
+</ul>
+<h3>O que o pet shop registra sobre você e seu pet</h3>
+<p>Durante o atendimento, a equipe do pet shop registra, com o nome de quem registrou e o horário:</p>
+<ul>
+    <li><strong>"O que foi feito"</strong> no atendimento (texto livre do profissional);</li>
+    <li>o <strong>peso medido</strong> do pet — que atualiza o perfil do pet, e você é avisado;</li>
+    <li>os horários de chegada, início e fim do atendimento;</li>
+    <li>no taxi dog, as <strong>ligações feitas a você</strong> e se conseguiram falar;</li>
+    <li>se você <strong>não compareceu</strong>.</li>
+</ul>
+<h3>Se você é de um pet shop</h3>
+<ul>
+    <li><strong>Empresa:</strong> CNPJ, razão social, nome exibido, telefone, chave Pix, endereço e localização da loja (só pet shop com loja), cidades e bairros atendidos, catálogo e preços.</li>
+    <li><strong>Pessoas:</strong> nome, e-mail e celular de quem tem login (donos e operadores); nome dos profissionais; placa das vans e do veículo do taxi dog.</li>
+    <li><strong>Custos e resultado</strong> que o dono lança no painel.</li>
+</ul>
+<h3>Dados técnicos</h3>
+<p>Um cookie de sessão, para manter você logado e guardar o carrinho enquanto navega, e um cookie de segurança dos formulários. <strong>Não usamos cookies de publicidade nem de análise de navegação.</strong> O servidor mantém registros técnicos de acesso, que podem incluir o endereço IP.</p>
+<h3>O que não guardamos</h3>
+<ul>
+    <li><strong>Número de cartão</strong> — no teste não há pagamento com cartão; quando houver, o número nunca ficará conosco.</li>
+    <li><strong>A localização exata da sua casa.</strong> Para calcular distâncias usamos o centro do bairro ou da cidade, nunca a coordenada do seu endereço.</li>
+    <li><strong>O CEP que você digita na busca sem estar logado</strong> — só guardamos a cidade e o bairro que ele indicou, enquanto você navega.</li>
+    <li><strong>CPF</strong> — não pedimos.</li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-3" aria-labelledby="titulo-secao-3">
+<h2 id="titulo-secao-3">3. Para que usamos</h2>
+<p>Para <strong>fazer a plataforma funcionar</strong>: criar sua conta, mostrar pet shops e preços para o seu pet, registrar a reserva, avisar sobre mudanças, permitir que o pet shop atenda, calcular o que é devolvido num cancelamento, analisar contestações e mostrar avaliações. A base legal é a <strong>execução do contrato</strong> com você (LGPD, art. 7º, V) e, para o que a lei manda guardar, o <strong>cumprimento de obrigação legal</strong>.</p>
+<p><strong>Não usamos seus dados para marketing</strong> e não os vendemos. Se um dia houver comunicação de marketing, ela só acontecerá com o seu consentimento.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-4" aria-labelledby="titulo-secao-4">
+<h2 id="titulo-secao-4">4. Com quem compartilhamos</h2>
+<ul>
+    <li><strong>O pet shop que você escolheu</strong> recebe o que ele precisa para atender: seu nome, celular, os dados do pet, as observações e, no taxi dog e no pet móvel, o endereço. Ele só pode usar esses dados para o atendimento reservado.</li>
+    <li><strong>Fornecedores de tecnologia</strong> que operam a plataforma por nós:</li>
+</ul>
+<div class="legal-tabela"><table>
+    <thead><tr><th scope="col">Fornecedor</th><th scope="col">Para quê</th><th scope="col">O que recebe</th><th scope="col">Onde</th></tr></thead>
+    <tbody>
+        <tr><td><strong>Render</strong></td><td>hospeda o aplicativo</td><td>todos os dados que passam pelo site</td><td>Estados Unidos</td></tr>
+        <tr><td><strong>Neon</strong> (na infraestrutura da Amazon Web Services)</td><td>banco de dados e suas cópias de segurança</td><td>todos os dados guardados</td><td>Estados Unidos</td></tr>
+        <tr><td><strong>Sentry</strong></td><td>registra erros do sistema</td><td>dados técnicos do erro; configurado para <strong>não</strong> enviar cookie, usuário, IP nem o conteúdo dos formulários</td><td>Estados Unidos</td></tr>
+        <tr><td><strong>Resend</strong></td><td>envia os e-mails da conta, como a recuperação de senha</td><td>seu e-mail, seu primeiro nome e o conteúdo do e-mail</td><td>Estados Unidos</td></tr>
+        <tr><td><strong>Cloudflare</strong></td><td>guarda cópias de segurança do banco, quando ativadas</td><td>todos os dados guardados, na cópia</td><td>Estados Unidos</td></tr>
+        <tr><td><strong>ViaCEP</strong></td><td>descobre o bairro a partir do CEP quando você salva um endereço</td><td><strong>só o CEP</strong>, sem nome nem qualquer identificação</td><td>Brasil</td></tr>
+    </tbody>
+</table></div>
+<ul>
+    <li><strong>Autoridades</strong>, quando a lei ou uma ordem judicial exigir.</li>
+</ul>
+<p><strong>WhatsApp:</strong> durante o teste, as mensagens automáticas por WhatsApp ainda não são enviadas. Quando passarem a ser, o celular e o texto da mensagem irão ao WhatsApp (Meta), e esta política será atualizada antes disso.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-5" aria-labelledby="titulo-secao-5">
+<h2 id="titulo-secao-5">5. Seus dados são processados fora do Brasil</h2>
+<p>O aplicativo, o banco de dados e o registro de erros ficam em servidores <strong>nos Estados Unidos</strong>. A LGPD permite essa transferência (arts. 33 a 36); usamos fornecedores que seguem padrões de segurança reconhecidos e só para operar a plataforma.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-6" aria-labelledby="titulo-secao-6">
+<h2 id="titulo-secao-6">6. Por quanto tempo guardamos</h2>
+<ul>
+    <li><strong>Enquanto sua conta existir</strong>, os dados ficam guardados para que ela funcione.</li>
+    <li><strong>Se você excluir a conta</strong>, os dados que identificam você — nome, celular, e-mail, endereços, pets e observações — são apagados. <strong>O histórico dos atendimentos continua com os pet shops, sem o seu nome</strong>, porque é registro de uma transação que já aconteceu.</li>
+    <li>Algumas informações podem precisar continuar identificáveis por um tempo, por exigência legal (por exemplo, os registros de acesso). <strong>Quais são e por quanto tempo será detalhado na versão oficial.</strong></li>
+    <li><strong>Cópias de segurança:</strong> os dados apagados continuam nas cópias de segurança até elas expirarem. Ninguém consulta essas cópias; se uma delas precisar ser restaurada, as exclusões são aplicadas de novo.</li>
+</ul>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-7" aria-labelledby="titulo-secao-7">
+<h2 id="titulo-secao-7">7. O que você pode pedir</h2>
+<p>Pela LGPD (art. 18), você pode pedir para <strong>confirmar</strong> se tratamos seus dados, <strong>acessar</strong>, <strong>corrigir</strong>, <strong>excluir</strong>, <strong>levar</strong> seus dados para outro serviço, <strong>saber com quem</strong> compartilhamos, e <strong>revogar um consentimento</strong>, quando houver. Muita coisa você mesmo corrige em <strong>Minha conta</strong>. Para o resto, escreva para <strong>{{ CONTATO_PRIVACIDADE }}</strong>.</p>
+<p>Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-8" aria-labelledby="titulo-secao-8">
+<h2 id="titulo-secao-8">8. Como protegemos</h2>
+<ul>
+    <li>Conexão sempre cifrada (HTTPS) e senha guardada cifrada.</li>
+    <li>Cada pet shop só enxerga os dados das próprias reservas; operadores não veem valores.</li>
+    <li>O acesso aos dados pela equipe {{ BRAND.de }} é restrito a quem opera a plataforma.</li>
+</ul>
+<p>Nenhum sistema é perfeitamente seguro. Se acontecer um incidente que possa trazer risco a você, avisaremos você e a ANPD, como a lei exige.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>
+<section id="secao-9" aria-labelledby="titulo-secao-9">
+<h2 id="titulo-secao-9">9. Mudanças nesta política</h2>
+<p>Quando esta política mudar, publicamos uma versão nova, com a data, e pedimos seu aceite de novo.</p>
+{% include "legal/_voltar_ao_sumario.html" %}
+</section>

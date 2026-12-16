@@ -21,7 +21,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from regioes.cep import CepInvalido, Motivo, preencher_por_cep
 from regioes.services import normalizar_cep
 
-from .acesso import exige_cliente
+from .acesso import aceite_do_tutor, exige_cliente
 from .acesso import perfil_do_tutor as _perfil
 from .forms import SALVAR_COMO, FormularioEndereco, salvar_como_do_apelido
 from .models import Endereco
@@ -179,6 +179,7 @@ def _volta_aos_enderecos():
 @never_cache
 @exige_cliente
 @require_http_methods(["GET", "POST"])
+@aceite_do_tutor  # T-079: endereço novo é dado novo, coletado sob a política vigente (§17.11.21 item 7)
 def endereco_novo(request):
     """*"Adicionar endereço"* (`conta-tutor.html` 9, 29, 30). Salvar volta à lista."""
     perfil = _perfil(request)

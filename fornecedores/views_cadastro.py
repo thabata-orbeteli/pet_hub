@@ -25,7 +25,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from catalogo.views import _cidades_com_escolha, _ler_bairros
-from contas import limites
+from contas import documentos_legais, limites
 from contas.conta_tutor import ContaJaExiste, criar_conta_tutor, dica_da_senha
 from contas.forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta
 from contas.models import Membro, PerfilCliente
@@ -189,6 +189,23 @@ def cadastro_cancelar_envio(request):
 
 # ─── Passo 1: conta ───
 
+# T-079: os termos para pet shops aceitos no passo 1 — a versão que a pessoa viu, até a
+# empresa nascer no passo 2. Pela sessão, como o resto do que vai de uma tela à outra.
+SESSAO_TERMOS_PET_SHOP = "cadastro_termos_pet_shop"
+
+
+def _aceitar_no_passo_1(request):
+    """"Ao continuar, você aceita os termos para pet shops e a política de privacidade."
+    (§17.11.21 item 4, quadros 2 e 3): a política na hora; os termos, pela empresa — já,
+    se o cadastro existe; senão, quando o passo 2 criar a empresa."""
+    documento_id = documentos_legais.aceitar_no_cadastro(request.user)
+    fornecedor = cadastro.cadastro_do_usuario(request.user)
+    if fornecedor is not None:
+        documentos_legais.aceitar_termos_da_empresa(request.user, fornecedor.empresa, documento_id)
+    else:
+        request.session[SESSAO_TERMOS_PET_SHOP] = documento_id
+
+
 
 def _celular_mascarado(usuario):
     telefone = PerfilCliente.objects.filter(user=usuario).values_list("telefone", flat=True).first()
@@ -208,6 +225,7 @@ def cadastro_conta(request):
     if request.user.is_authenticated:
         _sem_operador(request.user)
         if request.method == "POST":
+            _aceitar_no_passo_1(request)
             return redirect("cadastro_fornecedor" if cadastro.cadastro_do_usuario(request.user) else "cadastro_empresa")
         return render(
             request,
@@ -241,6 +259,7 @@ def cadastro_conta(request):
             formulario.add_error(erro.campo, MENSAGEM_JA_TEM_CONTA[erro.campo])
         else:
             login(request, usuario, backend=BACKEND)
+            _aceitar_no_passo_1(request)
             return redirect("cadastro_empresa")
     return render(
         request,
@@ -284,7 +303,9 @@ def cadastro_empresa(request):
         dados = cadastro.DadosDaEmpresa(**valores)
         try:
             if fornecedor is None:
-                cadastro.iniciar_cadastro(request.user, dados)
+                novo = cadastro.iniciar_cadastro(request.user, dados)
+                if (documento_id := request.session.pop(SESSAO_TERMOS_PET_SHOP, None)) is not None:
+                    documentos_legais.aceitar_termos_da_empresa(request.user, novo.empresa, documento_id)
             else:
                 cadastro.salvar_empresa(fornecedor, dados)
         except cadastro.DadoRecusado as recusa:

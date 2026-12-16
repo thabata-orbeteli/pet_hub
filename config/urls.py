@@ -35,7 +35,7 @@ from agendamentos import (
 from catalogo import views as catalogo_views
 from contas import views as contas_views
 from contas import views_conta
-from contas import views_minha_conta
+from contas import views_legais, views_minha_conta
 from financeiro import views as financeiro_views
 from financeiro import views_plataforma
 from fornecedores import views as fornecedores_views
@@ -289,6 +289,11 @@ urlpatterns = [
     path('equipe/custos/<uuid:custo_uuid>/', views_plataforma.custo_editar, name='equipe_custo_editar'),
     path('equipe/custos/<uuid:custo_uuid>/parar/', views_plataforma.custo_parar, name='equipe_custo_parar'),
     path('equipe/custos/<uuid:custo_uuid>/apagar/', views_plataforma.custo_apagar, name='equipe_custo_apagar'),
+    # T-079 — as páginas legais (públicas) e a tela de novo aceite (§17.11.21).
+    path('termos-de-uso/', views_legais.termos_de_uso, name='termos_de_uso'),
+    path('termos-para-pet-shops/', views_legais.termos_para_pet_shops, name='termos_para_pet_shops'),
+    path('politica-de-privacidade/', views_legais.politica_de_privacidade, name='politica_de_privacidade'),
+    path('aceite/', views_legais.novo_aceite, name='novo_aceite'),
     path('health/', nucleo_views.health, name='health'),
     path('demonstracao/erro/', nucleo_views.erro_controlado, name='erro_controlado'),
     # T-041: o login do Admin com o limite do "Entrar" — antes do `admin.site.urls`.
