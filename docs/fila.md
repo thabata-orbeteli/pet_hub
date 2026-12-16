@@ -276,33 +276,6 @@ processo.
 
 **— Cadastro do fornecedor, back-office e páginas legais —**
 
-### T-077 · páginas de erro
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | `revisor-de-codigo` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` |
-
-**Objetivo.** **404** conforme quem está logado (dono ou operador → agenda do dia; tutor ou
-visitante → busca; equipe → back-office) e **500 estática**, sem banco e sem dados do usuário,
-com *"Voltar ao início"* e o contato da equipe. Hoje só existe `templates/403.html`.
-
-**Referência.** `docs/arch/telas.md` §17.11.20, §17.11.19 H · `docs/arch/hospedagem.md` §13.5.
-
-**Pronto quando.**
-- testes:
-  - 404 por papel;
-  - a 500 renderiza sem banco;
-  - nenhum detalhe técnico com `DEBUG` desligado.
-- tela: `erros.html` (404 e 500, E1–E7) — pendência **26** *(resolvida)*.
-
-**Para se.** depois da T-072 · houver pendência aberta para esta tela em *"Pendências para o
-designer"* (`docs/telas.md`) — **26**.
-
 ### T-079 · páginas legais e aceite versionado
 
 | | |
