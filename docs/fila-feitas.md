@@ -92,3 +92,4 @@
 - T-073 · back-office: fichas, clientes e movimentado · #183
 - T-075 · navegação do painel e troca de papel · #187
 - T-093 · encerrar o dia do pet shop: o tutor e a página do fechamento seguem os mocks · #188
+- T-077 · páginas de erro · #189

@@ -1,13 +1,21 @@
+import logging
+
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.db import OperationalError, connection
-from django.http import Http404, JsonResponse
+from django.db import DatabaseError, OperationalError, connection
+from django.http import Http404, HttpResponseServerError, JsonResponse
 from django.shortcuts import redirect, render
+from django.template import loader
 
 from contas.models import Membro, PerfilCliente
+from nucleo.contato import contato_da_equipe
+from nucleo.marca import marca
 from nucleo.worker import worker_vivo
 from regioes.services import cep_valido, normalizar_cep
 from regioes.viacep import consultar_cep
+
+
+logger = logging.getLogger(__name__)
 
 
 class ErroControlado(Exception):
@@ -59,6 +67,57 @@ def sem_acesso(request, exception=None):
         membro = Membro.objects.filter(user=usuario).order_by("id").first()
     operador = membro is not None and membro.papel != Membro.Papel.DONO
     return render(request, "painel/sem_acesso.html" if operador else "403.html", status=403)
+
+
+def _saida_da_404(usuario):
+    """Para onde a 404 manda (§17.11.20 item 1), na mesma ordem do `inicio`: membro de
+    pet shop (dono ou operador) → agenda do dia; tutor → busca; a equipe da plataforma
+    (superusuário, quem entra no back-office) → back-office; visitante ou conta sem vínculo
+    → busca. Banco fora: a 404 não vira 500 por causa do botão — vale a busca."""
+    if usuario is None or not usuario.is_authenticated:
+        return "busca"
+    try:
+        if Membro.objects.filter(user=usuario).exists():
+            return "agenda"
+        if PerfilCliente.objects.filter(user=usuario).exists():
+            return "busca"
+    except DatabaseError:
+        logger.warning("404 sem banco: a saída caiu na busca.")
+        return "busca"
+    return "backoffice" if usuario.is_superuser else "busca"
+
+
+def nao_encontrada(request, exception=None):
+    """O 404 do site (`handler404`, T-077 · `erros.html` E1–E4). A `exception` não vai
+    para a tela: nem a mensagem do `Http404`, nem o endereço digitado."""
+    saida = _saida_da_404(getattr(request, "user", None))
+    return render(request, "erros/404.html", {"saida": saida}, status=404)
+
+
+# Último recurso, se nem o template da 500 renderizar: texto puro, sem marca (a marca é
+# configuração e pode ser justamente o que quebrou), com a saída para a raiz.
+PAGINA_500_MINIMA = (
+    '<!DOCTYPE html><html lang="pt-br"><head><meta charset="UTF-8">'
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+    "<title>Algo deu errado</title></head><body>"
+    "<h1>Algo deu errado do nosso lado.</h1><p>Tente de novo em instantes.</p>"
+    '<p><a href="/">Voltar ao início</a></p></body></html>'
+)
+
+
+def erro_do_servidor(request):
+    """O 500 do site (`handler500`, T-077 · `erros.html` E5–E7 · §17.11.20 item 2).
+    Estática: renderizada SEM `request` — nenhum context processor roda, então nada de
+    usuário, sessão ou banco —, só com a marca e o contato da configuração. O erro em si
+    já foi para o Sentry pelo `got_request_exception` do Django; a tela não mostra nada
+    técnico. Se até o template falhar (o CSS sem entrada no manifesto, a marca mal
+    configurada), sai a página mínima: a 500 nunca pode virar outro 500."""
+    try:
+        html = loader.render_to_string("erros/500.html", {"BRAND": marca(), "contato": contato_da_equipe()})
+    except Exception:  # último recurso de propósito (ver a docstring)
+        logger.exception("A página 500 não renderizou; saiu a página mínima.")
+        html = PAGINA_500_MINIMA
+    return HttpResponseServerError(html)
 
 
 def erro_controlado(request):

@@ -46,6 +46,9 @@ from pets import views as pets_views
 
 # T-075 — o operador que abre uma tela do dono vê o aviso N5 com o menu dele (§16.2).
 handler403 = nucleo_views.sem_acesso
+# T-077 — páginas de erro (`docs/arch/telas.md` §17.11.20).
+handler404 = nucleo_views.nao_encontrada
+handler500 = nucleo_views.erro_do_servidor
 
 urlpatterns = [
     path('', nucleo_views.inicio, name='inicio'),
