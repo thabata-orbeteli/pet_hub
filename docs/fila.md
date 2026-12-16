@@ -274,37 +274,6 @@ processo.
 
 **Para se.** depois da T-038 e da T-039 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
-**— Cadastro do fornecedor, back-office e páginas legais —**
-
-### T-079 · páginas legais e aceite versionado
-
-| | |
-|---|---|
-| **Etapa** | antes do piloto |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** As páginas dos três documentos, **versão por documento**, **aceite registrado**
-(usuário, documento, versão, data), **novo aceite só do que mudou**, os **bloqueios sem o novo
-aceite** (tutor e dono só cumprem o combinado; o operador trabalha normalmente) e o **rodapé do
-tutor**.
-
-**Referência.** `docs/arch/telas.md` §17.11.21 · `docs/arch/modelagem-dados.md` §3.1.1 · G60.
-
-**Pronto quando.**
-- testes:
-  - sem aceite, o tutor não cria reserva, mas cancela e paga;
-  - o operador nunca é bloqueado;
-  - o dono sem aceite opera a agenda, mas não edita o catálogo.
-- tela: as páginas legais, a linha de aceite acima do botão e o rodapé do tutor — pendência
-  **32**.
-
-**Para se.** depois da T-078 e da T-070 e da T-072 · houver pendência aberta para esta tela em
-*"Pendências para o designer"* (`docs/telas.md`) — **32**.
-
 **— Endurecimento —**
 
 ### T-040 · HSTS de 1 ano (G36)
