@@ -13,7 +13,7 @@
 </div>
 <form method="post" action="{% url 'cadastro_conta' %}" class="mt-4 space-y-4" id="form-passo">
     {% csrf_token %}
-    <p class="text-sm text-text-main" data-termos>Ao continuar, você aceita os termos para pet shops e a política de privacidade.</p>
+    {% include "legal/_linha_de_aceite.html" with pet_shop=True %}
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Continuar</button>
 </form>
 {% endblock %}

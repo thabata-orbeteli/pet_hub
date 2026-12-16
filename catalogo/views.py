@@ -13,7 +13,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from contas.acesso import exige_membro, unidade_do_dono
+from contas.acesso import aceite_do_dono, exige_membro, unidade_do_dono
 from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
 from fornecedores.services import (
     CIDADE_INTEIRA,
@@ -125,6 +125,7 @@ def _ler_lote(post, tela):
 
 @require_http_methods(["GET", "POST"])
 @exige_membro
+@aceite_do_dono
 def servicos_e_precos(request):
     fornecedor = _painel(request)
     especie = _especie(request)
@@ -228,6 +229,7 @@ def _campos_da_tela(tela, post=None):
 
 @require_http_methods(["GET", "POST"])
 @exige_membro
+@aceite_do_dono
 def tabela(request):
     fornecedor = _painel(request)
     especie = _especie(request)
@@ -329,6 +331,7 @@ def _avisar_reservas(request, continuam):
 
 @require_http_methods(["GET", "POST"])
 @exige_membro
+@aceite_do_dono
 def o_que_atendo(request):
     fornecedor = _painel(request)
     faltas = []
@@ -422,6 +425,7 @@ def _especies_atendidas(tela_cao, tela_gato):
 
 @require_http_methods(["GET", "POST"])
 @exige_membro
+@aceite_do_dono
 def onde_atende(request):
     """G12–G14 — o formulário do cadastro (`cadastro-fornecedor.html` 8–8c), com o
     que já está salvo. Só o Pet Móvel."""

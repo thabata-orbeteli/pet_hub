@@ -50,10 +50,14 @@
     </header>
 
     <main class="mx-auto {% block largura %}max-w-md{% endblock %} px-4 py-6">
+        {# T-079 (A3): o tutor sem o novo aceite vê a faixa no topo de toda tela liberada. #}
+        {% if not sem_faixa_de_aceite %}{% pendencias_de_aceite as aceite %}{% if not aceite.tutor_em_dia %}{% include "legal/_faixa_de_aceite.html" %}{% endif %}{% endif %}
         {% include "_mensagens.html" %}
 
         {% block content %}{% endblock %}
     </main>
+    {# T-079 (§17.11.21 item 8): o rodapé do tutor entra só nas telas que o pedem — nunca no carrinho, no horário e no checkout. #}
+    {% block rodape %}{% endblock %}
     {% endblock %}
 
     <script src="{% static 'js/htmx.min.js' %}"></script>

@@ -41,7 +41,7 @@ from agendamentos.services.pix_do_fornecedor import (
     cancelar_por_falta_de_pagamento,
     receber_pix,
 )
-from contas.acesso import exige_membro
+from contas.acesso import aceite_do_dono, exige_membro
 from contas.models import Membro
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, hora_parede
@@ -398,6 +398,7 @@ def fila_consultar(request, agendamento_uuid):
 
 @require_http_methods(["GET", "POST"])
 @exige_membro
+@aceite_do_dono
 def configuracoes(request):
     """As configurações do dono — por ora, só a liberação da consulta de atraso
     para o `OPERADOR` (§7.5). O `OPERADOR` leva 403. A empresa é sempre a do

@@ -71,7 +71,7 @@ from agendamentos.services.vagas_e_horarios import (
     ultimo_dia_do_horizonte,
     vagas_abertas_ate,
 )
-from contas.acesso import exige_membro, unidade_do_dono
+from contas.acesso import aceite_do_dono, exige_membro, unidade_do_dono
 from fornecedores.models import Fornecedor
 from nucleo.tempo import agora, hoje_parede, instante_local
 
@@ -188,6 +188,7 @@ def _duracao(minutos):
 
 @require_GET
 @exige_membro
+@aceite_do_dono
 def vagas_e_horarios(request):
     fornecedor = unidade_do_dono(request)
     if fornecedor.tipo == Fornecedor.Tipo.MOVEL:
@@ -344,6 +345,7 @@ def _aviso_do_roteiro(request, linha, resultado, saiu):
 
 @require_POST
 @exige_membro
+@aceite_do_dono
 def salvar_roteiro(request):
     """Mock 2–4: salvar a linha (nova ou editada) ou *"Tirar do roteiro"*."""
     fornecedor = unidade_do_dono(request)
@@ -453,6 +455,7 @@ def _texto(erro):
 
 @require_POST
 @exige_membro
+@aceite_do_dono
 def salvar_vaga(request):
     """Mock 5–7: vaga extra num dia, mudar as vagas de um dia, ou *"Fechar este
     horário"*. Com cliente, só o número de vagas (o serviço recusa o resto)."""
@@ -589,6 +592,7 @@ def _painel_fixo_do_get(request, fornecedor):
 
 @require_POST
 @exige_membro
+@aceite_do_dono
 def salvar_horario_da_loja(request):
     """P2–P3: os intervalos de um dia da semana, ou *"Fechado às segundas"*."""
     fornecedor = unidade_do_dono(request)
@@ -638,6 +642,7 @@ def salvar_horario_da_loja(request):
 
 @require_POST
 @exige_membro
+@aceite_do_dono
 def fechar_horario(request):
     """P5: fecha o dia todo ou de/até, só naquele dia. Com cliente no meio, a
     folha diz quem e oferece *"Fechar das 14h às 15h e das 16h às 18h"*

@@ -22,6 +22,7 @@
     {% endif %}
     {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="new-password" dica=dica_senha %}
 
+    {% include "legal/_linha_de_aceite.html" %}
     <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Criar conta</button>
 </form>
 

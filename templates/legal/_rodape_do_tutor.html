@@ -1,0 +1,10 @@
+{% load conta_do_tutor %}{# T-079 · §17.11.21 item 8 · L6: o rodapé da busca, da conta, dos agendamentos e das páginas públicas. Fora do carrinho, do horário e do checkout. "Fale com a equipe" usa o contato configurado; sem ele, só o texto. #}{% contato_da_equipe as contato %}
+<footer class="border-t border-border bg-surface-raised" data-rodape-do-tutor>
+    <nav aria-label="Rodapé" class="mx-auto flex max-w-md flex-wrap items-center gap-x-5 px-4 py-4 text-sm md:max-w-2xl">
+        <a href="{% url 'termos_de_uso' %}" class="inline-flex min-h-toque items-center text-text-main underline">Termos de uso</a>
+        <a href="{% url 'politica_de_privacidade' %}" class="inline-flex min-h-toque items-center text-text-main underline">Política de privacidade</a>
+        <a href="{% url 'para_pet_shops' %}" class="inline-flex min-h-toque items-center text-text-main underline">Tenho um pet shop</a>
+        {% if contato.link_whatsapp %}<a href="{{ contato.link_whatsapp }}" target="_blank" rel="noopener" class="inline-flex min-h-toque items-center text-text-main underline">Fale com a equipe</a>{% elif contato.email %}<a href="mailto:{{ contato.email }}" class="inline-flex min-h-toque items-center text-text-main underline">Fale com a equipe</a>{% else %}<span class="inline-flex min-h-toque items-center text-text-muted">Fale com a equipe {{ BRAND.de }}</span>{% endif %}
+        <span class="w-full font-display font-bold lowercase text-brand-primary">{{ BRAND.name }}</span>
+    </nav>
+</footer>

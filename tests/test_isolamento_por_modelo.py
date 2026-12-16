@@ -63,6 +63,10 @@ DIA = datetime.date(2026, 9, 21)
 # uma tela consulte por `.para(membro)` — cada um com o motivo.
 SEM_ESCOPO_DE_PROPOSITO = {
     "fornecedores.Empresa": "é o próprio dono: o `Membro` aponta para ela",
+    "contas.AceiteDocumento": (
+        "prova do aceite dos termos (T-079): nenhuma tela de fornecedor lista aceites; só o "
+        "serviço consulta, pelo usuário logado e as empresas em que ele é DONO"
+    ),
 }
 
 

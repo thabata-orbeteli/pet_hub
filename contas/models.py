@@ -7,7 +7,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 from nucleo.managers import QuerySetComDono
-from nucleo.models import ModeloBase
+from nucleo.models import ModeloBase, ModeloImutavel
 from regioes.model_fields import CampoCep
 
 # T-042 (Dúvida 3, decisão da Thábata, 14/12/2026): a conta excluída fica com um nome de
@@ -235,3 +235,76 @@ class ContadorDeTentativas(ModeloBase):
 
     def __str__(self):
         return f"{self.rota} · {self.contagem} desde {self.janela_inicio:%d/%m %H:%M}"
+
+
+# ─── Documentos legais e aceite (T-079 · `docs/arch/modelagem-dados.md` §3.1.1) ───
+
+
+class DocumentoLegal(ModeloImutavel):
+    """A identidade de uma versão de um documento legal. **O texto fica no repositório**
+    (`templates/legal/versoes/`), num template por versão; o banco guarda só o tipo, a
+    versão, o hash do texto e desde quando vale. Publicar versão nova é um PR
+    (`contas/documentos_legais.py`).
+
+    `ModeloImutavel` (sem `atualizado_em`): a linha nasce do registro do código e nunca
+    muda — o hash é o que prova que o texto aceito é o do repositório."""
+
+    class Tipo(models.TextChoices):
+        TERMOS_USO = "TERMOS_USO", "Termos de uso"
+        TERMOS_PET_SHOP = "TERMOS_PET_SHOP", "Termos para pet shops"
+        POLITICA_PRIVACIDADE = "POLITICA_PRIVACIDADE", "Política de privacidade"
+
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    versao = models.PositiveIntegerField()
+    hash = models.CharField(max_length=64, help_text="SHA-256 do template da versão com os valores dos marcadores.")
+    vigente_desde = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "documento legal"
+        verbose_name_plural = "documentos legais"
+        constraints = [
+            models.UniqueConstraint(fields=["tipo", "versao"], name="documento_legal_unico_por_tipo_versao"),
+            models.CheckConstraint(condition=models.Q(versao__gte=1), name="documento_legal_versao_positiva"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} · versão {self.versao}"
+
+
+class AceiteDocumento(ModeloImutavel):
+    """Quem aceitou qual versão. **Só de inserção** — aceite não se edita nem se apaga;
+    quem recusa é o banco (trigger da `contas/0013`), como o `AgendamentoEvento`.
+
+    Termos de uso e política: **da pessoa** (`empresa` nula, único por usuário e
+    documento). Termos para pet shops: **da empresa**, por um dono — `usuario` é o dono
+    que clicou, a prova de quem representou a empresa (único por empresa e documento).
+    Qual tipo leva empresa é regra do serviço (`documentos_legais.aceitar`): a regra cruza
+    duas tabelas e não cabe num CHECK."""
+
+    # PROTECT: a exclusão de conta anonimiza o usuário (§16.4.1), nunca o apaga — e o
+    # aceite é a prova do que foi combinado.
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="aceites")
+    documento = models.ForeignKey(DocumentoLegal, on_delete=models.PROTECT, related_name="aceites")
+    empresa = models.ForeignKey(
+        "fornecedores.Empresa", on_delete=models.PROTECT, null=True, blank=True, related_name="aceites"
+    )
+    aceito_em = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "aceite de documento"
+        verbose_name_plural = "aceites de documentos"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["usuario", "documento"],
+                condition=models.Q(empresa__isnull=True),
+                name="aceite_unico_da_pessoa",
+            ),
+            models.UniqueConstraint(
+                fields=["empresa", "documento"],
+                condition=models.Q(empresa__isnull=False),
+                name="aceite_unico_da_empresa",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.usuario} aceitou {self.documento}"

@@ -30,7 +30,7 @@ from fornecedores.models import Fornecedor
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
-from . import limites
+from . import documentos_legais, limites
 from .conta_tutor import (
     ContaJaExiste,
     caminho_da_senha_nova,
@@ -40,6 +40,7 @@ from .conta_tutor import (
     usuario_do_link,
 )
 from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
+from .views_legais import com_proximo
 
 # Chaves de sessão desta tela — o valor nunca vai para a URL.
 SESSAO_ENTRAR_COM = "conta_entrar_com"
@@ -116,6 +117,14 @@ class Entrar(auth_views.LoginView):
             return muitas_tentativas(request, self.template_name, self.get_context_data(form=formulario), minutos)
         return super().post(request, *args, **kwargs)
 
+    def get_success_url(self):
+        # T-079 (A1): versão nova de um documento aparece no próximo acesso, antes de
+        # qualquer outra tela — e o "Aceitar e continuar" segue para onde a pessoa ia.
+        destino = super().get_success_url()
+        if documentos_legais.pendencias(self.request.user):
+            return com_proximo("novo_aceite", destino)
+        return destino
+
 
 @require_http_methods(["GET", "POST"])
 def criar_conta(request):
@@ -141,6 +150,9 @@ def criar_conta(request):
             request.session[SESSAO_ENTRAR_COM] = dados[erro.campo]
             formulario.add_error(erro.campo, MENSAGEM_JA_TEM_CONTA[erro.campo])
         else:
+            # T-079: "Ao continuar, você aceita os termos de uso e a política de
+            # privacidade." — o botão é o aceite (§17.11.21 item 4).
+            documentos_legais.aceitar_na_criacao_da_conta(usuario)
             login(request, usuario, backend=BACKEND)
             return redirect("cadastro_pet")
     return render(

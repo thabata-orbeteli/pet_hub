@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% comment %}As páginas legais — T-079 · `docs/arch/telas.md` §17.11.21 · `termos-e-privacidade.html` L1–L5. Página de leitura, não formulário: texto em 18 px com entrelinha 1,6, seções numeradas, sem cartões; no topo a faixa da versão provisória e, embaixo do título, "Versão de {data}". Celular e tablet: uma coluna de até 680 px com o sumário antes do texto. Desktop: o sumário vira coluna lateral fixa. O texto (`corpo`) vem do template versionado da versão vigente (`contas/documentos_legais.py`).{% endcomment %}
+
+{% block title %}{{ titulo }} · {{ BRAND.name }}{% endblock %}
+{% block largura_cabecalho %}max-w-[680px] lg:max-w-6xl{% endblock %}
+{% block nav %}<a href="{{ voltar }}" class="inline-flex min-h-toque items-center text-base font-semibold text-brand-primary">Voltar</a>{% endblock %}
+{% block largura %}max-w-[680px] lg:max-w-6xl{% endblock %}
+
+{% block content %}
+<div class="lg:flex lg:gap-12">
+    <aside class="hidden w-65 shrink-0 lg:block">
+        <nav aria-label="Sumário" class="sticky top-6" data-sumario-lateral>
+            <h2 class="font-display text-base font-bold">Sumário</h2>
+            <ol class="mt-2 list-none border-l-2 border-border">
+                {% for ancora, titulo_secao in sumario %}
+                <li><a href="#{{ ancora }}" class="-ml-0.5 flex min-h-toque items-center border-l-2 border-transparent py-1 pl-3 text-base font-semibold text-text-main hover:border-brand-primary hover:text-brand-primary">{{ titulo_secao }}</a></li>
+                {% endfor %}
+            </ol>
+        </nav>
+    </aside>
+
+    <article class="min-w-0 max-w-[680px] flex-1 space-y-4" data-documento-legal>
+        <div role="status" class="flex gap-2 rounded-xl border border-border bg-surface-raised px-3 py-3 text-base text-text-main" data-versao-provisoria>
+            {% include "legal/_icone_info.html" %}
+            <div>
+                <p class="font-semibold">Versão provisória do período de teste.</p>
+                <p>A versão oficial será publicada antes do lançamento.</p>
+            </div>
+        </div>
+        <div>
+            <h1 class="font-display text-[28px] font-bold leading-tight">{{ titulo }}</h1>
+            <p class="mt-1 text-base" data-versao-de>Versão de {{ versao_de|date:"d/m/Y" }}</p>
+        </div>
+
+        <nav id="sumario" aria-label="Sumário" class="rounded-xl border border-border bg-surface-raised px-4 py-2 lg:hidden">
+            <h2 class="pt-1 font-display text-base font-bold">Sumário</h2>
+            <ol class="list-none">
+                {% for ancora, titulo_secao in sumario %}
+                <li><a href="#{{ ancora }}" class="flex min-h-toque items-center py-1 text-lg font-semibold text-brand-primary underline">{{ titulo_secao }}</a></li>
+                {% endfor %}
+            </ol>
+        </nav>
+
+        {# O texto versionado não leva classe: a forma vem daqui, pelos filhos. #}
+        <div class="text-lg leading-[1.6] [&_h2]:font-display [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:leading-tight [&_h3]:mt-5 [&_h3]:font-display [&_h3]:text-lg [&_h3]:font-bold [&_li]:mt-2 [&_p]:mt-4 [&_section]:scroll-mt-6 [&_section]:pt-6 [&_table]:w-full [&_table]:text-base [&_td]:border-t [&_td]:border-border [&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-6 [&_.legal-tabela]:mt-4 [&_.legal-tabela]:overflow-x-auto [&_.legal-tabela]:rounded-xl [&_.legal-tabela]:border [&_.legal-tabela]:border-border [&_.legal-tabela]:bg-surface-raised">
+            {{ corpo }}
+        </div>
+    </article>
+</div>
+{% endblock %}
+
+{% block rodape %}{% include "legal/_rodape_do_tutor.html" %}{% endblock %}

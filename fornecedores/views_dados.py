@@ -21,7 +21,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from contas.acesso import unidade_do_dono
+from contas.acesso import aceite_do_dono, unidade_do_dono
 from contas.models import Membro
 
 from . import dados_do_pet_shop as dados
@@ -49,6 +49,7 @@ def _do_dono(view):
     @functools.wraps(view)
     @never_cache
     @login_required
+    @aceite_do_dono  # T-079: dados, equipe e logins ficam fechados sem o novo aceite (A4)
     def envolvida(request, *args, **kwargs):
         fornecedor = unidade_do_dono(request)
         if fornecedor.status not in STATUS_JA_APROVADOS:

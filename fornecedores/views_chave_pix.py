@@ -12,7 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from contas.acesso import exige_membro
+from contas.acesso import aceite_do_dono, exige_membro
 from contas.models import Membro
 
 from . import mudancas
@@ -33,6 +33,7 @@ def _rotulo(chave):
 @never_cache
 @require_http_methods(["GET", "POST"])
 @exige_membro
+@aceite_do_dono
 def chave_pix(request):
     membro = _membro(request.user)
     if membro.papel != Membro.Papel.DONO:
