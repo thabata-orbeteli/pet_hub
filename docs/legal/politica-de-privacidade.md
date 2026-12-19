@@ -2,7 +2,7 @@
 
 # Política de privacidade
 
-*Versão de 13 de dezembro de 2026*
+*Versão de 19 de dezembro de 2026*
 
 Esta política diz, em português claro, quais dados {{ BRAND.name }} guarda, para quê, com quem
 eles são compartilhados e o que você pode pedir. Vale para tutores, pet shops e as equipes dos

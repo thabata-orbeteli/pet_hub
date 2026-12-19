@@ -9,7 +9,7 @@
 <h2 id="titulo-secao-2">2. Que dados guardamos</h2>
 <h3>Se você é tutor</h3>
 <ul>
-    <li><strong>Conta:</strong> nome, celular, e-mail e senha. A senha é guardada em hash — uma transformação sem volta: nem a equipe consegue ver qual é a sua senha.</li>
+    <li><strong>Conta:</strong> nome, celular, e-mail e senha. A senha é guardada de forma cifrada — ninguém da equipe consegue lê-la.</li>
     <li><strong>Endereços:</strong> CEP, rua, número, complemento, bairro, cidade e um apelido (como "Casa"). O endereço é pedido na primeira reserva que precisa dele — taxi dog ou pet móvel.</li>
     <li><strong>Pets:</strong> nome, espécie, raça, sexo, peso, porte, pelagem, mês e ano de nascimento, se é castrado, se está acostumado com banho, se é bravo, se tem necessidades especiais, problemas de saúde e observações que você escreveu.</li>
     <li><strong>Reservas:</strong> pet shop, serviços, horários, valores, a observação que você deixou para o atendimento, cancelamentos, remarcações e respostas a consultas. Quando há taxi dog ou pet móvel, a reserva guarda <strong>uma cópia do endereço daquele dia</strong>, para que o histórico continue verdadeiro mesmo se você mudar o endereço depois.</li>
@@ -79,7 +79,7 @@
 <h2 id="titulo-secao-6">6. Por quanto tempo guardamos</h2>
 <ul>
     <li><strong>Enquanto sua conta existir</strong>, os dados ficam guardados para que ela funcione.</li>
-    <li><strong>Se você excluir a conta</strong>, os dados que identificam você — nome, celular, e-mail, endereços e observações — são apagados, e também os pets que nunca foram atendidos. <strong>O histórico dos atendimentos continua com os pet shops, sem o seu nome</strong>, porque é registro de uma transação que já aconteceu. Por isso <strong>o pet que já foi atendido continua com o pet shop</strong>, como parte desse histórico, mas sem as observações e os problemas de saúde que você escreveu.</li>
+    <li><strong>Se você excluir a conta</strong>, os dados que identificam você — nome, celular, e-mail, endereços, pets e observações — são apagados. <strong>O histórico dos atendimentos continua com os pet shops, sem o seu nome</strong>, porque é registro de uma transação que já aconteceu.</li>
     <li>Algumas informações podem precisar continuar identificáveis por um tempo, por exigência legal (por exemplo, os registros de acesso). <strong>Quais são e por quanto tempo será detalhado na versão oficial.</strong></li>
     <li><strong>Cópias de segurança:</strong> os dados apagados continuam nas cópias de segurança até elas expirarem. Ninguém consulta essas cópias; se uma delas precisar ser restaurada, as exclusões são aplicadas de novo.</li>
 </ul>
@@ -94,7 +94,7 @@
 <section id="secao-8" aria-labelledby="titulo-secao-8">
 <h2 id="titulo-secao-8">8. Como protegemos</h2>
 <ul>
-    <li>Conexão sempre cifrada (HTTPS) e senha guardada em hash.</li>
+    <li>Conexão sempre cifrada (HTTPS) e senha guardada cifrada.</li>
     <li>Cada pet shop só enxerga os dados das próprias reservas; operadores não veem valores.</li>
     <li>O acesso aos dados pela equipe {{ BRAND.de }} é restrito a quem opera a plataforma.</li>
 </ul>
