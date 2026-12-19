@@ -342,45 +342,6 @@ processo.
 
 **— Endurecimento —**
 
-### T-040 · HSTS de 1 ano (G36)
-
-> **A parte do Sentry (G51) está feita** — `max_request_body_size="never"`,
-> `include_local_variables=False` e `before_breadcrumb` sem o ViaCEP, com os testes em
-> `tests/test_settings.py` (seção "O CEP não chega ao Sentry"). A tarefa fica só com o HSTS.
-
-| | |
-|---|---|
-| **Etapa** | E7 |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` *(09/12/2026: até o piloto — o portão segura migration e dinheiro)* |
-
-**Objetivo.** Subir o HSTS para 1 ano, depois de ~2 semanas de HTTPS saudável em produção.
-
-**Referência.** G36 · A22 (`docs/status.md` §12) · `docs/arch/hospedagem.md` §13.10, `docs/arch/seguranca-lgpd.md` §16.6.
-
-**Pronto quando.**
-- testes: `SECURE_HSTS_SECONDS = 31536000` com `DEBUG=False`; `includeSubDomains`/`preload`
-  avaliados e a decisão registrada no G36.
-- testes: teste que falha se `traces_sample_rate` for ligado sem um
-  `before_send_transaction` que tire o path do ViaCEP (A20).
-- testes: os cabeçalhos `Cf-Connecting-Ip`, `True-Client-Ip` e `X-Forwarded-For` não
-  chegam ao Sentry (A22), com teste que trave isso.
-- testes: *(11/12/2026, fechamento da E3.5 — `docs/status.md` §13, A54)* o `DETAIL` do
-  Postgres não chega ao Sentry pelos `logentry.params` nem por breadcrumb de logging: o
-  `before_send` limpa também os `params`, e o `before_breadcrumb` corta o `DETAIL` sem deixar
-  de descartar o ViaCEP. Teste com `logger.exception("… %s", erro)` de um `IntegrityError` e
-  com o mesmo log em WARNING antes de um evento.
-- *(10/12/2026, fechamento da E3.5 — `docs/status.md` §13, A52)* conferir no Render que o
-  `DJANGO_ALLOWED_HOSTS` não tem curinga: o link de recuperação de senha (T-014) é montado com
-  `build_absolute_uri`, que vem do cabeçalho `Host`, e um curinga deixaria o link sair
-  apontando para outro domínio. O valor não está no repositório.
-- tela: nenhuma.
-
-**Para se.** Nenhuma além da lista de parada.
-
 ### T-097 · a conta com Pix a devolver não é excluída (A103, G139 (c))
 
 | | |
