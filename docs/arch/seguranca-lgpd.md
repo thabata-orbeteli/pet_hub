@@ -136,6 +136,14 @@ dois se resolvem assim:
    recusa, a reserva aparece com *"Ver o agendamento"*, e a tela diz *"Você tem um
    atendimento hoje. Dá para excluir a conta a partir de amanhã."* (texto provisório, G147
    (b)).
+
+   ✅ **Pix a devolver também impede** *(19/12/2026, Thábata — fechamento da E4, A103; era o
+   G139 (c))*. Enquanto houver linha pendente no cartão *"Devolver pelo Pix"* do pet shop
+   para uma reserva do tutor, a conta não é excluída. As fontes da linha são o fechar o dia,
+   o cancelamento, o não comparecimento e a contestação aceita. Sem o nome e o celular, o
+   dono fica sem contato para devolver. A recusa lista a devolução pendente. A exclusão fica
+   liberada depois do *"Devolvi o Pix"* ou do fim do prazo da devolução. A construção é da
+   **T-097**.
 4. *(Bloquear tutor é step 2 desde 09/12/2026 — a regra abaixo fica para lá.)* **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
    item 19).
 5. **Retenção:** guarda o histórico anonimizado (permitido, LGPD art. 16, IV). **O que precisa
