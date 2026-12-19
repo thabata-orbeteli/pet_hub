@@ -56,11 +56,11 @@ def _tutor(username="tutora"):
     return usuario
 
 
-def _versao_nova(monkeypatch, tipo, numero=2):
-    """Publica, no registro, uma versão nova de `tipo` — o mesmo arquivo da 1 (o teste
-    prova a regra de versão, não o texto), já em vigor."""
-    v1 = next(v for v in legais.VERSOES if v.tipo == tipo)
-    nova = dataclasses.replace(v1, numero=numero, data=v1.data.replace(day=14))
+def _versao_nova(monkeypatch, tipo):
+    """Publica, no registro, uma versão nova de `tipo` — o mesmo arquivo da última (o
+    teste prova a regra de versão, não o texto), já em vigor (mesma data da última)."""
+    ultima = max((v for v in legais.VERSOES if v.tipo == tipo), key=lambda v: v.numero)
+    nova = dataclasses.replace(ultima, numero=ultima.numero + 1)
     monkeypatch.setattr(legais, "VERSOES", (*legais.VERSOES, nova))
     return nova
 
@@ -114,25 +114,26 @@ def test_marcador_sem_valor_levanta(monkeypatch):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("rota", "titulo", "trecho"),
+    ("rota", "titulo", "trecho", "data", "numero"),
     [
-        ("termos_de_uso", "Termos de uso", "Você tem 20 minutos para pagar."),
-        ("termos_para_pet_shops", "Termos para pet shops", "Pix direto para a sua empresa"),
-        ("politica_de_privacidade", "Política de privacidade", "00.000.000/0000-00"),
+        ("termos_de_uso", "Termos de uso", "Você tem 20 minutos para pagar.", "13/12/2026", 1),
+        ("termos_para_pet_shops", "Termos para pet shops", "Pix direto para a sua empresa", "13/12/2026", 1),
+        # v2 de 19/12: corrige o pet atendido na exclusão de conta e a senha em hash.
+        ("politica_de_privacidade", "Política de privacidade", "00.000.000/0000-00", "19/12/2026", 2),
     ],
 )
-def test_as_paginas_sao_publicas_com_versao_sumario_e_sem_marcador(client, rota, titulo, trecho):
+def test_as_paginas_sao_publicas_com_versao_sumario_e_sem_marcador(client, rota, titulo, trecho, data, numero):
     html = client.get(reverse(rota)).content.decode()
     texto = _texto(html)
 
     assert "Versão provisória do período de teste." in texto
     assert "<h1" in html and titulo in texto
-    assert "Versão de 13/12/2026" in texto
+    assert f"Versão de {data}" in texto
     assert trecho in texto
     assert "{{" not in html and "Auzza" in texto  # a marca vem do BRAND
     assert 'href="#secao-1"' in html and 'id="secao-1"' in html
     assert "Voltar ao sumário" in texto
-    assert DocumentoLegal.objects.filter(versao=1).exists()
+    assert DocumentoLegal.objects.filter(versao=numero).exists()
 
 
 @pytest.mark.django_db
@@ -161,7 +162,7 @@ def test_criar_conta_e_o_aceite_dos_termos_de_uso_e_da_politica(client):
     aceites = AceiteDocumento.objects.filter(usuario=usuario)
     assert {(a.documento.tipo, a.documento.versao, a.empresa) for a in aceites} == {
         (Tipo.TERMOS_USO, 1, None),
-        (Tipo.POLITICA_PRIVACIDADE, 1, None),
+        (Tipo.POLITICA_PRIVACIDADE, legais.versao_vigente(Tipo.POLITICA_PRIVACIDADE).numero, None),
     }
     assert all(a.aceito_em for a in aceites)
     assert not legais.pendencias(usuario)
@@ -174,24 +175,24 @@ def test_versao_nova_pede_so_o_documento_que_mudou(monkeypatch):
     _aceitar_tudo(tutora)
     assert not legais.pendencias(tutora)
 
-    _versao_nova(monkeypatch, Tipo.POLITICA_PRIVACIDADE)
+    nova = _versao_nova(monkeypatch, Tipo.POLITICA_PRIVACIDADE)
 
     [pendencia] = legais.pendencias(tutora).lista
-    assert (pendencia.tipo, pendencia.documento.versao) == (Tipo.POLITICA_PRIVACIDADE, 2)
+    assert (pendencia.tipo, pendencia.documento.versao) == (Tipo.POLITICA_PRIVACIDADE, nova.numero)
 
 
 @pytest.mark.django_db
 def test_a_tela_lista_so_o_que_mudou_e_o_botao_aceita(client, monkeypatch):
     tutora = _tutor()
     _aceitar_tudo(tutora)
-    _versao_nova(monkeypatch, Tipo.POLITICA_PRIVACIDADE)
+    nova = _versao_nova(monkeypatch, Tipo.POLITICA_PRIVACIDADE)
     client.force_login(tutora)
 
     texto = _texto(client.get(f"{ACEITE}?next=/meus-agendamentos/").content.decode())
 
     assert "Atualizamos a política de privacidade." in texto
     assert "Termos de uso" not in texto
-    assert "Versão de 14/12/2026" in texto
+    assert f"Versão de {nova.data:%d/%m/%Y}" in texto
     assert "Sem aceitar, dá para ver e cancelar seus agendamentos" in texto
 
     resposta = client.post(ACEITE, {"documento": [str(legais.vigente(Tipo.POLITICA_PRIVACIDADE).uuid)], "next": "/meus-agendamentos/"})
