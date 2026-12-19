@@ -94,3 +94,4 @@
 - T-093 · encerrar o dia do pet shop: o tutor e a página do fechamento seguem os mocks · #188
 - T-077 · páginas de erro · #189
 - T-079 · páginas legais e aceite versionado · #190
+- T-095 · as respostas do tutor que cancelam o que não devem ou dão 500 (A101, A102, A104) · #195
