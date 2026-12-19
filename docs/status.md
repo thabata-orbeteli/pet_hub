@@ -584,9 +584,45 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 > que fechou a regra no mesmo dia (linha do A94). O resto está no **G147** (c) a (l). Esta não é
 > a revisão do item 2 da T-049, que cobre o recorte inteiro.
 >
-> **Os itens 1, 2 e 4 da T-049 seguem por fazer:** a tela (`docs/arch/telas.md` §17.4), a
-> revisão local com os revisores (obrigatório o `revisor-de-agenda`) e a tag
-> `etapa/E4-fechada`.
+> **Item 1 (`docs/arch/telas.md` §17.4)** *(19/12/2026)*. Em `d3b8ab7`, toda tela da E4 tem
+> rota, template e teste:
+> - Vagas e Horários; pedido de remarcação; fila do dia, com as ações;
+> - montagem do taxi dog; tela do motorista; busca não realizada, do dono e do tutor;
+> - do tutor: cancelar, remarcar e consulta por atraso; avaliação e contestação;
+> - fechar o dia e a página do fechamento; relatório; minha confiabilidade; resultado do mês;
+>   custos; pet que faleceu.
+>
+> Nenhuma é *"Ainda não disponível"*, e não há pendência aberta para o designer. **Faltam três
+> saídas do taxi dog que estão nos mocks validados:** *"Remarcar sem taxi dog"* (A99),
+> *"Problema nosso"* (A100) e *"Ninguém em casa"* (X7, G132 (c)). **Decisão da Thábata: elas
+> não seguram a tag** e viram a **T-096**, antes do piloto.
+>
+> **Item 2 — a revisão local** *(19/12/2026)*. Oito revisores trabalharam em paralelo:
+> - `revisor-de-agenda`, obrigatório, em duas metades: (1) fila, remarcação, consulta e
+>   cancelamento; (2) taxi dog, fechar o dia, saídas do pet e função do profissional;
+> - `revisor-de-codigo`, em duas metades: `agendamentos/` e o resto;
+> - `revisor-de-testes`, `revisor-financeiro`, `revisor-de-seguranca` e
+>   `revisor-de-notificacoes`.
+>
+> Os revisores leram o código da `main` em `cd26199`, nos arquivos do recorte, e não uma
+> worktree em `d3b8ab7`, que traria de volta o A92–A98, já corrigido. O código posterior ao
+> recorte entra só onde o achado aparece junto com o da E4: é o caso do cartão *"Devolver pelo
+> Pix"* da T-073 (#183). Cada achado foi conferido no código antes de entrar aqui. As
+> ferramentas do agente (`scripts/`, `.claude/`, `.github/`) não estão no recorte.
+>
+> **Três bloqueantes, decididos pela Thábata em 19/12:** o A101, o A102 e o A104 viram a
+> **T-095**, e a T-049 espera por ela. A tag vai em `d3b8ab7`, o commit revisado, como no §13 e
+> no §14.
+> - O **A103** não bloqueia, e a regra foi fechada no mesmo dia: **Pix a devolver impede a
+>   exclusão da conta** (`docs/arch/seguranca-lgpd.md` §16.4.1 item 3) → **T-097**.
+> - Os demais são não bloqueantes, cada um com dono: **G149** (agenda, taxi dog e dinheiro),
+>   **G150** (notificações) e **G151** (código, seed e testes).
+> - Dois revisores sugeriram bloqueante para teste que falta sobre código que hoje está certo:
+>   a guarda *"O motorista já está com o pet"* e os ramos do cartão *"Devolver pelo Pix"*. Os
+>   dois testes entram nas tarefas que mexem nesses códigos: a guarda na T-096 e os ramos do
+>   cartão na T-095.
+>
+> **O item 4, a tag `etapa/E4-fechada`, espera a T-095.**
 
 | # | Achado do `/code-review` | Onde | Encaminhamento |
 |---|---|---|---|
@@ -597,3 +633,65 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 | A96 | **"Ver outros horários" do pedido de remarcação não remarcava** o horário que ficava no dia de uma sugestão: o plano do POST guardava um horário por dia (`horarios_parecidos`), e a lista mostrava o segundo melhor daquele dia — *"Esse horário acabou de ser ocupado"* com o horário livre | [agendamentos/services/pedido_remarcacao.py:483] | ✅ **Corrigido na T-049:** o plano é `horarios_livres` — todo horário livre, como na remarcação pelo tutor |
 | A97 | **Consultado antes do horário, o tutor pagava 25% ao recusar:** o *"Perguntar ao tutor"* sai antes do combinado quando a fila já deslizou, mas a recusa exigia o horário combinado já passado; até lá, o cancelar seguia a escada | [agendamentos/services/consulta_de_atraso.py:276] · [agendamentos/services/cancelamento.py:205] | ✅ **Decisão da Thábata (14/12/2026): a recusa vale antes do início quando houve consulta** — para os pets `AGENDADO` da reserva consultada (`cancelamentos.md` §7.5) |
 | A98 | **A consulta valia para sempre:** remarcada pela própria consulta, passado o horário novo, o tutor recusava de novo sem custo, ou remarcava outra vez como atraso do pet shop sem gastar o limite — e repetia. E o horário novo atrasado nunca era consultado (a trava era *"uma por reserva"*) | [agendamentos/services/cancelamento.py:236] | ✅ **Decisão da Thábata (14/12/2026): a consulta vale só para o horário consultado e se encerra na remarcação.** A `faixa` da `ATRASO_1H30` passa a ser o número da remarcação da reserva, como no `REMARCADO` e na M2–M4 (`docs/arch/motor-notificacoes.md` §15.2): o horário novo, se atrasar, tem a sua consulta. A corrida de dois toques no *"Remarcar"* da consulta → **G147 (a)** |
+
+**Itens 1 e 2 — a tela e a revisão local** *(19/12/2026)*. Cada achado foi conferido na `main` de `cd26199`.
+
+| # | Achado | Onde | Revisor | Encaminhamento |
+|---|---|---|---|---|
+| A99 | ***"Remarcar sem taxi dog"* não existe** (`tutor-agendamentos.html` I1, I3). Na Dúvida 3 da T-032, a Thábata o deu à T-033, que terminou sem ele (*"não está no Pronto quando"*). O G132 (b) seguiu apontando para uma tarefa fechada, e o estado `REMARCOU_SEM_TAXI_DOG` não tem produtor | [templates/agendamentos/busca_nao_realizada.html:7] · [agendamentos/views_busca.py:12] | item 1 | **→ T-096** (não bloqueia, decisão da Thábata) |
+| A100 | ***"Problema nosso"* sem porta nem dono** (`taxi-dog.html` X6, `cancelamentos.md` §4.4 item 3). Na Dúvida 4 da T-032 ficou para a T-035, que não o construiu: o *"Fechar o dia"* cancela por período e a reserva inteira. O G132 (a) só dizia *"triagem"* | G132 (a) · [agendamentos/services/busca_nao_realizada.py:28] | item 1 | **→ T-096** (não bloqueia, decisão da Thábata) |
+| A101 | 🔴 **O *"Cancelar com estorno integral"* do pedido de remarcação cancela pet que já está com o pet shop.** Ele cancela todo pet em `STATUS_ATIVOS` sem as conferências do cancelamento do tutor: *"Chegou"*, `EM_ANDAMENTO`, viagem do taxi dog. Também não chama o `tirar_das_viagens`. Exemplos: o Thor com *"Chegou"* vira `CANCELADO` no banho, e o cartão do dono manda devolver o Pix inteiro; o pet *"Com o pet"* fica no carro sem volta. Com um pet `EM_ANDAMENTO` na reserva, a transição levanta `TransicaoInvalida`, que ninguém trata, e o pedido dá 500 a cada toque, até o horário atingido passar | [agendamentos/services/pedido_remarcacao.py:526-547] · [agendamentos/views_pedido.py:94-98] | agenda (as duas metades) | **→ T-095** (bloqueante, decisão da Thábata) |
+| A102 | 🔴 **A contestação mostra ao tutor um valor, e o cartão do dono, outro.** A tela *"Contestar o não comparecimento"* conta só o `valor_centavos` do pet. O cartão *"Devolver pelo Pix"* soma o taxi dog quando é essa declaração que o leva. Com banho de R$ 80,00 e taxi dog de R$ 20,00, o tutor lê *"devolve R$ 40,00"* e o dono, *"Devolver R$ 50,00"*. A ajuda do cartão manda o dono usar *"o valor que o cliente viu"*. O *"em até 24 horas"* da tela é fixo, e o prazo do cartão vem do parâmetro | [agendamentos/services/contestacao.py:72-78] · [templates/agendamentos/contestar.html:17] · [agendamentos/services/devolucao_pix.py:319-330] | financeiro | **→ T-095** (bloqueante, decisão da Thábata). O cartão é da T-073 (#183), depois do recorte |
+| A103 | **A exclusão de conta não olha o Pix a devolver.** O G139 (c) tinha a T-042 como gatilho, e a T-042 (#170) passou sem tratar. Depois, a T-073 levou o cartão a quatro fontes: fechar o dia, cancelamento, não comparecimento e contestação aceita. O tutor que exclui a conta devendo receber some do cartão sem nome nem celular | [agendamentos/services/exclusao_de_conta.py:162-188] | testes · código · financeiro | ✅ **Regra decidida pela Thábata (19/12/2026): Pix a devolver impede a exclusão** (`docs/arch/seguranca-lgpd.md` §16.4.1 item 3) **→ T-097**. Não bloqueia a tag |
+| A104 | 🔴 **O `PetJaAgendado` dá 500 nas três remarcações.** O `_conferir_pet_livre` levanta `PetJaAgendado`, que é `ReservaInvalida` e não `RemarcacaoInvalida`. O *"Remarcar"* do tutor, o *"Remarcar"* da consulta e o pedido de remarcação não o tratam. O plano oferece o horário em que o pet já tem outro agendamento. O tutor toca e recebe 500, toca de novo e recebe 500 de novo, sem saber por quê. A T-035 trata o mesmo erro (`ErroDeReserva`) | [agendamentos/services/remarcacao.py:410-427] · [agendamentos/views_cancelar.py:222-225, 273-283] · [agendamentos/views_pedido.py:94-98] | agenda | **→ T-095** (bloqueante, decisão da Thábata) |
+| A105 | **A viagem sem nenhum grupo vivo nunca fica *"Feita"*** (`feita = bool(grupos) and …`). Ela vira *"Agora"* do carro pelo resto do dia, e o aparelho do motorista é levado a ela toda vez que abre a lista. Nasce no fluxo normal da busca não realizada (as paradas com chegada são história e ficam) e nas saídas que não chamam o `tirar_das_viagens` | [agendamentos/services/motorista_taxi_dog.py:241-245, 265-271] | agenda | **→ G149 (a)**, com o G147 (g) |
+| A106 | **A consulta de 1h30 sai para o pet que está numa viagem do taxi dog, mas o tutor não tem a recusa.** Do lado do tutor, a recusa, o botão do detalhe, a página da consulta e a remarcação excluem esse pet. O cartão do dono diz *"O tutor já foi consultado"*, e o dono também não tem porta: o *"Problema nosso"* é o A100 | [agendamentos/services/consulta_de_atraso.py:239-248] · [agendamentos/services/cancelamento.py:206] | agenda | **→ G149 (b)**, a decidir |
+| A107 | **O falecimento isento contorna a escada e o §4.4:** o `_cancelavel` confere só status e horário, e o *"Trazer de volta"* mantém o cancelamento isento. Exemplos: o banho de R$ 80,00 informado às 13h para as 15h, depois desfeito, devolve R$ 80,00 em vez de R$ 60,00; a busca já provada também devolve tudo | [agendamentos/services/pet_que_faleceu.py:126-127, 180-190] | financeiro | **→ G149 (c)**, a decidir |
+| A108 | **A Receita e as Vendas contam só o `CONCLUIDO`.** A retenção (25% da escada, 50% do não comparecimento, taxi dog retido na busca) nunca entra no Resultado do mês nem no relatório, e os documentos não dizem se a retenção é receita | [financeiro/services/resultado.py:246-266] · [financeiro/services/relatorio.py] | código · financeiro | **→ G149 (d)**, a decidir |
+| A109 | **Aprovar o CNPJ novo não olha a chave Pix do tipo CNPJ:** o checkout segue mandando o Pix para a chave do CNPJ antigo | [fornecedores/mudancas.py:234-251] | código | **→ G149 (e)**, a decidir |
+| A110 | **As escritas do tutor que correm junto com a exclusão regravam o que ela apagou:** o `remarcar_com_o_pix`, o avaliar, o contestar, o endereço e o *"trocar"*. Elas não releem a conta sob a trava, e só o `criar_reserva` relê. O `remarcar_com_o_pix` também não reconfere o `is_active` nem o `APROVADO` | [agendamentos/services/fechamento.py:620-664] · [agendamentos/services/avaliacao.py:153-157] · [agendamentos/services/contestacao.py:158-160] · [contas/services.py:162-171] | segurança · código | **→ G149 (f)** |
+| A111 | **A remarcação põe a van antiga do pet na frente das escolhidas da parada** (`docs/arch/modelagem-dados.md` §3.5.5.10): as vans trocam de cidade contra a declaração do dono. Não há agenda dupla | [agendamentos/services/remarcacao.py:479-483] | agenda | **→ G149 (g)** |
+| A112 | **A parada *"só para quem já está"* conta vagas mortas no teto:** quem sai dela deixa uma vaga que ninguém compra e que segue somando em Σ vagas ≤ vans. É um bloqueio falso, para o lado seguro | [agendamentos/services/pedido_remarcacao.py:645-658] · [agendamentos/services/vagas_e_horarios.py:492-504] | agenda | **→ G149 (h)** |
+| A113 | **Ordens de trava novas que podem dar deadlock:** (1) o deslize trava `Van` e agendamentos e grava a `MensagemEnviada`, e a FK adiada pede `KEY SHARE` na `Reserva` só no commit (Agendamento → Reserva, contra o §10.7); (2) a remarcação trava a parada com `select_related("regiao")` sem `of=("self",)` e leva junto a linha da cidade. Os dois viram a mensagem do §10.6 | [agendamentos/services/deslize_da_fila.py:200-224, 258-272] · [agendamentos/services/remarcacao.py:347] | agenda · notificações | **→ G149 (i)** |
+| A114 | **O prazo e o texto das devoluções leem o parâmetro de hoje** (`DEVOLUCAO_PIX_HORAS`, `CANCELAMENTO_SEM_CUSTO_HORAS`), enquanto o fechamento congela o seu. *"Em até 24 horas"* está fixo nas telas de cancelar e do pedido | [agendamentos/services/devolucao_pix.py:194, 201, 383, 421, 470] · [agendamentos/views_cancelar.py:189, 194] · [agendamentos/views_pedido.py:83] | financeiro · código | **→ G149 (j)**. O texto da contestação vai com o A102 (T-095) |
+| A115 | **A confiabilidade não conta a recusa por atraso que vira remarcação:** conta só o `CANCELADO` com origem `FORNECEDOR` | [agendamentos/services/confiabilidade.py:135-141] | financeiro | **→ G149 (k)** |
+| A116 | **O `DESLIZE_FILA` e a `CHAMADA_FILA` não são por horário combinado:** a faixa não tem o número da remarcação, como a `ATRASO_1H30` passou a ter (A98). O tutor que remarca para outro dia não recebe *"a fila atrasou"* nem o *"sua vez"* no dia novo, em silêncio | [agendamentos/services/deslize_da_fila.py:245-256] · [notificacoes/services.py:495-502] | notificações · agenda | **→ G150 (a)** |
+| A117 | **O motor não olha a conta excluída:** o `FALTA_PAGAMENTO`, o `CONCLUIDO` deslizado e o `NAO_COMPARECEU` do dia seguinte são gravados para o usuário anonimizado | [notificacoes/services.py:350-438] | notificações | **→ G150 (b)**, condição para o G2 |
+| A118 | **A N13 é gravada na hora da mudança do dono e nunca é reavaliada.** Ela sai às 7h para a reserva cancelada à noite (pelo tutor ou pelo *"Fechar o dia"*). Também vai para a reserva `AGUARDANDO_PAGAMENTO`, com *"estorno integral"* a quem não pagou | [agendamentos/services/pedido_remarcacao.py:355-396] | notificações | **→ G150 (c)**, estende o G129 (d) |
+| A119 | **O `FALTA_PAGAMENTO` também vira `PASSOU_DO_MOMENTO`** com o worker parado, e é o aviso que *"não respeita janela"* | [notificacoes/services.py:126-129, 250-257] | notificações | **→ G150 (d)**, com o G140 |
+| A120 | **A rede de quem sai da agenda está copiada em seis lugares, cada cópia com uma cobertura diferente:** `fechar_esvaziadas`, `fechar_buracos_do_periodo` e `tirar_das_viagens`. O `concluir_atendimento` não fecha a parada *"só para quem já está"*, que fica à venda até o horizonte. O `fechar_buracos_do_periodo` varre a plataforma inteira a cada *"Concluir"* | [agendamentos/services/cancelamento.py:371] · [agendamentos/services/fila_do_dia.py:253] · [agendamentos/services/horizonte.py:316-326] | código | **→ G151 (a)** |
+| A121 | **O horizonte marca sucesso com falhas:** a tarefa retorna normalmente com `resultado.falhas`, e a van fica sem vagas sem a `Failure` no worker | [agendamentos/services/horizonte.py:55-344] | código | **→ G151 (b)** |
+| A122 | **URL editada à mão dá 500 no painel:** `?dia=9999-12-31` na agenda e `?mes=9999-12` no resultado e nos custos (`OverflowError`/`ValueError`). O docstring de `_dia` diz o contrário | [fornecedores/views.py:61-67, 120-121] · [financeiro/services/meses.py:33-39] | código | **→ G151 (c)** |
+| A123 | **O seed não acompanhou o recorte.** A chave Pix vai como CNPJ com pontuação, que o painel lê como *"Aleatória"*. Os Pet Móveis aprovados não têm `Profissional`, e a equipe da van fica impossível de montar no demo | [nucleo/management/commands/seed_demo.py:417-420, 690-728] | código | **→ G151 (d)** — T-043 |
+| A124 | ***"O CEP da loja cai numa região do piloto"* mora na view do cadastro**, e não no serviço. A troca de endereço recusa no serviço | [fornecedores/cadastro.py:457-485] · [fornecedores/mudancas.py:148-151] | código | **→ G151 (e)** |
+| A125 | **O worker não remove o `Schedule` que saiu da lista:** a tarefa renomeada vira `Failure` todo minuto | [nucleo/worker.py:104-125] | código | **→ G151 (f)** |
+| A126 | **Testes que faltam no que só aparece com as tarefas juntas:** (1) constraints novas do pedido e da busca sem teste de rejeição; (2) o fechar o dia sem teste de duas conexões contra o *"Recebi o Pix"*, a expiração e o cancelamento; (3) a borda do prazo de resposta da busca; (4) o falecimento contra as duas remarcações. O código lido está certo em todos | [agendamentos/models/pedido_remarcacao.py:76-98] · [agendamentos/models/taxi_dog.py:278-299] · [agendamentos/services/fechamento.py:343-364] | testes | **→ G151 (g)**. A guarda *"O motorista já está com o pet"* vai para a T-096; os ramos do cartão, para a T-095 |
+
+> **Conferido sem achado** (resumo dos revisores):
+> - **Agenda.**
+>   - As exclusion constraints e o `DEFERRABLE` estão intocados de 0016 a 0020.
+>   - O trigger da 0025 (a mesma pessoa no banho e na viagem) cobre INSERT e UPDATE dos dois lados, e o `exclusion_violation` dele vira mensagem.
+>   - A ordem Pet → Reserva → Parada → Van/Profissional → Viagem → Agendamento é a mesma na remarcação, no cancelar, no pedido, no fechamento e nos toques do motorista. As exceções são as do A113.
+>   - O combinado nunca é sobrescrito: só a remarcação grava `inicio`, e o deslize grava só o previsto.
+>   - A contiguidade e a *"uma ida só"* valem nas quatro portas de remarcação.
+>   - O `STATUS_ATIVOS` segue como a fonte do que ocupa a agenda.
+> - **Dinheiro.**
+>   - A soma das devoluções não passa do Pix (trigger da 0027 e releitura sob a trava).
+>   - O taxi dog sai em uma linha só, e o Pix herdado devolve pela reserva raiz.
+>   - Os valores são congelados em toda porta.
+>   - Arredondamento sem centavo órfão.
+>   - Resultado e Relatório sem contagem dupla.
+>   - A origem do cancelamento está certa em toda porta construída.
+> - **Segurança.**
+>   - Toda rota nova usa uuid e escopo: `unidade_do_dono`, `.para(membro)` e `cliente=perfil`.
+>   - O `OPERADOR` recebe 403 onde só o dono age e não vê valor.
+>   - O motorista vê endereço e telefone só das paradas vivas no escopo, e quem atende e dirige não vê nada a mais.
+>   - Todo `check_password` está sob limite.
+>   - Nenhum `pk` em URL ou HTML das telas novas.
+> - **Notificações.**
+>   - Nenhuma colisão do `UNIQUE` derruba operação de agenda: o motor usa `ignore_conflicts`, e as três portas diretas capturam.
+>   - A régua M2–M4 e o `REMARCADO` contam a mesma remarcação.
+>   - Nenhum tipo novo escapa da janela sem estar no §10 como *"não respeita"*.
+> - **Testes.**
+>   - Isolamento A×B com meta-teste para todo modelo com dono.
+>   - Corridas de duas conexões com controle na montagem, no motorista, na van escolhida, na função não exclusiva, no remanejo, na remarcação, na fila e no falecimento.

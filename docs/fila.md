@@ -216,6 +216,61 @@ lê as duas listas.
 
 **— Telas finais —**
 
+### T-095 · as respostas do tutor que cancelam o que não devem ou dão 500 (A101, A102, A104)
+
+| | |
+|---|---|
+| **Etapa** | E4 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Corrigir os três achados que bloqueiam a tag `etapa/E4-fechada`:
+- o *"Cancelar com estorno integral"* do pedido de remarcação, que cancela pet que já está com o
+  pet shop (A101);
+- o valor da contestação, que o tutor lê diferente do cartão do dono (A102);
+- o `PetJaAgendado` sem tratamento nas três remarcações (A104).
+
+> *(19/12/2026, fechamento da E4: `docs/status.md` §15, A101, A102 e A104. Decisão da
+> Thábata: **bloqueia a tag `etapa/E4-fechada`**.)* O A101 foi achado pelas duas metades do
+> `revisor-de-agenda`. O A102 só aparece com a T-034, a T-032 e o cartão da T-073 juntos.
+
+**Referência.** `docs/status.md` §15 · `cancelamentos.md` §3, §4.4 e §5.5 ·
+`docs/arch/concorrencia-agenda.md` §10.6 · `docs/arch/telas.md` §17.11.11 e §17.11.16 ·
+`architecture.md` §4.18 e §4.23 · G125 (b) e A93 (quem tira o pet da viagem).
+
+**Pronto quando.**
+- **A101.** O *"Cancelar com estorno integral"* do pedido só cancela o pet que o cancelamento do
+  tutor cancelaria (`cancelamento.cancelavel`). Ficam fora:
+  - o pet com *"Chegou"*;
+  - o pet `EM_ANDAMENTO`;
+  - o pet numa viagem do taxi dog.
+
+  Testes, com o teste vermelho antes de cada um:
+  - o pet `EM_ANDAMENTO` na mesma reserva não dá 500;
+  - o pet que sai da reserva sai da viagem montada (`taxi_dog.tirar_das_viagens`), como no
+    falecimento;
+  - se não sobra pet a cancelar, a tela diz por quê.
+- **A102.** A tela *"Contestar o não comparecimento"* mostra o mesmo total, o mesmo retido e o
+  mesmo devolvido do cartão *"Devolver pelo Pix"*, com o taxi dog quando é essa declaração que
+  o leva. As duas telas leem uma conta só. O prazo do texto vem de onde o cartão lê.
+
+  Testes:
+  - banho de R$ 80,00 e taxi dog de R$ 20,00, nas duas telas, antes e depois da contestação
+    aceita;
+  - a invariante do cartão nos ramos que hoje estão sem teste: *"remarcou com taxi dog"*
+    (serviços a 0%, taxi dog a 100%), falecimento, recusa por atraso, pedido de remarcação, e
+    *"cancelar parte dos pets e depois Fechar o dia"* (soma ≤ Pix, taxi dog numa linha só).
+- **A104.** O `PetJaAgendado` vira a mensagem na tela, e não 500, nas três portas: o
+  *"Remarcar"* do tutor, o *"Remarcar"* da consulta e o pedido. Cada porta tem o seu teste. O
+  plano não oferece o horário em que o pet já tem outro agendamento (§4.18).
+- tela: as três telas nos três tamanhos, conferidas como diz `claude/testar-telas.md`.
+
+**Para se.** A regra do pedido para a reserva em que só parte dos pets pode ser cancelada não está
+nos documentos (dinheiro, lista de parada) · migration: merge manual.
+
 ### T-049 · fechar a E4
 
 | | |
@@ -243,12 +298,23 @@ lê as duas listas.
 > corrigidos no primeiro PR da T-049, com três decisões dela (A94, A97, A98); o que sobrou é
 > o G147. Faltam a tela, a revisão local com os revisores e a tag.
 
+> *(19/12/2026)* **Itens 1 e 2 feitos** (`docs/status.md` §15, A99–A126). Oito revisores revisaram
+> o recorte `etapa/E6-fechada`..`d3b8ab7`.
+> - **Três bloqueantes (A101, A102, A104), decididos pela Thábata,** viram a **T-095**, e esta
+>   tarefa espera por ela.
+> - As três saídas do taxi dog que faltam nos mocks (A99, A100, X7) viram a **T-096**. A regra do
+>   Pix a devolver na exclusão de conta (A103) vira a **T-097**. Nenhuma das duas segura a tag.
+> - O resto está no G149, no G150 e no G151.
+>
+> **Falta o item 4:** com a T-095 na `main`, criar a tag anotada `etapa/E4-fechada` em `d3b8ab7`,
+> o commit revisado, e arquivar.
+
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
 
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-089 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-089 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 e da T-095 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Busca completa —**
 
@@ -315,6 +381,45 @@ processo.
 
 **Para se.** Nenhuma além da lista de parada.
 
+### T-097 · a conta com Pix a devolver não é excluída (A103, G139 (c))
+
+| | |
+|---|---|
+| **Etapa** | E7 |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-seguranca` · `revisor-financeiro` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** A exclusão de conta é recusada enquanto houver devolução pendente no cartão
+*"Devolver pelo Pix"* para uma reserva do tutor. A regra é decisão da Thábata de 19/12/2026.
+
+> *(19/12/2026, fechamento da E4: `docs/status.md` §15, A103. Não bloqueia a tag da E4.)* O
+> G139 (c) tinha a T-042 como gatilho, e a T-042 (#170) passou sem a regra. Depois, a T-073
+> levou o cartão a quatro fontes. Sem nome e celular, o dono fica sem contato para devolver.
+
+**Referência.** `docs/arch/seguranca-lgpd.md` §16.4.1 item 3 (a regra) e §16.4 (o inventário) ·
+`agendamentos/services/devolucao_pix.py` (as quatro fontes) · `agendamentos/services/exclusao_de_conta.py` ·
+G139 (c) · G149 (f).
+
+**Pronto quando.**
+- testes, com o teste vermelho antes: uma linha pendente de cada fonte impede a exclusão, sob a
+  trava que a exclusão já usa. As fontes são o fechar o dia, o cancelamento, o não
+  comparecimento e a contestação aceita.
+- testes: a exclusão fica liberada depois do *"Devolvi o Pix"* e depois do fim do prazo da
+  devolução. Cada caso tem um controle.
+- a recusa lista a devolução pendente na tela *"Excluir conta"*. O texto é provisório, como o do
+  atendimento de hoje (G147 (b)), e vai para o designer.
+- o inventário do §16.4 ganha uma linha *"fica — sem dado do tutor"* para os registros que o
+  recorte da E4 passou a gravar: `BuscaNaoRealizada` (`provas`), `FechamentoAgenda`
+  (`motivo_texto`), `ReservaFechada`, `PedidoRemarcacao` (`mudanca`) e o `dados.motivo_texto`
+  do cancelamento pelo fornecedor (revisão de segurança da E4).
+- tela: *"Excluir conta"* com a devolução pendente, nos três tamanhos.
+
+**Para se.** A contestação ainda aberta, que pode virar devolução, impede ou não? Se os
+documentos não decidirem, para e pergunta (dinheiro, lista de parada).
+
 ### T-051 · fechar a E7
 
 | | |
@@ -335,7 +440,7 @@ bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
 **Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
 processo.
 
-**Para se.** depois da T-040 e da T-041 e da T-070 e da T-071 e da T-072 e da T-073 e da T-074 e da T-075 e da T-076 e da T-077 e da T-078 e da T-079 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+**Para se.** depois da T-040 e da T-041 e da T-070 e da T-071 e da T-072 e da T-073 e da T-074 e da T-075 e da T-076 e da T-077 e da T-078 e da T-079 e da T-097 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Teste —**
 
@@ -365,6 +470,10 @@ por perfil.
   `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py` — o merge de agenda,
   notificações e segurança volta a ser manual. Mexe em `.claude/`: para e pede a Thábata.
 - testes: o seed do ambiente de demonstração roda limpo.
+- *(19/12/2026, fechamento da E4: G151 (d), A123)* o seed passa a chave Pix por
+  `normalizar_chave`. Hoje o CNPJ com pontuação aparece como *"Aleatória"*. O seed também dá aos
+  Pet Móveis aprovados quem dirige e quem atende, para a equipe da van (T-090) poder ser
+  montada no demo.
 - tela: cada perfil percorre o roteiro no aparelho dele, no ambiente de demonstração.
 
 **O Studio entra pelo autocadastro, sem conversa prévia**: o dono se cadastra e
@@ -389,3 +498,49 @@ lançar (`docs/status.md` §11.1, item 1).
 pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
 
 **Para se.** —
+
+### T-096 · taxi dog: "Remarcar sem taxi dog", "Problema nosso" e "Ninguém em casa" (A99, A100, G132)
+
+| | |
+|---|---|
+| **Etapa** | teste |
+| **Modelo / esforço** | `opus` · `high` |
+| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` · `revisor-de-notificacoes` |
+| **Tipo** | `código` |
+| **Status** | `a fazer` |
+| **Merge** | `manual` |
+
+**Objetivo.** Construir as três saídas do taxi dog que estão nos mocks validados e que as tarefas
+da E4 deixaram de fora:
+- *"Remarcar sem taxi dog"* (`tutor-agendamentos.html` I1, I3);
+- *"Problema nosso"* (`taxi-dog.html` X6);
+- *"Ninguém em casa"* na entrega (`taxi-dog.html` X7).
+
+> *(19/12/2026, fechamento da E4: `docs/status.md` §15, A99 e A100. Decisão da Thábata: tarefa
+> nova antes do piloto, que **não segura a tag da E4**.)* Na T-032, a Thábata deu o *"Remarcar
+> sem taxi dog"* à T-033 (Dúvida 3) e o *"Problema nosso"* à T-035 (Dúvida 4). As duas
+> terminaram sem eles. O X7 tinha o gatilho *"antes do teste com o Pet Shop dos colegas"*
+> (G132 (c)).
+
+**Referência.** `cancelamentos.md` §4.4 (item 3) e §5.2 · `notificacoes.md` §5.12 e N12 ·
+`docs/arch/telas.md` §17.11.13 · G131 (a) · G132 (a), (b) e (c) · G147 (h) · mocks
+`tutor-agendamentos.html` I1–I3 e `taxi-dog.html` X6, X7.
+
+**Pronto quando.**
+- *"Remarcar sem taxi dog"* na página da busca não realizada. Ele produz o
+  `REMARCOU_SEM_TAXI_DOG` (o estado reservado na T-032), com o dinheiro lido do
+  `desfecho_do_taxi_dog`. Testes do estado, do dinheiro e do prazo de resposta.
+- *"Problema nosso"* no cartão da busca: o cancelamento pelo fornecedor, com o motivo da lista
+  fechada (§5.2) e a mensagem *"Fornecedor cancelou"*. Testes da origem `FORNECEDOR`, da
+  devolução no cartão *"Devolver pelo Pix"* e da confiabilidade.
+- *"Ninguém em casa"* na entrega: o toque próprio da parada da volta, a nova tentativa no fim da
+  rota e o aviso ao pet shop.
+  - Condição do G147 (h): o toque **não grava a `saida_real`**, porque a exclusão de conta lê a
+    `saida_real` da volta como *"Entregue"*.
+- testes: a guarda *"O motorista já está com o pet"* da busca não realizada
+  (`busca_nao_realizada.py:210`), com controle. Hoje ela não tem teste (`docs/status.md` §15,
+  A126).
+- tela: as três saídas nos tamanhos dos mocks. A tela do motorista vai em celular e tablet.
+
+**Para se.** O *"Problema nosso"* de um pet numa reserva com outros pets pedir regra de dinheiro que
+os documentos não decidem (dividir o Pix: lista de parada) · migration: merge manual.
