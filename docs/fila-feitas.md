@@ -95,3 +95,4 @@
 - T-077 · páginas de erro · #189
 - T-079 · páginas legais e aceite versionado · #190
 - T-040 · HSTS de 1 ano (G36) · #194
+- T-043 · preparar o teste do Studio · #196
