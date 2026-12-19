@@ -26,11 +26,13 @@ from agendamentos.services.reserva import criar_reserva
 from tests import test_reserva as base
 from tests.test_remarcacao import do_pet, pagar
 from nucleo.tempo import fuso_parede
-from tests.test_reserva import DIA, item_fixo, local_, outro_cliente, segundo_pet
+from tests.apoio_agenda import criar_agendamento
+from tests.test_reserva import DIA, declarar, item_fixo, item_movel, local_, outro_cliente, segundo_pet
 
 DIA_ANTERIOR = DIA - datetime.timedelta(days=1)
 
 fixo = base.fixo
+movel = base.movel
 
 
 def _texto(html):
@@ -873,3 +875,95 @@ def test_remarcada_e_depois_cancelada_nao_recebe_a_confirmacao(thor_e_mel, relog
     c.cancelar(reserva, None, ator_user=reserva.cliente.user, devolvido_visto=c.previa(reserva).devolvido_centavos)
     varrer()
     assert _mensagens(reserva, TipoMensagem.REMARCADO) == []
+
+
+# ─── O pet já agendado noutro horário (T-095, A104) ───
+
+
+def _thor_com_banho_as_15(agenda):
+    """O Thor também tem banho às 15h do mesmo dia, noutro pet shop (empresa B)."""
+    return criar_agendamento(
+        agenda,
+        local_(15),
+        local_(16),
+        reserva=agenda.reserva_b_fixo,
+        profissional=agenda.profissional_b,
+        status=StatusAgendamento.AGENDADO,
+    )
+
+
+@pytest.mark.django_db
+def test_a_lista_nao_oferece_o_horario_em_que_o_pet_ja_tem_outro_agendamento(thor_e_mel, fixo):
+    """§4.18 (`docs/status.md` §15, A104): o plano que leva o Thor para 15h, ou o cruza com
+    o banho de lá, não aparece. Às 14h (o Thor até as 15h, a Mel às 15h) e às 16h ele
+    aparece: o controle — o recurso está livre, quem não está é o pet."""
+    reserva, _, _ = thor_e_mel
+    pagar(reserva)
+    _thor_com_banho_as_15(fixo)
+
+    inicios = [inicio for inicio, _ in opcoes(reserva)]
+
+    assert local_(14) in inicios and local_(16) in inicios
+    duracao = datetime.timedelta(hours=1)
+    assert not [i for i in inicios if i < local_(16) and i + duracao > local_(15)]
+
+
+@pytest.mark.django_db
+def test_no_movel_a_vaga_inteira_conta_para_o_pet_ja_agendado(movel):
+    """Regra A (§10.9): a vaga das 14h vai até as 15h. O banho do Thor às 14h50, noutro
+    pet shop, cruza a vaga inteira, e ela sai da lista; a das 16h fica (controle)."""
+    parada = declarar(movel, 10, vagas=1)
+    reserva = pagar(
+        criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, parada)], endereco=movel.endereco)
+    )
+    declarar(movel, 14, vagas=1)
+    declarar(movel, 16, vagas=1)
+    criar_agendamento(
+        movel,
+        local_(14, 50),
+        local_(15, 50),
+        reserva=movel.reserva_b_fixo,
+        profissional=movel.profissional_b,
+        status=StatusAgendamento.AGENDADO,
+    )
+
+    inicios = [inicio for inicio, _ in opcoes(reserva)]
+
+    assert local_(16) in inicios
+    assert local_(14) not in inicios
+
+
+@pytest.mark.django_db
+def test_remarcar_para_o_horario_em_que_o_pet_ja_esta_agendado_diz_por_que(thor_e_mel, fixo, logado):
+    """A104 — a aba aberta antes do outro banho: o toque nas 15h volta com a mensagem do
+    motor, e nada muda. Nunca 500 (§10.6)."""
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    _thor_com_banho_as_15(fixo)
+
+    resposta = logado.post(reverse("remarcar_reserva", args=[reserva.uuid]), {"inicio": local_(15).isoformat()})
+
+    assert resposta.status_code == 409
+    assert "Thor já tem um agendamento às 15h nesse dia" in _texto(resposta.content.decode())
+    thor.refresh_from_db()
+    assert thor.inicio == local_(10)
+
+
+@pytest.mark.django_db
+def test_remarcar_pela_consulta_para_o_horario_em_que_o_pet_ja_esta_agendado_diz_por_que(
+    thor_e_mel, fixo, logado, relogio
+):
+    """A104 — a mesma recusa na porta da consulta por atraso (*"Não consigo"* → remarcar)."""
+    reserva, thor, _ = thor_e_mel
+    pagar(reserva)
+    _thor_com_banho_as_15(fixo)
+    _consultada(reserva, relogio)
+
+    resposta = logado.post(
+        reverse("atraso_no_atendimento", args=[reserva.uuid]), {"acao": "remarcar", "inicio": local_(15).isoformat()}
+    )
+
+    assert resposta.status_code == 409
+    assert "Thor já tem um agendamento às 15h nesse dia" in _texto(resposta.content.decode())
+    thor.refresh_from_db()
+    assert thor.inicio == local_(10)

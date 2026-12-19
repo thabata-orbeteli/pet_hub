@@ -108,6 +108,14 @@ class RemarcacaoInvalida(ReservaInvalida):
     trata este."""
 
 
+class PetJaAgendadoNaRemarcacao(RemarcacaoInvalida, PetJaAgendado):
+    """O pet já tem outro agendamento ativo no horário novo (§10.9), em qualquer pet
+    shop. É `RemarcacaoInvalida` — as três portas que remarcam (o *"Remarcar"*, a
+    consulta por atraso e o pedido de remarcação) tratam a recusa com a mensagem na
+    tela, nunca 500 (T-095, A104) — e é `PetJaAgendado`, com o `existente`, como na
+    criação."""
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class MovimentoFixo:
     """Um pet no Pet Shop: o início novo e o profissional do PLANO que a grade
@@ -419,7 +427,7 @@ def _conferir_pet_livre(agendamento, inicio, fim):
         .first()
     )
     if existente is not None:
-        raise PetJaAgendado(
+        raise PetJaAgendadoNaRemarcacao(
             f"{agendamento.pet.nome} já tem um agendamento às {hora_parede(existente.inicio)} nesse dia. "
             "Confira em Meus agendamentos.",
             existente,

@@ -19,16 +19,19 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
 from agendamentos.models import PedidoRemarcacao
+from agendamentos.services.cancelamento import CancelamentoInvalido
 from agendamentos.services.minhas_reservas import reserva_do_tutor
 from agendamentos.services.pedido_remarcacao import (
     QUANTOS_OUTROS,
     PedidoEncerrado,
+    cancelamento_do_pedido,
     cancelar_pelo_pedido,
     horarios_parecidos,
     pedido_aberto,
     remarcar_pelo_pedido,
 )
 from agendamentos.services.remarcacao import RemarcacaoInvalida
+from agendamentos.views_cancelar import mensagem_do_cancelado
 from contas.acesso import exige_cliente, perfil_do_tutor
 from nucleo.templatetags.apresentacao import dia, entre
 from nucleo.tempo import fuso_parede
@@ -73,16 +76,17 @@ def escolher_outro_horario(request, pedido_uuid):
         return detalhe
 
     erro = None
+    cancelando = request.POST.get("acao") == "cancelar"
     if request.method == "POST":
         try:
-            if request.POST.get("acao") == "cancelar":
-                cancelar_pelo_pedido(pedido, ator_user=request.user)
-                fornecedor = pedido.reserva.fornecedor
-                messages.success(
-                    request,
-                    f"Agendamento cancelado. O {fornecedor.nome} devolve o valor inteiro pelo Pix, em até 24 horas. "
-                    "Se não chegar, fale com o pet shop.",
-                )
+            if cancelando:
+                # O número que a confirmação mostrou (§4.18), como no cancelar do tutor.
+                try:
+                    visto = int(request.POST.get("devolvido", ""))
+                except ValueError:
+                    raise CancelamentoInvalido("Confira de novo antes de cancelar.") from None
+                aplicada = cancelar_pelo_pedido(pedido, ator_user=request.user, devolvido_visto=visto)
+                messages.success(request, mensagem_do_cancelado(aplicada, pedido.reserva.fornecedor))
                 return detalhe
             inicio = _instante(request.POST.get("inicio"))
             if inicio is None:
@@ -94,7 +98,7 @@ def escolher_outro_horario(request, pedido_uuid):
         except PedidoEncerrado as recusa:
             messages.info(request, str(recusa))
             return detalhe
-        except RemarcacaoInvalida as recusa:
+        except (RemarcacaoInvalida, CancelamentoInvalido) as recusa:
             erro = str(recusa)
 
     sugeridos = [_instante(s.get("inicio")) for s in pedido.sugestoes]
@@ -110,6 +114,8 @@ def escolher_outro_horario(request, pedido_uuid):
     for numero, opcao in enumerate(opcoes, start=1):
         opcao["numero"] = numero
     escolhida = request.POST.get("inicio") or (opcoes[marcada]["valor"] if 0 <= marcada < len(opcoes) else None)
+    # A recusa do toque volta à confirmação, com quem sai e o número de agora.
+    confirmar = request.GET.get("cancelar") == "1" or cancelando
     contexto = {
         "pedido": pedido,
         "r": r,
@@ -117,7 +123,8 @@ def escolher_outro_horario(request, pedido_uuid):
         "outros": opcoes[len(sugeridos) :],
         "mostrou_outros": request.GET.get("outros") == "1",
         "escolhida": next((o for o in opcoes if o["valor"] == escolhida), None),
-        "confirmar_cancelamento": request.GET.get("cancelar") == "1",
+        "confirmar_cancelamento": confirmar,
+        "cancelamento": cancelamento_do_pedido(pedido.reserva) if confirmar else None,
         "erro": erro,
     }
     return render(request, "agendamentos/escolher_outro_horario.html", contexto)

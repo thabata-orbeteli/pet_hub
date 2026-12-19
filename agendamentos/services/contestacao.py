@@ -11,7 +11,8 @@
 - **Uma contestação por pet** (OneToOne): o duplo toque não abre duas.
 - **A tela começa pelo total** (§4.20): *"Do total de R$ {total}, R$ {retido}
   ({percentual}%) ficam com o pet shop e o {pet shop} devolve R$ {estorno} pelo
-  Pix."* — `ValoresDoNaoComparecimento`.
+  Pix."* — `ValoresDoNaoComparecimento`. Com o taxi dog na conta, *"Do total de R$
+  {total}, com o taxi dog, …"*; o número é o do cartão *"Devolver pelo Pix"* (T-095).
 - **Quem resolve é o admin** (Admin, no MVP). O agendamento não muda de status.
 
 O escopo é o tutor (`cliente=`): agendamento de outro tutor é `None`, o 404.
@@ -43,13 +44,16 @@ class ContestacaoInvalida(Exception):
 @dataclasses.dataclass(frozen=True, slots=True)
 class ValoresDoNaoComparecimento:
     """O dinheiro do pet declarado ausente, em centavos. O total é o valor do
-    pet (os serviços congelados no `Agendamento`); o retido arredonda **para
+    pet (os serviços congelados no `Agendamento`) e, quando é esta declaração que
+    leva o taxi dog (P6), o taxi dog também — `com_taxi_dog` (T-095, A102; a conta é
+    a do cartão, `devolucao_pix.valores_da_declaracao`). O retido arredonda **para
     baixo** — o centavo ímpar fica com o tutor —, e `retido + devolvido == total`."""
 
     total_centavos: int
     percentual: int
     retido_centavos: int
     devolvido_centavos: int
+    com_taxi_dog: bool = False
 
 
 def percentual_da_declaracao(agendamento):
@@ -130,9 +134,14 @@ def situacao_da_contestacao(cliente, agendamento_uuid):
     )
     if agendamento is None:
         return None
+    # A conta do cartão do dono, com o taxi dog quando ele sai com esta declaração:
+    # o mesmo número nas duas telas (T-095, A102). Import local: `devolucao_pix`
+    # importa daqui.
+    from agendamentos.services.devolucao_pix import valores_do_pet_ausente
+
     return SituacaoDaContestacao(
         agendamento=agendamento,
-        valores=valores_do_nao_comparecimento(agendamento),
+        valores=valores_do_pet_ausente(agendamento),
         prazo=prazo_para_contestar(agendamento),
         contestacao=ContestacaoNaoComparecimento.objects.filter(agendamento=agendamento).first(),
     )
