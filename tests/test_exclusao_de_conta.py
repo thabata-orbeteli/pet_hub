@@ -789,8 +789,8 @@ def test_a_confirmacao_diz_o_que_acontece_e_pede_a_senha(logada):
     texto = _texto(logada.get(reverse("excluir_conta")).content.decode())
 
     assert "Excluir sua conta?" in texto
-    assert "Seus dados pessoais serão apagados: nome, celular, e-mail, endereços, pets e observações." in texto
-    assert "O histórico dos atendimentos fica com os pet shops, sem o seu nome." in texto
+    assert "Seus dados pessoais serão apagados: nome, celular, e-mail, endereços, observações e os pets que nunca foram atendidos." in texto
+    assert "O histórico dos atendimentos fica com os pet shops, sem o seu nome. O pet que já foi atendido continua com o pet shop, sem as observações." in texto
     assert "Não dá para desfazer." in texto
     assert "Digite sua senha para confirmar" in texto
     assert "Excluir minha conta" in texto

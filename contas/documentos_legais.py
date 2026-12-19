@@ -72,6 +72,15 @@ VERSOES = (
         "legal/versoes/politica_de_privacidade_v1.html",
         "dc15926ee05baa4e52be0cbc5fa4c6dee152ca66851443ada6ca7e7e9fa297d3",
     ),
+    # v2 (19/12/2026): corrige duas frases da v1 — o pet atendido fica com o pet shop na
+    # exclusão de conta (T-042) e a senha é guardada em hash. Nenhum aceite real da v1.
+    Versao(
+        Tipo.POLITICA_PRIVACIDADE,
+        2,
+        datetime.date(2026, 12, 19),
+        "legal/versoes/politica_de_privacidade_v2.html",
+        "5e8ac587777f80c1b9904814857d541e2cc20bc4d3725598932945ef813d0434",
+    ),
 )
 
 # A rota de cada documento — o rodapé, a linha do aceite e os links entre os textos.
