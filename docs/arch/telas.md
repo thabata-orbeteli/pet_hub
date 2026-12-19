@@ -225,17 +225,13 @@ ganha um cenário próprio, separado do de dev. Os dois convivem no mesmo banco.
 por perfil e aparelho em `claude/testar-telas.md`. Continua sem função nova na camada de serviço,
 sem migration e sem campo novo.
 
-- **Flag própria, sozinha.** `--teste` cria só o Studio, o fixo inventado, os tutores e o admin.
+- **Flag própria, sozinha.** `--teste` cria só o fixo inventado, os tutores e o admin.
   Com `--fixo` ou `--movel` dá `CommandError`. O ambiente de demonstração (T-005/T-043) roda só
   esse cenário, sem os casos de borda do cenário de dev na busca de Santo André.
-- **Studio Pet Móvel: vaga de 60 min**.
-  - **Paradas:** 3 vans, 3 vagas por parada, só em Santo André; seg–sex das 8h às 16h, sáb das 8h
-    às 14h. Uma parada termina quando a próxima começa, então o teto nunca estoura.
-  - **Tabela de preço e duração própria,** com multiplicadores mais suaves que os do cenário de
-    dev: o banho cabe em todo porte; banho + tosa cabe no pequeno e passa da vaga do médio para
-    cima (regra B, `docs/arch/concorrencia-agenda.md` §10.9).
-  - **É dado de demonstração, não declaração do Studio:** o real entra pelo catálogo em lote
-    (T-019).
+- ✅ **O Studio Pet Móvel não vem do seed** *(T-043, 19/12/2026 — perfis do teste de 09/12,
+  Thábata)*. O dono se cadastra sozinho pelo autocadastro, depois da carga, e o seed não roda
+  mais naquele banco. Até a T-043, o `--teste` criava um Studio fictício (vaga de 60 min, 3
+  vans, paradas só em Santo André), que apareceria na busca ao lado do real.
 - **Pet Shop Bom Pelo (demo), fixo com taxi dog.**
   - Tem veículo, motorista (quem dirige; desde a G134, o Paulo atende e dirige), deslocamento, teto e `TAXI_DOG` nos bairros de Santo André.
   - As reservas saem sem taxi dog (T-011).
@@ -247,7 +243,7 @@ sem migration e sem campo novo.
   - A carga pula o pet que já tem agendamento naquele fornecedor naquele dia, **em qualquer
     status**: reserva cancelada pela tela não volta.
   - A carga também pula a parada sem vaga para todos: alguém pode ter reservado pela tela.
-  - Os pets do Studio e os do fixo são grupos separados, então nenhum pet fica em dois lugares.
+  - Desde a T-043 os 12 tutores são todos clientes do fixo.
   - Tudo fica em `AGUARDANDO_PAGAMENTO`: o "Recebi o Pix" é da T-017.
 - **`deslocamento_medio_minutos` em todo móvel** (L10).
   - Cada carga, nos dois cenários, preenche o campo **no banco inteiro**, só onde está nulo.

@@ -34,6 +34,7 @@ from fornecedores.models import (
     Veiculo,
 )
 from nucleo.tempo import fuso_parede, instante_local
+from fornecedores.chave_pix import TipoDeChave, normalizar_chave, tipo_da_chave
 from pets.models import Pet, Porte, Sexo
 from pets.services import pet_e_idoso
 from regioes.models import Regiao
@@ -275,7 +276,9 @@ def test_liberado_cria_o_cenario(db, relogio, settings, liberado):
     assert contagens["Fornecedor"] == 17
     assert contagens["Van"] == 12
     assert contagens["Veiculo"] == 3
-    assert contagens["Profissional"] == 13
+    # 13 dos fixos + 13 das equipes das vans (T-043): uma pessoa por van, nos 7 móveis
+    # aprovados, e a Kelly, que só atende, na Frota SBC.
+    assert contagens["Profissional"] == 26
     # 7 de Pet Móvel por cidade, 4 da Vizinhança (3 bairros de SA + SCS inteira), uma
     # de taxi dog por bairro de Santo André (Banho & Cia) e 2 do Pertinho.
     # Mais 2: os dois móveis do cenário de status (T-069) cobrem São Bernardo.
@@ -685,7 +688,7 @@ def test_motorista_nunca_atende(db, relogio, liberado):
     _rodar()
 
     assert not Agendamento.objects.filter(profissional__isnull=False, profissional__atende=False).exists()
-    assert Profissional.objects.filter(dirige=True).count() == 3
+    assert Profissional.objects.filter(fornecedor__tipo=Fornecedor.Tipo.FIXO, dirige=True).count() == 3
     assert Profissional.objects.filter(fornecedor=_fornecedor(AMIGO_FIEL), atende=True).count() == 3
 
 
@@ -911,6 +914,51 @@ def test_todo_fornecedor_tem_telefone_de_contato_e_toda_empresa_a_chave_pix(db, 
     assert not Empresa.objects.filter(chave_pix__isnull=True).exists()
     assert not Empresa.objects.filter(chave_pix="").exists()
     assert Fornecedor.objects.exists() and Empresa.objects.exists()
+
+
+@pytest.mark.parametrize("opcoes", TODAS_AS_OPCOES)
+def test_a_chave_pix_do_seed_passa_pelo_normalizar_chave(db, relogio, liberado, opcoes):
+    """T-043 (G151 (d), A123): a chave do seed é a que o cadastro gravaria — o CNPJ
+    em 14 dígitos, que o painel lê como *"CNPJ"*, e não como *"Aleatória"*. Os dois
+    CNPJs legados, que não passam no dígito verificador, ganham uma de e-mail."""
+    _rodar(**opcoes)
+
+    for empresa in Empresa.objects.all():
+        tipo = TipoDeChave.EMAIL if empresa.cnpj in {"99999999000101", "99999999000102"} else TipoDeChave.CNPJ
+        assert tipo_da_chave(empresa.chave_pix) == tipo, empresa.razao_social
+        assert normalizar_chave(tipo, empresa.chave_pix) == empresa.chave_pix, empresa.razao_social
+    assert not Empresa.objects.filter(chave_pix__contains="/").exists()
+
+
+def test_a_chave_com_pontuacao_de_uma_carga_antiga_e_trocada_e_a_do_dono_nao(db, relogio, liberado):
+    """Banco carregado antes da T-043: o CNPJ com pontuação só pode ter vindo do seed
+    (nenhuma tela grava esse formato) e é trocado. A chave que o dono declarou, não."""
+    _rodar()
+    empresas = list(Empresa.objects.exclude(cnpj__in=["99999999000101", "99999999000102"]).order_by("id")[:2])
+    antiga, do_dono = empresas
+    cnpj = antiga.cnpj
+    Empresa.objects.filter(pk=antiga.pk).update(chave_pix=f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}")
+    Empresa.objects.filter(pk=do_dono.pk).update(chave_pix="pix@dono.test")
+
+    _rodar()
+
+    assert Empresa.objects.get(pk=antiga.pk).chave_pix == cnpj
+    assert Empresa.objects.get(pk=do_dono.pk).chave_pix == "pix@dono.test"
+
+
+def test_todo_movel_aprovado_tem_quem_atende_e_quem_dirige(db, relogio, liberado):
+    """T-043 (G151 (d), A123): sem `Profissional`, a equipe da van (T-090) não se
+    monta no demo. Todo móvel aprovado com van tem, para cada van, uma pessoa que
+    atende e dirige."""
+    _rodar()
+
+    moveis = Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL, status=Fornecedor.Status.APROVADO)
+    assert moveis.count() == 7
+    for movel in moveis:
+        vans = movel.vans.count()
+        assert vans, movel.nome
+        assert movel.profissionais.filter(atende=True, dirige=True).count() == vans, movel.nome
+    assert list(_fornecedor(FROTA_SBC).profissionais.filter(dirige=False).values_list("nome", flat=True)) == ["Kelly"]
 
 
 def test_o_seed_nao_sobrescreve_o_telefone_nem_a_chave_que_ja_existiam(db, relogio, liberado):
@@ -1184,25 +1232,13 @@ def test_pet_idoso_e_agressivo_dependem_da_politica_de_cada_fornecedor(db, relog
 
 # ─── O cenário do teste do MVP: `--teste` (T-004, 16/11/2026) ───
 #
-# O teste não oficial (architecture.md §6, 15/11): Studio Pet Móvel + um Pet
-# Shop fixo inventado + tutores fictícios em volume. Flag própria: o cenário de
-# dev continua o mesmo sem ela, e o ambiente de demonstração roda só o do teste.
+# O teste não oficial (architecture.md §6, 15/11): um Pet Shop fixo inventado +
+# tutores fictícios em volume, os clientes dele. O Studio Pet Móvel NÃO vem do
+# seed: entra pelo autocadastro, depois da carga (T-043, 09/12/2026). Flag
+# própria: o cenário de dev continua o mesmo sem ela.
 
-STUDIO = "Studio Pet Móvel"
 BOM_PELO = "Pet Shop Bom Pelo (demo)"
-SERVICOS_DO_STUDIO = {
-    "banho",
-    "tosa-higienica",
-    "tosa-maquina",
-    "tosa-tesoura",
-    "trimming",
-    "stripping",
-    "corte-unhas",
-    "limpeza-ouvido",
-}
 LOGINS_DO_TESTE_POR_PERFIL = {
-    "dono.studio": "DONO",
-    "op.studio": "OPERADOR",
     "dono.bompelo": "DONO",
     "op.bompelo": "OPERADOR",
     "mot.bompelo": "OPERADOR",
@@ -1227,7 +1263,10 @@ def test_teste_nao_se_mistura_com_as_flags_do_cenario_de_dev(db, relogio, libera
 def test_teste_cria_so_o_cenario_do_teste(db, relogio, liberado):
     _rodar(teste=True)
 
-    assert _fornecedores_criados() == {STUDIO, BOM_PELO}
+    assert _fornecedores_criados() == {BOM_PELO}
+    # T-043: nenhum Pet Móvel — o do teste é o Studio, pelo autocadastro.
+    assert not Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL).exists()
+    assert not Fornecedor.objects.filter(nome__icontains="Studio").exists()
     usuarios = set(get_user_model().objects.values_list("username", flat=True))
     assert "tutor@pethub.test" not in usuarios
     assert "ocupante@pethub.test" not in usuarios
@@ -1235,10 +1274,10 @@ def test_teste_cria_so_o_cenario_do_teste(db, relogio, liberado):
 
 
 def test_sem_flag_o_cenario_de_dev_nao_ganha_o_do_teste(db, relogio, liberado):
-    """O controle do teste acima: sem `--teste`, nada do Studio."""
+    """O controle do teste acima: sem `--teste`, nada do Bom Pelo."""
     _rodar()
 
-    assert not Fornecedor.objects.filter(nome__in=[STUDIO, BOM_PELO]).exists()
+    assert not Fornecedor.objects.filter(nome=BOM_PELO).exists()
     assert not _tutores_do_teste().exists()
 
 
@@ -1252,9 +1291,8 @@ def test_teste_rodar_duas_vezes_nao_duplica(db, relogio, liberado):
 
 
 def test_teste_no_dia_seguinte_so_completa_a_janela(db, relogio, liberado):
-    """Quarta 16/09 → quinta 17/09: a janela ganha a quinta 24/09 (9 paradas do
-    Studio) e as reservas dela; nenhuma reserva de um dia que já estava na
-    janela é refeita."""
+    """Quarta 16/09 → quinta 17/09: a janela ganha a quinta 24/09 e as reservas
+    dela; nenhuma reserva de um dia que já estava na janela é refeita."""
     _rodar(teste=True)
     antes = _contagens()
     reservas_antes = set(Reserva.objects.values_list("id", flat=True))
@@ -1263,7 +1301,7 @@ def test_teste_no_dia_seguinte_so_completa_a_janela(db, relogio, liberado):
     _rodar(teste=True)
     depois = _contagens()
 
-    assert depois["ParadaMovel"] == antes["ParadaMovel"] + 9
+    assert depois["ParadaMovel"] == antes["ParadaMovel"] == 0
     novas = Reserva.objects.exclude(id__in=reservas_antes)
     novo_dia = HOJE + datetime.timedelta(days=8)
     assert novas.exists()
@@ -1281,56 +1319,14 @@ def test_teste_e_sem_flag_no_mesmo_banco_convivem(db, relogio, liberado):
     senha = _senha(saida)
 
     assert authenticate(username="tutor@pethub.test", password=senha) is not None
-    assert authenticate(username="dono.studio@pethub.test", password=senha) is not None
+    assert authenticate(username="dono.bompelo@pethub.test", password=senha) is not None
 
 
-# ─── O Studio ───
+# ─── Os Pet Móveis (só no cenário de dev desde a T-043) ───
 
 
-def test_o_studio_tem_3_vans_vaga_de_60_e_cobre_as_tres_cidades(db, relogio, liberado):
-    _rodar(teste=True)
-    studio = _fornecedor(STUDIO)
-
-    assert studio.tipo == Fornecedor.Tipo.MOVEL
-    assert studio.vans.count() == 3
-    assert studio.duracao_vaga_minutos == 60
-    cidades = set(
-        AtendimentoRegiao.objects.filter(fornecedor=studio, tipo=AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL).values_list(
-            "regiao__nome", flat=True
-        )
-    )
-    assert cidades == {"São Bernardo do Campo", "Santo André", "São Caetano do Sul"}
-
-
-def test_o_studio_so_abre_vaga_em_santo_andre_seg_a_sex_8_17_e_sab_8_15(db, relogio, liberado):
-    _rodar(teste=True)
-    paradas = ParadaMovel.objects.filter(fornecedor=_fornecedor(STUDIO))
-
-    assert set(paradas.values_list("regiao__nome", flat=True)) == {"Santo André"}
-    assert set(paradas.values_list("vagas", flat=True)) == {3}
-    por_dia = {}
-    for parada in paradas:
-        por_dia.setdefault(parada.data, []).append(parada.horario_inicio.hour)
-    for dia, horas in por_dia.items():
-        assert dia.weekday() != 6, "domingo sem vaga"
-        # Vaga de 60 min: a última começa uma hora antes de fechar.
-        esperado = list(range(8, 15)) if dia.weekday() == 5 else list(range(8, 17))
-        assert sorted(horas) == esperado, dia
-    # Os 7 dias da janela: 5 dias úteis, 1 sábado e o domingo vazio.
-    assert sorted(len(h) for h in por_dia.values()) == [7, 9, 9, 9, 9, 9]
-
-
-def test_o_studio_oferece_exatamente_os_8_servicos(db, relogio, liberado):
-    _rodar(teste=True)
-
-    slugs = set(ItemCatalogo.objects.filter(fornecedor=_fornecedor(STUDIO)).values_list("servico__slug", flat=True))
-
-    assert slugs == SERVICOS_DO_STUDIO
-
-
-@pytest.mark.parametrize("opcoes", [{}, {"teste": True}])
-def test_todo_movel_tem_deslocamento_medio(db, relogio, liberado, opcoes):
-    _rodar(**opcoes)
+def test_todo_movel_tem_deslocamento_medio(db, relogio, liberado):
+    _rodar()
 
     moveis = Fornecedor.objects.filter(tipo=Fornecedor.Tipo.MOVEL)
     assert moveis.exists()
@@ -1415,16 +1411,15 @@ def test_ha_tutores_e_pets_em_volume_todos_com_endereco_em_santo_andre(db, relog
     assert any(pet_e_idoso(p, HOJE) for p in Pet.objects.filter(cliente__in=tutores))
 
 
-def test_as_reservas_espalham_pelos_proximos_dias_nos_dois_fornecedores(db, relogio, liberado):
+def test_as_reservas_espalham_pelos_proximos_dias_no_bom_pelo(db, relogio, liberado):
     _rodar(teste=True)
 
-    for nome in (STUDIO, BOM_PELO):
-        dias = {
-            a.inicio.astimezone(fuso_parede()).date()
-            for a in Agendamento.objects.filter(reserva__fornecedor__nome=nome)
-        }
-        assert len(dias) >= 4, nome
-        assert all(HOJE < dia <= HOJE + datetime.timedelta(days=7) for dia in dias), nome
+    dias = {
+        a.inicio.astimezone(fuso_parede()).date()
+        for a in Agendamento.objects.filter(reserva__fornecedor__nome=BOM_PELO)
+    }
+    assert len(dias) >= 4
+    assert all(HOJE < dia <= HOJE + datetime.timedelta(days=7) for dia in dias)
     # Feitas pelos próprios tutores do teste, e ainda sem o "Recebi o Pix" (T-017).
     assert set(Reserva.objects.values_list("cliente__user__username", flat=True)) <= set(
         _tutores_do_teste().values_list("user__username", flat=True)
@@ -1432,65 +1427,24 @@ def test_as_reservas_espalham_pelos_proximos_dias_nos_dois_fornecedores(db, relo
     assert set(Agendamento.objects.values_list("status", flat=True)) == {"AGUARDANDO_PAGAMENTO"}
 
 
-def test_toda_reserva_do_studio_e_em_santo_andre(db, relogio, liberado):
-    _rodar(teste=True)
-    santo_andre = _cidade("Santo André")
-
-    reservas = Reserva.objects.filter(fornecedor__nome=STUDIO)
-    assert reservas.exists()
-    for reserva in reservas:
-        assert reserva.endereco_regiao == santo_andre  # o snapshot (§3.6.10)
-    for agendamento in Agendamento.objects.filter(reserva__in=reservas):
-        assert agendamento.parada_movel.regiao == santo_andre
-
-
-def test_ha_reserva_com_dois_pets_nos_dois_fornecedores_e_uma_parada_lotada(db, relogio, liberado):
+def test_ha_reserva_com_dois_pets_no_bom_pelo(db, relogio, liberado):
     _rodar(teste=True)
 
-    for nome in (STUDIO, BOM_PELO):
-        com_dois = [r for r in Reserva.objects.filter(fornecedor__nome=nome) if r.agendamentos.count() == 2]
-        assert com_dois, nome
-    lotadas = [
-        p
-        for p in ParadaMovel.objects.filter(fornecedor=_fornecedor(STUDIO))
-        if p.agendamentos.filter(status__in=["AGUARDANDO_PAGAMENTO", "AGENDADO"]).count() == p.vagas
-    ]
-    assert lotadas
+    com_dois = [r for r in Reserva.objects.filter(fornecedor__nome=BOM_PELO) if r.agendamentos.count() == 2]
+    assert com_dois
 
 
-def test_teste_nenhum_pet_tem_agendamentos_sobrepostos(db, relogio, liberado):
+def test_os_tutores_que_reservavam_no_studio_agora_sao_clientes_do_bom_pelo(db, relogio, liberado):
+    """T-043: sem o Studio do seed, todos os tutores entram no rodízio do Bom Pelo
+    — os que reservavam no Studio (Ana a Fábio) também. A semana de reservas
+    (4 por dia) gira por mais de um grupo."""
     _rodar(teste=True)
-    assert _sobreposicoes() == []
 
-    relogio.momento += datetime.timedelta(days=1)
-    _rodar(teste=True)
-    assert _sobreposicoes() == []
-
-
-def _pet_do_teste(nome):
-    return Pet.objects.get(cliente__in=_tutores_do_teste(), nome=nome)
-
-
-def test_o_banho_cabe_na_vaga_de_60_e_banho_com_tosa_do_porte_medio_para_cima_nao(db, relogio, liberado):
-    """A vaga de 60 min do Studio (decisão de 16/11): o banho cabe em qualquer
-    porte, inclusive o gigante; banho + tosa na tesoura cabe no pequeno de pelo
-    longo e passa da vaga no médio de pelo longo — a regra B tira o Studio da
-    lista. O banho sozinho, no mesmo pet, é o controle."""
-    _rodar(teste=True)
-    santo_andre = _cidade("Santo André")
-    tesoura = Servico.objects.get(slug="tosa-tesoura")
-    pequeno, medio, gigante = _pet_do_teste("Theo"), _pet_do_teste("Lola"), _pet_do_teste("Duque")
-    assert (pequeno.porte, pequeno.pelagem) == (Porte.PEQUENO, "LONGO")
-    assert (medio.porte, medio.pelagem) == (Porte.MEDIO, "LONGO")
-    assert gigante.porte == Porte.GIGANTE
-
-    for pet in (pequeno, medio, gigante):
-        resultado = {r.fornecedor.nome: r for r in buscar_fornecedores(santo_andre, pet, [_banho()])}
-        assert STUDIO in resultado, pet.nome
-        assert resultado[STUDIO].proxima_vaga is not None, pet.nome
-
-    assert STUDIO in _nomes(buscar_fornecedores(santo_andre, pequeno, [_banho(), tesoura]))
-    assert STUDIO not in _nomes(buscar_fornecedores(santo_andre, medio, [_banho(), tesoura]))
+    com_reserva = set(Reserva.objects.values_list("cliente__user__username", flat=True))
+    eram_do_studio = {f"tutor.{nome}@pethub.test" for nome in ("ana", "bruno", "carla", "diego", "elisa", "fabio")}
+    assert com_reserva & eram_do_studio
+    assert com_reserva - eram_do_studio
+    assert set(Reserva.objects.values_list("fornecedor__nome", flat=True)) == {BOM_PELO}
 
 
 # ─── Logins ───
@@ -1517,8 +1471,7 @@ def test_os_logins_da_equipe_sao_membros_e_profissional_nao_tem_login(db, relogi
         assert membro.papel == papel, login
         if papel == "OPERADOR":
             # O operador é da unidade dele, não da empresa inteira.
-            esperado = STUDIO if login.endswith(".studio") else BOM_PELO
-            assert membro.fornecedor.nome == esperado, login
+            assert membro.fornecedor.nome == BOM_PELO, login
     assert not Profissional.objects.filter(user__isnull=False).exists()
 
 

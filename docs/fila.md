@@ -153,7 +153,7 @@ lê as duas listas.
 >   PR), **dinheiro** (`revisor-financeiro`, e o caminho de `financeiro/`, `catalogo/` preço e
 >   tabela, `nucleo/parametros`), os **fechamentos** (T-047 a T-051) e a T-078;
 > - a chave é `PRE_PILOTO` no `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py`.
->   **Volta a `False` antes do teste com o Studio (T-043)** — aí valem as regras abaixo.
+>   ✅ **Desligado na T-043 (19/12/2026)**, antes do teste com o Studio — valem as regras abaixo.
 
 - `auto` significa **"o agente faz o merge"** — pela tool do MCP do GitHub, que está numa
   regra `ask`: a Thábata aprova com um toque. Só vale se **CI verde** + **revisores de domínio
