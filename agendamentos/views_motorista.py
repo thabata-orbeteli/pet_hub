@@ -1,7 +1,7 @@
 """A tela do motorista do taxi dog (T-031).
 
 `docs/arch/telas.md` §17.11.13 · mock `taxi-dog.html` X13, X14 (escolher a viagem),
-X15 (nenhuma viagem), X4, X10 (viagem em curso), X5, X11 (esperando o tutor).
+X15 (nenhuma viagem), X4, X10 (viagem em curso), X5, X11 (esperando o tutor), X7 (entrega sem ninguém em casa).
 Celular e tablet, sem desktop (exceção do §17.4).
 
 Dono e `OPERADOR` fazem o mesmo, **sem personalizar pela pessoa logada**
@@ -31,6 +31,7 @@ from agendamentos.services.motorista_taxi_dog import (
     avisar_atraso,
     marcar_a_caminho,
     marcar_cheguei,
+    marcar_ninguem_em_casa,
     marcar_saida,
     proxima_viagem_do_carro,
     viagem_na_tela,
@@ -138,6 +139,14 @@ def motorista_cheguei(request, parada_uuid):
 def motorista_saida(request, parada_uuid):
     """*"Com o pet"* na ida, *"Entregue"* na volta — o serviço decide pelo sentido."""
     return _toque(request, parada_uuid, marcar_saida)
+
+
+@exige_membro
+@require_POST
+def motorista_ninguem_em_casa(request, parada_uuid):
+    """*"Ninguém em casa"* na volta (X7, T-096): o pet vai para o fim da rota como
+    nova tentativa, e o pet shop vê o aviso na montagem."""
+    return _toque(request, parada_uuid, marcar_ninguem_em_casa)
 
 
 @exige_membro

@@ -261,7 +261,17 @@ def montagem_do_dia(membro, fornecedor, dia):
     na_agenda = [a for a in agendamentos if a.status not in _FORA_DA_AGENDA]
     paradas_da_viagem = defaultdict(list)
     for parada in paradas:
-        paradas_da_viagem[parada.viagem_id].append(parada)
+        # A parada sem ninguém em casa (X7) que tem nova tentativa depois sai da lista:
+        # o pet aparece uma vez, na nova tentativa, e o aviso no topo diz o que houve.
+        # Sem parada depois (a segunda vez, ou a nova tentativa tirada), ela fica: é o
+        # último lugar do pet na volta, e ele não some da tela (§4.23).
+        if parada.ninguem_em_casa_em is None or not any(
+            outra.viagem_id == parada.viagem_id
+            and outra.agendamento_id == parada.agendamento_id
+            and outra.ordem > parada.ordem
+            for outra in paradas
+        ):
+            paradas_da_viagem[parada.viagem_id].append(parada)
 
     alertas = [
         alerta

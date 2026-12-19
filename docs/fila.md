@@ -499,7 +499,7 @@ pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
 
 **Para se.** —
 
-### T-096 · taxi dog: "Remarcar sem taxi dog", "Problema nosso" e "Ninguém em casa" (A99, A100, G132)
+### T-096 · taxi dog: "Remarcar sem taxi dog" e "Problema nosso" (A99, A100, G132)
 
 | | |
 |---|---|
@@ -514,7 +514,12 @@ pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
 da E4 deixaram de fora:
 - *"Remarcar sem taxi dog"* (`tutor-agendamentos.html` I1, I3);
 - *"Problema nosso"* (`taxi-dog.html` X6);
-- *"Ninguém em casa"* na entrega (`taxi-dog.html` X7).
+- ~~*"Ninguém em casa"* na entrega (`taxi-dog.html` X7)~~ — ✅ **parte 1** (19/12/2026, branch
+  `tarefa/T-096-ninguem-em-casa`), com o teste da guarda do A126.
+
+> *(19/12/2026, decisão da Thábata: **dividida**.)* As duas saídas que sobram mexem no
+> *"Remarcar"* do tutor e no cartão *"Devolver pelo Pix"*, que a **T-095** está mudando (A102,
+> A104). Começa **depois da T-095** (o merge dela).
 
 > *(19/12/2026, fechamento da E4: `docs/status.md` §15, A99 e A100. Decisão da Thábata: tarefa
 > nova antes do piloto, que **não segura a tag da E4**.)* Na T-032, a Thábata deu o *"Remarcar
@@ -533,14 +538,7 @@ da E4 deixaram de fora:
 - *"Problema nosso"* no cartão da busca: o cancelamento pelo fornecedor, com o motivo da lista
   fechada (§5.2) e a mensagem *"Fornecedor cancelou"*. Testes da origem `FORNECEDOR`, da
   devolução no cartão *"Devolver pelo Pix"* e da confiabilidade.
-- *"Ninguém em casa"* na entrega: o toque próprio da parada da volta, a nova tentativa no fim da
-  rota e o aviso ao pet shop.
-  - Condição do G147 (h): o toque **não grava a `saida_real`**, porque a exclusão de conta lê a
-    `saida_real` da volta como *"Entregue"*.
-- testes: a guarda *"O motorista já está com o pet"* da busca não realizada
-  (`busca_nao_realizada.py:210`), com controle. Hoje ela não tem teste (`docs/status.md` §15,
-  A126).
-- tela: as três saídas nos tamanhos dos mocks. A tela do motorista vai em celular e tablet.
+- tela: as duas saídas nos tamanhos dos mocks.
 
 **Para se.** O *"Problema nosso"* de um pet numa reserva com outros pets pedir regra de dinheiro que
 os documentos não decidem (dividir o Pix: lista de parada) · migration: merge manual.

@@ -32,6 +32,12 @@
     <a href="?unidade={{ fornecedor.uuid }}&amp;dia={{ dia.isoformat }}&amp;nova=1" data-abrir="nova-viagem" class="inline-flex min-h-toque items-center justify-center whitespace-nowrap rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg">Nova viagem</a>
 </div>
 
+{% if avisos_ninguem_em_casa %}
+<div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-avisos-ninguem-em-casa>
+    {% for aviso in avisos_ninguem_em_casa %}{% include "taxi_dog/_aviso_ninguem_em_casa.html" %}{% endfor %}
+</div>
+{% endif %}
+
 {% if cartoes_da_busca %}
 <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-cartoes-da-busca>
     {% for cartao in cartoes_da_busca %}{% include "taxi_dog/_cartao_busca.html" %}{% endfor %}
