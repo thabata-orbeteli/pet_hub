@@ -75,11 +75,21 @@ def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
     ViaCEP o path É o CEP (`regioes/viacep.py`, `URL`). As outras chamadas HTTP
     ficam — são elas que explicam um erro. `url.full` é a chave do modo de spans
     em stream (`trace_lifecycle="stream"`), que troca a `url` do modo antigo."""
-    data = breadcrumb.get("data") or {}
-    url = data.get("url") or data.get("url.full") or ""
-    if urlsplit(url).hostname == "viacep.com.br":
+    try:
+        data = breadcrumb.get("data") or {}
+        url = data.get("url") or data.get("url.full") or ""
+        if urlsplit(url).hostname == "viacep.com.br":
+            return None
+        # A54: um log em INFO/WARNING vira breadcrumb com a mensagem JÁ formatada — um
+        # `logger.warning("… %s", erro)` de um `IntegrityError` leva o `DETAIL` no próximo
+        # evento. O mesmo corte do `before_send`.
+        if isinstance(breadcrumb.get("message"), str):
+            breadcrumb["message"] = _sem_detalhe(breadcrumb["message"])
+        return breadcrumb
+    except Exception:
+        # O SDK guarda o breadcrumb ORIGINAL quando o filtro levanta (fail-open). Um
+        # `data` que não é dict ou uma URL malformada não podem soltar o CEP: descarta.
         return None
-    return breadcrumb
 
 
 # A21 (`docs/status.md` §12) — o texto de um erro do Postgres traz a linha: o `DETAIL:
@@ -92,17 +102,94 @@ def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
 _DETALHE_DO_POSTGRES = re.compile(r"\s*(DETAIL|DETALHE):.*", re.S)
 
 
+def _sem_detalhe(texto):
+    return _DETALHE_DO_POSTGRES.sub("", texto)
+
+
+def _param_sem_detalhe(param):
+    """A54: o `logentry.params` leva o argumento do log — o próprio
+    `IntegrityError`, que o SDK já serializou pelo `repr` quando o `before_send`
+    roda (o `\n` vira `\\n`, e o corte pega igual). O parâmetro só muda quando o
+    texto dele tem o `DETAIL`; os outros ficam como estão."""
+    texto = param if isinstance(param, str) else str(param)
+    if _DETALHE_DO_POSTGRES.search(texto):
+        return _sem_detalhe(texto)
+    return param
+
+
+# A22 (`docs/status.md` §12) — o IP do visitante é dado pessoal (LGPD). O
+# `send_default_pii=False` limpa o `X-Forwarded-For` e o `X-Real-Ip`, mas não os
+# cabeçalhos que o Cloudflare (na frente do Render) acrescenta. Sai do evento
+# inteiro, de erro e de transação; a lista leva também os que o SDK já limpa, para
+# a proteção não depender da versão dele. Comparação sem caixa: o nome chega
+# como `Cf-Connecting-Ip`. É uma lista do que a borda de HOJE manda (Cloudflare +
+# Render): proxy ou CDN novo na frente, a lista acompanha.
+# A query string sai também: o `send_default_pii=False` não a limpa, e um link com
+# `?cep=` (que o app ignora, `docs/arch/modelagem-dados.md` §3.8.7) levaria o CEP.
+_CABECALHOS_COM_IP = frozenset(
+    {
+        "cf-connecting-ip",
+        "cf-connecting-ipv6",
+        "true-client-ip",
+        "x-forwarded-for",
+        "x-real-ip",
+        "x-client-ip",
+        "forwarded",
+    }
+)
+
+
+def _sem_dado_pessoal_do_request(event):
+    request = event.get("request")
+    if not isinstance(request, dict):
+        return
+    request.pop("query_string", None)
+    cabecalhos = request.get("headers")
+    if isinstance(cabecalhos, dict):
+        for nome in [n for n in cabecalhos if isinstance(n, str) and n.lower() in _CABECALHOS_COM_IP]:
+            del cabecalhos[nome]
+
+
 def _sem_detalhe_do_postgres(event, _hint):
     for excecao in (event.get("exception") or {}).get("values") or []:
         valor = excecao.get("value")
         if isinstance(valor, str):
-            excecao["value"] = _DETALHE_DO_POSTGRES.sub("", valor)
+            excecao["value"] = _sem_detalhe(valor)
     logentry = event.get("logentry") or {}
     for chave in ("message", "formatted"):
         if isinstance(logentry.get(chave), str):
-            logentry[chave] = _DETALHE_DO_POSTGRES.sub("", logentry[chave])
+            logentry[chave] = _sem_detalhe(logentry[chave])
+    params = logentry.get("params")
+    if isinstance(params, dict):
+        logentry["params"] = {chave: _param_sem_detalhe(valor) for chave, valor in params.items()}
+    elif isinstance(params, (list, tuple)):
+        logentry["params"] = [_param_sem_detalhe(valor) for valor in params]
     if isinstance(event.get("message"), str):
-        event["message"] = _DETALHE_DO_POSTGRES.sub("", event["message"])
+        event["message"] = _sem_detalhe(event["message"])
+    _sem_dado_pessoal_do_request(event)
+    return event
+
+
+# A20 (`docs/status.md` §12) — com o tracing ligado (`traces_sample_rate`, para medir
+# o G29), o span do `http.client` leva a URL do ViaCEP, cujo path É o CEP, na
+# `description` e nos dados (`url`). O `before_breadcrumb` não alcança span. O
+# filtro fica no `init` desde já, com o tracing desligado: quem ligar o tracing não
+# precisa lembrar dele. Troca o path por `…`, e o host continua dizendo quem demorou.
+# Só vale no modo `static` (o padrão): no stream os spans saem um a um e passam pelo
+# `before_send_span` — o teste da trava recusa o stream sem ele.
+_PATH_DO_VIACEP = re.compile(r"(viacep\.com\.br)/[^\s\"']*", re.I)
+
+
+def _sem_viacep_na_transacao(event, _hint):
+    for span in event.get("spans") or []:
+        if isinstance(span.get("description"), str):
+            span["description"] = _PATH_DO_VIACEP.sub(r"\1/…", span["description"])
+        data = span.get("data")
+        if isinstance(data, dict):
+            for chave, valor in data.items():
+                if isinstance(valor, str):
+                    data[chave] = _PATH_DO_VIACEP.sub(r"\1/…", valor)
+    _sem_dado_pessoal_do_request(event)
     return event
 
 
@@ -114,7 +201,12 @@ def _sem_detalhe_do_postgres(event, _hint):
 #   - `include_local_variables=False`: nenhuma variável local (`cep`, `endereco`,
 #     `perfil`, a observação do tutor) — o traceback continua, sem os valores;
 #   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP;
-#   - `before_send`: tira o `DETAIL` do Postgres do texto da exceção (A21, T-014).
+#   - `before_send`: tira o `DETAIL` do Postgres do texto da exceção (A21, T-014), dos
+#     `params` do log (A54), o IP dos cabeçalhos (A22) e a query string;
+#   - `before_send_transaction`: tira o path do ViaCEP dos spans (A20), o IP dos
+#     cabeçalhos e a query string — só age se alguém ligar o tracing.
+# Spans em stream e Sentry Logs (`enable_logs`) têm filtros próprios
+# (`before_send_span`, `before_send_log`): o teste da trava recusa ligar sem eles.
 # Testes: `tests/test_settings.py`, seção "O CEP não chega ao Sentry".
 # `environment` (T-005): demonstração e produção mandam ao mesmo projeto, e é
 # ele que separa os eventos.
@@ -129,6 +221,7 @@ if SENTRY_DSN:
         include_local_variables=False,
         before_breadcrumb=_sem_breadcrumb_do_viacep,
         before_send=_sem_detalhe_do_postgres,
+        before_send_transaction=_sem_viacep_na_transacao,
     )
 
 # T-080 — e-mail (`docs/arch/hospedagem.md` §13.1, §13.10). Resend por SMTP, com o
@@ -188,12 +281,17 @@ EQUIPE_EMAIL = os.environ.get("EQUIPE_EMAIL", "")
 # com o corpo do POST (endereço, CEP) — por fora das proteções do Sentry acima (§16.3).
 ADMINS = []
 
-# Endurecimento de produção — §16.6. G36: subir SECURE_HSTS_SECONDS de 3600 para
-# 31536000 (e avaliar includeSubDomains/preload) após ~2 semanas de HTTPS
-# saudável em produção, antes do piloto com tutor real.
+# Endurecimento de produção — §16.6. G36 (T-040, 19/12/2026): HSTS de 1 ano. Os dois
+# serviços só existem em `*.onrender.com`, que o Render serve sempre em HTTPS — não há
+# o que quebrar. `includeSubDomains` ligado: cobre os subdomínios do próprio host, e o
+# `manage.py check --deploy` deixa de avisar (security.W005). `preload` desligado: o
+# domínio próprio ainda não existe e a marca é provisória; entrar na lista de preload
+# dos navegadores leva meses para desfazer. Reavaliar no domínio próprio (G36).
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
-    SECURE_HSTS_SECONDS = 3600
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = False
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

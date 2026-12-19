@@ -46,11 +46,13 @@ EMAIL_FALSO = {
 # = True` que uma chamada `DEBUG=False` anterior gravou no mesmo objeto de
 # módulo. Mesma família de risco que o docstring da fixture já registra para
 # reload abortado; aqui a causa é o branch pulado, não a exceção. Por isso
-# cada reload apaga estes primeiro — cada rodada decide os cinco de novo, do
+# cada reload apaga estes primeiro — cada rodada decide todos de novo, do
 # zero, exatamente como um `import` faria.
 SETTEIS_CONDICIONAIS_DE_DEBUG = (
     "SECURE_SSL_REDIRECT",
     "SECURE_HSTS_SECONDS",
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS",
+    "SECURE_HSTS_PRELOAD",
     "SESSION_COOKIE_SECURE",
     "CSRF_COOKIE_SECURE",
     "SECURE_PROXY_SSL_HEADER",
@@ -141,6 +143,32 @@ def test_secure_ssl_redirect_desliga_com_debug_true(reload_settings):
     assert getattr(fresh, "SECURE_SSL_REDIRECT", False) is False
 
 
+def test_hsts_de_um_ano_com_debug_false(reload_settings):
+    """G36 (T-040): 1 ano, com os subdomínios e sem preload — a decisão está no
+    comentário do settings.py e no G36 do `docs/architecture.md`."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    assert fresh.DEBUG is False
+    assert fresh.SECURE_HSTS_SECONDS == 31536000
+    assert fresh.SECURE_HSTS_INCLUDE_SUBDOMAINS is True
+    assert fresh.SECURE_HSTS_PRELOAD is False
+
+
+def test_hsts_desligado_com_debug_true(reload_settings):
+    """Em dev o HSTS prenderia o `localhost` do navegador ao HTTPS."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "DJANGO_DEBUG": "True"})
+    assert getattr(fresh, "SECURE_HSTS_SECONDS", 0) == 0
+
+
+@pytest.mark.django_db
+def test_resposta_https_leva_o_cabecalho_hsts():
+    """O valor do settings vira o cabeçalho: o `SecurityMiddleware` está na
+    cadeia e só manda o HSTS em resposta HTTPS."""
+    with override_settings(SECURE_HSTS_SECONDS=31536000, SECURE_HSTS_INCLUDE_SUBDOMAINS=True, SECURE_HSTS_PRELOAD=False):
+        resposta = Client().get("/", secure=True)
+
+    assert resposta["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+
+
 # ─── O ambiente (T-005) ───
 
 
@@ -209,11 +237,15 @@ class _TransporteQueGuarda(Transport):
     def __init__(self):
         super().__init__()
         self.eventos = []
+        self.transacoes = []
 
     def capture_envelope(self, envelope):
         evento = envelope.get_event()
         if evento is not None:
             self.eventos.append(evento)
+        transacao = envelope.get_transaction_event()
+        if transacao is not None:
+            self.transacoes.append(transacao)
 
 
 @pytest.fixture
@@ -479,3 +511,263 @@ def test_o_filtro_do_postgres_corta_so_o_detail(reload_settings):
     ]
     assert filtrado["logentry"]["message"] == 'erro: viola "x"'
     assert fresh._sem_detalhe_do_postgres({"message": "sem exceção"}, {}) == {"message": "sem exceção"}
+
+
+# ─── A54: o DETAIL não chega pelos `params` do log nem pelo breadcrumb (T-040) ───
+
+
+def _log_de_unicidade_com_o_erro_como_argumento(eventos):
+    """O caso que o comentário do filtro já dizia cobrir: o erro do Postgres como
+    ARGUMENTO do log. O WARNING vira breadcrumb (mensagem formatada); o
+    `logger.exception` vira o evento, com o `IntegrityError` cru nos `params`."""
+    import logging
+
+    from django.db import IntegrityError, transaction
+
+    from contas.models import PerfilCliente
+
+    Usuario = get_user_model()
+    PerfilCliente.objects.create(user=Usuario.objects.create_user("ana"), telefone=CELULAR_DUPLICADO)
+    logger = logging.getLogger("contas.teste_a54")
+    try:
+        with transaction.atomic():
+            PerfilCliente.objects.create(user=Usuario.objects.create_user("bia"), telefone=CELULAR_DUPLICADO)
+    except IntegrityError as erro:
+        logger.warning("cadastro recusado: %s", erro)
+        logger.exception("cadastro falhou: %s", erro)
+
+    assert len(eventos) == 1
+    assert "cadastro falhou" in json.dumps(eventos[0], default=str)  # o evento chegou
+    assert "cadastro recusado" in json.dumps(eventos[0]["breadcrumbs"], default=str)  # e o breadcrumb
+
+
+@pytest.mark.django_db
+def test_log_com_o_erro_do_postgres_vai_ao_sentry_sem_o_celular(eventos_do_sentry):
+    _log_de_unicidade_com_o_erro_como_argumento(eventos_do_sentry)
+
+    assert _onde_aparece(eventos_do_sentry, CELULAR_DUPLICADO) == []
+
+
+@pytest.mark.django_db
+def test_sem_o_corte_dos_params_o_celular_vaza_pelo_log(eventos_do_sentry, monkeypatch):
+    """Controle positivo: com o `before_send` de pé, mas o corte dos `params`
+    desfeito (o filtro do A21 de antes), o celular vai em `logentry.params`."""
+    import config.settings as settings_module
+
+    monkeypatch.setattr(settings_module, "_param_sem_detalhe", lambda param: param)
+
+    _log_de_unicidade_com_o_erro_como_argumento(eventos_do_sentry)
+
+    assert "logentry.params" in " ".join(_onde_aparece(eventos_do_sentry, CELULAR_DUPLICADO))
+
+
+@pytest.mark.django_db
+def test_sem_o_corte_do_breadcrumb_o_celular_vaza_pelo_warning(eventos_do_sentry, monkeypatch):
+    """Controle positivo: com o `before_send` de pé, mas o breadcrumb de log
+    passando inteiro (o `before_breadcrumb` de antes não tocava nele), o WARNING
+    leva o celular — e só por ali."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "before_breadcrumb", lambda crumb, _hint: crumb)
+
+    _log_de_unicidade_com_o_erro_como_argumento(eventos_do_sentry)
+
+    achados = _onde_aparece(eventos_do_sentry, CELULAR_DUPLICADO)
+    assert achados
+    assert all(".breadcrumbs" in achado for achado in achados)
+
+
+def test_o_filtro_corta_o_detail_dos_params(reload_settings):
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+
+    class ErroDoBanco(Exception):
+        pass
+
+    erro = ErroDoBanco('viola "x"\nDETAIL:  Key (email)=(ana@email.com) already exists.')
+    em_lista = fresh._sem_detalhe_do_postgres({"logentry": {"message": "%s %s %s", "params": [erro, 3, "ok"]}}, {})
+    em_dict = fresh._sem_detalhe_do_postgres({"logentry": {"message": "%(e)s", "params": {"e": erro, "n": 3}}}, {})
+
+    assert em_lista["logentry"]["params"] == ['viola "x"', 3, "ok"]
+    assert em_dict["logentry"]["params"] == {"e": 'viola "x"', "n": 3}
+
+    # Como chega de verdade: o SDK já serializou o erro pelo `repr`, com o `\n` escapado.
+    serializado = fresh._sem_detalhe_do_postgres({"logentry": {"params": [repr(erro)]}}, {})
+    assert "ana@email.com" not in serializado["logentry"]["params"][0]
+
+
+def test_o_breadcrumb_que_derruba_o_filtro_e_descartado(reload_settings):
+    """O SDK guarda o breadcrumb original quando o filtro levanta: o filtro
+    não pode levantar, e no que não entende ele descarta."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    filtro = fresh._sem_breadcrumb_do_viacep
+
+    assert filtro({"category": "httplib", "data": "não é dict"}, {}) is None
+    assert filtro({"category": "httplib", "data": {"url": "https://[viacep.com.br/ws/09010100/json/"}}, {}) is None
+
+
+def test_a_query_string_nao_vai_ao_sentry(reload_settings):
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    evento = {"request": {"url": "https://x/busca/", "query_string": f"cep={CEP}", "headers": {"Host": "x"}}}
+
+    for filtro in (fresh._sem_detalhe_do_postgres, fresh._sem_viacep_na_transacao):
+        filtrado = filtro(json.loads(json.dumps(evento)), {})
+        assert _onde_aparece(filtrado, CEP) == []
+        assert filtrado["request"]["headers"] == {"Host": "x"}
+
+
+def test_o_breadcrumb_de_log_perde_o_detail_e_o_do_viacep_continua_descartado(reload_settings):
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    filtro = fresh._sem_breadcrumb_do_viacep
+    de_log = {"type": "log", "category": "x", "message": 'falhou: viola "x"\nDETAIL:  Key (telefone)=(11912345678).'}
+    do_viacep = {"category": "httplib", "data": {"url": viacep.URL.format(cep=CEP)}}
+
+    assert filtro(de_log, {})["message"] == 'falhou: viola "x"'
+    assert filtro(do_viacep, {}) is None
+
+
+# ─── A22: o IP do visitante não chega ao Sentry (T-040) ───
+
+IP_DO_VISITANTE = "203.0.113.77"
+CABECALHOS_COM_IP = {
+    "HTTP_CF_CONNECTING_IP": IP_DO_VISITANTE,
+    "HTTP_TRUE_CLIENT_IP": IP_DO_VISITANTE,
+    "HTTP_X_FORWARDED_FOR": f"{IP_DO_VISITANTE}, 10.0.0.1",
+}
+
+
+def _post_pelo_wsgi(caminho, dados, **cabecalhos):
+    """O request pelo `WSGIHandler`, como o gunicorn chama, e não pelo `Client`.
+    É no `__call__` dele que a integração do Django põe o middleware WSGI do
+    Sentry, que anexa os cabeçalhos ao evento e abre a transação; o `Client` do
+    teste chama o handler por dentro e pula os dois. O CSRF vai como o
+    navegador manda (cookie + campo), porque aqui ninguém o desliga."""
+    from django.core.handlers.wsgi import WSGIHandler
+    from django.core.signals import request_finished, request_started
+    from django.db import close_old_connections
+    from django.test import RequestFactory
+
+    csrf = "a" * 32  # o formato que o Django aceita, sem valor nenhum
+    environ = RequestFactory().post(
+        caminho, {**dados, "csrfmiddlewaretoken": csrf}, HTTP_COOKIE=f"csrftoken={csrf}", **cabecalhos
+    ).environ
+    status = []
+    # Como o `Client` faz: os sinais do request fechariam a conexão da transação do teste.
+    request_started.disconnect(close_old_connections)
+    request_finished.disconnect(close_old_connections)
+    try:
+        corpo = WSGIHandler()(environ, lambda codigo, _cabecalhos, *_: status.append(codigo))
+        b"".join(corpo)
+        getattr(corpo, "close", lambda: None)()
+    finally:
+        request_started.connect(close_old_connections)
+        request_finished.connect(close_old_connections)
+    return int(status[0].split()[0])
+
+
+def _erro_500_atras_do_cloudflare(eventos, monkeypatch):
+    """O request chega como no Render: o Cloudflare na frente acrescenta os
+    cabeçalhos com o IP de quem acessou."""
+
+    def banco_caiu(_cep):
+        raise RuntimeError("o banco caiu")
+
+    monkeypatch.setattr(views_da_busca, "resolver_cidade_por_cep", banco_caiu)
+
+    assert _post_pelo_wsgi("/busca/regiao/", {"cep": CEP_DIGITADO}, **CABECALHOS_COM_IP) == 500
+    assert any("o banco caiu" in json.dumps(evento) for evento in eventos)  # o 500 chegou
+
+
+@pytest.mark.django_db
+def test_erro_atras_do_cloudflare_vai_ao_sentry_sem_o_ip(eventos_do_sentry, monkeypatch):
+    _erro_500_atras_do_cloudflare(eventos_do_sentry, monkeypatch)
+
+    assert _onde_aparece(eventos_do_sentry, IP_DO_VISITANTE) == []
+    cabecalhos = {nome.lower() for evento in eventos_do_sentry for nome in evento["request"]["headers"]}
+    assert not cabecalhos & {"cf-connecting-ip", "true-client-ip", "x-forwarded-for"}
+
+
+@pytest.mark.django_db
+def test_sem_o_filtro_o_ip_vaza_pelos_cabecalhos_do_cloudflare(eventos_do_sentry, monkeypatch):
+    """Controle positivo: o SDK limpa o `X-Forwarded-For` sozinho, mas não os dois
+    do Cloudflare — a ausência acima vem do `before_send`."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "before_send", None)
+
+    _erro_500_atras_do_cloudflare(eventos_do_sentry, monkeypatch)
+
+    achados = " ".join(_onde_aparece(eventos_do_sentry, IP_DO_VISITANTE))
+    assert "Cf-Connecting-Ip" in achados
+    assert "True-Client-Ip" in achados
+
+
+# ─── A20: com o tracing ligado, o CEP não vai no span do ViaCEP (T-040) ───
+
+
+def _busca_com_o_tracing_ligado(monkeypatch):
+    """Liga o tracing no cliente que o settings.py criou — como quem um dia ponha
+    `traces_sample_rate` no `init` para medir o G29 — e faz uma busca em que o
+    ViaCEP responde."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "traces_sample_rate", 1.0)
+
+    def conectar(self):
+        self.sock = _SocketDoViaCepQueResponde()
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", conectar)
+    monkeypatch.setattr(
+        viacep,
+        "_ABRIDOR",
+        urllib.request.build_opener(urllib.request.ProxyHandler({}), viacep._SemRedirecionamento),
+    )
+    monkeypatch.setattr("regioes.cep.consultar_cep", viacep.consultar_cep)
+
+    assert _post_pelo_wsgi("/busca/regiao/", {"cep": CEP_DIGITADO}, **CABECALHOS_COM_IP) == 302
+
+    transacoes = sentry_sdk.get_client().transport.transacoes
+    assert transacoes  # o tracing ligou de fato
+    spans = [span for transacao in transacoes for span in transacao.get("spans") or []]
+    assert any("viacep.com.br" in (span.get("description") or "") for span in spans)  # o span do ViaCEP existe
+    return transacoes
+
+
+@pytest.mark.django_db
+def test_com_o_tracing_ligado_a_transacao_vai_sem_o_cep_e_sem_o_ip(eventos_do_sentry, monkeypatch):
+    transacoes = _busca_com_o_tracing_ligado(monkeypatch)
+
+    assert _onde_aparece(transacoes, CEP, CEP_DIGITADO, IP_DO_VISITANTE) == []
+
+
+@pytest.mark.django_db
+def test_sem_o_filtro_da_transacao_o_cep_vaza_pelo_span(eventos_do_sentry, monkeypatch):
+    """Controle positivo: sem o `before_send_transaction`, o path do ViaCEP — o
+    CEP — vai na `description` e nos dados do span."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "before_send_transaction", None)
+
+    transacoes = _busca_com_o_tracing_ligado(monkeypatch)
+
+    achados = " ".join(_onde_aparece(transacoes, CEP))
+    assert "description" in achados
+    assert "data.url" in achados
+
+
+def test_o_init_do_sentry_tem_a_trava_do_tracing(reload_settings):
+    """A trava do A20: o filtro da transação está no `init` mesmo com o tracing
+    desligado, e o modo `stream` (spans um a um, que não passam pelo
+    `before_send_transaction`) não entra sem um `before_send_span`. Quem ligar
+    o tracing sem pensar nisso quebra este teste, não a LGPD. O mesmo para o
+    Sentry Logs (`enable_logs`): os parâmetros do log passam pelo
+    `before_send_log`, não pelo `before_send`."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer", "SENTRY_DSN": DSN_FALSO})
+    cliente = sentry_sdk.get_client()
+    try:
+        from sentry_sdk.tracing_utils import has_span_streaming_enabled
+        from sentry_sdk.utils import get_before_send_log, get_before_send_span
+
+        opcoes = cliente.options
+        assert opcoes["before_send_transaction"] is fresh._sem_viacep_na_transacao
+        assert opcoes["before_send"] is fresh._sem_detalhe_do_postgres
+        assert opcoes["before_breadcrumb"] is fresh._sem_breadcrumb_do_viacep
+        # Pelas funções do próprio SDK: o stream e os filtros também ligam pelo `_experiments`.
+        if has_span_streaming_enabled(opcoes):
+            assert get_before_send_span(opcoes) is not None, "spans em stream sem before_send_span levam o CEP"
+        if opcoes.get("enable_logs") or (opcoes.get("_experiments") or {}).get("enable_logs"):
+            assert get_before_send_log(opcoes) is not None, "Sentry Logs sem before_send_log leva o DETAIL"
+    finally:
+        cliente.close()
+        sentry_sdk.get_global_scope().set_client(None)
