@@ -18,8 +18,8 @@ O responsável pelos dados tratados na plataforma é **{{ LEGAL.razao_social }}*
 
 ### Se você é tutor
 
-- **Conta:** nome, celular, e-mail e senha. A senha é guardada de forma cifrada — ninguém da
-  equipe consegue lê-la.
+- **Conta:** nome, celular, e-mail e senha. A senha é guardada em hash — uma transformação sem
+  volta: nem a equipe consegue ver qual é a sua senha.
 - **Endereços:** CEP, rua, número, complemento, bairro, cidade e um apelido (como "Casa"). O
   endereço é pedido na primeira reserva que precisa dele — taxi dog ou pet móvel.
 - **Pets:** nome, espécie, raça, sexo, peso, porte, pelagem, mês e ano de nascimento, se é
@@ -108,9 +108,11 @@ segurança reconhecidos e só para operar a plataforma.
 ## 6. Por quanto tempo guardamos
 
 - **Enquanto sua conta existir**, os dados ficam guardados para que ela funcione.
-- **Se você excluir a conta**, os dados que identificam você — nome, celular, e-mail, endereços,
-  pets e observações — são apagados. **O histórico dos atendimentos continua com os pet shops,
-  sem o seu nome**, porque é registro de uma transação que já aconteceu.
+- **Se você excluir a conta**, os dados que identificam você — nome, celular, e-mail, endereços
+  e observações — são apagados, e também os pets que nunca foram atendidos. **O histórico dos
+  atendimentos continua com os pet shops, sem o seu nome**, porque é registro de uma transação
+  que já aconteceu. Por isso **o pet que já foi atendido continua com o pet shop**, como parte
+  desse histórico, mas sem as observações e os problemas de saúde que você escreveu.
 - Algumas informações podem precisar continuar identificáveis por um tempo, por exigência legal
   (por exemplo, os registros de acesso). **Quais são e por quanto tempo será detalhado na versão
   oficial.**
@@ -129,7 +131,7 @@ Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD)
 
 ## 8. Como protegemos
 
-- Conexão sempre cifrada (HTTPS) e senha guardada cifrada.
+- Conexão sempre cifrada (HTTPS) e senha guardada em hash.
 - Cada pet shop só enxerga os dados das próprias reservas; operadores não veem valores.
 - O acesso aos dados pela equipe {{ BRAND.de }} é restrito a quem opera a plataforma.
 

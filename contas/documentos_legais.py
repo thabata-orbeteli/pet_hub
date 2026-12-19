@@ -70,7 +70,7 @@ VERSOES = (
         1,
         datetime.date(2026, 12, 13),
         "legal/versoes/politica_de_privacidade_v1.html",
-        "dc15926ee05baa4e52be0cbc5fa4c6dee152ca66851443ada6ca7e7e9fa297d3",
+        "0edeb6e3e3c2e206088095bab4fd6a83a0cbdc782a81b1984d146cf7112030df",
     ),
 )
 
