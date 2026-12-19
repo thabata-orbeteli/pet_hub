@@ -1,0 +1,14 @@
+{% load apresentacao %}
+{% comment %}O aviso da entrega sem ninguém em casa — T-096 · `taxi-dog.html` X7 · `notificacoes.md` §5.12, N12: o pet shop "é avisado no painel para falar com o tutor" (no painel, nunca WhatsApp — N3). Mesmo molde do cartão da busca (X6): título com o que aconteceu, o que o motorista faz agora, o celular do tutor. Sem botão de ação: o motorista já seguiu a rota; o pet shop só liga. Nome do tutor sem artigo (`marca-identidade.md` §7.2).{% endcomment %}
+<section class="rounded-xl border-2 border-warning bg-surface-raised p-4" data-aviso-ninguem="{{ aviso.desfecho }}">
+    <h2 class="font-display text-lg font-bold">Ninguém em casa para receber {{ aviso.pets }}</h2>
+    <p class="mt-1 text-base text-text-main">{{ aviso.endereco }} · às {{ aviso.marcado_em|hora }}</p>
+    {% if aviso.desfecho == "VOLTA_PARA_A_LOJA" %}
+    <p class="mt-1 text-base text-text-main">O motorista tentou de novo e não havia ninguém. {{ aviso.pets }} {% if aviso.plural %}voltam{% else %}volta{% endif %} para a loja. Fale com {{ aviso.tutor }} para combinar a retirada.</p>
+    {% elif aviso.desfecho == "FORA_DA_ROTA" %}
+    <p class="mt-1 text-base text-text-main">A nova tentativa saiu da rota. Fale com {{ aviso.tutor }} para combinar a entrega ou a retirada.</p>
+    {% else %}
+    <p class="mt-1 text-base text-text-main">O motorista segue entregando os outros e tenta de novo no fim da rota. Fale com {{ aviso.tutor }}.</p>
+    {% endif %}
+    {% if aviso.celular %}<a href="tel:{{ aviso.celular|cut:' '|cut:'('|cut:')'|cut:'-' }}" class="mt-3 inline-flex min-h-toque w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary" data-ligar>Ligar para {{ aviso.tutor }}</a>{% endif %}
+</section>

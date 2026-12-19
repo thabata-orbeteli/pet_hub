@@ -493,6 +493,7 @@ ViagemTaxiDog     fornecedor_id, veiculo_id, motorista_id (Profissional que diri
 ParadaTaxiDog     viagem_id, ordem, agendamento_id,
                   janela_inicio, janela_fim
                   a_caminho_em, chegada_real, saida_real   ← 3.7.7 (T-031)
+                  ninguem_em_casa_em   ← X7 (T-096): nunca junto da saida_real (CHECK)
 TentativaContato  parada_id, ligou_em, resultado, resultado_em, registrada_por_id
                   ← registro (G63): uma linha por ligação, nunca reescrita
 BuscaNaoRealizada reserva_id + viagem_id (UNIQUE: uma por ida), marcada_por_id, marcada_em,
@@ -512,6 +513,14 @@ Fornecedor        + deslocamento_medio_minutos
 > (§3.7.2). *"Vai atrasar no trajeto?"* grava um `PASSO_TAXI_DOG` com `passo = ATRASO` e os
 > `minutos` em cada pet que o carro ainda não alcançou: o dono vê na montagem; o tutor não é
 > avisado (decisão de 12/12/2026). O que ficou de fora: **G131** (`architecture.md` §7).
+>
+> **"Ninguém em casa" na volta (T-096, X7).** Passada a tolerância desde o *"Cheguei"*, o toque
+> grava `ninguem_em_casa_em` — **nunca a `saida_real`**, que a exclusão de conta lê como
+> *"Entregue"* (G147 (h)); um CHECK recusa as duas juntas e a marca antes da chegada. Os pets do
+> grupo ganham uma **nova tentativa**: outra `ParadaTaxiDog`, no fim da mesma viagem (por isso
+> não há `unique (viagem, agendamento)`). Uma só: sem ninguém de novo, o pet volta para a loja.
+> O log é um `PASSO_TAXI_DOG` com `passo = NINGUEM_EM_CASA` e `dados.nova_tentativa`; o aviso ao
+> pet shop é no topo da montagem (N12), nunca WhatsApp.
 
 > **A busca não realizada (T-032, G63).** O dono marca *"Busca não realizada"* no cartão da busca
 > (`taxi-dog.html` X6) só com as quatro provas relidas sob trava — `CHEGOU` no grupo, o *"desça"*

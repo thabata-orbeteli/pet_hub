@@ -52,7 +52,7 @@ from agendamentos.services.busca_nao_realizada import (
     vencer_buscas,
 )
 from agendamentos.services.eventos import transicionar
-from agendamentos.services.motorista_taxi_dog import marcar_a_caminho, marcar_cheguei
+from agendamentos.services.motorista_taxi_dog import marcar_a_caminho, marcar_cheguei, marcar_saida
 from agendamentos.services.reserva import ReservaInvalida, criar_reserva
 from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem, registrar_tentativa_contato, responder_tentativa_contato
 from agendamentos.models import AtorTipo
@@ -558,3 +558,27 @@ def test_o_aviso_de_nao_consigo_voltar_e_outro_texto(cena):
     assert sorted(
         MensagemEnviada.objects.filter(tipo=TipoMensagem.BUSCA_NAO_FEITA).values_list("faixa", "template")
     ) == [(1, "BUSCA_NAO_FEITA"), (2, "BUSCA_NAO_VOLTA")]
+
+
+# ─── A guarda "O motorista já está com o pet" (A126, T-096) ───
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("com_o_pet", [None, "grupo", "um_pet"])
+def test_motorista_com_o_pet_nao_deixa_marcar_a_busca(cena, com_o_pet):
+    """`marcar_busca_nao_realizada` relê o grupo travado: o *"Com o pet"* tocado
+    entre a tela e a marca (o grupo inteiro, ou só a Mel, acrescentada depois)
+    recusa a marca. Controle (`None`): as mesmas quatro provas, sem a saída, marcam."""
+    c = cena
+    _com_as_quatro_provas(c)
+    if com_o_pet == "grupo":
+        marcar_saida(c.dono, c.p_thor.uuid)
+    elif com_o_pet == "um_pet":
+        ParadaTaxiDog.objects.filter(pk=c.p_mel.pk).update(saida_real=as_(13, 14))
+    if com_o_pet is None:
+        assert marcar_busca_nao_realizada(c.dono, c.p_thor.uuid).estado == BuscaNaoRealizada.Estado.AGUARDANDO
+        return
+    with pytest.raises(BuscaRecusada, match="O motorista já está com o pet"):
+        marcar_busca_nao_realizada(c.dono, c.p_thor.uuid)
+    assert not BuscaNaoRealizada.objects.exists()
+    assert not AgendamentoEvento.objects.filter(dados__passo="BUSCA_NAO_REALIZADA").exists()
