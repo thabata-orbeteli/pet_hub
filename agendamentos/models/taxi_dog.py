@@ -143,6 +143,10 @@ class ParadaTaxiDog(ModeloBase):
     a_caminho_em = models.DateTimeField(null=True, blank=True)
     chegada_real = models.DateTimeField(null=True, blank=True)
     saida_real = models.DateTimeField(null=True, blank=True)
+    # *"Ninguém em casa"* na volta (X7, T-096): a parada acabou sem entregar. NUNCA
+    # a `saida_real` — a exclusão de conta lê a `saida_real` da volta como
+    # *"Entregue"* (G147 (h)). A nova tentativa é outra parada, no fim da rota.
+    ninguem_em_casa_em = models.DateTimeField(null=True, blank=True)
 
     objects = QuerySetDaParada.as_manager()
 
@@ -162,6 +166,15 @@ class ParadaTaxiDog(ModeloBase):
                 | Q(chegada_real__isnull=False, saida_real__gte=F("chegada_real")),
                 name="parada_taxi_dog_saida_depois_chegada",
                 violation_error_message="A saída vem depois da chegada.",
+            ),
+            # G147 (h): a parada sem ninguém em casa não foi entregue — as duas
+            # marcas juntas fariam a exclusão de conta ler o pet como devolvido.
+            # E o motorista só sabe que não há ninguém depois de chegar.
+            models.CheckConstraint(
+                condition=Q(ninguem_em_casa_em__isnull=True)
+                | Q(saida_real__isnull=True, chegada_real__isnull=False, ninguem_em_casa_em__gte=F("chegada_real")),
+                name="parada_taxi_dog_ninguem_em_casa_sem_saida",
+                violation_error_message="Ninguém em casa vem depois da chegada e nunca junto com a entrega.",
             ),
         ]
 

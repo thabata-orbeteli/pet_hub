@@ -250,8 +250,8 @@ MENSAGEM_PET_JA_NO_SENTIDO = {
 def adicionar_pet(viagem, agendamento):
     """*"Adicionar pet"* da montagem (T-030): o pet entra no fim da rota, com a
     janela da viagem — a ida tem uma janela de busca só (`notificacoes.md` §5.5).
-    Um pet está numa ida e numa volta só; a nova tentativa da volta (X7) é da tela
-    do motorista (T-031), na mesma viagem. Travar a viagem serializa duas abas
+    Um pet está numa ida e numa volta só; a nova tentativa da volta (X7) é do
+    *"Ninguém em casa"* do motorista (T-096, `motorista_taxi_dog.marcar_ninguem_em_casa`), na mesma viagem. Travar a viagem serializa duas abas
     acrescentando ao mesmo tempo: a ordem não repete. Travar o agendamento, depois
     da viagem (§10.7), serializa o mesmo pet indo para duas idas em duas abas, e
     relê o status: o pet cancelado no meio do caminho não entra."""

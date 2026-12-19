@@ -34,6 +34,7 @@ from agendamentos.services.busca_nao_realizada import (
     nao_consigo_voltar,
 )
 from agendamentos.services.montagem_taxi_dog import montagem_do_dia, quem_esta_livre
+from agendamentos.services.motorista_taxi_dog import avisos_ninguem_em_casa
 from agendamentos.services.taxi_dog import (
     adicionar_pet,
     criar_viagem,
@@ -157,6 +158,7 @@ def _tela(request, fornecedor, membro, dia, *, nova, troca=None):
             "livres_da_nova": quem_esta_livre(membro, fornecedor, inicio, fim),
             "troca": troca,
             "cartoes_da_busca": cartoes_da_busca(membro, fornecedor, dia),
+            "avisos_ninguem_em_casa": avisos_ninguem_em_casa(membro, fornecedor, dia),
             "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
             "prazo_resposta": parametro("BUSCA_NAO_REALIZADA_PRAZO_MINUTOS"),
         },

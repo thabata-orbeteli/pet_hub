@@ -26,12 +26,15 @@ from django.urls import reverse
 from agendamentos.models import AgendamentoEvento, ParadaTaxiDog, Reserva, SentidoViagem, TipoEvento
 from agendamentos.services.motorista_taxi_dog import (
     ToqueRecusado,
+    avisos_ninguem_em_casa,
     marcar_a_caminho,
     marcar_cheguei,
+    marcar_ninguem_em_casa,
     marcar_saida,
     viagem_na_tela,
     viagens_do_dia,
 )
+from agendamentos.services.montagem_taxi_dog import montagem_do_dia
 from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem
 from contas.models import PerfilCliente
 from fornecedores.models import Fornecedor, Profissional, Veiculo
@@ -538,3 +541,412 @@ def test_atraso_pela_tela(cena, client):
     assert "Atraso de +30 min registrado. O pet shop vê no painel." in resposta.content.decode()
     resposta = client.post(reverse("motorista_atrasar", args=[c.ida_kombi.uuid]), {"minutos": "x"}, follow=True)
     assert "Escolha +15, +30 ou +45 min." in resposta.content.decode()
+
+
+# ─── "Ninguém em casa" na entrega (X7, T-096) ───
+
+
+def _volta_com_thor_e_bidu(c):
+    """A volta da Kombi: Thor (parada 1) e Bidu (parada 2). Às 16h05 o carro sai, às
+    16h10 chega na casa da Tata — ninguém. Devolve as paradas, na ordem."""
+    p_bidu_volta = adicionar_pet(c.volta_kombi, c.bidu)
+    op = _operador(c)
+    c.relogio.momento = as_(16, 5)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 10)
+    marcar_cheguei(op, c.p_volta.uuid)
+    return op, p_bidu_volta
+
+
+def _montagem_html(c, client):
+    client.force_login(c.a.membro_dono_a.user)
+    return client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+
+
+def _volta_na_montagem(c):
+    [volta] = [v for v in montagem_do_dia(c.a.membro_dono_a, c.f, DIA).viagens if v.uuid == str(c.volta_kombi.uuid)]
+    return volta
+
+
+def _paradas_do_thor(c):
+    return list(ParadaTaxiDog.objects.filter(viagem=c.volta_kombi, agendamento=c.thor).order_by("ordem"))
+
+
+@pytest.mark.django_db
+def test_ninguem_em_casa_so_depois_da_tolerancia_e_nunca_grava_a_saida(cena):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 24)  # 14 min de 15
+    with pytest.raises(ToqueRecusado, match="16h25"):
+        marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    assert len(_paradas_do_thor(c)) == 1
+
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+
+    primeira, nova = _paradas_do_thor(c)
+    assert primeira.pk == c.p_volta.pk and primeira.ninguem_em_casa_em == as_(16, 25)
+    # G147 (h): a exclusão de conta lê a saida_real da volta como "Entregue".
+    assert primeira.saida_real is None and nova.saida_real is None
+    # A nova tentativa vai para o FIM da rota, depois do Bidu, com a janela da viagem.
+    assert nova.ordem > max(p.ordem for p in ParadaTaxiDog.objects.filter(viagem=c.volta_kombi).exclude(pk=nova.pk))
+    assert (nova.janela_inicio, nova.janela_fim) == (c.volta_kombi.janela_inicio, c.volta_kombi.janela_fim)
+    [evento] = AgendamentoEvento.objects.filter(agendamento=c.thor, dados__passo="NINGUEM_EM_CASA")
+    assert evento.dados["nova_tentativa"] == str(nova.uuid) and evento.ator_user == op.user
+
+
+@pytest.mark.django_db
+def test_o_banco_recusa_ninguem_em_casa_junto_com_a_entrega_ou_antes_da_chegada(cena):
+    from django.db import IntegrityError, transaction
+
+    c = cena
+    _volta_com_thor_e_bidu(c)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ParadaTaxiDog.objects.filter(pk=c.p_volta.pk).update(saida_real=as_(16, 30), ninguem_em_casa_em=as_(16, 30))
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ParadaTaxiDog.objects.filter(pk=c.p_bidu.pk).update(ninguem_em_casa_em=as_(16, 30))  # sem chegada
+    # Controle: depois da chegada, sem saída, passa.
+    ParadaTaxiDog.objects.filter(pk=c.p_volta.pk).update(ninguem_em_casa_em=as_(16, 30))
+
+
+@pytest.mark.django_db
+def test_ninguem_em_casa_nao_vale_na_ida_nem_antes_do_cheguei(cena):
+    c = cena
+    op = _operador(c)
+    marcar_a_caminho(op, c.p_bidu.uuid)
+    marcar_cheguei(op, c.p_bidu.uuid)
+    c.relogio.momento = as_(13, 30)
+    with pytest.raises(ToqueRecusado, match="busca não realizada"):
+        marcar_ninguem_em_casa(op, c.p_bidu.uuid)
+    c.relogio.momento = as_(16, 5)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 40)
+    with pytest.raises(ToqueRecusado, match="Cheguei"):
+        marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    assert not AgendamentoEvento.objects.filter(dados__passo="NINGUEM_EM_CASA").exists()
+
+
+@pytest.mark.django_db
+def test_entregue_da_aba_velha_depois_de_ninguem_em_casa_vira_mensagem(cena, client):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    with pytest.raises(ToqueRecusado, match="Ninguém em casa"):
+        marcar_saida(op, c.p_volta.uuid)
+    client.force_login(op.user)
+    resposta = client.post(reverse("motorista_saida", args=[c.p_volta.uuid]), follow=True)
+    assert resposta.status_code == 200 and "Ninguém em casa" in resposta.content.decode()
+    resposta = client.post(reverse("motorista_ninguem_em_casa", args=[c.p_volta.uuid]), follow=True)
+    assert resposta.status_code == 200 and "Esta parada já andou" in resposta.content.decode()
+    c.p_volta.refresh_from_db()
+    assert c.p_volta.saida_real is None
+    assert len(_paradas_do_thor(c)) == 2
+
+
+@pytest.mark.django_db
+def test_a_nova_tentativa_chama_o_tutor_de_novo_e_entrega(cena):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _, nova = _paradas_do_thor(c)
+    marcar_a_caminho(op, nova.uuid, momento=as_(16, 40))
+    motor.varrer(as_(16, 41))
+    # A volta (vez 1 deste pet nesta cena) e a nova tentativa (vez 2): uma não apaga a outra.
+    assert [ch for ch in _chamadas() if ch[0] == "Thor"] == [
+        ("Thor", 1, "CHAMADA_TAXI_ENTREGA"),
+        ("Thor", 2, "CHAMADA_TAXI_ENTREGA"),
+    ]
+    marcar_cheguei(op, nova.uuid, momento=as_(16, 45))
+    marcar_saida(op, nova.uuid, momento=as_(16, 46))
+    nova.refresh_from_db()
+    assert nova.saida_real == as_(16, 46)
+    assert AgendamentoEvento.objects.filter(agendamento=c.thor, dados__passo="ENTREGUE").count() == 1
+
+
+@pytest.mark.django_db
+def test_na_nova_tentativa_sem_ninguem_o_pet_volta_para_a_loja(cena, client):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _, nova = _paradas_do_thor(c)
+    marcar_a_caminho(op, nova.uuid, momento=as_(16, 40))
+    marcar_cheguei(op, nova.uuid, momento=as_(16, 45))
+    marcar_ninguem_em_casa(op, nova.uuid, momento=as_(17, 0))
+    assert len(_paradas_do_thor(c)) == 2  # uma nova tentativa só
+    ultimo = AgendamentoEvento.objects.filter(agendamento=c.thor, dados__passo="NINGUEM_EM_CASA").order_by("-id").first()
+    assert ultimo.dados["nova_tentativa"] is None
+
+    c.relogio.momento = as_(17, 1)
+    [aviso] = avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)
+    assert (aviso.desfecho, aviso.pets) == ("VOLTA_PARA_A_LOJA", "Thor")
+    assert ultimo.dados["sem_nova_tentativa"] == "SEGUNDA_TENTATIVA"
+    html = _montagem_html(c, client)
+    assert 'data-aviso-ninguem="VOLTA_PARA_A_LOJA"' in html and "volta para a loja" in html
+    # O Thor não some da montagem: a última parada dele na volta continua na lista.
+    assert [p.pet for p in _volta_na_montagem(c).pets] == ["Bidu", "Thor"]
+    viagem = viagem_na_tela(op, c.volta_kombi.uuid)
+    assert viagem.paradas[-1].desfecho == "VOLTA_PARA_A_LOJA" and viagem.pets == 2
+
+
+@pytest.mark.django_db
+def test_aviso_ao_pet_shop_fica_ate_a_nova_tentativa_andar(cena, client):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    dono = c.a.membro_dono_a
+    assert avisos_ninguem_em_casa(dono, c.f, DIA) == []
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+
+    [aviso] = avisos_ninguem_em_casa(dono, c.f, DIA)
+    assert (aviso.pets, aviso.tutor, aviso.desfecho) == ("Thor", "Tata", "TENTA_DE_NOVO")
+    client.force_login(dono.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    assert 'data-aviso-ninguem="TENTA_DE_NOVO"' in html and "Ninguém em casa para receber Thor" in html
+    assert "Ligar para Tata" in html
+    # Na montagem, o Thor aparece uma vez na volta: a nova tentativa (a parada sem
+    # ninguém acabou, e o aviso acima conta o que houve).
+    assert [p.pet for p in _volta_na_montagem(c).pets] == ["Bidu", "Thor"]
+
+    # A empresa B não vê o aviso da A (§16.1); outro dia, nada.
+    assert avisos_ninguem_em_casa(c.a.membro_dono_b, c.f, DIA) == []
+    assert avisos_ninguem_em_casa(dono, c.f, DIA + datetime.timedelta(days=1)) == []
+
+    _, nova = _paradas_do_thor(c)
+    marcar_a_caminho(op, nova.uuid, momento=as_(16, 40))
+    marcar_cheguei(op, nova.uuid, momento=as_(16, 45))
+    marcar_saida(op, nova.uuid, momento=as_(16, 46))
+    assert avisos_ninguem_em_casa(dono, c.f, DIA) == []
+
+
+@pytest.mark.django_db
+def test_a_tela_da_volta_com_ninguem_em_casa(cena, client):
+    c = cena
+    op, p_bidu_volta = _volta_com_thor_e_bidu(c)
+    client.force_login(op.user)
+    url = reverse("motorista_viagem", args=[c.volta_kombi.uuid])
+
+    c.relogio.momento = as_(16, 20)
+    html = client.get(url).content.decode()
+    assert "data-ninguem-bloqueado" in html and "Disponível às 16h25" in html and "data-cadeado" in html
+    assert "data-ninguem>" not in html
+
+    c.relogio.momento = as_(16, 25)
+    html = client.get(url).content.decode()
+    assert "data-ninguem>" in html and "data-ninguem-bloqueado" not in html
+    assert client.post(reverse("motorista_ninguem_em_casa", args=[c.p_volta.uuid])).status_code == 302
+
+    viagem = viagem_na_tela(op, c.volta_kombi.uuid)
+    assert [(p.numero, p.nomes, p.estado, p.nova_tentativa) for p in viagem.paradas] == [
+        (1, "Thor", "NINGUEM_EM_CASA", False),
+        (2, "Bidu", "PENDENTE", False),
+        (3, "Thor", "PENDENTE", True),
+    ]
+    html = client.get(url).content.decode()
+    assert "Ninguém em casa · tentar de novo no fim" in html and "Thor · nova tentativa" in html
+    assert viagem.pets == 2 and "2 pets · 3 paradas" in html
+    # O motorista segue: a viagem não está feita, e o Bidu anda com o "A caminho".
+    assert not next(v for v in viagens_do_dia(op) if v.uuid == str(c.volta_kombi.uuid)).feita
+    marcar_a_caminho(op, p_bidu_volta.uuid)
+
+
+@pytest.mark.django_db
+def test_nova_tentativa_ultima_da_rota_e_outra_parada(cena):
+    """Sem o Bidu, a parada do Thor é a última: a nova tentativa fica logo depois,
+    da mesma reserva — e ainda assim é outra parada, com o seu "A caminho"."""
+    c = cena
+    op = _operador(c)
+    c.relogio.momento = as_(16, 5)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    marcar_cheguei(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 20)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    viagem = viagem_na_tela(op, c.volta_kombi.uuid)
+    assert [(p.estado, p.nova_tentativa) for p in viagem.paradas] == [("NINGUEM_EM_CASA", False), ("PENDENTE", True)]
+    _, nova = _paradas_do_thor(c)
+    marcar_a_caminho(op, nova.uuid)
+    c.p_volta.refresh_from_db()
+    assert c.p_volta.saida_real is None
+
+
+@pytest.mark.django_db
+def test_viagem_feita_quando_a_nova_tentativa_entrega(cena):
+    c = cena
+    op = _operador(c)
+    c.relogio.momento = as_(16, 5)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    marcar_cheguei(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 20)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _, nova = _paradas_do_thor(c)
+    for toque in (marcar_a_caminho, marcar_cheguei, marcar_saida):
+        toque(op, nova.uuid)
+    assert next(v for v in viagens_do_dia(op) if v.uuid == str(c.volta_kombi.uuid)).feita
+
+
+@pytest.mark.django_db
+def test_empresa_b_nao_marca_ninguem_em_casa_da_a(cena, client):
+    c = cena
+    _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 30)
+    with pytest.raises(ParadaTaxiDog.DoesNotExist):
+        marcar_ninguem_em_casa(c.a.membro_dono_b, c.p_volta.uuid)
+    client.force_login(c.a.membro_dono_b.user)
+    assert client.post(reverse("motorista_ninguem_em_casa", args=[c.p_volta.uuid])).status_code == 404
+    assert len(_paradas_do_thor(c)) == 1
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_dois_aparelhos_ninguem_em_casa_ao_mesmo_tempo_uma_nova_tentativa_so(cena):
+    c = cena
+    _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 30)
+    de_t1, de_t2 = corrida(
+        lambda: marcar_ninguem_em_casa(_operador(c), c.p_volta.uuid),
+        lambda: marcar_ninguem_em_casa(c.a.membro_dono_a, c.p_volta.uuid),
+    )
+    assert isinstance(de_t1, list), de_t1
+    assert isinstance(de_t2, ToqueRecusado), de_t2
+    assert len(_paradas_do_thor(c)) == 2
+    assert AgendamentoEvento.objects.filter(agendamento=c.thor, dados__passo="NINGUEM_EM_CASA").count() == 1
+
+
+@pytest.mark.django_db
+def test_entregue_primeiro_e_ninguem_em_casa_da_aba_velha_depois_vira_mensagem(cena, client):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_saida(op, c.p_volta.uuid)
+    with pytest.raises(ToqueRecusado, match="já andou"):
+        marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    client.force_login(op.user)
+    resposta = client.post(reverse("motorista_ninguem_em_casa", args=[c.p_volta.uuid]), follow=True)
+    assert resposta.status_code == 200 and "Esta parada já andou" in resposta.content.decode()
+    c.p_volta.refresh_from_db()
+    assert c.p_volta.ninguem_em_casa_em is None and len(_paradas_do_thor(c)) == 1
+
+
+@pytest.mark.django_db
+def test_viagem_de_outro_dia_nao_recebe_ninguem_em_casa(cena):
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(9, 0, dia=DIA + datetime.timedelta(days=1))
+    with pytest.raises(ToqueRecusado, match="não é de hoje"):
+        marcar_ninguem_em_casa(op, c.p_volta.uuid)
+
+
+@pytest.mark.django_db
+def test_a_tolerancia_vem_do_parametro(cena, monkeypatch):
+    from nucleo import parametros
+
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    monkeypatch.setitem(
+        parametros.REGISTRO, "TOLERANCIA_ESPERA_MINUTOS", parametros.Parametro(20, "teste", "a tolerância mudou")
+    )
+    c.relogio.momento = as_(16, 29)
+    with pytest.raises(ToqueRecusado, match="16h30"):
+        marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 30)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+
+
+@pytest.mark.django_db
+def test_ida_volta_e_nova_tentativa_sao_tres_chamadas(cena):
+    """A vez é a contagem dos "A caminho" do pet: a ida (1), a volta (2) e a nova
+    tentativa (3) — três linhas, nenhuma engolida pela trava da faixa."""
+    c = cena
+    op = _operador(c)
+    marcar_a_caminho(op, c.p_thor.uuid, momento=as_(12, 55))
+    _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _, nova = _paradas_do_thor(c)
+    marcar_a_caminho(op, nova.uuid, momento=as_(16, 40))
+    motor.varrer(as_(16, 41))
+    assert [ch for ch in _chamadas() if ch[0] == "Thor"] == [
+        ("Thor", 1, "CHAMADA_TAXI_BUSCA"),
+        ("Thor", 2, "CHAMADA_TAXI_ENTREGA"),
+        ("Thor", 3, "CHAMADA_TAXI_ENTREGA"),
+    ]
+
+
+@pytest.mark.django_db
+def test_grupo_de_dois_pets_volta_junto_para_o_fim_da_rota(cena):
+    c = cena
+    p_mel_volta = adicionar_pet(c.volta_kombi, c.mel)  # Thor e Mel: o mesmo grupo
+    p_bidu_volta = adicionar_pet(c.volta_kombi, c.bidu)
+    op = _operador(c)
+    c.relogio.momento = as_(16, 5)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    marcar_cheguei(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 20)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+
+    p_mel_volta.refresh_from_db()
+    assert p_mel_volta.ninguem_em_casa_em == as_(16, 20) and p_mel_volta.saida_real is None
+    assert AgendamentoEvento.objects.filter(dados__passo="NINGUEM_EM_CASA").count() == 2
+    viagem = viagem_na_tela(op, c.volta_kombi.uuid)
+    assert [(p.nomes, p.estado, p.nova_tentativa) for p in viagem.paradas] == [
+        ("Thor e Mel", "NINGUEM_EM_CASA", False),
+        ("Bidu", "PENDENTE", False),
+        ("Thor e Mel", "PENDENTE", True),
+    ]
+    assert viagem.pets == 3
+    nova = viagem.paradas[-1]
+    assert ParadaTaxiDog.objects.get(uuid=nova.uuid).ordem > p_bidu_volta.ordem
+    [aviso] = avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)
+    assert (aviso.pets, aviso.plural) == ("Thor e Mel", True)
+
+
+@pytest.mark.django_db
+def test_pet_cancelado_no_meio_nao_ganha_nova_tentativa_e_o_evento_diz_por_que(cena):
+    c = cena
+    p_mel_volta = adicionar_pet(c.volta_kombi, c.mel)
+    op = _operador(c)
+    c.relogio.momento = as_(16, 5)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    marcar_cheguei(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 20)
+    # A Mel sai da agenda entre a leitura da tela e o toque: simula o commit no meio
+    # (a releitura sob a trava é que decide, não o retrato das paradas).
+    from unittest import mock
+
+    from agendamentos.services import motorista_taxi_dog as srv
+
+    real = srv._grupos
+
+    def grupos_e_cancela(paradas):
+        type(c.mel).objects.filter(pk=c.mel.pk).update(status="CANCELADO")
+        return real(paradas)
+
+    with mock.patch.object(srv, "_grupos", grupos_e_cancela):
+        marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    assert ParadaTaxiDog.objects.filter(viagem=c.volta_kombi, agendamento=c.mel).count() == 1
+    assert len(_paradas_do_thor(c)) == 2
+    mel = AgendamentoEvento.objects.get(agendamento=c.mel, dados__passo="NINGUEM_EM_CASA")
+    assert mel.dados["sem_nova_tentativa"] == "FORA_DA_AGENDA" and mel.dados["nova_tentativa"] is None
+    p_mel_volta.refresh_from_db()
+    assert p_mel_volta.saida_real is None
+
+
+@pytest.mark.django_db
+def test_nova_tentativa_tirada_na_montagem_nao_vira_volta_para_a_loja(cena, client):
+    from agendamentos.services.taxi_dog import tirar_parada
+
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _, nova = _paradas_do_thor(c)
+    tirar_parada(nova)  # o tutor vai buscar na loja
+
+    [aviso] = avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)
+    assert aviso.desfecho == "FORA_DA_ROTA"
+    assert viagem_na_tela(op, c.volta_kombi.uuid).paradas[0].desfecho == "FORA_DA_ROTA"
+    html = _montagem_html(c, client)
+    assert 'data-aviso-ninguem="FORA_DA_ROTA"' in html and "tentou de novo" not in html
+    # O Thor continua na montagem, na parada marcada.
+    assert [p.pet for p in _volta_na_montagem(c).pets] == ["Thor", "Bidu"]

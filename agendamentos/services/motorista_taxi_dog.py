@@ -32,8 +32,15 @@ Dúvida 1 da T-031): não muda janela, *"desça"* nem previsão de retorno, e n�
 a régua do N5 do móvel. O log é um `PASSO_TAXI_DOG` com `passo = ATRASO` em cada pet
 que o carro ainda não alcançou.
 
-**Fora daqui, por tarefa:** a busca não realizada e o *"Ninguém em casa"* da
-entrega (X6–X9, `notificacoes.md` §5.12, G63 — T-032).
+**"Ninguém em casa"** na volta (X7, `notificacoes.md` §5.12, N12 — T-096): passada a
+tolerância, o motorista marca a parada e segue entregando os outros; o pet volta
+para o **fim da rota** como nova tentativa (outra `ParadaTaxiDog`, na mesma viagem),
+e o pet shop vê o aviso no topo da montagem para falar com o tutor. O toque grava
+`ninguem_em_casa_em`, **nunca a `saida_real`** — a exclusão de conta lê a
+`saida_real` da volta como *"Entregue"* (G147 (h)); o banco recusa as duas juntas.
+Uma nova tentativa só: sem ninguém de novo, o pet volta com o motorista para a loja.
+
+A busca não realizada da ida (X6–X9, G63) mora em `services.busca_nao_realizada`.
 
 Isolamento (§16.1): toda consulta passa por `.para(membro)`; a viagem de outra
 empresa não existe para esta. O `OPERADOR` não vê valor (§16.2): os dataclasses
@@ -45,9 +52,10 @@ import datetime
 from itertools import groupby
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, Max, OuterRef
 
 from agendamentos.models import (
+    Agendamento,
     AgendamentoEvento,
     BuscaNaoRealizada,
     AtorTipo,
@@ -58,8 +66,9 @@ from agendamentos.models import (
     ViagemTaxiDog,
 )
 from agendamentos.services.eventos import registrar_evento
-from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
-from nucleo.tempo import agora, hoje_parede
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, incluir_parada
+from nucleo.parametros import parametro
+from nucleo.tempo import agora, hoje_parede, hora_parede
 
 
 class PassoTaxiDog:
@@ -76,6 +85,9 @@ class PassoTaxiDog:
     PEDIU_VOLTA = "PEDIU_VOLTA"
     NOVA_BUSCA = "NOVA_BUSCA"
     VOLTA_RECUSADA = "VOLTA_RECUSADA"
+    # A entrega sem ninguém em casa (X7, T-096) — `dados.nova_tentativa` é a parada
+    # nova no fim da rota, ou `None` quando o pet volta para a loja.
+    NINGUEM_EM_CASA = "NINGUEM_EM_CASA"
 
 
 # Os mesmos três botões da van (`deslize_da_fila.AJUSTES_DE_TRAJETO`, X4).
@@ -92,6 +104,7 @@ PENDENTE = "PENDENTE"
 A_CAMINHO = "A_CAMINHO"
 CHEGOU = "CHEGOU"
 FEITA = "FEITA"
+NINGUEM_EM_CASA = "NINGUEM_EM_CASA"  # acabou sem entregar (X7): também não espera mais nada
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -128,6 +141,14 @@ class ParadaNaTela:
     chegada: datetime.datetime | None
     espera_minutos: int | None  # desde o "Cheguei", enquanto o pet não entrou
     telefone: str
+    # X7 — a volta: o *"Ninguém em casa"* vale a partir de `ninguem_a_partir_de`
+    # (o "Cheguei" + a tolerância); `nova_tentativa` é a parada que voltou para o fim
+    # da rota; `desfecho` diz, na parada sem ninguém, se ela ganhou a nova
+    # tentativa, se ela já era a nova tentativa ou se ficou sem (`desfecho_da_marca`).
+    ninguem_a_partir_de: datetime.datetime | None = None
+    ninguem_liberado: bool = False
+    nova_tentativa: bool = False
+    desfecho: str | None = None
 
     @property
     def nomes(self):
@@ -150,19 +171,21 @@ class ViagemNaTela:
     placa: str
     hoje: bool
     paradas: tuple
+    pets: int  # cada pet uma vez: a nova tentativa (X7) é o mesmo pet de novo
 
     @property
     def ida(self):
         return self.sentido == SentidoViagem.IDA
 
     @property
+    def ninguem_em_casa(self):
+        """O *"Ninguém em casa"* só existe na volta (X7); na ida é a busca não realizada."""
+        return not self.ida
+
+    @property
     def pela_frente(self):
         """Há parada que o carro ainda não alcançou — só então "Vai atrasar"."""
         return any(p.estado in (PENDENTE, A_CAMINHO) for p in self.paradas)
-
-    @property
-    def pets(self):
-        return sum(len(p.pets) for p in self.paradas)
 
 
 def sem_as_da_busca(paradas):
@@ -194,14 +217,38 @@ def _paradas_vivas(viagem_ids, membro):
 
 def _grupos(paradas):
     """As paradas seguidas da mesma reserva viram um grupo (o mesmo endereço,
-    o mesmo tutor). Recebe as paradas de UMA viagem, na ordem."""
-    return [list(g) for _, g in groupby(paradas, key=lambda p: p.agendamento.reserva_id)]
+    o mesmo tutor). Recebe as paradas de UMA viagem, na ordem. A parada sem ninguém
+    em casa (X7) fecha o grupo dela: a nova tentativa logo depois — quando a parada
+    era a última da rota — é outra parada, com o seu *"A caminho"*."""
+    return [
+        list(g) for _, g in groupby(paradas, key=lambda p: (p.agendamento.reserva_id, p.ninguem_em_casa_em))
+    ]
+
+
+# O que veio depois de uma parada sem ninguém em casa (X7).
+TENTA_DE_NOVO = "TENTA_DE_NOVO"  # a nova tentativa está no fim da rota
+VOLTA_PARA_A_LOJA = "VOLTA_PARA_A_LOJA"  # ela já era a nova tentativa: uma só
+FORA_DA_ROTA = "FORA_DA_ROTA"  # sem nova tentativa na rota (o pet shop a tirou)
+
+
+def desfecho_da_marca(grupo, da_viagem):
+    """`da_viagem`: as paradas vivas da mesma viagem. O *"volta para a loja"* sai do
+    fato (havia uma parada marcada ANTES, do mesmo pet), nunca da falta de parada
+    depois — a nova tentativa tirada na montagem não é uma segunda tentativa."""
+    pets = {p.agendamento_id for p in grupo}
+    antes = [p for p in da_viagem if p.agendamento_id in pets and p.ordem < grupo[0].ordem]
+    depois = [p for p in da_viagem if p.agendamento_id in pets and p.ordem > grupo[-1].ordem]
+    if any(p.ninguem_em_casa_em for p in antes):
+        return VOLTA_PARA_A_LOJA
+    return TENTA_DE_NOVO if depois else FORA_DA_ROTA
 
 
 def _estado(grupo):
     """O estado do grupo é o do pet mais atrasado: o grupo só está feito quando
     todos estão. Um toque marca todos; o grupo misto só nasce quando o dono
     acrescenta um pet depois — e o botão do passo que falta o alcança."""
+    if all(p.ninguem_em_casa_em for p in grupo):
+        return NINGUEM_EM_CASA
     if all(p.saida_real for p in grupo):
         return FEITA
     if all(p.chegada_real for p in grupo):
@@ -238,7 +285,7 @@ def viagens_do_dia(membro, dia=None):
     linhas = []
     for viagem in viagens:
         grupos = _grupos([p for p in paradas if p.viagem_id == viagem.pk])
-        feita = bool(grupos) and all(_estado(g) == FEITA for g in grupos)
+        feita = bool(grupos) and all(_estado(g) in (FEITA, NINGUEM_EM_CASA) for g in grupos)
         ja_comecou = viagem.janela_inicio <= momento or any(_estado(g) != PENDENTE for g in grupos)
         e_agora = not feita and ja_comecou and viagem.veiculo_id not in em_curso
         if e_agora:
@@ -280,11 +327,15 @@ def viagem_na_tela(membro, viagem_uuid):
         .get(uuid=viagem_uuid)
     )
     momento = agora()
+    tolerancia = datetime.timedelta(minutes=parametro("TOLERANCIA_ESPERA_MINUTOS"))
+    vivas = list(_paradas_vivas([viagem.pk], membro))
     paradas = []
-    for numero, grupo in enumerate(_grupos(list(_paradas_vivas([viagem.pk], membro))), start=1):
+    for numero, grupo in enumerate(_grupos(vivas), start=1):
         reserva = grupo[0].agendamento.reserva
         estado = _estado(grupo)
         chegada = max((p.chegada_real for p in grupo if p.chegada_real), default=None)
+        antes = {p.agendamento_id for p in vivas if p.ninguem_em_casa_em and p.ordem < grupo[0].ordem}
+        liberado = chegada + tolerancia if estado == CHEGOU and viagem.sentido == SentidoViagem.VOLTA else None
         paradas.append(
             ParadaNaTela(
                 uuid=str(grupo[0].uuid),
@@ -297,6 +348,10 @@ def viagem_na_tela(membro, viagem_uuid):
                     max(0, int((momento - chegada).total_seconds() // 60)) if estado == CHEGOU else None
                 ),
                 telefone=reserva.cliente.telefone,
+                ninguem_a_partir_de=liberado,
+                ninguem_liberado=liberado is not None and liberado <= momento,
+                nova_tentativa=all(p.agendamento_id in antes for p in grupo),
+                desfecho=desfecho_da_marca(grupo, vivas) if estado == NINGUEM_EM_CASA else None,
             )
         )
     return ViagemNaTela(
@@ -309,6 +364,7 @@ def viagem_na_tela(membro, viagem_uuid):
         placa=viagem.veiculo.placa,
         hoje=viagem.data == hoje_parede(),
         paradas=tuple(paradas),
+        pets=len({p.agendamento_id for p in vivas}),
     )
 
 
@@ -345,6 +401,10 @@ def _tocar(membro, parada_uuid, coluna, antes, falta, passo_de, momento):
     grupo = next((g for g in _grupos(travadas) if any(p.pk == alvo.pk for p in g)), None)
     if grupo is None:  # o pet saiu da agenda entre a tela e o toque
         raise ToqueRecusado("Este pet não está mais na viagem.")
+    if any(p.ninguem_em_casa_em for p in grupo):
+        # A aba velha do *"Entregue"* depois do *"Ninguém em casa"* (X7): a entrega
+        # agora é a da nova tentativa, no fim da rota.
+        raise ToqueRecusado("Esta parada foi marcada como “Ninguém em casa”. Confira a tela de novo.")
     # O toque marca quem do grupo ainda não deu este passo: o pet que entrou no
     # grupo depois (o dono acrescentou a Mel com o Thor já "A caminho") é
     # alcançado pelo mesmo botão, e o grupo nunca trava entre dois estados.
@@ -372,8 +432,9 @@ def _tocar(membro, parada_uuid, coluna, antes, falta, passo_de, momento):
 
 
 def _vez_da_chamada(membro, agendamento_id):
-    """A 1ª chamada deste pet é a da ida; a 2ª, a da volta; a 3ª, a nova tentativa
-    da entrega (X7). É a faixa da `MensagemEnviada` `CHAMADA_TAXI`: a trava do
+    """A vez é a contagem dos *"A caminho"* deste pet, mais um: em geral a ida é a
+    1ª, a volta a 2ª e a nova tentativa da entrega (X7) a 3ª — com a busca refeita
+    na ida (*"Mandar o motorista de novo"*), cada uma anda uma casa. É a faixa da `MensagemEnviada` `CHAMADA_TAXI`: a trava do
     banco segura a repetição de cada uma, e uma não apaga a outra."""
     return (
         AgendamentoEvento.objects.para(membro)
@@ -406,6 +467,145 @@ def marcar_saida(membro, parada_uuid, momento=None):
         return PassoTaxiDog.COM_O_PET if viagem.sentido == SentidoViagem.IDA else PassoTaxiDog.ENTREGUE
 
     return _tocar(membro, parada_uuid, coluna, antes, falta, passo, momento)
+
+
+@transaction.atomic
+def marcar_ninguem_em_casa(membro, parada_uuid, momento=None):
+    """*"Ninguém em casa"* na volta (X7, `notificacoes.md` §5.12, N12): passada a
+    tolerância desde o *"Cheguei"*, a parada acaba sem entrega e os pets voltam para
+    o **fim da rota** como nova tentativa — paradas novas na mesma viagem, sem
+    apagar esta, que é prova. O *"A caminho"* delas chama o tutor de novo (a 3ª vez
+    da chamada, `_vez_da_chamada`). Uma nova tentativa só: sem ninguém de novo, o
+    pet volta com o motorista para a loja, e o pet shop fala com o tutor.
+
+    Grava `ninguem_em_casa_em`, **nunca a `saida_real`** (G147 (h)). Trava como os
+    outros toques: viagem, depois as paradas (a ordem da montagem)."""
+    momento = momento or agora()
+    alvo = ParadaTaxiDog.objects.para(membro).get(uuid=parada_uuid)
+    viagem = ViagemTaxiDog.objects.para(membro).select_for_update(of=("self",)).get(pk=alvo.viagem_id)
+    if viagem.sentido != SentidoViagem.VOLTA:
+        raise ToqueRecusado("“Ninguém em casa” é da entrega. Na busca, o pet shop marca a busca não realizada.")
+    if viagem.data != hoje_parede():
+        raise ToqueRecusado("Esta viagem não é de hoje.")
+    travadas = list(
+        ParadaTaxiDog.objects.para(membro)
+        .filter(viagem=viagem)
+        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+        .select_for_update(of=("self",))
+        .select_related("agendamento__pet")
+        .order_by("ordem", "id")
+    )
+    grupo = next((g for g in _grupos(travadas) if any(p.pk == alvo.pk for p in g)), None)
+    if grupo is None:
+        raise ToqueRecusado("Este pet não está mais na viagem.")
+    if any(p.saida_real or p.ninguem_em_casa_em for p in grupo):
+        raise ToqueRecusado("Esta parada já andou. Confira a tela de novo.")
+    if not all(p.chegada_real for p in grupo):
+        raise ToqueRecusado("Toque em “Cheguei” antes.")
+    liberado = max(p.chegada_real for p in grupo) + datetime.timedelta(minutes=parametro("TOLERANCIA_ESPERA_MINUTOS"))
+    if momento < liberado:
+        raise ToqueRecusado(f"Espere a tolerância: “Ninguém em casa” vale a partir das {hora_parede(liberado)}.")
+    # Os pets relidos sob a trava, depois das paradas, em `(inicio, id)` (§10.7): o
+    # cancelamento ou o falecimento que commitou entre a leitura e aqui é visto, e o
+    # pet que saiu da agenda não ganha nova tentativa — sai dito no evento.
+    na_agenda = set(
+        Agendamento.objects.select_for_update(of=("self",))
+        .filter(pk__in=[p.agendamento_id for p in grupo])
+        .exclude(status__in=STATUS_FORA_DA_VIAGEM)
+        .order_by("inicio", "id")
+        .values_list("pk", flat=True)
+    )
+    # Já tentou de novo? Por pet: a parada marcada antes, do mesmo pet, nesta viagem.
+    # Então não há uma terceira — o pet volta para a loja (uma nova tentativa só).
+    ja_marcados = {p.agendamento_id for p in travadas if p.ninguem_em_casa_em and p not in grupo}
+    ultima = viagem.paradas.aggregate(ultima=Max("ordem"))["ultima"] or 0
+    for parada in grupo:
+        parada.ninguem_em_casa_em = momento
+        parada.save(update_fields=["ninguem_em_casa_em", "atualizado_em"])
+        nova, motivo = None, None
+        if parada.agendamento_id in ja_marcados:
+            motivo = "SEGUNDA_TENTATIVA"
+        elif parada.agendamento_id not in na_agenda:
+            motivo = "FORA_DA_AGENDA"
+        else:
+            ultima += 1
+            nova = incluir_parada(
+                viagem,
+                parada.agendamento,
+                ordem=ultima,
+                janela_inicio=viagem.janela_inicio,
+                janela_fim=viagem.janela_fim,
+            )
+        registrar_evento(
+            parada.agendamento,
+            TipoEvento.PASSO_TAXI_DOG,
+            ator_user=membro.user,
+            ator_tipo=AtorTipo.FORNECEDOR,
+            origem=Origem.FORNECEDOR,
+            dados={
+                "passo": PassoTaxiDog.NINGUEM_EM_CASA,
+                "parada": str(parada.uuid),
+                "viagem": str(viagem.uuid),
+                "sentido": viagem.sentido,
+                "nova_tentativa": str(nova.uuid) if nova else None,
+                "sem_nova_tentativa": motivo,
+            },
+        )
+    return grupo
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class AvisoNinguemEmCasa:
+    """O aviso ao pet shop no topo da montagem (N12: *"é avisado no painel para
+    falar com o tutor"*) — nunca WhatsApp (N3). Fica enquanto pede algo: a nova
+    tentativa ainda não aconteceu, ou o pet voltou para a loja."""
+
+    pets: str
+    plural: bool
+    tutor: str
+    celular: str
+    endereco: str
+    marcado_em: datetime.datetime
+    desfecho: str  # `desfecho_da_marca`
+
+
+def avisos_ninguem_em_casa(membro, fornecedor, dia):
+    """As paradas da volta de HOJE marcadas *"Ninguém em casa"* que ainda pedem
+    algo do pet shop. A que ganhou nova tentativa sai quando a nova tentativa anda
+    (entregue, ou sem ninguém de novo — então o aviso é o dela)."""
+    if dia != hoje_parede():
+        return []
+    paradas = list(
+        ParadaTaxiDog.objects.para(membro)
+        .filter(viagem__fornecedor=fornecedor, viagem__data=dia, viagem__sentido=SentidoViagem.VOLTA)
+        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+        .select_related("agendamento__pet", "agendamento__reserva__cliente__user")
+        .order_by("viagem_id", "ordem", "id")
+    )
+    avisos = []
+    for _, da_viagem in groupby(paradas, key=lambda p: p.viagem_id):
+        da_viagem = list(da_viagem)
+        for grupo in _grupos(da_viagem):
+            if not all(p.ninguem_em_casa_em for p in grupo):
+                continue
+            pets = {p.agendamento_id for p in grupo}
+            depois = [p for p in da_viagem if p.agendamento_id in pets and p.ordem > grupo[-1].ordem]
+            if any(p.saida_real or p.ninguem_em_casa_em for p in depois):
+                continue  # a nova tentativa já andou
+            reserva = grupo[0].agendamento.reserva
+            nomes = [p.agendamento.pet.nome for p in grupo]
+            avisos.append(
+                AvisoNinguemEmCasa(
+                    pets=nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1],
+                    plural=len(nomes) > 1,
+                    tutor=reserva.cliente.user.primeiro_nome_de_exibicao(),
+                    celular=reserva.cliente.telefone,
+                    endereco=_endereco(reserva),
+                    marcado_em=grupo[0].ninguem_em_casa_em,
+                    desfecho=desfecho_da_marca(grupo, da_viagem),
+                )
+            )
+    return avisos
 
 
 @transaction.atomic
