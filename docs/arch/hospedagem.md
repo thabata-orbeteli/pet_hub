@@ -218,7 +218,7 @@ O que **não** é aceito em silêncio:
 - `DJANGO_DEBUG` tem default **`False`**. Esquecer a variável num ambiente novo não pode
   acender debug sozinho.
 - `ALLOWED_HOSTS` e `CSRF_TRUSTED_ORIGINS` vêm de env, nunca vazios.
-- Com `DEBUG=False`: `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` (**3600** — G36),
+- Com `DEBUG=False`: `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS` (**1 ano**, com `includeSubDomains` e sem `preload` — G36, T-040),
   `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` e `SECURE_PROXY_SSL_HEADER` (o Render fica
   atrás de proxy).
 - **E-mail (T-080):** fora do desenvolvimento, `EMAIL_HOST_PASSWORD` (a chave do Resend),
