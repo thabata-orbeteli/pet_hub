@@ -9,8 +9,9 @@ outro tutor é 404, igual à que não existe (§16.1).
 
 *"Remarcar com taxi dog"* encerra a reserva original e leva ao carrinho deste pet
 shop já preenchido — os mesmos pets e serviços, com taxi dog — numa compra nova,
-que nasce com `originada_de`. *"Remarcar sem taxi dog"* é a remarcação da tela do
-tutor (T-033): fora daqui.
+que nasce com `originada_de`. *"Remarcar sem taxi dog"* (T-096) é a tela de remarcar
+do tutor (T-033), aberta daqui: os horários sem o deslocamento do taxi dog, e o
+toque encerra o taxi dog antes de mover (G132 (b)).
 """
 
 from django.contrib import messages
@@ -25,12 +26,17 @@ from agendamentos.services.busca_nao_realizada import (
     opcoes_do_tutor,
     pedir_volta,
     remarcar_com_taxi_dog,
+    remarcar_sem_taxi_dog,
 )
+from agendamentos.services.minhas_reservas import reserva_do_tutor
+from agendamentos.services.remarcacao import RemarcacaoInvalida
+from agendamentos.services.remarcar_pelo_tutor import opcoes, situacao
 from agendamentos.services.eventos import TransicaoInvalida
 from catalogo.services import servicos_oferecidos
 from contas.acesso import exige_cliente, perfil_do_tutor
 from nucleo.parametros import parametro
-from nucleo.tempo import agora
+from nucleo.templatetags.apresentacao import dia
+from nucleo.tempo import agora, fuso_parede
 
 
 def _busca_do_tutor(perfil, busca_uuid):
@@ -56,6 +62,18 @@ def _preencher_carrinho(request, reserva, agendamentos):
         adicionar_pet(request.session, fornecedor, pet, servicos)
     guardar_taxi_dog(request.session, fornecedor, True)
     guardar_origem(request.session, fornecedor, reserva)
+
+
+def _opcoes_da_pagina(busca):
+    """As opções da busca, com o *"Remarcar sem taxi dog"* só quando a remarcação é
+    possível agora: depois do *"Não consigo voltar"* o horário combinado pode já ter
+    passado, e as 2 tardias podem ter acabado — a página não oferece o que o toque
+    recusaria (§10.6)."""
+    opcoes_ = opcoes_do_tutor(busca)
+    if opcoes_["remarcar_sem_taxi_dog"]:
+        situacao_ = situacao(busca.reserva, sem_taxi_dog=True)
+        opcoes_["remarcar_sem_taxi_dog"] = situacao_.remarcavel and not situacao_.esgotada
+    return opcoes_
 
 
 @exige_cliente
@@ -89,8 +107,67 @@ def busca_nao_realizada(request, busca_uuid):
         "reserva": reserva,
         "fornecedor": reserva.fornecedor,
         "pets": pets[0] if len(pets) == 1 else ", ".join(pets[:-1]) + " e " + pets[-1],
-        "opcoes": opcoes_do_tutor(busca),
+        "opcoes": _opcoes_da_pagina(busca),
         "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
+        "remarcacoes_tardias": parametro("REMARCACOES_TARDIAS_POR_RESERVA"),
         "minutos_restantes": max(0, int((busca.prazo_resposta - agora()).total_seconds() // 60)),
     }
     return render(request, "agendamentos/busca_nao_realizada.html", contexto)
+
+
+@exige_cliente
+@require_http_methods(["GET", "POST"])
+def remarcar_sem_taxi_dog_view(request, busca_uuid):
+    """*"Remarcar sem taxi dog"* (I1, I3): a tela de remarcar do tutor, com os
+    horários sem o deslocamento do taxi dog. O toque encerra o taxi dog e move os
+    pets numa transação só (`busca_nao_realizada.remarcar_sem_taxi_dog`)."""
+    from agendamentos.views_cancelar import DIAS_NA_FAIXA, _instante, _opcao
+
+    perfil = perfil_do_tutor(request)
+    busca = _busca_do_tutor(perfil, busca_uuid)
+    pagina_da_busca = redirect("busca_nao_realizada", busca_uuid=busca.uuid)
+    if not opcoes_do_tutor(busca)["remarcar_sem_taxi_dog"]:
+        messages.info(request, "O prazo para responder acabou.")
+        return pagina_da_busca
+    reserva = busca.reserva
+    situacao_ = situacao(reserva, sem_taxi_dog=True)
+    if not situacao_.remarcavel:
+        messages.info(request, situacao_.motivo)
+        return pagina_da_busca
+    erro = None
+    if request.method == "POST":
+        inicio = _instante(request.POST.get("inicio"))
+        if inicio is None:
+            erro = "Escolha um horário."
+        else:
+            try:
+                remarcar_sem_taxi_dog(perfil, busca.uuid, inicio)
+            except (BuscaRecusada, RemarcacaoInvalida, TransicaoInvalida) as recusa:
+                erro = str(recusa)
+                situacao_ = situacao(reserva, sem_taxi_dog=True)
+            else:
+                messages.success(
+                    request,
+                    f"Remarcado para {dia(inicio.astimezone(fuso_parede()).date())}. "
+                    "Você leva o pet à loja no horário novo.",
+                )
+                return redirect("meu_agendamento", reserva_uuid=reserva.uuid)
+    livres = [_opcao(inicio) for inicio, _ in opcoes(reserva, situacao_, sem_taxi_dog=True)]
+    dias = []
+    for opcao in livres:
+        if opcao["data"] not in dias:
+            dias.append(opcao["data"])
+    dias = dias[:DIAS_NA_FAIXA]
+    escolhido = next((d for d in dias if d.isoformat() == request.GET.get("dia")), dias[0] if dias else None)
+    contexto = {
+        "r": reserva_do_tutor(perfil, reserva.uuid),
+        "f": reserva.fornecedor,
+        "situacao": situacao_,
+        "dias": dias,
+        "dia_escolhido": escolhido,
+        "horarios": [o for o in livres if o["data"] == escolhido],
+        "horas_sem_custo": parametro("CANCELAMENTO_SEM_CUSTO_HORAS"),
+        "erro": erro,
+        "busca": busca,
+    }
+    return render(request, "agendamentos/remarcar.html", contexto, status=409 if erro else 200)

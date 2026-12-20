@@ -39,7 +39,9 @@ from agendamentos.models import (
 )
 from agendamentos.services import busca_nao_realizada as busca_srv
 from agendamentos.services import fila_do_dia as fila
+from agendamentos.services import devolucao_pix
 from agendamentos.services.busca_nao_realizada import (
+    DESFECHO_PROBLEMA_NOSSO,
     DESFECHO_REMARCOU_COM_TAXI_DOG,
     BuscaRecusada,
     cartoes_da_busca,
@@ -48,14 +50,22 @@ from agendamentos.services.busca_nao_realizada import (
     marcar_busca_nao_realizada,
     nao_consigo_voltar,
     pedir_volta,
+    problema_nosso,
     remarcar_com_taxi_dog,
+    remarcar_sem_taxi_dog,
     vencer_buscas,
 )
 from agendamentos.services.eventos import transicionar
 from agendamentos.services.motorista_taxi_dog import marcar_a_caminho, marcar_cheguei, marcar_saida
 from agendamentos.services.reserva import ReservaInvalida, criar_reserva
 from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem, registrar_tentativa_contato, responder_tentativa_contato
-from agendamentos.models import AtorTipo
+from agendamentos.models import AtorTipo, MotivoCancelamento
+from agendamentos.services.cancelamento import cancelar, previa
+from agendamentos.services.confiabilidade import confiabilidade
+from agendamentos.services.remarcacao import RemarcacaoInvalida, remarcacoes_tardias
+from agendamentos.services.remarcar_pelo_tutor import opcoes as opcoes_de_remarcar
+from django.core.exceptions import ValidationError
+from agendamentos.services.pix_do_fornecedor import SoODono
 from contas.models import PerfilCliente
 from fornecedores.models import Fornecedor, Profissional, Veiculo
 from notificacoes import services as motor
@@ -582,3 +592,397 @@ def test_motorista_com_o_pet_nao_deixa_marcar_a_busca(cena, com_o_pet):
         marcar_busca_nao_realizada(c.dono, c.p_thor.uuid)
     assert not BuscaNaoRealizada.objects.exists()
     assert not AgendamentoEvento.objects.filter(dados__passo="BUSCA_NAO_REALIZADA").exists()
+
+
+# ─── "Problema nosso" (X6, T-096): a busca não acontece por culpa do pet shop ───
+
+
+def _problema_nosso(c, motivo=MotivoCancelamento.PROBLEMA_NO_VEICULO, texto=""):
+    return problema_nosso(c.dono, c.p_thor.uuid, motivo, texto)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("quando", ["antes_de_chegar", "esperando", "marcada", "volta_recusada"])
+def test_problema_nosso_cancela_a_reserva_pelo_fornecedor_em_qualquer_estado(cena, quando):
+    """Todos os pets saem da agenda num toque só, origem e ator FORNECEDOR, com o
+    motivo C7 e a marca do desfecho; o taxi dog sai com o último, inteiro de volta."""
+    c = cena
+    if quando == "esperando":
+        _ate_a_chegada(c)
+    elif quando == "marcada":
+        _marcada(c)
+    elif quando == "volta_recusada":
+        busca = _marcada(c)
+        c.relogio.momento = as_(13, 20)
+        pedir_volta(c.a.cliente, busca.uuid)
+        nao_consigo_voltar(c.dono, busca.uuid)
+    _problema_nosso(c)
+    eventos = list(
+        AgendamentoEvento.objects.filter(dados__desfecho=DESFECHO_PROBLEMA_NOSSO).order_by("id")
+    )
+    assert [e.agendamento_id for e in eventos] == [c.thor.pk, c.mel.pk]
+    assert {(e.origem, e.ator_tipo, e.motivo, e.para_status) for e in eventos} == {
+        (Origem.FORNECEDOR, AtorTipo.FORNECEDOR, MotivoCancelamento.PROBLEMA_NO_VEICULO, StatusAgendamento.CANCELADO)
+    }
+    assert len({e.dados["toque"] for e in eventos}) == 1
+    assert [e.dados.get("taxi_dog_retencao_percentual") for e in eventos] == [None, 0]
+    assert not ParadaTaxiDog.objects.filter(viagem=c.ida, chegada_real__isnull=True).exists()
+    assert cartoes_da_busca(c.dono, c.f, DIA) == []
+
+
+@pytest.mark.django_db
+def test_problema_nosso_devolve_o_pix_inteiro_com_o_taxi_dog(cena):
+    c = cena
+    total = c.thor.valor_centavos + c.mel.valor_centavos + 2000
+    Reserva.objects.filter(pk=c.reserva.pk).update(pix_confirmado_centavos=total)
+    _marcada(c)
+    _problema_nosso(c)
+    [linha] = devolucao_pix.linhas(c.dono, c.f)
+    assert (linha.total_centavos, linha.retido_centavos, linha.calculado_centavos) == (total, 0, total)
+    assert "problema nosso" in linha.texto and "voltam inteiros" in linha.texto
+
+
+@pytest.mark.django_db
+def test_problema_nosso_conta_na_confiabilidade_do_pet_shop(cena):
+    c = cena
+    _problema_nosso(c)
+    numeros = confiabilidade(c.f, 30, as_(23))
+    assert numeros.cancelados_por_voce.quantidade == 2
+
+
+@pytest.mark.django_db
+def test_problema_nosso_avisa_o_tutor_uma_vez_sem_esperar_a_janela(cena):
+    c = cena
+    _marcada(c)
+    _problema_nosso(c, MotivoCancelamento.FALTA_DE_PROFISSIONAL)
+    motor.varrer(as_(13, 16))
+    motor.varrer(as_(13, 17))
+    avisos = MensagemEnviada.objects.filter(tipo=TipoMensagem.PROBLEMA_NOSSO)
+    assert [(m.agendamento_id, m.template) for m in avisos] == [(None, "PROBLEMA_NOSSO_PAGO")]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "motivo, texto, erro",
+    [
+        ("", "", "Escolha o motivo"),
+        (MotivoCancelamento.SAUDE, "", "Escolha o motivo"),
+        (MotivoCancelamento.OUTRO, "  ", "escreva"),
+    ],
+)
+def test_problema_nosso_exige_motivo_da_lista(cena, motivo, texto, erro):
+    c = cena
+    with pytest.raises(BuscaRecusada, match=f"(?i){erro}"):
+        _problema_nosso(c, motivo, texto)
+    assert not AgendamentoEvento.objects.filter(dados__desfecho=DESFECHO_PROBLEMA_NOSSO).exists()
+
+
+@pytest.mark.django_db
+def test_problema_nosso_com_outro_motivo_guarda_o_texto(cena):
+    c = cena
+    _problema_nosso(c, MotivoCancelamento.OUTRO, " motorista acidentado ")
+    assert set(
+        AgendamentoEvento.objects.filter(dados__desfecho=DESFECHO_PROBLEMA_NOSSO).values_list("dados__motivo_texto", flat=True)
+    ) == {"motorista acidentado"}
+
+
+@pytest.mark.django_db
+def test_problema_nosso_so_o_dono(cena):
+    c = cena
+    with pytest.raises(SoODono):
+        problema_nosso(c.a.membro_operador_a_fixo, c.p_thor.uuid, MotivoCancelamento.PROBLEMA_NO_VEICULO)
+    with pytest.raises(ParadaTaxiDog.DoesNotExist):
+        problema_nosso(c.a.membro_dono_b, c.p_thor.uuid, MotivoCancelamento.PROBLEMA_NO_VEICULO)
+    assert not AgendamentoEvento.objects.filter(dados__desfecho=DESFECHO_PROBLEMA_NOSSO).exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("com_o_pet", ["grupo", "um_pet", "chegou_na_loja"])
+def test_problema_nosso_nao_vale_com_o_pet_ja_com_o_pet_shop(cena, com_o_pet):
+    c = cena
+    _com_as_quatro_provas(c)
+    if com_o_pet == "grupo":
+        marcar_saida(c.dono, c.p_thor.uuid)
+    elif com_o_pet == "um_pet":
+        ParadaTaxiDog.objects.filter(pk=c.p_mel.pk).update(saida_real=as_(13, 14))
+    else:
+        type(c.mel).objects.filter(pk=c.mel.pk).update(chegada_real=as_(13, 14))
+    with pytest.raises(BuscaRecusada, match="O motorista já está com o pet"):
+        _problema_nosso(c)
+    assert not AgendamentoEvento.objects.filter(dados__desfecho=DESFECHO_PROBLEMA_NOSSO).exists()
+
+
+@pytest.mark.django_db
+def test_problema_nosso_nao_vale_depois_que_o_tutor_remarcou(cena):
+    c = cena
+    busca = _marcada(c)
+    remarcar_com_taxi_dog(c.a.cliente, busca.uuid)
+    with pytest.raises(BuscaRecusada, match="já remarcou"):
+        _problema_nosso(c)
+
+
+@pytest.mark.django_db
+def test_problema_nosso_so_na_ida_de_hoje(cena):
+    c = cena
+    c.relogio.momento = as_(12, 50, dia=DIA - datetime.timedelta(days=1))
+    with pytest.raises(BuscaRecusada, match="não é de hoje"):
+        _problema_nosso(c)
+    c.relogio.momento = as_(12, 50)
+    volta = criar_viagem(
+        fornecedor=c.f, veiculo=c.ida.veiculo, motorista=c.ida.motorista, data=DIA, sentido=SentidoViagem.VOLTA,
+        janela_inicio=as_(15, 10), janela_fim=as_(15, 30),
+    )
+    p_volta = adicionar_pet(volta, c.thor)
+    with pytest.raises(BuscaRecusada, match="da busca"):
+        problema_nosso(c.dono, p_volta.uuid, MotivoCancelamento.PROBLEMA_NO_VEICULO)
+
+
+@pytest.mark.django_db
+def test_problema_nosso_pela_tela(cena, client):
+    c = cena
+    _ate_a_chegada(c)
+    tela = reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}"
+    client.force_login(c.dono.user)
+    html = client.get(tela).content.decode()
+    assert "data-problema-nosso" in html and "Tata recebe o valor integral de volta" in html
+    resposta = client.post(reverse("taxi_dog_problema_nosso", args=[c.p_thor.uuid]), {"motivo": "OUTRO"})
+    assert resposta.status_code == 302
+    assert not AgendamentoEvento.objects.filter(dados__desfecho=DESFECHO_PROBLEMA_NOSSO).exists()
+    resposta = client.post(
+        reverse("taxi_dog_problema_nosso", args=[c.p_thor.uuid]), {"motivo": "PROBLEMA_NO_VEICULO"}, follow=True
+    )
+    assert "Busca cancelada por problema nosso" in resposta.content.decode()
+    assert "data-problema-nosso" not in client.get(tela).content.decode()
+
+    client.force_login(c.a.membro_operador_a_fixo.user)
+    assert client.post(reverse("taxi_dog_problema_nosso", args=[c.p_thor.uuid]), {"motivo": "OUTRO"}).status_code == 403
+
+
+# ─── "Remarcar sem taxi dog" (I1, I3, T-096): remarcação normal, taxi dog encerrado ───
+
+
+def _loja_aberta(c):
+    """A loja aberta 9–18 na segunda: o horário novo do mesmo dia (16h) é possível."""
+    from agendamentos.models import DiaSemana
+    from agendamentos.services.disponibilidade import criar_regra_disponibilidade
+
+    criar_regra_disponibilidade(c.f, DiaSemana.SEGUNDA, datetime.time(9), datetime.time(18))
+
+
+def _remarcou_sem_taxi_dog(c):
+    _loja_aberta(c)
+    busca = _marcada(c)
+    c.relogio.momento = as_(13, 20)
+    livres = opcoes_de_remarcar(c.reserva, sem_taxi_dog=True)
+    assert livres, "o cenário precisa de horário livre para remarcar"
+    inicio = livres[0][0]
+    busca, movidos = remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, inicio)
+    c.reserva.refresh_from_db()
+    return busca, inicio
+
+
+@pytest.mark.django_db
+def test_remarcar_sem_taxi_dog_move_os_pets_e_encerra_o_taxi_dog(cena):
+    c = cena
+    busca, inicio = _remarcou_sem_taxi_dog(c)
+    assert busca.estado == BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG
+    assert c.reserva.taxi_dog_encerrado_em == as_(13, 20)
+    assert (c.reserva.taxi_dog, c.reserva.taxi_dog_valor_centavos, c.reserva.taxi_dog_vale) == (True, 2000, False)
+    c.thor.refresh_from_db()
+    c.mel.refresh_from_db()
+    assert (c.thor.inicio, c.thor.status, c.mel.status) == (inicio, StatusAgendamento.AGENDADO, StatusAgendamento.AGENDADO)
+    # Remarcação normal, em cima da hora: consome 1 das 2 tardias (§2.4).
+    assert remarcacoes_tardias(c.reserva) == 1
+    # A parada da busca que falhou fica (prova); nada cancelado, nada a devolver.
+    assert ParadaTaxiDog.objects.filter(pk=c.p_thor.pk).exists()
+    assert not AgendamentoEvento.objects.filter(para_status=StatusAgendamento.CANCELADO).exists()
+    assert devolucao_pix.linhas(c.dono, c.f) == []
+    assert desfecho_do_taxi_dog(c.reserva).retido_inteiro
+    [cartao] = cartoes_da_busca(c.dono, c.f, DIA)
+    assert cartao.remarcou_para == inicio
+
+
+@pytest.mark.django_db
+def test_depois_de_remarcar_sem_taxi_dog_o_motorista_nao_busca_mais(cena):
+    c = cena
+    _, inicio = _remarcou_sem_taxi_dog(c)
+    c.thor.refresh_from_db()
+    dia_novo = inicio.astimezone(instante_local(DIA, datetime.time(0)).tzinfo).date()
+    nova = criar_viagem(
+        fornecedor=c.f, veiculo=c.ida.veiculo, motorista=c.ida.motorista, data=dia_novo, sentido=SentidoViagem.IDA,
+        janela_inicio=inicio - datetime.timedelta(minutes=40), janela_fim=inicio - datetime.timedelta(minutes=30),
+    )
+    from agendamentos.services.taxi_dog import validar_parada
+
+    with pytest.raises(ValidationError, match="remarcou sem taxi dog"):
+        validar_parada(ParadaTaxiDog(viagem=nova, agendamento=c.thor, ordem=1, janela_inicio=nova.janela_inicio, janela_fim=nova.janela_fim))
+    # Com taxi dog, a ausência pedia a busca; agora vale a regra de sempre.
+    assert busca_srv.ausencia_liberada_pelo_taxi_dog(c.thor)
+
+
+@pytest.mark.django_db
+def test_cancelar_depois_nao_poe_o_taxi_dog_encerrado_em_linha_nenhuma(cena):
+    """O taxi dog encerrado ficou com o pet shop pela busca: cancelar depois não o
+    devolve nem o retém pela escada (o texto diria o motivo errado)."""
+    c = cena
+    total = c.thor.valor_centavos + c.mel.valor_centavos + 2000
+    Reserva.objects.filter(pk=c.reserva.pk).update(pix_confirmado_centavos=total)
+    _remarcou_sem_taxi_dog(c)
+    reserva = Reserva.objects.get(pk=c.reserva.pk)
+    so_o_thor = previa(reserva, [str(c.thor.uuid)])
+    assert so_o_thor.taxi_dog is None and not so_o_thor.taxi_dog_segue
+    p = previa(reserva, [str(c.thor.uuid), str(c.mel.uuid)])
+    assert p.taxi_dog is None
+    retido = sum(linha.retido_centavos for linha in p.escolhidos)
+    cancelar(reserva, [str(c.thor.uuid), str(c.mel.uuid)], ator_user=c.a.cliente.user)
+    [linha] = devolucao_pix.linhas(c.dono, c.f)
+    servicos = c.thor.valor_centavos + c.mel.valor_centavos
+    assert (linha.total_centavos, linha.retido_centavos, linha.calculado_centavos) == (servicos, retido, servicos - retido)
+    assert "taxi dog" not in linha.texto
+
+
+@pytest.mark.django_db
+def test_ausencia_depois_de_remarcar_sem_taxi_dog_nao_leva_o_taxi_dog(cena):
+    """A ausência no horário novo não carrega o taxi dog: a contestação aceita
+    devolveria a retenção inteira, e o taxi dog ficou com o pet shop pela busca."""
+    c = cena
+    _remarcou_sem_taxi_dog(c)
+    for agendamento in (c.thor, c.mel):
+        agendamento.refresh_from_db()
+        transicionar(
+            agendamento, StatusAgendamento.NAO_COMPARECEU, ator_user=c.dono.user,
+            ator_tipo=AtorTipo.FORNECEDOR, origem=Origem.CLIENTE, dados={"retencao_percentual": 50},
+        )
+    assert devolucao_pix.destinos_do_taxi_dog([c.reserva.pk]) == {}
+
+
+@pytest.mark.django_db
+def test_remarcar_sem_taxi_dog_uma_vez_so(cena):
+    c = cena
+    busca, inicio = _remarcou_sem_taxi_dog(c)
+    outro = opcoes_de_remarcar(c.reserva)[-1][0]
+    with pytest.raises(BuscaRecusada, match="prazo"):
+        remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, outro)
+    assert remarcacoes_tardias(c.reserva) == 1
+    with pytest.raises(BuscaRecusada, match="remarcou"):
+        _problema_nosso(c)
+
+
+@pytest.mark.django_db
+def test_remarcar_sem_taxi_dog_recusa_com_o_motorista_em_outra_parada_da_reserva(cena):
+    """P3: outra parada da reserva com "Cheguei" (outra ida, ou a volta) quer dizer
+    que o motorista está lá — remarcar largaria o pet na rota."""
+    c = cena
+    _loja_aberta(c)
+    busca = _marcada(c)
+    c.relogio.momento = as_(13, 20)
+    volta = criar_viagem(
+        fornecedor=c.f, veiculo=c.ida.veiculo, motorista=c.ida.motorista, data=DIA, sentido=SentidoViagem.VOLTA,
+        janela_inicio=as_(15, 10), janela_fim=as_(15, 30),
+    )
+    ParadaTaxiDog.objects.filter(pk=adicionar_pet(volta, c.mel).pk).update(chegada_real=as_(13, 19))
+    inicio = opcoes_de_remarcar(c.reserva, sem_taxi_dog=True)[0][0]
+    with pytest.raises(BuscaRecusada, match="motorista já está"):
+        remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, inicio)
+    c.reserva.refresh_from_db()
+    assert c.reserva.taxi_dog_encerrado_em is None
+
+
+@pytest.mark.django_db
+def test_problema_nosso_com_taxi_dog_incluso_nao_fala_em_taxi_dog(cena, client):
+    c = cena
+    Reserva.objects.filter(pk=c.reserva.pk).update(taxi_dog_valor_centavos=0)
+    _ate_a_chegada(c)
+    client.force_login(c.dono.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    assert "Tata recebe o valor integral de volta, devolvido" in html
+    _problema_nosso(c)
+    motor.varrer(as_(13, 1))
+    assert list(MensagemEnviada.objects.filter(tipo=TipoMensagem.PROBLEMA_NOSSO).values_list("template", flat=True)) == [
+        "PROBLEMA_NOSSO_PAGO_INCLUSO"
+    ]
+
+
+@pytest.mark.django_db
+def test_problema_nosso_antes_do_pix_avisa_sem_pix(cena):
+    c = cena
+    type(c.thor).objects.filter(reserva=c.reserva).update(status=StatusAgendamento.AGUARDANDO_PAGAMENTO)
+    _problema_nosso(c)
+    motor.varrer(as_(12, 51))
+    assert list(MensagemEnviada.objects.filter(tipo=TipoMensagem.PROBLEMA_NOSSO).values_list("template", flat=True)) == [
+        "PROBLEMA_NOSSO_SEM_PIX"
+    ]
+
+
+@pytest.mark.django_db
+def test_remarcar_sem_taxi_dog_so_no_prazo_e_uma_vez(cena):
+    c = cena
+    busca = _marcada(c)
+    c.relogio.momento = as_(13, 31)  # os 15 min do aviso venceram
+    inicio = as_(16)
+    with pytest.raises(BuscaRecusada, match="prazo"):
+        remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, inicio)
+    c.reserva.refresh_from_db()
+    assert c.reserva.taxi_dog_encerrado_em is None
+
+
+@pytest.mark.django_db
+def test_horario_recusado_nao_encerra_o_taxi_dog(cena):
+    c = cena
+    _loja_aberta(c)
+    busca = _marcada(c)
+    c.relogio.momento = as_(13, 20)
+    with pytest.raises(RemarcacaoInvalida):
+        remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, as_(3))
+    c.reserva.refresh_from_db()
+    busca.refresh_from_db()
+    assert c.reserva.taxi_dog_encerrado_em is None
+    assert busca.estado == BuscaNaoRealizada.Estado.AGUARDANDO
+
+
+@pytest.mark.django_db
+def test_remarcar_sem_taxi_dog_pela_tela(cena, client):
+    c = cena
+    _loja_aberta(c)
+    busca = _marcada(c)
+    c.relogio.momento = as_(13, 20)
+    client.force_login(c.a.cliente.user)
+    pagina = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+    assert "data-remarcar-sem-taxi-dog" in pagina
+    url = reverse("busca_remarcar_sem_taxi_dog", args=[busca.uuid])
+    tela = client.get(url).content.decode()
+    assert "Remarcar sem taxi dog" in tela and "data-sem-taxi-dog" in tela and "data-tardia" in tela
+    inicio = opcoes_de_remarcar(c.reserva, sem_taxi_dog=True)[0][0]
+    resposta = client.post(url, {"inicio": inicio.isoformat()})
+    assert resposta.status_code == 302
+    busca.refresh_from_db()
+    assert busca.estado == BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG
+    assert "data-remarcou-sem" in client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+
+    client.force_login(c.dono.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    assert "data-remarcou-sem-taxi-dog" in html and "data-problema-nosso" not in html
+
+
+@pytest.mark.django_db
+def test_remarcar_sem_taxi_dog_de_outro_tutor_e_404(cena, client):
+    c = cena
+    busca = _marcada(c)
+    outro = get_user_model().objects.create_user(username="outro_tutor")
+    PerfilCliente.objects.create(user=outro, telefone=celular_unico())
+    client.force_login(outro)
+    assert client.get(reverse("busca_remarcar_sem_taxi_dog", args=[busca.uuid])).status_code == 404
+
+
+@pytest.mark.django_db
+def test_remarcou_sem_taxi_dog_sai_da_montagem_e_libera_o_lugar(cena):
+    from agendamentos.services.montagem_taxi_dog import montagem_do_dia
+    from agendamentos.services.taxi_dog import pets_na_viagem
+
+    c = cena
+    _remarcou_sem_taxi_dog(c)
+    montagem = montagem_do_dia(c.dono, c.f, DIA)
+    na_tela = {p.agendamento_uuid for v in montagem.viagens for p in v.pets}
+    na_tela |= {p.agendamento_uuid for p in montagem.sem_viagem}
+    assert not na_tela & {str(c.thor.uuid), str(c.mel.uuid)}
+    assert pets_na_viagem(c.ida) == 0

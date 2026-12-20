@@ -661,6 +661,7 @@ def remarcar_com_o_pix(reserva_fechada, inicio, *, ator_user):
                 endereco_bairro_escolhido_pelo_tutor=original.endereco_bairro_escolhido_pelo_tutor,
                 taxi_dog=original.taxi_dog,
                 taxi_dog_valor_centavos=original.taxi_dog_valor_centavos,
+                taxi_dog_encerrado_em=original.taxi_dog_encerrado_em,
                 volta_dos_pets=original.volta_dos_pets,
                 originada_de=original,
             )

@@ -56,7 +56,7 @@ from agendamentos.models import (
     TipoEvento,
 )
 from agendamentos.services import fechamento as servico_fechamento
-from agendamentos.services.busca_nao_realizada import DESFECHO_REMARCOU_COM_TAXI_DOG
+from agendamentos.services.busca_nao_realizada import DESFECHO_PROBLEMA_NOSSO, DESFECHO_REMARCOU_COM_TAXI_DOG
 from agendamentos.services.cancelamento import MOTIVO_RECUSA_POR_ATRASO, percentual_do_evento
 from agendamentos.services.contestacao import valores_do_nao_comparecimento
 from agendamentos.services.pet_que_faleceu import MOTIVO_PET_FALECEU
@@ -188,6 +188,8 @@ def _texto_do_cancelamento(eventos, total, retido):
     dados = [e.dados or {} for e in eventos]
     if any(d.get("desfecho") == DESFECHO_REMARCOU_COM_TAXI_DOG for d in dados):
         return "remarcou com taxi dog", f"Remarcou com taxi dog: do Pix de {_reais(total)}, fica com você {_reais(retido)}."
+    if any(d.get("desfecho") == DESFECHO_PROBLEMA_NOSSO for d in dados):
+        return "", f"Você cancelou a busca do taxi dog (problema nosso): {_reais(total)} voltam inteiros."
     if any(d.get("motivo") == MOTIVO_RECUSA_POR_ATRASO for d in dados):
         return "", f"Cancelou pelo atraso: o Pix de {_reais(total)} volta inteiro."
     if retido:
@@ -276,6 +278,10 @@ def destinos_do_taxi_dog(reserva_ids):
     ids = list(reservas.values_list("pk", flat=True))
     if not ids:
         return {}
+    # G132 (b): o taxi dog encerrado no "Remarcar sem taxi dog" ficou com o pet shop
+    # pela busca, não pela saída de um pet — nenhuma linha o leva (nem a da ausência,
+    # que a contestação aceita devolveria inteira).
+    encerrados = set(reservas.filter(taxi_dog_encerrado_em__isnull=False).values_list("pk", flat=True))
     saidas = defaultdict(list)
     for evento in AgendamentoEvento.objects.filter(
         agendamento__reserva_id__in=ids, tipo=TipoEvento.TRANSICAO, de_status=StatusAgendamento.AGENDADO
@@ -297,6 +303,8 @@ def destinos_do_taxi_dog(reserva_ids):
     )
     destinos = {}
     for reserva_id in ids:
+        if reserva_id in encerrados:
+            continue
         eventos = sorted(saidas[reserva_id], key=lambda e: (e.criado_em, e.pk))
         if any("fechamento" in (e.dados or {}) for e in eventos):
             continue

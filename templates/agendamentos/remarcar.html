@@ -1,16 +1,17 @@
 {% extends "base.html" %}
 {% load apresentacao %}
 
-{% block title %}Remarcar · {{ BRAND.name }}{% endblock %}
+{% block title %}Remarcar{% if busca %} sem taxi dog{% endif %} · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
-{% comment %}Remarcar (T-033, `docs/arch/telas.md` §17.11.16 · `cancelamentos.md` §2.3, §2.4 · `tutor-agendamentos.html` D). Mesmo serviço, mesmo preço, sem pagar de novo; os pets da reserva continuam juntos. Com menos de 4h, a tela avisa "1ª de 2" e o limite de 30 dias, e só oferece horários até ele. Sem JS: o dia é um link (`?dia=`), o horário é um rádio do formulário.{% endcomment %}
+{% comment %}Remarcar (T-033, `docs/arch/telas.md` §17.11.16 · `cancelamentos.md` §2.3, §2.4 · `tutor-agendamentos.html` D). Mesmo serviço, mesmo preço, sem pagar de novo; os pets da reserva continuam juntos. Com menos de 4h, a tela avisa "1ª de 2" e o limite de 30 dias, e só oferece horários até ele. Sem JS: o dia é um link (`?dia=`), o horário é um rádio do formulário. Com `busca`: o "Remarcar sem taxi dog" da busca não realizada (T-096, I1/I3) — o tutor leva o pet à loja e o taxi dog de hoje fica com o pet shop.{% endcomment %}
 {% with reserva=r.reserva %}
-<a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
+<a href="{% if busca %}{% url 'busca_nao_realizada' busca_uuid=busca.uuid %}{% else %}{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}{% endif %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>{% if busca %}Busca não realizada{% else %}Seu agendamento{% endif %}</a>
 <div class="mx-auto max-w-xl">
-<h1 class="mt-2 font-display text-xl font-bold">Remarcar</h1>
+<h1 class="mt-2 font-display text-xl font-bold">Remarcar{% if busca %} sem taxi dog{% endif %}</h1>
 <p class="text-base text-text-muted">{{ f.nome }} · {{ r.animais|nomes_dos_pets }}</p>
 <p class="mt-1 text-base">Mesmo serviço, mesmo preço. Nada é cobrado de novo.</p>
+{% if busca %}<p class="mt-1 text-base" data-sem-taxi-dog>Você leva {{ r.animais|nomes_dos_pets }} à loja no horário novo ({{ f.endereco_logradouro }}, {{ f.endereco_numero }}).{% if reserva.taxi_dog_valor_centavos %} O valor do taxi dog de hoje ({{ reserva.taxi_dog_valor_centavos|reais }}) fica com o pet shop.{% endif %}</p>{% endif %}
 <p class="text-sm text-text-muted" data-atual>Agora: {{ r.data|dia }}, {{ r.inicio|entre }}</p>
 
 <div class="mt-4 space-y-4">
@@ -53,7 +54,11 @@
     {% else %}
     <p class="rounded-xl bg-surface px-3 py-3 text-base" data-sem-horario>Não há horário livre para remarcar agora.</p>
     {% endif %}
+    {% if busca %}
+    <a href="{% url 'busca_nao_realizada' busca_uuid=busca.uuid %}" class="flex min-h-toque items-center justify-center text-base font-semibold text-brand-primary">Voltar às opções</a>
+    {% else %}
     <a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="flex min-h-toque items-center justify-center text-base font-semibold text-brand-primary">Manter o horário atual</a>
+    {% endif %}
     {% endif %}
 </div>
 </div>

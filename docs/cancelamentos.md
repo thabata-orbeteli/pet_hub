@@ -375,6 +375,19 @@ opção **não existe** na tela. O botão **exige motivo**.
 **cancelamento pelo fornecedor** (§5): estorno integral, `origem = FORNECEDOR` (`docs/arch/modelagem-dados.md`
 §3.7.4), qualquer que seja o `ator`.
 
+> ✅ ***Construído na T-096*** (20/12/2026): *"Problema nosso"* no cartão da busca (X6), só o
+> dono, motivo da lista fechada (§5.2: veículo, falta de profissional, outro); vale em qualquer
+> estado do cartão até o tutor remarcar e enquanto nenhum pet da reserva está com o pet shop.
+> Todos os pets saem num toque só (uma linha no *"Devolver pelo Pix"*, valor inteiro com o taxi
+> dog), conta na confiabilidade (§8) e o tutor recebe o `PROBLEMA_NOSSO` (`notificacoes.md`).
+>
+> ✅ ***"Remarca sem taxi dog", construído na T-096*** (20/12/2026): a tela de remarcar do tutor
+> aberta pela busca, com os horários sem o deslocamento; o toque encerra o taxi dog
+> (`Reserva.taxi_dog_encerrado_em`, decisão da Thábata) e move os pets numa transação só. O taxi
+> dog fica com o pet shop e **não entra em linha nenhuma depois** — cancelar, ausência ou pet que
+> faleceu não o devolvem nem o retêm pela escada. Recusa se o motorista está em outra parada da
+> reserva. O *"Fechar o dia"* depois disso devolve o Pix inteiro (G154 (a), Dúvida).
+
 **4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
 remarcação tardia.
 

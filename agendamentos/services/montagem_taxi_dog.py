@@ -184,7 +184,7 @@ def montagem_do_dia(membro, fornecedor, dia):
     # deixado de oferecer depois: a reserva decide, não a declaração de hoje.
     agendamentos = list(
         Agendamento.objects.para(membro)
-        .filter(reserva__fornecedor=fornecedor, reserva__taxi_dog=True, inicio__gte=janela_inicio, inicio__lt=janela_fim)
+        .filter(reserva__fornecedor=fornecedor, reserva__taxi_dog=True, reserva__taxi_dog_encerrado_em__isnull=True, inicio__gte=janela_inicio, inicio__lt=janela_fim)
         .select_related("reserva__cliente__user", "reserva__endereco_regiao__pai", "pet")
         .order_by("inicio", "id")
     )
@@ -197,6 +197,9 @@ def montagem_do_dia(membro, fornecedor, dia):
     paradas = list(
         ParadaTaxiDog.objects.para(membro)
         .filter(viagem__in=viagens)
+        # G132 (b): a parada da busca que falhou fica no banco como prova, mas o pet que
+        # remarcou sem taxi dog não está mais em viagem nenhuma.
+        .exclude(agendamento__reserva__taxi_dog_encerrado_em__isnull=False)
         .select_related("agendamento__reserva__cliente__user", "agendamento__reserva__endereco_regiao__pai", "agendamento__pet")
         .order_by("viagem_id", "ordem", "id")
     )

@@ -363,8 +363,9 @@ processo.
 
 **Objetivo.** Construir as três saídas do taxi dog que estão nos mocks validados e que as tarefas
 da E4 deixaram de fora:
-- *"Remarcar sem taxi dog"* (`tutor-agendamentos.html` I1, I3);
-- *"Problema nosso"* (`taxi-dog.html` X6);
+- ~~*"Remarcar sem taxi dog"* (`tutor-agendamentos.html` I1, I3)~~ — ✅ **parte 2** (20/12/2026);
+- ~~*"Problema nosso"* (`taxi-dog.html` X6)~~ — ✅ **parte 2** (20/12/2026, branch
+  `tarefa/T-096-remarcar-e-problema-nosso`);
 - ~~*"Ninguém em casa"* na entrega (`taxi-dog.html` X7)~~ — ✅ **parte 1** (19/12/2026, branch
   `tarefa/T-096-ninguem-em-casa`), com o teste da guarda do A126.
 

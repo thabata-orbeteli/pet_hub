@@ -1,5 +1,5 @@
 {% load apresentacao %}
-{% comment %}O cartão da busca — G63, T-032 · `taxi-dog.html` X6 (tablet), X8 (celular), X9 (desktop: os cartões ativos no topo da tela de viagens). Cada estado mostra só os botões que valem nele: 1 · motorista chegou (contador dos 15 min, "Ligar", "Busca não realizada" desabilitado dizendo o que falta); 2 · 15 min vencidos ("Busca não realizada" só com as 4 provas, com confirmação); 3 · aguardando o tutor; 4 · o tutor respondeu ("Mandar o motorista de novo" / "Não consigo voltar"). O pet shop não tem "Remarcar" nem "Cancelar". Nome do tutor sem artigo (`marca-identidade.md` §7.2). Botão desabilitado: borda tracejada de 2 px, cadeado, texto em text-main (§7.5). "Problema nosso" fica para a T-035 (Dúvida 4 do PR).{% endcomment %}
+{% comment %}O cartão da busca — G63, T-032 · `taxi-dog.html` X6 (tablet), X8 (celular), X9 (desktop: os cartões ativos no topo da tela de viagens). Cada estado mostra só os botões que valem nele: 1 · motorista chegou (contador dos 15 min, "Ligar", "Busca não realizada" desabilitado dizendo o que falta); 2 · 15 min vencidos ("Busca não realizada" só com as 4 provas, com confirmação); 3 · aguardando o tutor; 4 · o tutor respondeu ("Mandar o motorista de novo" / "Não consigo voltar"). O pet shop não tem "Remarcar" nem "Cancelar". Nome do tutor sem artigo (`marca-identidade.md` §7.2). Botão desabilitado: borda tracejada de 2 px, cadeado, texto em text-main (§7.5). "Problema nosso" (T-096): link secundário em todo estado até o tutor remarcar; pede o motivo da lista fechada (C7, os que cabem numa busca) e avisa o estorno integral (pelo pet shop, Pix).{% endcomment %}
 {% with b=cartao.busca p=cartao.provas %}
 <section class="rounded-xl border-2 {% if cartao.estado == 'MARCADA' %}border-border{% else %}border-warning{% endif %} bg-surface-raised p-4" data-cartao-busca="{{ cartao.estado }}">
     {% if cartao.estado == 'ESPERANDO' %}
@@ -37,6 +37,9 @@
     {% elif b.estado == 'REMARCOU_COM_TAXI_DOG' %}
     <h2 class="font-display text-lg font-bold">{{ cartao.tutor }} remarcou com taxi dog</h2>
     <p class="mt-1 text-base text-text-main" data-devolver>Devolva a {{ cartao.tutor }} o valor dos serviços desta reserva pelo Pix, em até 24 horas.{% if b.reserva.taxi_dog_valor_centavos %} O taxi dog de hoje ({{ b.reserva.taxi_dog_valor_centavos|reais }}) fica com o pet shop.{% endif %}</p>
+    {% elif b.estado == 'REMARCOU_SEM_TAXI_DOG' %}
+    <h2 class="font-display text-lg font-bold">{{ cartao.tutor }} remarcou{% with para=cartao.remarcou_para %}{% if para %} para {{ para|dia_e_hora }}{% endif %}{% endwith %}</h2>
+    <p class="mt-1 text-base text-text-main" data-remarcou-sem-taxi-dog>Nada a fazer.{% if b.reserva.taxi_dog_valor_centavos %} O valor do taxi dog de hoje fica com o pet shop.{% endif %} {{ cartao.tutor }} leva {{ cartao.pets }} à loja.</p>
     {% else %}
     <h2 class="font-display text-lg font-bold">Sem resposta de {{ cartao.tutor }}</h2>
     <p class="mt-1 text-base text-text-main">A reserva continua. "Não compareceu" aparece no fim do horário + 15 min, como em qualquer reserva.</p>
@@ -83,6 +86,24 @@
         <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
     </dialog>
     {% endif %}
+    {% endif %}
+    {% if b.estado != 'REMARCOU_COM_TAXI_DOG' and b.estado != 'REMARCOU_SEM_TAXI_DOG' %}
+    <button type="button" data-abrir="problema-{{ cartao.parada_uuid }}" class="mt-3 inline-flex min-h-toque items-center text-base font-semibold text-brand-primary underline" data-problema-nosso>Problema nosso (sem motorista, carro quebrado)</button>
+    <dialog id="problema-{{ cartao.parada_uuid }}" class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="problema-titulo-{{ cartao.parada_uuid }}">
+        <h2 id="problema-titulo-{{ cartao.parada_uuid }}" class="font-display text-titulo font-bold">A busca de {{ cartao.pets }} não vai acontecer por um problema do pet shop?</h2>
+        <form method="post" action="{% url 'taxi_dog_problema_nosso' cartao.parada_uuid %}" class="mt-3 space-y-2">{% csrf_token %}
+            <fieldset class="space-y-2">
+                <legend class="sr-only">Motivo</legend>
+                <label class="flex min-h-toque items-center gap-3 rounded-lg border border-border px-3 py-2"><input type="radio" name="motivo" value="PROBLEMA_NO_VEICULO" required class="size-5"><span><span class="block font-semibold">Problema no veículo</span><span class="block text-sm text-text-muted">carro quebrou, pneu, pane</span></span></label>
+                <label class="flex min-h-toque items-center gap-3 rounded-lg border border-border px-3 py-2"><input type="radio" name="motivo" value="FALTA_DE_PROFISSIONAL" class="size-5"><span><span class="block font-semibold">Falta de motorista</span><span class="block text-sm text-text-muted">ninguém para fazer a busca</span></span></label>
+                <label class="flex min-h-toque items-center gap-3 rounded-lg border border-border px-3 py-2"><input type="radio" name="motivo" value="OUTRO" class="size-5"><span class="font-semibold">Outro motivo</span></label>
+                <input type="text" name="motivo_texto" maxlength="{{ motivo_max }}" placeholder="escreva o motivo" aria-label="Escreva o motivo" class="min-h-toque w-full rounded-lg border border-border bg-surface px-3">
+            </fieldset>
+            <p class="rounded-lg bg-warning-bg px-3 py-2 text-base" data-estorno-integral>{{ cartao.tutor }} recebe o valor integral de volta{% if cartao.taxi_dog_pago %} (serviços e taxi dog){% endif %}, devolvido pelo pet shop pelo Pix em até {{ horas_para_devolver }} horas.</p>
+            <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-surface-raised">Cancelar a busca por problema nosso</button>
+        </form>
+        <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>
+    </dialog>
     {% endif %}
 </section>
 {% endwith %}

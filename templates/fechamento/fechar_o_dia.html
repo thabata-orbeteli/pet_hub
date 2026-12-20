@@ -69,7 +69,7 @@
         <ul class="mt-3 space-y-2">
             {% for r in lista.pagas %}
             <li class="flex items-baseline justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0" data-reserva="{{ r.reserva.uuid }}">
-                <span class="text-base">{{ r.inicio|hora }} · {{ r.pets|nomes_dos_pets }}{% if r.reserva.taxi_dog %} (taxi dog){% endif %} · {{ r.reserva.cliente.user.primeiro_nome_de_exibicao }}{% if not movel %}<span class="block text-sm text-text-muted">com {% for a in r.agendamentos %}{{ a.profissional.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
+                <span class="text-base">{{ r.inicio|hora }} · {{ r.pets|nomes_dos_pets }}{% if r.reserva.taxi_dog_vale %} (taxi dog){% endif %} · {{ r.reserva.cliente.user.primeiro_nome_de_exibicao }}{% if not movel %}<span class="block text-sm text-text-muted">com {% for a in r.agendamentos %}{{ a.profissional.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
                 <span class="font-semibold whitespace-nowrap">{{ r.valor_centavos|reais }}</span>
             </li>
             {% endfor %}
@@ -84,7 +84,7 @@
         <ul class="mt-3 space-y-2">
             {% for r in lista.sem_pix %}
             <li class="flex items-baseline justify-between gap-3 border-t border-border pt-2 first:border-t-0 first:pt-0" data-reserva="{{ r.reserva.uuid }}">
-                <span class="text-base">{{ r.inicio|hora }} · {{ r.pets|nomes_dos_pets }}{% if r.reserva.taxi_dog %} (taxi dog){% endif %} · {{ r.reserva.cliente.user.primeiro_nome_de_exibicao }}{% if not movel %}<span class="block text-sm text-text-muted">com {% for a in r.agendamentos %}{{ a.profissional.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
+                <span class="text-base">{{ r.inicio|hora }} · {{ r.pets|nomes_dos_pets }}{% if r.reserva.taxi_dog_vale %} (taxi dog){% endif %} · {{ r.reserva.cliente.user.primeiro_nome_de_exibicao }}{% if not movel %}<span class="block text-sm text-text-muted">com {% for a in r.agendamentos %}{{ a.profissional.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}</span>
                 <span class="text-sm text-text-muted whitespace-nowrap">Aguardando Pix</span>
             </li>
             {% endfor %}

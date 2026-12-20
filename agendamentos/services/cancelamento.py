@@ -102,7 +102,9 @@ class CancelamentoInvalido(Exception):
 
 def valor_do_pix(reserva, agendamentos=None):
     """Centavos: os pets que não saíram (cancelado, expirado) + o taxi dog enquanto
-    algum deles ainda vai (P6). `agendamentos`: a lista já lida (sem N+1)."""
+    algum deles ainda vai (P6). `agendamentos`: a lista já lida (sem N+1). O taxi dog
+    encerrado no *"Remarcar sem taxi dog"* (G132 (b)) continua aqui: foi pago e está no
+    Pix; quem decide que ele não volta é a escada (`previa`, 100%)."""
     agendamentos = list(reserva.agendamentos.all() if agendamentos is None else agendamentos)
     valendo = [a for a in agendamentos if a.status not in _SAIRAM]
     total = sum(a.valor_centavos for a in valendo)
@@ -239,7 +241,7 @@ def _na_viagem_do_taxi_dog(agendamento):
     e quem tira o pet dela é o pet shop — a mesma régua da remarcação
     (`remarcacao._conferir_remarcavel`, G125 (b)). Cancelar por aqui largaria a
     parada fora da tela do motorista sem ninguém saber (§4.23)."""
-    return agendamento.paradas_taxi_dog.exists()
+    return agendamento.reserva.taxi_dog_encerrado_em is None and agendamento.paradas_taxi_dog.exists()
 
 
 def cancelaveis(reserva, momento=None, *, recusa_por_atraso=False, agendamentos=None):
@@ -304,7 +306,10 @@ def previa(
     ids = {a.pk for a in escolhidos}
     ficam = [a for a in todos if a.pk not in ids and a.status not in _NAO_VAO]
     taxi_dog = None
-    if reserva.taxi_dog and not ficam and (reserva.taxi_dog_valor_centavos or 0) > 0:
+    # G132 (b): o taxi dog encerrado no "Remarcar sem taxi dog" já ficou com o pet shop
+    # (`cancelamentos.md` §4.4): não entra em linha nenhuma depois — nem retido pela
+    # escada (o texto mentiria o motivo), nem devolvido.
+    if reserva.taxi_dog_vale and not ficam and (reserva.taxi_dog_valor_centavos or 0) > 0:
         # O desfecho do ÚLTIMO pet ativo (P6) — com vários no mesmo toque, o de início
         # mais tarde (Dúvida 2 do PR: a regra não decide o caso de percentuais diferentes).
         taxi_dog = Linha(rotulo="Taxi dog", total_centavos=reserva.taxi_dog_valor_centavos, percentual=linhas[-1].percentual)
@@ -312,7 +317,7 @@ def previa(
         reserva=reserva,
         escolhidos=linhas,
         taxi_dog=taxi_dog,
-        taxi_dog_segue=bool(reserva.taxi_dog and ficam),
+        taxi_dog_segue=bool(reserva.taxi_dog_vale and ficam),
         antes_do_pix=antes_do_pix,
         recusa_por_atraso=recusa_por_atraso,
     )
