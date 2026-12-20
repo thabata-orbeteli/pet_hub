@@ -22,7 +22,7 @@
                 {% if r.pedido_de_remarcacao %}{% include "agendamentos/_selo.html" with situacao="REMARCACAO_PEDIDA" texto="Remarcação pedida" %}{% else %}{% include "agendamentos/_selo.html" with situacao=r.situacao texto=r.selo %}{% endif %}
             </div>
             <p class="text-base">{% if r.cancelada %}era {% endif %}{{ r.inicio|entre }}</p>
-            <p class="mt-1 text-sm text-text-muted">{{ r.reserva.fornecedor.nome }} · {% if r.reserva.fornecedor.tipo == "MOVEL" %}Pet Móvel · vai até você{% else %}Pet Shop{% if r.reserva.taxi_dog %} · taxi dog{% endif %}{% endif %}</p>
+            <p class="mt-1 text-sm text-text-muted">{{ r.reserva.fornecedor.nome }} · {% if r.reserva.fornecedor.tipo == "MOVEL" %}Pet Móvel · vai até você{% else %}Pet Shop{% if r.reserva.taxi_dog_vale %} · taxi dog{% endif %}{% endif %}</p>
             <p class="text-sm text-text-muted">{{ r.animais|nomes_dos_pets }}</p>
             {% if r.expirada %}<p class="mt-2 text-sm text-text-main">O Pix não foi confirmado a tempo.</p>{% endif %}
             {% if r.fechada and r.cancelada %}<p class="mt-2 text-sm text-text-main" data-fechada>O {{ r.reserva.fornecedor.nome }} precisou cancelar.{% if not r.fechada.pago %} Não há nada a pagar.{% endif %}</p>{% endif %}

@@ -983,6 +983,10 @@ Reserva                    ← o dinheiro e a ida
                                  ← valor 0 = incluso (§3.5.4)
   originada_de                   FK → Reserva, NULO   ← a reserva da qual esta nasceu
                                  (G63 — genérica, não só taxi dog)
+  taxi_dog_encerrado_em          datetime, NULO  ← "Remarcar sem taxi dog" (G132 (b), T-096):
+                                 o taxi dog comprado (e o valor) ficam; a marca diz que ele
+                                 não vale mais — logística lê `taxi_dog_vale`, dinheiro não o
+                                 põe em linha nenhuma. CHECK: só com `taxi_dog`
   pagamento_id                   referência no gateway
   status_pagamento               PENDENTE | PAGO | ESTORNADO_PARCIAL | ESTORNADO
   serie_id                       ← nulo (recorrência, `docs/arch/roadmap.md` §8.5)

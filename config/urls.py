@@ -128,6 +128,11 @@ urlpatterns = [
         name='taxi_dog_busca_nao_realizada',
     ),
     path(
+        'painel/taxi-dog/paradas/<uuid:parada_uuid>/problema-nosso/',
+        views_taxi_dog.parada_problema_nosso,
+        name='taxi_dog_problema_nosso',
+    ),
+    path(
         'painel/taxi-dog/buscas/<uuid:busca_uuid>/mandar-de-novo/',
         views_taxi_dog.busca_mandar_de_novo,
         name='taxi_dog_mandar_de_novo',
@@ -268,6 +273,11 @@ urlpatterns = [
     ),
     path('remarcacao/<uuid:pedido_uuid>/', views_pedido.escolher_outro_horario, name='escolher_outro_horario'),
     path('busca-nao-realizada/<uuid:busca_uuid>/', views_busca.busca_nao_realizada, name='busca_nao_realizada'),
+    path(
+        'busca-nao-realizada/<uuid:busca_uuid>/remarcar-sem-taxi-dog/',
+        views_busca.remarcar_sem_taxi_dog_view,
+        name='busca_remarcar_sem_taxi_dog',
+    ),
     path('equipe/', views_equipe.visao_geral, name='equipe'),
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),

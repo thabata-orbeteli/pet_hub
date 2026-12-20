@@ -62,9 +62,11 @@ class SituacaoDaRemarcacao:
         return self.usadas + 1
 
 
-def situacao(reserva, momento=None, *, origem=Origem.CLIENTE):
+def situacao(reserva, momento=None, *, origem=Origem.CLIENTE, sem_taxi_dog=False):
     """Só lê. A mesma régua do motor (`remarcacao._conferir_remarcavel`), para a tela
-    não oferecer o que o toque vai recusar."""
+    não oferecer o que o toque vai recusar. `sem_taxi_dog`: o *"Remarcar sem taxi dog"*
+    da busca não realizada (G132 (b)) — o toque encerra o taxi dog antes de mover, e a
+    parada da busca que falhou deixa de segurar a remarcação."""
     momento = momento or agora()
     ativos = sorted(
         (a for a in reserva.agendamentos.select_related("pet") if a.status in _ATIVOS),
@@ -77,7 +79,7 @@ def situacao(reserva, momento=None, *, origem=Origem.CLIENTE):
         motivo = "O Pix ainda não foi confirmado — não há o que remarcar ainda."
     elif any(a.status != StatusAgendamento.AGENDADO or a.chegada_real is not None for a in ativos):
         motivo = "O atendimento já começou — não dá para remarcar."
-    elif any(a.paradas_taxi_dog.exists() for a in ativos):
+    elif reserva.taxi_dog_encerrado_em is None and not sem_taxi_dog and any(a.paradas_taxi_dog.exists() for a in ativos):
         motivo = "O taxi dog já está organizado para este horário. Para mudar, fale com o pet shop."
     elif origem == Origem.CLIENTE and ativos[0].inicio <= momento:
         motivo = "O horário já passou."
@@ -96,15 +98,15 @@ def situacao(reserva, momento=None, *, origem=Origem.CLIENTE):
     )
 
 
-def opcoes(reserva, situacao_=None, *, origem=Origem.CLIENTE, pet_livre=True):
+def opcoes(reserva, situacao_=None, *, origem=Origem.CLIENTE, pet_livre=True, sem_taxi_dog=False):
     """Os horários livres para esta reserva, em ordem: `[(inicio, movimentos)]`.
     Vazio quando a remarcação não é possível ou as tardias acabaram; na tardia, só
     até o limite de 30 dias da data original. `pet_livre`: o de `horarios_livres` —
     o toque pede `False`, para o motor dizer por que o pet não pode ir."""
-    situacao_ = situacao_ or situacao(reserva, origem=origem)
+    situacao_ = situacao_ or situacao(reserva, origem=origem, sem_taxi_dog=sem_taxi_dog)
     if not situacao_.remarcavel or situacao_.esgotada:
         return []
-    livres = horarios_livres(reserva, pet_livre=pet_livre)
+    livres = horarios_livres(reserva, pet_livre=pet_livre, sem_taxi_dog=sem_taxi_dog)
     if situacao_.limite is not None:
         livres = [c for c in livres if c[0].astimezone(fuso_parede()).date() <= situacao_.limite]
     return livres
@@ -114,10 +116,18 @@ def remarcar_para(reserva, inicio, *, ator_user, origem=Origem.CLIENTE):
     """Move os pets ativos para `inicio`. O plano sai de novo das opções de agora;
     sem ele, ou na corrida (§10.6), *"Esse horário acabou de ser ocupado. Escolha
     outro."* As outras recusas do motor vão para a tela como estão."""
-    situacao_ = situacao(reserva, origem=origem)
+    movidos = mover_para(reserva, inicio, ator_user=ator_user, origem=origem)
+    _depois_da_remarcacao(reserva.fornecedor)
+    return movidos
+
+
+def mover_para(reserva, inicio, *, ator_user, origem=Origem.CLIENTE, sem_taxi_dog=False):
+    """O `remarcar_para` sem a rede de depois do commit — para quem remarca dentro
+    de uma transação sua (o *"Remarcar sem taxi dog"*, G132 (b))."""
+    situacao_ = situacao(reserva, origem=origem, sem_taxi_dog=sem_taxi_dog)
     if not situacao_.remarcavel:
         raise RemarcacaoInvalida(situacao_.motivo)
-    movimentos = dict(opcoes(reserva, situacao_, origem=origem, pet_livre=False)).get(inicio)
+    movimentos = dict(opcoes(reserva, situacao_, origem=origem, pet_livre=False, sem_taxi_dog=sem_taxi_dog)).get(inicio)
     if movimentos is None:
         if situacao_.esgotada:
             raise RemarcacaoInvalida(
@@ -125,11 +135,9 @@ def remarcar_para(reserva, inicio, *, ator_user, origem=Origem.CLIENTE):
             )
         raise RemarcacaoInvalida(MENSAGEM_OCUPADO)
     try:
-        movidos = remarcar(reserva, movimentos, ator_user=ator_user, ator_tipo=AtorTipo.CLIENTE, origem=origem)
+        return remarcar(reserva, movimentos, ator_user=ator_user, ator_tipo=AtorTipo.CLIENTE, origem=origem)
     except (HorarioOcupado, HorarioIndisponivel) as erro:
         raise RemarcacaoInvalida(MENSAGEM_OCUPADO) from erro
-    _depois_da_remarcacao(reserva.fornecedor)
-    return movidos
 
 
 def _depois_da_remarcacao(fornecedor):

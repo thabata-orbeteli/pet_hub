@@ -30,7 +30,7 @@
         {% if reserva.endereco_logradouro %}<p class="text-sm text-text-muted">{{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>{% endif %}
         {% else %}
         <p class="mt-2 text-base">{{ f.nome }}{% if f.endereco_bairro_texto %} · {{ f.endereco_bairro_texto }}{% endif %}</p>
-        {% if not reserva.taxi_dog %}<p class="text-sm text-text-muted">{% if r.cancelada %}Você levaria à loja{% else %}Você leva à loja{% endif %} · {{ f.endereco_logradouro }}, {{ f.endereco_numero }}</p>{% endif %}
+        {% if not reserva.taxi_dog_vale %}<p class="text-sm text-text-muted">{% if r.cancelada %}Você levaria à loja{% else %}Você leva à loja{% endif %} · {{ f.endereco_logradouro }}, {{ f.endereco_numero }}</p>{% endif %}
         {% endif %}
     </section>
 
@@ -47,7 +47,7 @@
     </section>
     {% endif %}
 
-    {% if f.tipo != "MOVEL" and reserva.taxi_dog and reserva.endereco_logradouro %}
+    {% if f.tipo != "MOVEL" and reserva.taxi_dog_vale and reserva.endereco_logradouro %}
     <section class="rounded-xl border border-border bg-surface-raised p-4">
         <p class="text-sm font-semibold">Taxi dog · buscar e entregar em</p>
         <p class="text-base">{{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>
@@ -64,7 +64,7 @@
         {% endfor %}
         {% if r.total_centavos is not None %}
         {% if reserva.taxi_dog %}
-        <div class="mt-3 flex justify-between gap-4 border-t border-border pt-3 text-base"><span>Taxi dog</span><span class="font-semibold">{{ reserva.taxi_dog_valor_centavos|preco_taxi_dog }}</span></div>
+        <div class="mt-3 flex justify-between gap-4 border-t border-border pt-3 text-base"><span>Taxi dog{% if reserva.taxi_dog_encerrado_em %} <span class="block text-sm text-text-muted" data-taxi-dog-encerrado>da busca que não aconteceu · fica com o pet shop</span>{% endif %}</span><span class="font-semibold">{{ reserva.taxi_dog_valor_centavos|preco_taxi_dog }}</span></div>
         {% endif %}
         <div class="mt-3 flex justify-between gap-4 border-t border-border pt-3"><span class="font-semibold">Total da reserva</span><span class="font-display text-lg font-bold">{{ r.total_centavos|reais }}</span></div>
         {% endif %}

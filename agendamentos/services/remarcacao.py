@@ -318,7 +318,9 @@ def _conferir_remarcavel(agendamento):
     # velho (§4.23). Com o pet já numa viagem montada, quem remarca é o pet shop,
     # tirando-o da viagem antes. Pelo lock: a montagem insere a parada com a FK
     # para esta linha (KEY SHARE), que espera o FOR UPDATE de `_mover`.
-    if agendamento.paradas_taxi_dog.exists():
+    # G132 (b): no *"Remarcar sem taxi dog"* a parada da busca que falhou fica como
+    # prova, mas não segura nada — o taxi dog foi encerrado antes de mover.
+    if agendamento.paradas_taxi_dog.exists() and agendamento.reserva.taxi_dog_encerrado_em is None:
         raise RemarcacaoInvalida(
             f"{agendamento.pet.nome} já está numa viagem do taxi dog. "
             "Para mudar o horário, fale com o pet shop."
@@ -390,7 +392,7 @@ def _conferir_regras_do_horario_novo(reserva, fornecedor, atuais, destinos, tard
     Na tardia, também o contador e o horizonte (§2.4)."""
     inicios = [destino.inicio for destino in destinos.values()]
     # G105 (d) — com taxi dog a mínima soma o deslocamento, como na criação.
-    _conferir_antecedencia(inicios, fornecedor, taxi_dog=reserva.taxi_dog)
+    _conferir_antecedencia(inicios, fornecedor, taxi_dog=reserva.taxi_dog_vale)
     intervalos = [
         (destinos[pk].inicio, destinos[pk].fim, ag.pet) if pk in destinos else (ag.inicio, ag.fim, ag.pet)
         for pk, ag in atuais.items()

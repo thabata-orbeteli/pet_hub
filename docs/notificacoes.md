@@ -635,6 +635,26 @@ integral, origem `FORNECEDOR`** (`cancelamentos.md` §7).
 > o *"Remarcado"* (faixa 0), lido do evento `CRIADO` com `dados.pix_herdado_de`; a régua M2–M4
 > segue normal. Simulada no MVP.
 
+### Problema nosso: o pet shop cancelou a busca do taxi dog · `utility` · **não** respeita janela
+
+Sai quando o dono toca *"Cancelar a busca por problema nosso"* no cartão da busca (`taxi-dog.html`
+X6, `cancelamentos.md` §4.4 item 3): a busca não acontece por culpa do pet shop — veículo, falta de
+motorista, outro motivo — e a reserva inteira é cancelada pelo fornecedor, com o valor integral de
+volta (serviços e taxi dog). É o *"Fornecedor cancelou"* acima, **sem** *"Ver horários"*: o mock
+não oferece remarcar levando o Pix (Dúvida do PR da T-096). Não respeita a janela pelo mesmo motivo:
+o tutor está esperando o motorista.
+
+> ✅ ***O texto do MVP, desde a T-096*** (20/12/2026) — tipo `PROBLEMA_NOSSO`; da reserva, **uma**
+> mensagem pelos pets cancelados juntos. Template `PROBLEMA_NOSSO_PAGO`:
+>
+> > O {pet shop} não vai conseguir buscar {o/a} {pet} hoje, por um problema dele, e cancelou o
+> > atendimento. Pedimos desculpas. O {pet shop} devolve o valor inteiro (serviços e taxi dog)
+> > pelo Pix, em até 24 horas. Se não chegar, fale com o pet shop.
+>
+> Variante `PROBLEMA_NOSSO_PAGO_INCLUSO` (taxi dog *"Incluso"*, valor 0): *"devolve o valor
+> inteiro pelo Pix"*, sem *"(serviços e taxi dog)"*. Variante `PROBLEMA_NOSSO_SEM_PIX` (reserva
+> ainda `AGUARDANDO_PAGAMENTO`): a mesma primeira frase e *"Não há nada a pagar."*. O texto final fica para a submissão (**G2**). Simulada no MVP.
+
 ### Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela
 
 Sai quando o dono fecha o dia e a reserva ainda está `AGUARDANDO_PAGAMENTO`: ela é cancelada **sem

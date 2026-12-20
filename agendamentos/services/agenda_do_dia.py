@@ -699,7 +699,7 @@ def _cartao(
         primeira_vez=reserva.cliente_id not in ja_atendidos,
         remarcacao_pedida=reserva.pk in com_pedido,
         endereco=endereco,
-        taxi_dog=reserva.taxi_dog,
+        taxi_dog=reserva.taxi_dog_vale,
         pix=pix_das_reservas.get(reserva.pk) if pendente else None,
         status=fila.status_do_atendimento(agendamento),
         passo=fila.proximo_passo(agendamento, momento),

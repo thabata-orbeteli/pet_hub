@@ -55,6 +55,11 @@ class TipoMensagem(models.TextChoices):
     # reserva futura do pet shop. Respeita a janela. A `faixa` é o número da aprovação
     # de endereço do pet shop (1, 2…): uma segunda mudança avisa de novo.
     ENDERECO_NOVO = "ENDERECO_NOVO", "Endereço novo da loja"
+    # T-096 (`cancelamentos.md` §4.4 item 3, §5.3; `notificacoes.md` §10, *"Fornecedor
+    # cancelou"*) — da reserva: o pet shop cancelou a busca do taxi dog por problema
+    # dele (*"Problema nosso"*, X6). Operacional, fura a janela. O `template` diz se há
+    # Pix a devolver: `PROBLEMA_NOSSO_PAGO` × `PROBLEMA_NOSSO_SEM_PIX`.
+    PROBLEMA_NOSSO = "PROBLEMA_NOSSO", "Taxi dog · fornecedor cancelou a busca"
 
 
 class StatusEntrega(models.TextChoices):

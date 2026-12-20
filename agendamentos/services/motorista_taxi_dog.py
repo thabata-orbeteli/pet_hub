@@ -210,6 +210,8 @@ def _paradas_vivas(viagem_ids, membro):
         sem_as_da_busca(ParadaTaxiDog.objects.para(membro))
         .filter(viagem_id__in=viagem_ids)
         .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+        # G132 (b): remarcou sem taxi dog — o pet não está em rota nenhuma.
+        .exclude(agendamento__reserva__taxi_dog_encerrado_em__isnull=False)
         .select_related("agendamento__pet", "agendamento__reserva__cliente")
         .order_by("viagem_id", "ordem", "id")
     )

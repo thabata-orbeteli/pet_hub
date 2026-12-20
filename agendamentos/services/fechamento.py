@@ -57,7 +57,7 @@ from agendamentos.models import (
     TipoEvento,
     ViagemTaxiDog,
 )
-from agendamentos.services.cancelamento import valor_do_pix
+from agendamentos.services.cancelamento import valor_que_volta
 from agendamentos.services.disponibilidade import salvar_bloqueio
 from agendamentos.services.eventos import TransicaoInvalida, registrar_evento, transicionar
 from agendamentos.services.parada_movel import editar_parada
@@ -111,7 +111,7 @@ class ReservaAtingida:
     reserva: Reserva
     agendamentos: tuple  # os pets cancelados, em (inicio, id)
     pago: bool
-    valor_centavos: int  # o Pix da reserva (`valor_do_pix`) antes de cancelar
+    valor_centavos: int  # o que volta (`valor_que_volta`: o Pix sem o taxi dog encerrado) antes de cancelar
 
     @property
     def inicio(self):
@@ -187,6 +187,10 @@ def _fica(agendamento):
     if agendamento.status == StatusAgendamento.AGENDADO and agendamento.chegada_real is not None:
         return True
     # A parada do taxi dog com chegada ou ligação registrada é prova (G63) e não sai.
+    # Com o taxi dog encerrado ("Remarcar sem taxi dog", G132 (b)) a única parada com
+    # história é a da busca que falhou — o pet não está com ninguém.
+    if agendamento.reserva.taxi_dog_encerrado_em is not None:
+        return False
     return any(p.chegada_real is not None or p.tentativas_contato.all() for p in agendamento.paradas_taxi_dog.all())
 
 
@@ -234,7 +238,7 @@ def _atingidos(fornecedor, dia, inicio, fim, dia_todo, reserva_ids=None):
                 reserva=reserva,
                 agendamentos=tuple(vivos),
                 pago=pago,
-                valor_centavos=valor_do_pix(reserva, todos) if pago else 0,
+                valor_centavos=valor_que_volta(reserva, todos) if pago else 0,
             )
         )
     reservas.sort(key=lambda r: (r.inicio, r.reserva.pk))
@@ -661,6 +665,7 @@ def remarcar_com_o_pix(reserva_fechada, inicio, *, ator_user):
                 endereco_bairro_escolhido_pelo_tutor=original.endereco_bairro_escolhido_pelo_tutor,
                 taxi_dog=original.taxi_dog,
                 taxi_dog_valor_centavos=original.taxi_dog_valor_centavos,
+                taxi_dog_encerrado_em=original.taxi_dog_encerrado_em,
                 volta_dos_pets=original.volta_dos_pets,
                 originada_de=original,
             )
@@ -722,7 +727,7 @@ def remarcar_com_o_pix(reserva_fechada, inicio, *, ator_user):
                 )
             # Pix pago = Pix herdado (o equivalente da soma zero no MVP, §14.2): se a
             # conta não fecha, nada é gravado — e a falha é barulhenta (§4.23).
-            herdado = valor_do_pix(nova, novos)
+            herdado = valor_que_volta(nova, novos)
             if herdado != travada.valor_centavos:
                 raise RuntimeError(
                     f"Pix herdado não confere: a reserva nova vale {herdado}, o Pix pago foi "

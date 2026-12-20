@@ -28,7 +28,7 @@ MensagemEnviada
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
                   | PEDIDO_REMARCAR (N13, T-024) | BUSCA_NAO_FEITA (G63, T-032)
                   | REMARCADO (G125 (a), T-033) | FECHOU_O_DIA (T-035)
-                  | ENDERECO_NOVO (T-076)
+                  | ENDERECO_NOVO (T-076) | PROBLEMA_NOSSO (T-096: da reserva, faixa 0, sem janela)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo

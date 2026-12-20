@@ -135,6 +135,8 @@ def validar_parada(parada):
             erros["agendamento"] = ["O agendamento é de outro pet shop."]
         elif not reserva.taxi_dog:
             erros["agendamento"] = ["A reserva deste pet não tem taxi dog."]
+        elif not reserva.taxi_dog_vale:  # G132 (b): remarcou sem taxi dog
+            erros["agendamento"] = ["O tutor remarcou sem taxi dog: ele leva o pet à loja."]
         elif agendamento.status in STATUS_FORA_DA_VIAGEM:
             erros["agendamento"] = ["Este pet não está mais na agenda."]
         elif agendamento.inicio.astimezone(fuso_parede()).date() != viagem.data:
@@ -293,7 +295,7 @@ def desfazer_viagem(viagem):
         travada.delete()
 
 
-def tirar_das_viagens(agendamentos, *, depois_de):
+def tirar_das_viagens(agendamentos, *, depois_de, prova_esperada=False):
     """Os pets que acabaram de sair da agenda saem das viagens do taxi dog — senão o
     motorista iria buscar um pet que não vem (§4.23). Para quem cancela por cima da
     viagem montada: o *"Fechar o dia"* (T-035) e o pet que faleceu (T-063, A93).
@@ -302,10 +304,20 @@ def tirar_das_viagens(agendamentos, *, depois_de):
     desfazer o cancelamento: a parada sem história sai (`tirar_parada`), e a viagem que
     ficou vazia é desfeita. A parada com história (chegada ou ligação, G63) é prova e
     fica — a falha vai ao log como erro, para o pet shop tirá-la à mão. `depois_de`
-    diz no log quem cancelou: *"do fechamento"*, *"do falecimento"*."""
+    diz no log quem cancelou: *"do fechamento"*, *"do falecimento"*.
+
+    `prova_esperada`: quem sai depois de uma busca não realizada (T-096: *"Problema
+    nosso"*, *"Remarcar sem taxi dog"*) TEM a parada com história — é a prova da busca,
+    e fica sem ir ao log como erro."""
     viagens = set()
-    for parada in ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related("viagem"):
+    for parada in ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related(
+        "viagem", "agendamento__reserva"
+    ):
         viagens.add(parada.viagem)
+        # O taxi dog encerrado (G132 (b)): a parada com história é a da busca que falhou.
+        esperada = prova_esperada or parada.agendamento.reserva.taxi_dog_encerrado_em is not None
+        if esperada and (parada.chegada_real is not None or parada.tentativas_contato.exists()):
+            continue
         try:
             tirar_parada(parada)
         except Exception:
@@ -322,6 +334,7 @@ def pets_na_viagem(viagem):
     """Quantos pets a viagem leva — agendamentos distintos, não paradas."""
     return (
         viagem.paradas.exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+        .exclude(agendamento__reserva__taxi_dog_encerrado_em__isnull=False)  # G132 (b)
         .values("agendamento_id")
         .distinct()
         .count()

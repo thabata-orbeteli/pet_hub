@@ -41,6 +41,7 @@ que se grava é status, origem e antecedência — e a marca do desfecho no even
 
 import dataclasses
 import datetime
+import logging
 
 from django.db import transaction
 
@@ -49,6 +50,7 @@ from agendamentos.models import (
     AgendamentoEvento,
     AtorTipo,
     BuscaNaoRealizada,
+    MotivoCancelamento,
     Origem,
     ParadaTaxiDog,
     Reserva,
@@ -58,12 +60,14 @@ from agendamentos.models import (
     TipoEvento,
     ViagemTaxiDog,
 )
-from agendamentos.services.eventos import novo_toque, registrar_evento, transicionar
+from agendamentos.services.eventos import TransicaoInvalida, novo_toque, registrar_evento, transicionar
 from agendamentos.services.motorista_taxi_dog import PassoTaxiDog, _grupos
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, incluir_parada
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, hora_parede
 from notificacoes.models import MensagemEnviada, StatusEntrega, TipoMensagem
+
+logger = logging.getLogger(__name__)
 
 # O template do *"desça"* da busca — `notificacoes.services.TEMPLATE_CHAMADA_TAXI["IDA"]`.
 # Repetido aqui de propósito: `notificacoes.services` importa deste app.
@@ -73,6 +77,24 @@ TEMPLATE_DESCA_DA_BUSCA = "CHAMADA_TAXI_BUSCA"
 # o que separa este encerramento (serviços de volta integralmente, taxi dog com o
 # pet shop) de um cancelamento comum do tutor, que tem a retenção do §3.
 DESFECHO_REMARCOU_COM_TAXI_DOG = "BUSCA_NAO_REALIZADA_REMARCOU_COM_TAXI_DOG"
+
+# O *"Remarcar sem taxi dog"* (G132 (b), T-096) não cancela nada: os pets são
+# remarcados e a reserva ganha `taxi_dog_encerrado_em`. A marca só nomeia o desfecho
+# do taxi dog (`DesfechoDoTaxiDog`): inteiro com o pet shop.
+DESFECHO_REMARCOU_SEM_TAXI_DOG = "BUSCA_NAO_REALIZADA_REMARCOU_SEM_TAXI_DOG"
+
+# A marca do *"Problema nosso"* (X6, `cancelamentos.md` §4.4 item 3) nos `dados` de cada
+# `CANCELADO`: a busca não aconteceu por culpa do pet shop — cancelamento pelo
+# fornecedor (§5), origem `FORNECEDOR`, o Pix volta inteiro (serviços e taxi dog).
+DESFECHO_PROBLEMA_NOSSO = "BUSCA_PROBLEMA_NOSSO"
+
+# Os motivos que o *"Problema nosso"* oferece (X6): os da lista fechada C7 (§5.2) que
+# cabem numa busca — o carro e quem dirige —, e o `OUTRO` com texto.
+MOTIVOS_DO_PROBLEMA_NOSSO = (
+    MotivoCancelamento.PROBLEMA_NO_VEICULO,
+    MotivoCancelamento.FALTA_DE_PROFISSIONAL,
+    MotivoCancelamento.OUTRO,
+)
 
 # O que o tutor ainda pode escolher em cada estado (I1 e I3).
 _PODE_REMARCAR = (BuscaNaoRealizada.Estado.AGUARDANDO, BuscaNaoRealizada.Estado.VOLTA_RECUSADA)
@@ -200,6 +222,8 @@ def marcar_busca_nao_realizada(membro, parada_uuid, momento=None):
     viagem = ViagemTaxiDog.objects.para(membro).select_for_update(of=("self",)).get(pk=alvo.viagem_id)
     if BuscaNaoRealizada.objects.filter(reserva=reserva, viagem=viagem).exists():
         raise BuscaRecusada("A busca não realizada já foi marcada.")
+    if not reserva.taxi_dog_vale:
+        raise BuscaRecusada(_REMARCOU_SEM_TAXI_DOG)
     if viagem.sentido != SentidoViagem.IDA:
         raise BuscaRecusada("Busca não realizada é da ida. Na entrega, o motorista volta depois.")
     if viagem.data != hoje_parede():
@@ -332,6 +356,8 @@ def opcoes_do_tutor(busca, momento=None):
     return {
         "pode_voltar": aguardando,
         "remarcar_com_taxi_dog": aguardando or recusada,
+        # G132 (b) — a mesma janela; se há horário é a tela de remarcar quem diz.
+        "remarcar_sem_taxi_dog": aguardando or recusada,
     }
 
 
@@ -403,6 +429,87 @@ def remarcar_com_taxi_dog(perfil, busca_uuid, momento=None):
     return busca, ativos
 
 
+def remarcar_sem_taxi_dog(perfil, busca_uuid, inicio, momento=None):
+    """*"Remarcar sem taxi dog"* (I1, I3 · `cancelamentos.md` §4.4): uma remarcação
+    normal — os mesmos pets, serviços e preço, para `inicio` —, e o tutor leva os pets
+    à loja. O taxi dog de hoje fica com o pet shop: a reserva ganha
+    `taxi_dog_encerrado_em`, e nada é devolvido. Origem `CLIENTE`: em cima da hora
+    **consome 1 das 2** remarcações tardias (§2.4), pela régua do motor.
+
+    Numa transação só: encerrar o taxi dog, mover e responder a busca — ou nada.
+    Lock: Pet → Reserva → Busca, e o motor da remarcação segue a dele (Pet → Reserva
+    → Parada/Prof → Agendamento, §10.9), com as duas primeiras já na mão. Depois do
+    commit, as paradas sem história saem das viagens (a da busca que falhou fica,
+    é prova) e a rede da remarcação fecha o que ficou vazio."""
+    from agendamentos.services.remarcar_pelo_tutor import mover_para
+    from agendamentos.services.reserva import HorarioOcupado, traduzindo_concorrencia
+
+    momento = momento or agora()
+    try:
+        with traduzindo_concorrencia(), transaction.atomic():
+            busca, reserva, movidos = _remarcar_sem_taxi_dog(perfil, busca_uuid, inicio, momento, mover_para)
+    except HorarioOcupado as erro:  # §10.6 — o deadlock nas travas de fora também
+        raise BuscaRecusada(str(erro)) from erro
+    try:
+        _depois_do_remarcar_sem_taxi_dog(reserva.fornecedor, movidos)
+    except Exception:
+        logger.exception("A rede depois do remarcar sem taxi dog falhou (reserva %s).", reserva.pk)
+    return busca, movidos
+
+
+def _remarcar_sem_taxi_dog(perfil, busca_uuid, inicio, momento, mover_para):
+    """O corpo do `remarcar_sem_taxi_dog`, dentro da transação dele."""
+    from pets.models import Pet
+
+    reserva_id = (
+        BuscaNaoRealizada.objects.filter(uuid=busca_uuid, reserva__cliente=perfil)
+        .values_list("reserva_id", flat=True)
+        .first()
+    )
+    if reserva_id is None:
+        raise BuscaNaoRealizada.DoesNotExist
+    pets = sorted(set(Agendamento.objects.filter(reserva_id=reserva_id).values_list("pet_id", flat=True)))
+    list(Pet.objects.select_for_update().filter(pk__in=pets).order_by("pk").values_list("pk", flat=True))
+    busca = _busca_do_tutor(perfil, busca_uuid)
+    if not opcoes_do_tutor(busca, momento)["remarcar_sem_taxi_dog"]:
+        raise BuscaRecusada("O prazo para responder acabou.")
+    reserva = busca.reserva
+    _conferir_so_a_prova_da_busca(busca)
+    reserva.taxi_dog_encerrado_em = momento
+    reserva.save(update_fields=["taxi_dog_encerrado_em"])
+    movidos = mover_para(reserva, inicio, ator_user=perfil.user, sem_taxi_dog=True)
+    busca.estado = BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG
+    busca.respondida_em = momento
+    busca.save(update_fields=["estado", "respondida_em", "atualizado_em"])
+    return busca, reserva, movidos
+
+
+def _conferir_so_a_prova_da_busca(busca):
+    """Viagens → Paradas da reserva, travadas (§10.9, a ordem do *"Problema nosso"*):
+    a única parada com história pode ser a da busca que falhou (mesma ida, de antes da
+    marca). Outra ida da reserva (P3) com *"Cheguei"*, ligação ou *"Com o pet"* quer
+    dizer que o motorista está lá — remarcar agora largaria o pet na rota (§4.23)."""
+    paradas = ParadaTaxiDog.objects.filter(agendamento__reserva_id=busca.reserva_id)
+    viagens = sorted(set(paradas.values_list("viagem_id", flat=True)))
+    list(ViagemTaxiDog.objects.select_for_update().filter(pk__in=viagens).order_by("pk").values_list("pk", flat=True))
+    for parada in paradas.select_for_update(of=("self",)).order_by("pk"):
+        da_busca = parada.viagem_id == busca.viagem_id and parada.criado_em <= busca.marcada_em
+        if parada.saida_real is not None:
+            raise BuscaRecusada(_JA_COM_O_PET_SHOP)
+        if not da_busca and (parada.chegada_real is not None or parada.tentativas_contato.exists()):
+            raise BuscaRecusada("O motorista já está numa busca desta reserva. Fale com o pet shop.")
+
+
+def _depois_do_remarcar_sem_taxi_dog(fornecedor, movidos):
+    """Sem desfazer a remarcação (§4.23): o pet sai da volta de hoje (e de qualquer
+    parada sem história) e a rede da remarcação roda."""
+    from agendamentos.services.remarcar_pelo_tutor import _depois_da_remarcacao
+    from agendamentos.services.taxi_dog import tirar_das_viagens
+
+    tirar_das_viagens(movidos, depois_de="do remarcar sem taxi dog", prova_esperada=True)
+    _depois_da_remarcacao(fornecedor)
+
+
 # ─── o motor de tempo ───
 
 
@@ -431,7 +538,7 @@ def ausencia_liberada_pelo_taxi_dog(agendamento, momento=None):
     `NAO_COMPARECEU` com origem `CLIENTE` decidiria o dinheiro contra quem não
     faltou. Sem taxi dog, nada muda."""
     reserva = agendamento.reserva
-    if not reserva.taxi_dog:
+    if not reserva.taxi_dog_vale:  # sem taxi dog, ou remarcou sem ele (G132 (b))
         return True
     momento = momento or agora()
     for busca in BuscaNaoRealizada.objects.filter(reserva_id=reserva.pk, provas__agendamentos__contains=[agendamento.pk]):
@@ -467,6 +574,144 @@ def _nova_busca_esperou(busca, agendamento, momento):
     ) <= momento
 
 
+# ─── "Problema nosso" (X6, `cancelamentos.md` §4.4 item 3) ───
+
+# O pet já está com o pet shop, ou já teve desfecho: a reserva é a unidade (o Pix é um
+# só), e cancelar só os outros dividiria o Pix — a mesma regra do *"Fechar o dia"*.
+_JA_COM_O_PET_SHOP = "O motorista já está com o pet, ou um pet desta reserva já foi atendido. Fale com o tutor."
+
+
+_REMARCOU_SEM_TAXI_DOG = "O tutor remarcou sem taxi dog: não há mais busca nesta reserva."
+
+
+def _o_pet_ja_foi(agendamento, paradas):
+    if agendamento.status in (StatusAgendamento.EM_ANDAMENTO, StatusAgendamento.CONCLUIDO, StatusAgendamento.NAO_COMPARECEU):
+        return True
+    if agendamento.status == StatusAgendamento.AGENDADO and agendamento.chegada_real is not None:
+        return True
+    return any(p.saida_real for p in paradas if p.agendamento_id == agendamento.pk)
+
+
+def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
+    """*"Cancelar a busca por problema nosso"* (X6): a busca não acontece por culpa do
+    pet shop — sem motorista, carro quebrado. É **cancelamento pelo fornecedor**
+    (§5): todos os pets da reserva que ainda vão saem da agenda, ator e origem
+    `FORNECEDOR`, com o motivo da lista fechada (C7); o Pix volta inteiro — serviços
+    e taxi dog — pelo pet shop, em até 24 horas (o cartão *"Devolver pelo Pix"*); o
+    tutor recebe o *"Fornecedor cancelou"*; e conta na confiabilidade (§8).
+
+    Só o dono (§16.2: o `OPERADOR` não mexe em dinheiro). Vale em qualquer estado do
+    cartão, enquanto o tutor não remarcou e nenhum pet da reserva está com o pet shop.
+
+    Lock: Pet → Reserva → Busca → Viagens → Paradas → Agendamento — a do *"Fechar o
+    dia"* e a do cancelamento do tutor (Pet → Reserva), com a da busca no meio."""
+    from agendamentos.services.fechamento import conferir_motivo, FechamentoInvalido
+    from agendamentos.services.pix_do_fornecedor import SoODono
+    from contas.models import Membro
+
+    if membro is None or membro.papel != Membro.Papel.DONO:
+        raise SoODono
+    if motivo not in MOTIVOS_DO_PROBLEMA_NOSSO:
+        raise BuscaRecusada("Escolha o motivo.")
+    try:
+        texto = conferir_motivo(motivo, motivo_texto)
+    except FechamentoInvalido as erro:
+        raise BuscaRecusada(str(erro)) from None
+    momento = momento or agora()
+    alvo = ParadaTaxiDog.objects.para(membro).select_related("viagem").get(uuid=parada_uuid)
+    if alvo.viagem.sentido != SentidoViagem.IDA:
+        raise BuscaRecusada("“Problema nosso” é da busca. Na entrega, o motorista volta depois.")
+    reserva_id = alvo.agendamento.reserva_id
+    with transaction.atomic():
+        pets = sorted(set(Agendamento.objects.filter(reserva_id=reserva_id).values_list("pet_id", flat=True)))
+        from pets.models import Pet
+
+        list(Pet.objects.select_for_update().filter(pk__in=pets).order_by("pk").values_list("pk", flat=True))
+        reserva = Reserva.objects.select_for_update(of=("self",)).select_related("fornecedor").get(pk=reserva_id)
+        busca = (
+            BuscaNaoRealizada.objects.select_for_update(of=("self",))
+            .filter(reserva=reserva, viagem_id=alvo.viagem_id)
+            .first()
+        )
+        if busca is not None and busca.estado in (
+            BuscaNaoRealizada.Estado.REMARCOU_COM_TAXI_DOG,
+            BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG,
+        ):
+            raise BuscaRecusada("O tutor já remarcou esta reserva.")
+        # A busca de OUTRA ida da mesma reserva (P3) pode ter encerrado o taxi dog.
+        if not reserva.taxi_dog_vale:
+            raise BuscaRecusada(_REMARCOU_SEM_TAXI_DOG)
+        paradas = ParadaTaxiDog.objects.filter(agendamento__reserva=reserva)
+        viagens = sorted(set(paradas.values_list("viagem_id", flat=True)))
+        travadas = list(
+            ViagemTaxiDog.objects.select_for_update().filter(pk__in=viagens).order_by("pk")
+        )
+        if any(v.pk == alvo.viagem_id and v.data != hoje_parede() for v in travadas):
+            raise BuscaRecusada("Esta viagem não é de hoje.")
+        paradas = list(paradas.select_for_update(of=("self",)).order_by("pk"))
+        agendamentos = list(
+            Agendamento.objects.select_for_update(of=("self",))
+            .filter(reserva=reserva)
+            .select_related("pet")
+            .order_by("inicio", "id")
+        )
+        vivos = [a for a in agendamentos if a.status in (StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO)]
+        if not vivos:
+            raise BuscaRecusada("Nenhum pet desta reserva está mais na agenda.")
+        if any(_o_pet_ja_foi(a, paradas) for a in agendamentos):
+            raise BuscaRecusada(_JA_COM_O_PET_SHOP)
+        toque = novo_toque()
+        try:
+            for agendamento in vivos:  # já em (inicio, id), a ordem do §10.7
+                dados = {
+                    "desfecho": DESFECHO_PROBLEMA_NOSSO,
+                    "retencao_percentual": 0,
+                    "toque": toque,
+                    "antecedencia_minutos": max(0, int((agendamento.inicio - momento).total_seconds() // 60)),
+                }
+                if reserva.taxi_dog and agendamento is vivos[-1]:
+                    # O taxi dog sai com o último pet, inteiro de volta (§4.4 item 3).
+                    dados["taxi_dog_retencao_percentual"] = 0
+                transicionar(
+                    agendamento,
+                    StatusAgendamento.CANCELADO,
+                    ator_user=membro.user,
+                    ator_tipo=AtorTipo.FORNECEDOR,
+                    origem=Origem.FORNECEDOR,
+                    motivo=motivo,
+                    motivo_texto=texto or None,
+                    dados=dados,
+                )
+        except TransicaoInvalida as erro:
+            raise BuscaRecusada("A reserva mudou agora. Confira a tela de novo.") from erro
+    _depois_do_problema_nosso(reserva.fornecedor, vivos)
+    return vivos
+
+
+def _depois_do_problema_nosso(fornecedor, cancelados):
+    """Depois do commit, sem desfazer o cancelamento (§4.23): os pets saem das viagens
+    ainda sem história (a parada com chegada fica, é prova), e a rede do
+    cancelamento fecha o que ficou vazio — como o *"Fechar o dia"*."""
+    from agendamentos.services.cancelamento import _depois_do_cancelamento
+    from agendamentos.services.taxi_dog import tirar_das_viagens
+
+    tirar_das_viagens(cancelados, depois_de="do problema nosso", prova_esperada=True)
+    _depois_do_cancelamento(fornecedor)
+
+
+def reservas_do_problema_nosso(reserva_ids):
+    """As reservas canceladas pelo *"Problema nosso"* — o cartão da busca delas some:
+    o que resta é a devolução, no cartão *"Devolver pelo Pix"*."""
+    return set(
+        AgendamentoEvento.objects.filter(
+            agendamento__reserva_id__in=reserva_ids,
+            tipo=TipoEvento.TRANSICAO,
+            para_status=StatusAgendamento.CANCELADO,
+            dados__desfecho=DESFECHO_PROBLEMA_NOSSO,
+        ).values_list("agendamento__reserva_id", flat=True)
+    )
+
+
 # ─── o taxi dog segue o último pet ativo (G62, P6) ───
 
 
@@ -489,7 +734,7 @@ class DesfechoDoTaxiDog:
 
     @property
     def retido_inteiro(self):
-        return self.marca == DESFECHO_REMARCOU_COM_TAXI_DOG
+        return self.marca in (DESFECHO_REMARCOU_COM_TAXI_DOG, DESFECHO_REMARCOU_SEM_TAXI_DOG)
 
     @property
     def incluso(self):
@@ -507,6 +752,9 @@ def desfecho_do_taxi_dog(reserva):
     if not reserva.taxi_dog:
         return None
     valor = reserva.taxi_dog_valor_centavos or 0
+    if reserva.taxi_dog_encerrado_em is not None:
+        # G132 (b): encerrado no "Remarcar sem taxi dog" — inteiro com o pet shop.
+        return DesfechoDoTaxiDog(segue=False, valor_centavos=valor, marca=DESFECHO_REMARCOU_SEM_TAXI_DOG)
     agendamentos = list(reserva.agendamentos.all())
     if any(a.status not in _TERMINAIS_DO_PET for a in agendamentos):
         return DesfechoDoTaxiDog(segue=True, valor_centavos=valor)
@@ -559,6 +807,7 @@ class CartaoDaBusca:
     ligacoes: list
     minutos_de_espera: int
     busca: BuscaNaoRealizada | None
+    taxi_dog_pago: bool = True  # False no "Incluso" (valor 0): o X6 não fala em devolver taxi dog
 
     @property
     def ligacao_sem_resposta(self):
@@ -567,6 +816,19 @@ class CartaoDaBusca:
     @property
     def prazo_vencido(self):
         return self.busca is not None and prazo_vencido(self.busca, self.provas.momento)
+
+    @property
+    def remarcou_para(self):
+        """O novo horário do *"Remarcar sem taxi dog"* — o primeiro pet da reserva
+        ainda na agenda. `None` fora desse estado."""
+        if self.busca is None or self.busca.estado != BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG:
+            return None
+        return (
+            Agendamento.objects.filter(reserva_id=self.busca.reserva_id, status=StatusAgendamento.AGENDADO)
+            .order_by("inicio")
+            .values_list("inicio", flat=True)
+            .first()
+        )
 
 
 def _primeiro_nome(usuario):
@@ -593,6 +855,9 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
         (b.reserva_id, b.viagem_id): b
         for b in BuscaNaoRealizada.objects.para(membro).filter(viagem__in=viagens).select_related("viagem")
     }
+    canceladas = reservas_do_problema_nosso(
+        ParadaTaxiDog.objects.filter(viagem__in=viagens).values_list("agendamento__reserva_id", flat=True)
+    )
     cartoes = []
     for viagem in viagens:
         paradas = list(
@@ -604,7 +869,11 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
         )
         for grupo in _grupos(paradas):
             reserva = grupo[0].agendamento.reserva
+            if reserva.pk in canceladas:
+                continue
             busca = buscas.get((reserva.pk, viagem.pk))
+            if busca is None and not reserva.taxi_dog_vale:
+                continue  # remarcou sem taxi dog pela busca de outra ida (P3): nada a buscar
             vivos = [p for p in grupo if p.agendamento.status not in STATUS_FORA_DA_VIAGEM]
             if busca is None:
                 if not vivos or not all(p.chegada_real for p in vivos) or any(p.saida_real for p in vivos):
@@ -636,6 +905,7 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
                     if provas.chegada
                     else 0,
                     busca=busca,
+                    taxi_dog_pago=bool(reserva.taxi_dog_valor_centavos),
                 )
             )
     return cartoes

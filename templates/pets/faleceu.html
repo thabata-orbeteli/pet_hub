@@ -31,7 +31,7 @@ cancelado e o dinheiro; numa reserva com outro pet, o tutor marca se cancela tam
                 {% with f=item.fornecedor reserva=item.reserva %}
                 <li class="rounded-xl border border-border bg-surface p-3" data-reserva="{{ reserva.uuid }}">
                     <p class="font-semibold text-text-main">{{ item.afetada.do_pet.0.inicio|proxima_vaga|capfirst }}</p>
-                    <p class="text-sm text-text-main">{{ f.nome }}{% if reserva.taxi_dog %} · com taxi dog{% endif %} · {% if item.afetada.pix_pago %}Pix pago{% else %}aguardando o Pix{% endif %}</p>
+                    <p class="text-sm text-text-main">{{ f.nome }}{% if reserva.taxi_dog_vale %} · com taxi dog{% endif %} · {% if item.afetada.pix_pago %}Pix pago{% else %}aguardando o Pix{% endif %}</p>
                     <ul class="mt-2 divide-y divide-border">
                         {% for agendamento in item.afetada.do_pet %}
                         <li class="flex items-center gap-3 py-2" data-cancelado-sempre>
@@ -56,7 +56,7 @@ cancelado e o dinheiro; numa reserva com outro pet, o tutor marca se cancela tam
                         </li>
                         {% endfor %}
                     </ul>
-                    {% if reserva.taxi_dog and not item.sozinho %}
+                    {% if reserva.taxi_dog_vale and not item.sozinho %}
                     <p class="mt-2 text-sm text-text-main" data-taxi-dog>{% if item.continuam %}O taxi dog continua: {{ item.continuam|nomes_com_artigo }} ainda {% if item.continuam|length > 1 %}vão{% else %}vai{% endif %}.{% else %}Taxi dog cancelado também: nenhum pet vai mais.{% endif %}</p>
                     {% endif %}
                     {% if item.devolucao is not None %}

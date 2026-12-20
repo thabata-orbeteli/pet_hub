@@ -85,7 +85,7 @@ class ReservaAfetada:
         if not self.pix_pago:
             return None
         total = sum(a.valor_centavos for a in self.cancelados(cancelar_tambem))
-        if self.reserva.taxi_dog and not self.continuam(cancelar_tambem):
+        if self.reserva.taxi_dog_vale and not self.continuam(cancelar_tambem):
             total += self.reserva.taxi_dog_valor_centavos or 0
         return total
 

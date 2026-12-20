@@ -42,6 +42,7 @@ from agendamentos.models import (
     StatusAgendamento,
     TipoEvento,
 )
+from agendamentos.services.busca_nao_realizada import DESFECHO_PROBLEMA_NOSSO
 from agendamentos.services.agenda_do_dia import pix_no_prazo
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van
 from agendamentos.services.fila_do_dia import dia_do_atendimento
@@ -91,6 +92,11 @@ TEMPLATE_CHAMADA_TAXI = {"IDA": "CHAMADA_TAXI_BUSCA", "VOLTA": "CHAMADA_TAXI_ENT
 # T-035 — o *"Fechar o dia"*: quem já pagou escolhe outro horário levando o Pix (ou o
 # pet shop devolve); quem não pagou não tem nada a pagar (`notificacoes.md` §10).
 TEMPLATE_FECHOU_O_DIA = {True: "FECHOU_O_DIA_PAGO", False: "FECHOU_O_DIA_SEM_PIX"}
+
+# T-096 — o *"Problema nosso"* da busca do taxi dog (X6): *"Fornecedor cancelou"*, com o
+# Pix inteiro de volta pelo pet shop, ou sem nada a pagar se o Pix não tinha sido confirmado.
+TEMPLATE_PROBLEMA_NOSSO = {True: "PROBLEMA_NOSSO_PAGO", False: "PROBLEMA_NOSSO_SEM_PIX"}
+TEMPLATE_PROBLEMA_NOSSO_INCLUSO = "PROBLEMA_NOSSO_PAGO_INCLUSO"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -427,6 +433,7 @@ def _eventos_recentes(momento):
             )
             | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
             | Q(para_status=StatusAgendamento.CANCELADO, dados__has_key="fechamento")
+            | Q(para_status=StatusAgendamento.CANCELADO, dados__desfecho=DESFECHO_PROBLEMA_NOSSO)
             | Q(tipo=TipoEvento.CRIADO, dados__has_key="pix_herdado_de")
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PASSO_A_CAMINHO)
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo__in=list(FAIXA_DA_BUSCA))
@@ -450,6 +457,8 @@ def _linhas_do_evento(evento, momento, filas):
         return [linha for linha in [_remarcado_com_o_pix(evento, momento)] if linha is not None]
     if "fechamento" in (evento.dados or {}):
         return [_fechou_o_dia(evento, momento)]
+    if (evento.dados or {}).get("desfecho") == DESFECHO_PROBLEMA_NOSSO:
+        return [_problema_nosso(evento, momento)]
     agendamento = evento.agendamento
     reserva = agendamento.reserva
     regra = POR_EVENTO[evento.para_status]
@@ -465,7 +474,7 @@ def _linhas_do_evento(evento, momento, filas):
             return []
         inicio = min(pagos)
     template = regra.tipo
-    if regra.tipo == TipoMensagem.CONCLUIDO and reserva.taxi_dog:
+    if regra.tipo == TipoMensagem.CONCLUIDO and reserva.taxi_dog_vale:
         template = TEMPLATE_CONCLUIDO_TAXI_DOG
     devida = Devida(
         regra.tipo,
@@ -596,6 +605,21 @@ def _fechou_o_dia(evento, momento):
         pago = evento.de_status == StatusAgendamento.AGENDADO
     devida = Devida(TipoMensagem.FECHOU_O_DIA, TEMPLATE_FECHOU_O_DIA[pago], evento.criado_em, False)
     return _linha(reserva_id, devida, None, momento)
+
+
+def _problema_nosso(evento, momento):
+    """*"Fornecedor cancelou"* (T-096, X6): da reserva (§1.1 — os pets cancelados no
+    mesmo toque são uma mensagem, a do primeiro evento; a trava da faixa segura as
+    outras), operacional — **não** respeita a janela: o tutor pode estar esperando o
+    motorista na porta. O texto depende de o Pix já ter sido confirmado, lido do
+    próprio evento (`de_status`), como a devolução."""
+    pago = evento.de_status == StatusAgendamento.AGENDADO
+    template = TEMPLATE_PROBLEMA_NOSSO[pago]
+    if pago and evento.agendamento.reserva.taxi_dog_valor_centavos == 0:
+        # Taxi dog "Incluso": o texto não fala em devolver taxi dog (como o `BUSCA_NAO_FEITA`).
+        template = TEMPLATE_PROBLEMA_NOSSO_INCLUSO
+    devida = Devida(TipoMensagem.PROBLEMA_NOSSO, template, evento.criado_em, False)
+    return _linha(evento.agendamento.reserva_id, devida, None, momento)
 
 
 def _remarcado_com_o_pix(evento, momento):

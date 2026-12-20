@@ -635,7 +635,7 @@ def reservas_marcadas_fora(fornecedor, regioes, so_taxi_dog=False):
         .distinct()
     )
     if so_taxi_dog:
-        reservas = reservas.filter(taxi_dog=True)
+        reservas = reservas.filter(taxi_dog=True, taxi_dog_encerrado_em__isnull=True)
     por_lugar = {}
     for reserva in reservas:
         regiao = reserva.endereco_regiao

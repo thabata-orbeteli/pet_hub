@@ -32,9 +32,12 @@ from agendamentos.services.busca_nao_realizada import (
     mandar_de_novo,
     marcar_busca_nao_realizada,
     nao_consigo_voltar,
+    problema_nosso,
 )
+from agendamentos.services.devolucao_pix import horas_para_devolver
 from agendamentos.services.montagem_taxi_dog import montagem_do_dia, quem_esta_livre
 from agendamentos.services.motorista_taxi_dog import avisos_ninguem_em_casa
+from agendamentos.services.vagas_e_horarios import MOTIVO_MAX
 from agendamentos.services.taxi_dog import (
     adicionar_pet,
     criar_viagem,
@@ -161,6 +164,8 @@ def _tela(request, fornecedor, membro, dia, *, nova, troca=None):
             "avisos_ninguem_em_casa": avisos_ninguem_em_casa(membro, fornecedor, dia),
             "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
             "prazo_resposta": parametro("BUSCA_NAO_REALIZADA_PRAZO_MINUTOS"),
+            "horas_para_devolver": horas_para_devolver(),
+            "motivo_max": MOTIVO_MAX,
         },
     )
 
@@ -345,6 +350,32 @@ def parada_busca_nao_realizada(request, parada_uuid):
         messages.success(request, "Busca não realizada marcada. O cliente recebeu as opções.")
     return _volta(fornecedor, parada.viagem.data)
 
+
+
+@exige_membro
+@require_POST
+def parada_problema_nosso(request, parada_uuid):
+    """X6 *"Problema nosso"*: a busca não acontece por um problema do pet shop
+    (veículo, falta de motorista, outro). Cancela a reserva pelo fornecedor com o
+    valor integral de volta (serviços e taxi dog) — só o dono (C7)."""
+    fornecedor, membro = _pet_shop_do_dono(request)
+    parada = _parada_de_hoje(membro, fornecedor, parada_uuid)
+    try:
+        problema_nosso(
+            membro,
+            parada.uuid,
+            request.POST.get("motivo", ""),
+            request.POST.get("motivo_texto", "").strip(),
+        )
+    except BuscaRecusada as erro:
+        messages.error(request, str(erro))
+    else:
+        messages.success(
+            request,
+            f"Busca cancelada por problema nosso. Devolva o valor integral pelo Pix em até "
+            f"{horas_para_devolver()} horas (está em \"Devolver pelo Pix\").",
+        )
+    return _volta(fornecedor, parada.viagem.data)
 
 def _decidir_volta(request, busca_uuid, acao, sucesso):
     fornecedor, membro = _pet_shop_do_dono(request)

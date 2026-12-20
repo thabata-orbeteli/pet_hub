@@ -290,7 +290,7 @@ def _sem_pet_ocupado(reserva, ativos, candidatos):
     ]
 
 
-def horarios_livres(reserva, *, evitar=(), agendamentos=None, pet_livre=True):
+def horarios_livres(reserva, *, evitar=(), agendamentos=None, pet_livre=True, sem_taxi_dog=False):
     """TODOS os horários livres em que os pets ativos da reserva cabem juntos, com o
     mesmo arranjo de hoje, dentro da antecedência de qualquer agendamento — fora o
     horário atual e os de `evitar`. `[(inicio, movimentos)]`, em ordem de início.
@@ -301,11 +301,13 @@ def horarios_livres(reserva, *, evitar=(), agendamentos=None, pet_livre=True):
     `pet_livre`: a lista não oferece o horário em que um dos pets já tem outro
     agendamento (T-095). O plano do TOQUE pede `False` — o horário escolhido segue
     para o motor, que diz qual agendamento está no caminho (*"Thor já tem um
-    agendamento às 15h…"*), em vez do *"acabou de ser ocupado"*."""
+    agendamento às 15h…"*), em vez do *"acabou de ser ocupado"*.`sem_taxi_dog`: o *"Remarcar sem taxi dog"* (G132 (b)) — a antecedência sem o
+    deslocamento, porque o tutor leva o pet à loja.
+    """
     ativos = _ativos_da_reserva(reserva) if agendamentos is None else list(agendamentos)
     if not ativos:
         return []
-    primeiro, ultimo = janela_de_antecedencia(reserva.fornecedor, taxi_dog=reserva.taxi_dog)
+    primeiro, ultimo = janela_de_antecedencia(reserva.fornecedor, taxi_dog=reserva.taxi_dog_vale and not sem_taxi_dog)
     evitar = set(evitar) | {ativos[0].inicio}
     if reserva.fornecedor.tipo == Fornecedor.Tipo.FIXO:
         candidatos = _candidatos_fixo(reserva, ativos, primeiro, ultimo, evitar)

@@ -103,6 +103,16 @@ class Reserva(ModeloBase):
         db_default=VoltaDosPets.JUNTOS,
     )
 
+    # ─── O taxi dog encerrado antes do atendimento (G132 (b), T-096) ───
+    # O *"Remarcar sem taxi dog"* da busca não realizada (`cancelamentos.md` §4.4): os
+    # pets vão para o horário novo e o tutor os leva à loja; o taxi dog de hoje fica com
+    # o pet shop. A reserva continua dizendo que o taxi dog foi COMPRADO (`taxi_dog` e o
+    # valor, que é dinheiro pago, §4.17) — esta marca diz que ele não vale mais: a
+    # montagem não oferece o pet, a remarcação não soma o deslocamento e o cancelamento
+    # depois não devolve o taxi dog (ele fica inteiro com o pet shop). Decisão da
+    # Thábata, 20/12/2026: uma coluna, e não ler da busca em cada tela.
+    taxi_dog_encerrado_em = models.DateTimeField("taxi dog encerrado em", null=True, blank=True)
+
     # ─── O prazo do Pix, congelado na criação (T-067, A37) ───
     # "A âncora é o que foi combinado" (§4.17, §4.7): o tutor leu "Pague até as
     # 14h20" e é isso que vale, mesmo que `PIX_PRAZO_MINUTOS` mude num deploy
@@ -185,7 +195,20 @@ class Reserva(ModeloBase):
                 name="reserva_taxi_dog_com_valor",
                 violation_error_message="O valor do taxi dog existe se e só se a reserva tem taxi dog.",
             ),
+            # G132 (b) — só se encerra o taxi dog que foi comprado.
+            models.CheckConstraint(
+                condition=Q(taxi_dog_encerrado_em__isnull=True) | Q(taxi_dog=True),
+                name="reserva_taxi_dog_encerrado_so_com_taxi_dog",
+                violation_error_message="Só se encerra o taxi dog de uma reserva com taxi dog.",
+            ),
         ]
+
+    @property
+    def taxi_dog_vale(self):
+        """O taxi dog ainda vai buscar e levar os pets — comprado e não encerrado
+        (`taxi_dog_encerrado_em`). Quem decide logística lê isto; quem lê o dinheiro
+        pago lê `taxi_dog` e o valor."""
+        return self.taxi_dog and self.taxi_dog_encerrado_em is None
 
     def save(self, *args, **kwargs):
         if self.pix_expira_em is None:
