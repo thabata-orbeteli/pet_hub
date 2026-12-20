@@ -214,53 +214,6 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Telas finais —**
-
-### T-049 · fechar a E4
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — obrigatório `revisor-de-agenda` (`claude/orquestracao-e-modelos.md` §10.6) |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; `/code-review` local com esforço **alto**, rodado pela Thábata
-(obrigatório); sem bloqueante, tag `etapa/E4-fechada` e arquivar a tarefa.
-
-> *(11/12/2026, T-048 — decisão da Thábata.)* **O recorte da E4 começa em `etapa/E6-fechada`
-> (`b72eecf`), não em `etapa/E3.5-fechada`.** A E6 fechou primeiro e revisou o recorte inteiro
-> desde a última tag, com o que já tinha entrado da E4 — T-018, T-019, T-023, T-025 e T-029 —,
-> pelo `revisor-de-agenda` e pelo `/code-review` alto (`docs/status.md` §14). Cada commit é
-> revisado em um fechamento só. O código delas fica fora do recorte, mas é contexto: o que as
-> tarefas seguintes da E4 mudarem nele entra.
-
-> *(14/12/2026)* **Item 3 feito, antes do item 2:** o `/code-review` alto da Thábata, sobre
-> `etapa/E6-fechada`..`d3b8ab7`, trouxe sete achados (A92–A98, `docs/status.md` §15),
-> corrigidos no primeiro PR da T-049, com três decisões dela (A94, A97, A98); o que sobrou é
-> o G147. Faltam a tela, a revisão local com os revisores e a tag.
-
-> *(19/12/2026)* **Itens 1 e 2 feitos** (`docs/status.md` §15, A99–A126). Oito revisores revisaram
-> o recorte `etapa/E6-fechada`..`d3b8ab7`.
-> - **Três bloqueantes (A101, A102, A104), decididos pela Thábata,** viram a **T-095**, e esta
->   tarefa espera por ela.
-> - As três saídas do taxi dog que faltam nos mocks (A99, A100, X7) viram a **T-096**. A regra do
->   Pix a devolver na exclusão de conta (A103) vira a **T-097**. Nenhuma das duas segura a tag.
-> - O resto está no G149, no G150 e no G151.
->
-> **Falta o item 4:** com a T-095 na `main`, criar a tag anotada `etapa/E4-fechada` em `d3b8ab7`,
-> o commit revisado, e arquivar.
-
-**Referência.** `docs/arch/telas.md` §17.4 · processo.
-
-**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
-processo.
-
-**Para se.** depois da T-018 e da T-019 e da T-023 e da T-024 e da T-025 e da T-026 e da T-027 e da T-028 e da T-029 e da T-030 e da T-031 e da T-032 e da T-089 e da T-033 e da T-063 e da T-034 e da T-035 e da T-036 e da T-095 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
-
 **— Busca completa —**
 
 ### T-050 · fechar a busca completa
