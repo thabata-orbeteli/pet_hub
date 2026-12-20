@@ -1486,16 +1486,16 @@ def test_sessao_em_opus_leva_a_trava_de_merge_manual_ao_portao(tmp_path, campos,
     assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] == esperado
 
 
-def test_opus_declarado_no_pre_piloto_nao_e_merge_manual(tmp_path):
-    """22/11: `opus` no campo leva a Opus. Até o piloto (09/12/2026) isso não o faz manual."""
+def test_opus_declarado_e_merge_manual(tmp_path):
+    """22/11: `opus` no campo leva a Opus — e, sem o pré-piloto (T-043), a merge manual."""
     texto = fila(tarefa("T-002", "x", tipo="`código`", modelo="`opus` · `high`"))
     clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
-    env["RODAR_FILA_MERGE_MANUAL"] = "1"  # herdada: não vaza
+    env["RODAR_FILA_MERGE_MANUAL"] = "0"  # herdada: o script decide, não o ambiente
 
     rodar(clone, env, "-n", "1")
 
     assert modelo_da_sessao(tmp_path)[0] == "opus"
-    assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] is None
+    assert env_da_sessao(tmp_path)["RODAR_FILA_MERGE_MANUAL"] == "1"
 
 
 def test_issue_aplicar_corrigida_depois_da_recusa_roda(tmp_path):
@@ -1624,29 +1624,27 @@ def test_aviso_manda_rodar_os_testes_pelo_script_da_mudanca(tmp_path):
     assert "scripts/testes-da-mudanca.sh" in chamada[chamada.index("--append-system-prompt") + 1]
 
 
-# --- até o piloto (09/12/2026): Opus não é mais merge manual por ser Opus ------------------
+# --- o pré-piloto acabou (T-043, 19/12/2026): toda sessão em Opus é merge manual ---------
 
-@pytest.mark.parametrize("campos, manual", [
-    # agenda, notificações e segurança com Merge `auto`: Opus, sem merge manual
-    ({"tipo": "`código`", "revisores": "`revisor-de-agenda`"}, False),
-    ({"tipo": "`código`", "revisores": "`revisor-de-notificacoes`"}, False),
-    ({"tipo": "`código`", "revisores": "`revisor-de-seguranca`"}, False),
-    ({"tipo": "`código`", "modelo": "`opus` · `xhigh`"}, False),
-    # continua manual: dinheiro, Merge `manual`, sem Tipo válido
-    ({"tipo": "`código`", "revisores": "`revisor-de-agenda` · `revisor-financeiro`"}, True),
-    ({"tipo": "`código`", "merge": "`manual`"}, True),
-    ({}, True),
-    ({"tipo": "`teste`"}, True),
+@pytest.mark.parametrize("campos", [
+    {"tipo": "`código`", "revisores": "`revisor-de-agenda`"},
+    {"tipo": "`código`", "revisores": "`revisor-de-notificacoes`"},
+    {"tipo": "`código`", "revisores": "`revisor-de-seguranca`"},
+    {"tipo": "`código`", "modelo": "`opus` · `xhigh`"},
+    {"tipo": "`código`", "revisores": "`revisor-de-agenda` · `revisor-financeiro`"},
+    {"tipo": "`código`", "merge": "`manual`"},
+    {},
+    {"tipo": "`teste`"},
 ])
-def test_pre_piloto_merge_manual_da_sessao(tmp_path, campos, manual):
-    assert rodar_fila_mod().PRE_PILOTO is True
+def test_sem_pre_piloto_toda_sessao_opus_e_merge_manual(tmp_path, campos):
+    assert rodar_fila_mod().PRE_PILOTO is False
     texto = fila(tarefa("T-002", "x", **campos))
     clone, env = preparar(tmp_path, [sessao_pr("T-002", 9)], texto_fila=texto)
 
     rodar(clone, env, "-n", "1")
 
     assert modelo_da_sessao(tmp_path)[0] == "opus"
-    assert (env_da_sessao(tmp_path).get("RODAR_FILA_MERGE_MANUAL") == "1") is manual
+    assert env_da_sessao(tmp_path).get("RODAR_FILA_MERGE_MANUAL") == "1"
 
 
 def test_fora_do_pre_piloto_toda_sessao_opus_e_manual(monkeypatch):

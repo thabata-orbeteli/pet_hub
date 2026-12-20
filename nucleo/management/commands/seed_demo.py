@@ -26,8 +26,9 @@ dos lados. A base (admin, tutor, ocupante, pets, endereços) e a Empresa mista
 (Família Pet) entram sempre. Flag nunca apaga nada.
 
 `--teste` (T-004, 16/11/2026) é OUTRO cenário, sozinho: o do teste não oficial
-do MVP (architecture.md §6, 15/11) — Studio Pet Móvel, um Pet Shop fixo
-inventado e tutores fictícios em volume, com reservas nos próximos dias. Não
+do MVP (architecture.md §6, 15/11) — um Pet Shop fixo inventado e tutores
+fictícios em volume, os clientes dele, com reservas nos próximos dias. O Studio
+Pet Móvel não vem daqui: entra pelo autocadastro, depois da carga (T-043). Não
 se mistura com `--fixo`/`--movel`; o admin é o único login em comum.
 
 No fim, `_autoverificar` confere o que o cenário não pode violar e levanta
@@ -64,7 +65,7 @@ from financeiro.services.meses import mes_atual, somar_meses
 from contas.services import DadosDoEndereco, criar_endereco, salvar_endereco
 from fornecedores.models import AtendimentoRegiao, Empresa, Fornecedor, PoliticaCondicao, Profissional, Van
 from fornecedores.cadastro import EnderecoDaLoja
-from fornecedores.chave_pix import TipoDeChave
+from fornecedores.chave_pix import TipoDeChave, normalizar_chave
 from fornecedores.mudancas import pedir_troca_de_chave_pix, pedir_troca_de_endereco
 from fornecedores.services import (
     aprovar,
@@ -297,126 +298,94 @@ PETS_DO_TUTOR = [
 
 # ─── O cenário do teste do MVP (`--teste`, T-004) ───
 
-STUDIO = "Studio Pet Móvel"
-# O fixo é inventado — o "(demo)" diz isso na tela; o Studio é o parceiro do teste.
+# O fixo é inventado — o "(demo)" diz isso na tela. O Studio Pet Móvel NÃO está
+# aqui (T-043, 09/12/2026, Thábata): ele entra pelo autocadastro, sozinho, depois
+# da carga — e depois dela o seed não roda mais naquele banco.
 BOM_PELO = "Pet Shop Bom Pelo (demo)"
-LOGINS_DA_EQUIPE_DO_TESTE = ["dono.studio", "op.studio", "dono.bompelo", "op.bompelo", "mot.bompelo"]
+LOGINS_DA_EQUIPE_DO_TESTE = ["dono.bompelo", "op.bompelo", "mot.bompelo"]
 
-# Vaga de 60 min (decisão de 16/11): a próxima parada começa quando a anterior
-# termina, então 3 vagas por parada nunca passam das 3 vans (§3.5.5.6). A última
-# começa uma hora antes de fechar: seg–sex 8h–17h, sáb 8h–15h, domingo nada.
-DURACAO_VAGA_STUDIO = 60
-VAGAS_POR_PARADA_STUDIO = 3
-_HORAS_DIA_UTIL = [(datetime.time(hora), VAGAS_POR_PARADA_STUDIO) for hora in range(8, 17)]
-GRADE_DO_STUDIO = {
-    **dict.fromkeys(range(5), _HORAS_DIA_UTIL),
-    5: [(datetime.time(hora), VAGAS_POR_PARADA_STUDIO) for hora in range(8, 15)],
-}
-# Os 8 serviços do Studio. Tabela própria, calibrada para a vaga de 60: o banho
-# cabe em todo porte (gigante de pelo duplo: 20 × 2 × 1,2 = 48 → 50); banho +
-# tosa na tesoura cabe no pequeno de pelo longo (25 + 30 → 60) e não no médio
-# (30 + 35 → 90, regra B).
-OFERTA_STUDIO = [
-    ("banho", 5000, 20),
-    ("tosa-higienica", 2500, 10),
-    ("tosa-maquina", 6000, 20),
-    ("tosa-tesoura", 8000, 25),
-    ("trimming", 9000, 25),
-    ("stripping", 11000, 25),
-    ("corte-unhas", 1500, 5),
-    ("limpeza-ouvido", 1500, 5),
-]
-MULTIPLICADORES_STUDIO = (
-    {
-        Especie.CAO: {Porte.MINI: 1, Porte.PEQUENO: 1.1, Porte.MEDIO: 1.3, Porte.GRANDE: 1.6, Porte.GIGANTE: 2},
-        Especie.GATO: {Porte.PEQUENO: 1, Porte.MEDIO: 1.1, Porte.GRANDE: 1.2},
-    },
-    {
-        Especie.CAO: {
-            Pelagem.CURTO: 1,
-            Pelagem.DUPLO: 1.2,
-            Pelagem.LONGO: 1.1,
-            Pelagem.ENCARACOLADO: 1.2,
-            Pelagem.DURO: 1.1,
-        },
-        Especie.GATO: {Pelagem.CURTO: 1, Pelagem.LONGO: 1.2},
-    },
-)
 # Reservas do teste. Cada dia da janela escolhe os pets pela DATA (ordinal), não
 # pela distância de hoje: rodar num dia seguinte refaz a mesma escolha para os
 # dias que já estavam na janela, e a checagem "esse pet já tem agendamento ali
 # nesse dia" a pula.
-HORAS_DAS_RESERVAS_DO_STUDIO = [8, 10, 13, 15]
 HORAS_DAS_RESERVAS_DO_FIXO = [8, 10, 13, 15]
-# Toda quarta, a parada das 11h do Studio enche: uma reserva com 2 pets da Ana e
-# uma do Bruno (3 de 3). Toda quinta, o João leva os dois ao Bom Pelo juntos.
-DIA_DA_LOTADA, HORA_DA_LOTADA = 2, 11
+# Toda quinta, o João leva os dois ao Bom Pelo juntos.
 DIA_DOS_DOIS_NO_FIXO, HORA_DOS_DOIS_NO_FIXO = 3, 11
 
-# (apelido, grupo, pets). O grupo diz onde o pet reserva — STUDIO ou FIXO —, e os
-# dois grupos não se cruzam: nenhum pet fica em dois lugares no mesmo dia.
-# Pet: (nome, raça, espécie, peso, anos, campos).
+# (apelido, pets) — os clientes do Bom Pelo. Pet: (nome, raça, espécie, peso, anos, campos).
 TUTORES_DO_TESTE = [
-    ("ana", "STUDIO", [
+    ("ana", [
         ("Paçoca", "Shih Tzu", Especie.CAO, "7.00", 4, {"sexo": Sexo.FEMEA}),
         ("Biscoito", "Maltês", Especie.CAO, "3.00", 2, {"sexo": Sexo.MACHO}),
     ]),
-    ("bruno", "STUDIO", [
+    ("bruno", [
         ("Luna", "Golden Retriever", Especie.CAO, "30.00", 5, {"sexo": Sexo.FEMEA}),
     ]),
-    ("carla", "STUDIO", [
+    ("carla", [
         ("Bolt", "Border Collie", Especie.CAO, "18.00", 3, {"sexo": Sexo.MACHO}),
         ("Mia", "Siamês", Especie.GATO, "4.50", 6, {"sexo": Sexo.FEMEA}),
     ]),
-    ("diego", "STUDIO", [
+    ("diego", [
         ("Max", "Labrador Retriever", Especie.CAO, "32.00", 4, {"sexo": Sexo.MACHO}),
         ("Fred", "Pug", Especie.CAO, "8.00", 3, {"sexo": Sexo.MACHO}),
         ("Nala", "Persa", Especie.GATO, "5.00", 2, {"sexo": Sexo.FEMEA}),
     ]),
-    ("elisa", "STUDIO", [
+    ("elisa", [
         ("Duque", "SRD", Especie.CAO, "48.00", 4, {"sexo": Sexo.MACHO, "pelagem": Pelagem.DUPLO}),
     ]),
-    ("fabio", "STUDIO", [
+    ("fabio", [
         ("Pituca", "Yorkshire Terrier", Especie.CAO, "2.50", 12, {"sexo": Sexo.FEMEA}),  # IDOSO
         ("Theo", "Lhasa Apso", Especie.CAO, "6.00", 3, {"sexo": Sexo.MACHO}),
     ]),
-    ("gabi", "FIXO", [
+    ("gabi", [
         ("Amora", "Poodle", Especie.CAO, "6.00", 3, {"sexo": Sexo.FEMEA}),
         ("Kiara", "Schnauzer", Especie.CAO, "8.00", 5, {"sexo": Sexo.FEMEA}),
     ]),
-    ("heitor", "FIXO", [
+    ("heitor", [
         ("Zeus", "Rottweiler", Especie.CAO, "46.00", 4, {"sexo": Sexo.MACHO, "agressivo": True}),
     ]),
-    ("iara", "FIXO", [
+    ("iara", [
         ("Lola", "Cocker Spaniel", Especie.CAO, "13.00", 6, {"sexo": Sexo.FEMEA}),
         ("Simba", "SRD", Especie.GATO, "6.00", 3, {"sexo": Sexo.MACHO, "pelagem": Pelagem.CURTO}),
     ]),
-    ("joao", "FIXO", [
+    ("joao", [
         ("Bento", "Bulldog Francês", Especie.CAO, "11.00", 3, {"sexo": Sexo.MACHO}),
         ("Cookie", "Bichon Frisé", Especie.CAO, "5.00", 2, {"sexo": Sexo.MACHO}),
     ]),
-    ("karina", "FIXO", [
+    ("karina", [
         ("Belinha", "Dachshund", Especie.CAO, "7.00", 11, {"sexo": Sexo.FEMEA}),  # IDOSO
         ("Chica", "Chihuahua", Especie.CAO, "2.00", 4, {"sexo": Sexo.FEMEA}),
     ]),
-    ("lucas", "FIXO", [
+    ("lucas", [
         ("Apolo", "Husky Siberiano", Especie.CAO, "24.00", 3, {"sexo": Sexo.MACHO}),
         ("Jade", "Spitz Alemão (Lulu da Pomerânia)", Especie.CAO, "3.50", 2, {"sexo": Sexo.FEMEA}),
     ]),
 ]
-# Todo tutor do teste mora em Santo André (onde o Studio abre vaga); alguns têm
+# Todo tutor do teste mora em Santo André (onde fica o Bom Pelo); alguns têm
 # também um endereço em São Bernardo ou São Caetano, para a busca por outra cidade.
 TUTORES_COM_ENDERECO_EM_SBC = {"bruno", "gabi", "lucas"}
 TUTORES_COM_ENDERECO_EM_SCS = {"diego", "iara"}
-LOGINS_DO_TESTE = [*LOGINS_DA_EQUIPE_DO_TESTE, *(f"tutor.{apelido}" for apelido, _, _ in TUTORES_DO_TESTE)]
+LOGINS_DO_TESTE = [*LOGINS_DA_EQUIPE_DO_TESTE, *(f"tutor.{apelido}" for apelido, _ in TUTORES_DO_TESTE)]
 
 # Toda conta que recebe a senha da execução: os dois cenários. Na ordem da tabela final.
 TODOS_OS_LOGINS = [*(login for login in LOGINS if login != "admin"), *LOGINS_DO_TESTE, "admin"]
 
 
-def _cnpj_formatado(cnpj):
-    """`12345678000190` → `12.345.678/0001-90` — a chave Pix do tipo CNPJ como o
-    dono a digitaria; o campo guarda o texto como foi cadastrado."""
+def _chave_pix_do_seed(empresa):
+    """A chave Pix que o seed dá à `Empresa`, pelo mesmo `normalizar_chave` do
+    cadastro (T-043, G151 (d)): o próprio CNPJ, em 14 dígitos — o titular da
+    chave é o CNPJ (§3.9.1), e o painel a mostra como *"CNPJ"*. Os dois CNPJs
+    legados não passam no dígito verificador, e o `normalizar_chave` os recusa:
+    esses ganham uma chave de e-mail."""
+    if empresa.cnpj in CNPJS_LEGADOS:
+        return normalizar_chave(TipoDeChave.EMAIL, f"pix.{empresa.cnpj}@{DOMINIO}")
+    return normalizar_chave(TipoDeChave.CNPJ, empresa.cnpj)
+
+
+def _cnpj_com_pontuacao(cnpj):
+    """`12345678000190` → `12.345.678/0001-90` — a chave que o seed gravava antes
+    da T-043, sem passar pelo `normalizar_chave`, e que o painel lia como
+    *"Aleatória"*. Só para reconhecê-la e trocá-la."""
     return f"{cnpj[:2]}.{cnpj[2:5]}.{cnpj[5:8]}/{cnpj[8:12]}-{cnpj[12:]}"
 
 
@@ -546,7 +515,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--teste",
             action="store_true",
-            help="Só o cenário do teste do MVP: Studio Pet Móvel, Pet Shop fixo e tutores em volume.",
+            help="Só o cenário do teste do MVP: Pet Shop fixo fictício e os clientes dele (o Studio entra pelo autocadastro).",
         )
 
     def handle(self, *args, **opcoes):
@@ -667,6 +636,8 @@ class Command(BaseCommand):
         for apelido, placa in [("Van 1", "DEM1A01"), ("Van 2", "DEM1A02")]:
             self._van(movel_1, apelido, placa)
         self._van(movel_2, "Van 1", "DEM2B01")
+        self._equipe_das_vans(movel_1, ["Edson", "Fábia"])
+        self._equipe_das_vans(movel_2, ["Gilmar"])
         self._catalogar(movel_1, OFERTA_MOVEL_1)
         self._catalogar(movel_2, OFERTA_MOVEL_2)
 
@@ -700,6 +671,11 @@ class Command(BaseCommand):
             self._van(sbc, f"Van {numero}", f"FRT1A0{numero}")
         for numero in (1, 2):
             self._van(scs, f"Van {numero}", f"FRT2B0{numero}")
+        # A Frota SBC tem também quem só dá banho: a equipe da van troca de
+        # verdade, e não só entre pessoas que fazem as duas coisas (T-090).
+        self._equipe_das_vans(sbc, ["Hugo", "Inês", "Jair"])
+        self._profissional(sbc, "Kelly", atende=True)
+        self._equipe_das_vans(scs, ["Leo", "Marta"])
         self._catalogo_completo(sbc, OFERTA_COMPLETA)
         self._catalogo_completo(scs, OFERTA_COMPLETA, gigante=False)
 
@@ -723,6 +699,7 @@ class Command(BaseCommand):
         )
         self._cobre(solo, base.santo_andre, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
         self._van(solo, "Van 1", "SOL1A01")
+        self._equipe_das_vans(solo, ["Nelson"])
         self._catalogo_completo(solo, OFERTA_BANHO_SOLO)
         self._paradas(solo, base.santo_andre, [(datetime.time(9), 1), (datetime.time(14), 1)])
         self._membro(self._usuario("dono.solo"), empresa, Membro.Papel.DONO)
@@ -831,7 +808,7 @@ class Command(BaseCommand):
             enviar_para_analise(movel)
             # Aprovar exige chave Pix (A33, T-072): a do CNPJ, como no `_completar_contato_e_pix`.
             if not pausado.chave_pix:
-                pausado.chave_pix = _cnpj_formatado(pausado.cnpj)
+                pausado.chave_pix = _chave_pix_do_seed(pausado)
                 pausado.save(update_fields=["chave_pix", "atualizado_em"])
             aprovar(movel, admin)
             pausar(movel, admin, "Pausado a pedido do dono (demo).")
@@ -864,6 +841,7 @@ class Command(BaseCommand):
         self._cobre(van, base.sao_bernardo, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
         for numero in (1, 2):
             self._van(van, f"Van {numero}", f"FAM2B0{numero}")
+        self._equipe_das_vans(van, ["Otávio", "Priscila"])
         self._catalogo_completo(van, OFERTA_COMPLETA)
         self._paradas(van, base.sao_bernardo, [(datetime.time(9), 2)])
 
@@ -885,6 +863,7 @@ class Command(BaseCommand):
             self._cobre(movel, bairro, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
         self._cobre(movel, base.sao_caetano, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
         self._van(movel, "Van 1", "VIZ1A01")
+        self._equipe_das_vans(movel, ["Quitéria"])
         self._catalogo_completo(movel, OFERTA_COMPLETA)
         self._paradas(movel, base.santo_andre, [(datetime.time(10), 1), (datetime.time(15), 1)])
         self._membro(self._usuario("dono.vizinhanca"), empresa, Membro.Papel.DONO)
@@ -915,17 +894,15 @@ class Command(BaseCommand):
     # ─── O cenário do teste do MVP (`--teste`) ───
 
     def _teste_mvp(self):
-        """Studio Pet Móvel + Pet Shop Bom Pelo + os tutores do teste, com
-        reservas feitas por eles nos próximos `DIAS_A_FRENTE` dias. Nada do
-        cenário de dev entra, nem o tutor e o ocupante: só o admin é comum."""
-        sao_bernardo = self._cidade("São Bernardo do Campo")
+        """Pet Shop Bom Pelo + os tutores do teste (os clientes dele), com reservas
+        feitas por eles nos próximos `DIAS_A_FRENTE` dias. Nada do cenário de dev
+        entra, nem o tutor e o ocupante: só o admin é comum. Nenhum Pet Móvel: o
+        do teste é o Studio, que entra pelo autocadastro (T-043)."""
         santo_andre = self._cidade("Santo André")
-        sao_caetano = self._cidade("São Caetano do Sul")
         self._usuario("admin", superusuario=True)
 
-        studio = self._studio(santo_andre, [sao_bernardo, santo_andre, sao_caetano])
         loja = self._bom_pelo(santo_andre)
-        tutores = self._tutores_do_teste(santo_andre)
+        tutores = self._tutores_do_teste()
 
         hoje = hoje_parede()
         servicos = SimpleNamespace(
@@ -934,33 +911,7 @@ class Command(BaseCommand):
         )
         for dias in range(1, DIAS_A_FRENTE + 1):
             dia = hoje + datetime.timedelta(days=dias)
-            self._reservas_do_studio(studio, santo_andre, tutores, dia, servicos)
             self._reservas_do_fixo(loja, tutores, dia, servicos)
-
-    def _studio(self, santo_andre, cidades):
-        empresa = self._empresa("Studio Pet Móvel (demo)", _cnpj("99999907"))
-        studio = self._fornecedor(
-            empresa,
-            STUDIO,
-            Fornecedor.Tipo.MOVEL,
-            {"cep": "09060-000", "logradouro": "Rua das Paineiras", "numero": "77"},
-            politicas={"IDOSO": 10},
-            duracao_vaga_minutos=DURACAO_VAGA_STUDIO,
-        )
-        for cidade in cidades:
-            self._cobre(studio, cidade, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)
-        for numero in (1, 2, 3):
-            self._van(studio, f"Van {numero}", f"STU1A0{numero}")
-        self._catalogo_completo(studio, OFERTA_STUDIO, multiplicadores=MULTIPLICADORES_STUDIO)
-        # Cobre as três cidades, abre vaga só em Santo André: em SBC e SCS o
-        # Studio aparece na busca sem próxima vaga (§3.5.5.8).
-        self._paradas(studio, santo_andre, GRADE_DO_STUDIO)
-
-        self._membro(self._usuario("dono.studio"), empresa, Membro.Papel.DONO)
-        # A equipe da van entra como OPERADOR da unidade (§6, 15/11) — o
-        # Profissional continua sem login (step 2, 8.3).
-        self._membro(self._usuario("op.studio"), empresa, Membro.Papel.OPERADOR, studio)
-        return studio
 
     def _bom_pelo(self, santo_andre):
         empresa = self._empresa(BOM_PELO, _cnpj("99999908"))
@@ -993,12 +944,12 @@ class Command(BaseCommand):
         self._membro(self._usuario("mot.bompelo"), empresa, Membro.Papel.OPERADOR, loja)
         return loja
 
-    def _tutores_do_teste(self, santo_andre):
-        """`{apelido: SimpleNamespace(cliente, grupo, pets, endereco_sa)}`, na
+    def _tutores_do_teste(self):
+        """`{apelido: SimpleNamespace(cliente, pets)}`, na
         ordem de `TUTORES_DO_TESTE`. Endereço em Santo André para todos; CEPs
         09010-000, 09015-000… dentro da faixa curada da cidade."""
         tutores = {}
-        for indice, (apelido, grupo, pets) in enumerate(TUTORES_DO_TESTE):
+        for indice, (apelido, pets) in enumerate(TUTORES_DO_TESTE):
             enderecos = [
                 {
                     "cep": f"090{10 + 5 * indice:02d}-000",
@@ -1020,57 +971,17 @@ class Command(BaseCommand):
             cliente = self._cliente(self._usuario(f"tutor.{apelido}"), f"119888800{indice:02d}", enderecos)
             tutores[apelido] = SimpleNamespace(
                 cliente=cliente,
-                grupo=grupo,
                 pets=[
                     self._pet(cliente, nome, raca, peso_kg, _anos_atras(anos), especie=especie, **campos)
                     for nome, raca, especie, peso_kg, anos, campos in pets
                 ],
-                endereco_sa=_enderecos_na_cidade(cliente, santo_andre).order_by("id").first(),
             )
         return tutores
 
-    def _reservas_do_studio(self, studio, santo_andre, tutores, dia, servicos):
-        """Um dia do Studio: às quartas, a parada das 11h lotada; nas outras
-        horas de `HORAS_DAS_RESERVAS_DO_STUDIO` que tiverem parada, um pet do
-        grupo STUDIO em cada, escolhido pela data. Só o banho — cabe em todo porte."""
-        paradas = {
-            p.horario_inicio.hour: p
-            for p in ParadaMovel.objects.filter(fornecedor=studio, regiao=santo_andre, data=dia, ativa=True)
-        }
-        if not paradas:
-            return  # domingo
-        ana, bruno = tutores["ana"], tutores["bruno"]
-        reservados = []
-        if dia.weekday() == DIA_DA_LOTADA and HORA_DA_LOTADA in paradas:
-            lotada = paradas[HORA_DA_LOTADA]
-            self._reservar_no_studio(studio, lotada, ana, ana.pets[:2], servicos)
-            self._reservar_no_studio(studio, lotada, bruno, bruno.pets[:1], servicos)
-            reservados = [*ana.pets[:2], *bruno.pets[:1]]
-
-        horas = [hora for hora in HORAS_DAS_RESERVAS_DO_STUDIO if hora in paradas]
-        candidatos = [(t, pet) for t in tutores.values() if t.grupo == "STUDIO" for pet in t.pets if pet not in reservados]
-        for hora, (tutor, pet) in zip(horas, _girar(candidatos, dia), strict=False):
-            self._reservar_no_studio(studio, paradas[hora], tutor, [pet], servicos)
-
-    def _reservar_no_studio(self, studio, parada, tutor, pets, servicos):
-        """Uma reserva do `tutor` na `parada`, um item por pet — pulada se algum
-        dos pets já tem agendamento no Studio nesse dia (idempotência) ou se a
-        parada não tem vaga para todos (alguém reservou pela tela)."""
-        if any(self._ja_agendado(pet, studio, parada.data) for pet in pets):
-            return
-        if parada.agendamentos.filter(status__in=STATUS_ATIVOS).count() + len(pets) > parada.vagas:
-            return
-        criar_reserva(
-            tutor.cliente,
-            studio,
-            [ItemMovel(pet=pet, parada=parada, servicos=[servicos.banho]) for pet in pets],
-            endereco=tutor.endereco_sa,
-        )
-
     def _reservas_do_fixo(self, loja, tutores, dia, servicos):
         """Um dia do Bom Pelo: às quintas, o João leva os dois pets juntos às
-        11h; nas horas de `HORAS_DAS_RESERVAS_DO_FIXO`, um pet do grupo FIXO
-        cada, escolhido pela data, no primeiro horário livre a partir dela.
+        11h; nas horas de `HORAS_DAS_RESERVAS_DO_FIXO`, um pet de qualquer tutor
+        em cada, escolhido pela data, no primeiro horário livre a partir dela.
         Banho, e um sim um não com a tosa higiênica."""
         if dia.weekday() not in loja.regras_disponibilidade.values_list("dia_semana", flat=True):
             return  # domingo: loja fechada
@@ -1080,7 +991,7 @@ class Command(BaseCommand):
             self._reservar_no_fixo(loja, joao, joao.pets, dia, HORA_DOS_DOIS_NO_FIXO, [servicos.banho])
             reservados = list(joao.pets)
 
-        candidatos = [(t, pet) for t in tutores.values() if t.grupo == "FIXO" for pet in t.pets if pet not in reservados]
+        candidatos = [(t, pet) for t in tutores.values() for pet in t.pets if pet not in reservados]
         for indice, (hora, (tutor, pet)) in enumerate(
             zip(HORAS_DAS_RESERVAS_DO_FIXO, _girar(candidatos, dia), strict=False)
         ):
@@ -1212,11 +1123,17 @@ class Command(BaseCommand):
         cancelada, do telefone de contato do `Fornecedor`: todo fornecedor do seed tem
         os dois, em qualquer cenário. Como `_completar_deslocamento_dos_moveis`, roda
         no banco inteiro e só preenche o que está vazio — o que o dono declarou não é
-        tocado. A chave é o próprio CNPJ (o titular da chave é o CNPJ, §3.9.1) e o
-        telefone, um fixo fictício por unidade (`(11) 4000-0NNN`)."""
-        for empresa in Empresa.objects.filter(Q(chave_pix__isnull=True) | Q(chave_pix="")):
-            empresa.chave_pix = _cnpj_formatado(empresa.cnpj)
-            empresa.save(update_fields=["chave_pix", "atualizado_em"])
+        tocado. A chave é a de `_chave_pix_do_seed` e o telefone, um fixo fictício
+        por unidade (`(11) 4000-0NNN`).
+
+        A exceção (T-043): a chave que o PRÓPRIO seed gravava antes, o CNPJ com
+        pontuação, é trocada pela normalizada. Nenhuma tela grava esse formato (o
+        cadastro e a troca passam pelo `normalizar_chave`), então ela só pode ser
+        do seed."""
+        for empresa in Empresa.objects.order_by("id"):
+            if empresa.chave_pix in (None, "", _cnpj_com_pontuacao(empresa.cnpj)):
+                empresa.chave_pix = _chave_pix_do_seed(empresa)
+                empresa.save(update_fields=["chave_pix", "atualizado_em"])
         for fornecedor in Fornecedor.objects.filter(telefone_contato="").order_by("id"):
             fornecedor.telefone_contato = f"114000{fornecedor.pk % 10000:04d}"
             fornecedor.save(update_fields=["telefone_contato", "atualizado_em"])
@@ -1303,6 +1220,14 @@ class Command(BaseCommand):
             profissional.save(update_fields=["atende", "dirige", "atualizado_em"])
         return profissional
 
+    def _equipe_das_vans(self, fornecedor, nomes):
+        """T-043 (G151 (d), A123): todo Pet Móvel aprovado do seed tem quem dirige
+        e quem atende — sem isso a equipe da van (T-090) não se monta no demo.
+        Uma pessoa por van, que atende E dirige: é o caso comum do móvel (G134,
+        13/12/2026, Thábata — quem dirige normalmente também atende)."""
+        for nome in nomes:
+            self._profissional(fornecedor, nome, atende=True, dirige=True)
+
     def _horario_da_loja(self, fornecedor, inicio, fim, profissional=None, dias=range(7)):
         """`dias` da semana (0 = segunda; padrão, todos). `profissional=None` é o
         horário da loja; com profissional, é a regra própria dele (§3.5.3, §10.8 D2)."""
@@ -1369,17 +1294,14 @@ class Command(BaseCommand):
         gato=True,
         gigante=True,
         gato_nao_oferece=False,
-        multiplicadores=(MULTIPLICADORES_PORTE, MULTIPLICADORES_PELAGEM),
     ):
         """A matriz inteira de cada serviço da `oferta`, por `_matriz_da_receita`, para
         cão e (se `gato`) gato. `gigante=False` tira o porte da declaração
         ("não atende gigante" = sem célula dele, §3.4.7). `gato_nao_oferece`
         grava as células de gato desligadas, com o preço preservado (§3.4.6).
-        `multiplicadores` é o par (porte, pelagem) por espécie — o Studio tem o
-        dele, calibrado para a vaga de 60 min.
         Célula que já existe não é tocada. O banho vem primeiro na `oferta`: ele
         é a âncora do corte de unhas."""
-        multiplicadores_porte, multiplicadores_pelagem = multiplicadores
+        multiplicadores_porte, multiplicadores_pelagem = MULTIPLICADORES_PORTE, MULTIPLICADORES_PELAGEM
         especies = [Especie.CAO, Especie.GATO] if gato else [Especie.CAO]
         for slug, preco_centavos, duracao_minutos in oferta:
             servico = Servico.objects.get(slug=slug)

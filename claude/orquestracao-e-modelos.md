@@ -733,7 +733,7 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 > perguntando:** migration, dependência, infra, regras do agente e **dinheiro**
 > (`revisor-financeiro`; `financeiro/`, `catalogo/services*`, `catalogo/models*`,
 > `nucleo/parametros*`). A revisão humana dessas etapas é a do fechamento (T-047, T-049,
-> T-051). **Volta a `False` antes do teste com o Studio (T-043).** A variável
+> T-051). ✅ **Desligado (`False`) na T-043, 19/12/2026**, antes do teste com o Studio. A variável
 > `PORTAO_FORA_DO_PRE_PILOTO=1` só deixa o portão mais restrito (os testes usam).
 > A rodada do `rodar-fila` tem **4 sessões** por padrão (`-n`), para o gasto ficar sob controle.
 

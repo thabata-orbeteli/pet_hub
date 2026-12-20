@@ -461,8 +461,9 @@ MODELO_QUE_SOBE = "opus"
 # Opus: o merge sem toque vale para agenda, notificações e segurança com CI verde e revisor
 # sem achado bloqueante; continuam manuais Merge `manual` na fila, `revisor-financeiro`,
 # tarefa sem Tipo válido e issue `aplicar` com área. Cópia do `PRE_PILOTO` do portão
-# (`tests/test_portao_merge.py` confere). Volta a `False` antes do teste com o Studio (T-043).
-PRE_PILOTO = True
+# (`tests/test_portao_merge.py` confere). Desligado na T-043 (19/12/2026), antes do teste
+# com o Studio: toda sessão em Opus volta a ser merge manual.
+PRE_PILOTO = False
 REVISORES_QUE_TRAVAM_NO_PRE_PILOTO = ("revisor-financeiro",)
 REVISORES_SENSIVEIS = ("revisor-de-agenda", "revisor-financeiro", "revisor-de-notificacoes",
                        "revisor-de-seguranca")

@@ -153,7 +153,7 @@ lê as duas listas.
 >   PR), **dinheiro** (`revisor-financeiro`, e o caminho de `financeiro/`, `catalogo/` preço e
 >   tabela, `nucleo/parametros`), os **fechamentos** (T-047 a T-051) e a T-078;
 > - a chave é `PRE_PILOTO` no `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py`.
->   **Volta a `False` antes do teste com o Studio (T-043)** — aí valem as regras abaixo.
+>   ✅ **Desligado na T-043 (19/12/2026)**, antes do teste com o Studio — valem as regras abaixo.
 
 - `auto` significa **"o agente faz o merge"** — pela tool do MCP do GitHub, que está numa
   regra `ask`: a Thábata aprova com um toque. Só vale se **CI verde** + **revisores de domínio
@@ -349,61 +349,6 @@ processo.
 **Para se.** depois da T-040 e da T-041 e da T-070 e da T-071 e da T-072 e da T-073 e da T-074 e da T-075 e da T-076 e da T-077 e da T-078 e da T-079 e da T-097 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
 
 **— Teste —**
-
-### T-043 · preparar o teste do Studio
-
-| | |
-|---|---|
-| **Etapa** | teste |
-| **Modelo / esforço** | `opusplan` · `medium` |
-| **Revisores** | *nenhum (§3.1.1)* |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `auto` |
-
-**Objetivo.** Seed definitivo no ambiente de demonstração, logins por aparelho e roteiro de teste
-por perfil.
-
-**Referência.** `docs/arch/hospedagem.md` §13.4 · T-004 · T-005 · `claude/testar-telas.md`.
-
-**Pronto quando.**
-- **perfis do teste** *(09/12/2026, Thábata)*: o **Studio Pet Móvel** (o pai da Thábata) se
-  cadastra sozinho como Pet Móvel; a **Thábata como tutora**; a **Thábata como dona de um Pet
-  Shop fixo fictício** — pet shop, catálogo, profissionais, horários e clientes **gerados pelo
-  seed**; e a **Thábata como admin e dona do app** (back-office e painel da equipe). Um login
-  por perfil, cada um no aparelho em que vai testar.
-- **antes do teste, o pré-piloto desliga** *(09/12/2026)*: `PRE_PILOTO = False` no
-  `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py` — o merge de agenda,
-  notificações e segurança volta a ser manual. Mexe em `.claude/`: para e pede a Thábata.
-- testes: o seed do ambiente de demonstração roda limpo.
-- *(19/12/2026, fechamento da E4: G151 (d), A123)* o seed passa a chave Pix por
-  `normalizar_chave`. Hoje o CNPJ com pontuação aparece como *"Aleatória"*. O seed também dá aos
-  Pet Móveis aprovados quem dirige e quem atende, para a equipe da van (T-090) poder ser
-  montada no demo.
-- tela: cada perfil percorre o roteiro no aparelho dele, no ambiente de demonstração.
-
-**O Studio entra pelo autocadastro, sem conversa prévia**: o dono se cadastra e
-lança catálogo e custos sozinho; o roteiro de teste observa **G5**, **G25** e **K7** no que ele
-lançar (`docs/status.md` §11.1, item 1).
-
-**Ligar no início do teste — decidir na hora, nada pago antes**:
-- **worker do teste** (G83) — *decidido em 13/12/2026, Thábata: **sempre grátis no MVP**, nada
-  de Render pago.* O computador da Thábata roda o worker apontado para o banco da
-  demonstração, nos horários do teste; *(11/12/2026, fechamento da E6)* sem ele, o Pix vencido prende o horário enquanto a tela diz *"expirada"* — o worker roda
-  sempre que o teste estiver aberto, ou a reserva expira na leitura (G83);
-- **o Render Free dorme** (~50 s na primeira visita): monitor de uptime grátis × limite de horas
-  de processamento do Neon Free — conferir o limite atual; a agenda do dia atualiza a cada 60 s;
-- **e-mail a terceiros** (G82, T-080): **decidido em 09/12/2026 — sem domínio.** O e-mail só
-  chega à Thábata; aviso de cadastro aprovado, recusado e conta excluída pelo WhatsApp dela, à
-  mão; senha esquecida pelo link do back-office (T-072). O roteiro avisa os testadores disso;
-- **G76** — o seed com o ViaCEP;
-- ⚠️ **ordem do banco:** o seed (tutores e Pet Shop fixo fictícios) roda **antes** de o Studio se
-  cadastrar sozinho; **depois disso o seed não roda mais naquele banco**.
-
-*(13/12/2026, Thábata: **não vem um plano de teste dela** — o teste vai achando dúvidas e erros
-pelo caminho; o roteiro por perfil desta tarefa é o guia dos cenários.)*
-
-**Para se.** —
 
 ### T-096 · taxi dog: "Remarcar sem taxi dog" e "Problema nosso" (A99, A100, G132)
 

@@ -1062,7 +1062,14 @@ def test_id_repetido_na_fila_vale_o_primeiro_bloco(tmp_path):
     assert "T-002" in motivo
 
 
-# --- até o piloto (09/12/2026): agenda, notificações e segurança sem toque; dinheiro não ---
+# --- o pré-piloto acabou (T-043, 19/12/2026): sem variável nenhuma, vale a regra de 21/11 ---
+#
+# `PRE_PILOTO = False` desde o teste com o Studio. Os testes de cima já conferem a regra
+# com `PORTAO_FORA_DO_PRE_PILOTO=1`; estes conferem que o portão PUBLICADO a aplica sozinho.
+
+def test_o_pre_piloto_esta_desligado():
+    assert _hook().PRE_PILOTO is False
+
 
 @pytest.mark.parametrize("arquivo", [
     "agendamentos/services/reserva.py", "fornecedores/views.py", "templates/painel/x.html",
@@ -1070,21 +1077,7 @@ def test_id_repetido_na_fila_vale_o_primeiro_bloco(tmp_path):
     "nucleo/managers.py", "config/urls.py", "regioes/services.py", "fornecedores/models.py",
     "fornecedores/services.py", "nucleo/tempo.py", "pets/models.py", "pets/admin.py",
 ])
-def test_pre_piloto_libera_os_modulos_de_agenda_notificacoes_e_seguranca(tmp_path, arquivo):
-    d, motivo = decisao(portao(tmp_path, estado(arquivos=("pets/x.py", arquivo)))[0])
-    assert d == "allow", motivo
-
-
-@pytest.mark.parametrize("arquivo", [
-    # dinheiro
-    "financeiro/models.py", "catalogo/services.py", "catalogo/models.py",
-    "catalogo/services/preco.py", "nucleo/parametros.py",
-    # migration, dependência, infra e regras do agente
-    "agendamentos/migrations/0009_x.py", "requirements.txt", "config/settings.py",
-    "render.yaml", ".claude/hooks/portao-merge.py", ".githooks/pre-commit",
-    ".github/workflows/ci.yml", "scripts/rodar_fila.py", "claude/x.md", "docs/produto.md",
-])
-def test_pre_piloto_continua_perguntando_em_dinheiro_migration_e_infra(tmp_path, arquivo):
+def test_sem_pre_piloto_os_modulos_de_agenda_notificacoes_e_seguranca_perguntam(tmp_path, arquivo):
     d, motivo = decisao(portao(tmp_path, estado(arquivos=("pets/x.py", arquivo)))[0])
     assert d == "ask"
     assert arquivo in motivo
@@ -1092,32 +1085,23 @@ def test_pre_piloto_continua_perguntando_em_dinheiro_migration_e_infra(tmp_path,
 
 @pytest.mark.parametrize("revisor", [
     "revisor-de-agenda", "revisor-de-notificacoes", "revisor-de-seguranca"])
-def test_pre_piloto_libera_revisor_de_agenda_notificacoes_e_seguranca(tmp_path, revisor):
+def test_sem_pre_piloto_revisor_de_agenda_notificacoes_e_seguranca_pergunta(tmp_path, revisor):
     texto = _fila_com_t002(tipo="`código`", revisores=f"`revisor-de-codigo` · `{revisor}`")
     d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
-    assert d == "allow", motivo
-
-
-def test_pre_piloto_revisor_financeiro_continua_manual(tmp_path):
-    texto = _fila_com_t002(tipo="`código`",
-                           revisores="`revisor-de-codigo` · `revisor-financeiro`")
-    d, motivo = decisao(portao(tmp_path, estado(fila_main=texto, fila_head=texto))[0])
     assert d == "ask"
-    assert "revisor-financeiro" in motivo
+    assert revisor in motivo
 
 
-def test_pre_piloto_merge_manual_na_fila_continua_manual(tmp_path):
-    """Controle: o pré-piloto não muda o campo Merge — `manual` continua parando no PR."""
-    d, _ = decisao(portao(tmp_path, estado(branch="tarefa/T-003-manual"))[0])
-    assert d == "ask"
-
-
-def test_a_variavel_so_deixa_o_portao_mais_restrito(tmp_path):
-    """`PORTAO_FORA_DO_PRE_PILOTO` com outro valor não muda nada; e nenhuma variável liga
-    o pré-piloto quando ele está desligado no arquivo."""
-    gh = estado(arquivos=("pets/x.py", "agendamentos/views.py"))
-    assert decisao(portao(tmp_path / "a", gh, env_extra={"PORTAO_FORA_DO_PRE_PILOTO": "0"})[0])[0] == "allow"
-    assert decisao(portao(tmp_path / "b", gh, env_extra=FORA_DO_PRE_PILOTO)[0])[0] == "ask"
+def test_nenhuma_variavel_liga_o_pre_piloto(tmp_path):
+    """`PORTAO_FORA_DO_PRE_PILOTO` só deixa o portão mais restrito: com o pré-piloto
+    desligado no arquivo, nenhum valor dela volta a liberar a agenda. O controle é o
+    módulo comum, que libera com qualquer valor."""
+    sensivel = estado(arquivos=("pets/x.py", "agendamentos/views.py"))
+    comum = estado(arquivos=("pets/x.py",))
+    for i, valor in enumerate(("0", "1", "")):
+        env = {"PORTAO_FORA_DO_PRE_PILOTO": valor}
+        assert decisao(portao(tmp_path / f"s{i}", sensivel, env_extra=env)[0])[0] == "ask"
+        assert decisao(portao(tmp_path / f"c{i}", comum, env_extra=env)[0])[0] == "allow"
 
 
 TEXTOS_DE_TIPO = [

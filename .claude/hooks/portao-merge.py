@@ -43,9 +43,9 @@ origin/main:.claude/hooks/portao-merge.py` para um arquivo temporário e o execu
 mude este arquivo só muda o portão depois do merge.
 
 **Até o piloto** (09/12/2026, `PRE_PILOTO`): os módulos de agenda, notificações, contas,
-região, fornecedor e o Admin saem da lista de parada por caminho, e só o
-`revisor-financeiro` leva ao merge manual; migration, dependência, infra, regras do
-agente e dinheiro continuam perguntando. Desliga antes do teste com o Studio (T-043).
+região, fornecedor e o Admin saíam da lista de parada por caminho, e só o
+`revisor-financeiro` levava ao merge manual. **Desligado na T-043 (19/12/2026)**, antes do
+teste com o Studio: vale de novo a regra de 21/11.
 
 **Na Action do merge da nuvem** (`.github/workflows/merge-nuvem.yml`, 09/12/2026): com
 `PORTAO_NA_ACTION=1` e `GITHUB_ACTIONS=true`, o autor esperado do PR é o
@@ -125,7 +125,9 @@ PARADA_SEMPRE = (
 # (T-047, T-049, T-051, com o `/code-review` dela). Continua perguntando: migration,
 # dependência, infra e regras do agente, e dinheiro (acima). **Volta a valer antes do teste
 # com o Studio (T-043): `PRE_PILOTO = False` aqui e em `scripts/rodar_fila.py`.**
-PRE_PILOTO = True
+# Desligado na T-043 (19/12/2026, autorizado pela Thábata): o teste com o Studio tem gente
+# de verdade no ambiente de demonstração.
+PRE_PILOTO = False
 PARADA_SO_FORA_DO_PRE_PILOTO = (
     # 21/11/2026 — módulos sensíveis: ali o CI verde não prova o comportamento. Os apps são
     # os 9 do `config/settings.py` (INSTALLED_APPS; `architecture.md` §12.3 item 2).
