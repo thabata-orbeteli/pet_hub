@@ -42,6 +42,7 @@ import logging
 
 from django.db import transaction
 from django.db.models import Max
+from django.utils.text import capfirst
 
 from agendamentos.models import (
     STATUS_ATIVOS,
@@ -56,13 +57,26 @@ from agendamentos.models import (
     Reserva,
     StatusAgendamento,
 )
+from agendamentos.services.cancelamento import (
+    FICA_CHEGOU,
+    FICA_EM_ANDAMENTO,
+    FICA_HORARIO_PASSOU,
+    FICA_NA_VIAGEM,
+    MENSAGEM_NADA_A_CANCELAR,
+    MENSAGEM_VALOR_MUDOU,
+    CancelamentoInvalido,
+    Previa,
+    numero_da_tela,
+    por_que_fica,
+    previa,
+)
 from agendamentos.services.disponibilidade import (
     MOTIVO_DO_PERIODO,
     BloqueioComReserva,
     horarios_livres_fixo,
     salvar_bloqueio,
 )
-from agendamentos.services.eventos import novo_toque, transicionar
+from agendamentos.services.eventos import TransicaoInvalida, novo_toque, transicionar
 from agendamentos.services.parada_movel import editar_parada, vagas_livres_movel
 from agendamentos.services.remarcacao import MovimentoFixo, MovimentoMovel, RemarcacaoInvalida, remarcar
 from agendamentos.services.reserva import (
@@ -74,7 +88,7 @@ from agendamentos.services.reserva import (
 from fornecedores.models import Fornecedor
 from notificacoes.models import MensagemEnviada, MotivoSupressao, StatusEntrega, TipoMensagem
 from notificacoes.services import deslizar_para_janela
-from nucleo.templatetags.apresentacao import nomes_com_de
+from nucleo.templatetags.apresentacao import com_artigo, com_de, nomes_com_de
 from nucleo.tempo import agora, fuso_parede, hoje_parede, hora_parede
 from pets.models import Pet
 from regioes.models import Regiao
@@ -230,13 +244,64 @@ def _candidatos_movel(reserva, ativos, primeiro, ultimo, evitar):
     return resultado
 
 
-def horarios_livres(reserva, *, evitar=(), agendamentos=None):
+def _intervalo_do_movimento(movimento, minutos_da_vaga):
+    """O `[inicio, fim)` que o `remarcar` grava para o movimento: no fixo, o início
+    novo + a duração já gravada; no móvel, a vaga inteira (regra A, §10.9)."""
+    if isinstance(movimento, MovimentoMovel):
+        return movimento.parada.intervalo(minutos_da_vaga)
+    agendamento = movimento.agendamento
+    return movimento.inicio, movimento.inicio + (agendamento.fim - agendamento.inicio)
+
+
+def _sem_pet_ocupado(reserva, ativos, candidatos):
+    """Tira o plano em que algum pet já tem OUTRO agendamento ativo que cruza o
+    horário novo, em qualquer pet shop — a régua do `_conferir_pet_livre` do
+    `remarcar` (§10.9), lida numa consulta só para a lista inteira. Sem isto, a lista
+    oferece o horário que o toque recusa (T-095, A104; §4.18). Os agendamentos que se
+    movem não contam."""
+    if not candidatos:
+        return candidatos
+    minutos = reserva.fornecedor.duracao_vaga_minutos
+    planos = [
+        [(m.agendamento.pet_id, *_intervalo_do_movimento(m, minutos)) for m in movimentos]
+        for _, movimentos in candidatos
+    ]
+    comeco = min(inicio for plano in planos for _, inicio, _ in plano)
+    final = max(fim for plano in planos for _, _, fim in plano)
+    ocupados = {}
+    for pet_id, inicio, fim in (
+        Agendamento.objects.filter(
+            pet_id__in={a.pet_id for a in ativos}, status__in=STATUS_ATIVOS, inicio__lt=final, fim__gt=comeco
+        )
+        .exclude(pk__in=[a.pk for a in ativos])
+        .values_list("pet_id", "inicio", "fim")
+    ):
+        ocupados.setdefault(pet_id, []).append((inicio, fim))
+    if not ocupados:
+        return candidatos
+    return [
+        candidato
+        for candidato, plano in zip(candidatos, planos, strict=True)
+        if not any(
+            inicio < fim_ocupado and inicio_ocupado < fim
+            for pet_id, inicio, fim in plano
+            for inicio_ocupado, fim_ocupado in ocupados.get(pet_id, ())
+        )
+    ]
+
+
+def horarios_livres(reserva, *, evitar=(), agendamentos=None, pet_livre=True):
     """TODOS os horários livres em que os pets ativos da reserva cabem juntos, com o
     mesmo arranjo de hoje, dentro da antecedência de qualquer agendamento — fora o
     horário atual e os de `evitar`. `[(inicio, movimentos)]`, em ordem de início.
     A remarcação pelo tutor (T-033) lista daqui, por dia. `agendamentos`: o molde,
     no lugar dos pets ativos — os cancelados pelo fechamento do dia (T-035), que
-    voltam numa reserva nova com o mesmo arranjo."""
+    voltam numa reserva nova com o mesmo arranjo.
+
+    `pet_livre`: a lista não oferece o horário em que um dos pets já tem outro
+    agendamento (T-095). O plano do TOQUE pede `False` — o horário escolhido segue
+    para o motor, que diz qual agendamento está no caminho (*"Thor já tem um
+    agendamento às 15h…"*), em vez do *"acabou de ser ocupado"*."""
     ativos = _ativos_da_reserva(reserva) if agendamentos is None else list(agendamentos)
     if not ativos:
         return []
@@ -246,6 +311,8 @@ def horarios_livres(reserva, *, evitar=(), agendamentos=None):
         candidatos = _candidatos_fixo(reserva, ativos, primeiro, ultimo, evitar)
     else:
         candidatos = _candidatos_movel(reserva, ativos, primeiro, ultimo, evitar)
+    if pet_livre:
+        candidatos = _sem_pet_ocupado(reserva, ativos, candidatos)
     return sorted(candidatos, key=lambda c: c[0])
 
 
@@ -491,7 +558,8 @@ def remarcar_pelo_pedido(pedido, inicio, *, ator_user):
     voltaria *"ocupado"* estando livre (`/code-review` da E4, A96)."""
     if not pedido_aberto(pedido):
         raise PedidoEncerrado(MENSAGEM_RESPONDIDO if pedido.estado != PedidoRemarcacao.Estado.ABERTO else MENSAGEM_PASSOU)
-    plano = dict(horarios_livres(pedido.reserva))
+    # Sem o filtro do pet livre: o motor diz qual agendamento está no caminho (A104).
+    plano = dict(horarios_livres(pedido.reserva, pet_livre=False))
     movimentos = plano.get(inicio)
     if movimentos is None:
         raise RemarcacaoInvalida(MENSAGEM_OCUPADO)
@@ -523,35 +591,145 @@ def remarcar_pelo_pedido(pedido, inicio, *, ator_user):
     return travado
 
 
-def cancelar_pelo_pedido(pedido, *, ator_user):
-    """*"Cancelar com estorno integral"* — todos os pets ativos da reserva,
-    `→ CANCELADO`, ator CLIENTE, origem MUDANCA_AGENDA_FORNECEDOR (G61): estorno
-    integral, que no MVP o pet shop devolve pelo Pix (`cancelamentos.md`, topo)."""
+# ─── O cancelar do pedido (T-095, A101) ───
+
+# *"O Thor fica: já chegou ao pet shop."* — o motivo, depois do nome.
+_FICA = {
+    FICA_EM_ANDAMENTO: "o atendimento já começou",
+    FICA_CHEGOU: "já chegou ao pet shop",
+    FICA_NA_VIAGEM: "já está numa viagem do taxi dog",
+    FICA_HORARIO_PASSOU: "o horário já passou",
+}
+
+
+def _nao_sai(agendamento, motivo):
+    """O pedaço da recusa: *"o Thor já chegou ao pet shop"*."""
+    pet = agendamento.pet
+    return {
+        FICA_EM_ANDAMENTO: f"o atendimento {com_de(pet)} já começou",
+        FICA_CHEGOU: f"{com_artigo(pet)} já chegou ao pet shop",
+        FICA_NA_VIAGEM: f"{com_artigo(pet)} já está numa viagem do taxi dog",
+        FICA_HORARIO_PASSOU: f"o horário {com_de(pet)} já passou",
+    }[motivo]
+
+
+def _em_lista(partes):
+    return partes[0] if len(partes) == 1 else f"{', '.join(partes[:-1])} e {partes[-1]}"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class CancelamentoDoPedido:
+    """O que o *"Cancelar com estorno integral"* faz AGORA (decisão da Thábata,
+    19/12/2026 — `cancelamentos.md` §5.5): saem os pets que o cancelamento do tutor
+    cancelaria (`cancelamento.cancelavel`), cada um com o valor inteiro de volta; quem
+    não pode sair (chegou, começou, está numa viagem do taxi dog, o horário passou)
+    fica e é atendido, e o taxi dog segue com ele, sem desconto (P6). A confirmação e o
+    toque leem daqui — o número da tela é o aplicado (§4.18)."""
+
+    previa: Previa | None  # None: nenhum pet sai
+    ficam: tuple  # (agendamento, motivo) de cada pet ativo que não sai, em (inicio, id)
+
+    @property
+    def saem(self):
+        return [linha.agendamento.pet for linha in self.previa.escolhidos] if self.previa else []
+
+    @property
+    def por_que_ficam(self):
+        """*"O Thor fica: já chegou ao pet shop."* — uma frase por pet que fica."""
+        return [f"{capfirst(com_artigo(a.pet))} fica: {_FICA[motivo]}." for a, motivo in self.ficam]
+
+    @property
+    def recusa(self):
+        """Sem pet que saia: *"Não dá para cancelar: o Thor já chegou ao pet shop."* O
+        pet na viagem do taxi dog sai pelo pet shop (G125 (b)), e a frase diz isso."""
+        if self.previa is not None:
+            return None
+        if not self.ficam:  # outra aba cancelou tudo entre a abertura e a leitura (§10.6)
+            return MENSAGEM_NADA_A_CANCELAR
+        texto = f"Não dá para cancelar: {_em_lista([_nao_sai(a, motivo) for a, motivo in self.ficam])}."
+        if any(motivo == FICA_NA_VIAGEM for _, motivo in self.ficam):
+            texto += " Para cancelar, fale com o pet shop."
+        return texto
+
+    @property
+    def numero_da_tela(self):
+        return numero_da_tela(self.previa) if self.previa is not None else None
+
+
+def cancelamento_do_pedido(reserva, momento=None, *, agendamentos=None):
+    """Só lê: quem sai, com que valor, e quem fica e por quê. `agendamentos`: os da
+    reserva, já lidos (todos — o atendido conta para o taxi dog seguir, P6)."""
+    momento = momento or agora()
+    if agendamentos is None:
+        agendamentos = list(reserva.agendamentos.select_related("pet"))
+    ativos = sorted((a for a in agendamentos if a.status in STATUS_ATIVOS), key=lambda a: (a.inicio, a.pk))
+    ficam = tuple((a, motivo) for a in ativos if (motivo := por_que_fica(a, momento)) is not None)
+    try:
+        aplicavel = previa(reserva, None, momento, sem_retencao=True, agendamentos=agendamentos)
+    except CancelamentoInvalido:
+        aplicavel = None
+    return CancelamentoDoPedido(previa=aplicavel, ficam=ficam)
+
+
+def cancelar_pelo_pedido(pedido, *, ator_user, devolvido_visto=None):
+    """*"Cancelar com estorno integral"* — os pets que podem sair (`cancelamento_do_pedido`),
+    `→ CANCELADO`, ator CLIENTE, origem MUDANCA_AGENDA_FORNECEDOR (G61), com 0% gravado:
+    estorno integral, que no MVP o pet shop devolve pelo Pix (`cancelamentos.md`, topo).
+
+    `devolvido_visto`: o número que a confirmação mostrou — se a conta de agora der outro
+    (o pet chegou entre a tela e o toque), nada muda e vem `MENSAGEM_VALOR_MUDOU`, como
+    no cancelar do tutor (§4.18). Sem pet que possa sair, `CancelamentoInvalido` com o
+    porquê. Devolve a `Previa` aplicada."""
     try:
         with traduzindo_concorrencia(), transaction.atomic():
-            # Pet → Reserva → Pedido: a ordem da remarcação acima.
-            _travar_pets_e_reserva(pedido.reserva_id)
+            # Pet → Reserva → Pedido → Agendamentos: a ordem da remarcação acima, e os
+            # agendamentos em (inicio, id), como no cancelar do tutor — o *"Chegou"* e o
+            # *"Começar banho"* travam só o agendamento (§10.7, D4), e a releitura
+            # sob a trava decide quem sai.
+            reserva = _travar_pets_e_reserva(pedido.reserva_id)
             travado = _travar_aberto(pedido)
-            ativos = _ativos_da_reserva(travado.reserva)
+            todos = list(
+                Agendamento.objects.select_for_update(of=("self",))
+                .filter(reserva_id=reserva.pk)
+                .select_related("pet")
+                .order_by("inicio", "id")
+            )
+            ativos = [a for a in todos if a.status in STATUS_ATIVOS]
             if not _ainda_no_horario_atingido(travado, ativos):
                 raise PedidoEncerrado(MENSAGEM_PASSOU)
+            situacao = cancelamento_do_pedido(reserva, agora(), agendamentos=todos)
+            if situacao.previa is None:
+                raise CancelamentoInvalido(situacao.recusa)
+            aplicada = situacao.previa
+            if devolvido_visto is not None and devolvido_visto != numero_da_tela(aplicada):
+                raise CancelamentoInvalido(MENSAGEM_VALOR_MUDOU)
             toque = novo_toque()  # T-073: uma linha no "Devolver pelo Pix"
-            for agendamento in ativos:
+            for linha in aplicada.escolhidos:  # já em (inicio, id)
+                dados = {"retencao_percentual": linha.percentual, "toque": toque}
+                if aplicada.taxi_dog is not None and linha is aplicada.escolhidos[-1]:
+                    # O taxi dog sai com o último pet (P6), e o desfecho fica no evento dele.
+                    dados["taxi_dog_retencao_percentual"] = aplicada.taxi_dog.percentual
                 transicionar(
-                    agendamento,
+                    linha.agendamento,
                     StatusAgendamento.CANCELADO,
                     ator_user=ator_user,
                     ator_tipo=AtorTipo.CLIENTE,
                     origem=Origem.MUDANCA_AGENDA_FORNECEDOR,
-                    dados={"toque": toque},
+                    dados=dados,
                 )
             travado.estado = PedidoRemarcacao.Estado.CANCELADO
             travado.respondido_em = agora()
             travado.save(update_fields=["estado", "respondido_em", "atualizado_em"])
-    except HorarioOcupado as erro:
+    except (TransicaoInvalida, HorarioOcupado) as erro:
+        # Mudou no meio, com tudo travado, ou o deadlock traduzido (§10.6).
         raise RemarcacaoInvalida(MENSAGEM_TENTE_DE_NOVO) from erro
     _depois_da_resposta(travado, ativos)
-    return travado
+    # A rede, como no falecimento (A93; decisão da Thábata, 19/12/2026): o pet numa
+    # viagem não sai por aqui (`cancelavel`), mas se sair, não fica na tela do motorista.
+    from agendamentos.services.taxi_dog import tirar_das_viagens
+
+    tirar_das_viagens([linha.agendamento for linha in aplicada.escolhidos], depois_de="do pedido de remarcação")
+    return aplicada
 
 
 def _depois_da_resposta(pedido, saiu):

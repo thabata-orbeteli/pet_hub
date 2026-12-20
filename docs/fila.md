@@ -216,61 +216,6 @@ lê as duas listas.
 
 **— Telas finais —**
 
-### T-095 · as respostas do tutor que cancelam o que não devem ou dão 500 (A101, A102, A104)
-
-| | |
-|---|---|
-| **Etapa** | E4 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-agenda` · `revisor-financeiro` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Corrigir os três achados que bloqueiam a tag `etapa/E4-fechada`:
-- o *"Cancelar com estorno integral"* do pedido de remarcação, que cancela pet que já está com o
-  pet shop (A101);
-- o valor da contestação, que o tutor lê diferente do cartão do dono (A102);
-- o `PetJaAgendado` sem tratamento nas três remarcações (A104).
-
-> *(19/12/2026, fechamento da E4: `docs/status.md` §15, A101, A102 e A104. Decisão da
-> Thábata: **bloqueia a tag `etapa/E4-fechada`**.)* O A101 foi achado pelas duas metades do
-> `revisor-de-agenda`. O A102 só aparece com a T-034, a T-032 e o cartão da T-073 juntos.
-
-**Referência.** `docs/status.md` §15 · `cancelamentos.md` §3, §4.4 e §5.5 ·
-`docs/arch/concorrencia-agenda.md` §10.6 · `docs/arch/telas.md` §17.11.11 e §17.11.16 ·
-`architecture.md` §4.18 e §4.23 · G125 (b) e A93 (quem tira o pet da viagem).
-
-**Pronto quando.**
-- **A101.** O *"Cancelar com estorno integral"* do pedido só cancela o pet que o cancelamento do
-  tutor cancelaria (`cancelamento.cancelavel`). Ficam fora:
-  - o pet com *"Chegou"*;
-  - o pet `EM_ANDAMENTO`;
-  - o pet numa viagem do taxi dog.
-
-  Testes, com o teste vermelho antes de cada um:
-  - o pet `EM_ANDAMENTO` na mesma reserva não dá 500;
-  - o pet que sai da reserva sai da viagem montada (`taxi_dog.tirar_das_viagens`), como no
-    falecimento;
-  - se não sobra pet a cancelar, a tela diz por quê.
-- **A102.** A tela *"Contestar o não comparecimento"* mostra o mesmo total, o mesmo retido e o
-  mesmo devolvido do cartão *"Devolver pelo Pix"*, com o taxi dog quando é essa declaração que
-  o leva. As duas telas leem uma conta só. O prazo do texto vem de onde o cartão lê.
-
-  Testes:
-  - banho de R$ 80,00 e taxi dog de R$ 20,00, nas duas telas, antes e depois da contestação
-    aceita;
-  - a invariante do cartão nos ramos que hoje estão sem teste: *"remarcou com taxi dog"*
-    (serviços a 0%, taxi dog a 100%), falecimento, recusa por atraso, pedido de remarcação, e
-    *"cancelar parte dos pets e depois Fechar o dia"* (soma ≤ Pix, taxi dog numa linha só).
-- **A104.** O `PetJaAgendado` vira a mensagem na tela, e não 500, nas três portas: o
-  *"Remarcar"* do tutor, o *"Remarcar"* da consulta e o pedido. Cada porta tem o seu teste. O
-  plano não oferece o horário em que o pet já tem outro agendamento (§4.18).
-- tela: as três telas nos três tamanhos, conferidas como diz `claude/testar-telas.md`.
-
-**Para se.** A regra do pedido para a reserva em que só parte dos pets pode ser cancelada não está
-nos documentos (dinheiro, lista de parada) · migration: merge manual.
-
 ### T-049 · fechar a E4
 
 | | |

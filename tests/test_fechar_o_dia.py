@@ -817,7 +817,7 @@ def test_horario_ocupado_no_caminho_e_recusado_sem_criar_nada(cenario, monkeypat
         terceiro.cliente, cenario.fornecedor,
         [ItemFixo(pet=terceiro.pet, inicio=primeiro.inicio, servicos=[base._banho()], profissional=primeiro.profissional)],
     )
-    monkeypatch.setattr(f, "horarios_para_remarcar", lambda _rf: plano)
+    monkeypatch.setattr(f, "horarios_para_remarcar", lambda _rf, **_: plano)  # T-095: o toque passa `pet_livre`
 
     with pytest.raises(RemarcacaoInvalida, match="acabou de ser ocupado"):
         f.remarcar_com_o_pix(rf, inicio, ator_user=cenario.cliente.user)
@@ -876,6 +876,25 @@ def test_o_pet_ja_agendado_no_horario_escolhido_vira_mensagem_na_tela(tutor, cen
     assert "Thor já tem um agendamento" in _texto(resposta.content.decode())
     assert not Reserva.objects.filter(originada_de=cenario.paga).exists()
     assert _rf(cenario.paga).desfecho == ReservaFechada.Desfecho.AGUARDANDO
+
+
+@pytest.mark.django_db
+def test_a_lista_nao_oferece_o_horario_em_que_o_pet_ja_esta_agendado(cenario):
+    """T-095 (A104) — o molde são os pets CANCELADOS pelo fechamento: a lista lê o
+    agendamento novo do Thor e deixa o horário de fora; o plano do toque ainda o tem,
+    para o motor dizer por quê (o controle)."""
+    fechar(cenario)
+    rf = _rf(cenario.paga)
+    inicio, movimentos = f.horarios_para_remarcar(rf)[0]
+    do_thor = next(m for m in movimentos if m.agendamento.pet_id == cenario.pet.pk)
+    colega = cenario.a2 if do_thor.profissional == cenario.a else cenario.a
+    criar_reserva(
+        cenario.cliente, cenario.fornecedor,
+        [ItemFixo(pet=cenario.pet, inicio=do_thor.inicio, servicos=[base._banho()], profissional=colega)],
+    )
+
+    assert inicio not in dict(f.horarios_para_remarcar(rf))
+    assert inicio in dict(f.horarios_para_remarcar(rf, pet_livre=False))
 
 
 # ─── A devolução ───

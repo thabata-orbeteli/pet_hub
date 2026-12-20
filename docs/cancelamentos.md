@@ -502,6 +502,25 @@ outro (`docs/arch/telas.md` §17.11.11, `notificacoes.md` N13):
 > (`docs/arch/modelagem-dados.md` §3.7.4): **estorno integral**, **não conta na confiabilidade do
 > fornecedor** (§8) e **aparece separada nos relatórios**. **Remarcar por esse pedido não consome
 > as 2 remarcações tardias** do cliente (§2.4).
+
+> ✅ **Quem sai no *"Cancelar com estorno integral"*** *(decisão da Thábata, 19/12/2026, T-095 —
+> `docs/status.md` §15, A101)*. O pedido cancela **só os pets que o cancelamento do tutor
+> cancelaria** (§2): o pet com *"Chegou"*, o que já está em atendimento, o que está numa viagem
+> montada do taxi dog e o que já passou do horário **ficam**.
+>
+> - **Cancela quem pode.** Cada pet que sai recebe **o valor dele inteiro** de volta (0%, G61).
+>   Quem fica **é atendido**, e o **taxi dog continua com ele, sem desconto** (P6,
+>   `multiplos-pets.md` §3.5.1) — por isso o valor que volta não inclui o taxi dog enquanto algum
+>   pet ainda vai.
+> - **A confirmação diz quem fica e por quê.** O título traz só quem sai (*"Cancelar o atendimento
+>   da Mel?"*), uma linha por pet que fica (*"O Thor fica: já chegou ao pet shop."*) e o valor que
+>   o pet shop devolve. **O número da tela é o aplicado** (`architecture.md` §4.18): se mudou entre
+>   a tela e o toque, nada é cancelado e a tela mostra o novo.
+> - **Sem pet que possa sair**, o botão não aparece e a tela diz por quê (*"Não dá para cancelar:
+>   o Thor já chegou ao pet shop."*). O pedido continua aberto.
+> - **O pet numa viagem** do taxi dog sai pelo pet shop, que o tira da viagem (G125 (b)). Se um
+>   pet cancelado por esse caminho ainda estiver numa viagem, ele **sai da viagem** depois do
+>   cancelamento — a mesma rede do pet que faleceu (A93) —, para o motorista não buscar quem não vem.
  
 ---
  

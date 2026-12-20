@@ -86,6 +86,12 @@ MENSAGEM_VALOR_MUDOU = "O valor mudou desde que você abriu a tela. Confira de n
 MENSAGEM_ESCOLHA_UM = "Escolha pelo menos um pet para cancelar."
 MENSAGEM_NADA_A_CANCELAR = "Não há o que cancelar nesta reserva."
 
+# Por que um pet ativo NÃO sai num cancelamento agora (`por_que_fica`, T-095).
+FICA_EM_ANDAMENTO = "EM_ANDAMENTO"
+FICA_CHEGOU = "CHEGOU"
+FICA_NA_VIAGEM = "NA_VIAGEM"
+FICA_HORARIO_PASSOU = "HORARIO_PASSOU"
+
 
 class CancelamentoInvalido(Exception):
     """Recusa com mensagem para a tela, como está (§10.6)."""
@@ -212,6 +218,22 @@ def cancelavel(agendamento, momento, *, recusa_por_atraso=False):
     )
 
 
+def por_que_fica(agendamento, momento):
+    """O motivo de o pet ativo (`STATUS_ATIVOS`) NÃO sair num cancelamento agora, ou
+    `None` se sai: a régua do `cancelavel`, dita. Na ordem em que o tutor entende —
+    o atendimento começou, o pet chegou, está numa viagem do taxi dog, o horário
+    passou. A confirmação do pedido de remarcação diz por que o pet fica (T-095)."""
+    if agendamento.status == StatusAgendamento.EM_ANDAMENTO:
+        return FICA_EM_ANDAMENTO
+    if cancelavel(agendamento, momento):
+        return None
+    if agendamento.chegada_real is not None:
+        return FICA_CHEGOU
+    if _na_viagem_do_taxi_dog(agendamento):
+        return FICA_NA_VIAGEM
+    return FICA_HORARIO_PASSOU
+
+
 def _na_viagem_do_taxi_dog(agendamento):
     """O pet já numa viagem montada do taxi dog: a parada guarda a busca e a volta,
     e quem tira o pet dela é o pet shop — a mesma régua da remarcação
@@ -245,10 +267,16 @@ def foi_consultada(reserva):
     ).exists()
 
 
-def previa(reserva, escolhidos_uuid=None, momento=None, *, recusa_por_atraso=False, agendamentos=None):
+def previa(
+    reserva, escolhidos_uuid=None, momento=None, *, recusa_por_atraso=False, sem_retencao=False, agendamentos=None
+):
     """Só lê. `escolhidos_uuid`: os pets marcados; `None` = todos os canceláveis.
     Antes do Pix a reserva cancela inteira (C4 não tem escolha por pet). Levanta
-    `CancelamentoInvalido` se nada é cancelável ou a escolha não bate."""
+    `CancelamentoInvalido` se nada é cancelável ou a escolha não bate.
+
+    `sem_retencao`: 0% em toda linha, o taxi dog incluído — o *"Cancelar com estorno
+    integral"* do pedido de remarcação (G61: quem mudou o horário foi o pet shop). Os
+    pets que saem são os mesmos do cancelamento do tutor (T-095, A101)."""
     momento = momento or agora()
     todos = _em_ordem(reserva, agendamentos)
     possiveis = [a for a in todos if cancelavel(a, momento, recusa_por_atraso=recusa_por_atraso)]
@@ -268,7 +296,7 @@ def previa(reserva, escolhidos_uuid=None, momento=None, *, recusa_por_atraso=Fal
         Linha(
             rotulo=a.pet.nome,
             total_centavos=a.valor_centavos,
-            percentual=percentual_de_retencao(a, momento, recusa_por_atraso=recusa_por_atraso),
+            percentual=0 if sem_retencao else percentual_de_retencao(a, momento, recusa_por_atraso=recusa_por_atraso),
             agendamento=a,
         )
         for a in escolhidos

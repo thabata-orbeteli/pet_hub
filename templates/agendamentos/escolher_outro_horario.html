@@ -19,19 +19,30 @@
     {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
 
     {% if confirmar_cancelamento %}
+    {% comment %}T-095 (A101; `cancelamentos.md` §5.5): saem só os pets que o cancelamento do tutor cancelaria; quem fica, e por quê, aparece; o valor é o que sai (sem o taxi dog que segue com quem fica), e o toque leva esse número (§4.18).{% endcomment %}
+    {% with c=cancelamento p=cancelamento.previa %}
     <section class="rounded-xl border border-border bg-surface-raised p-4" data-confirmar-cancelamento>
-        <h2 class="font-display text-lg font-bold">Cancelar o atendimento {{ r.animais|nomes_com_de }}?</h2>
+        {% if p %}
+        <h2 class="font-display text-lg font-bold">Cancelar o atendimento {{ c.saem|nomes_com_de }}?</h2>
+        {% for frase in c.por_que_ficam %}<p class="mt-2 text-base" data-fica>{{ frase }}</p>{% endfor %}
         <p class="mt-2 text-base">Não é cobrado nada: foi o pet shop que mudou o horário.</p>
-        {% if r.total_centavos %}
-        <p class="mt-3 flex items-baseline justify-between gap-3 text-base"><span>O {{ f.nome }} devolve pelo Pix</span><span class="font-display text-lg font-bold">{{ r.total_centavos|reais }}</span></p>
+        {% if p.taxi_dog_segue %}<p class="mt-2 text-sm text-text-main" data-taxi-dog-segue>O taxi dog continua para quem fica, sem desconto: a ida acontece do mesmo jeito.</p>{% endif %}
+        {% if not p.antes_do_pix %}
+        <p class="mt-3 flex items-baseline justify-between gap-3 text-base" data-devolve><span>O {{ f.nome }} devolve pelo Pix</span><span class="whitespace-nowrap font-display text-lg font-bold">{{ p.devolvido_centavos|reais }}</span></p>
         <p class="text-sm text-text-muted">Em até 24 horas, fora da {{ BRAND.name }}. Se não chegar, fale com o pet shop.</p>
         {% endif %}
         <form method="post" class="mt-4 flex flex-wrap items-center gap-3">
             {% csrf_token %}
+            <input type="hidden" name="devolvido" value="{{ c.numero_da_tela }}">
             <button type="submit" name="acao" value="cancelar" class="inline-flex min-h-toque items-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Cancelar com estorno integral</button>
             <a href="?" class="inline-flex min-h-toque items-center px-2 font-semibold text-brand-primary">Manter agendamento</a>
         </form>
+        {% else %}
+        {% if erro != c.recusa %}<p class="text-base font-semibold" data-nao-da>{{ c.recusa }}</p>{% endif %}
+        <a href="?" class="mt-2 inline-flex min-h-toque items-center font-semibold text-brand-primary">Voltar</a>
+        {% endif %}
     </section>
+    {% endwith %}
     {% else %}
     <form method="post" class="space-y-4">
         {% csrf_token %}

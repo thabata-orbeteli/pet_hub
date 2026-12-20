@@ -96,14 +96,15 @@ def situacao(reserva, momento=None, *, origem=Origem.CLIENTE):
     )
 
 
-def opcoes(reserva, situacao_=None, *, origem=Origem.CLIENTE):
+def opcoes(reserva, situacao_=None, *, origem=Origem.CLIENTE, pet_livre=True):
     """Os horários livres para esta reserva, em ordem: `[(inicio, movimentos)]`.
     Vazio quando a remarcação não é possível ou as tardias acabaram; na tardia, só
-    até o limite de 30 dias da data original."""
+    até o limite de 30 dias da data original. `pet_livre`: o de `horarios_livres` —
+    o toque pede `False`, para o motor dizer por que o pet não pode ir."""
     situacao_ = situacao_ or situacao(reserva, origem=origem)
     if not situacao_.remarcavel or situacao_.esgotada:
         return []
-    livres = horarios_livres(reserva)
+    livres = horarios_livres(reserva, pet_livre=pet_livre)
     if situacao_.limite is not None:
         livres = [c for c in livres if c[0].astimezone(fuso_parede()).date() <= situacao_.limite]
     return livres
@@ -116,7 +117,7 @@ def remarcar_para(reserva, inicio, *, ator_user, origem=Origem.CLIENTE):
     situacao_ = situacao(reserva, origem=origem)
     if not situacao_.remarcavel:
         raise RemarcacaoInvalida(situacao_.motivo)
-    movimentos = dict(opcoes(reserva, situacao_, origem=origem)).get(inicio)
+    movimentos = dict(opcoes(reserva, situacao_, origem=origem, pet_livre=False)).get(inicio)
     if movimentos is None:
         if situacao_.esgotada:
             raise RemarcacaoInvalida(
