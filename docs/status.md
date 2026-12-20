@@ -622,8 +622,9 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 >   dois testes entram nas tarefas que mexem nesses códigos: a guarda na T-096 e os ramos do
 >   cartão na T-095.
 >
-> **O item 4, a tag `etapa/E4-fechada`, espera a T-095.** *(19/12/2026: a T-095 corrigiu o A101,
-> o A102 e o A104; a tag espera o merge dela.)*
+> **Fechada em 20/12/2026 (item 4):** a T-095 (#195) entrou e corrigiu o A101, o A102 e o A104, e
+> a tag **`etapa/E4-fechada`** está em `d3b8ab7`, o commit revisado. O recorte da E7 (T-051)
+> começa nela.
 
 | # | Achado do `/code-review` | Onde | Encaminhamento |
 |---|---|---|---|
