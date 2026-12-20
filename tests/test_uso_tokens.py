@@ -19,14 +19,14 @@ MARCA = "CONTEUDO-QUE-NAO-PODE-SAIR"
 HOJE = datetime.datetime.now().astimezone()
 
 
-def _ts(dias_atras=0):
-    return (HOJE - datetime.timedelta(days=dias_atras)).isoformat()
+def _ts(dias_atras=0, hoje=None):
+    return ((hoje or HOJE) - datetime.timedelta(days=dias_atras)).isoformat()
 
 
 def resposta(msg_id, req, modelo="claude-opus-5-5", entrada=10, saida=100, criacao=1000,
-             leitura=5000, dias_atras=0):
+             leitura=5000, dias_atras=0, hoje=None):
     return {
-        "type": "assistant", "timestamp": _ts(dias_atras), "requestId": req,
+        "type": "assistant", "timestamp": _ts(dias_atras, hoje), "requestId": req,
         "message": {
             "id": msg_id, "model": modelo,
             "content": [{"type": "text", "text": f"resposta {MARCA}"}],
@@ -92,12 +92,17 @@ def test_conta_cada_resposta_uma_vez_e_separa_a_origem(tmp_path):
 
 
 def test_corta_pelos_dias(tmp_path):
+    """Com a hora parada ao meio-dia, e o script no mesmo dia (`--hoje`): o `HOJE` do
+    módulo nasce quando a suíte começa, e o CI que atravessava a meia-noite falhava aqui."""
+    meio_dia = datetime.datetime(2026, 12, 10, 12, 0).astimezone()
+    hoje = ("--hoje", "2026-12-10")
     repo, projetos, pasta, fila = montar(tmp_path)
-    escrever(pasta / "s.jsonl", resposta("a", "1", dias_atras=0),
-             resposta("b", "2", dias_atras=6), resposta("c", "3", dias_atras=7))
+    escrever(pasta / "s.jsonl", resposta("a", "1", dias_atras=0, hoje=meio_dia),
+             resposta("b", "2", dias_atras=6, hoje=meio_dia),
+             resposta("c", "3", dias_atras=7, hoje=meio_dia))
 
-    assert "| claude-opus-5-5 | 2 |" in rodar(repo, projetos, fila)  # 7 dias, hoje incluso
-    assert "| claude-opus-5-5 | 1 |" in rodar(repo, projetos, fila, "--dias", "1")
+    assert "| claude-opus-5-5 | 2 |" in rodar(repo, projetos, fila, *hoje)  # 7 dias, hoje incluso
+    assert "| claude-opus-5-5 | 1 |" in rodar(repo, projetos, fila, *hoje, "--dias", "1")
 
 
 def test_worktree_entra_e_outro_repositorio_nao(tmp_path):

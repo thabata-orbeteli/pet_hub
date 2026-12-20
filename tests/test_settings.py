@@ -697,6 +697,103 @@ def test_sem_o_filtro_o_ip_vaza_pelos_cabecalhos_do_cloudflare(eventos_do_sentry
     assert "True-Client-Ip" in achados
 
 
+# ─── O que foi digitado na busca não chega ao Sentry pela URL da página anterior ───
+#
+# O `Referer` e o `HX-Current-URL` (o htmx manda em todo request) levam a URL inteira
+# da página de onde o request saiu: o telefone da busca de clientes da equipe
+# (`?q=`, T-073) ou o CEP de um link com `?cep=`. Sai o cabeçalho, não só a query.
+
+TELEFONE_DIGITADO = "11987654321"
+CABECALHOS_COM_URL = {
+    "HTTP_REFERER": f"https://x/equipe/clientes/?q={TELEFONE_DIGITADO}",
+    "HTTP_HX_CURRENT_URL": f"https://x/busca/?cep={CEP}",
+}
+
+
+def _erro_500_depois_de_uma_busca(eventos, monkeypatch):
+    """O erro acontece no request seguinte ao da busca: o valor digitado só está
+    na URL da página anterior."""
+
+    def banco_caiu(_cep):
+        raise RuntimeError("o banco caiu")
+
+    monkeypatch.setattr(views_da_busca, "resolver_cidade_por_cep", banco_caiu)
+
+    assert _post_pelo_wsgi("/busca/regiao/", {"cep": CEP_DIGITADO}, **CABECALHOS_COM_URL) == 500
+    assert any("o banco caiu" in json.dumps(evento) for evento in eventos)  # o 500 chegou
+
+
+@pytest.mark.django_db
+def test_erro_depois_de_uma_busca_vai_ao_sentry_sem_o_que_foi_digitado(eventos_do_sentry, monkeypatch):
+    _erro_500_depois_de_uma_busca(eventos_do_sentry, monkeypatch)
+
+    assert _onde_aparece(eventos_do_sentry, TELEFONE_DIGITADO, CEP) == []
+    cabecalhos = {nome.lower() for evento in eventos_do_sentry for nome in evento["request"]["headers"]}
+    assert cabecalhos  # os outros cabeçalhos continuam no evento
+    assert not cabecalhos & {"referer", "hx-current-url"}
+
+
+@pytest.mark.django_db
+def test_sem_o_filtro_a_busca_vaza_pela_url_da_pagina_anterior(eventos_do_sentry, monkeypatch):
+    """Controle positivo: o SDK não limpa nenhum dos dois — a ausência acima vem
+    do `before_send`."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "before_send", None)
+
+    _erro_500_depois_de_uma_busca(eventos_do_sentry, monkeypatch)
+
+    achados = " ".join(_onde_aparece(eventos_do_sentry, TELEFONE_DIGITADO, CEP))
+    assert "headers.Referer" in achados
+    assert "headers.Hx-Current-Url" in achados
+
+
+@pytest.mark.parametrize("filtro", ["_sem_detalhe_do_postgres", "_sem_viacep_na_transacao"])
+def test_os_dois_filtros_tiram_a_url_da_pagina_anterior(reload_settings, filtro):
+    """O evento de erro e o da transação, com o nome do cabeçalho em qualquer caixa."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    url = f"https://x/equipe/clientes/?q={TELEFONE_DIGITADO}"
+    evento = {"request": {"headers": {"Host": "x", "Referer": url, "referer": url, "HX-Current-URL": url}}}
+
+    assert getattr(fresh, filtro)(evento, {})["request"]["headers"] == {"Host": "x"}
+
+
+# ─── O pedido recusado pelo Django não leva a query no `extra.request` ───
+#
+# O `DisallowedHost` (e todo `SuspiciousOperation`) vai ao log `django.security.*` com
+# `extra={"request": request}`, e o `repr` do request é a URL com a query.
+
+
+def _link_com_cep_por_um_dominio_de_fora(eventos):
+    status = _post_pelo_wsgi(f"/busca/?cep={CEP}", {}, HTTP_HOST="dominio-de-fora.example")
+
+    assert status == 400
+    assert [evento["logger"] for evento in eventos] == ["django.security.DisallowedHost"]  # o aviso chegou
+
+
+def test_pedido_recusado_vai_ao_sentry_sem_a_query(eventos_do_sentry):
+    _link_com_cep_por_um_dominio_de_fora(eventos_do_sentry)
+
+    assert _onde_aparece(eventos_do_sentry, CEP) == []
+    assert "dominio-de-fora.example" in json.dumps(eventos_do_sentry[0]["logentry"])  # o aviso ainda diz o motivo
+
+
+def test_sem_o_filtro_o_pedido_recusado_vaza_a_query_pelo_extra(eventos_do_sentry, monkeypatch):
+    """Controle positivo: a ausência acima vem do `before_send`."""
+    monkeypatch.setitem(sentry_sdk.get_client().options, "before_send", None)
+
+    _link_com_cep_por_um_dominio_de_fora(eventos_do_sentry)
+
+    assert "extra.request" in " ".join(_onde_aparece(eventos_do_sentry, CEP))
+
+
+def test_o_breadcrumb_de_log_perde_o_request_e_guarda_o_resto(reload_settings):
+    """O mesmo log vira breadcrumb do próximo evento, com o `extra` em `data`."""
+    fresh = reload_settings({"DJANGO_SECRET_KEY": "chave-de-teste-qualquer"})
+    data = {"status_code": 400, "request": f"<WSGIRequest: GET '/busca/?cep={CEP}'>"}
+    de_log = {"type": "log", "category": "django.security.DisallowedHost", "message": "x", "data": data}
+
+    assert fresh._sem_breadcrumb_do_viacep(de_log, {})["data"] == {"status_code": 400}
+
+
 # ─── A20: com o tracing ligado, o CEP não vai no span do ViaCEP (T-040) ───
 
 
@@ -717,7 +814,8 @@ def _busca_com_o_tracing_ligado(monkeypatch):
     )
     monkeypatch.setattr("regioes.cep.consultar_cep", viacep.consultar_cep)
 
-    assert _post_pelo_wsgi("/busca/regiao/", {"cep": CEP_DIGITADO}, **CABECALHOS_COM_IP) == 302
+    cabecalhos = {**CABECALHOS_COM_IP, **CABECALHOS_COM_URL}
+    assert _post_pelo_wsgi("/busca/regiao/", {"cep": CEP_DIGITADO}, **cabecalhos) == 302
 
     transacoes = sentry_sdk.get_client().transport.transacoes
     assert transacoes  # o tracing ligou de fato
@@ -730,7 +828,7 @@ def _busca_com_o_tracing_ligado(monkeypatch):
 def test_com_o_tracing_ligado_a_transacao_vai_sem_o_cep_e_sem_o_ip(eventos_do_sentry, monkeypatch):
     transacoes = _busca_com_o_tracing_ligado(monkeypatch)
 
-    assert _onde_aparece(transacoes, CEP, CEP_DIGITADO, IP_DO_VISITANTE) == []
+    assert _onde_aparece(transacoes, CEP, CEP_DIGITADO, IP_DO_VISITANTE, TELEFONE_DIGITADO) == []
 
 
 @pytest.mark.django_db
