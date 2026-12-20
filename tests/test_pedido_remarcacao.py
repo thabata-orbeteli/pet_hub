@@ -18,6 +18,7 @@ Relógio da fixture `relogio`: quarta, 16/09/2026, 9h de parede.
 
 import datetime
 import re
+from types import SimpleNamespace
 
 import pytest
 from django.urls import reverse
@@ -31,10 +32,20 @@ from agendamentos.models import (
     ParadaMovel,
     PedidoRemarcacao,
     RegraDisponibilidade,
+    Reserva,
+    SentidoViagem,
     StatusAgendamento,
     TipoEvento,
+    ViagemTaxiDog,
 )
+from agendamentos.models.taxi_dog import ParadaTaxiDog
+from agendamentos.services import cancelamento as servico_cancelamento
+from agendamentos.services import pedido_remarcacao as servico_pedido
+from agendamentos.services.cancelamento import CancelamentoInvalido
+from agendamentos.services.fila_do_dia import comecar_atendimento, marcar_chegada
 from agendamentos.services.parada_movel import editar_parada, vagas_livres_movel
+from agendamentos.services.reserva import criar_reserva
+from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem
 from agendamentos.services.pedido_remarcacao import (
     MENSAGEM_OCUPADO,
     QUANTOS_OUTROS,
@@ -60,14 +71,21 @@ from agendamentos.services.vagas_e_horarios import (
 from fornecedores.models import Profissional
 from notificacoes.models import MensagemEnviada, MotivoSupressao, StatusEntrega, TipoMensagem
 from nucleo.parametros import REGISTRO, Parametro
+from nucleo.templatetags.apresentacao import reais
 from nucleo.tempo import fuso_parede, instante_local
+from pets.models import Pet, Sexo
 from tests.apoio_agenda import criar_agendamento
+from tests import test_reserva as base
+from tests.test_remarcacao import do_pet, pagar
+from tests.test_reserva import item_fixo, local_, segundo_pet
 from tests import test_vagas_e_horarios as vagas
 from tests.test_vagas_e_horarios import SEGUNDA, SEGUNDA_2, linha, padrao, parada_em
 
 # As fixtures da tela de vagas (o móvel com 3 vans e a loja das 9h às 18h).
 movel = vagas.movel
 loja = vagas.loja
+# O fixo da E2.4 (Thor e a Amanda), para as reservas de dois pets da T-095.
+fixo = base.fixo
 
 H = datetime.time
 
@@ -667,7 +685,9 @@ def test_a_pagina_do_tutor_cancela_com_confirmacao(client, loja, pedido_do_thor)
     client.force_login(loja.cliente.user)
 
     confirmar = client.get(_url(pedido_do_thor, cancelar=1)).text
-    resposta = client.post(_url(pedido_do_thor), {"acao": "cancelar"}, follow=True)
+    # T-095 — o toque leva o número que a confirmação mostrou (§4.18).
+    devolvido = re.search(r'name="devolvido" value="(-?\d+)"', confirmar).group(1)
+    resposta = client.post(_url(pedido_do_thor), {"acao": "cancelar", "devolvido": devolvido}, follow=True)
 
     assert "devolve pelo Pix" in confirmar
     assert "Agendamento cancelado." in resposta.text
@@ -702,3 +722,276 @@ def test_o_selo_remarcacao_pedida_na_lista_do_tutor_e_na_agenda_do_dono(client, 
     cancelar_pelo_pedido(pedido_do_thor, ator_user=loja.cliente.user)
     client.force_login(loja.cliente.user)
     assert "Remarcação pedida" not in client.get(reverse("meus_agendamentos")).text
+
+
+# ═══════════════════════ T-095 — o cancelar e o remarcar do pedido ═══════════════════════
+#
+# `docs/status.md` §15, A101 e A104. O *"Cancelar com estorno integral"* só cancela quem o
+# cancelamento do tutor cancelaria (`cancelamento.cancelavel`); quem fica é atendido, e o taxi
+# dog segue com ele (decisão da Thábata, 19/12/2026 — `cancelamentos.md` §5.5).
+
+
+def _sem_tags(html):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+
+
+def _status(*agendamentos):
+    return [type(a).objects.get(pk=a.pk).status for a in agendamentos]
+
+
+def _cancelamento_de(agendamento):
+    return AgendamentoEvento.objects.get(
+        agendamento=agendamento, tipo=TipoEvento.TRANSICAO, para_status=StatusAgendamento.CANCELADO
+    )
+
+
+@pytest.fixture
+def pedido_da_mel(fixo):
+    """O Thor às 10h e a Mel às 11h, da mesma tutora, com taxi dog de R$ 20,00 e o Pix
+    confirmado. A mudança do dono atingiu o horário da Mel: o pedido vale até as 11h."""
+    mel = segundo_pet(fixo.cliente)
+    Pet.objects.filter(pk=fixo.pet.pk).update(sexo=Sexo.MACHO)
+    Pet.objects.filter(pk=mel.pk).update(sexo=Sexo.FEMEA)
+    type(fixo.fornecedor).objects.filter(pk=fixo.fornecedor.pk).update(deslocamento_medio_minutos=20)
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10), item_fixo(mel, 11)])
+    Reserva.objects.filter(pk=reserva.pk).update(taxi_dog=True, taxi_dog_valor_centavos=2000)
+    reserva.refresh_from_db()
+    pagar(reserva)
+    pedido = pedir_remarcacao(
+        reserva.pk,
+        local_(11),
+        pedido_por=fixo.membro_dono_a.user,
+        alcance=PedidoRemarcacao.Alcance.PARA_SEMPRE,
+        mudanca="mudou o horário de vez",
+    )
+    return SimpleNamespace(
+        f=fixo,
+        dono=fixo.membro_dono_a,
+        cliente=fixo.cliente,
+        reserva=reserva,
+        pedido=pedido,
+        thor=do_pet(reserva, fixo.pet),
+        mel=do_pet(reserva, mel),
+    )
+
+
+def _thor_na_ida(p):
+    """O Thor numa ida montada do taxi dog, ainda sem toque do motorista; a Mel fora dela."""
+    jorge = Profissional.objects.create(fornecedor=p.f.fornecedor, nome="Jorge", dirige=True)
+    ida = criar_viagem(
+        fornecedor=p.f.fornecedor,
+        veiculo=p.f.veiculo_a,
+        motorista=jorge,
+        data=base.DIA,
+        sentido=SentidoViagem.IDA,
+        janela_inicio=local_(9, 20),
+        janela_fim=local_(9, 30),
+    )
+    adicionar_pet(ida, p.thor)
+    return ida
+
+
+@pytest.mark.django_db
+def test_com_um_pet_em_andamento_o_cancelar_do_pedido_tira_so_o_outro_e_nao_da_500(pedido_da_mel, client, relogio):
+    """A101 — o Thor já está no banho (`EM_ANDAMENTO`): o toque cancela só a Mel, com o
+    valor dela inteiro de volta. Antes, a transição do Thor levantava `TransicaoInvalida`,
+    e o pedido dava 500 a cada toque."""
+    p = pedido_da_mel
+    relogio.momento = local_(10, 5)
+    marcar_chegada(p.dono, p.thor.uuid)
+    comecar_atendimento(p.dono, p.thor.uuid)
+    client.force_login(p.cliente.user)
+
+    resposta = client.post(_url(p.pedido), {"acao": "cancelar", "devolvido": p.mel.valor_centavos}, follow=True)
+
+    assert resposta.status_code == 200
+    assert f"devolve {reais(p.mel.valor_centavos)} pelo Pix" in _sem_tags(resposta.text)
+    assert _status(p.thor, p.mel) == [StatusAgendamento.EM_ANDAMENTO, StatusAgendamento.CANCELADO]
+    evento = _cancelamento_de(p.mel)
+    assert (evento.ator_tipo, evento.origem, evento.dados["retencao_percentual"]) == (
+        AtorTipo.CLIENTE,
+        Origem.MUDANCA_AGENDA_FORNECEDOR,
+        0,
+    )
+    p.pedido.refresh_from_db()
+    assert p.pedido.estado == PedidoRemarcacao.Estado.CANCELADO
+
+
+@pytest.mark.django_db
+def test_o_pet_que_ja_chegou_fica_e_o_taxi_dog_segue_com_ele(pedido_da_mel, relogio):
+    """A101 — o Thor com *"Chegou"* está com o pet shop: fica `AGENDADO`, e o taxi dog
+    continua com ele, sem desconto (P6). A Mel sai com o valor dela inteiro."""
+    p = pedido_da_mel
+    relogio.momento = local_(9, 55)
+    marcar_chegada(p.dono, p.thor.uuid)
+
+    aplicada = cancelar_pelo_pedido(p.pedido, ator_user=p.cliente.user)
+
+    assert _status(p.thor, p.mel) == [StatusAgendamento.AGENDADO, StatusAgendamento.CANCELADO]
+    assert (aplicada.devolvido_centavos, aplicada.taxi_dog, aplicada.taxi_dog_segue) == (
+        p.mel.valor_centavos,
+        None,
+        True,
+    )
+    assert "taxi_dog_retencao_percentual" not in _cancelamento_de(p.mel).dados
+
+
+@pytest.mark.django_db
+def test_o_pet_na_viagem_do_taxi_dog_fica_e_a_parada_tambem(pedido_da_mel):
+    """A101 — o Thor numa ida montada: quem o tira da viagem é o pet shop (G125 (b)). Ele
+    fica `AGENDADO` e na viagem; a Mel sai."""
+    p = pedido_da_mel
+    ida = _thor_na_ida(p)
+
+    cancelar_pelo_pedido(p.pedido, ator_user=p.cliente.user)
+
+    assert _status(p.thor, p.mel) == [StatusAgendamento.AGENDADO, StatusAgendamento.CANCELADO]
+    assert list(ParadaTaxiDog.objects.filter(viagem=ida).values_list("agendamento_id", flat=True)) == [p.thor.pk]
+
+
+@pytest.mark.django_db
+def test_o_pet_cancelado_pelo_pedido_sai_da_viagem_montada(pedido_da_mel, monkeypatch):
+    """A rede, como no falecimento (A93; decisão da Thábata, 19/12/2026): o pet que o pedido
+    cancela não fica na tela do motorista (§4.23). Pelo `cancelavel`, o pet na viagem não
+    sai; aqui a régua é forçada para provar a rede — a parada sai, e a viagem que ficou
+    vazia é desfeita."""
+    p = pedido_da_mel
+    ida = _thor_na_ida(p)
+    monkeypatch.setattr(servico_cancelamento, "_na_viagem_do_taxi_dog", lambda _agendamento: False)
+
+    cancelar_pelo_pedido(p.pedido, ator_user=p.cliente.user)
+
+    assert _status(p.thor, p.mel) == [StatusAgendamento.CANCELADO, StatusAgendamento.CANCELADO]
+    assert not ViagemTaxiDog.objects.filter(pk=ida.pk).exists()
+
+
+@pytest.mark.django_db
+def test_sem_pet_que_possa_sair_a_tela_diz_por_que_e_nada_muda(client, loja, pedido_do_thor, relogio):
+    """A101 — o Thor já chegou: não há quem cancelar. A confirmação diz por quê, sem o
+    botão, e o toque da aba velha não muda nada — o pedido segue aberto."""
+    Pet.objects.filter(pk=loja.pet.pk).update(sexo=Sexo.MACHO)
+    thor = pedido_do_thor.reserva.agendamentos.get()
+    relogio.momento = local(SEGUNDA, 15, 55)
+    marcar_chegada(loja.membro_dono_a, thor.uuid)
+    client.force_login(loja.cliente.user)
+
+    confirmar = client.get(_url(pedido_do_thor, cancelar=1)).text
+    resposta = client.post(_url(pedido_do_thor), {"acao": "cancelar", "devolvido": "0"})
+
+    motivo = "Não dá para cancelar: o Thor já chegou ao pet shop."
+    assert motivo in _sem_tags(confirmar)
+    assert 'value="cancelar"' not in confirmar
+    assert motivo in _sem_tags(resposta.text)
+    assert _status(thor) == [StatusAgendamento.AGENDADO]
+    pedido_do_thor.refresh_from_db()
+    assert pedido_do_thor.estado == PedidoRemarcacao.Estado.ABERTO
+
+
+@pytest.mark.django_db
+def test_a_confirmacao_parcial_diz_quem_fica_e_o_valor_que_volta(pedido_da_mel, client, relogio):
+    """Decisão da Thábata (19/12/2026): o título só com quem sai, a linha de quem fica e por
+    quê, e o valor que volta — o da Mel, sem o taxi dog, que segue com o Thor."""
+    p = pedido_da_mel
+    relogio.momento = local_(9, 55)
+    marcar_chegada(p.dono, p.thor.uuid)
+    client.force_login(p.cliente.user)
+
+    texto = _sem_tags(client.get(_url(p.pedido, cancelar=1)).text)
+
+    assert "Cancelar o atendimento da Mel?" in texto
+    assert "O Thor fica: já chegou ao pet shop." in texto
+    assert f"O {p.f.fornecedor.nome} devolve pelo Pix {reais(p.mel.valor_centavos)}" in texto
+
+
+@pytest.mark.django_db
+def test_o_valor_que_a_confirmacao_mostrou_e_o_aplicado(pedido_da_mel, relogio):
+    """§4.18 — a confirmação abriu com os dois pets e o taxi dog; o Thor chegou antes do
+    toque. Nada é cancelado, e o tutor vê o número novo antes de decidir."""
+    p = pedido_da_mel
+    relogio.momento = local_(9, 50)
+    visto = p.thor.valor_centavos + p.mel.valor_centavos + 2000
+    marcar_chegada(p.dono, p.thor.uuid)
+
+    with pytest.raises(CancelamentoInvalido, match="O valor mudou"):
+        cancelar_pelo_pedido(p.pedido, ator_user=p.cliente.user, devolvido_visto=visto)
+
+    assert _status(p.thor, p.mel) == [StatusAgendamento.AGENDADO, StatusAgendamento.AGENDADO]
+    p.pedido.refresh_from_db()
+    assert p.pedido.estado == PedidoRemarcacao.Estado.ABERTO
+
+
+@pytest.mark.django_db
+def test_remarcar_pelo_pedido_para_o_horario_em_que_o_pet_ja_esta_agendado_diz_por_que(fixo, client):
+    """A104 — a sugestão das 15h, e o Thor ganhou banho às 15h noutro pet shop: o toque
+    volta com a mensagem do motor, e o pedido segue aberto. Nunca 500 (§10.6)."""
+    reserva = pagar(criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]))
+    pedido = pedir_remarcacao(
+        reserva.pk,
+        local_(10),
+        pedido_por=fixo.membro_dono_a.user,
+        alcance=PedidoRemarcacao.Alcance.PARA_SEMPRE,
+        mudanca="mudou o horário de vez",
+    )
+    criar_agendamento(
+        fixo,
+        local_(15),
+        local_(16),
+        reserva=fixo.reserva_b_fixo,
+        profissional=fixo.profissional_b,
+        status=StatusAgendamento.AGENDADO,
+    )
+    client.force_login(fixo.cliente.user)
+
+    resposta = client.post(_url(pedido), {"acao": "remarcar", "inicio": local_(15).isoformat()})
+
+    assert resposta.status_code == 200
+    assert "Thor já tem um agendamento às 15h nesse dia" in _sem_tags(resposta.text)
+    pedido.refresh_from_db()
+    assert pedido.estado == PedidoRemarcacao.Estado.ABERTO
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("pix_no_meio", [False, True])
+def test_antes_do_pix_a_tela_nao_tem_valor_e_o_pix_confirmado_no_meio_recusa(fixo, pix_no_meio):
+    """§4.18 — antes do Pix a confirmação não mostra valor (`-1`, como o C4) e o toque
+    cancela; se o dono confirma o Pix entre a tela e o toque, o número muda e nada é
+    cancelado."""
+    reserva = criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)])
+    pedido = pedir_remarcacao(
+        reserva.pk,
+        local_(10),
+        pedido_por=fixo.membro_dono_a.user,
+        alcance=PedidoRemarcacao.Alcance.PARA_SEMPRE,
+        mudanca="mudou o horário de vez",
+    )
+    mostrado = servico_pedido.cancelamento_do_pedido(reserva).numero_da_tela
+    assert mostrado == -1
+    thor = reserva.agendamentos.get()
+    if pix_no_meio:
+        pagar(reserva)
+        with pytest.raises(CancelamentoInvalido, match="O valor mudou"):
+            cancelar_pelo_pedido(pedido, ator_user=fixo.cliente.user, devolvido_visto=mostrado)
+        assert _status(thor) == [StatusAgendamento.AGENDADO]
+    else:
+        cancelar_pelo_pedido(pedido, ator_user=fixo.cliente.user, devolvido_visto=mostrado)
+        assert _status(thor) == [StatusAgendamento.CANCELADO]
+
+
+@pytest.mark.django_db
+def test_as_sugestoes_do_pedido_nao_trazem_o_horario_em_que_o_pet_ja_esta_agendado(fixo):
+    """A104 — a N13 grava as sugestões de `horarios_parecidos`: o horário em que o Thor
+    já tem banho noutro pet shop sai; sem esse banho, era a primeira (o controle)."""
+    reserva = pagar(criar_reserva(fixo.cliente, fixo.fornecedor, [item_fixo(fixo.pet, 10)]))
+    primeira, _ = servico_pedido.horarios_parecidos(reserva, servico_pedido.QUANTAS_SUGESTOES)[0]
+    criar_agendamento(
+        fixo,
+        primeira,
+        primeira + datetime.timedelta(hours=1),
+        reserva=fixo.reserva_b_fixo,
+        profissional=fixo.profissional_b,
+        status=StatusAgendamento.AGENDADO,
+    )
+
+    inicios = [inicio for inicio, _ in servico_pedido.horarios_parecidos(reserva, servico_pedido.QUANTAS_SUGESTOES)]
+
+    assert primeira not in inicios and len(inicios) == servico_pedido.QUANTAS_SUGESTOES

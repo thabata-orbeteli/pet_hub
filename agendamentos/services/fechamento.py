@@ -600,12 +600,14 @@ def _moldes(reserva_fechada):
     )
 
 
-def horarios_para_remarcar(reserva_fechada):
+def horarios_para_remarcar(reserva_fechada, *, pet_livre=True):
     """`[(inicio, movimentos)]`: os horários livres do mesmo pet shop para os mesmos
-    pets, juntos e com o mesmo arranjo (`pedido_remarcacao.horarios_livres`)."""
+    pets, juntos e com o mesmo arranjo (`pedido_remarcacao.horarios_livres`). A lista
+    não oferece o horário em que um dos pets já tem outro agendamento; o toque pede
+    `pet_livre=False`, e quem recusa, dizendo por quê, é o `_conferir_pet_livre`."""
     if not ainda_pode_remarcar(reserva_fechada):
         return []
-    return horarios_livres(reserva_fechada.reserva, agendamentos=_moldes(reserva_fechada))
+    return horarios_livres(reserva_fechada.reserva, agendamentos=_moldes(reserva_fechada), pet_livre=pet_livre)
 
 
 def _conferir_decisao(travada, momento):
@@ -622,7 +624,7 @@ def remarcar_com_o_pix(reserva_fechada, inicio, *, ator_user):
     pets, serviços e valor — o Pix pago vai com ela (`originada_de` = a fechada).
     Conferida como a remarcação (T-027): a antecedência, "uma ida só", o pet livre e o
     recurso, sob os locks; ocupado no caminho, `MENSAGEM_OCUPADO`. Devolve a reserva nova."""
-    plano = dict(horarios_para_remarcar(reserva_fechada))
+    plano = dict(horarios_para_remarcar(reserva_fechada, pet_livre=False))
     movimentos = plano.get(inicio)
     if movimentos is None:
         if not ainda_pode_remarcar(reserva_fechada):

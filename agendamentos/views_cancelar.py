@@ -128,7 +128,7 @@ def cancelar_reserva(request, reserva_uuid):
         except CancelamentoInvalido as recusa:
             erro = str(recusa)
         else:
-            messages.success(request, _mensagem_do_cancelado(aplicada, fornecedor))
+            messages.success(request, mensagem_do_cancelado(aplicada, fornecedor))
             return detalhe
 
     marcados = request.GET.getlist("pet") or None
@@ -182,7 +182,9 @@ def cancelar_reserva(request, reserva_uuid):
     return render(request, "agendamentos/cancelar.html", contexto, status=409 if erro else 200)
 
 
-def _mensagem_do_cancelado(aplicada, fornecedor):
+def mensagem_do_cancelado(aplicada, fornecedor):
+    """O aviso depois do toque, com o valor aplicado — também o do *"Cancelar com
+    estorno integral"* do pedido de remarcação (T-095)."""
     if aplicada.antes_do_pix:
         return (
             "Agendamento cancelado, sem custo. Se você já fez o Pix, "
@@ -295,7 +297,7 @@ def atraso_no_atendimento(request, reserva_uuid):
             except CancelamentoInvalido as recusa:
                 erro = str(recusa)
             else:
-                messages.success(request, _mensagem_do_cancelado(aplicada, fornecedor))
+                messages.success(request, mensagem_do_cancelado(aplicada, fornecedor))
                 return detalhe
     nao_consigo = request.GET.get("nao") == "1" or request.method == "POST"
     try:

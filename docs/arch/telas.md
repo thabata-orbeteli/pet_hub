@@ -688,6 +688,18 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   página, não a tela de horário do carrinho — **G129 (e)**. Origem: ator CLIENTE, origem
   `MUDANCA_AGENDA_FORNECEDOR`; o painel da equipe a mostra como *"por mudança na agenda do pet
   shop"*.
+- ✅ **O cancelar do pedido diz quem fica e por quê** *(19/12/2026, Thábata, T-095 —
+  `cancelamentos.md` §5.5)*: saem só os pets que o cancelamento do tutor cancelaria. A
+  confirmação tem no título só quem sai (*"Cancelar o atendimento da Mel?"*), uma linha por pet
+  que fica (*"O Thor fica: já chegou ao pet shop."* · *"o atendimento já começou."* · *"já está
+  numa viagem do taxi dog."* · *"o horário já passou."*), o *"O {pet shop} devolve pelo Pix R$ X"*
+  de quem sai (o taxi dog segue com quem fica) e, antes do Pix, nenhum valor (como o C4). O toque
+  leva o número da tela (§4.18). **Sem pet que possa sair**, no lugar do botão: *"Não dá para
+  cancelar: o Thor já chegou ao pet shop."* (*"…: o atendimento do Thor já começou."* · *"…: o
+  Thor já está numa viagem do taxi dog. Para cancelar, fale com o pet shop."*). Toda lista de
+  horários (o remarcar, as sugestões, o pedido, o *"Fechar o dia"*) deixa de fora o horário em que
+  o pet já tem outro agendamento; o toque num horário assim volta com *"{pet} já tem um
+  agendamento às {hora} nesse dia."* (A104).
 
 #### 17.11.12 Agenda do dia e fila do dia — E3.5 (leitura) · E4 (ações)
 
@@ -850,6 +862,12 @@ Regras em `cancelamentos.md`; textos em `marca-identidade.md` §6.3.
   o admin resolve, o repasse espera a janela. **Aceita, o pet shop devolve os outros R$ X em até
   24 horas da decisão do admin**, pelo cartão *"Devolver pelo Pix"* da agenda (§17.11.19 item 23a,
   `agenda-do-dia.html` V8) *(13/12/2026, Thábata, G143)*.
+  - ✅ **Os números são os do cartão** *(19/12/2026, Thábata, T-095 — A102)*: quando é esta
+    declaração que leva o taxi dog (o último pet que deixou de ir, P6), ele entra na conta e o
+    texto diz — *"Do total de R$ 100,00, com o taxi dog, R$ 50,00 (50%) ficam com o pet shop e o
+    {pet shop} devolve R$ 50,00 pelo Pix em até 24 horas."* O prazo de devolver vem do parâmetro
+    do cartão (`DEVOLUCAO_PIX_HORAS`), não de texto fixo; o *"(24 horas)"* de contestar é o
+    `CONTESTACAO_HORAS`.
 - ✅ **Quem devolve, no MVP** *(`docs/telas.md`, pendência 5 e pergunta 12 ·
   `tutor-agendamentos.html` B, B2, C, C2, C3, C4, E, E2, G)*: cancelar, remarcar e contestar dizem
   **quem devolve e em quanto tempo** — *"O {pet shop} devolve pelo Pix · R$ X"* + *"Em até 24
