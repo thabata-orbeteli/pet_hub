@@ -85,6 +85,8 @@ def _sem_breadcrumb_do_viacep(breadcrumb, _hint):
         # evento. O mesmo corte do `before_send`.
         if isinstance(breadcrumb.get("message"), str):
             breadcrumb["message"] = _sem_detalhe(breadcrumb["message"])
+        # O `extra` do log vem em `data`: o mesmo `request` que o `before_send` tira.
+        data.pop("request", None)
         return breadcrumb
     except Exception:
         # O SDK guarda o breadcrumb ORIGINAL quando o filtro levanta (fail-open). Um
@@ -126,8 +128,14 @@ def _param_sem_detalhe(param):
 # Render): proxy ou CDN novo na frente, a lista acompanha.
 # A query string sai também: o `send_default_pii=False` não a limpa, e um link com
 # `?cep=` (que o app ignora, `docs/arch/modelagem-dados.md` §3.8.7) levaria o CEP.
-_CABECALHOS_COM_IP = frozenset(
+# Pelo mesmo motivo saem o `Referer` e o `HX-Current-URL` (o htmx manda em todo
+# request): levam a URL inteira da página anterior, com o telefone da busca de
+# clientes (`?q=`, T-073) ou o CEP. O cabeçalho inteiro, não só a query (20/12/2026,
+# decisão da Thábata).
+_CABECALHOS_COM_DADO_PESSOAL = frozenset(
     {
+        "referer",
+        "hx-current-url",
         "cf-connecting-ip",
         "cf-connecting-ipv6",
         "true-client-ip",
@@ -140,13 +148,18 @@ _CABECALHOS_COM_IP = frozenset(
 
 
 def _sem_dado_pessoal_do_request(event):
+    # O pedido que o Django recusa (`DisallowedHost` e todo `SuspiciousOperation`) vai ao
+    # log com `extra={"request": request}`, e o `repr` dele é a URL com a query (G51).
+    extra = event.get("extra")
+    if isinstance(extra, dict):
+        extra.pop("request", None)
     request = event.get("request")
     if not isinstance(request, dict):
         return
     request.pop("query_string", None)
     cabecalhos = request.get("headers")
     if isinstance(cabecalhos, dict):
-        for nome in [n for n in cabecalhos if isinstance(n, str) and n.lower() in _CABECALHOS_COM_IP]:
+        for nome in [n for n in cabecalhos if isinstance(n, str) and n.lower() in _CABECALHOS_COM_DADO_PESSOAL]:
             del cabecalhos[nome]
 
 
@@ -200,11 +213,13 @@ def _sem_viacep_na_transacao(event, _hint):
 #   - `max_request_body_size="never"`: nenhum corpo de request (o `cep` vem no POST);
 #   - `include_local_variables=False`: nenhuma variável local (`cep`, `endereco`,
 #     `perfil`, a observação do tutor) — o traceback continua, sem os valores;
-#   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP;
+#   - `before_breadcrumb`: descarta a chamada ao ViaCEP, cuja URL leva o CEP, e tira do
+#     log o `DETAIL` (A54) e o `request`;
 #   - `before_send`: tira o `DETAIL` do Postgres do texto da exceção (A21, T-014), dos
-#     `params` do log (A54), o IP dos cabeçalhos (A22) e a query string;
-#   - `before_send_transaction`: tira o path do ViaCEP dos spans (A20), o IP dos
-#     cabeçalhos e a query string — só age se alguém ligar o tracing.
+#     `params` do log (A54), o `extra.request` do pedido recusado, a query string e os
+#     cabeçalhos com o IP (A22) ou com a URL da página anterior;
+#   - `before_send_transaction`: tira o path do ViaCEP dos spans (A20), a query string
+#     e os mesmos cabeçalhos — só age se alguém ligar o tracing.
 # Spans em stream e Sentry Logs (`enable_logs`) têm filtros próprios
 # (`before_send_span`, `before_send_log`): o teste da trava recusa ligar sem eles.
 # Testes: `tests/test_settings.py`, seção "O CEP não chega ao Sentry".

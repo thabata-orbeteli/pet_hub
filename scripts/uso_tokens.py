@@ -239,13 +239,15 @@ def principal(argv=None):
     p.add_argument("--projetos", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--fila", type=Path, help=argparse.SUPPRESS)
     p.add_argument("--historico", type=Path, help=argparse.SUPPRESS)
+    p.add_argument("--hoje", type=datetime.date.fromisoformat, help=argparse.SUPPRESS)
     args = p.parse_args(argv)
 
     raiz = (args.raiz or raiz_do_repositorio()).resolve()
     comum = git_common_dir(raiz)
     base = args.projetos or Path.home() / ".claude" / "projects"
     pasta_fila = args.fila or comum / "rodar-fila"
-    desde = datetime.date.today() - datetime.timedelta(days=max(args.dias, 1) - 1)
+    hoje = args.hoje or datetime.date.today()
+    desde = hoje - datetime.timedelta(days=max(args.dias, 1) - 1)
 
     soma = somar(arquivos_de_log(pastas_de_projeto(base, raiz), pasta_fila), desde)
     print(f"## Uso de tokens desde {desde:%d/%m/%Y} (respostas únicas)\n")
