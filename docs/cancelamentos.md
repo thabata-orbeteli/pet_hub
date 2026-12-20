@@ -386,7 +386,8 @@ opção **não existe** na tela. O botão **exige motivo**.
 > (`Reserva.taxi_dog_encerrado_em`, decisão da Thábata) e move os pets numa transação só. O taxi
 > dog fica com o pet shop e **não entra em linha nenhuma depois** — cancelar, ausência ou pet que
 > faleceu não o devolvem nem o retêm pela escada. Recusa se o motorista está em outra parada da
-> reserva. O *"Fechar o dia"* depois disso devolve o Pix inteiro (G154 (a), Dúvida).
+> reserva. Nem o *"Fechar o dia"* depois disso devolve esse taxi dog: o tutor recebe os serviços
+> (decisão da Thábata, 20/12/2026, G154 (a)).
 
 **4. Taxi dog "Incluso"** (valor 0): **não há valor a reter.** A remarcação só consome a
 remarcação tardia.

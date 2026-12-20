@@ -113,6 +113,18 @@ def valor_do_pix(reserva, agendamentos=None):
     return total
 
 
+def valor_que_volta(reserva, agendamentos=None):
+    """O `valor_do_pix` sem o taxi dog encerrado no *"Remarcar sem taxi dog"* (G132 (b),
+    G154 (a)): ele já ficou com o pet shop pela busca e não volta nem quando o pet shop
+    cancela — decisão da Thábata, 20/12/2026, para o *"Fechar o dia"*. Fora disso, é o
+    próprio `valor_do_pix`."""
+    agendamentos = list(reserva.agendamentos.all() if agendamentos is None else agendamentos)
+    total = valor_do_pix(reserva, agendamentos)
+    if reserva.taxi_dog and reserva.taxi_dog_encerrado_em is not None and any(a.status not in _SAIRAM for a in agendamentos):
+        total -= reserva.taxi_dog_valor_centavos or 0
+    return total
+
+
 # ─── A escada ───
 
 

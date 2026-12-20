@@ -310,9 +310,13 @@ def tirar_das_viagens(agendamentos, *, depois_de, prova_esperada=False):
     nosso"*, *"Remarcar sem taxi dog"*) TEM a parada com história — é a prova da busca,
     e fica sem ir ao log como erro."""
     viagens = set()
-    for parada in ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related("viagem"):
+    for parada in ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related(
+        "viagem", "agendamento__reserva"
+    ):
         viagens.add(parada.viagem)
-        if prova_esperada and (parada.chegada_real is not None or parada.tentativas_contato.exists()):
+        # O taxi dog encerrado (G132 (b)): a parada com história é a da busca que falhou.
+        esperada = prova_esperada or parada.agendamento.reserva.taxi_dog_encerrado_em is not None
+        if esperada and (parada.chegada_real is not None or parada.tentativas_contato.exists()):
             continue
         try:
             tirar_parada(parada)

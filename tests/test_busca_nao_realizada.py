@@ -986,3 +986,27 @@ def test_remarcou_sem_taxi_dog_sai_da_montagem_e_libera_o_lugar(cena):
     na_tela |= {p.agendamento_uuid for p in montagem.sem_viagem}
     assert not na_tela & {str(c.thor.uuid), str(c.mel.uuid)}
     assert pets_na_viagem(c.ida) == 0
+
+
+@pytest.mark.django_db
+def test_fechar_o_dia_depois_de_remarcar_sem_taxi_dog_nao_devolve_o_taxi_dog(cena):
+    """G154 (a), decisão da Thábata (20/12/2026): o taxi dog que ficou com o pet shop
+    pela busca não volta nem quando o pet shop fecha o dia — o tutor recebe os serviços.
+    A parada da busca (prova) não segura a reserva no fechamento."""
+    from agendamentos.models import MotivoCancelamento as M
+    from agendamentos.models import ReservaFechada
+    from agendamentos.services import fechamento as f
+
+    c = cena
+    total = c.thor.valor_centavos + c.mel.valor_centavos + 2000
+    Reserva.objects.filter(pk=c.reserva.pk).update(pix_confirmado_centavos=total)
+    _remarcou_sem_taxi_dog(c)
+    lista = f.atingidos(c.f, DIA)
+    [atingida] = [r for r in lista.reservas if r.reserva.pk == c.reserva.pk]
+    servicos = c.thor.valor_centavos + c.mel.valor_centavos
+    assert atingida.valor_centavos == servicos
+    f.fechar_o_dia(
+        c.dono, c.f, DIA, motivo=M.SAUDE, vistos=lista.uuids, devolver_visto=lista.devolver_centavos
+    )
+    assert ReservaFechada.objects.get(reserva=c.reserva).valor_centavos == servicos
+    assert ParadaTaxiDog.objects.filter(pk=c.p_thor.pk).exists()
