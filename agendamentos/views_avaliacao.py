@@ -20,6 +20,7 @@ from agendamentos.services.avaliacao import (
     avaliar,
 )
 from agendamentos.services.contestacao import ContestacaoInvalida, contestar, situacao_da_contestacao
+from agendamentos.services.devolucao_pix import horas_para_devolver
 from contas.acesso import exige_cliente, perfil_do_tutor
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
@@ -87,6 +88,7 @@ def contestar_nao_comparecimento(request, agendamento_uuid):
         "texto": request.POST.get("texto", ""),
         "teto_texto": parametro("CONTESTACAO_TEXTO_MAX_CARACTERES"),
         "horas": parametro("CONTESTACAO_HORAS"),
+        "devolucao_horas": horas_para_devolver(),
         "erro": erro,
     }
     return render(request, "agendamentos/contestar.html", contexto, status=422 if erro else 200)

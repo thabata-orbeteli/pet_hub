@@ -29,12 +29,18 @@ from agendamentos.services.contestacao import contestar, decidir
 from agendamentos.services.fila_do_dia import declarar_nao_comparecimento
 from agendamentos.services.pix_do_fornecedor import SoODono, receber_pix
 from agendamentos.services.reserva import criar_reserva
+from nucleo.templatetags.apresentacao import reais
+from tests import test_busca_nao_realizada as busca_nao_realizada
+from tests import test_pet_que_faleceu as pet_que_faleceu
 from tests import test_reserva as base
 from tests.test_remarcacao import do_pet
 from tests.test_reserva import DIA, item_fixo, local_, outro_cliente, segundo_pet
 
 fixo = base.fixo
 M = MotivoDevolucao
+# As cenas de outras portas que cancelam (T-095, os ramos do cartão).
+cena = busca_nao_realizada.cena
+casa = pet_que_faleceu.casa
 
 
 def _texto(html):
@@ -508,3 +514,256 @@ def test_cancelado_antes_e_ausente_por_ultimo_o_taxi_dog_vai_com_o_ausente(fixo,
 
     assert linhas[M.CANCELAMENTO].total_centavos == do_pet(reserva, mel).valor_centavos
     assert linhas[M.NAO_COMPARECIMENTO].total_centavos == do_pet(reserva, fixo.pet).valor_centavos + 2000
+
+
+# ─── A contestação e o cartão: uma conta só (T-095, A102) ───
+
+
+def _thor_ausente_com_taxi_dog(fixo, relogio):
+    reserva = _com_taxi_dog(fixo, [(fixo.pet, 10)])
+    thor = do_pet(reserva, fixo.pet)
+    relogio.momento = local_(11, 20)
+    declarar_nao_comparecimento(fixo.membro_dono_a, thor.uuid)
+    return thor
+
+
+@pytest.mark.django_db
+def test_a_contestacao_e_o_cartao_dizem_o_mesmo_numero_com_o_taxi_dog(fixo, relogio, client, busca_provada):
+    """A102 — o Thor, o único pet, ausente: a declaração leva o taxi dog (P6). A página
+    do tutor e o cartão do dono dizem o mesmo total, retido e devolvido, antes e depois
+    da contestação aceita. Antes, a página contava só o banho."""
+    thor = _thor_ausente_com_taxi_dog(fixo, relogio)
+    total = thor.valor_centavos + 2000
+    retido = thor.valor_centavos * 50 // 100 + 2000 * 50 // 100
+    client.force_login(fixo.cliente.user)
+    url = reverse("contestar_nao_comparecimento", args=[thor.uuid])
+
+    pagina = _texto(client.get(url).text)
+    (linha,) = d.cartao(fixo.membro_dono_a, fixo.fornecedor).pendentes
+
+    assert (linha.total_centavos, linha.retido_centavos, linha.calculado_centavos) == (total, retido, total - retido)
+    assert (
+        f"Do total de {reais(total)}, com o taxi dog, {reais(retido)} (50%) ficam com o pet shop e o "
+        f"{fixo.fornecedor.nome} devolve {reais(total - retido)} pelo Pix em até 24 horas."
+    ) in pagina
+
+    d.registrar(fixo.membro_dono_a, M.NAO_COMPARECIMENTO, linha.chave, linha.calculado_centavos)
+    contestacao = contestar(fixo.cliente, thor.uuid, "Eu estava lá.")
+    decidir(contestacao.pk, ContestacaoNaoComparecimento.Estado.ACEITA, decidida_por=fixo.membro_dono_a.user)
+    pagina = _texto(client.get(url).text)
+    (aceita,) = d.cartao(fixo.membro_dono_a, fixo.fornecedor).pendentes
+
+    assert aceita.calculado_centavos == retido
+    assert f"devolve também os outros {reais(retido)} pelo Pix" in pagina
+
+
+@pytest.mark.django_db
+def test_sem_o_taxi_dog_na_conta_a_contestacao_nao_fala_dele(cenario, relogio, client, busca_provada):
+    """O controle: o Thor ausente com a Mel ainda por vir — o taxi dog segue com ela, e
+    a página conta só o banho, sem *"com o taxi dog"*."""
+    type(cenario.reserva).objects.filter(pk=cenario.reserva.pk).update(taxi_dog=True, taxi_dog_valor_centavos=2000)
+    relogio.momento = local_(11, 20)
+    declarar_nao_comparecimento(cenario.dono, cenario.thor_ag.uuid)
+    client.force_login(cenario.cliente.user)
+    thor = cenario.thor_ag
+
+    pagina = _texto(client.get(reverse("contestar_nao_comparecimento", args=[thor.uuid])).text)
+
+    assert f"Do total de {reais(thor.valor_centavos)}, {reais(thor.valor_centavos * 50 // 100)} (50%)" in pagina
+    assert "com o taxi dog" not in pagina
+
+
+@pytest.mark.django_db
+def test_o_prazo_da_contestacao_e_o_do_cartao(fixo, relogio, client, busca_provada, monkeypatch):
+    """A102 — o prazo de devolver é o parâmetro (`DEVOLUCAO_PIX_HORAS`), o mesmo que o
+    cartão do dono usa — nunca o *"24 horas"* fixo no texto."""
+    from nucleo import parametros
+
+    monkeypatch.setitem(
+        parametros.REGISTRO, "DEVOLUCAO_PIX_HORAS", parametros.Parametro(12, "horas", "o prazo de devolver")
+    )
+    thor = _thor_ausente_com_taxi_dog(fixo, relogio)
+    client.force_login(fixo.cliente.user)
+    url = reverse("contestar_nao_comparecimento", args=[thor.uuid])
+
+    antes = _texto(client.get(url).text)
+    contestar(fixo.cliente, thor.uuid, "Eu estava lá.")
+    aberta = _texto(client.get(url).text)
+    (linha,) = d.cartao(fixo.membro_dono_a, fixo.fornecedor).pendentes
+
+    assert linha.prazo == local_(11, 20) + datetime.timedelta(hours=12)
+    assert "pelo Pix em até 12 horas." in antes
+    assert "pelo Pix, em até 12 horas." in aberta
+    # O "(24 horas)" de contestar é outro prazo (`CONTESTACAO_HORAS`) e fica.
+    assert "em até 24 horas" not in antes + aberta
+
+
+# ─── Os ramos do cartão: toda porta que cancela, a mesma conta (T-095) ───
+#
+# `docs/status.md` §15 (fechamento da E4): os ramos do cartão que nenhum teste lia. A
+# invariante vale para toda linha a devolver: `retido + calculado == total`; por Pix da
+# raiz, os totais não passam do Pix — o taxi dog numa linha só — e os calculados também
+# não (a contestação aceita devolve o retido de outra linha, por isso fica fora da soma
+# dos totais).
+
+
+def _cartao_conferido(membro, fornecedor):
+    linhas = d.cartao(membro, fornecedor).pendentes
+    por_pix = {}
+    for linha in linhas:
+        assert linha.retido_centavos + linha.calculado_centavos == linha.total_centavos, linha.texto
+        por_pix.setdefault(linha.pix_de_id, []).append(linha)
+    for das in por_pix.values():
+        pix = das[0].pix_centavos
+        assert sum(linha.total_centavos for linha in das if linha.motivo != M.CONTESTACAO_ACEITA) <= pix
+        assert sum(linha.calculado_centavos for linha in das) <= pix
+    return linhas
+
+
+def _pix_confirmado(reserva):
+    """As fixtures que criam o agendamento direto (sem o *"Recebi o Pix"*): a foto do Pix."""
+    type(reserva).objects.filter(pk=reserva.pk).update(pix_confirmado_centavos=c.valor_do_pix(reserva))
+    reserva.refresh_from_db()
+
+
+@pytest.mark.django_db
+def test_remarcou_com_taxi_dog_devolve_os_servicos_e_o_taxi_dog_fica(cena):
+    """§4.4 — o *"Remarcar com taxi dog"*: os serviços voltam inteiros (0%) e o taxi dog
+    fica com o pet shop (100%), numa linha só."""
+    from tests.test_busca_nao_realizada import _marcada, as_
+    from agendamentos.services.busca_nao_realizada import remarcar_com_taxi_dog
+
+    _pix_confirmado(cena.reserva)
+    busca = _marcada(cena)
+    cena.relogio.momento = as_(13, 20)
+    remarcar_com_taxi_dog(cena.a.cliente, busca.uuid)
+
+    (linha,) = _cartao_conferido(cena.dono, cena.f)
+
+    servicos = cena.thor.valor_centavos + cena.mel.valor_centavos
+    assert (linha.total_centavos, linha.retido_centavos, linha.calculado_centavos) == (servicos + 2000, 2000, servicos)
+    assert linha.texto.startswith("Remarcou com taxi dog:")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("a_lulu_tambem", [False, True])
+def test_o_pet_que_faleceu_volta_inteiro_e_o_taxi_dog_sai_so_com_o_ultimo(casa, a_lulu_tambem):
+    """T-063 — sem retenção. Só o Thor: o taxi dog segue com a Lulu; os dois: o Pix
+    inteiro volta, o taxi dog junto."""
+    from agendamentos.services.pet_que_faleceu import informar_falecimento
+
+    reserva, agenda = casa.ag_thor.reserva, casa.agenda
+    _pix_confirmado(reserva)
+    informar_falecimento(
+        casa.thor, ator_user=agenda.cliente.user, cancelar_tambem=[casa.ag_lulu.uuid] if a_lulu_tambem else []
+    )
+
+    (linha,) = _cartao_conferido(agenda.membro_dono_a, agenda.fornecedor_a_fixo)
+
+    esperado = reserva.pix_confirmado_centavos if a_lulu_tambem else casa.ag_thor.valor_centavos
+    assert (linha.total_centavos, linha.retido_centavos) == (esperado, 0)
+
+
+@pytest.mark.django_db
+def test_a_recusa_por_atraso_devolve_o_pix_inteiro_com_o_taxi_dog(fixo, relogio):
+    """§7.3 — origem `FORNECEDOR`, sem retenção: a linha é o Pix inteiro."""
+    from agendamentos.services.consulta_de_atraso import consultar_reserva
+
+    reserva = _com_taxi_dog(fixo, [(fixo.pet, 10), (segundo_pet(fixo.cliente), 11)])
+    relogio.momento = local_(11, 35)
+    assert consultar_reserva(reserva.pk) is not None
+    c.cancelar(reserva, None, ator_user=fixo.cliente.user, recusa_por_atraso=True)
+
+    (linha,) = _cartao_conferido(fixo.membro_dono_a, fixo.fornecedor)
+
+    assert (linha.total_centavos, linha.retido_centavos) == (reserva.pix_confirmado_centavos, 0)
+    assert linha.texto.startswith("Cancelou pelo atraso:")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("o_thor_chegou", [False, True])
+def test_o_pedido_de_remarcacao_devolve_o_numero_que_a_confirmacao_mostrou(fixo, relogio, o_thor_chegou):
+    """G61 + T-095 — o *"Cancelar com estorno integral"*: inteiro, o Pix todo volta, o
+    taxi dog junto; com o Thor já no pet shop, só a Mel, e o taxi dog segue com ele. Nos
+    dois, a linha do cartão é o número que a confirmação mostrou ao tutor (§4.18)."""
+    from agendamentos.models import PedidoRemarcacao
+    from agendamentos.services.fila_do_dia import marcar_chegada
+    from agendamentos.services.pedido_remarcacao import cancelamento_do_pedido, cancelar_pelo_pedido, pedir_remarcacao
+
+    mel = segundo_pet(fixo.cliente)
+    # As sugestões do pedido com taxi dog contam o deslocamento (§3.5.7).
+    type(fixo.fornecedor).objects.filter(pk=fixo.fornecedor.pk).update(deslocamento_medio_minutos=20)
+    reserva = _com_taxi_dog(fixo, [(fixo.pet, 10), (mel, 11)])
+    pedido = pedir_remarcacao(
+        reserva.pk,
+        local_(11),
+        pedido_por=fixo.membro_dono_a.user,
+        alcance=PedidoRemarcacao.Alcance.PARA_SEMPRE,
+        mudanca="mudou o horário de vez",
+    )
+    if o_thor_chegou:
+        relogio.momento = local_(9, 55)
+        marcar_chegada(fixo.membro_dono_a, do_pet(reserva, fixo.pet).uuid)
+    mostrado = cancelamento_do_pedido(reserva).numero_da_tela
+
+    cancelar_pelo_pedido(pedido, ator_user=fixo.cliente.user, devolvido_visto=mostrado)
+    (linha,) = _cartao_conferido(fixo.membro_dono_a, fixo.fornecedor)
+
+    esperado = do_pet(reserva, mel).valor_centavos if o_thor_chegou else reserva.pix_confirmado_centavos
+    assert linha.calculado_centavos == mostrado == esperado
+    assert linha.retido_centavos == 0
+
+
+@pytest.mark.django_db
+def test_cancelar_a_mel_e_depois_fechar_o_dia_divide_o_pix_sem_repetir_o_taxi_dog(fixo, relogio):
+    """P6 + T-035: a Mel cancelada antes sai sem o taxi dog (o Thor ainda ia); o
+    *"Fechar o dia"* devolve o resto — o Thor e o taxi dog. As duas linhas somam o Pix."""
+    from tests.test_fechar_o_dia import fechar
+
+    mel = segundo_pet(fixo.cliente)
+    reserva = _com_taxi_dog(fixo, [(fixo.pet, 10), (mel, 11)])
+    relogio.momento = local_(9, 0, DIA - datetime.timedelta(days=1))
+    c.cancelar(reserva, [str(do_pet(reserva, mel).uuid)], ator_user=fixo.cliente.user)
+    fixo.dono = fixo.membro_dono_a
+    fechar(fixo)
+    f.preferir_devolucao(reserva.reserva_fechada)
+
+    linhas = {linha.motivo: linha for linha in _cartao_conferido(fixo.membro_dono_a, fixo.fornecedor)}
+
+    assert linhas[M.CANCELAMENTO].total_centavos == do_pet(reserva, mel).valor_centavos
+    assert linhas[M.FECHAMENTO].total_centavos == do_pet(reserva, fixo.pet).valor_centavos + 2000
+    assert sum(linha.total_centavos for linha in linhas.values()) == reserva.pix_confirmado_centavos
+
+
+@pytest.mark.django_db
+def test_o_pet_que_ficou_no_pedido_e_depois_faltou_leva_o_taxi_dog(fixo, relogio, busca_provada):
+    """`cancelamentos.md` §5.5 + P6: às 10h05 o Thor não chegou (o horário passou) e fica;
+    o pedido cancela a Mel, sem o taxi dog. Declarado ausente depois, o Thor é o último
+    que deixou de ir e leva o taxi dog, com os 50% dele. As linhas somam o Pix."""
+    from agendamentos.models import PedidoRemarcacao
+    from agendamentos.services.pedido_remarcacao import cancelamento_do_pedido, cancelar_pelo_pedido, pedir_remarcacao
+
+    mel = segundo_pet(fixo.cliente)
+    type(fixo.fornecedor).objects.filter(pk=fixo.fornecedor.pk).update(deslocamento_medio_minutos=20)
+    reserva = _com_taxi_dog(fixo, [(fixo.pet, 10), (mel, 11)])
+    thor, da_mel = do_pet(reserva, fixo.pet), do_pet(reserva, mel)
+    pedido = pedir_remarcacao(
+        reserva.pk,
+        local_(11),
+        pedido_por=fixo.membro_dono_a.user,
+        alcance=PedidoRemarcacao.Alcance.PARA_SEMPRE,
+        mudanca="mudou o horário de vez",
+    )
+    relogio.momento = local_(10, 5)
+    mostrado = cancelamento_do_pedido(reserva).numero_da_tela
+    cancelar_pelo_pedido(pedido, ator_user=fixo.cliente.user, devolvido_visto=mostrado)
+    relogio.momento = local_(11, 20)
+    declarar_nao_comparecimento(fixo.membro_dono_a, thor.uuid)
+
+    linhas = {linha.motivo: linha for linha in _cartao_conferido(fixo.membro_dono_a, fixo.fornecedor)}
+
+    assert linhas[M.CANCELAMENTO].total_centavos == da_mel.valor_centavos == mostrado
+    nao_veio = linhas[M.NAO_COMPARECIMENTO]
+    assert nao_veio.total_centavos == thor.valor_centavos + 2000
+    assert nao_veio.retido_centavos == thor.valor_centavos * 50 // 100 + 2000 * 50 // 100
+    assert sum(linha.total_centavos for linha in linhas.values()) == reserva.pix_confirmado_centavos

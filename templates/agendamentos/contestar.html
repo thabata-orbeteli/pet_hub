@@ -4,7 +4,7 @@
 {% block title %}Não comparecimento · {{ BRAND.name }}{% endblock %}
 
 {% block content %}
-{% comment %}Contestar o não comparecimento (T-034, `docs/arch/telas.md` §17.11.16 · `tutor-agendamentos.html` G · `marca-identidade.md` §6.3). Começa pelo total (`architecture.md` §4.20): com 50%, retido e devolvido são o mesmo número. No MVP o dinheiro já está com o pet shop — quem devolve é ele, pelo Pix. Prazo de 24 horas corridas da declaração (decisão de 12/12/2026); quem resolve é a equipe.{% endcomment %}
+{% comment %}Contestar o não comparecimento (T-034, `docs/arch/telas.md` §17.11.16 · `tutor-agendamentos.html` G · `marca-identidade.md` §6.3). Começa pelo total (`architecture.md` §4.20): com 50%, retido e devolvido são o mesmo número. No MVP o dinheiro já está com o pet shop — quem devolve é ele, pelo Pix. Prazo de 24 horas corridas da declaração (decisão de 12/12/2026); quem resolve é a equipe. T-095 (A102): os valores são os do cartão "Devolver pelo Pix" — com o taxi dog quando esta declaração o leva — e o prazo de devolver é o parâmetro do cartão.{% endcomment %}
 {% with a=s.agendamento v=s.valores f=s.agendamento.reserva.fornecedor %}
 <a href="{% url 'meu_agendamento' reserva_uuid=a.reserva.uuid %}" class="inline-flex min-h-toque items-center gap-1 text-sm font-semibold text-brand-primary"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Seu agendamento</a>
 <div class="mx-auto max-w-xl">
@@ -14,7 +14,7 @@
     <section class="rounded-xl border border-border bg-surface-raised p-4" data-valores>
         <p class="font-display text-lg font-bold">O pet shop informou que {{ a.pet|com_artigo }} não compareceu</p>
         <p class="mt-1 text-base">{{ data|dia|capfirst }}, às {{ a.inicio|hora }} · {{ f.nome }}</p>
-        <p class="mt-2 text-base">Do total de {{ v.total_centavos|reais }}, {{ v.retido_centavos|reais }} ({{ v.percentual }}%) ficam com o pet shop e o {{ f.nome }} devolve {{ v.devolvido_centavos|reais }} pelo Pix em até 24 horas.</p>
+        <p class="mt-2 text-base">Do total de {{ v.total_centavos|reais }}, {% if v.com_taxi_dog %}com o taxi dog, {% endif %}{{ v.retido_centavos|reais }} ({{ v.percentual }}%) ficam com o pet shop e o {{ f.nome }} devolve {{ v.devolvido_centavos|reais }} pelo Pix em até {{ devolucao_horas }} horas.</p>
     </section>
 
     {% if erro %}<p class="rounded-lg bg-danger-bg p-3 font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
@@ -23,10 +23,10 @@
     <section class="rounded-xl border border-border bg-surface-raised p-4 text-base" data-contestacao="{{ s.contestacao.estado }}">
         {% if s.contestacao.estado == "ABERTA" %}
         <p class="font-semibold">Contestação enviada</p>
-        <p class="mt-1">A equipe da {{ BRAND.name }} analisa e responde pelo WhatsApp. Se a contestação for aceita, o {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, em até 24 horas.</p>
+        <p class="mt-1">A equipe da {{ BRAND.name }} analisa e responde pelo WhatsApp. Se a contestação for aceita, o {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, em até {{ devolucao_horas }} horas.</p>
         {% elif s.contestacao.estado == "ACEITA" %}
         <p class="font-semibold">Contestação aceita</p>
-        <p class="mt-1">O {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, em até 24 horas. Se não chegar, fale com o pet shop.</p>
+        <p class="mt-1">O {{ f.nome }} devolve também os outros {{ v.retido_centavos|reais }} pelo Pix, em até {{ devolucao_horas }} horas. Se não chegar, fale com o pet shop.</p>
         {% else %}
         <p class="font-semibold">Contestação recusada</p>
         <p class="mt-1">A equipe da {{ BRAND.name }} manteve o não comparecimento.</p>

@@ -316,9 +316,18 @@ def destinos_do_taxi_dog(reserva_ids):
     return destinos
 
 
-def _com_taxi_dog(valores, declaracao, destinos):
-    """Os valores do não comparecimento com o taxi dog, quando é esta declaração que o
-    leva (`destinos_do_taxi_dog`)."""
+def horas_para_devolver():
+    """O prazo do pet shop para devolver o Pix (`DEVOLUCAO_PIX_HORAS`): o do cartão e o
+    que a contestação do tutor diz (T-095, A102). Congelar no ato é o G149 (j)."""
+    return parametro("DEVOLUCAO_PIX_HORAS")
+
+
+def valores_da_declaracao(agendamento, declaracao, destinos):
+    """A conta ÚNICA do pet declarado ausente: o valor dele e, quando é esta declaração
+    que leva o taxi dog (`destinos_do_taxi_dog`, P6), o taxi dog com o percentual dela.
+    As linhas do não comparecimento e da contestação aceita e a página de contestar do
+    tutor leem daqui — o mesmo número nas duas telas (T-095, A102)."""
+    valores = valores_do_nao_comparecimento(agendamento)
     if declaracao is None:
         return valores
     destino = destinos.get(declaracao.agendamento.reserva_id)
@@ -327,7 +336,22 @@ def _com_taxi_dog(valores, declaracao, destinos):
     taxi_dog = declaracao.agendamento.reserva.taxi_dog_valor_centavos
     total = valores.total_centavos + taxi_dog
     retido = valores.retido_centavos + _retido(taxi_dog, destino[1])
-    return dataclasses.replace(valores, total_centavos=total, retido_centavos=retido, devolvido_centavos=total - retido)
+    return dataclasses.replace(
+        valores, total_centavos=total, retido_centavos=retido, devolvido_centavos=total - retido, com_taxi_dog=True
+    )
+
+
+def valores_do_pet_ausente(agendamento):
+    """`valores_da_declaracao` de um pet só — a página de contestar do tutor."""
+    declaracao = (
+        AgendamentoEvento.objects.filter(
+            agendamento=agendamento, tipo=TipoEvento.TRANSICAO, para_status=StatusAgendamento.NAO_COMPARECEU
+        )
+        .select_related("agendamento__reserva")
+        .order_by("-criado_em", "-id")
+        .first()
+    )
+    return valores_da_declaracao(agendamento, declaracao, destinos_do_taxi_dog({agendamento.reserva_id}))
 
 
 def _linhas_de_cancelamento(reservas):
@@ -380,7 +404,7 @@ def _linhas_de_cancelamento(reservas):
                     pets=[a.pet for a in agendamentos],
                     servicos=servicos_da_linha(agendamentos, reserva),
                     inicio=agendamentos[0].inicio,
-                    prazo=primeiro.criado_em + datetime.timedelta(hours=parametro("DEVOLUCAO_PIX_HORAS")),
+                    prazo=primeiro.criado_em + datetime.timedelta(hours=horas_para_devolver()),
                     total_centavos=total,
                     retido_centavos=retido,
                     retido_por=retido_por,
@@ -408,7 +432,7 @@ def _linhas_de_nao_comparecimento(reservas):
     linhas = []
     for evento in declaracoes:
         agendamento = evento.agendamento
-        valores = _com_taxi_dog(valores_do_nao_comparecimento(agendamento), evento, taxi_dog)
+        valores = valores_da_declaracao(agendamento, evento, taxi_dog)
         linhas.append(
             Linha(
                 motivo=MotivoDevolucao.NAO_COMPARECIMENTO,
@@ -418,7 +442,7 @@ def _linhas_de_nao_comparecimento(reservas):
                 pets=[agendamento.pet],
                 servicos=servicos_da_linha([agendamento], agendamento.reserva),
                 inicio=agendamento.inicio,
-                prazo=evento.criado_em + datetime.timedelta(hours=parametro("DEVOLUCAO_PIX_HORAS")),
+                prazo=evento.criado_em + datetime.timedelta(hours=horas_para_devolver()),
                 total_centavos=valores.total_centavos,
                 retido_centavos=valores.retido_centavos,
                 retido_por="não compareceu",
@@ -455,9 +479,7 @@ def _linhas_de_contestacao(reservas):
     linhas = []
     for contestacao in aceitas:
         agendamento = contestacao.agendamento
-        valores = _com_taxi_dog(
-            valores_do_nao_comparecimento(agendamento), declaracoes.get(agendamento.pk), taxi_dog
-        )
+        valores = valores_da_declaracao(agendamento, declaracoes.get(agendamento.pk), taxi_dog)
         linhas.append(
             Linha(
                 motivo=MotivoDevolucao.CONTESTACAO_ACEITA,
@@ -467,7 +489,7 @@ def _linhas_de_contestacao(reservas):
                 pets=[agendamento.pet],
                 servicos=servicos_da_linha([agendamento], agendamento.reserva),
                 inicio=agendamento.inicio,
-                prazo=contestacao.decidida_em + datetime.timedelta(hours=parametro("DEVOLUCAO_PIX_HORAS")),
+                prazo=contestacao.decidida_em + datetime.timedelta(hours=horas_para_devolver()),
                 total_centavos=valores.retido_centavos,
                 retido_centavos=0,
                 texto=f"Contestação aceita: devolva os outros {_reais(valores.retido_centavos)}.",
