@@ -508,14 +508,13 @@ def _linhas_de_contestacao(reservas):
     return linhas
 
 
-def _linhas_de_fechamento(membro, fornecedor, fechamento):
+def _linhas_de_fechamento(reservas_fechadas, *, fechamento=None):
     momento = agora()
     # A devolvida fica na agenda até a meia-noite (o recibo do dia, V4); na página do
     # fechamento, de vez — lá é o registro do fechamento (T-093, Q3c).
     devolvida = Q(devolucao_pix__isnull=False) if fechamento is not None else Q(devolucao_pix__criado_em__gte=_de_hoje())
     consulta = (
-        ReservaFechada.objects.para(membro)
-        .filter(pago=True)
+        reservas_fechadas.filter(pago=True)
         .filter(
             devolvida
             | Q(
@@ -529,8 +528,6 @@ def _linhas_de_fechamento(membro, fornecedor, fechamento):
         )
         .select_related("fechamento__fornecedor", "reserva__cliente__user", "devolucao_pix")
     )
-    if fornecedor is not None:
-        consulta = consulta.filter(fechamento__fornecedor=fornecedor)
     if fechamento is not None:
         consulta = consulta.filter(fechamento=fechamento)
     rfs = list(consulta)
@@ -647,14 +644,38 @@ def linhas(membro, fornecedor=None, *, fechamento=None):
     if not _so_do_dono(membro):
         return []
     reservas = Reserva.objects.para(membro)
+    fechadas = ReservaFechada.objects.para(membro)
     if fornecedor is not None:
         reservas = reservas.filter(fornecedor=fornecedor)
-    todas = _linhas_de_fechamento(membro, fornecedor, fechamento)
-    if fechamento is None:
-        todas += _linhas_de_cancelamento(reservas)
-        todas += _linhas_de_nao_comparecimento(reservas)
-        todas += _linhas_de_contestacao(reservas)
-    return _completar(todas)
+        fechadas = fechadas.filter(fechamento__fornecedor=fornecedor)
+    if fechamento is not None:
+        return _completar(_linhas_de_fechamento(fechadas, fechamento=fechamento))
+    return _completar(_das_quatro_fontes(reservas, fechadas))
+
+
+def _das_quatro_fontes(reservas, reservas_fechadas):
+    return [
+        *_linhas_de_fechamento(reservas_fechadas),
+        *_linhas_de_cancelamento(reservas),
+        *_linhas_de_nao_comparecimento(reservas),
+        *_linhas_de_contestacao(reservas),
+    ]
+
+
+def pendentes_do_tutor(cliente):
+    """O que os pet shops ainda têm a devolver a UM tutor, **dentro do prazo**, o prazo
+    mais perto primeiro — o que impede a exclusão da conta (T-097,
+    `docs/arch/seguranca-lgpd.md` §16.4.1 item 3). As mesmas linhas do cartão do dono,
+    pelo escopo do tutor (`cliente=`); a vencida segue no cartão, mas não prende a conta."""
+    todas = _completar(
+        _das_quatro_fontes(
+            Reserva.objects.filter(cliente=cliente), ReservaFechada.objects.filter(reserva__cliente=cliente)
+        )
+    )
+    return sorted(
+        (linha for linha in todas if linha.devolucao is None and not linha.vencida),
+        key=lambda linha: (linha.prazo, str(linha.chave)),
+    )
 
 
 def cartao(membro, fornecedor=None, *, fechamento=None):

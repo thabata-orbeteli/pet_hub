@@ -14,11 +14,14 @@ três tamanhos. O link da política de privacidade entra quando a página existi
 <p class="mt-3 text-base text-text-main" data-da-equipe>Este login também entra no painel de um pet shop. Para excluir a conta, fale com a equipe {{ BRAND.de }}.</p>
 <a href="{% url 'minha_conta' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 text-base font-semibold text-brand-primary">Voltar para Minha conta</a>
 
-{% elif reservas %}
+{% elif impede %}
 {% comment %}
 A94 (/code-review da E4, 14/12/2026): o atendimento de hoje também impede, até a meia-noite —
 o sistema não sabe quando o pet volta para casa. Essa reserva não se cancela: a linha leva ao
 agendamento. Texto provisório, sem mock (G147 (b)).
+T-097 (A103): o Pix a devolver também impede, até o "Devolvi o Pix" ou o fim do prazo; e o
+Pix sem decisão (o dia fechado à espera do tutor, a contestação aberta), até a decisão. Texto
+provisório, sem mock (G147 (b)).
 {% endcomment %}
 <h1 class="font-display text-titulo-pagina font-bold">Ainda não dá para excluir a conta</h1>
 {% include "contas/_muitas_tentativas.html" %}
@@ -28,6 +31,7 @@ agendamento. Texto provisório, sem mock (G147 (b)).
 {% if reservas_marcadas %}
 <p class="mt-3 text-base text-text-main"><strong class="font-semibold">{% if reservas_marcadas == 1 %}Você tem uma reserva marcada.{% else %}Você tem {{ reservas_marcadas }} reservas marcadas.{% endif %}</strong> Cancele antes de excluir a conta.</p>
 {% endif %}
+{% if reservas %}
 <ul class="mt-4 space-y-3" data-reservas-que-impedem>
     {% for linha in reservas %}{% with r=linha.detalhe %}
     <li class="rounded-xl border border-border bg-surface-raised p-4" data-reserva="{{ r.reserva.uuid }}">
@@ -46,6 +50,43 @@ agendamento. Texto provisório, sem mock (G147 (b)).
     </li>
     {% endwith %}{% endfor %}
 </ul>
+{% endif %}
+{% if fechadas %}
+<p class="mt-4 text-base text-text-main"><strong class="font-semibold">O pet shop precisou cancelar, e você ainda não escolheu o que fazer com o Pix.</strong> Escolha outro horário ou peça a devolução antes de excluir a conta.</p>
+<ul class="mt-4 space-y-3" data-fechadas-que-impedem>
+    {% for linha in fechadas %}{% with reserva=linha.rf.reserva %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-fechada="{{ linha.rf.uuid }}">
+        <p class="flex items-baseline justify-between gap-3"><span class="font-display text-lg font-bold">Pix que você já fez</span><span class="whitespace-nowrap font-display text-lg font-bold">{{ linha.rf.valor_centavos|reais }}</span></p>
+        <p class="text-sm text-text-main">{{ reserva.fornecedor.nome }} · {{ linha.pets|nomes_dos_pets }}</p>
+        <a href="{% url 'outro_horario' reserva.uuid %}" class="mt-1 flex min-h-toque items-center text-base font-semibold text-brand-primary">Escolher outro horário ou a devolução</a>
+    </li>
+    {% endwith %}{% endfor %}
+</ul>
+{% endif %}
+{% if contestacoes %}
+<p class="mt-4 text-base text-text-main"><strong class="font-semibold">{% if contestacoes|length == 1 %}Sua contestação está em análise.{% else %}Você tem {{ contestacoes|length }} contestações em análise.{% endif %}</strong> Dá para excluir a conta depois que a equipe {{ BRAND.de }} responder. Se a contestação for aceita, primeiro o pet shop devolve o Pix.</p>
+<ul class="mt-4 space-y-3" data-contestacoes-que-impedem>
+    {% for contestacao in contestacoes %}{% with agendamento=contestacao.agendamento %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-contestacao="{{ contestacao.uuid }}">
+        <p class="font-display text-lg font-bold">Não comparecimento</p>
+        <p class="text-sm text-text-main">{{ agendamento.reserva.fornecedor.nome }} · {{ agendamento.pet.nome }}</p>
+        <a href="{% url 'contestar_nao_comparecimento' agendamento.uuid %}" class="mt-1 flex min-h-toque items-center text-base font-semibold text-brand-primary">Ver a contestação</a>
+    </li>
+    {% endwith %}{% endfor %}
+</ul>
+{% endif %}
+{% if devolucoes %}
+<p class="mt-4 text-base text-text-main"><strong class="font-semibold">{% if devolucoes|length == 1 %}Você tem um Pix a receber de volta.{% else %}Você tem {{ devolucoes|length }} Pix a receber de volta.{% endif %}</strong> Dá para excluir a conta depois que o pet shop devolver, ou depois do prazo.</p>
+<ul class="mt-4 space-y-3" data-devolucoes-que-impedem>
+    {% for linha in devolucoes %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-devolucao="{{ linha.chave }}">
+        <p class="flex items-baseline justify-between gap-3"><span class="font-display text-lg font-bold">Pix a devolver</span><span class="whitespace-nowrap font-display text-lg font-bold">{{ linha.calculado_centavos|reais }}</span></p>
+        <p class="text-sm text-text-main">{{ linha.reserva.fornecedor.nome }} · {{ linha.pets|nomes_dos_pets }} · até {{ linha.prazo|quando }}</p>
+        <a href="{% url 'meu_agendamento' linha.reserva.uuid %}" class="mt-1 flex min-h-toque items-center text-base font-semibold text-brand-primary">Ver o agendamento</a>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
 <a href="{% url 'minha_conta' %}" class="mt-6 flex min-h-toque w-full items-center justify-center rounded-xl border-2 border-brand-primary px-5 text-base font-semibold text-brand-primary">Voltar para Minha conta</a>
 
 {% else %}
