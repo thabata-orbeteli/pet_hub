@@ -145,8 +145,7 @@ outras verticais (veterinário, adestramento, hotel).
   serviço acontece dentro dela, um pet por vez).
 - **Van** — só existe no fornecedor **móvel**. Um móvel pode ter **várias vans**.
 - **Profissional** — pessoa vinculada a um pet shop, que **atende** (dá banho e tosa),
-  **dirige** ou **as duas coisas** ✅ *(13/12/2026, Thábata — G134; até então a função era
-  exclusiva)*. No **Pet Shop**, dirigir é o taxi dog; no **Pet Móvel**, é a van. ⚠️ **A mesma
+  **dirige** ou **as duas coisas** ✅ *(13/12/2026, Thábata — G134)*. No **Pet Shop**, dirigir é o taxi dog; no **Pet Móvel**, é a van. ⚠️ **A mesma
   pessoa não está num banho e numa viagem do taxi dog no mesmo horário** — o sistema recusa.
   Quem atende e dirige no Pet Shop é **caso raro** (normalmente o motorista é uma terceira
   pessoa ou o próprio dono): o dono fecha a agenda de banho dela no horário do taxi dog, e o
@@ -1173,7 +1172,7 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 > esconde qual processo morreu. **Background Worker do Render não tem plano gratuito**:
 > ~R$ 36/mês a mais.
 >
-> ✅ **O worker sobe com o motor de notificações** (G35, T-021); até lá roda na máquina local.
+> ✅ **No MVP o worker roda na máquina da Thábata, sem Render pago** (G83, T-021).
 > O motor **simula o envio** no MVP; o envio real de WhatsApp é **step 2** (pago por mensagem).
 > `architecture.md` §6.
  
@@ -1196,7 +1195,7 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 - Venda de produtos · Publicidade · Níveis de gestão pagos.
 - **O modelo final de pagamento** — **gateway** com
   **subconta do fornecedor** e split da comissão; **cartão e carteiras** (Apple Pay, Google
-  Pay); **cartão salvo**; **confirmação automática do Pix** por webhook; **expiração de 20 min**;
+  Pay); **cartão salvo**; **confirmação automática do Pix** por webhook;
   estorno automático; repasse semanal; **`MovimentoFinanceiro`** e **reconciliação**. Ver
   *"Modelo de receita"*.
 - **Qualquer cobrança avulsa** — dinheiro novo pedido ao cliente depois da compra. *Direção
@@ -1314,16 +1313,12 @@ meses, tendência e ponto de equilíbrio são **step 2 pago**.
 
 | Pendência | Gatilho | Onde |
 |---|---|---|
-| **G53 — serviço bloqueado ou indisponível com o motivo, sem esmaecer**: falta a leitura que devolve o bloqueado em vez de omitir | **E3.5**, antes da tela do carrinho | `architecture.md` §7 |
-| **G54 — `Pet.sexo` na tela e no texto** (cadastro, artigo nos templates, Meta) | antes da tela de cadastro do pet e antes de submeter os templates à Meta | `architecture.md` §7 |
+| **G54 — o artigo do `Pet.sexo` dentro da variável, nos templates da Meta** | antes de submeter os templates à Meta | `architecture.md` §7 |
 | ⚠️ **G56 — agendamento novo passar despercebido** (o destaque é o selo "1ª vez") | durante o piloto fechado | `architecture.md` §7 |
-| **G57 — taxi dog no resultado da busca** (oferece; cobre o bairro) | antes do piloto | `architecture.md` §7 |
-| **G58 — preferência de volta do tutor na `Reserva` (P5)**: campo, condição dos alertas de teto e P3, painel de montagem, tela do carrinho (mocks completos, inclusive o `carrinho.html` de celular) | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.2.2 |
 | **G60 — política de privacidade e termos de uso**: **páginas provisórias** antes do piloto (T-078, T-079); a **validação com advogado** (documentos, retenção, exclusão, aceite, *"Sem custo por enquanto"*, pausa e bloqueio) é **antes do oficial** | **antes do piloto** (provisórias) · **antes do oficial** (validação) | `architecture.md` §7 · `docs/arch/telas.md` §17.11.21 |
-| **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | sessão do taxi dog | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
-| ✅ **G63 — busca do taxi dog não realizada** (decidida; falta construir: tentativa de contato na viagem, prova no log, prazo de 15 min no motor) | sessão do taxi dog | `architecture.md` §7 · `cancelamentos.md` §4.4 |
+| **G62 — taxi dog no estorno do último pet ativo (P6)**: linha do taxi dog no recálculo do split e na soma zero | step 2, com o `MovimentoFinanceiro` | `architecture.md` §7 · `multiplos-pets.md` §3.5.1 |
 | **N11 — volta separada nas notificações** (previsão de retorno, "a caminho de casa", aviso de entrega) | antes de submeter os templates à Meta | `notificacoes.md` §11 |
-| **G45 · G47 · G50** | **antes do piloto** | `architecture.md` §7 |
+| **G50 — rever o merge automático** | **antes do oficial** | `architecture.md` §7 |
 
 ### Trabalho de negócio, sem bloqueio técnico
  

@@ -482,7 +482,7 @@ revisá-la com dado do piloto.
 >   o resto do caso é o `architecture.md` G138 (c)).
 
 > ✅ ***Pausa do fornecedor e bloqueio do tutor não cancelam reservas*** *(o bloqueio do tutor é
-> step 2 desde 09/12/2026; a pausa vale no MVP)*
+> step 2; a pausa vale no MVP)*
 > (`docs/arch/telas.md` §17.11.19 itens 18 e 19). **Pausar** só tira o fornecedor da busca e impede
 > reservas novas — o dono pausado continua atendendo o que já foi vendido; cancelamento pela
 > plataforma é step 2 (`docs/arch/roadmap.md` §8.25). **Bloquear o tutor** só impede reservas
@@ -561,7 +561,7 @@ vantagem competitiva real contra os 30 dias da maquininha.
 ### 6.3 Janela de contestação: 24 horas corridas
  
 ✅ **24 horas corridas, contadas da declaração** do não comparecimento *(decisão da Thábata,
-12/12/2026, T-034 — antes eram "24 horas úteis", de segunda a sexta)*: fim de semana e
+12/12/2026, T-034)*: fim de semana e
 feriado **contam**, porque há pet shop que abre sábado e domingo. Parâmetro
 `CONTESTACAO_HORAS`. Quem resolve é o **admin do Pet Hub**.
  
@@ -671,8 +671,7 @@ Trinta minutos antes de a plataforma consultar o cliente, o painel avisa:
 Com pouco volume, quem cancelou 1 de 3 agendamentos aparece com 33% — sem significado
 estatístico e injusto com quem teve um azar.
  
-**Amostra mínima: 10 avaliações** — como o título e o C10; o texto antigo dizia *"10 atendimentos
-concluídos"* (corrigido em 14/12/2026, T-039). Abaixo disso o pet shop aparece como
+**Amostra mínima: 10 avaliações.** Abaixo disso o pet shop aparece como
 *"sem avaliações ainda"* e **não entra na ordenação por avaliação**.
  
 > ⚠️ **E a nota nunca aparece sozinha.** Sempre `★ 4,8 · 12 avaliações`, nunca `★ 4,8`.
