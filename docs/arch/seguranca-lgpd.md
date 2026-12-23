@@ -142,18 +142,14 @@ dois se resolvem assim:
    G139 (c))*. Enquanto houver linha pendente no cartão *"Devolver pelo Pix"* do pet shop
    para uma reserva do tutor, a conta não é excluída. As fontes da linha são o fechar o dia,
    o cancelamento, o não comparecimento e a contestação aceita. Sem o nome e o celular, o
-   dono fica sem contato para devolver. A recusa lista a devolução pendente. A exclusão fica
-   liberada depois do *"Devolvi o Pix"* ou do fim do prazo da devolução. Construída na
-   **T-097** (`devolucao_pix.pendentes_do_tutor`).
-
-   ✅ **O Pix ainda sem decisão também impede** *(23/12/2026, Thábata — T-097)*, porque pode
-   virar devolução quando o dono já não teria o contato. São dois casos:
-   - **a contestação aberta**, até a equipe responder, sem prazo que libere sozinho. Recusada,
-     libera; aceita, passa a valer a regra do Pix a devolver;
-   - **o dia fechado, com o Pix pago, em que o tutor ainda não escolheu**: ele remarca ou pede a
-     devolução. Passado o prazo de remarcar, vira Pix a devolver.
-
-   Na recusa, cada um leva à tela onde se resolve ou se acompanha (textos provisórios, G147 (b)).
+   dono fica sem contato para devolver. **O Pix ainda sem decisão impede pelo mesmo motivo**
+   *(23/12/2026, Thábata)*: a contestação aberta, até a equipe responder, sem prazo que libere
+   sozinho; e o dia fechado, com o Pix pago, enquanto o tutor pode escolher outro horário ou
+   pedir a devolução. Decidido, ou vencido o prazo de remarcar, vale a regra da devolução.
+   Os textos da tela são provisórios (G147 (b)).
+   A recusa lista a devolução pendente. A exclusão fica
+   liberada depois do *"Devolvi o Pix"* ou do fim do prazo da devolução. A construção é da
+   **T-097**.
 4. *(Bloquear tutor é step 2 desde 09/12/2026 — a regra abaixo fica para lá.)* **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
    item 19).
 5. **Retenção:** guarda o histórico anonimizado (permitido, LGPD art. 16, IV). **O que precisa
