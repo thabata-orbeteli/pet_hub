@@ -240,45 +240,6 @@ processo.
 
 **— Endurecimento —**
 
-### T-097 · a conta com Pix a devolver não é excluída (A103, G139 (c))
-
-| | |
-|---|---|
-| **Etapa** | E7 |
-| **Modelo / esforço** | `opus` · `high` |
-| **Revisores** | `revisor-de-seguranca` · `revisor-financeiro` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** A exclusão de conta é recusada enquanto houver devolução pendente no cartão
-*"Devolver pelo Pix"* para uma reserva do tutor. A regra é decisão da Thábata de 19/12/2026.
-
-> *(19/12/2026, fechamento da E4: `docs/status.md` §15, A103. Não bloqueia a tag da E4.)* O
-> G139 (c) tinha a T-042 como gatilho, e a T-042 (#170) passou sem a regra. Depois, a T-073
-> levou o cartão a quatro fontes. Sem nome e celular, o dono fica sem contato para devolver.
-
-**Referência.** `docs/arch/seguranca-lgpd.md` §16.4.1 item 3 (a regra) e §16.4 (o inventário) ·
-`agendamentos/services/devolucao_pix.py` (as quatro fontes) · `agendamentos/services/exclusao_de_conta.py` ·
-G139 (c) · G149 (f).
-
-**Pronto quando.**
-- testes, com o teste vermelho antes: uma linha pendente de cada fonte impede a exclusão, sob a
-  trava que a exclusão já usa. As fontes são o fechar o dia, o cancelamento, o não
-  comparecimento e a contestação aceita.
-- testes: a exclusão fica liberada depois do *"Devolvi o Pix"* e depois do fim do prazo da
-  devolução. Cada caso tem um controle.
-- a recusa lista a devolução pendente na tela *"Excluir conta"*. O texto é provisório, como o do
-  atendimento de hoje (G147 (b)), e vai para o designer.
-- o inventário do §16.4 ganha uma linha *"fica — sem dado do tutor"* para os registros que o
-  recorte da E4 passou a gravar: `BuscaNaoRealizada` (`provas`), `FechamentoAgenda`
-  (`motivo_texto`), `ReservaFechada`, `PedidoRemarcacao` (`mudanca`) e o `dados.motivo_texto`
-  do cancelamento pelo fornecedor (revisão de segurança da E4).
-- tela: *"Excluir conta"* com a devolução pendente, nos três tamanhos.
-
-**Para se.** A contestação ainda aberta, que pode virar devolução, impede ou não? Se os
-documentos não decidirem, para e pergunta (dinheiro, lista de parada).
-
 ### T-051 · fechar a E7
 
 | | |
