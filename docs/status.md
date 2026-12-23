@@ -697,3 +697,21 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 > - **Testes.**
 >   - Isolamento A×B com meta-teste para todo modelo com dono.
 >   - Corridas de duas conexões com controle na montagem, no motorista, na van escolhida, na função não exclusiva, no remanejo, na remarcação, na fila e no falecimento.
+
+## 16. Achados do fechamento da busca completa
+
+> **T-050, 23/12/2026.** O recorte é **`etapa/E4-fechada` (`d3b8ab7`)..`94f2258`**, a `main`
+> do dia (`claude/orquestracao-e-modelos.md` §10.6, *"da última tag até a `main`"*): 21 PRs, 79
+> commits e 269 arquivos. Da busca completa entram a **T-039** (#180) e o campo da coordenada na
+> aprovação, da **T-072** (#179). A **T-038** (#156) estava no recorte da E4 e foi revisada no
+> §15. O resto é da E7 e o que sobrou da E4: T-040, T-043, T-073 a T-077, T-079, T-090, T-093 a
+> T-096 e as correções da T-049 (#181, #192). O recorte da E7 (T-051) passa a começar na tag
+> desta etapa.
+>
+> **Item 1 (`docs/arch/telas.md` §17.4)** *(23/12/2026)*. Em `94f2258`, a busca tem rota
+> (`/busca/`), template (`templates/busca/`), teste de tela (`tests/test_tela_busca.py`,
+> `test_tela_busca_ordem.py` e `test_tela_busca_tipo.py`) e mock validado nos três tamanhos
+> (`busca.html` e `busca-tablet-desktop.html`): distância, *"Ordenar por"*, nota com 10 ou mais
+> avaliações e o filtro de tipo. Nada é *"Ainda não disponível"*, e as pendências do designer que
+> tocam a busca (18, 23, 25, 35 e 36 do `docs/telas.md`) estão fechadas. A coordenada do Pet Shop
+> é digitada na aprovação (`templates/equipe/confirmar.html`, T-072). **Passa.**
