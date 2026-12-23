@@ -112,6 +112,13 @@ case "$DNS" in
     *.*.*.*) ;;
     *) echo "Não achei o DNS IPv4 em /etc/resolv.conf — parei." >&2; exit 1 ;;
 esac
+# No WSL, /etc/resolv.conf costuma ser link para /mnt/wsl/resolv.conf. Com o /mnt escondido
+# o serviço fica sem DNS, então só esse arquivo volta, em leitura.
+RESOLV=$(readlink -f /etc/resolv.conf)
+case "$RESOLV" in
+    /mnt/*) RESOLV_VISIVEL="BindReadOnlyPaths=$RESOLV" ;;
+    *) RESOLV_VISIVEL="" ;;
+esac
 sudo tee "/etc/systemd/system/$UNIDADE.service" >/dev/null <<EOF
 [Unit]
 Description=Runner local do GitHub Actions - pet_hub (G95, temporario)
@@ -136,7 +143,10 @@ ReadWritePaths=$DIR/_work $DIR/_diag
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-InaccessiblePaths=/mnt -/run/WSL
+# /mnt vazio, e não InaccessiblePaths: o systemd ignora um bind dentro de caminho inacessível.
+TemporaryFileSystem=/mnt:ro
+$RESOLV_VISIVEL
+InaccessiblePaths=-/run/WSL
 # Sem localhost nem rede local (o Postgres de desenvolvimento, o Windows, o roteador):
 # o job só sai para a internet, e o DNS do WSL passa.
 IPAddressDeny=localhost link-local multicast 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
