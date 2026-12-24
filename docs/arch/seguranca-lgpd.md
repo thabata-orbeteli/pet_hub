@@ -90,6 +90,7 @@ dois se resolvem assim:
 > | Texto da contestação do não comparecimento | troca por *"Texto apagado: o tutor excluiu a conta."* — o CHECK `contestacao_com_texto` não aceita vazio; o estado e a decisão da equipe ficam |
 > | `Agendamento.registro_tecnico` e `peso_aferido_kg`, nome do pet com atendimento, `TentativaContato` | **ficam** — anotados pelo pet shop, sem dado do tutor |
 > | `Reserva`, `Agendamento`, `AgendamentoEvento`, `MensagemEnviada` | **ficam** — registro da transação |
+> | `BuscaNaoRealizada` (`provas`), `FechamentoAgenda` (`motivo_texto`), `ReservaFechada`, `PedidoRemarcacao` (`mudanca`) e o `dados.motivo_texto` do cancelamento pelo fornecedor | **ficam** — sem dado do tutor: horários, ids e o motivo. O motivo é texto livre do pet shop, e o sistema não confere se ele citou o tutor |
 > | `ConsultaViaCep` do tutor | **fica** — append-only, sem o CEP, apontando para o perfil anonimizado; sai com a limpeza por idade (G108) |
 >
 > ✅ ***Decidido (14/12/2026, Thábata — as 3 Dúvidas do PR #170 da T-042):***
@@ -141,7 +142,12 @@ dois se resolvem assim:
    G139 (c))*. Enquanto houver linha pendente no cartão *"Devolver pelo Pix"* do pet shop
    para uma reserva do tutor, a conta não é excluída. As fontes da linha são o fechar o dia,
    o cancelamento, o não comparecimento e a contestação aceita. Sem o nome e o celular, o
-   dono fica sem contato para devolver. A recusa lista a devolução pendente. A exclusão fica
+   dono fica sem contato para devolver. **O Pix ainda sem decisão impede pelo mesmo motivo**
+   *(23/12/2026, Thábata)*: a contestação aberta, até a equipe responder, sem prazo que libere
+   sozinho; e o dia fechado, com o Pix pago, enquanto o tutor pode escolher outro horário ou
+   pedir a devolução. Decidido, ou vencido o prazo de remarcar, vale a regra da devolução.
+   Os textos da tela são provisórios (G147 (b)).
+   A recusa lista a devolução pendente. A exclusão fica
    liberada depois do *"Devolvi o Pix"* ou do fim do prazo da devolução. A construção é da
    **T-097**.
 4. *(Bloquear tutor é step 2 desde 09/12/2026 — a regra abaixo fica para lá.)* **O tutor bloqueado pode excluir a conta**, pela mesma regra (`docs/arch/telas.md` §17.11.19
