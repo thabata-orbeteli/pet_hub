@@ -8,7 +8,7 @@
 > **Pix direto ao fornecedor**; a plataforma não toca no dinheiro, **não há gateway** e **não há
 > comissão** (decisão antes do oficial, **G64**). Vão para o step 2: gateway, split, subconta,
 > escrow, cartão, carteiras, cartão salvo (§14.7), confirmação automática do Pix por webhook
-> (§14.3), expiração automática de 20 min (`docs/arch/modelagem-dados.md` §3.7.3), **`MovimentoFinanceiro`** (§14.2) e
+> (§14.3), **`MovimentoFinanceiro`** (§14.2) e
 > **reconciliação** (§14.5). **Retenção e estorno (`cancelamentos.md`) continuam sendo a regra e
 > aparecem nas telas**: no MVP quem aplica é o fornecedor, fora da plataforma, e o sistema grava
 > status, origem e antecedência (`docs/arch/modelagem-dados.md` §3.7.4, `docs/arch/concorrencia-agenda.md` §10.10 item 3). `architecture.md` §6, linhas de 15/11.

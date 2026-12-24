@@ -165,12 +165,6 @@ existente. Num banco novo, ou nos dias seguintes, o desenho é o certo.
 6. **Agendar:** *"Ver serviços"* leva ao carrinho, que pede login; depois de entrar você volta ao
    carrinho e a cidade escolhida continua lá. O filtro *"Para quem?"* só existe logado (`tutor@pethub.test`).
 
-> ⚠️ **O fixo aparece na busca, mas a tela de horário dele ainda não existe.** Do card ao carrinho
-> tudo funciona; em *"Escolher horário"* o fixo cai em *"ainda não recebe agendamento pelo Pet Hub"*
-> (`MENSAGEM_FIXO`). É o **G45**, tarefas L1 e L2 do `docs/status.md` — **tarefa da fila, não da busca**.
-> O seed **já** cria 6 lojas fixas (tabela acima); o que falta para testá-las ponta a ponta é a tela, não
-> o cenário.
-
 ---
 
 ## O cenário do teste do MVP — `--teste`

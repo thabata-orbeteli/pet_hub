@@ -188,8 +188,8 @@ MENSAGEM_CONTA_EXCLUIDA = "Sua conta foi excluída."
 def excluir_conta(request):
     """*"Excluir conta"*, no fim de Minha conta (`docs/arch/seguranca-lgpd.md` §16.4.1).
     Sem reserva futura ativa: a confirmação com a senha (quadros 23 e 24, K20). Com ela:
-    a lista das reservas que impedem, cada uma com a saída dela (quadros 25 e 26, K21) —
-    nada é excluído. Excluída, a pessoa sai da conta na hora e cai na tela inicial
+    a lista das reservas que impedem, cada uma com a saída dela (quadros 25 e 26, K21), e
+    as do Pix a devolver ou sem decisão (T-097) — nada é excluído. Excluída, a pessoa sai da conta na hora e cai na tela inicial
     (quadro 27). A regra inteira é do serviço; aqui só a camada HTTP.
 
     A senha daqui soma no mesmo limite de celular, e-mail e senha (`_passou_do_limite`;
@@ -198,33 +198,40 @@ def excluir_conta(request):
     if exclusao_de_conta.conta_da_equipe(request.user):
         return render(request, "contas/excluir_conta.html", {"da_equipe": True})
     if (minutos := _passou_do_limite(request)) is not None:
-        contexto = _tela_de_excluir(FormularioExcluirConta(), exclusao_de_conta.reservas_que_impedem(perfil))
+        contexto = _tela_de_excluir(FormularioExcluirConta(), exclusao_de_conta.o_que_impede(perfil))
         contexto["muitas_tentativas"] = limites.mensagem(minutos)
         return render(request, "contas/excluir_conta.html", contexto, status=429)
     formulario = FormularioExcluirConta(request.POST or None)
-    reservas = exclusao_de_conta.reservas_que_impedem(perfil)
-    if request.method == "POST" and not reservas and formulario.is_valid():
+    impedimentos = exclusao_de_conta.o_que_impede(perfil)
+    if request.method == "POST" and not impedimentos and formulario.is_valid():
         try:
             exclusao_de_conta.excluir_conta(perfil, formulario.cleaned_data["senha"])
         except exclusao_de_conta.SenhaIncorreta:
             formulario.add_error("senha", MENSAGEM_SENHA_INCORRETA)
-        except exclusao_de_conta.ContaComReservaAtiva as recusa:
-            reservas = recusa.reservas  # nasceu uma entre a tela e o toque
+        except exclusao_de_conta.ContaComPendencia as recusa:
+            impedimentos = recusa.impedimentos  # nasceu um entre a tela e o toque
         except exclusao_de_conta.ContaDaEquipe:
             return render(request, "contas/excluir_conta.html", {"da_equipe": True})
         else:
             logout(request)
             messages.success(request, MENSAGEM_CONTA_EXCLUIDA)
             return redirect("inicio")
-    return render(request, "contas/excluir_conta.html", _tela_de_excluir(formulario, reservas))
+    return render(request, "contas/excluir_conta.html", _tela_de_excluir(formulario, impedimentos))
 
 
-def _tela_de_excluir(formulario, reservas):
+def _tela_de_excluir(formulario, impedimentos):
     """O atendimento de hoje (A94) e as reservas marcadas têm, cada um, a sua linha no
-    topo da recusa: o primeiro espera a meia-noite, as outras se cancelam."""
+    topo da recusa: o primeiro espera a meia-noite, as outras se cancelam. O Pix
+    (T-097) tem as listas dele: a escolha do tutor no dia fechado, a contestação que
+    espera a equipe, e a devolução que espera o pet shop ou o fim do prazo."""
+    reservas = impedimentos.reservas
     return {
         "form": formulario,
+        "impede": bool(impedimentos),
         "reservas": reservas,
+        "contestacoes": impedimentos.contestacoes,
+        "fechadas": impedimentos.fechadas,
+        "devolucoes": impedimentos.devolucoes,
         "atendimento_de_hoje": any(r.de_hoje for r in reservas),
         "reservas_marcadas": sum(1 for r in reservas if not r.de_hoje),
     }

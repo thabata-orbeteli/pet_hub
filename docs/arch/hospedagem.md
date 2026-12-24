@@ -28,19 +28,8 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 ⚠️ **O worker importa os mesmos serviços que a view** (`architecture.md` §4.1).
  
-> ⚠️ **Nesta etapa (E0) sobe só o WEB.** O Background Worker não
-> tem plano gratuito, e ainda não haveria o que ele executasse: a tabela do `docs/arch/concorrencia-agenda.md` §10.4 (expirar
-> pagamento, varrer notificação, reconciliar, repasse) só existe a partir da E5. O worker
-> entra junto com a primeira tarefa agendada de verdade — G35.
->
-> **Consequência no `/health/` desta etapa:** ele confere só o banco. Não escreve o
-> heartbeat do worker agora — seria código morto, e §13.5 já avisa que 200 com worker
-> morto é pior que nada; sem worker, não há o que checar.
->
-> **Mesma lógica para o `pg_dump` semanal (§13.6):** é tarefa de worker, entra com ele.
-> Sem conta no R2 ainda.
-
-> ✅ **O worker roda só local até o teste, sem custo.** A T-021 sobe o
+> ✅ **No MVP o worker não roda no Render: o Background Worker não tem plano gratuito.** O `pg_dump`
+> semanal (§13.6) é tarefa de worker e entra antes do oficial. A T-021 sobe o
 > `qcluster` na máquina local, **sem Background Worker no `render.yaml`**. Produção e
 > demonstração seguem só com o web. **No teste, o worker é o da máquina da Thábata apontado ao
 > banco da demonstração — sempre grátis no MVP, sem Render pago** (G83, decidido em 13/12/2026). O `/health/` fica condicionado
@@ -66,11 +55,11 @@ primeiro incidente — log misturado, você não sabe qual processo morreu.
  
 ⬜ **G29 — medir no piloto.** Se atrapalhar, a saída é Fly.io/GRU, e **o app não muda**.
  
-### 13.4 Ambientes — dois agora, três a partir da E5
+### 13.4 Ambientes
  
 ```
-E0 → E4     local (Docker) + produção
-E5 → ...    local + STAGING + produção
+MVP       local (Docker) + DEMONSTRAÇÃO + produção
+step 2    local + STAGING + produção
 ```
  
 **Um ambiente que mente é pior que não ter.** Staging entra na E5 porque **o gateway manda
@@ -120,7 +109,7 @@ um monitor de uptime bate no /health/ e avisa
 | O quê | Quando |
 |---|---|
 | **Sentry** — free, 5.000/mês | **E0** |
-| **`/health/`** — banco na E0, sinal de vida do worker na E5 (G35) | **E0** (banco) |
+| **`/health/`** — banco na E0, e o sinal de vida do worker onde ele roda (G35) | **E0** (banco) · **T-021** (sinal de vida) |
 | **Monitor de uptime** | **antes do oficial** (`docs/status.md` §11) |
 | **Alerta de `pg_dump` que falhou** | **antes do oficial, com o worker (T-021)** |
 | **Alerta de horizonte de vagas curto** | **E4** — ✅ construído na T-018 (`logger.error` → Sentry); roda quando o worker roda (T-021) |
@@ -128,7 +117,7 @@ um monitor de uptime bate no /health/ e avisa
 | **Taxa de falha de entrega de mensagem** | **E6** |
  
 ⚠️ **O `/health/` não pode consultar só o banco.** Um 200 com o worker morto é pior que
-não ter health check. *(Vale a partir da E5 — antes disso não existe worker; G35.)*
+não ter health check. Vale onde há worker (G35).
 
 > ✅ **O sinal de vida é condicionado por variável.** Com o worker só
 > local até o teste (§13.2), **`PETHUB_WORKER_ATIVO`** (padrão desligado) diz se o

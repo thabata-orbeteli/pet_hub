@@ -98,7 +98,7 @@ Profissional      fornecedor_id, nome, ativo,
  
 > ✅ **As funções não são exclusivas** *(13/12/2026, Thábata — G134; T-091)*. A mesma pessoa
 > pode atender e dirigir, **no Pet Shop e no Pet Móvel** — no móvel, *dirige* é quem dirige a
-> van. Até 13/12 a função era exclusiva (`funcao ATENDE | DIRIGE`, decisão de 27/08).
+> van.
 >
 > **A forma — dois booleanos** com o CHECK de "pelo menos um". Quem lê pergunta sempre *"esta
 > pessoa atende?"* ou *"esta pessoa dirige?"*: um filtro simples, sem JOIN. **Descartados:** uma
@@ -108,17 +108,11 @@ Profissional      fornecedor_id, nome, ativo,
 >
 > **A invariante nova:** a mesma pessoa **não está num banho e numa viagem do taxi dog no mesmo
 > horário**. Ela cruza duas tabelas, então não cabe numa exclusion constraint: é o trigger
-> `motorista_sem_banho_no_horario` (`docs/arch/concorrencia-agenda.md` §10.2). Os dois riscos
-> que a exclusividade evitava somem juntos: a ocupação cruzada agora é vista, e ninguém precisa
-> cadastrar a mesma pessoa duas vezes.
+> `motorista_sem_banho_no_horario` (`docs/arch/concorrencia-agenda.md` §10.2).
 >
 > **Tirar uma função** (ou desativar) de quem tem banho ou viagem por terminar é **recusado**,
 > com o que resolver antes — como a van (3.5.5.9) e a pessoa removida
 > (`docs/arch/telas.md` §17.11.19 item 28).
->
-> **Migração expand/contract:** a T-091 traz as colunas novas e o modelo esquece `funcao`; a
-> coluna sai do banco na **T-092** (`fornecedores/0014`), num deploy seguinte. A volta da 0014
-> recria a coluna nula e a recompõe pelos booleanos (quem atende → `ATENDE`; o resto → `DIRIGE`).
  
 **Quem executa ≠ quem registra:**
  
@@ -324,13 +318,9 @@ agendamento e a capacidade da viagem de taxi dog.
 > ✅ **Feito na T-019 (L25, 10/12/2026):** o gerador soma porte + acréscimo da pelagem, guarda o
 > lote digitado (`LoteEspecie`, `LotePelagem`, `LoteServico`, `LotePorte`) e marca a célula
 > ajustada (`PrecoServico.ajustado_a_mao`), que gerar de novo mantém (`catalogo-servicos.md` §5.6).
-> O texto abaixo é o gerador **com multiplicadores**, que ficou só como receita do `seed_demo`
-> (`_matriz_da_receita`), para não recalibrar os cenários da demonstração.
+> Só o `seed_demo` usa multiplicador, como receita dos cenários (`_matriz_da_receita`).
  
-**Não são persistidos.** Um multiplicador de porte e um de pelagem, combinados num fator só,
-escalam **preço e duração juntos** no gerador da matriz (`catalogo.services.gerar_matriz`) —
-economia de onboarding (§5.6), não afirmação de que os dois andam sempre juntos: o dado é a
-célula gerada, e ela é editável depois, campo a campo. Preço arredonda **para cima na dezena
+**Arredondamento da receita do seed.** Preço arredonda **para cima na dezena
 de centavos**; duração arredonda para o **múltiplo de 5 minutos mais próximo** (empate sobe),
 com piso de 5 min — 87 min gravado numa célula é ilegível na tela do dono, e a grade de
 30 min (§3.5.1) arredonda de novo depois, na composição do agendamento. **Esse arredondamento
@@ -518,7 +508,8 @@ Fornecedor        + deslocamento_medio_minutos
 > grava `ninguem_em_casa_em` — **nunca a `saida_real`**, que a exclusão de conta lê como
 > *"Entregue"* (G147 (h)); um CHECK recusa as duas juntas e a marca antes da chegada. Os pets do
 > grupo ganham uma **nova tentativa**: outra `ParadaTaxiDog`, no fim da mesma viagem (por isso
-> não há `unique (viagem, agendamento)`). Uma só: sem ninguém de novo, o pet volta para a loja.
+> não há `unique (viagem, agendamento)`). Uma **por viagem** *(Thábata, 24/12/2026)*: sem ninguém de novo, o pet volta para a loja
+> e pode entrar em outra volta do dia (*"Adicionar pet"*), que tem a sua nova tentativa.
 > O log é um `PASSO_TAXI_DOG` com `passo = NINGUEM_EM_CASA` e `dados.nova_tentativa`; o aviso ao
 > pet shop é no topo da montagem (N12), nunca WhatsApp.
 
@@ -1345,7 +1336,7 @@ agendamento expirou — **a solução é a reconciliação de `docs/arch/finance
 > (`minhas_reservas._status_visto`): nunca a chave Pix vencida. O banco só muda com o motor.
 > (3) **Só o sistema expira:** o dono não tem *"Cancelar por falta de pagamento"* depois do prazo —
 > um segundo caminho (CANCELADO × EXPIRADO) para o mesmo fato. Sem worker no ar o horário fica
-> preso, por isso o worker em produção (G83, T-043) é condição do piloto com cliente de verdade.
+> preso, por isso o worker no ar (G83) é condição do piloto com cliente de verdade.
  
 #### 3.7.4 `origem` — o campo que decide dinheiro
  
@@ -1708,7 +1699,7 @@ nenhum: não é invariante catastrófica (`architecture.md` §4.19).
  
 **Do fornecedor:** ✅ *(13/12/2026, T-038)* **digitada pela dona na aprovação, no back-office, só
 para Pet Shop** (`docs/arch/telas.md` §17.11.19 A9) — **sem geocodificador**, que é step 2
-(`architecture.md` §6, 19/11; o texto anterior dizia *"Mapbox Permanent"*). Pet Móvel não tem
+(`architecture.md` §6, 19/11). Pet Móvel não tem
 coordenada. `Fornecedor.endereco_latitude`/`endereco_longitude`: as duas ou nenhuma, latitude
 de −90 a 90 e longitude de −180 a 180 (CHECK `fornecedor_coordenada_inteira_e_na_faixa`), só no
 `FIXO` (CHECK `fornecedor_coordenada_so_no_pet_shop`). Quem grava é
@@ -1799,8 +1790,7 @@ sem a quantidade ao lado**.
 - **"Oferece taxi dog" traz quem _oferece_, mesmo sem cobrir o endereço.** O cartão diz *"busca
   no seu bairro"* ou avisa *"Taxi dog fora do seu bairro"* — o pet shop continua aparecendo
   (§3.5.4.4). **Visitante que deu só a cidade não vê essa linha**: sem endereço, não há bairro a
-  conferir. ⚠️ **Exige dado novo no resultado da busca** (oferece; cobre o bairro), que o
-  `ResultadoBusca` não tem — **G57**.
+  conferir. O `ResultadoBusca` traz os dois dados (oferece; cobre o bairro).
 - O cartão do Pet Shop mostra o **bairro** e a distância, *"~N km do seu bairro"* (nota acima);
   o do Pet Móvel, *"vai até você"*.
 - ✅ **Construído:** o bairro do cartão é o
@@ -2000,7 +1990,7 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > *(13/12/2026, Thábata; §17.11.19 item 15a)*; e um **histórico de ações administrativas só de inserção**. A regra
 > vive no §17.11.19; o desenho das tabelas é do plan mode da T-069.
 
-> ✅ ***Onde mora cada coisa, e o fim do `Fornecedor.ativo`***
+> ✅ ***Onde mora cada coisa***
 > (`docs/arch/telas.md` §17.11.19 item 5a; **T-069**).
 >
 > | Campo | Mora em |
@@ -2011,11 +2001,9 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 > | **Endereço da loja** e **coordenada** | **`Fornecedor`** |
 > | **Mudança pendente** | **junto do campo que ela muda**: CNPJ novo e chave nova na `Empresa`; endereço novo no `Fornecedor` |
 >
-> **O status substitui `Fornecedor.ativo`; os dois não convivem.** Migration de dados:
-> `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`, e a coluna `ativo` sai (em dois deploys: T-069 e T-085). **Todo código que
-> lê `ativo` passa a ler o status** — busca, horários, reserva, views do carrinho, Admin e seed.
-> Dois campos para o mesmo fato divergiriam: um fornecedor `PAUSADO` com `ativo=True` apareceria
-> numa consulta e sumiria na outra. *(`Profissional.ativo` é outro campo e não muda.)*
+> **O status é a única fonte de quem está no ar** — busca, horários, reserva, views do carrinho,
+> Admin e seed leem dele; o `Fornecedor` não tem campo `ativo`, porque dois campos para o mesmo
+> fato divergiriam. *(`Profissional.ativo` é outro campo.)*
 
 > ✅ ***O desenho das tabelas (T-069, 09/12/2026)***.
 >
@@ -2026,11 +2014,8 @@ circulando. **Custo hoje: uma tabela, quatro campos.**
 >   **A busca também exige catálogo** (ao menos uma célula vendável,
 >   `catalogo.services.celulas_vendaveis`), **com ou sem vaga aberta** — o móvel sem vaga não some
 >   (§3.5.5.8). *(09/12/2026, Thábata; filtro por data é step 2.)*
-> - **`ativo` sai em dois deploys (expand/contract, 09/12/2026, Thábata).** Na T-069 o modelo
->   esquece o campo (migration 0007, `SeparateDatabaseAndState`), mas a coluna fica no banco com
->   `DEFAULT false`, sem leitor — o código antigo ainda no ar durante o `migrate` a consulta. O
->   `status` ganha `DEFAULT 'RASCUNHO'` no banco (`db_default`), pelo motivo inverso. O `DROP
->   COLUMN` é a **T-085**, num deploy seguinte.
+> - **O `status` tem `DEFAULT 'RASCUNHO'` no banco** (`db_default`), para o código que ainda está no
+>   ar durante o `migrate` conseguir inserir.
 > - **Mudança pendente = coluna `_novo`/`_nova` ao lado do campo, NULO = nada pendente**:
 >   `Empresa.cnpj_novo` (único, como o `cnpj`) e `Empresa.chave_pix_nova`; no `Fornecedor`,
 >   `endereco_novo_{cep, logradouro, numero, complemento, bairro_texto}`, inteiro ou nulo (CHECK).
@@ -2084,8 +2069,7 @@ receita por van   =   GROUP BY agendamento.van_id
  
 #### 3.9.4 Custos do fornecedor
 
-> ✅ **O desenho dos custos** (pendência 27; `docs/arch/telas.md` §17.11.15; **T-036**). A
-> tabela ainda não existe no código — a T-036 cria.
+> ✅ **O desenho dos custos** (pendência 27; `docs/arch/telas.md` §17.11.15; **T-036**).
 >
 > 1. **O dono lança os próprios custos, numa tela própria, no MVP**, nos três tamanhos (3.9.6).
 >    **Só o dono vê** (`docs/arch/seguranca-lgpd.md` §16.2).
@@ -2214,8 +2198,7 @@ em `custos.md`, agora lançado e somado. → **T-074**.
    mesma regra de trechos de valor** do 3.9.4 (itens 6 e 7). Categorias: **infraestrutura,
    serviços, jurídico, marca**.
 
-   > ✅ ***A regra no tempo, escrita*** *(13/12/2026, Thábata — tirou o "Dinheiro sem regra
-   > escrita" da T-074)*. A mesma da T-036, **sem divisão por van** (não há van, loja nem
+   > ✅ ***A regra no tempo, escrita*** *(13/12/2026, Thábata)*. A mesma da T-036, **sem divisão por van** (não há van, loja nem
    > rateio: o custo é da Pet Hub inteira):
    > - **Mensal = trechos de valor**, cada um com o mês de início, mais o mês de encerramento.
    >   Ex.: Render R$ 40 de janeiro a março; *"R$ 90 a partir de abril"* cria um trecho novo, e

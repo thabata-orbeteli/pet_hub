@@ -19,7 +19,7 @@
 | Esqueleto Django | `django-admin startproject`, apps de domínio |
 | Tailwind + HTMX | build via CLI, arquivos estáticos versionados no Git |
 | pytest + GitHub Actions | CI verde no PR — `ruff check .` antes do `pytest` |
-| Runner local do Actions *(temporário, G95 — só com o repositório privado; hoje público, não instalado)* | `/opt/pethub-ci-runner`, usuário `pethub-ci`, serviço `pethub-ci-runner` do systemd com sandbox, instalado por `sh scripts/runner-local.sh` (pede sudo); a variável `CI_RUNNER=self-hosted` do repositório liga o job `test-local`; desligar é `sh scripts/runner-local.sh remover` — apagar só a variável não basta |
+| Runner local do Actions *(temporário, G95 — só com o repositório privado; instalado em 23/12/2026)* | `/opt/pethub-ci-runner`, usuário `pethub-ci`, serviço `pethub-ci-runner` do systemd com sandbox, instalado por `sh scripts/runner-local.sh` (pede sudo); a variável `CI_RUNNER=self-hosted` do repositório liga o job `test-local`; desligar é `sh scripts/runner-local.sh remover` — apagar só a variável não basta |
 | Hook de pre-commit | `.githooks/pre-commit`: grep de segredo → ruff → pytest, barra commit vermelho; commit só de documento pula o pytest e confere a `docs/fila.md` *(documento = só `.md` em `docs/` ou `claude/`, `scripts/so_documento.py`)*; o pytest do hook roda sem os testes `lento`, e o CI roda todos |
 | Subagentes | 7 em `.claude/agents/`, versionados; a varredura do repositório é com o Explore nativo |
 | `seed_demo` com fixo e móvel | 8 empresas, 11 fornecedores, flags `--fixo`/`--movel`, uma senha por execução — `claude/testar-telas.md` |
@@ -32,7 +32,7 @@
 
 | Item | Quando |
 |---|---|
-| Background Worker | **G35** — o worker roda só local (T-021, seção *Worker local*); o que liga no teste se decide na T-043 (`docs/produto.md`, Infraestrutura) |
+| Background Worker | **G35** — no MVP o worker roda na máquina da Thábata, sem Render pago (G83; seção *Worker local*) |
 | Cloudflare R2 | vai junto com o worker |
 | Monitor de uptime | antes do oficial (`docs/status.md` §11) |
 | Gateway de pagamento | **step 2** — critérios eliminatórios em `docs/arch/roadmap.md` §9.3 |
@@ -407,7 +407,8 @@ a volta da mesma sessão aparece como *"sessão retomada"*, e a parada diz o que
 
 **Para que servem:** rodar tarefas da fila em sessões do Claude Code na nuvem
 (claude.ai/code), de dia e de noite, sem você no terminal. Elas desenvolvem e **param no PR**;
-o merge é sempre seu.
+o merge é seu, salvo o das tarefas `auto`, que a Action `merge-nuvem` faz
+(`claude/orquestracao-e-modelos.md` §10.7).
 
 **A VM clona o repositório limpo** — sem `.env`, `.venv`, `core.hooksPath`, Postgres ou
 segredo. O `scripts/preparar-nuvem.sh` resolve isso, e roda de novo sem estrago: liga os hooks
@@ -427,8 +428,8 @@ pede para subir o Docker Desktop.
 na seção "Plano" do PR, o `sqlmigrate` em "Migrations", e o que mandaria parar vira pergunta
 em "Dúvidas", com a tarefa `parado` na branch.
 
-**Fila automática:** dois agendamentos do claude.ai (Sonnet e Opus) pegam a tarefa sozinhos,
-e o PR abre pela Action `abrir-pr` — `claude/orquestracao-e-modelos.md` §10.7.
+**Fila automática:** desligada desde 19/12/2026; as tarefas rodam em threads do Project. O PR
+das sessões na nuvem abre pela Action `abrir-pr` — `claude/orquestracao-e-modelos.md` §10.7.
 
 > ⚠️ **A nuvem não tem o `deny` do escopo user** (`~/.claude/settings.json`: leitura do
 > `.env`, `rm -rf`, `git push --force`, `git reset --hard`, `sudo`…). Valem só o
@@ -441,7 +442,7 @@ e o PR abre pela Action `abrir-pr` — `claude/orquestracao-e-modelos.md` §10.7
 1. **Disparar** — uma sessão por tarefa; a branch remota marca a tarefa em andamento, como no
    terminal.
 2. **Revisar** — o PR (rascunho, se deu): Plano, Migrations, Dúvidas, Decisões tomadas, CI.
-3. **Mergear** — você, merge commit. PR com migration, `settings.py`, `render.yaml` ou
+3. **Mergear** — você (merge commit), menos nas tarefas `auto`. PR com migration, `settings.py`, `render.yaml` ou
    dependência nova é sempre manual (`orquestracao-e-modelos.md` §10.4).
 
 ---
@@ -613,7 +614,7 @@ Três decisões sustentam o recorte:
 ## Worker local (T-021)
 
 O motor de tempo (`docs/arch/concorrencia-agenda.md` §10.4) é o `qcluster` do **django-q2**,
-com a fila no próprio Postgres — sem Redis. Até o teste ele roda **só na máquina local**:
+com a fila no próprio Postgres — sem Redis. No MVP ele roda **só na máquina da Thábata**:
 o `render.yaml` não tem Background Worker (G35, G83; `docs/arch/hospedagem.md` §13.2).
 
 **Subir**, num terminal à parte do `runserver`, com o `.venv` ativo:
@@ -623,9 +624,9 @@ python manage.py migrate          # uma vez: cria as tabelas do django-q2 (djang
 python manage.py worker           # garante os agendamentos e sobe o qcluster; Ctrl+C para
 ```
 
-O `worker` cria ou corrige, pelo nome, os três agendamentos (`nucleo/worker.py`,
-`AGENDAMENTOS`): **sinal de vida** a cada minuto, **gerador do horizonte de vagas** (T-018)
-diário às 3h e **`clearsessions`** diário às 4h (hora de São Paulo). `catch_up` desligado: a
+O `worker` cria ou corrige, pelo nome, os agendamentos da lista `AGENDAMENTOS`
+(`nucleo/worker.py`): o **sinal de vida** e as varreduras rodam a cada minuto; o **gerador do
+horizonte de vagas** e as limpezas, de madrugada (hora de São Paulo). `catch_up` desligado: a
 máquina que ficou dias desligada não volta disparando cada passada perdida.
 
 **Variáveis:** as mesmas do web (`DATABASE_URL` etc., no `.env`) e, para o `/health/`

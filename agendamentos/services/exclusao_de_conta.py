@@ -40,6 +40,17 @@ está com o pet shop. O corte é o dia de parede do horário combinado: o pet es
 depois da meia-noite é do G142, e não prende a conta para sempre. Na recusa, essa
 reserva não se cancela — a tela leva ao agendamento.
 
+**Nem com Pix a devolver** (§16.4.1 item 3; T-097, A103 — decisão da Thábata,
+19/12/2026): enquanto um pet shop tiver uma linha no cartão *"Devolver pelo Pix"* para uma
+reserva do tutor, dentro do prazo, a conta fica — sem o nome e o celular, o dono não tem
+para quem devolver. As linhas são as do próprio cartão
+(`devolucao_pix.pendentes_do_tutor`): fechar o dia, cancelamento, não comparecimento e
+contestação aceita. Libera no *"Devolvi o Pix"* ou no fim do prazo.
+
+**Nem com o Pix ainda sem decisão** (decisão da Thábata, 23/12/2026): a contestação que a
+equipe não respondeu, e o dia fechado em que o tutor ainda pode escolher outro horário. Os
+dois podem virar devolução depois, quando o dono já não teria o contato.
+
 **Conta da equipe não se exclui por aqui:** quem também é `Membro` de um pet shop, ou da
 equipe da plataforma, usa o mesmo `Usuario` para entrar no painel, e anonimizá-lo tiraria
 esse acesso junto.
@@ -69,10 +80,13 @@ from agendamentos.models import (
     ContestacaoNaoComparecimento,
     ParadaTaxiDog,
     Reserva,
+    ReservaFechada,
     SentidoViagem,
     StatusAgendamento,
 )
 from agendamentos.services.agenda_do_dia import pix_no_prazo
+from agendamentos.services.devolucao_pix import pendentes_do_tutor
+from agendamentos.services.fechamento import ainda_pode_remarcar, devolucoes
 from agendamentos.services.minhas_reservas import ReservaDoTutor, reserva_do_tutor
 from contas.models import Endereco, Membro, PerfilCliente
 from nucleo.email import enviar_email
@@ -109,14 +123,13 @@ class ContaDaEquipe(Exception):
     """O mesmo login entra num pet shop ou na equipe da plataforma — nada foi excluído."""
 
 
-class ContaComReservaAtiva(Exception):
-    """Há reserva futura ativa, ou atendimento de hoje (§16.4.1 item 3) — nada foi
-    excluído. `reservas` é a lista que a tela mostra, como `reservas_que_impedem`
-    devolve."""
+class ContaComPendencia(Exception):
+    """Há reserva futura ativa, atendimento de hoje, ou Pix a devolver ou sem decisão
+    (§16.4.1 item 3) — nada foi excluído. `impedimentos` é o que a tela mostra (`o_que_impede`)."""
 
-    def __init__(self, reservas):
-        super().__init__("Há reserva futura ativa.")
-        self.reservas = reservas
+    def __init__(self, impedimentos):
+        super().__init__("Há reserva ativa ou Pix a devolver.")
+        self.impedimentos = impedimentos
 
 
 def conta_da_equipe(usuario):
@@ -188,10 +201,62 @@ def reservas_que_impedem(cliente, momento=None):
     return linhas
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class Impedimentos:
+    """O que segura a exclusão: as reservas (`ReservaQueImpede`), as contestações abertas
+    (`ContestacaoNaoComparecimento`), as reservas fechadas à espera do tutor
+    (`fechamento.Devolucao`) e os Pix a devolver (`devolucao_pix.Linha`). Falso quando
+    nada impede."""
+
+    reservas: list = dataclasses.field(default_factory=list)
+    contestacoes: list = dataclasses.field(default_factory=list)
+    fechadas: list = dataclasses.field(default_factory=list)
+    devolucoes: list = dataclasses.field(default_factory=list)
+
+    def __bool__(self):
+        return bool(self.reservas or self.contestacoes or self.fechadas or self.devolucoes)
+
+
+def _contestacoes_abertas(cliente):
+    return list(
+        ContestacaoNaoComparecimento.objects.filter(
+            agendamento__reserva__cliente=cliente, estado=ContestacaoNaoComparecimento.Estado.ABERTA
+        )
+        .select_related("agendamento__pet", "agendamento__reserva__fornecedor")
+        .order_by("criado_em", "id")
+    )
+
+
+def _fechadas_a_escolher(cliente):
+    """O dia fechado, com o Pix pago, em que o tutor ainda pode escolher outro horário.
+    Passado o prazo de remarcar, a reserva já é linha do cartão (`pendentes_do_tutor`)."""
+    consulta = ReservaFechada.objects.filter(
+        reserva__cliente=cliente, pago=True, desfecho=ReservaFechada.Desfecho.AGUARDANDO
+    ).select_related("fechamento", "reserva__fornecedor", "reserva__cliente__user")
+    momento = agora()
+    escolher = [rf for rf in consulta if ainda_pode_remarcar(rf, momento)]
+    return sorted(devolucoes(escolher), key=lambda x: (x.rf.fechamento.remarcar_ate, x.rf.pk))
+
+
+def o_que_impede(cliente):
+    """A conferência inteira do §16.4.1 item 3. Só lê.
+
+    **A ordem importa:** o pet shop e a equipe não esperam a trava da exclusão, e cada
+    consulta vê o que já comitou. Lê-se na ordem em que um fato vira o outro — a reserva
+    ativa, o Pix sem decisão, a devolução certa —, e quem mudou entre duas leituras
+    aparece na seguinte. Na ordem inversa, passaria por entre elas."""
+    reservas = reservas_que_impedem(cliente)
+    contestacoes = _contestacoes_abertas(cliente)
+    fechadas = _fechadas_a_escolher(cliente)
+    return Impedimentos(
+        reservas=reservas, contestacoes=contestacoes, fechadas=fechadas, devolucoes=pendentes_do_tutor(cliente)
+    )
+
+
 def excluir_conta(cliente, senha):
-    """Confere a senha, recusa a conta da equipe e a que tem reserva futura ativa, e
-    anonimiza — numa transação. Levanta `SenhaIncorreta`, `ContaDaEquipe` ou
-    `ContaComReservaAtiva` sem escrever nada. Quem chama tira a pessoa da conta."""
+    """Confere a senha, recusa a conta da equipe e a que tem reserva futura ativa,
+    atendimento de hoje, ou Pix a devolver ou sem decisão, e anonimiza — numa transação. Levanta `SenhaIncorreta`, `ContaDaEquipe` ou
+    `ContaComPendencia` sem escrever nada. Quem chama tira a pessoa da conta."""
     usuario = cliente.user
     if not usuario.check_password(senha):
         raise SenhaIncorreta
@@ -200,8 +265,8 @@ def excluir_conta(cliente, senha):
     with transaction.atomic():
         list(Pet.objects.select_for_update().filter(cliente_id=cliente.pk).order_by("pk").values_list("pk", flat=True))
         PerfilCliente.objects.select_for_update().get(pk=cliente.pk)
-        if impedem := reservas_que_impedem(cliente):
-            raise ContaComReservaAtiva(impedem)
+        if impedem := o_que_impede(cliente):
+            raise ContaComPendencia(impedem)
         email = usuario.email
         _anonimizar(cliente)
         if email:

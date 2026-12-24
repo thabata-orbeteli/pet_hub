@@ -336,8 +336,7 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 >   gratuita:** o `rodar-fila.sh` confere, antes de rodar, se todo commit da `main` veio de PR
 >   mergeado — e para se não veio.
 >
-> Era a **T-066**; saiu da fila em 13/12/2026 (a fila roda na nuvem) e virou o **G135**
-> (`docs/architecture.md` §7). A versão "mais forte" (portão em `~/.claude/`) **não**
+> Os dois estão no **G135** (`docs/architecture.md` §7). A versão "mais forte" (portão em `~/.claude/`) **não**
 > foi feita: o terminal do agente alcança o arquivo do mesmo jeito.
 
 > ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(testado em `claude -p`)*.
@@ -353,7 +352,7 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 > merge `auto` real depois do PR #29 — já sem a linha `mcp__github__merge_pull_request` no
 > `.claude/settings.local.json` — é a conferência** de que o portão libera a tool do MCP no
 > modo `auto`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a
-> Thábata. Não espera o G135 (antiga T-066).
+> Thábata. Não espera o G135.
 >
 > ⚠️ **Conferência do merge `auto` pelo portão ainda pendente — refazer após o PR de progresso
 > do rodar-fila.** A primeira tentativa (issue #30) não chegou ao portão, sem deixar log. O PR
@@ -572,7 +571,7 @@ corpo passa pela conferência de edição, a label não), e **sem a linha vale `
 - **Sonnet que para ou falha não é repetida em Opus.** A rodada para e registra no log e na
   issue *"rodou em sonnet · … — não repete em Opus"*.
 - **Riscos que a trava não cobre** (o portão segura erro, não uma sessão que tente
-  contorná-lo): G135, itens 7 e 9 (antiga T-066).
+  contorná-lo): G135, itens 7 e 9.
 
 #### 10.1.1 Testes só do que mudou
 
@@ -854,15 +853,17 @@ Achado bloqueante de qualquer das duas revisões impede a tag `etapa/*-fechada`.
 
 ### 10.7 Filas na nuvem — os agendamentos e a Action `abrir-pr`
 
-*(07/12/2026; refeito em 09/12/2026)* Uma tarefa agendada do claude.ai roda a fila na nuvem,
-sem a Thábata no terminal. **O texto dela mora no agendador, não no repositório**; aqui fica o
+⚠️ **A fila automática está desligada** *(pedido da Thábata, 19/12/2026)*: as tarefas rodam em
+threads do Project, uma a uma. O que segue vale para as sessões na nuvem e para quando ela
+religar o agendamento.
+
+Uma tarefa agendada do claude.ai roda a fila na nuvem, sem a Thábata no terminal. **O texto dela mora no agendador, não no repositório**; aqui fica o
 que o repositório precisa cumprir.
 
 | Agendamento | Modelo | Quando | Pega |
 |---|---|---|---|
-| *Pet Hub — fila automática* | Opus (padrão do projeto) | a cada 3 horas | 1 tarefa por rodada, a primeira `a fazer` da fila sem branch, sem dependência aberta e com o *"Para se"* livre — menos as *"fechar …"* (§10.6), a T-066 e as que pedem dependência nova, segredo, `settings.py` ou `render.yaml` |
+| *Pet Hub — fila automática (3h)* — **desligada** | Opus (padrão do projeto) | a cada 3 horas | 1 tarefa por rodada, a primeira `a fazer` da fila sem branch, sem dependência aberta e com o *"Para se"* livre — menos as *"fechar …"* (§10.6) e as que pedem dependência nova, segredo, `settings.py` ou `render.yaml` |
 
-- *(09/12/2026)* A fila em Sonnet e a antiga em Opus foram aposentadas; o filtro da E3.5 caiu.
 - **Desliga sozinha quando empaca** (pedido da Thábata, 09/12/2026): rodada 🔴, ou 🟡 porque a
   próxima vai parar, desliga o próprio agendamento. Religar é dela, no claude.ai.
 - **O limite:** 5 branches `tarefa/*` e `aplicar/*` no origin — as da fila e as das

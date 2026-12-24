@@ -41,9 +41,10 @@ from agendamentos.models import (
     StatusAgendamento,
     TipoEvento,
 )
+from agendamentos.services.contestacao import decidir
 from agendamentos.services.exclusao_de_conta import (
     CAMPOS_DO_ENDERECO_DA_RESERVA,
-    ContaComReservaAtiva,
+    ContaComPendencia,
     ContaDaEquipe,
     TEXTO_DA_CONTESTACAO_EXCLUIDA,
     SenhaIncorreta,
@@ -295,6 +296,8 @@ def test_o_que_o_tutor_escreveu_ao_pet_shop_sai_e_o_que_o_pet_shop_anotou_fica(c
         status=StatusAgendamento.NAO_COMPARECEU,
     )
     contestacao = ContestacaoNaoComparecimento.objects.create(agendamento=ausente, texto="Eu estava em casa, Rua do Tutor 10")
+    # Já respondida: a aberta impede a exclusão (T-097).
+    decidir(contestacao.pk, ContestacaoNaoComparecimento.Estado.RECUSADA, decidida_por=casa.agenda.membro_dono_a.user)
 
     excluir_conta(casa.cliente, SENHA)
 
@@ -303,7 +306,7 @@ def test_o_que_o_tutor_escreveu_ao_pet_shop_sai_e_o_que_o_pet_shop_anotou_fica(c
     contestacao.refresh_from_db()
     assert (contestacao.texto, contestacao.estado) == (
         TEXTO_DA_CONTESTACAO_EXCLUIDA,
-        ContestacaoNaoComparecimento.Estado.ABERTA,
+        ContestacaoNaoComparecimento.Estado.RECUSADA,
     )
     passado = Agendamento.objects.get(pk=casa.passado.pk)
     assert (passado.registro_tecnico, str(passado.peso_aferido_kg)) == ("Nós no pelo", "31.50")
@@ -353,10 +356,10 @@ def test_reserva_futura_ativa_impede_a_exclusao(casa, status):
     """§16.4.1 item 3: aguardando Pix conta como reserva futura ativa."""
     futuro = _futuro(casa, status)
 
-    with pytest.raises(ContaComReservaAtiva) as recusa:
+    with pytest.raises(ContaComPendencia) as recusa:
         excluir_conta(casa.cliente, SENHA)
 
-    assert [r.reserva.pk for r in recusa.value.reservas] == [futuro.reserva_id]
+    assert [r.reserva.pk for r in recusa.value.impedimentos.reservas] == [futuro.reserva_id]
     _intacta(casa)
     assert mail.outbox == []
 
@@ -453,10 +456,10 @@ def test_o_atendimento_de_hoje_impede_ate_a_meia_noite(casa, status, campos):
     `test_o_atendimento_de_hoje_sem_pet_no_pet_shop_nao_impede`."""
     hoje = _hoje(casa, status, **campos)
 
-    with pytest.raises(ContaComReservaAtiva) as recusa:
+    with pytest.raises(ContaComPendencia) as recusa:
         excluir_conta(casa.cliente, SENHA)
 
-    assert [(r.reserva.pk, r.de_hoje) for r in recusa.value.reservas] == [(hoje.reserva_id, True)]
+    assert [(r.reserva.pk, r.de_hoje) for r in recusa.value.impedimentos.reservas] == [(hoje.reserva_id, True)]
     _intacta(casa)
 
 
@@ -517,9 +520,9 @@ def test_pet_buscado_pelo_taxi_dog_impede_ate_a_entrega(casa, entregue):
         excluir_conta(casa.cliente, SENHA)
         assert _usuario(casa).email == ""
     else:
-        with pytest.raises(ContaComReservaAtiva) as recusa:
+        with pytest.raises(ContaComPendencia) as recusa:
             excluir_conta(casa.cliente, SENHA)
-        assert [r.reserva.pk for r in recusa.value.reservas] == [reserva.pk]
+        assert [r.reserva.pk for r in recusa.value.impedimentos.reservas] == [reserva.pk]
         _intacta(casa)
 
 

@@ -89,6 +89,15 @@ def test_o_servico_do_runner_nao_alcanca_a_rede_local():
     assert "IPAddressAllow=$DNS/32" in script
 
 
+def test_o_servico_do_runner_esconde_o_windows_e_enxerga_o_dns():
+    script = (RAIZ / "scripts" / "runner-local.sh").read_text(encoding="utf-8")
+    assert "\nTemporaryFileSystem=/mnt:ro\n$RESOLV_VISIVEL\n" in script
+    # O único bind é o arquivo do DNS, só leitura.
+    assert script.count("BindReadOnlyPaths=") == 1
+    assert "BindReadOnlyPaths=$RESOLV\"" in script
+    assert "BindPaths=" not in script
+
+
 def test_os_dois_jobs_rodam_o_ruff_e_a_suite_inteira():
     for job in (HOSPEDADO, LOCAL):
         assert "- run: ruff check .\n" in job

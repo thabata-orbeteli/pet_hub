@@ -175,8 +175,8 @@ passa por `full_clean()`.
   (`ocupante@pethub.test`, sem senha utilizável, não impresso), e a busca mostra a das 14h como
   próxima vaga. O tutor da demonstração não nasce com reserva que não fez.
 - **A lotada é sempre "amanhã 9h"**, não uma parada fixa: a cada dia novo o comando lota a nova.
-  As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem worker de expiração
-  (E5) não sai sozinha; é dado de demonstração, não de produção.
+  As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem o worker rodando
+  não sai sozinha; é dado de demonstração, não de produção.
 
 **Cenário ampliado — fixo e móvel.** O seed só criava móveis, e fixo é 95–98% do
 mercado: todo teste manual passava pela exceção. Agora são **8 empresas e 11 fornecedores**, e o
@@ -814,7 +814,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
 
 #### 17.11.14 Catálogo e "O que atendo" — antes do piloto aberto (G24)
 
-- **Cadastro em lote** (revê o K6, `catalogo-servicos.md` §5.6): por serviço, o modo (*"Cobro ·
+- **Cadastro em lote** (K6, `catalogo-servicos.md` §5.6): por serviço, o modo (*"Cobro ·
   Incluso no banho · Não faço"*) e **preço e tempo POR PORTE**; a **pelagem** entra como
   **acréscimo** — **tempo a mais sempre**, **valor a mais opcional** (chave *"Cobro a mais por
   pelagem"*). **Sem multiplicadores.** *"Incluso no banho"*: com banho não cobra, só soma o tempo;
@@ -946,14 +946,11 @@ quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é 
 · `docs/telas.md`, pergunta 10 e pendência 9 · **T-065**.
 
 - **Hoje:** reservas para hoje (por tipo); **"Pix aguardando confirmação"**, ordenados pela hora
-  em que **expiram**, com **selo amarelo a 5 min ou menos** — substitui o alerta de *"Pix pendente
-  há mais de 30 min"*, que não faz sentido com o prazo de 20 min (`docs/arch/modelagem-dados.md` §3.7.3); **"Expiradas sem
+  em que **expiram**, com **selo amarelo a 5 min ou menos** (`docs/arch/modelagem-dados.md` §3.7.3); **"Expiradas sem
   Pix"**; **cancelamentos, por quem cancelou**; não comparecimentos.
   *(09/12/2026, Thábata)* **A régua do "Hoje":** *"reservas para hoje"* é o atendimento marcado
   para hoje; **cancelamentos, não comparecimentos e expiradas** são a transição **registrada hoje**,
-  qualquer que seja o dia do atendimento (a tela diz *"os registrados hoje"*). **Pix vencido antes
-  da T-067** fica como está: sai de *"Pix aguardando"* e não entra em *"Expiradas"* até a expiração
-  automática existir — a T-067 resolve, sem código provisório.
+  qualquer que seja o dia do atendimento (a tela diz *"os registrados hoje"*).
 - **Fornecedores:** vagas abertas até quando, **alerta de horizonte curto** (T-018),
   confiabilidade.
 - **Clientes** (seletor **7 dias · 30 dias**): **novos no app** · **novos no pet shop** (já clientes
@@ -1019,9 +1016,7 @@ pessoa da plataforma com acesso ao back-office.
    - Em análise, o cadastro é **só leitura**. *"Cancelar envio e editar"* volta a `RASCUNHO`.
 
    5a. **O status
-   mora no `Fornecedor` e substitui `Fornecedor.ativo`** — os dois não convivem. Migration:
-   `ativo=True` → `APROVADO`, `ativo=False` → `PAUSADO`; todo código que lê `ativo` passa a ler o
-   status. **CNPJ, razão social e chave Pix moram na `Empresa`** (o titular da chave é o CNPJ);
+   mora no `Fornecedor`** e é a única fonte de quem está no ar. **CNPJ, razão social e chave Pix moram na `Empresa`** (o titular da chave é o CNPJ);
    **endereço e coordenada, no `Fornecedor`**. **Cada mudança pendente fica junto do campo que ela
    muda** (item 16). Tabela em `docs/arch/modelagem-dados.md` §3.9.1. → **T-069**.
 6. **Aparece na busca só quem está `APROVADO` e tem catálogo — com ou sem vaga aberta.**
@@ -1049,8 +1044,7 @@ pessoa da plataforma com acesso ao back-office.
 10. **Pet Móvel declara, por cidade, a cidade inteira ou só alguns bairros**
     (`docs/arch/modelagem-dados.md` §3.8.3; `architecture.md` §6, 26/11); a vaga continua por
     cidade. Nos textos, **`{região}` é o nível que o fornecedor declarou** (no Pet Móvel, a
-    cidade ou o bairro). *(08/12/2026: dizia "só cidades; bairro, só depois do teste",
-    desatualizado desde 26/11 — Dúvida 3 da T-082, PR #100.)*
+    cidade ou o bairro).
 11. **Uma conta por celular. A mesma conta pode ser tutor e dono**, com a troca *"Meus pets /
     Meu pet shop"* (T-075). O modelo já permite: `PerfilCliente` e `Membro` são tabelas
     independentes (`docs/arch/modelagem-dados.md` §3.1).
@@ -1097,8 +1091,7 @@ pessoa da plataforma com acesso ao back-office.
     fica para o step 2** (`docs/arch/roadmap.md` §8.25).
 19. **Bloquear (banir) cliente ou fornecedor é step 2** *(09/12/2026, Thábata)*. Como banir, de
     quem, o que acontece com as reservas, o motivo e a LGPD dele se pensam no step 2, olhando
-    outras plataformas (`produto.md`, step 2). As regras que estavam aqui (recusa no serviço, tutor
-    bloqueado vê e paga o que tem, motivo só da equipe) ficam de ponto de partida para lá.
+    outras plataformas (`produto.md`, step 2).
 20. **Histórico único de ações administrativas:** ator, ação, alvo, motivo, data. **Só aceita
     inserção, nunca edição nem exclusão.** Cobre aprovar, recusar, pausar, reativar, aprovar e
     recusar mudança pendente. A ficha mostra o histórico. *(Bloquear e desbloquear entram no
@@ -1117,8 +1110,7 @@ pessoa da plataforma com acesso ao back-office.
 23. **"Movimentado pelo app"** por fornecedor: **Pix confirmado menos devoluções**, com reservas,
     pets atendidos e ticket médio, em 7 dias, 30 dias e no mês. **Nunca "ganhos".**
 
-    23a. **As regras do número** *(13/12/2026, Thábata — tiraram o "Dinheiro sem regra escrita"
-    da T-073)*:
+    23a. **As regras do número** *(13/12/2026, Thábata)*:
     1. **Devolução é o que o pet shop marcou como devolvido no app.** Ex.: o Pix de R$ 60 da Mel
        foi devolvido e marcado → o movimentado dela fica R$ 0. Sem a marcação, nada é
        descontado — o valor que a escada calcula no cancelamento (T-033) não conta sozinho.
