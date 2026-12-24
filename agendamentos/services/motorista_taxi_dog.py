@@ -574,7 +574,8 @@ class AvisoNinguemEmCasa:
 def avisos_ninguem_em_casa(membro, fornecedor, dia):
     """As paradas da volta de HOJE marcadas *"Ninguém em casa"* que ainda pedem
     algo do pet shop. A que ganhou nova tentativa sai quando a nova tentativa anda
-    (entregue, ou sem ninguém de novo — então o aviso é o dela)."""
+    (entregue, ou sem ninguém de novo — então o aviso é o dela). O pet que o dono pôs
+    em outra volta depois da marca também sai: a entrega dele agora é a de lá."""
     if dia != hoje_parede():
         return []
     paradas = list(
@@ -594,8 +595,17 @@ def avisos_ninguem_em_casa(membro, fornecedor, dia):
             depois = [p for p in da_viagem if p.agendamento_id in pets and p.ordem > grupo[-1].ordem]
             if any(p.saida_real or p.ninguem_em_casa_em for p in depois):
                 continue  # a nova tentativa já andou
+            pendentes = [
+                p
+                for p in grupo
+                if not any(
+                    o.agendamento_id == p.agendamento_id and o.viagem_id != p.viagem_id and o.pk > p.pk for o in paradas
+                )
+            ]
+            if not pendentes:
+                continue
             reserva = grupo[0].agendamento.reserva
-            nomes = [p.agendamento.pet.nome for p in grupo]
+            nomes = [p.agendamento.pet.nome for p in pendentes]
             avisos.append(
                 AvisoNinguemEmCasa(
                     pets=nomes[0] if len(nomes) == 1 else ", ".join(nomes[:-1]) + " e " + nomes[-1],

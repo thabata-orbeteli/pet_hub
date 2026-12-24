@@ -357,11 +357,12 @@ def parada_busca_nao_realizada(request, parada_uuid):
 def parada_problema_nosso(request, parada_uuid):
     """X6 *"Problema nosso"*: a busca não acontece por um problema do pet shop
     (veículo, falta de motorista, outro). Cancela a reserva pelo fornecedor com o
-    valor integral de volta (serviços e taxi dog) — só o dono (C7)."""
+    valor integral de volta (serviços e taxi dog) — só o dono (C7). Sem o Pix
+    confirmado, não há o que devolver, e a mensagem diz isso."""
     fornecedor, membro = _pet_shop_do_dono(request)
     parada = _parada_de_hoje(membro, fornecedor, parada_uuid)
     try:
-        problema_nosso(
+        _, pago = problema_nosso(
             membro,
             parada.uuid,
             request.POST.get("motivo", ""),
@@ -370,11 +371,13 @@ def parada_problema_nosso(request, parada_uuid):
     except BuscaRecusada as erro:
         messages.error(request, str(erro))
     else:
-        messages.success(
-            request,
-            f"Busca cancelada por problema nosso. Devolva o valor integral pelo Pix em até "
-            f"{horas_para_devolver()} horas (está em \"Devolver pelo Pix\").",
+        devolver = (
+            f"Devolva o valor integral pelo Pix em até {horas_para_devolver()} horas "
+            "(está em \"Devolver pelo Pix\")."
+            if pago
+            else "O Pix desta reserva não foi confirmado: nada a devolver."
         )
+        messages.success(request, f"Busca cancelada por problema nosso. {devolver}")
     return _volta(fornecedor, parada.viagem.data)
 
 def _decidir_volta(request, busca_uuid, acao, sucesso):

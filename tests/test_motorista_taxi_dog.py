@@ -21,6 +21,7 @@ import datetime
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from agendamentos.models import AgendamentoEvento, ParadaTaxiDog, Reserva, SentidoViagem, TipoEvento
@@ -950,3 +951,124 @@ def test_nova_tentativa_tirada_na_montagem_nao_vira_volta_para_a_loja(cena, clie
     assert 'data-aviso-ninguem="FORA_DA_ROTA"' in html and "tentou de novo" not in html
     # O Thor continua na montagem, na parada marcada.
     assert [p.pet for p in _volta_na_montagem(c).pets] == ["Thor", "Bidu"]
+
+
+# ─── A segunda entrega (decisão da Thábata, 24/12/2026): o pet volta a outra volta ───
+
+
+def _voltou_para_a_loja(c):
+    """O Thor sem ninguém em casa nas duas tentativas da volta das 16h. São 17h."""
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _, nova = _paradas_do_thor(c)
+    marcar_a_caminho(op, nova.uuid, momento=as_(16, 40))
+    marcar_cheguei(op, nova.uuid, momento=as_(16, 45))
+    marcar_ninguem_em_casa(op, nova.uuid, momento=as_(17, 0))
+    c.relogio.momento = as_(17, 0)
+    return op
+
+
+def _segunda_volta(c):
+    v = c.volta_kombi
+    return criar_viagem(
+        fornecedor=c.f, veiculo=v.veiculo, motorista=v.motorista, data=DIA, sentido=SentidoViagem.VOLTA,
+        janela_inicio=as_(18), janela_fim=as_(18, 30),
+    )
+
+
+def _candidatos(c, viagem):
+    montagem = montagem_do_dia(c.a.membro_dono_a, c.f, DIA)
+    [na_tela] = [v for v in montagem.viagens if v.uuid == str(viagem.uuid)]
+    return {p.pet for p in na_tela.candidatos}
+
+
+@pytest.mark.django_db
+def test_segunda_entrega_o_pet_que_voltou_para_a_loja_entra_em_outra_volta(cena):
+    c = cena
+    segunda = _segunda_volta(c)
+    op = _voltou_para_a_loja(c)
+    dono = c.a.membro_dono_a
+    assert "Thor" in _candidatos(c, segunda)  # a tela oferece
+    assert [a.desfecho for a in avisos_ninguem_em_casa(dono, c.f, DIA)] == ["VOLTA_PARA_A_LOJA"]
+
+    parada = adicionar_pet(segunda, c.thor)
+
+    assert "Thor" not in _candidatos(c, segunda)
+    assert avisos_ninguem_em_casa(dono, c.f, DIA) == []  # resolvido: já está noutra volta
+    marcar_a_caminho(op, parada.uuid, momento=as_(18, 5))
+    marcar_cheguei(op, parada.uuid, momento=as_(18, 10))
+    marcar_saida(op, parada.uuid, momento=as_(18, 11))
+    parada.refresh_from_db()
+    assert parada.saida_real == as_(18, 11)
+    with pytest.raises(ValidationError, match="já está numa volta"):  # entregue não volta
+        adicionar_pet(_terceira_volta(c), c.thor)
+
+
+def _terceira_volta(c):
+    v = c.volta_kombi
+    return criar_viagem(
+        fornecedor=c.f, veiculo=v.veiculo, motorista=v.motorista, data=DIA, sentido=SentidoViagem.VOLTA,
+        janela_inicio=as_(19), janela_fim=as_(19, 30),
+    )
+
+
+@pytest.mark.django_db
+def test_com_a_nova_tentativa_na_rota_o_pet_nao_entra_em_outra_volta(cena):
+    """Controle: a parada sem ninguém não conta, mas a nova tentativa conta."""
+    c = cena
+    segunda = _segunda_volta(c)
+    op, _ = _volta_com_thor_e_bidu(c)
+    assert "Thor" not in _candidatos(c, segunda)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    assert "Thor" not in _candidatos(c, segunda)
+    with pytest.raises(ValidationError, match="já está numa volta"):
+        adicionar_pet(segunda, c.thor)
+
+
+@pytest.mark.django_db
+def test_o_aviso_fica_so_com_o_pet_que_nao_foi_para_outra_volta(cena):
+    """Dois pets da mesma casa voltaram para a loja, e só um entra na segunda volta."""
+    c = cena
+    segunda = _segunda_volta(c)
+    _voltou_para_a_loja(c)
+    marcada = _paradas_do_thor(c)[-1]
+    # A Lua, da mesma reserva e do mesmo grupo, nas mesmas condições.
+    lua = criar_agendamento(
+        c.a, inicio=as_(10), fim=as_(11), reserva=c.thor.reserva, pet=_pet(c.a.cliente, "Lua"),
+        profissional=c.a.profissional_a2,
+    )
+    ParadaTaxiDog.objects.create(
+        viagem=marcada.viagem, agendamento=lua, ordem=marcada.ordem + 1, a_caminho_em=marcada.a_caminho_em,
+        chegada_real=marcada.chegada_real, ninguem_em_casa_em=marcada.ninguem_em_casa_em,
+        janela_inicio=marcada.janela_inicio, janela_fim=marcada.janela_fim,
+    )
+    dono = c.a.membro_dono_a
+    assert any("Lua" in a.pets and "Thor" in a.pets for a in avisos_ninguem_em_casa(dono, c.f, DIA))  # controle
+    adicionar_pet(segunda, c.thor)
+    assert [a.pets for a in avisos_ninguem_em_casa(dono, c.f, DIA)] == ["Lua"]
+
+
+@pytest.mark.django_db
+def test_a_segunda_entrega_e_em_outra_volta_nao_na_mesma(cena):
+    c = cena
+    _voltou_para_a_loja(c)
+    assert "Thor" not in _candidatos(c, c.volta_kombi)
+    with pytest.raises(ValidationError, match="já tentou duas vezes nesta volta"):
+        adicionar_pet(c.volta_kombi, c.thor)
+
+
+@pytest.mark.django_db
+def test_a_nova_tentativa_tirada_pode_voltar_para_a_mesma_volta(cena):
+    """Controle: com uma tentativa só, o dono que tirou a parada pode pôr de novo."""
+    from agendamentos.services.taxi_dog import tirar_parada
+
+    c = cena
+    op, _ = _volta_com_thor_e_bidu(c)
+    c.relogio.momento = as_(16, 25)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    tirar_parada(_paradas_do_thor(c)[-1])
+    assert "Thor" in _candidatos(c, c.volta_kombi)
+    adicionar_pet(c.volta_kombi, c.thor)
+    assert [a.desfecho for a in avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)] == ["TENTA_DE_NOVO"]

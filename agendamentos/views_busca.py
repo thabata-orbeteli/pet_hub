@@ -23,6 +23,7 @@ from agendamentos.carrinho import adicionar_pet, guardar_origem, guardar_taxi_do
 from agendamentos.models import BuscaNaoRealizada
 from agendamentos.services.busca_nao_realizada import (
     BuscaRecusada,
+    busca_encerrada,
     opcoes_do_tutor,
     pedir_volta,
     remarcar_com_taxi_dog,
@@ -101,12 +102,17 @@ def busca_nao_realizada(request, busca_uuid):
             return redirect("busca_nao_realizada", busca_uuid=busca.uuid)
         raise Http404
     reserva = busca.reserva
-    pets = [a.pet.nome for a in reserva.agendamentos.select_related("pet").order_by("inicio", "id")]
+    encerrada = busca_encerrada(busca)
+    agendamentos = reserva.agendamentos.select_related("pet").order_by("inicio", "id")
+    if encerrada:  # só os pets desta busca: outro da reserva pode seguir agendado
+        agendamentos = agendamentos.filter(pk__in=busca.provas.get("agendamentos") or [])
+    pets = [a.pet.nome for a in agendamentos] or ["seu pet"]
     contexto = {
         "busca": busca,
         "reserva": reserva,
         "fornecedor": reserva.fornecedor,
         "pets": pets[0] if len(pets) == 1 else ", ".join(pets[:-1]) + " e " + pets[-1],
+        "encerrada": encerrada,
         "opcoes": _opcoes_da_pagina(busca),
         "tolerancia": parametro("TOLERANCIA_ESPERA_MINUTOS"),
         "remarcacoes_tardias": parametro("REMARCACOES_TARDIAS_POR_RESERVA"),
@@ -126,6 +132,8 @@ def remarcar_sem_taxi_dog_view(request, busca_uuid):
     perfil = perfil_do_tutor(request)
     busca = _busca_do_tutor(perfil, busca_uuid)
     pagina_da_busca = redirect("busca_nao_realizada", busca_uuid=busca.uuid)
+    if busca_encerrada(busca):  # a página diz que a reserva foi cancelada
+        return pagina_da_busca
     if not opcoes_do_tutor(busca)["remarcar_sem_taxi_dog"]:
         messages.info(request, "O prazo para responder acabou.")
         return pagina_da_busca

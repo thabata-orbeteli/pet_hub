@@ -63,6 +63,7 @@ class ReservaAfetada:
     do_pet: tuple  # os agendamentos do pet que faleceu — sempre cancelados
     outros: tuple  # os de outros pets, futuros e ainda não começados — a escolha do tutor
     seguem: tuple  # os de outros pets em atendimento ou com o horário já passado: ficam
+    atendidos: tuple = ()  # os já concluídos da reserva: a ida do taxi dog aconteceu
 
     @property
     def pix_pago(self):
@@ -79,13 +80,14 @@ class ReservaAfetada:
 
     def devolucao_centavos(self, cancelar_tambem=frozenset()):
         """O que o pet shop devolve pelo Pix, sem retenção (`cancelamentos.md` §3,
-        exceção 2): o valor de cada pet cancelado e, se nenhum pet vai mais, o taxi
-        dog (`multiplos-pets.md` §3.5.1 — *"Incluso"* vale 0). `None` sem Pix
+        exceção 2): o valor de cada pet cancelado e, se nenhum pet vai mais nem já foi
+        atendido, o taxi dog (`multiplos-pets.md` §3.5.1 — *"Incluso"* vale 0). É a
+        régua do cartão *"Devolver pelo Pix"* (`devolucao_pix`). `None` sem Pix
         confirmado: não há nada a devolver."""
         if not self.pix_pago:
             return None
         total = sum(a.valor_centavos for a in self.cancelados(cancelar_tambem))
-        if self.reserva.taxi_dog_vale and not self.continuam(cancelar_tambem):
+        if self.reserva.taxi_dog_vale and not self.continuam(cancelar_tambem) and not self.atendidos:
             total += self.reserva.taxi_dog_valor_centavos or 0
         return total
 
@@ -118,6 +120,11 @@ def reservas_afetadas(pet, momento=None):
                 do_pet=tuple(deste_pet),
                 outros=tuple(a for a in dos_outros if _cancelavel(a, momento)),
                 seguem=tuple(a for a in dos_outros if not _cancelavel(a, momento)),
+                atendidos=tuple(
+                    reserva.agendamentos.filter(status=StatusAgendamento.CONCLUIDO)
+                    .select_related("pet")
+                    .order_by("inicio", "id")
+                ),
             )
         )
     return afetadas

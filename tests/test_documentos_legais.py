@@ -11,11 +11,14 @@ O "Pronto quando" da tarefa:
 """
 
 import dataclasses
+import datetime
 import re
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ImproperlyConfigured
+from django.core.checks import run_checks
+from django.core.management import call_command
+from django.core.management.base import SystemCheckError
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 
@@ -82,34 +85,91 @@ def test_texto_trocado_sem_versao_nova_levanta():
         legais.conferir_texto(versao)
 
 
-@pytest.mark.django_db
-def test_a_linha_do_banco_com_outro_hash_levanta():
-    versao = legais.VERSOES[0]
-    DocumentoLegal.objects.create(tipo=versao.tipo, versao=versao.numero, hash="f" * 64, vigente_desde=legais._vigencia(versao))
-
-    with pytest.raises(legais.TextoForaDoRegistro):
-        legais.documento(versao)
+# Decisão da Thábata (24/12/2026, `/code-review` da busca completa; G148 (b)): o texto fora do
+# registro barra o DEPLOY (o system check roda no `migrate`) e não derruba o site: na
+# requisição, só o log de erro.
 
 
-@pytest.mark.django_db
-def test_trocar_a_marca_depois_de_publicada_pede_versao_nova(settings):
-    """O hash do banco cobre o template e os valores dos marcadores: trocar o nome da
-    marca muda o texto que a pessoa leu — e é recusado, não trocado em silêncio."""
-    legais.vigente(Tipo.TERMOS_USO)
+def _erros_do_deploy():
+    return {erro.id for erro in run_checks(databases=["default"]) if erro.id.startswith("contas.")}
+
+
+def _marca_trocada(settings):
     settings.BRAND = {**settings.BRAND, "name": "Outra Marca"}
 
-    with pytest.raises(legais.TextoForaDoRegistro, match="versão nova"):
-        legais.vigente(Tipo.TERMOS_USO)
+
+@pytest.mark.django_db
+def test_com_o_texto_em_dia_o_deploy_passa(caplog):
+    """Controle: sem linha no banco (primeiro deploy) e com as linhas em dia."""
+    assert _erros_do_deploy() == set()
+    for tipo in Tipo.values:
+        legais.vigente(tipo)
+    assert _erros_do_deploy() == set()
+    assert not caplog.records
 
 
-def test_marcador_sem_valor_levanta(monkeypatch):
+@pytest.mark.django_db
+def test_a_linha_do_banco_com_outro_hash_barra_o_deploy_e_so_loga_na_requisicao(caplog):
+    versao = legais.versao_vigente(Tipo.TERMOS_USO)
+    linha = DocumentoLegal.objects.create(
+        tipo=versao.tipo, versao=versao.numero, hash="f" * 64, vigente_desde=legais._vigencia(versao)
+    )
+
+    assert _erros_do_deploy() == {"contas.E002"}
+    assert legais.documento(versao) == linha
+    assert [r.levelname for r in caplog.records] == ["ERROR"] and "outro hash" in caplog.text
+
+
+@pytest.mark.django_db
+def test_trocar_a_marca_sem_versao_nova_barra_o_deploy_e_o_site_continua_no_ar(settings, client, caplog):
+    """O hash do banco cobre o template e os valores dos marcadores: trocar o nome da
+    marca muda o texto que a pessoa leu, e pede versão nova."""
+    tutor = _tutor()
+    _aceitar_tudo(tutor)
+    client.force_login(tutor)
+    _marca_trocada(settings)
+
+    for rota in ("meus_agendamentos", "termos_de_uso", "politica_de_privacidade"):
+        assert client.get(reverse(rota)).status_code == 200
+    assert any(r.levelname == "ERROR" and "versão nova" in r.getMessage() for r in caplog.records)
+    with pytest.raises(SystemCheckError, match="versão nova"):
+        call_command("migrate", plan=True, skip_checks=False)  # o comando do deploy
+
+
+@pytest.mark.django_db
+def test_a_versao_nova_libera_o_deploy_com_a_marca_trocada(settings, monkeypatch):
+    for tipo in Tipo.values:
+        legais.vigente(tipo)
+    _marca_trocada(settings)
+    assert _erros_do_deploy() == {"contas.E002"}
+    for tipo in Tipo.values:
+        _versao_nova(monkeypatch, tipo)
+    assert _erros_do_deploy() == set()
+
+
+@pytest.mark.django_db
+def test_template_trocado_ou_sumido_barra_o_deploy_e_so_loga_na_requisicao(monkeypatch, client, caplog):
+    originais = legais.VERSOES
+    monkeypatch.setattr(legais, "VERSOES", tuple(dataclasses.replace(v, sha256="0" * 64) for v in originais))
+    assert _erros_do_deploy() == {"contas.E001"}
+    assert client.get(reverse("termos_de_uso")).status_code == 200
+    assert "mudou depois de publicado" in caplog.text
+
+    monkeypatch.setattr(
+        legais, "VERSOES", (*originais[1:], dataclasses.replace(originais[0], template="legal/versoes/nao_existe.html"))
+    )
+    assert _erros_do_deploy() == {"contas.E001"}
+
+
+@pytest.mark.django_db
+def test_marcador_sem_valor_barra_o_deploy_e_so_loga_na_requisicao(monkeypatch, client, caplog):
     """`docs/legal/README.md`: nenhum documento vai ao ar com marcador sem valor."""
     valores = legais.valores_dos_marcadores()
     monkeypatch.setattr(legais, "valores_dos_marcadores", lambda: {**valores, "CONTATO_PRIVACIDADE": ""})
-    politica = next(v for v in legais.VERSOES if v.tipo == Tipo.POLITICA_PRIVACIDADE)
 
-    with pytest.raises(ImproperlyConfigured, match="CONTATO_PRIVACIDADE"):
-        legais.renderizar(politica)
+    assert _erros_do_deploy() == {"contas.E001"}
+    assert client.get(reverse("politica_de_privacidade")).status_code == 200
+    assert "CONTATO_PRIVACIDADE" in caplog.text
 
 
 @pytest.mark.django_db
@@ -507,3 +567,15 @@ def test_sem_rodape_no_caminho_da_reserva(client, fixo, relogio):
     assert "data-rodape-do-tutor" in client.get(reverse("minha_conta")).content.decode()
     html = client.get(reverse("escolher_horario", args=[fixo.fornecedor.uuid]), follow=True).content.decode()
     assert "data-rodape-do-tutor" not in html
+
+
+def test_marcador_sem_valor_na_versao_que_ainda_vai_valer_barra_o_deploy(monkeypatch):
+    """Publicada com data futura, ela entraria no ar sem outro deploy."""
+    from contas.checks import textos_legais_no_registro
+
+    atual = legais.versao_vigente(Tipo.TERMOS_USO)
+    futura = dataclasses.replace(atual, numero=atual.numero + 1, data=atual.data + datetime.timedelta(days=3650))
+    monkeypatch.setattr(legais, "VERSOES", (*legais.VERSOES, futura))
+    assert textos_legais_no_registro(None) == []  # controle
+    monkeypatch.setattr(legais, "marcadores_sem_valor", lambda v: ["CONTATO_EQUIPE"] if v is futura else [])
+    assert [e.id for e in textos_legais_no_registro(None)] == ["contas.E001"]

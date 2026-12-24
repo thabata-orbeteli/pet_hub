@@ -99,7 +99,7 @@
                 <label class="flex min-h-toque items-center gap-3 rounded-lg border border-border px-3 py-2"><input type="radio" name="motivo" value="OUTRO" class="size-5"><span class="font-semibold">Outro motivo</span></label>
                 <input type="text" name="motivo_texto" maxlength="{{ motivo_max }}" placeholder="escreva o motivo" aria-label="Escreva o motivo" class="min-h-toque w-full rounded-lg border border-border bg-surface px-3">
             </fieldset>
-            <p class="rounded-lg bg-warning-bg px-3 py-2 text-base" data-estorno-integral>{{ cartao.tutor }} recebe o valor integral de volta{% if cartao.taxi_dog_pago %} (serviços e taxi dog){% endif %}, devolvido pelo pet shop pelo Pix em até {{ horas_para_devolver }} horas.</p>
+            <p class="rounded-lg bg-warning-bg px-3 py-2 text-base" data-estorno-integral>{% if not cartao.pix_confirmado %}O Pix desta reserva não foi confirmado: nada a devolver.{% else %}{{ cartao.tutor }} recebe o valor integral de volta{% if cartao.taxi_dog_pago %} (serviços e taxi dog){% endif %}, devolvido pelo pet shop pelo Pix em até {{ horas_para_devolver }} horas.{% endif %}</p>
             <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-surface-raised">Cancelar a busca por problema nosso</button>
         </form>
         <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>

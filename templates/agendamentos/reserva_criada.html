@@ -54,7 +54,7 @@
         <p class="text-base">{% if r.cancelada %}Era {{ r.data|dia }}{% else %}{{ r.data|dia|capfirst }}{% endif %} · {{ r.animais|nomes_dos_pets }} {{ r.inicio|entre }}</p>
         {% if f.tipo == "MOVEL" %}
         {% if reserva.endereco_logradouro %}<p class="text-sm text-text-main">{% if r.cancelada %}A van ia até{% else %}A van vai até{% endif %} {{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>{% endif %}
-        {% elif reserva.taxi_dog %}
+        {% elif reserva.taxi_dog_vale %}
         <p class="text-sm text-text-main">Taxi dog em {{ reserva.endereco_logradouro }}, {{ reserva.endereco_numero }}{% if r.cidade %} · {{ r.cidade }}{% endif %}</p>
         {% else %}
         <p class="text-sm text-text-main">{% if r.cancelada %}Você levaria à loja{% else %}Você leva à loja{% endif %} · {{ f.endereco_logradouro }}, {{ f.endereco_numero }}{% if f.endereco_bairro_texto %} · {{ f.endereco_bairro_texto }}{% endif %}</p>
@@ -64,7 +64,7 @@
             {% for p in r.pets %}
             <div class="flex justify-between gap-4"><span>{{ p.agendamento.pet.nome }} · {% for item in p.agendamento.itens.all %}{{ item.nome|lower }}{% if not forloop.last %}, {% endif %}{% endfor %}</span><span class="font-semibold">{{ p.agendamento.valor_centavos|reais }}</span></div>
             {% endfor %}
-            {% if reserva.taxi_dog %}<div class="flex justify-between gap-4"><span>Taxi dog</span><span class="font-semibold">{{ reserva.taxi_dog_valor_centavos|preco_taxi_dog }}</span></div>{% endif %}
+            {% if reserva.taxi_dog %}<div class="flex justify-between gap-4"><span>Taxi dog{% if reserva.taxi_dog_encerrado_em %} <span class="block text-sm text-text-muted" data-taxi-dog-encerrado>da busca que não aconteceu · fica com o pet shop</span>{% endif %}</span><span class="whitespace-nowrap font-semibold">{{ reserva.taxi_dog_valor_centavos|preco_taxi_dog }}</span></div>{% endif %}
             <div class="flex justify-between gap-4 border-t border-border pt-2"><span class="font-semibold">Total</span><span class="font-display text-lg font-bold">{{ r.total_centavos|reais }}</span></div>
         </div>
         {% endif %}

@@ -27,9 +27,14 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
 
-from agendamentos.models import DiaSemana, SentidoViagem, StatusAgendamento, ViagemTaxiDog
+from agendamentos.models import DiaSemana, Reserva, SentidoViagem, StatusAgendamento, ViagemTaxiDog
 from agendamentos.services.agenda_do_dia import agenda_do_dia
-from agendamentos.services.disponibilidade import criar_bloqueio, criar_regra_disponibilidade, horarios_livres_fixo
+from agendamentos.services.disponibilidade import (
+    MOTIVO_DO_PERIODO,
+    criar_bloqueio,
+    criar_regra_disponibilidade,
+    horarios_livres_fixo,
+)
 from agendamentos.services.montagem_taxi_dog import quem_esta_livre
 from agendamentos.services.taxi_dog import criar_viagem, trocar_motorista_e_veiculo
 from agendamentos.services.vagas_e_horarios import proximas_semanas_fixo
@@ -545,3 +550,86 @@ def test_horarios_com_agendamento_o_n_segue_a_capacidade_da_grade(cena, dirigind
     dia = next(d for d in proximas_semanas_fixo(cena.f, DIA) if d.data == DIA)
     sem_os_agendamentos = {h.inicio: len(h.profissionais) for h in horarios_livres_fixo(cena.f, DIA, 30, ignorar=[ocupado.pk, cena.banho_rafael.pk])}
     assert dia.viagens[0].clientes == min(sem_os_agendamentos[as_(15)], sem_os_agendamentos[as_(15, 30)]) == 2
+
+
+# ─── /code-review da busca completa (T-050) ───
+
+
+@pytest.mark.django_db
+def test_viagem_antes_de_abrir_nao_tira_a_grade_do_passo(cena):
+    """Viagem 8h10–8h50 com a loja abrindo às 9h, e outra que passa do fechamento
+    (18h10–18h50): as linhas seguem em :00 e :30, e a grade cobre as duas."""
+    viagem(cena.f, cena.kombi, cena.rafael, as_(8, 10), as_(8, 50))
+    viagem(cena.f, cena.kombi, cena.rafael, as_(18, 10), as_(18, 50), SentidoViagem.VOLTA)
+    agenda = _unidade(cena.dono, cena.f)
+    inicios = [linha.inicio for linha in agenda.linhas]
+    assert inicios == [as_(h, m) for h in range(8, 19) for m in (0, 30)]
+    assert _celula(agenda, cena.rafael, 8).tipo == "viagem"
+    assert _celula(agenda, cena.rafael, 8, 30).tipo == "no_taxi_dog"
+    assert _celula(agenda, cena.amanda, 9).tipo == _celula(agenda, cena.amanda, 17, 30).tipo == "livre"
+    assert _celula(agenda, cena.rafael, 18).tipo == "viagem"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("de", "ate"),
+    [
+        pytest.param((17, 0), (18, 40), id="passa-do-fechamento"),
+        pytest.param((8, 10), (9, 30), id="comeca-antes-de-abrir"),
+    ],
+)
+def test_horarios_a_ponta_fora_do_expediente_nao_zera_o_n(cena, de, ate):
+    """A Amanda está livre em todo o expediente que a janela pega: *"até 1 cliente"*. A
+    ponta com a loja fechada não é falta de vaga."""
+    viagem(cena.f, cena.kombi, cena.rafael, as_(*de), as_(*ate))
+    dia = next(d for d in proximas_semanas_fixo(cena.f, DIA) if d.data == DIA)
+    assert [v.clientes for v in dia.viagens] == [1]
+
+
+@pytest.mark.django_db
+def test_horarios_sem_ninguem_livre_no_expediente_segue_zero(cena):
+    """Controle: com a Amanda fechada na última meia hora, o 0 é de verdade."""
+    criar_bloqueio(cena.f, as_(17, 30), as_(18), profissional=cena.amanda)
+    viagem(cena.f, cena.kombi, cena.rafael, as_(17), as_(18, 40))
+    dia = next(d for d in proximas_semanas_fixo(cena.f, DIA) if d.data == DIA)
+    assert [v.ate for v in dia.viagens] == ["nenhum cliente"]
+
+
+@pytest.mark.django_db
+def test_horarios_a_loja_fechada_no_dia_tambem_e_fora_do_expediente(cena):
+    """O fechamento da loja inteira às 16h não zera a hora em que a Amanda está livre."""
+    criar_bloqueio(cena.f, as_(16), as_(18))
+    viagem(cena.f, cena.kombi, cena.rafael, as_(15), as_(17))
+    dia = next(d for d in proximas_semanas_fixo(cena.f, DIA) if d.data == DIA)
+    assert [v.clientes for v in dia.viagens] == [1]
+
+
+@pytest.mark.django_db
+def test_horarios_a_hora_que_o_periodo_tirou_tambem_e_fora_do_expediente(cena):
+    """*"Só por um período"* fecha por pessoa, não pela loja: às 16h ninguém atende."""
+    for p in cena.f.profissionais.filter(ativo=True, atende=True):
+        criar_bloqueio(cena.f, as_(16), as_(18), profissional=p, motivo=MOTIVO_DO_PERIODO)
+    viagem(cena.f, cena.kombi, cena.rafael, as_(15), as_(17))
+    dia = next(d for d in proximas_semanas_fixo(cena.f, DIA) if d.data == DIA)
+    assert [v.clientes for v in dia.viagens] == [1]
+
+
+@pytest.mark.django_db
+def test_no_taxi_dog_nao_conta_quem_remarcou_sem_taxi_dog(cena, dirigindo):
+    """A parada da busca que falhou fica no banco (prova), mas o pet não está na viagem."""
+    from agendamentos.services.taxi_dog import adicionar_pet, pets_na_viagem
+
+    reservas = [
+        Reserva.objects.create(fornecedor=cena.f, cliente=cena.a.cliente, taxi_dog=True, taxi_dog_valor_centavos=0)
+        for _ in range(2)
+    ]
+    adicionar_pet(dirigindo, criar_agendamento(cena.a, as_(10), as_(11), reserva=reservas[0], profissional=cena.amanda))
+    adicionar_pet(
+        dirigindo,
+        criar_agendamento(cena.a, as_(11), as_(12), reserva=reservas[1], profissional=cena.amanda, pet=_outro_pet(cena)),
+    )
+    assert [v.pets for v in _unidade(cena.dono, cena.f).viagens] == [2]  # controle
+
+    Reserva.objects.filter(pk=reservas[0].pk).update(taxi_dog_encerrado_em=as_(12))
+
+    assert [v.pets for v in _unidade(cena.dono, cena.f).viagens] == [1] == [pets_na_viagem(dirigindo)]

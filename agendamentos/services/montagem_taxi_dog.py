@@ -43,7 +43,7 @@ from agendamentos.models import (
 )
 from agendamentos.models.reserva import VoltaDosPets
 from agendamentos.services.motorista_taxi_dog import atrasos_avisados
-from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, voltou_para_a_loja
 from fornecedores.models import Profissional, Veiculo
 from nucleo.parametros import parametro
 from nucleo.tempo import hora_parede, instante_local
@@ -209,10 +209,14 @@ def montagem_do_dia(membro, fornecedor, dia):
 
     viagem_por_pk = {v.pk: v for v in viagens}
     ida_de, volta_de = {}, {}  # agendamento_id → a viagem (a primeira, pela janela)
-    for parada in paradas:
+    na_volta = set()  # quem ainda tem entrega de pé: a parada sem ninguém em casa acabou
+    # A volta que vale é a da parada de pé; a marcada só conta se não há outra.
+    for parada in sorted(paradas, key=lambda p: p.ninguem_em_casa_em is not None):
         viagem = viagem_por_pk[parada.viagem_id]
         alvo = ida_de if viagem.sentido == SentidoViagem.IDA else volta_de
         alvo.setdefault(parada.agendamento_id, viagem)
+        if viagem.sentido == SentidoViagem.VOLTA and parada.ninguem_em_casa_em is None:
+            na_volta.add(parada.agendamento_id)
 
     da_reserva = defaultdict(list)
     for agendamento in agendamentos:
@@ -287,11 +291,13 @@ def montagem_do_dia(membro, fornecedor, dia):
     for viagem in viagens:
         atraso_minutos, atraso_em = atrasos.get(str(viagem.uuid), (0, None))
         pets = [pet_na_tela(p.agendamento, viagem, p) for p in paradas_da_viagem[viagem.pk]]
-        ja_neste_sentido = ida_de if viagem.sentido == SentidoViagem.IDA else volta_de
+        ja_neste_sentido = ida_de if viagem.sentido == SentidoViagem.IDA else na_volta
         candidatos = [
             pet_na_tela(a)
             for a in na_agenda
-            if a.status not in STATUS_FORA_DA_VIAGEM and a.pk not in ja_neste_sentido
+            if a.status not in STATUS_FORA_DA_VIAGEM
+            and a.pk not in ja_neste_sentido
+            and not voltou_para_a_loja([p for p in paradas if p.viagem_id == viagem.pk and p.agendamento_id == a.pk])
         ]
         na_tela.append(
             ViagemNaTela(

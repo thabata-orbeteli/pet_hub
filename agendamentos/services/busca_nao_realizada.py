@@ -353,12 +353,40 @@ def opcoes_do_tutor(busca, momento=None):
     # prazo de sempre do não comparecimento (fim + 15, `cancelamentos.md` §4.1): a
     # partir dali vale a ausência, nunca uma corrida entre as duas.
     recusada = estado == BuscaNaoRealizada.Estado.VOLTA_RECUSADA and momento < _prazo_do_cliente(busca)
+    if (aguardando or recusada) and busca_encerrada(busca):
+        aguardando = recusada = False
     return {
         "pode_voltar": aguardando,
         "remarcar_com_taxi_dog": aguardando or recusada,
         # G132 (b) — a mesma janela; se há horário é a tela de remarcar quem diz.
         "remarcar_sem_taxi_dog": aguardando or recusada,
     }
+
+
+def _conferir_pet_a_buscar(busca):
+    """Relido com a reserva travada: toda porta que cancela (*"Problema nosso"*, *"Fechar
+    o dia"*, o tutor) a trava antes. O Pix ainda não confirmado não tira o pet."""
+    if not Agendamento.objects.filter(
+        pk__in=busca.provas.get("agendamentos") or [],
+        status__in=(StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO),
+    ).exists():
+        raise BuscaRecusada("Não há mais pet desta busca para o motorista buscar.")
+
+
+def busca_encerrada(busca):
+    """Todos os pets da busca saíram por cancelamento, sem o tutor ter remarcado por
+    ela: não há mais o que responder nem motorista a esperar. O estado da busca não
+    muda — é o que o tutor respondeu."""
+    if busca.estado in (
+        BuscaNaoRealizada.Estado.REMARCOU_COM_TAXI_DOG,
+        BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG,
+    ):
+        return False
+    return (
+        not Agendamento.objects.filter(pk__in=busca.provas.get("agendamentos") or [])
+        .exclude(status__in=(StatusAgendamento.CANCELADO, StatusAgendamento.EXPIRADO))
+        .exists()
+    )
 
 
 def _prazo_do_cliente(busca):
@@ -386,6 +414,7 @@ def pedir_volta(perfil, busca_uuid, momento=None):
     """*"Pode voltar para buscar"* (I1 → I2): é um pedido, não uma garantia."""
     momento = momento or agora()
     busca = _busca_do_tutor(perfil, busca_uuid)
+    _conferir_pet_a_buscar(busca)
     if not opcoes_do_tutor(busca, momento)["pode_voltar"]:
         raise BuscaRecusada("O prazo para responder acabou.")
     busca.estado = BuscaNaoRealizada.Estado.PEDIU_VOLTA
@@ -406,6 +435,7 @@ def remarcar_com_taxi_dog(perfil, busca_uuid, momento=None):
     (`cancelamentos.md` §4.4). Devolve a busca e os agendamentos encerrados."""
     momento = momento or agora()
     busca = _busca_do_tutor(perfil, busca_uuid)
+    _conferir_pet_a_buscar(busca)
     if not opcoes_do_tutor(busca, momento)["remarcar_com_taxi_dog"]:
         raise BuscaRecusada("O prazo para responder acabou.")
     ativos = _ativos(busca)
@@ -471,6 +501,7 @@ def _remarcar_sem_taxi_dog(perfil, busca_uuid, inicio, momento, mover_para):
     pets = sorted(set(Agendamento.objects.filter(reserva_id=reserva_id).values_list("pet_id", flat=True)))
     list(Pet.objects.select_for_update().filter(pk__in=pets).order_by("pk").values_list("pk", flat=True))
     busca = _busca_do_tutor(perfil, busca_uuid)
+    _conferir_pet_a_buscar(busca)
     if not opcoes_do_tutor(busca, momento)["remarcar_sem_taxi_dog"]:
         raise BuscaRecusada("O prazo para responder acabou.")
     reserva = busca.reserva
@@ -584,6 +615,10 @@ _JA_COM_O_PET_SHOP = "O motorista já está com o pet, ou um pet desta reserva j
 _REMARCOU_SEM_TAXI_DOG = "O tutor remarcou sem taxi dog: não há mais busca nesta reserva."
 
 
+def _pix_confirmado(agendamentos):
+    return any(a.status == StatusAgendamento.AGENDADO for a in agendamentos)
+
+
 def _o_pet_ja_foi(agendamento, paradas):
     if agendamento.status in (StatusAgendamento.EM_ANDAMENTO, StatusAgendamento.CONCLUIDO, StatusAgendamento.NAO_COMPARECEU):
         return True
@@ -602,6 +637,7 @@ def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
 
     Só o dono (§16.2: o `OPERADOR` não mexe em dinheiro). Vale em qualquer estado do
     cartão, enquanto o tutor não remarcou e nenhum pet da reserva está com o pet shop.
+    Devolve `(cancelados, pago)`: sem o Pix confirmado não há nada a devolver.
 
     Lock: Pet → Reserva → Busca → Viagens → Paradas → Agendamento — a do *"Fechar o
     dia"* e a do cancelamento do tutor (Pet → Reserva), com a da busca no meio."""
@@ -660,6 +696,7 @@ def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
             raise BuscaRecusada("Nenhum pet desta reserva está mais na agenda.")
         if any(_o_pet_ja_foi(a, paradas) for a in agendamentos):
             raise BuscaRecusada(_JA_COM_O_PET_SHOP)
+        pago = _pix_confirmado(vivos)  # antes de transicionar: o Pix é por reserva
         toque = novo_toque()
         try:
             for agendamento in vivos:  # já em (inicio, id), a ordem do §10.7
@@ -685,7 +722,7 @@ def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
         except TransicaoInvalida as erro:
             raise BuscaRecusada("A reserva mudou agora. Confira a tela de novo.") from erro
     _depois_do_problema_nosso(reserva.fornecedor, vivos)
-    return vivos
+    return vivos, pago
 
 
 def _depois_do_problema_nosso(fornecedor, cancelados):
@@ -808,6 +845,7 @@ class CartaoDaBusca:
     minutos_de_espera: int
     busca: BuscaNaoRealizada | None
     taxi_dog_pago: bool = True  # False no "Incluso" (valor 0): o X6 não fala em devolver taxi dog
+    pix_confirmado: bool = True  # False antes do "Recebi o Pix": nada a devolver no "Problema nosso"
 
     @property
     def ligacao_sem_resposta(self):
@@ -906,6 +944,9 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
                     else 0,
                     busca=busca,
                     taxi_dog_pago=bool(reserva.taxi_dog_valor_centavos),
+                    pix_confirmado=not any(
+                        p.agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO for p in grupo
+                    ),
                 )
             )
     return cartoes
