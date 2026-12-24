@@ -250,6 +250,13 @@ O taxi dog é **cobrado por reserva, não por pet** (§3.2) — é uma ida só. 
 quando um pet sai: **o taxi dog existe enquanto houver pet para buscar.** Só o desfecho do
 **último pet ativo** decide o que acontece com ele.
 
+**Pet ativo é o que ainda vai ou já foi atendido** *(23/12/2026, Thábata — fechamento da busca
+completa, `docs/status.md` §16)*. O pet já atendido (`CONCLUIDO`) segura o taxi dog: a ida
+aconteceu, e o taxi dog fica com o pet shop mesmo que os outros pets da reserva saiam depois. Só
+o pet que saiu da agenda (cancelado, expirado ou não comparecimento) deixa de contar. A regra é a
+mesma em toda porta: cancelamento, não comparecimento, pet que faleceu e o cartão *"Devolver
+pelo Pix"*.
+
 | Situação | Taxi dog |
 |---|---|
 | **Cancelamento parcial** — sobra ao menos 1 pet ativo | **continua, sem desconto**; a viagem ocupa um lugar a menos (capacidade conta pets, §3.2) |
@@ -269,8 +276,9 @@ sai, vai ao mesmo endereço e volta. Um pet a menos libera **um lugar** no veíc
 > ✅ ***Pet que faleceu*** (`docs/arch/modelagem-dados.md` 3.3, `cancelamentos.md` §3;
 > `docs/telas.md`, pergunta 13): numa reserva com outros pets, **o tutor escolhe quais pets
 > cancelar** — o que faleceu sempre; os outros vêm desmarcados. **Sem retenção, mesmo com menos de
-> 4h.** Esta tabela continua valendo para o taxi dog: enquanto outro pet vai, o taxi dog continua;
-> se o cancelado é o último pet ativo, o taxi dog sai junto — também sem retenção.
+> 4h.** Esta tabela continua valendo para o taxi dog: enquanto outro pet vai ou já foi atendido,
+> o taxi dog continua; se o cancelado é o último pet ativo, o taxi dog sai junto — também sem
+> retenção.
  
 ### 3.6 Avaliação
  

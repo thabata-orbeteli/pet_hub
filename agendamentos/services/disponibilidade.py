@@ -18,6 +18,7 @@ import datetime
 from collections import defaultdict
 
 from django.db import transaction
+from django.db.models import Q
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, Bloqueio, RegraDisponibilidade
 from agendamentos.models.taxi_dog import ViagemTaxiDog
@@ -209,6 +210,40 @@ def horarios_livres_fixo(fornecedor, data_local, duracao_minutos, *, ignorar=())
                     inicios_dele.add(inicio)
                     livres[inicio].append(profissional)
     return [HorarioLivre(inicio, profs) for inicio, profs in sorted(livres.items())]
+
+
+def inicio_da_linha(instante):
+    """O início da linha de 30 min (`:00` ou `:30`, hora de parede) que contém `instante`."""
+    local = instante.astimezone(fuso_parede())
+    local = local.replace(minute=local.minute - local.minute % MINUTOS_DA_GRADE, second=0, microsecond=0)
+    return local.astimezone(datetime.UTC)
+
+
+def inicios_do_expediente(fornecedor, data_local):
+    """Os inícios de 30 min (UTC) em que a loja funciona no dia: a jornada de ao menos
+    uma pessoa que atende, fora do que está fechado para a loja inteira ou que o horário
+    do período tirou da pessoa (`MOTIVO_DO_PERIODO`). Quem dirige ou
+    está ocupado não tira a linha daqui — isso é falta de vaga, não loja fechada."""
+    fuso = fuso_parede()
+    passo = datetime.timedelta(minutes=MINUTOS_DA_GRADE)
+    regras = defaultdict(list)  # None = a loja
+    for regra in RegraDisponibilidade.objects.filter(fornecedor=fornecedor, dia_semana=data_local.weekday()):
+        regras[regra.profissional_id].append(regra)
+    fechado = list(
+        Bloqueio.objects.filter(
+            Q(profissional__isnull=True) | Q(motivo=MOTIVO_DO_PERIODO),
+            fornecedor=fornecedor,
+            inicio__lt=instante_local(data_local + datetime.timedelta(days=1), datetime.time.min),
+            fim__gt=instante_local(data_local, datetime.time.min),
+        ).values_list("profissional_id", "inicio", "fim")
+    )
+    return {
+        inicio
+        for pk in fornecedor.profissionais.filter(ativo=True, atende=True).values_list("pk", flat=True)
+        for regra in regras.get(pk) or regras.get(None, [])
+        for inicio, fim in _candidatos(data_local, regra, passo, fuso)
+        if not any(f_inicio < fim and f_fim > inicio for quem, f_inicio, f_fim in fechado if quem in (None, pk))
+    }
 
 
 def _candidatos(data_local, regra, duracao, fuso):

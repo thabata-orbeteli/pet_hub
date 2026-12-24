@@ -52,7 +52,7 @@ from agendamentos.services.deslize_da_fila import (
     fila_da_van,
     minutos_de_deslize,
 )
-from agendamentos.services.disponibilidade import MOTIVO_DO_PERIODO
+from agendamentos.services.disponibilidade import MOTIVO_DO_PERIODO, inicio_da_linha
 from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
@@ -459,7 +459,9 @@ def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_
         .annotate(
             pets=Count(
                 "paradas__agendamento",
-                filter=~Q(paradas__agendamento__status__in=STATUS_FORA_DA_VIAGEM),
+                filter=~Q(paradas__agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+                # G132 (b): remarcou sem taxi dog — a parada fica só como prova.
+                & Q(paradas__agendamento__reserva__taxi_dog_encerrado_em__isnull=True),
                 distinct=True,
             )
         )
@@ -838,7 +840,11 @@ def _grade_fixo(membro, fornecedor, dia, recursos, cartoes, viagens=()):
     limites += [v.inicio for v in viagens] + [v.fim for v in viagens]
     if not limites:
         return []
-    primeiro, ultimo = max(min(limites), janela_inicio), min(max(limites), janela_fim)
+    # A janela da viagem é livre (8h10): a grade abre na linha que a contém, para os
+    # passos seguirem em :00 e :30 com a jornada. O fim não precisa: o laço cobre a
+    # última linha que `ultimo` pega.
+    primeiro = max(inicio_da_linha(min(limites)), janela_inicio)
+    ultimo = min(max(limites), janela_fim)
     cartoes_do = _por_recurso(cartoes)
     viagens_do = defaultdict(list)
     for viagem in viagens:

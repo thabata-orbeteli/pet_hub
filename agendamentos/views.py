@@ -63,6 +63,7 @@ from agendamentos.regiao_da_busca import bairro_guardado, guardar_regiao, regiao
 from agendamentos.services.agenda_do_dia import pix_no_prazo, prazo_do_pix
 from agendamentos.services.avaliacao import SEM_AVALIACOES, acoes_dos_pets, pets_para_avaliar
 from agendamentos.services.busca import Ordem, buscar_fornecedores, cobre_a_cidade, ordenar_resultados
+from agendamentos.services.busca_nao_realizada import busca_encerrada
 from agendamentos.services.cancelamento import cancelaveis, foi_consultada, ultimo_cancelamento
 from agendamentos.services.minhas_reservas import CANCELADA, reserva_do_tutor, reservas_do_tutor
 from agendamentos.services.pix_do_fornecedor import MOTIVO_FALTA_DE_PAGAMENTO
@@ -950,11 +951,10 @@ def meu_agendamento(request, reserva_uuid):
     contexto = {"r": reserva, "para_avaliar": para_avaliar, "ausentes": ausentes}
     # G63 (T-032) — a busca do taxi dog não realizada que ainda pede algo do tutor:
     # o caminho até a página das opções, além do botão da mensagem.
-    contexto["busca_nao_realizada"] = (
-        BuscaNaoRealizada.objects.filter(reserva=reserva.reserva)
-        .exclude(estado__in=(BuscaNaoRealizada.Estado.SEM_RESPOSTA, BuscaNaoRealizada.Estado.VOLTA_ACEITA))
-        .first()
+    buscas = BuscaNaoRealizada.objects.filter(reserva=reserva.reserva).exclude(
+        estado__in=(BuscaNaoRealizada.Estado.SEM_RESPOSTA, BuscaNaoRealizada.Estado.VOLTA_ACEITA)
     )
+    contexto["busca_nao_realizada"] = next((b for b in buscas if not busca_encerrada(b)), None)
     if pagar:
         fornecedor = reserva.reserva.fornecedor
         contexto.update(pagar_pix=True, empresa=fornecedor.empresa, pague_ate=prazo_do_pix(reserva.reserva))

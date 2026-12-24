@@ -18,7 +18,13 @@
         <p class="mt-1">{{ busca.viagem.data|dia }}, busca entre {{ busca.viagem.janela_inicio|hora }} e {{ busca.viagem.janela_fim|hora }} · {{ fornecedor.nome }}</p>
     </div>
 
-    {% if busca.estado == 'PEDIU_VOLTA' or busca.estado == 'VOLTA_ACEITA' %}
+    {% if encerrada %}
+    <section class="rounded-xl border border-border bg-surface-raised p-4" data-busca-encerrada>
+        <h2 class="font-display text-lg font-bold">Esta busca foi cancelada.</h2>
+        <p class="mt-2 text-base">O motorista não volta para buscar {{ pets }}, e você não precisa responder nada aqui.{% if fornecedor.telefone_contato %} Se tiver dúvida, ligue para o {{ fornecedor.nome }}.{% endif %}</p>
+        <a href="{% url 'meu_agendamento' reserva_uuid=reserva.uuid %}" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Ver o agendamento</a>
+    </section>
+    {% elif busca.estado == 'PEDIU_VOLTA' or busca.estado == 'VOLTA_ACEITA' %}
     <section class="rounded-xl border border-border bg-surface-raised p-4" data-pedido-enviado>
         <h2 class="font-display text-lg font-bold">{% if busca.estado == 'VOLTA_ACEITA' %}O motorista vai voltar.{% else %}Pedido enviado.{% endif %}</h2>
         <p class="mt-2 text-base">{% if busca.estado == 'VOLTA_ACEITA' %}O {{ fornecedor.nome }} mandou o motorista de novo.{% else %}Vamos perguntar ao pet shop se o motorista consegue voltar. Você recebe a resposta aqui e no WhatsApp.{% endif %}</p>

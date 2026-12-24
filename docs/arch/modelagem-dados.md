@@ -508,7 +508,8 @@ Fornecedor        + deslocamento_medio_minutos
 > grava `ninguem_em_casa_em` — **nunca a `saida_real`**, que a exclusão de conta lê como
 > *"Entregue"* (G147 (h)); um CHECK recusa as duas juntas e a marca antes da chegada. Os pets do
 > grupo ganham uma **nova tentativa**: outra `ParadaTaxiDog`, no fim da mesma viagem (por isso
-> não há `unique (viagem, agendamento)`). Uma só: sem ninguém de novo, o pet volta para a loja.
+> não há `unique (viagem, agendamento)`). Uma **por viagem** *(Thábata, 24/12/2026)*: sem ninguém de novo, o pet volta para a loja
+> e pode entrar em outra volta do dia (*"Adicionar pet"*), que tem a sua nova tentativa.
 > O log é um `PASSO_TAXI_DOG` com `passo = NINGUEM_EM_CASA` e `dados.nova_tentativa`; o aviso ao
 > pet shop é no topo da montagem (N12), nunca WhatsApp.
 

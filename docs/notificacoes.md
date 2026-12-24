@@ -296,6 +296,11 @@ outros pets da viagem não pode pagar pelo atraso de um.
 | **Busca** — o tutor não desceu | segue a rota | é avisado no painel para falar com o tutor e **registra a tentativa de contato**; com a prova completa, marca **"Busca não realizada"** (G63); se o tutor responder, **pode** mandar o motorista de novo (mesmo trajeto) — é opção, não obrigação | recebe **"Busca não realizada"** (§10) e tem **15 min** para responder |
 | **Entrega** — ninguém em casa | segue as próximas entregas e **volta depois** para tentar de novo | é avisado no painel para falar com o tutor | notificado em cada passo |
 
+> ✅ **A segunda entrega é feita pelo app** *(24/12/2026, Thábata)*: o pet que voltou para a loja
+> entra em **outra volta do dia** pela montagem (*"Adicionar pet"*), e o aviso do painel some.
+> A nova tentativa é **uma por viagem**: sem ninguém de novo, o pet volta para a loja, e a outra
+> volta tem a sua.
+
 > ⚠️ **O não comparecimento continua no prazo do `cancelamentos.md` §4.1** — fim do bloco +
 > 15 min, também no taxi dog. A busca acontece antes do bloco, e o
 > prazo dela **não antecipa** o do cliente: a âncora é o combinado (`architecture.md` §4.17).

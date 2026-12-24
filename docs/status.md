@@ -697,3 +697,67 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 > - **Testes.**
 >   - Isolamento A×B com meta-teste para todo modelo com dono.
 >   - Corridas de duas conexões com controle na montagem, no motorista, na van escolhida, na função não exclusiva, no remanejo, na remarcação, na fila e no falecimento.
+
+## 16. Achados do fechamento da busca completa
+
+> **T-050, 23/12/2026.** O recorte é **`etapa/E4-fechada` (`d3b8ab7`)..`94f2258`**, a `main`
+> do dia (`claude/orquestracao-e-modelos.md` §10.6, *"da última tag até a `main`"*): 21 PRs, 79
+> commits e 269 arquivos. Da busca completa entram a **T-039** (#180) e o campo da coordenada na
+> aprovação, da **T-072** (#179). A **T-038** (#156) estava no recorte da E4 e foi revisada no
+> §15. O resto é da E7 e o que sobrou da E4: T-040, T-043, T-073 a T-077, T-079, T-090, T-093 a
+> T-096 e as correções da T-049 (#181, #192). O recorte da E7 (T-051) passa a começar na tag
+> desta etapa.
+>
+> **Item 1 (`docs/arch/telas.md` §17.4)** *(23/12/2026)*. Em `94f2258`, a busca tem rota
+> (`/busca/`), template (`templates/busca/`), teste de tela (`tests/test_tela_busca.py`,
+> `test_tela_busca_ordem.py` e `test_tela_busca_tipo.py`) e mock validado nos três tamanhos
+> (`busca.html` e `busca-tablet-desktop.html`): distância, *"Ordenar por"*, nota com 10 ou mais
+> avaliações e o filtro de tipo. Nada é *"Ainda não disponível"*, e as pendências do designer que
+> tocam a busca (18, 23, 25, 35 e 36 do `docs/telas.md`) estão fechadas. A coordenada do Pet Shop
+> é digitada na aprovação (`templates/equipe/confirmar.html`, T-072). **Passa.**
+
+> **Revisão local dos 7 revisores e `/code-review`** *(23 e 24/12/2026)*. Dois achados dos
+> revisores e os 8 do `/code-review` foram **corrigidos na própria T-050**, cada um com teste que
+> falhava antes (o do diálogo, na tela). O resto tem dono e gatilho no `docs/architecture.md`
+> §7 (**G155**, **G156** e **G157**) e **não segura a tag** (decisão da Thábata, 23/12/2026).
+
+**Corrigidos na T-050**
+
+| Achado | Onde | Origem |
+|---|---|---|
+| **O falecimento prometia devolver o taxi dog** com outro pet da reserva já atendido; o cartão do dono não devolvia (P6, `multiplos-pets.md` §3.5.1) | [agendamentos/services/pet_que_faleceu.py] | financeiro |
+| **O *"Problema nosso"* não encerrava a busca aberta**: a página do tutor seguia oferecendo *"Pode voltar"* para uma reserva cancelada | [agendamentos/services/busca_nao_realizada.py] · [agendamentos/views_busca.py] | agenda |
+| A página da reserva prometia taxi dog depois do *"Remarcar sem taxi dog"* | [templates/agendamentos/reserva_criada.html] | code-review 1 |
+| O *"Problema nosso"* mandava devolver um Pix nunca recebido, na mensagem e no diálogo | [agendamentos/views_taxi_dog.py] · [templates/taxi_dog/_cartao_busca.html] | code-review 2 |
+| A recusa ao criar a viagem ficava escondida no fim da página | [templates/taxi_dog/montagem.html] | code-review 3 |
+| A viagem das 8h10 tirava a grade do passo de 30 min | [agendamentos/services/agenda_do_dia.py] | code-review 4 |
+| *"Nenhum cliente nesse horário"* com vaga livre: a ponta da viagem fora do expediente zerava a conta | [agendamentos/services/vagas_e_horarios.py] | code-review 5 |
+| *"No taxi dog"* contava quem remarcou sem taxi dog | [agendamentos/services/agenda_do_dia.py] | code-review 6 |
+| O pet que voltou para a loja não entrava em outra volta (**era o G152 (e)**) | [agendamentos/services/taxi_dog.py] · [agendamentos/services/montagem_taxi_dog.py] | code-review 7 |
+| O texto legal fora do registro derrubava o site inteiro (**era o G148 (b)**) | [contas/checks.py] · [contas/documentos_legais.py] | code-review 8 |
+
+**Encaminhados** — nenhum bloqueante
+
+| # | Achado | Onde | Revisor | Encaminhamento |
+|---|---|---|---|---|
+| A127 | **Ordem de trava invertida no *"Remarcar sem taxi dog"***: viagem → profissional, contra o §10.7 | [agendamentos/services/busca_nao_realizada.py] · [agendamentos/services/fechamento.py] | agenda | **→ G155 (a)** |
+| A128 | **Os toques do motorista passam depois do *"Remarcar sem taxi dog"***, que eles esperavam na trava | [agendamentos/services/motorista_taxi_dog.py] | agenda | **→ G155 (b)** |
+| A129 | **A página oferece um *"Remarcar sem taxi dog"* que o toque recusa**, com texto escrito para o pet shop | [agendamentos/views_busca.py] | agenda | **→ G155 (c)** |
+| A130 | **O taxi dog encerrado aparece como se fosse devolvido** no cartão *"Devolver pelo Pix"*; o valor está certo | [agendamentos/services/devolucao_pix.py] | financeiro | **→ G155 (d)** |
+| A131 | **Cancelamento de teste anterior à T-073 aparece como devolução vencida** no cartão, que não tem corte de data | [agendamentos/services/devolucao_pix.py] | código | **→ G155 (e)** |
+| A132 | **O *"Devolvi o Pix"* recalcula o cartão inteiro** a cada toque | [agendamentos/services/devolucao_pix.py] | código | **→ G155 (f)** |
+| A133 | **A M1 pede o Pix a quem já pagou**, com o worker atrasado | [notificacoes/services.py] | notificações | **→ G156 (a)** |
+| A134 | **O tipo `PESO` não tem produtor**, e o `notificacoes.md` §10 promete a mensagem | [notificacoes/models.py] | notificações | **→ G156 (b)** |
+| A135 | **A segunda busca falha da mesma reserva não avisa o tutor** | [notificacoes/services.py] | notificações | **→ G156 (c)** |
+| A136 | **O `PASSOU_DO_MOMENTO` cala também o `PROBLEMA_NOSSO`, o `FECHOU_O_DIA` e o `BUSCA_NAO_FEITA`** | [notificacoes/services.py] | notificações | **→ G156 (d)** |
+| A137 | **Mensagem gravada dentro da transação do negócio** | [agendamentos/services/pedido_remarcacao.py] · [agendamentos/services/deslize_da_fila.py] | notificações | **→ G156 (e)** |
+| A138 | ***"Já está a caminho de casa"* sai às 7h do dia seguinte** | [notificacoes/services.py] | notificações | **→ G156 (f)** |
+| A139 | **A sessão de 14 dias vale para a equipe da plataforma** | [config/settings.py] · [agendamentos/views_backoffice.py] | segurança | **→ G157 (a)** |
+| A140 | **O dono preso a uma unidade cancela a troca de CNPJ da empresa inteira** | [fornecedores/views_dados.py] · [fornecedores/views_chave_pix.py] | segurança | **→ G157 (b)** |
+| A141 | **O log *"Ficha do cliente aberta"* grava uma linha por minuto** | [agendamentos/views_backoffice.py] | segurança | **→ G157 (c)** |
+| A142 | **`pendencias()` escreve no banco em GET** | [contas/documentos_legais.py] | código | **→ G157 (d)** |
+| A143 | **Latitude e longitude trocadas passam sem alerta**, e a `Regiao` não confere nem a faixa | [fornecedores/services.py] · [regioes/models.py] | testes, código | **→ G157 (e)** |
+| A144 | **O `seed_demo` não registra o aceite dos termos** | [nucleo/management/commands/seed_demo.py] | código | **→ G157 (f)** |
+| A145 | **A migration 0007 de `regioes` recusa o deploy** depois de curadoria que renomeou bairro | [regioes/migrations/0007_centroide_dos_bairros.py] | código | **→ G157 (g)** |
+| A146 | **O aceite engole qualquer `IntegrityError`** | [contas/documentos_legais.py] | testes | **→ G157 (h)** |
+| A147 | **Testes que faltam:** a reserva nova do *"Fechar o dia"* com o taxi dog encerrado, a borda dos 15 min, a borda da correção da equipe da van | [tests/test_busca_nao_realizada.py] · [tests/test_equipe_da_van.py] | testes | **→ G157 (i)** |

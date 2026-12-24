@@ -57,7 +57,7 @@ cancelado e o dinheiro; numa reserva com outro pet, o tutor marca se cancela tam
                         {% endfor %}
                     </ul>
                     {% if reserva.taxi_dog_vale and not item.sozinho %}
-                    <p class="mt-2 text-sm text-text-main" data-taxi-dog>{% if item.continuam %}O taxi dog continua: {{ item.continuam|nomes_com_artigo }} ainda {% if item.continuam|length > 1 %}vão{% else %}vai{% endif %}.{% else %}Taxi dog cancelado também: nenhum pet vai mais.{% endif %}</p>
+                    <p class="mt-2 text-sm text-text-main" data-taxi-dog>{% if item.continuam %}O taxi dog continua: {{ item.continuam|nomes_com_artigo }} ainda {% if item.continuam|length > 1 %}vão{% else %}vai{% endif %}.{% elif item.atendidos %}O taxi dog fica com o {{ f.nome }}: {{ item.atendidos|nomes_com_artigo }} já {% if item.atendidos|length > 1 %}usaram{% else %}usou{% endif %} a viagem.{% else %}Taxi dog cancelado também: nenhum pet vai mais.{% endif %}</p>
                     {% endif %}
                     {% if item.devolucao is not None %}
                     <p class="mt-2 text-base font-semibold text-text-main" data-devolucao>O {{ f.nome }} devolve {{ item.devolucao|reais }} pelo Pix, em até 24 horas.</p>

@@ -265,6 +265,30 @@ def test_o_pet_em_banho_segura_o_taxi_dog(casa):
     assert com_lulu.devolucao_centavos() == 12000
 
 
+@pytest.mark.django_db
+def test_o_pet_ja_atendido_segura_o_taxi_dog(casa, client):
+    """`multiplos-pets.md` §3.5.1 (23/12/2026): a ida aconteceu — o taxi dog fica com o
+    pet shop, e o tutor lê o mesmo número do cartão *"Devolver pelo Pix"*."""
+    from agendamentos.services import devolucao_pix
+
+    a = casa.agenda
+    Reserva.objects.filter(pk=a.reserva_a_fixo.pk).update(pix_confirmado_centavos=12000 + 23000 + 3000)
+    Agendamento.objects.filter(pk=casa.ag_lulu.pk).update(status=StatusAgendamento.CONCLUIDO)
+
+    com_lulu, _ = reservas_afetadas(casa.thor)
+
+    assert com_lulu.outros == () and com_lulu.continuam() == []
+    assert com_lulu.devolucao_centavos() == 12000
+    client.force_login(a.cliente.user)
+    texto = _texto(client.get(reverse("pet_faleceu", args=[casa.thor.uuid])).content.decode())
+    assert "devolve R$ 120,00 pelo Pix" in texto
+    assert "nenhum pet vai mais" not in texto and "O taxi dog fica com o" in texto
+
+    informar_falecimento(casa.thor, ator_user=a.cliente.user)
+    [linha] = devolucao_pix.linhas(a.membro_dono_a, a.fornecedor_a_fixo)
+    assert linha.calculado_centavos == 12000
+
+
 # ═══════════════════════ Some de tudo o que agenda ═══════════════════════
 
 
