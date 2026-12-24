@@ -217,6 +217,8 @@ só para marketing** — e marketing não existe no MVP.
 - **Link de senha gerado pela equipe** *(T-072)*: o back-office gera o **mesmo** link do e-mail
   (1 hora, uso único), para tutor ou dono — nunca para `OPERADOR`, equipe da plataforma ou conta
   inativa/excluída; a busca mostra os contatos mascarados e a equipe nunca vê nem define a senha.
+  **Para gerar, quem está logado digita a própria senha de novo** *(24/12/2026, Thábata)*: a
+  sessão dura 14 dias, e um computador logado não pode bastar.
   **O rastro (quem gerou, para quem) vai só ao log**, em `WARNING` com o ator e o uuid, **sem o
   token** — o projeto não tem `LOGGING`, e `INFO` não chega a lugar nenhum. *(14/12/2026,
   Thábata: log durante o piloto, sem migration; a trilha permanente na `AcaoAdministrativa` é o
@@ -245,7 +247,7 @@ só para marketing** — e marketing não existe no MVP.
   | *"Entrar"* e `/admin/login/` (somam juntos) | IP · celular, e-mail ou usuário digitado | 20 · 10 / 15 min |
   | *"Criar conta"* e a conta do pet shop (`/para-pet-shops/cadastro/conta/`, somam juntos) | IP | 10 / 1 h |
   | *"Esqueci a senha"* e *"Mandar de novo"* | IP · e-mail digitado | 10 · 3 / 1 h |
-  | Minha conta (celular, e-mail e senha, somados) | o login | 10 / 1 h |
+  | Minha conta (celular, e-mail e senha) e a senha da equipe ao gerar o link, somados | o login | 10 / 1 h |
   | Busca por CEP (os botões das cidades não contam) | IP | 30 / 15 min |
 
   - **O IP é o `CF-Connecting-IP`** (o Cloudflare do Render sobrescreve o que o cliente

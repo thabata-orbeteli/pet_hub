@@ -273,12 +273,12 @@ REGISTRO = {
         "Pedidos do link para o mesmo e-mail na janela, de qualquer IP — o 'Mandar de novo' não enche a caixa de alguém",
     ),
     "LIMITE_MINHA_CONTA_JANELA_MINUTOS": Parametro(
-        60, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Janela do limite de Minha conta (celular, e-mail e senha)"
+        60, "docs/arch/seguranca-lgpd.md §16.6 · T-041", "Janela do limite de Minha conta (celular, e-mail e senha) e da senha ao gerar link no back-office"
     ),
     "LIMITE_MINHA_CONTA_POR_USUARIO": Parametro(
         10,
         "docs/arch/seguranca-lgpd.md §16.6 · T-041",
-        "POSTs de um mesmo login, somados, em /conta/celular/, /conta/email/ e /conta/senha/ na janela",
+        "POSTs de um mesmo login, somados, em /conta/celular/, /conta/email/, /conta/senha/ e no gerar link de senha da equipe, na janela",
     ),
     "LIMITE_BUSCA_CEP_JANELA_MINUTOS": Parametro(
         15, "docs/arch/seguranca-lgpd.md §16.6 · G52 · T-041", "Janela do limite da busca por CEP"

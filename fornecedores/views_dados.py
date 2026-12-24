@@ -124,6 +124,10 @@ def dados_do_pet_shop(request, fornecedor):
     if request.method == "POST":
         acao = request.POST.get("acao")
         if acao == "cancelar_cnpj":
+            # O CNPJ é da empresa inteira: quem está preso a uma unidade não o troca
+            # (`dados_empresa`) nem cancela a troca pedida (§16.1).
+            if request.unidade_do_login is not None:
+                raise PermissionDenied
             mudancas.cancelar_troca_da_empresa(empresa, Mudanca.CNPJ)
             messages.success(request, "Troca cancelada. O CNPJ atual continua valendo.")
         elif acao == "cancelar_endereco" and fornecedor.tipo == Fornecedor.Tipo.FIXO:
@@ -143,6 +147,7 @@ def dados_do_pet_shop(request, fornecedor):
             "loja": fornecedor.tipo == Fornecedor.Tipo.FIXO,
             "cnpj": cnpj_formatado(empresa.cnpj),
             "cnpj_novo": cnpj_formatado(empresa.cnpj_novo) if empresa.cnpj_novo else "",
+            "acao_cnpj": "cancelar_cnpj" if request.unidade_do_login is None else "",
             "recusa_cnpj": _recusa(empresa, fornecedor, Mudanca.CNPJ, empresa.cnpj_novo),
             "endereco": _resumo_onde_atende(fornecedor) if fornecedor.tipo == Fornecedor.Tipo.FIXO else "",
             "endereco_novo": _endereco_em_texto(endereco_novo) if endereco_novo else "",

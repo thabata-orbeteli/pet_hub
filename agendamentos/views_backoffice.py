@@ -28,12 +28,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from contas import limites
 from contas.acesso import exige_superusuario
 from contas.conta_tutor import (
     caminho_da_senha_nova,
     conta_para_link_da_equipe,
     usuario_do_link,
 )
+from contas.forms import MENSAGEM_SENHA_INCORRETA, FormularioConfirmarSenha
 from contas.models import PerfilCliente
 from fornecedores import mudancas, services
 from fornecedores.cadastro import EnderecoDaLoja, tem_catalogo, tem_horarios
@@ -566,14 +568,28 @@ def link_de_senha(request):
 
     Dois passos, os dois por POST (o e-mail e o celular nunca vão para a URL, §16.3):
     1. **procurar** pelo e-mail ou celular → a conta achada, com *"Gerar o link"*;
-    2. **gerar** pelo `uuid` da conta → o link na tela, uma vez (não fica guardado).
+    2. **gerar** pelo `uuid` da conta, com a **própria senha de quem gera** → o link na
+       tela, uma vez (não fica guardado). A sessão dura 14 dias: sem a senha, um
+       computador logado bastaria para entrar na conta de qualquer tutor ou dono. Todo
+       POST deste passo soma no limite de Minha conta, por login (§16.6): com a sessão
+       de alguém, testaria quantas senhas quisesse.
     O registro de quem gerou para quem vai ao log da aplicação (sem o token)."""
     contexto = _contexto(
-        "link_de_senha", atualiza=False, conta="", achada=None, link="", erro=""
+        "link_de_senha", atualiza=False, conta="", achada=None, link="", erro="", form=FormularioConfirmarSenha()
     )
+    status = 200
     if request.method == "POST" and request.POST.get("passo") == "gerar":
         usuario = usuario_do_link(request.POST.get("usuario", ""))
-        if usuario is not None and usuario.is_active and usuario.has_usable_password():
+        minutos = limites.contar_tentativa(limites.Rota.MINHA_CONTA, usuario=str(request.user.uuid))
+        if usuario is None or not usuario.is_active or not usuario.has_usable_password():
+            contexto["erro"] = MENSAGEM_CONTA_NAO_ACHADA
+        elif minutos is not None:
+            contexto["achada"] = _conta(usuario)
+            contexto["muitas_tentativas"] = limites.mensagem(minutos)
+            status = 429
+        elif not _confirmou_a_senha(request, contexto):
+            contexto["achada"] = _conta(usuario)
+        else:
             contexto["link"] = request.build_absolute_uri(
                 caminho_da_senha_nova(usuario)
             )
@@ -585,8 +601,6 @@ def link_de_senha(request):
                 request.user.pk,
                 usuario.uuid,
             )
-        else:
-            contexto["erro"] = MENSAGEM_CONTA_NAO_ACHADA
     elif request.method == "POST":
         contexto["conta"] = (request.POST.get("conta") or "").strip()[:254]
         usuario = conta_para_link_da_equipe(contexto["conta"])
@@ -594,7 +608,19 @@ def link_de_senha(request):
             contexto["erro"] = MENSAGEM_CONTA_NAO_ACHADA
         else:
             contexto["achada"] = _conta(usuario)
-    return render(request, "equipe/link_de_senha.html", contexto)
+    return render(request, "equipe/link_de_senha.html", contexto, status=status)
+
+
+def _confirmou_a_senha(request, contexto):
+    """A senha de quem está na sessão, nunca a da conta do link. O formulário com o erro
+    volta no `contexto`; a senha digitada nunca volta à tela."""
+    formulario = contexto["form"] = FormularioConfirmarSenha(request.POST)
+    if not formulario.is_valid():
+        return False
+    if not request.user.check_password(formulario.cleaned_data["senha"]):
+        formulario.add_error("senha", MENSAGEM_SENHA_INCORRETA)
+        return False
+    return True
 
 
 def _conta(usuario):

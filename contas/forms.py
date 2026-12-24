@@ -233,8 +233,10 @@ MENSAGEM_SENHA_INCORRETA = "Senha incorreta."
 MENSAGEM_DIGITE_A_SENHA = "Digite sua senha para confirmar."
 
 
-class FormularioExcluirConta(forms.Form):
-    """Só a senha, com *"mostrar"*. Quem confere é o serviço (`exclusao_de_conta`)."""
+class FormularioConfirmarSenha(forms.Form):
+    """Só a senha de quem está na sessão, com *"mostrar"*, antes de uma ação sensível: a
+    equipe ao gerar um link de senha (`agendamentos.views_backoffice`) e o tutor ao
+    excluir a conta. Aqui só o formato; quem confere a senha é quem chama."""
 
     senha = forms.CharField(
         label="Digite sua senha para confirmar",
@@ -242,3 +244,7 @@ class FormularioExcluirConta(forms.Form):
         max_length=128,
         error_messages={"required": MENSAGEM_DIGITE_A_SENHA},
     )
+
+
+class FormularioExcluirConta(FormularioConfirmarSenha):
+    """Quem confere a senha é o serviço (`exclusao_de_conta`)."""
