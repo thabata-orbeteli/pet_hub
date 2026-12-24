@@ -183,5 +183,9 @@
         if (dialogo.open) dialogo.close();
         dialogo.showModal();
     });
+    // O painel que o servidor devolve aberto (a recusa ao criar, ou `?nova=1`) nasce não
+    // modal, no fim da página, fora da vista: reabre por cima, como no clique.
+    var devolvido = document.querySelector("dialog[data-nova-viagem][open]");
+    if (devolvido) { devolvido.close(); devolvido.showModal(); }
 </script>
 {% endblock %}

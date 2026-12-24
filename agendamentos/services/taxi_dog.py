@@ -249,11 +249,20 @@ MENSAGEM_PET_JA_NO_SENTIDO = {
 }
 
 
+def voltou_para_a_loja(paradas_do_pet):
+    """As paradas de UM pet numa volta: sem ninguém em casa na primeira e na nova
+    tentativa — uma só por volta (`modelagem-dados.md` §3.5.4)."""
+    return sum(p.ninguem_em_casa_em is not None for p in paradas_do_pet) > 1
+
+
 def adicionar_pet(viagem, agendamento):
     """*"Adicionar pet"* da montagem (T-030): o pet entra no fim da rota, com a
     janela da viagem — a ida tem uma janela de busca só (`notificacoes.md` §5.5).
     Um pet está numa ida e numa volta só; a nova tentativa da volta (X7) é do
-    *"Ninguém em casa"* do motorista (T-096, `motorista_taxi_dog.marcar_ninguem_em_casa`), na mesma viagem. Travar a viagem serializa duas abas
+    *"Ninguém em casa"* do motorista (T-096, `motorista_taxi_dog.marcar_ninguem_em_casa`), na mesma viagem.
+    A parada marcada *"Ninguém em casa"* acabou e não conta: o pet que voltou para a
+    loja entra em outra volta do dia (decisão da Thábata, 24/12/2026) — na mesma, só se a
+    nova tentativa foi tirada (`voltou_para_a_loja`). Travar a viagem serializa duas abas
     acrescentando ao mesmo tempo: a ordem não repete. Travar o agendamento, depois
     da viagem (§10.7), serializa o mesmo pet indo para duas idas em duas abas, e
     relê o status: o pet cancelado no meio do caminho não entra."""
@@ -261,9 +270,16 @@ def adicionar_pet(viagem, agendamento):
         travada = _travar(ViagemTaxiDog.objects, viagem.pk)
         pet = _travar(Agendamento.objects, agendamento.pk)
         if ParadaTaxiDog.objects.filter(
-            agendamento=pet, viagem__sentido=travada.sentido, viagem__data=travada.data
+            agendamento=pet,
+            viagem__sentido=travada.sentido,
+            viagem__data=travada.data,
+            ninguem_em_casa_em__isnull=True,
         ).exists():
             raise ValidationError({"agendamento": MENSAGEM_PET_JA_NO_SENTIDO[travada.sentido]})
+        if voltou_para_a_loja(travada.paradas.filter(agendamento=pet)):
+            raise ValidationError(
+                {"agendamento": "O motorista já tentou duas vezes nesta volta. Coloque o pet em outra."}
+            )
         ultima = travada.paradas.order_by("-ordem").values_list("ordem", flat=True).first() or 0
         return incluir_parada(
             travada,

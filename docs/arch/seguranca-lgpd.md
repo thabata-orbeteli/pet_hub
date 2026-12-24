@@ -223,6 +223,8 @@ só para marketing** — e marketing não existe no MVP.
   token** — o projeto não tem `LOGGING`, e `INFO` não chega a lugar nenhum. *(14/12/2026,
   Thábata: log durante o piloto, sem migration; a trilha permanente na `AcaoAdministrativa` é o
   G146 do `docs/architecture.md`.)*
+  **Quem gera confirma a própria senha antes** *(Thábata, 24/12/2026)* — ⚠️ falta construir, antes
+  do teste com o Studio (**G157 (a)**).
 - **Login da equipe do pet shop** *(`docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
   aceita **e-mail, celular ou usuário da equipe** (`{empresa}.{posto}`). O operador não recupera a
   senha sozinho (*"Peça ao responsável pelo pet shop"*), e **a recuperação responde só pelo

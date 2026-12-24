@@ -23,8 +23,10 @@ oficial**.
 | `{{ CONTATO_PRIVACIDADE }}` | o canal do titular, `privacidade@…` (§16.5 item 2) |
 | `{{ LEGAL.razao_social }}`, `{{ LEGAL.cnpj }}` | quem é o controlador (`custos.md` §5.2.1, G22) |
 
-**Nenhum documento vai ao ar com marcador sem valor**: página com `{{ … }}` aparecendo é falha
-barulhenta de propósito (`architecture.md` §4.23).
+**Nenhum documento vai ao ar com marcador sem valor**, nem com texto ou marcador trocado sem
+versão nova: os system checks de `contas/checks.py`, que o `migrate` do deploy roda, recusam a
+subida (`architecture.md` §4.23). Se algo escapar, o site continua no ar e o erro vai ao log
+*(decisão da Thábata, 24/12/2026)*.
 
 ### ⚠️ Valores fictícios do período de teste — TROCAR antes do oficial
 

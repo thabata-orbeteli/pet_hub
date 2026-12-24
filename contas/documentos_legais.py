@@ -7,8 +7,10 @@ Regra em `docs/arch/telas.md` §17.11.21 e `docs/arch/modelagem-dados.md` §3.1.
   `VERSOES` é o registro: tipo, número, data e o SHA-256 do template. A linha do
   `DocumentoLegal` nasce daqui na primeira vez que alguém pede a versão vigente.
 - **Falha barulhenta** (`architecture.md` §4.23): o template que não bate com o hash do
-  registro, ou o marcador que fica sem valor, **levanta** — nunca uma página com o texto
-  trocado em silêncio, nem com `{{ … }}` vazio. Mudar o texto é arquivo novo, versão nova.
+  registro, ou o marcador que fica sem valor, **barra o deploy** (`contas/checks.py`, que o
+  `migrate` roda antes de aplicar qualquer coisa). Se escapar, **o site continua no ar**: a
+  requisição só registra o erro no log (decisão da Thábata, 24/12/2026). Mudar o texto é
+  arquivo novo, versão nova.
 - **Quem aceita** (§17.11.21 item 6): o tutor aceita os termos de uso; o dono aceita os
   termos para pet shops **pela empresa** (outro dono da mesma empresa não aceita de novo);
   a política é da pessoa. **O operador nunca vê o aceite.**
@@ -21,6 +23,7 @@ import datetime
 import functools
 import hashlib
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -37,6 +40,8 @@ from .models import AceiteDocumento, DocumentoLegal, Membro, PerfilCliente
 
 Tipo = DocumentoLegal.Tipo
 
+logger = logging.getLogger(__name__)
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Versao:
@@ -49,7 +54,7 @@ class Versao:
 
 # O registro das versões publicadas. **Publicar versão nova = um PR** que acrescenta o
 # template novo e uma linha aqui, com a data em que passa a valer (pode ser futura). Nunca
-# edite um template já publicado: o teste do hash recusa, e a produção também.
+# edite um template já publicado: o teste do hash recusa, e o deploy também.
 VERSOES = (
     Versao(
         Tipo.TERMOS_USO,
@@ -138,6 +143,35 @@ def conferir_texto(versao):
         )
 
 
+def marcadores_sem_valor(versao):
+    fonte = _bytes_e_hash(str(_caminho(versao)))[0].decode("utf-8")
+    contexto = valores_dos_marcadores()
+    return sorted({nome for nome in _MARCADOR.findall(fonte) if _sem_valor(contexto, nome)})
+
+
+def conferir_marcadores(versao):
+    """Levanta `TextoForaDoRegistro` se um marcador do texto está sem valor."""
+    if faltando := marcadores_sem_valor(versao):
+        raise TextoForaDoRegistro(f"{versao.template}: marcador sem valor: {', '.join(faltando)}.")
+
+
+def conferir_hash_do_banco(versao, hash_do_banco):
+    """Levanta `TextoForaDoRegistro` se a linha do banco guarda outro texto."""
+    if hash_do_banco != hash_do_texto_aceito(versao):
+        raise TextoForaDoRegistro(
+            f"{Tipo(versao.tipo).label} · versão {versao.numero} está no banco com outro hash: o texto publicado ou um marcador (marca, "
+            "razão social, contato) mudou. Publique versão nova."
+        )
+
+
+def _so_registra(conferir, *args):
+    """Na requisição: o texto fora do registro vai ao log como erro, e a tela segue."""
+    try:
+        conferir(*args)
+    except TextoForaDoRegistro as erro:
+        logger.error("Documento legal fora do registro: %s", erro)
+
+
 def _vigencia(versao):
     return instante_local(versao.data, datetime.time(0))
 
@@ -155,16 +189,12 @@ def versao_vigente(tipo, momento=None):
 
 def documento(versao):
     """A linha do `DocumentoLegal` da `versao` — criada na primeira vez. A linha que já
-    existe com outro hash é texto trocado: levanta."""
-    conferir_texto(versao)
-    texto = hash_do_texto_aceito(versao)
-    valores = {"hash": texto, "vigente_desde": _vigencia(versao)}
+    existe com outro hash é texto trocado: o deploy é barrado (`contas/checks.py`), e aqui
+    só se registra o erro."""
+    _so_registra(conferir_texto, versao)
+    valores = {"hash": hash_do_texto_aceito(versao), "vigente_desde": _vigencia(versao)}
     linha, _ = DocumentoLegal.objects.get_or_create(tipo=versao.tipo, versao=versao.numero, defaults=valores)
-    if linha.hash != texto:
-        raise TextoForaDoRegistro(
-            f"{linha} está no banco com outro hash: o texto publicado ou um marcador (marca, "
-            "razão social, contato) mudou. Publique versão nova."
-        )
+    _so_registra(conferir_hash_do_banco, versao, linha.hash)
     return linha
 
 
@@ -216,15 +246,11 @@ def _sem_valor(contexto, nome):
 
 
 def renderizar(versao):
-    """O HTML do texto da `versao`. Marcador sem valor levanta — página com `{{ … }}`
-    vazio é falha barulhenta de propósito (`docs/legal/README.md`)."""
-    conferir_texto(versao)
+    """O HTML do texto da `versao`. Marcador sem valor barra o deploy
+    (`docs/legal/README.md`); aqui, sai vazio e o erro vai ao log."""
+    _so_registra(conferir_marcadores, versao)
     fonte = _bytes_e_hash(str(_caminho(versao)))[0].decode("utf-8")
-    contexto = valores_dos_marcadores()
-    faltando = sorted({nome for nome in _MARCADOR.findall(fonte) if _sem_valor(contexto, nome)})
-    if faltando:
-        raise ImproperlyConfigured(f"{versao.template}: marcador sem valor: {', '.join(faltando)}.")
-    return Template(fonte).render(Context(contexto))
+    return Template(fonte).render(Context(valores_dos_marcadores()))
 
 
 _TITULO_DE_SECAO = re.compile(r'<h2 id="(titulo-secao-\d+)">(.*?)</h2>', re.S)

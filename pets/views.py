@@ -174,7 +174,8 @@ def _reservas_na_tela(afetadas, escolhidos):
             "reserva": afetada.reserva,
             "fornecedor": afetada.reserva.fornecedor,
             "outros": [(a, a.uuid in escolhidos) for a in afetada.outros],
-            "sozinho": not afetada.outros and not afetada.seguem,
+            "sozinho": not afetada.outros and not afetada.seguem and not afetada.atendidos,
+            "atendidos": [a.pet for a in afetada.atendidos],
             "continuam": [a.pet for a in afetada.continuam(escolhidos)],
             "devolucao": afetada.devolucao_centavos(escolhidos),
         }

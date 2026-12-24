@@ -1010,3 +1010,160 @@ def test_fechar_o_dia_depois_de_remarcar_sem_taxi_dog_nao_devolve_o_taxi_dog(cen
     )
     assert ReservaFechada.objects.get(reserva=c.reserva).valor_centavos == servicos
     assert ParadaTaxiDog.objects.filter(pk=c.p_thor.pk).exists()
+
+
+# ─── Fechamento da busca completa (T-050): revisão local e /code-review ───
+
+
+@pytest.mark.django_db
+def test_reserva_criada_depois_de_remarcar_sem_taxi_dog_manda_levar_a_loja(cena, client):
+    c = cena
+    url = reverse("reserva_criada", args=[c.reserva.uuid])
+    client.force_login(c.a.cliente.user)
+    assert "Taxi dog em Av. Portugal, 1200" in client.get(url).content.decode()  # controle
+    _remarcou_sem_taxi_dog(c)
+    html = client.get(url).content.decode()
+    assert "Você leva à loja" in html and "Taxi dog em" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("pago", [True, False])
+def test_problema_nosso_so_manda_devolver_o_pix_recebido(cena, client, pago):
+    c = cena
+    if pago:
+        total = c.thor.valor_centavos + c.mel.valor_centavos + 2000
+        Reserva.objects.filter(pk=c.reserva.pk).update(pix_confirmado_centavos=total)
+    else:
+        type(c.thor).objects.filter(reserva=c.reserva).update(status=StatusAgendamento.AGUARDANDO_PAGAMENTO)
+    client.force_login(c.dono.user)
+    ParadaTaxiDog.objects.filter(viagem=c.ida).update(a_caminho_em=as_(12, 40), chegada_real=as_(12, 45))
+    antes = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    assert ("recebe o valor integral de volta" in antes) is pago  # o diálogo, antes do toque
+    html = client.post(
+        reverse("taxi_dog_problema_nosso", args=[c.p_thor.uuid]), {"motivo": "PROBLEMA_NO_VEICULO"}, follow=True
+    ).content.decode()
+    assert "Busca cancelada por problema nosso" in html
+    assert ("Devolva o valor integral" in html) is pago
+    assert ("nada a devolver" in html) is not pago
+    assert len(devolucao_pix.linhas(c.dono, c.f)) == int(pago)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("pediu_volta", [True, False])
+def test_problema_nosso_encerra_a_busca_na_pagina_do_tutor(cena, client, pediu_volta):
+    """O pet shop cancelou: a página não manda deixar o pet pronto nem oferece voltar, e
+    a aba velha é recusada."""
+    c = cena
+    busca = _marcada(c)
+    c.relogio.momento = as_(13, 20)
+    pagina = reverse("busca_nao_realizada", args=[busca.uuid])
+    detalhe = reverse("meu_agendamento", args=[c.reserva.uuid])
+    client.force_login(c.a.cliente.user)
+    if pediu_volta:
+        pedir_volta(c.a.cliente, busca.uuid)
+        assert "data-pedido-enviado" in client.get(pagina).content.decode()  # controle
+    else:
+        assert "data-pode-voltar" in client.get(pagina).content.decode()  # controle
+    assert "data-busca-nao-realizada" in client.get(detalhe).content.decode()  # controle
+
+    _problema_nosso(c)
+
+    html = client.get(pagina).content.decode()
+    assert "data-busca-encerrada" in html
+    for velho in ("data-pedido-enviado", "data-pode-voltar", "data-remarcar-com-taxi-dog", "data-regra", "data-prazo"):
+        assert velho not in html
+    assert "data-busca-nao-realizada" not in client.get(detalhe).content.decode()
+    with pytest.raises(BuscaRecusada):
+        pedir_volta(c.a.cliente, busca.uuid)
+    busca.refresh_from_db()
+    assert busca.estado == (BuscaNaoRealizada.Estado.PEDIU_VOLTA if pediu_volta else BuscaNaoRealizada.Estado.AGUARDANDO)
+
+
+@pytest.mark.django_db
+def test_a_busca_da_reserva_sem_pix_confirmado_nao_esta_encerrada(cena, client):
+    """O Pix ainda não confirmado não tira o pet da agenda: a página segue respondendo."""
+    c = cena
+    type(c.thor).objects.filter(reserva=c.reserva).update(status=StatusAgendamento.AGUARDANDO_PAGAMENTO)
+    busca = _marcada(c)
+    client.force_login(c.a.cliente.user)
+    html = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+    assert "data-pode-voltar" in html and "data-busca-encerrada" not in html
+    assert pedir_volta(c.a.cliente, busca.uuid).estado == BuscaNaoRealizada.Estado.PEDIU_VOLTA
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("quem", ["pet_shop_sem_pix", "pet_shop_pago", "tutor"])
+def test_a_busca_encerrada_nao_fala_em_devolucao(cena, client, quem):
+    """O valor depende do que já foi retido e devolvido: quem diz é o agendamento."""
+    c = cena
+    busca = _marcada(c)
+    if quem == "tutor":
+        for a in (c.thor, c.mel):
+            transicionar(
+                a, StatusAgendamento.CANCELADO, ator_user=c.a.cliente.user, ator_tipo=AtorTipo.CLIENTE,
+                origem=Origem.CLIENTE,
+            )
+    else:
+        if quem == "pet_shop_sem_pix":
+            type(c.thor).objects.filter(reserva=c.reserva).update(status=StatusAgendamento.AGUARDANDO_PAGAMENTO)
+        _problema_nosso(c)
+    client.force_login(c.a.cliente.user)
+    html = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+    assert "data-busca-encerrada" in html and "devolve" not in html
+
+
+@pytest.mark.django_db
+def test_depois_do_problema_nosso_as_outras_respostas_tambem_sao_recusadas(cena, client):
+    c = cena
+    busca = _marcada(c)
+    _problema_nosso(c)
+    with pytest.raises(BuscaRecusada, match="mais pet desta busca"):
+        remarcar_com_taxi_dog(c.a.cliente, busca.uuid)
+    with pytest.raises(BuscaRecusada, match="mais pet desta busca"):
+        remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, as_(15), None)
+    client.force_login(c.a.cliente.user)
+    pagina = reverse("busca_nao_realizada", args=[busca.uuid])
+    sem = client.get(reverse("busca_remarcar_sem_taxi_dog", args=[busca.uuid]))
+    assert (sem.status_code, sem.url) == (302, pagina)
+
+
+@pytest.mark.django_db
+def test_a_busca_encerrada_fala_so_dos_pets_dela(cena, client):
+    """A Mel, noutra ida, segue agendada: a reserva não foi cancelada."""
+    c = cena
+    c.p_mel.delete()
+    busca = _marcada(c)
+    assert busca.provas["agendamentos"] == [c.thor.pk]
+    transicionar(
+        c.thor, StatusAgendamento.CANCELADO, ator_user=c.a.cliente.user, ator_tipo=AtorTipo.CLIENTE,
+        origem=Origem.CLIENTE,
+    )
+    client.force_login(c.a.cliente.user)
+    html = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+    assert "não volta para buscar Thor," in html and "reserva foi cancelada" not in html
+
+
+@pytest.mark.django_db
+def test_com_o_pet_em_atendimento_a_pagina_nao_fala_em_nao_comparecimento(cena, client):
+    """O tutor levou o pet à loja dentro dos 15 min: não há ausência a cobrar."""
+    c = cena
+    busca = _marcada(c)
+    type(c.thor).objects.filter(reserva=c.reserva).update(status=StatusAgendamento.EM_ANDAMENTO)
+    client.force_login(c.a.cliente.user)
+    html = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+    assert "O prazo para responder acabou" not in html
+
+
+@pytest.mark.django_db
+def test_com_um_pet_ainda_na_agenda_a_busca_segue_aberta(cena, client):
+    """Controle: só a saída do último pet encerra a busca."""
+    c = cena
+    busca = _marcada(c)
+    transicionar(
+        c.mel, StatusAgendamento.CANCELADO, ator_user=c.a.cliente.user, ator_tipo=AtorTipo.CLIENTE,
+        origem=Origem.CLIENTE,
+    )
+    client.force_login(c.a.cliente.user)
+    html = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
+    assert "data-pode-voltar" in html and "data-busca-encerrada" not in html
+    pedir_volta(c.a.cliente, busca.uuid)

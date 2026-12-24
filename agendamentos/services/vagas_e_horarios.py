@@ -51,6 +51,8 @@ from agendamentos.models.taxi_dog import ViagemTaxiDog
 from agendamentos.services.disponibilidade import (
     _travar_profissionais,
     horarios_livres_fixo,
+    inicio_da_linha,
+    inicios_do_expediente,
     salvar_bloqueio,
     validar_declaracao,
 )
@@ -1208,21 +1210,20 @@ def _capacidade_do_dia(fornecedor, data, agendamentos):
     }
 
 
-def _clientes_na_janela(livres, inicio, fim):
+def _clientes_na_janela(livres, expediente, inicio, fim):
     """O {n} do *"até {n} clientes nesse horário"*: quantas pessoas a grade do tutor
     oferece em cada início de 30 min que a janela pega, o menor deles — a MESMA
     conta da grade (`horarios_livres_fixo`, §10.8 D2), que já tira quem dirige na
     janela da viagem e desconta os bloqueios. É a capacidade do horário: os
     agendamentos do dia não entram (`ignorar`), como no *"até 3 clientes ao mesmo
-    tempo"* do cabeçalho; o que já está vendido a agenda mostra."""
-    passo = datetime.timedelta(minutes=MINUTOS_DA_GRADE)
-    local = inicio.astimezone(fuso_parede())
-    comeco = local.replace(minute=local.minute - local.minute % MINUTOS_DA_GRADE, second=0, microsecond=0)
-    inicio_da_linha = comeco.astimezone(datetime.UTC)
+    tempo"* do cabeçalho; o que já está vendido a agenda mostra. Só conta a linha do
+    `expediente`: a ponta da viagem com a loja fechada não é falta de vaga."""
+    linha = inicio_da_linha(inicio)
     contagens = []
-    while inicio_da_linha < fim:
-        contagens.append(livres.get(inicio_da_linha, 0))
-        inicio_da_linha += passo
+    while linha < fim:
+        if linha in expediente:
+            contagens.append(livres.get(linha, 0))
+        linha += datetime.timedelta(minutes=MINUTOS_DA_GRADE)
     return min(contagens) if contagens else 0
 
 
@@ -1278,12 +1279,13 @@ def proximas_semanas_fixo(fornecedor, segunda):
                 _agendamentos_da_loja(fornecedor).filter(inicio__lt=fim, fim__gt=comeco).values_list("pk", flat=True)
             )
             capacidade = _capacidade_do_dia(fornecedor, data, do_dia)
+            expediente = inicios_do_expediente(fornecedor, data)
             viagens = tuple(
                 ViagemNoDia(
                     v.motorista.nome,
                     v.janela_inicio,
                     v.janela_fim,
-                    _clientes_na_janela(capacidade, v.janela_inicio, v.janela_fim),
+                    _clientes_na_janela(capacidade, expediente, v.janela_inicio, v.janela_fim),
                 )
                 for v in viagens
             )
