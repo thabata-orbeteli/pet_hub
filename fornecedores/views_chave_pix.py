@@ -1,7 +1,8 @@
 """A chave Pix no painel do dono (`docs/arch/telas.md` §17.11.19 B15, 15a, C16 — T-071).
 
 `cadastro-fornecedor.html` 23 (chave nova em análise) e 24 (recusada). Só o dono
-abre; o `OPERADOR` leva 403. A empresa é sempre a do login, nunca um id da
+abre; o `OPERADOR` leva 403. A chave é da empresa inteira: o dono preso a uma unidade
+só a vê, e o POST dele leva 403. A empresa é sempre a do login, nunca um id da
 requisição (§16.1). Antes da aprovação do cadastro, a chave é a do próprio cadastro
 (passo 7) — esta tela manda para lá.
 """
@@ -41,6 +42,9 @@ def chave_pix(request):
     empresa = membro.empresa
     if not mudancas.empresa_ja_aprovada(empresa.pk):
         return redirect("cadastro_chave_pix")
+    pode_trocar = membro.fornecedor_id is None
+    if request.method == "POST" and not pode_trocar:
+        raise PermissionDenied
 
     valores = {"tipo": "", "chave": "", "confirmo": False}
     erros = {}
@@ -69,7 +73,7 @@ def chave_pix(request):
         if empresa.chave_pix_nova is None and decisao is not None and decisao.acao == AcaoAdministrativa.Acao.RECUSAR_MUDANCA
         else None
     )
-    mostrar_formulario = empresa.chave_pix_nova is None and (
+    mostrar_formulario = pode_trocar and empresa.chave_pix_nova is None and (
         bool(erros) or request.GET.get("trocar") == "1" or not empresa.chave_pix
     )
     return render(
@@ -80,6 +84,7 @@ def chave_pix(request):
             "atual": _rotulo(empresa.chave_pix),
             "nova": _rotulo(empresa.chave_pix_nova),
             "recusa": recusa,
+            "pode_trocar": pode_trocar,
             "mostrar_formulario": mostrar_formulario,
             "valores": valores,
             "erros": erros,

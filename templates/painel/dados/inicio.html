@@ -7,7 +7,7 @@
 
 <div class="mt-4 space-y-3">
     {% if cnpj_novo %}
-    {% include "painel/dados/_aviso.html" with estado="em-analise" titulo="O CNPJ novo está em análise." texto="Até lá, os dados atuais continuam valendo: o pet shop segue na busca e recebendo reservas. As reservas marcadas não mudam." extra="CNPJ novo: "|add:cnpj_novo acao="cancelar_cnpj" rotulo_acao="Cancelar a troca" %}
+    {% include "painel/dados/_aviso.html" with estado="em-analise" titulo="O CNPJ novo está em análise." texto="Até lá, os dados atuais continuam valendo: o pet shop segue na busca e recebendo reservas. As reservas marcadas não mudam." extra="CNPJ novo: "|add:cnpj_novo acao=acao_cnpj rotulo_acao="Cancelar a troca" %}
     {% elif recusa_cnpj %}
     {% url 'dados_empresa' as url_empresa %}
     {% include "painel/dados/_aviso.html" with estado="recusada" titulo="O CNPJ novo foi recusado." motivo=recusa_cnpj.motivo texto="Os dados atuais continuam valendo." link=url_empresa rotulo_link="Corrigir e reenviar" %}
@@ -91,7 +91,7 @@
         </dl>
         {% else %}<p class="mt-2 text-base">A empresa ainda não tem chave Pix aprovada.</p>{% endif %}
         {% if chave_nova %}<p class="mt-2 text-sm text-text-main">Há uma chave nova em análise.</p>{% endif %}
-        <a href="{% url 'painel_chave_pix' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">{% if chave %}Trocar chave{% else %}Cadastrar chave{% endif %}</a>
+        {% if pode_trocar_chave %}<a href="{% url 'painel_chave_pix' %}" class="mt-3 flex min-h-toque items-center justify-center rounded-lg border border-brand-primary font-semibold text-brand-primary">{% if chave %}Trocar chave{% else %}Cadastrar chave{% endif %}</a>{% endif %}
     </section>
 
     <section class="rounded-xl border border-border bg-surface-raised p-4" data-secao="logins">

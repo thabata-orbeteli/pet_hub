@@ -2,10 +2,12 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group, Permission
+from django.urls import reverse
 
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
+from . import senha_recente
 from .acesso import PERMISSAO_CUSTOS_DA_PLATAFORMA, ve_custos_da_plataforma
 from .models import ContadorDeTentativas, Endereco, Membro, PerfilCliente, Usuario
 
@@ -192,3 +194,19 @@ class GrupoAdmin(_GuardaDaPermissaoDeCustos, GroupAdmin):
             return False
         (obj.permissions.add if tinha else obj.permissions.remove)(permissao)
         return True
+
+
+# ─── O Admin inteiro pede a senha recente (24/12/2026, `contas.senha_recente`) ───
+#
+# Toda tela do Admin passa por `has_permission`; sem ela, o Django leva ao
+# `/admin/login/`, e `views_conta.entrar_no_admin` manda quem já entrou à tela da senha.
+# "Sair" fica de fora: quem quer sair não precisa da senha.
+
+
+def _pode_usar_o_admin(request):
+    if not admin.AdminSite.has_permission(admin.site, request):
+        return False
+    return request.path == reverse("admin:logout") or senha_recente.confirmada(request)
+
+
+admin.site.has_permission = _pode_usar_o_admin

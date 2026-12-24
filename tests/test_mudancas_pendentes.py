@@ -503,3 +503,27 @@ def test_dono_ainda_em_cadastro_vai_para_o_passo_da_chave(client, duas_empresas)
 
     assert resposta.status_code == 302 and resposta["Location"].endswith("/para-pet-shops/cadastro/chave-pix/")
 
+
+@pytest.mark.django_db
+def test_dono_preso_a_unidade_ve_a_chave_e_nao_pede_nem_cancela_a_troca(client, duas_empresas):
+    """A chave é da empresa inteira (§16.1), como o CNPJ. O controle — o dono da empresa
+    inteira pede e cancela — são os testes da tela acima."""
+    d = duas_empresas
+    d.membro_dono_a.fornecedor = d.fornecedor_a_fixo
+    d.membro_dono_a.save()
+    client.force_login(d.membro_dono_a.user)
+    pedido = {"tipo": "EMAIL", "chave": "minha@a.test", "confirmo": "sim"}
+
+    assert client.post("/painel/chave-pix/", pedido).status_code == 403
+    assert Empresa.objects.get(pk=d.empresa_a.pk).chave_pix_nova is None
+    sem_pendente = client.get("/painel/chave-pix/?trocar=1").content.decode()
+    dados = client.get("/painel/dados/").content.decode()
+
+    mudancas.pedir_troca_de_chave_pix(d.empresa_a, TipoDeChave.EMAIL, "nova@a.test", confirmou=True)
+    assert client.post("/painel/chave-pix/", {"acao": "cancelar"}).status_code == 403
+    assert Empresa.objects.get(pk=d.empresa_a.pk).chave_pix_nova == "nova@a.test"
+    pendente = client.get("/painel/chave-pix/").content.decode()
+
+    assert "Enviar para análise" not in sem_pendente and "?trocar=1" not in sem_pendente
+    assert 'href="/painel/chave-pix/"' not in dados
+    assert "nova@a.test" in pendente and "Cancelar a troca" not in pendente

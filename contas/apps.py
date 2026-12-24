@@ -6,4 +6,7 @@ class ContasConfig(AppConfig):
     name = 'contas'
 
     def ready(self):
-        from . import checks  # noqa: F401 — registra os system checks dos textos legais
+        from . import (
+            checks,  # noqa: F401 — registra os system checks dos textos legais
+            senha_recente,  # noqa: F401 — entrar confirma a senha da equipe
+        )

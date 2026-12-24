@@ -9,6 +9,8 @@ dono. **O Django Admin fica só para emergência** (E21).
   `OPERADOR` levam 403 em toda URL daqui, GET ou POST. Os serviços chamados são
   "da equipe, sem escopo de empresa" (`fornecedores.mudancas`, `definir_coordenada`):
   esta camada é a que confere quem é.
+- **Toda ação pede a senha recente** (`contas.senha_recente`): parada por mais de
+  `SENHA_DA_EQUIPE_VALE_MINUTOS`, a pessoa digita a própria senha de novo antes.
 - **Toda ação tem confirmação** (E24): o botão da ficha leva a uma página que diz o
   efeito; só o POST dela age. A página de confirmação **não** se atualiza sozinha —
   a de cada minuto apagaria o motivo no meio da digitação.
@@ -35,6 +37,7 @@ from contas.conta_tutor import (
     usuario_do_link,
 )
 from contas.models import PerfilCliente
+from contas.senha_recente import exige_senha_recente
 from fornecedores import mudancas, services
 from fornecedores.cadastro import EnderecoDaLoja, tem_catalogo, tem_horarios
 from fornecedores.chave_pix import (
@@ -255,6 +258,7 @@ def _confirmacao(request, fornecedor, acao, **extra):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def aprovar(request, fornecedor_uuid):
     """P12 — a confirmação diz o efeito (e-mail ao dono e o que falta para a busca).
@@ -318,6 +322,7 @@ def aprovar(request, fornecedor_uuid):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def recusar(request, fornecedor_uuid):
     """P10, P11 — o motivo é obrigatório e é o texto que o dono vê, com *"Corrigir e
@@ -361,6 +366,7 @@ def recusar(request, fornecedor_uuid):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def pausar(request, fornecedor_uuid):
     """P16 — o impacto (*"{N} reservas futuras e {M} aguardando Pix continuam
@@ -397,6 +403,7 @@ def pausar(request, fornecedor_uuid):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def reativar(request, fornecedor_uuid):
     """P17 — *"Reativar"* volta a receber reservas novas."""
@@ -475,6 +482,7 @@ def _mudanca_da_url(nome):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def decidir_mudanca(request, fornecedor_uuid, nome_da_mudanca, decisao):
     """Aprovar ou recusar a mudança pendente da ficha. Aprovar a chave e o CNPJ exige
@@ -558,6 +566,7 @@ def decidir_mudanca(request, fornecedor_uuid, nome_da_mudanca, decisao):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def link_de_senha(request):
     """Gerar o link de redefinição de senha de um tutor ou dono, para a dona copiar e
