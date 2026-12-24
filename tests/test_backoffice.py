@@ -39,7 +39,6 @@ from fornecedores.services import (
     pausar,
 )
 from nucleo.contato import contato_da_equipe
-from nucleo.parametros import REGISTRO, Parametro
 from regioes.models import Regiao
 from regioes.viacep import DadosCep
 from agendamentos.models import Reserva, StatusAgendamento
@@ -55,7 +54,6 @@ Acao = AcaoAdministrativa.Acao
 Mudanca = AcaoAdministrativa.Mudanca
 
 URL_BASE = "http://testserver/"
-SENHA_DA_EQUIPE = "coelho-atento-31"
 
 
 # ─── Cenário ───
@@ -78,7 +76,7 @@ def viacep(monkeypatch):
 @pytest.fixture
 def equipe(db):
     return get_user_model().objects.create_user(
-        username="equipe@auzza.test", password=SENHA_DA_EQUIPE, first_name="Thábata", is_staff=True, is_superuser=True
+        username="equipe@auzza.test", first_name="Thábata", is_staff=True, is_superuser=True
     )
 
 
@@ -509,14 +507,10 @@ def tutora(db):
     return conta_tutor.criar_conta_tutor("Ana Souza", "11987650002", "ana.souza@email.com", SENHA)
 
 
-def _pedir_link(logada, uuid, senha=SENHA_DA_EQUIPE):
-    return logada.post(reverse("equipe_link_de_senha"), {"passo": "gerar", "usuario": str(uuid), "senha": senha})
-
-
 def _gerar_link(logada, conta):
     achada = logada.post(reverse("equipe_link_de_senha"), {"passo": "procurar", "conta": conta}).content.decode()
     uuid = re.search(r'name="usuario" value="([^"]+)"', achada).group(1)
-    gerado = _pedir_link(logada, uuid).content.decode()
+    gerado = logada.post(reverse("equipe_link_de_senha"), {"passo": "gerar", "usuario": uuid}).content.decode()
     return re.search(r'value="(http://testserver/entrar/senha-nova/[^"]+/)"', gerado).group(1)
 
 
@@ -584,104 +578,10 @@ def test_gerar_pelo_uuid_de_operador_tambem_e_recusado(logada, duas_empresas):
     operador.set_password(SENHA)
     operador.save()
 
-    html = _pedir_link(logada, operador.uuid).content.decode()
+    html = logada.post(reverse("equipe_link_de_senha"), {"passo": "gerar", "usuario": str(operador.uuid)}).content.decode()
 
     assert "/entrar/senha-nova/" not in html
     assert "Nenhuma conta de tutor ou dono" in html
-
-
-@pytest.mark.parametrize(
-    ("senha", "erro"),
-    [("", "Digite sua senha para confirmar."), ("errada", "Senha incorreta."), (SENHA, "Senha incorreta.")],
-    ids=["vazia", "errada", "a da conta do link"],
-)
-def test_link_so_sai_com_a_senha_de_quem_gera(logada, tutora, caplog, senha, erro):
-    """A sessão da equipe dura 14 dias: um computador logado não basta para gerar o link.
-    Vale a senha de quem está na sessão, nunca a da conta do link; e a recusa não deixa
-    no log o rastro de um link que não saiu."""
-    with caplog.at_level("WARNING", logger="agendamentos.views_backoffice"):
-        html = _pedir_link(logada, tutora.uuid, senha).content.decode()
-
-    assert "/entrar/senha-nova/" not in html
-    assert f"</span> {erro}</p>" in html
-    assert "Gerar o link para Ana Souza?" in html  # a conta segue achada, para tentar de novo
-    assert not [r for r in caplog.records if "Link de senha nova gerado" in r.getMessage()]
-
-
-def test_link_sem_o_campo_da_senha_no_post_nao_sai(logada, tutora):
-    html = logada.post(reverse("equipe_link_de_senha"), {"passo": "gerar", "usuario": str(tutora.uuid)}).content.decode()
-
-    assert "/entrar/senha-nova/" not in html
-
-
-def test_senha_ao_gerar_o_link_tem_limite_de_tentativas(logada, tutora, monkeypatch):
-    """Com a sessão de alguém da equipe, testaria quantas senhas quisesse (§16.6). Passado
-    o limite, nem a senha certa gera; procurar a conta não gasta tentativa."""
-    monkeypatch.setitem(REGISTRO, "LIMITE_MINHA_CONTA_POR_USUARIO", Parametro(2, "teste", "teste"))
-    for _ in range(3):
-        logada.post(reverse("equipe_link_de_senha"), {"passo": "procurar", "conta": "11987650002"})
-    for _ in range(2):
-        assert _pedir_link(logada, tutora.uuid, "errada").status_code == 200
-
-    resposta = _pedir_link(logada, tutora.uuid)
-
-    assert resposta.status_code == 429
-    html = resposta.content.decode()
-    assert "Muitas tentativas. Tente de novo em" in html and "/entrar/senha-nova/" not in html
-
-
-# ─── Admin: salvar um usuário pede a senha de quem salva ───
-
-
-def _post_do_usuario(usuario, **mudar):
-    return {
-        "username": usuario.username, "email": usuario.email, "first_name": "", "last_name": "", "is_active": "on",
-        "date_joined_0": "2026-09-01", "date_joined_1": "09:00:00", "_save": "Salvar", **mudar,
-    }
-
-
-@pytest.mark.parametrize(("senha", "salva"), [(None, False), ("errada", False), (SENHA, False), (SENHA_DA_EQUIPE, True)])
-@pytest.mark.parametrize("caminho", ["senha", "email", "criar"])
-def test_admin_so_salva_usuario_com_a_senha_de_quem_salva(logada, equipe, tutora, caminho, senha, salva):
-    """Os três caminhos que dariam uma conta a quem está num computador logado da
-    equipe: trocar a senha, trocar o e-mail (e pedir *"Esqueci a senha"*) e criar outro
-    login. `SENHA` é a da conta mudada, que não serve."""
-    confirmar = {} if senha is None else {"senha_de_quem_salva": senha}
-    if caminho == "senha":
-        url = reverse("admin:auth_user_password_change", args=[tutora.pk])
-        post = {"password1": "senha-do-invasor-9", "password2": "senha-do-invasor-9", "usable_password": "true"}
-    elif caminho == "email":
-        url = reverse("admin:contas_usuario_change", args=[tutora.pk])
-        post = _post_do_usuario(tutora, email="invasor@lugar.test")
-    else:
-        url = reverse("admin:contas_usuario_add")
-        post = {"username": "invasor", "password1": "senha-do-invasor-9", "password2": "senha-do-invasor-9", "usable_password": "true"}
-
-    assert 'name="senha_de_quem_salva"' in logada.get(url).content.decode()
-    resposta = logada.post(url, {**post, **confirmar})
-
-    assert resposta.status_code == (302 if salva else 200)
-    tutora.refresh_from_db()
-    mudou = {
-        "senha": tutora.check_password("senha-do-invasor-9"),
-        "email": tutora.email == "invasor@lugar.test",
-        "criar": get_user_model().objects.filter(username="invasor").exists(),
-    }
-    assert mudou == {**dict.fromkeys(mudou, False), caminho: salva}
-
-
-def test_admin_a_senha_de_quem_salva_tem_o_mesmo_limite_do_link(logada, tutora, monkeypatch):
-    monkeypatch.setitem(REGISTRO, "LIMITE_MINHA_CONTA_POR_USUARIO", Parametro(1, "teste", "teste"))
-    _pedir_link(logada, tutora.uuid, "errada")
-
-    resposta = logada.post(
-        reverse("admin:contas_usuario_change", args=[tutora.pk]),
-        _post_do_usuario(tutora, email="nova@lugar.test", senha_de_quem_salva=SENHA_DA_EQUIPE),
-    )
-
-    assert "Muitas tentativas. Tente de novo em" in resposta.content.decode()
-    tutora.refresh_from_db()
-    assert tutora.email == "ana.souza@email.com"
 
 
 # ─── Admin: o caminho de RASCUNHO para EM_ANALISE (A33) ───

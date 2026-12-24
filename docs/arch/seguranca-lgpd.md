@@ -220,14 +220,18 @@ só para marketing** — e marketing não existe no MVP.
 - **Link de senha gerado pela equipe** *(T-072)*: o back-office gera o **mesmo** link do e-mail
   (1 hora, uso único), para tutor ou dono — nunca para `OPERADOR`, equipe da plataforma ou conta
   inativa/excluída; a busca mostra os contatos mascarados e a equipe nunca vê nem define a senha.
-  **Para gerar, quem está logado digita a própria senha de novo** *(24/12/2026, Thábata)*: a
-  sessão dura 14 dias, e um computador logado não pode bastar. **O Admin pede o mesmo ao criar ou
-  salvar um usuário e ao trocar a senha dele** (`contas/admin.py`). O que a sessão ainda faz sem a
-  senha é o G158 do `docs/architecture.md`.
+  Gerar pede a **senha recente** da equipe (item abaixo).
   **O rastro (quem gerou, para quem) vai só ao log**, em `WARNING` com o ator e o uuid, **sem o
   token** — o projeto não tem `LOGGING`, e `INFO` não chega a lugar nenhum. *(14/12/2026,
   Thábata: log durante o piloto, sem migration; a trilha permanente na `AcaoAdministrativa` é o
   G146 do `docs/architecture.md`.)*
+- **Senha recente da equipe da plataforma** *(Thábata, 24/12/2026)*: a sessão dura 14 dias, e um
+  computador logado não pode bastar. **O Admin inteiro e as ações do back-office** (aprovar,
+  recusar, pausar, reativar, decidir mudança, gerar link de senha) pedem a senha de novo depois de
+  **15 minutos sem usar nenhum deles** (`SENHA_DA_EQUIPE_VALE_MINUTOS`). Entrar já confirma, e
+  cada uso renova; ler o Painel da equipe não pede nem renova. O formulário enviado depois do
+  prazo não age: a pessoa confirma e volta à mesma página, em branco. Os
+  custos da plataforma ficam de fora. `contas/senha_recente.py`.
 - **Login da equipe do pet shop** *(`docs/arch/telas.md` §17.11.19 item 27)*: *"Entrar"*
   aceita **e-mail, celular ou usuário da equipe** (`{empresa}.{posto}`). O operador não recupera a
   senha sozinho (*"Peça ao responsável pelo pet shop"*), e **a recuperação responde só pelo
@@ -252,7 +256,7 @@ só para marketing** — e marketing não existe no MVP.
   | *"Entrar"* e `/admin/login/` (somam juntos) | IP · celular, e-mail ou usuário digitado | 20 · 10 / 15 min |
   | *"Criar conta"* e a conta do pet shop (`/para-pet-shops/cadastro/conta/`, somam juntos) | IP | 10 / 1 h |
   | *"Esqueci a senha"* e *"Mandar de novo"* | IP · e-mail digitado | 10 · 3 / 1 h |
-  | Minha conta (celular, e-mail e senha) e a senha da equipe ao gerar o link e ao salvar usuário no Admin, somados | o login | 10 / 1 h |
+  | Minha conta (celular, e-mail e senha) e a senha recente da equipe, somados | o login | 10 / 1 h |
   | Busca por CEP (os botões das cidades não contam) | IP | 30 / 15 min |
 
   - **O IP é o `CF-Connecting-IP`** (o Cloudflare do Render sobrescreve o que o cliente

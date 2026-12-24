@@ -19,18 +19,20 @@ from django.contrib import admin
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth import REDIRECT_FIELD_NAME, login
 from django.contrib.auth import views as auth_views
-from django.core.exceptions import ValidationError
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import Resolver404, resolve, reverse, reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from fornecedores.models import Fornecedor
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
-from . import documentos_legais, limites
+from . import documentos_legais, limites, senha_recente
 from .conta_tutor import (
     ContaJaExiste,
     caminho_da_senha_nova,
@@ -39,7 +41,15 @@ from .conta_tutor import (
     quem_recupera_a_senha,
     usuario_do_link,
 )
-from .forms import MENSAGEM_JA_TEM_CONTA, FormularioCriarConta, FormularioEntrar, FormularioPedirLink, FormularioSenhaNova
+from .forms import (
+    MENSAGEM_JA_TEM_CONTA,
+    MENSAGEM_SENHA_INCORRETA,
+    FormularioConfirmarSenha,
+    FormularioCriarConta,
+    FormularioEntrar,
+    FormularioPedirLink,
+    FormularioSenhaNova,
+)
 from .views_legais import com_proximo
 
 # Chaves de sessão desta tela — o valor nunca vai para a URL.
@@ -263,7 +273,11 @@ def entrar_no_admin(request, extra_context=None):
     de um superusuário ficava sem limite. Dentro do limite, é o login do próprio Admin.
 
     Fora dele, a mesma `LoginView` que o `AdminSite.login` monta, com um formulário que
-    recusa ANTES de autenticar — a senha nem é conferida — e o status 429."""
+    recusa ANTES de autenticar — a senha nem é conferida — e o status 429.
+
+    Quem já entrou e só passou do prazo da senha vai à tela que pede só ela."""
+    if request.method == "GET" and senha_recente.e_da_equipe(request.user) and not senha_recente.confirmada(request):
+        return redirect(com_proximo("equipe_confirmar_senha", _proximo(request) or reverse("admin:index")))
     if request.method != "POST" or (minutos := limite_do_entrar(request)) is None:
         return admin.site.login(request, extra_context)
     mensagem = limites.mensagem(minutos)
@@ -289,3 +303,27 @@ def entrar_no_admin(request, extra_context=None):
     )(request)
     resposta.status_code = 429
     return resposta
+
+
+@never_cache
+@login_required
+@require_http_methods(["GET", "POST"])
+def confirmar_senha_da_equipe(request):
+    """A senha de quem está na sessão, para o Admin e as ações do back-office
+    (`contas.senha_recente`). Soma no limite de Minha conta, por login (§16.6): com a
+    sessão de alguém, testaria quantas senhas quisesse."""
+    if not senha_recente.e_da_equipe(request.user):
+        raise PermissionDenied
+    proximo = _proximo(request)
+    contexto = {"form": FormularioConfirmarSenha(), "next": proximo}
+    if request.method == "POST":
+        minutos = limites.contar_tentativa(limites.Rota.MINHA_CONTA, usuario=str(request.user.uuid))
+        if minutos is not None:
+            return muitas_tentativas(request, "contas/confirmar_senha_da_equipe.html", contexto, minutos)
+        formulario = contexto["form"] = FormularioConfirmarSenha(request.POST)
+        if formulario.is_valid():
+            if request.user.check_password(formulario.cleaned_data["senha"]):
+                senha_recente.confirmar(request)
+                return redirect(proximo or ("equipe" if request.user.is_superuser else "admin:index"))
+            formulario.add_error("senha", MENSAGEM_SENHA_INCORRETA)
+    return render(request, "contas/confirmar_senha_da_equipe.html", contexto)

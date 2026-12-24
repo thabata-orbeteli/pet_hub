@@ -235,7 +235,7 @@ MENSAGEM_DIGITE_A_SENHA = "Digite sua senha para confirmar."
 
 class FormularioConfirmarSenha(forms.Form):
     """Só a senha de quem está na sessão, com *"mostrar"*, antes de uma ação sensível: a
-    equipe ao gerar um link de senha (`agendamentos.views_backoffice`) e o tutor ao
+    equipe no Admin e no back-office (`contas.senha_recente`) e o tutor ao
     excluir a conta. Aqui só o formato; quem confere a senha é quem chama."""
 
     senha = forms.CharField(

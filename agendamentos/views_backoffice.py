@@ -9,6 +9,8 @@ dono. **O Django Admin fica só para emergência** (E21).
   `OPERADOR` levam 403 em toda URL daqui, GET ou POST. Os serviços chamados são
   "da equipe, sem escopo de empresa" (`fornecedores.mudancas`, `definir_coordenada`):
   esta camada é a que confere quem é.
+- **Toda ação pede a senha recente** (`contas.senha_recente`): parada por mais de
+  `SENHA_DA_EQUIPE_VALE_MINUTOS`, a pessoa digita a própria senha de novo antes.
 - **Toda ação tem confirmação** (E24): o botão da ficha leva a uma página que diz o
   efeito; só o POST dela age. A página de confirmação **não** se atualiza sozinha —
   a de cada minuto apagaria o motivo no meio da digitação.
@@ -28,15 +30,14 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
-from contas import limites
 from contas.acesso import exige_superusuario
 from contas.conta_tutor import (
     caminho_da_senha_nova,
     conta_para_link_da_equipe,
     usuario_do_link,
 )
-from contas.forms import MENSAGEM_SENHA_INCORRETA, FormularioConfirmarSenha
 from contas.models import PerfilCliente
+from contas.senha_recente import exige_senha_recente
 from fornecedores import mudancas, services
 from fornecedores.cadastro import EnderecoDaLoja, tem_catalogo, tem_horarios
 from fornecedores.chave_pix import (
@@ -257,6 +258,7 @@ def _confirmacao(request, fornecedor, acao, **extra):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def aprovar(request, fornecedor_uuid):
     """P12 — a confirmação diz o efeito (e-mail ao dono e o que falta para a busca).
@@ -320,6 +322,7 @@ def aprovar(request, fornecedor_uuid):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def recusar(request, fornecedor_uuid):
     """P10, P11 — o motivo é obrigatório e é o texto que o dono vê, com *"Corrigir e
@@ -363,6 +366,7 @@ def recusar(request, fornecedor_uuid):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def pausar(request, fornecedor_uuid):
     """P16 — o impacto (*"{N} reservas futuras e {M} aguardando Pix continuam
@@ -399,6 +403,7 @@ def pausar(request, fornecedor_uuid):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def reativar(request, fornecedor_uuid):
     """P17 — *"Reativar"* volta a receber reservas novas."""
@@ -477,6 +482,7 @@ def _mudanca_da_url(nome):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def decidir_mudanca(request, fornecedor_uuid, nome_da_mudanca, decisao):
     """Aprovar ou recusar a mudança pendente da ficha. Aprovar a chave e o CNPJ exige
@@ -560,6 +566,7 @@ def decidir_mudanca(request, fornecedor_uuid, nome_da_mudanca, decisao):
 
 @never_cache
 @exige_superusuario
+@exige_senha_recente
 @require_http_methods(["GET", "POST"])
 def link_de_senha(request):
     """Gerar o link de redefinição de senha de um tutor ou dono, para a dona copiar e
@@ -568,28 +575,14 @@ def link_de_senha(request):
 
     Dois passos, os dois por POST (o e-mail e o celular nunca vão para a URL, §16.3):
     1. **procurar** pelo e-mail ou celular → a conta achada, com *"Gerar o link"*;
-    2. **gerar** pelo `uuid` da conta, com a **própria senha de quem gera** → o link na
-       tela, uma vez (não fica guardado). A sessão dura 14 dias: sem a senha, um
-       computador logado bastaria para entrar na conta de qualquer tutor ou dono. Todo
-       POST deste passo soma no limite de Minha conta, por login (§16.6): com a sessão
-       de alguém, testaria quantas senhas quisesse.
+    2. **gerar** pelo `uuid` da conta → o link na tela, uma vez (não fica guardado).
     O registro de quem gerou para quem vai ao log da aplicação (sem o token)."""
     contexto = _contexto(
-        "link_de_senha", atualiza=False, conta="", achada=None, link="", erro="", form=FormularioConfirmarSenha()
+        "link_de_senha", atualiza=False, conta="", achada=None, link="", erro=""
     )
-    status = 200
     if request.method == "POST" and request.POST.get("passo") == "gerar":
         usuario = usuario_do_link(request.POST.get("usuario", ""))
-        minutos = limites.contar_tentativa(limites.Rota.MINHA_CONTA, usuario=str(request.user.uuid))
-        if usuario is None or not usuario.is_active or not usuario.has_usable_password():
-            contexto["erro"] = MENSAGEM_CONTA_NAO_ACHADA
-        elif minutos is not None:
-            contexto["achada"] = _conta(usuario)
-            contexto["muitas_tentativas"] = limites.mensagem(minutos)
-            status = 429
-        elif not _confirmou_a_senha(request, contexto):
-            contexto["achada"] = _conta(usuario)
-        else:
+        if usuario is not None and usuario.is_active and usuario.has_usable_password():
             contexto["link"] = request.build_absolute_uri(
                 caminho_da_senha_nova(usuario)
             )
@@ -601,6 +594,8 @@ def link_de_senha(request):
                 request.user.pk,
                 usuario.uuid,
             )
+        else:
+            contexto["erro"] = MENSAGEM_CONTA_NAO_ACHADA
     elif request.method == "POST":
         contexto["conta"] = (request.POST.get("conta") or "").strip()[:254]
         usuario = conta_para_link_da_equipe(contexto["conta"])
@@ -608,19 +603,7 @@ def link_de_senha(request):
             contexto["erro"] = MENSAGEM_CONTA_NAO_ACHADA
         else:
             contexto["achada"] = _conta(usuario)
-    return render(request, "equipe/link_de_senha.html", contexto, status=status)
-
-
-def _confirmou_a_senha(request, contexto):
-    """A senha de quem está na sessão, nunca a da conta do link. O formulário com o erro
-    volta no `contexto`; a senha digitada nunca volta à tela."""
-    formulario = contexto["form"] = FormularioConfirmarSenha(request.POST)
-    if not formulario.is_valid():
-        return False
-    if not request.user.check_password(formulario.cleaned_data["senha"]):
-        formulario.add_error("senha", MENSAGEM_SENHA_INCORRETA)
-        return False
-    return True
+    return render(request, "equipe/link_de_senha.html", contexto)
 
 
 def _conta(usuario):

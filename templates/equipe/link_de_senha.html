@@ -3,7 +3,7 @@
 {% block titulo %}Link de senha nova{% endblock %}
 
 {% block painel %}
-{% comment %}Gerar o link de senha nova de um tutor ou dono (T-072, 09/12/2026): a dona copia e manda pelo WhatsApp — no teste, o e-mail não chega a terceiros (G82). É o mesmo link do "Esqueci a senha" (T-014): vale 1 hora e uma vez só. A dona nunca vê nem define a senha da conta; para gerar, confirma a própria senha (24/12/2026). Tudo por POST: o e-mail e o celular nunca vão para a URL (§16.3). O link aparece uma vez, nesta resposta.{% endcomment %}
+{% comment %}Gerar o link de senha nova de um tutor ou dono (T-072, 09/12/2026): a dona copia e manda pelo WhatsApp — no teste, o e-mail não chega a terceiros (G82). É o mesmo link do "Esqueci a senha" (T-014): vale 1 hora e uma vez só. A dona nunca vê nem define a senha. Tudo por POST: o e-mail e o celular nunca vão para a URL (§16.3). O link aparece uma vez, nesta resposta.{% endcomment %}
 <h1 class="font-display text-titulo font-bold">Link de senha nova</h1>
 <p class="mt-1 text-base">Para o tutor ou dono que não consegue entrar. O link é o mesmo do "Esqueci a senha": vale 1 hora e uma vez só. A senha quem cria é a pessoa.</p>
 
@@ -28,12 +28,10 @@
     <h2 id="gerar-titulo" class="font-display text-lg font-bold">Gerar o link para {{ achada.nome }}?</h2>
     <p class="mt-1 text-base">{{ achada.email }}{% if achada.telefone %} · {{ achada.telefone }}{% endif %}</p>
     <p class="mt-1 text-sm text-text-muted">O link vale 1 hora e uma vez só. Confira que é a pessoa que pediu antes de mandar.</p>
-    <form method="post" class="mt-3 space-y-3" novalidate>
+    <form method="post" class="mt-3">
         {% csrf_token %}
         <input type="hidden" name="passo" value="gerar">
         <input type="hidden" name="usuario" value="{{ achada.uuid }}">
-        {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="current-password" %}
-        {% include "contas/_muitas_tentativas.html" %}
         <button type="submit" class="inline-flex min-h-toque items-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg" data-gerar-link>Gerar o link</button>
     </form>
 </section>

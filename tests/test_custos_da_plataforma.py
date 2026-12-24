@@ -57,13 +57,10 @@ def _permissao():
     )
 
 
-SENHA_DA_EQUIPE = "coelho-atento-31"
-
-
 @pytest.fixture
 def dona(db):
     usuario = get_user_model().objects.create_user(
-        username="dona@pethub.test", password=SENHA_DA_EQUIPE, is_staff=True, is_superuser=True
+        username="dona@pethub.test", is_staff=True, is_superuser=True
     )
     usuario.user_permissions.add(_permissao())
     return usuario
@@ -72,7 +69,7 @@ def dona(db):
 @pytest.fixture
 def outra_da_equipe(db):
     return get_user_model().objects.create_user(
-        username="equipe@pethub.test", password=SENHA_DA_EQUIPE, is_staff=True, is_superuser=True
+        username="equipe@pethub.test", is_staff=True, is_superuser=True
     )
 
 
@@ -582,7 +579,6 @@ def _form_do_usuario(client, usuario, **mudar):
         ],
         "perfil_cliente-TOTAL_FORMS": "0",
         "perfil_cliente-INITIAL_FORMS": "0",
-        "senha_de_quem_salva": SENHA_DA_EQUIPE,
         "_save": "Salvar",
     }
     post.update(mudar)
@@ -628,7 +624,7 @@ def test_a_dona_da_e_tira_e_ninguem_tendo_o_primeiro_superusuario_da(
     primeiro superusuário a dá; depois, só quem a tem."""
     Usuario = get_user_model()
     dona = Usuario.objects.create_user(
-        username="dona2@pethub.test", password=SENHA_DA_EQUIPE, is_staff=True, is_superuser=True
+        username="dona2@pethub.test", is_staff=True, is_superuser=True
     )
     client.force_login(outra_da_equipe)
     _form_do_usuario(client, dona, user_permissions=[str(_permissao().pk)])

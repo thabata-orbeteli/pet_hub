@@ -752,7 +752,7 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 | A136 | **O `PASSOU_DO_MOMENTO` cala também o `PROBLEMA_NOSSO`, o `FECHOU_O_DIA` e o `BUSCA_NAO_FEITA`** | [notificacoes/services.py] | notificações | **→ G156 (d)** |
 | A137 | **Mensagem gravada dentro da transação do negócio** | [agendamentos/services/pedido_remarcacao.py] · [agendamentos/services/deslize_da_fila.py] | notificações | **→ G156 (e)** |
 | A138 | ***"Já está a caminho de casa"* sai às 7h do dia seguinte** | [notificacoes/services.py] | notificações | **→ G156 (f)** |
-| A139 | **A sessão de 14 dias vale para a equipe da plataforma** | [config/settings.py] · [agendamentos/views_backoffice.py] | segurança | ✅ **feito em 24/12/2026** — G157 (a); o que sobra, G158 |
+| A139 | **A sessão de 14 dias vale para a equipe da plataforma** | [config/settings.py] · [agendamentos/views_backoffice.py] | segurança | ✅ **feito em 24/12/2026** — G158 |
 | A140 | **O dono preso a uma unidade cancela a troca de CNPJ da empresa inteira** | [fornecedores/views_dados.py] · [fornecedores/views_chave_pix.py] | segurança | ✅ **feito em 24/12/2026** — G157 (b) |
 | A141 | **O log *"Ficha do cliente aberta"* grava uma linha por minuto** | [agendamentos/views_backoffice.py] | segurança | **→ G157 (c)** |
 | A142 | **`pendencias()` escreve no banco em GET** | [contas/documentos_legais.py] | código | **→ G157 (d)** |
