@@ -161,6 +161,7 @@ def dados_do_pet_shop(request, fornecedor):
             "equipe": _equipe(fornecedor),
             "vans": list(Van.objects.filter(fornecedor=fornecedor).order_by("-ativa", "apelido", "id")),
             "chave": _rotulo_da_chave(empresa.chave_pix),
+            "pode_trocar_chave": request.unidade_do_login is None,
             "chave_nova": bool(empresa.chave_pix_nova),
             "responsavel": dono.email or dono.get_username(),
             "logins": _logins(empresa, request.unidade_do_login),

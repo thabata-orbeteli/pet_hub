@@ -630,6 +630,60 @@ def test_senha_ao_gerar_o_link_tem_limite_de_tentativas(logada, tutora, monkeypa
     assert "Muitas tentativas. Tente de novo em" in html and "/entrar/senha-nova/" not in html
 
 
+# ─── Admin: salvar um usuário pede a senha de quem salva ───
+
+
+def _post_do_usuario(usuario, **mudar):
+    return {
+        "username": usuario.username, "email": usuario.email, "first_name": "", "last_name": "", "is_active": "on",
+        "date_joined_0": "2026-09-01", "date_joined_1": "09:00:00", "_save": "Salvar", **mudar,
+    }
+
+
+@pytest.mark.parametrize(("senha", "salva"), [(None, False), ("errada", False), (SENHA, False), (SENHA_DA_EQUIPE, True)])
+@pytest.mark.parametrize("caminho", ["senha", "email", "criar"])
+def test_admin_so_salva_usuario_com_a_senha_de_quem_salva(logada, equipe, tutora, caminho, senha, salva):
+    """Os três caminhos que dariam uma conta a quem está num computador logado da
+    equipe: trocar a senha, trocar o e-mail (e pedir *"Esqueci a senha"*) e criar outro
+    login. `SENHA` é a da conta mudada, que não serve."""
+    confirmar = {} if senha is None else {"senha_de_quem_salva": senha}
+    if caminho == "senha":
+        url = reverse("admin:auth_user_password_change", args=[tutora.pk])
+        post = {"password1": "senha-do-invasor-9", "password2": "senha-do-invasor-9", "usable_password": "true"}
+    elif caminho == "email":
+        url = reverse("admin:contas_usuario_change", args=[tutora.pk])
+        post = _post_do_usuario(tutora, email="invasor@lugar.test")
+    else:
+        url = reverse("admin:contas_usuario_add")
+        post = {"username": "invasor", "password1": "senha-do-invasor-9", "password2": "senha-do-invasor-9", "usable_password": "true"}
+
+    assert 'name="senha_de_quem_salva"' in logada.get(url).content.decode()
+    resposta = logada.post(url, {**post, **confirmar})
+
+    assert resposta.status_code == (302 if salva else 200)
+    tutora.refresh_from_db()
+    mudou = {
+        "senha": tutora.check_password("senha-do-invasor-9"),
+        "email": tutora.email == "invasor@lugar.test",
+        "criar": get_user_model().objects.filter(username="invasor").exists(),
+    }
+    assert mudou == {**dict.fromkeys(mudou, False), caminho: salva}
+
+
+def test_admin_a_senha_de_quem_salva_tem_o_mesmo_limite_do_link(logada, tutora, monkeypatch):
+    monkeypatch.setitem(REGISTRO, "LIMITE_MINHA_CONTA_POR_USUARIO", Parametro(1, "teste", "teste"))
+    _pedir_link(logada, tutora.uuid, "errada")
+
+    resposta = logada.post(
+        reverse("admin:contas_usuario_change", args=[tutora.pk]),
+        _post_do_usuario(tutora, email="nova@lugar.test", senha_de_quem_salva=SENHA_DA_EQUIPE),
+    )
+
+    assert "Muitas tentativas. Tente de novo em" in resposta.content.decode()
+    tutora.refresh_from_db()
+    assert tutora.email == "ana.souza@email.com"
+
+
 # ─── Admin: o caminho de RASCUNHO para EM_ANALISE (A33) ───
 
 

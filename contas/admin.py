@@ -1,12 +1,17 @@
+import copy
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
+from django.contrib.auth.forms import AdminPasswordChangeForm, AdminUserCreationForm, UserChangeForm
 from django.contrib.auth.models import Group, Permission
 
 from nucleo.email import enviar_email
 from nucleo.marca import marca
 
+from . import limites
 from .acesso import PERMISSAO_CUSTOS_DA_PLATAFORMA, ve_custos_da_plataforma
+from .forms import MENSAGEM_DIGITE_A_SENHA, MENSAGEM_SENHA_INCORRETA
 from .models import ContadorDeTentativas, Endereco, Membro, PerfilCliente, Usuario
 
 
@@ -78,9 +83,85 @@ class _GuardaDaPermissaoDeCustos:
             )
 
 
+# ─── A senha de quem salva (24/12/2026) ───
+#
+# A sessão da equipe dura 14 dias. Sem isto, um computador logado bastaria para trocar
+# a senha ou o e-mail de qualquer conta, ou criar outro login da equipe — e a senha
+# pedida no link de senha do back-office não protegeria nada (§16.6).
+
+
+def _campo_senha_de_quem_salva():
+    return forms.CharField(
+        label="Digite sua senha para confirmar",
+        strip=False,
+        max_length=128,
+        help_text="A senha da sua conta, não a deste usuário.",
+        error_messages={"required": MENSAGEM_DIGITE_A_SENHA},
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+
+
+class _ConfereSenhaDeQuemSalva:
+    """Os três formulários de usuário do Admin. `quem_salva` vem do `UsuarioAdmin`, um
+    formulário por request; sem ele, nada salva. Soma no limite de Minha conta."""
+
+    quem_salva = None
+
+    def clean_senha_de_quem_salva(self):
+        senha = self.cleaned_data["senha_de_quem_salva"]
+        if self.quem_salva is None:
+            raise forms.ValidationError(MENSAGEM_SENHA_INCORRETA)
+        minutos = limites.contar_tentativa(limites.Rota.MINHA_CONTA, usuario=str(self.quem_salva.uuid))
+        if minutos is not None:
+            raise forms.ValidationError(limites.mensagem(minutos))
+        if not self.quem_salva.check_password(senha):
+            raise forms.ValidationError(MENSAGEM_SENHA_INCORRETA)
+        return ""  # a senha não segue adiante
+
+    @property
+    def changed_data(self):
+        """Fora do histórico do Admin: a senha confirmada não é um dado que mudou."""
+        return [campo for campo in super().changed_data if campo != "senha_de_quem_salva"]
+
+
+class MudarUsuarioForm(_ConfereSenhaDeQuemSalva, UserChangeForm):
+    senha_de_quem_salva = _campo_senha_de_quem_salva()
+
+
+class CriarUsuarioForm(_ConfereSenhaDeQuemSalva, AdminUserCreationForm):
+    senha_de_quem_salva = _campo_senha_de_quem_salva()
+
+
+class TrocarSenhaDoUsuarioForm(_ConfereSenhaDeQuemSalva, AdminPasswordChangeForm):
+    senha_de_quem_salva = _campo_senha_de_quem_salva()
+
+
+_SECAO_DA_SENHA = ("Confirmar", {"fields": ("senha_de_quem_salva",)})
+
+
+def _de(formulario, usuario):
+    return type(formulario.__name__, (formulario,), {"quem_salva": usuario})
+
+
 @admin.register(Usuario)
 class UsuarioAdmin(_GuardaDaPermissaoDeCustos, UserAdmin):
     actions = ["mandar_email_de_teste"]
+    form = MudarUsuarioForm
+    add_form = CriarUsuarioForm
+    change_password_form = TrocarSenhaDoUsuarioForm
+    change_user_password_template = "admin/contas/trocar_senha_do_usuario.html"  # caminho de template — pragma: allowlist secret
+    fieldsets = (*UserAdmin.fieldsets, _SECAO_DA_SENHA)
+    add_fieldsets = (*UserAdmin.add_fieldsets, _SECAO_DA_SENHA)
+
+    def get_form(self, request, obj=None, **kwargs):
+        return _de(super().get_form(request, obj, **kwargs), request.user)
+
+    def user_change_password(self, request, id, form_url=""):
+        """O Django monta o formulário por `self.change_password_form`, sem o request. O
+        `ModelAdmin` é um só para todas as threads: o de cada request vai numa cópia."""
+        copia = copy.copy(self)
+        copia.change_password_form = _de(self.change_password_form, request.user)
+        return super(UsuarioAdmin, copia).user_change_password(request, id, form_url)
 
     def _fotografar(self, obj):
         permissao = _permissao_de_custos()

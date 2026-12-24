@@ -3,7 +3,7 @@
 Onde vale: o *"Entrar"* (o do site e o `/admin/login/`, que usam o mesmo backend e
 somam no mesmo contador), o *"Criar conta"*, o *"Esqueci a senha"* (o *"Mandar de
 novo"* é o mesmo POST), Minha conta (celular, e-mail e senha; soma com ela a
-senha que a equipe confirma ao gerar um link de senha) e a busca por CEP.
+senha que a equipe confirma ao gerar um link de senha e ao salvar um usuário no Admin) e a busca por CEP.
 Passou do limite: 429 com *"Muitas tentativas. Tente de novo em {minutos} min."*
 (`docs/mocks/conta-tutor.html` 3, `busca.html` 17).
 
