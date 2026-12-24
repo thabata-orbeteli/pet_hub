@@ -4,9 +4,8 @@
 >
 > ✅ **Ver `architecture.md` §6.** No MVP **não há gateway nem
 > comissão** (Pix direto ao fornecedor); a E5 é **step 2**, e com ela o escrow, o Neon
-> pago por dinheiro real e a taxa por transação. O worker sobe **com o motor de notificações**.
-> **Os números deste documento não foram refeitos** — ele está parado desde 25/09
-> (`docs/status.md` §11, item 7).
+> pago por dinheiro real e a taxa por transação.
+> ⚠️ **Os números ainda não foram refeitos com essas decisões** (`docs/status.md` §11, item 7).
 > **Câmbio usado:** US$ 1,00 = **R$ 5,14**
 >
 > **Escopo:** quanto custa manter a plataforma no ar. Infraestrutura, gateway, mensageria,
@@ -83,24 +82,19 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
 
 > ✅ **Nada é pago antes do teste.** **O worker roda só local** até o
 > teste (T-021), sem Background Worker no Render; o `/health/` só confere o sinal de vida onde a
-> variável `PETHUB_WORKER_ATIVO` está ligada (`docs/arch/hospedagem.md` §13.5). **A decisão de
-> pagar fica para a T-043**, no início do teste: worker (máquina local apontada à demonstração ×
-> Render pago, G83) e Render que não dorme (G30); o e-mail do teste fica sem domínio (G82, 09/12). As
-> fases da tabela abaixo (E4 ~R$ 142, E5 ~R$ 569) são a estimativa antiga, mantida como
-> referência.
+> variável `PETHUB_WORKER_ATIVO` está ligada (`docs/arch/hospedagem.md` §13.5). **No MVP o worker
+> é sempre grátis**: a máquina da Thábata, apontada à demonstração (G83). O Render que não dorme
+> (G30) se decide no início do teste; o e-mail do teste fica sem domínio (G82). Os valores da tabela
+> abaixo são estimativa.
  
 | Fase | O que já está pago | R$/mês |
 |---|---|---|
 | **E0 → E3.5** — fundação, cadastros, agenda, busca, **telas** | Claude Pro *(já existe)* · Render Web **Free** · Neon **Free** · Sentry, R2, Resend **Free** · GitHub Actions **Free** | **~R$ 103** |
 | **E4** — o pai começa a operar de verdade | ⬆️ **Render Starter** (o Free hiberna) · domínio | **~R$ 142** |
-| **E5** — dinheiro *(step 2 — ver `architecture.md` §6; o worker sobe antes, com o motor de notificações, e o G1 fica antes do oficial)* | ⬆️ **worker** sobe · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
+| **E5** — dinheiro *(step 2 — ver `architecture.md` §6; o G1 fica antes do oficial)* | ⬆️ **worker** pago no Render · **Neon Launch** (G1) · **escrow do gateway** | **~R$ 569** |
 | **E6 → E7** | nada novo · WhatsApp entra como custo por mensagem | **~R$ 569** |
  
-> ⚠️ **O worker não entra na E4:**
-> *"na E0 sobe só o WEB — worker entra na E5 com a primeira tarefa agendada"*
-> (`architecture.md` §7).
->
-> **Consequência: a E4 custa ~R$ 142**, e a E3.5 (telas) não acrescenta custo nenhum — é
+> **O worker não custa nada no MVP** (G83): **a E4 custa ~R$ 142**, e a E3.5 (telas) não acrescenta custo nenhum — é
 > template sobre serviço que já existe, tudo em plano gratuito.
  
 **O que dá para adiar, e até quando:**
@@ -109,7 +103,7 @@ o dinheiro:** enquanto não existe pagamento real, quase tudo roda em plano grat
 |---|---|---|
 | **Ambiente de demonstração** | **o início do teste do MVP** | `pethub-demo` no Render **Free** + branch `demonstracao` do Neon (dentro do Free) = **R$ 0**. Quando o teste começar, sobe para **Starter (US$ 7)**, porque colega esperando ~50 s na primeira visita não é teste de produto (G30) |
 | **Render Web Service** | E3.5 | o plano Free **hiberna** — a primeira visita depois da inatividade demora. Aceitável enquanto só você usa; inaceitável com cliente do seu pai agendando |
-| **Worker** | **E4** | ⚠️ **não tem plano gratuito no Render.** Até a E4 ele roda **na sua máquina**; sobe na **E5**, com a primeira tarefa agendada de verdade — expirar pagamento |
+| **Worker** | **o MVP inteiro** | ⚠️ **não tem plano gratuito no Render.** No MVP ele roda **na máquina da Thábata** (G83) |
 | **Neon** | E4 | **G1** — o Free guarda 6 h de histórico. Enquanto não há dinheiro real, perder o banco é irritante; com dinheiro real, é inaceitável |
 | **Gateway (escrow)** | E4 | o sandbox é gratuito. A mensalidade começa quando contrata, na E5 |
 | **Domínio** | E3.5 | o Render dá um `.onrender.com`. Serve para você e para testar com 5 clientes; não serve para o piloto |
@@ -179,9 +173,8 @@ noites) e **worker no mesmo container** (custa o primeiro incidente).
  
 **Subtotal:** ~US$ 26/mês ≈ **R$ 134/mês**.
  
-> ⚠️ **Free tier existe para Web Service, não para Background Worker.** **Durante E0–E4 o
-> worker roda local**; em produção ele é serviço pago desde o primeiro dia em que estiver no
-> ar — o que acontece na **E5** (`architecture.md` §7).
+> ⚠️ **Free tier existe para Web Service, não para Background Worker.** **No MVP o
+> worker roda na máquina da Thábata** (G83); no Render ele é serviço pago desde o primeiro dia.
  
 > ⚠️ **App e banco na mesma região, sempre.** O Render não tem região no Brasil; o Neon
 > tem. **Não colocar o banco em São Paulo com o app em Virginia** — cada query cruzaria o
@@ -305,8 +298,7 @@ na **pergunta eliminatória 3**, e cancelamento é o caso central do produto.
  
 ### 3.1 Preço por mensagem
  
-A Meta cobra **por mensagem entregue** desde 01/07/2025 — o modelo antigo, por conversa de
-24 horas, está descontinuado. O preço varia por **categoria do template** e **país do
+A Meta cobra **por mensagem entregue** desde 01/07/2025. O preço varia por **categoria do template** e **país do
 destinatário**.
  
 | Categoria | Preço Brasil | Confiança |

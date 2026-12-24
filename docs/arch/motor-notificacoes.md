@@ -52,9 +52,8 @@ MensagemEnviada
 > ✅ **Exceção: a consulta de atraso (`ATRASO_1H30`) nunca vira `PASSOU_DO_MOMENTO`** *(12/12/2026,
 > Thábata — T-089)*. Ela não é aviso, é um **direito do tutor** (`cancelamentos.md` §7): enquanto o
 > pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
-> até a meia-noite do dia. ⚠️ *Corrigido em 13/12/2026 (T-035):* o que ficou `AGENDADO` depois
-> disso **não** é do fechamento do dia — *"Fechar o dia"* é do dono, para um dia que ainda não
-> passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G142**
+> até a meia-noite do dia. *"Fechar o dia"* é do dono, para um dia
+> que ainda não passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G142**
 > (`architecture.md` §7).
 >
 > ✅ **Uma consulta por horário combinado, não por reserva** *(14/12/2026, Thábata —

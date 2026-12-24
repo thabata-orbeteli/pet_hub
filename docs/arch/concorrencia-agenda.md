@@ -44,10 +44,9 @@ ALTER TABLE viagem_taxi_dog ADD CONSTRAINT veiculo_sem_sobreposicao
 
 #### ✅ A mesma pessoa não está num banho e numa viagem do taxi dog *(13/12/2026, G134 — T-091)*
 
-Até 13/12 a função do profissional era exclusiva, e as duas ocupações — banho
-(`agendamento.profissional_id`) e viagem (`viagem_taxi_dog.motorista_id`) — nunca se cruzavam.
-Com as funções não exclusivas (`docs/arch/modelagem-dados.md` §3.2), cruzam, e a invariante é
-do mesmo tipo das quatro acima — **uma pessoa em dois lugares** —, então mora no **banco**
+Quem atende pode também dirigir (`docs/arch/modelagem-dados.md` §3.2), então as duas ocupações —
+banho (`agendamento.profissional_id`) e viagem (`viagem_taxi_dog.motorista_id`) — se cruzam. A
+invariante é do mesmo tipo das quatro acima — **uma pessoa em dois lugares** —, então mora no **banco**
 (`architecture.md` §4.19). Como cruza duas tabelas, **não cabe numa exclusion constraint**: é
 um trigger, `motorista_sem_banho_no_horario` (`agendamentos/0025`).
 

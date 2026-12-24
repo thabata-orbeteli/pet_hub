@@ -58,7 +58,7 @@ abertura lê.
 física); depois **T-060 → T-007 → …** na ordem física, com **T-062** logo antes da T-011,
 **T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
 depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
-*(A T-066 saiu da fila em 13/12/2026 — G135.)* **T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
+**T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
 lê o `EXPIRADO` que ela grava. **T-089** *(11/12/2026)* fica **logo depois da T-032**, antes da T-033:
 a T-033 responde à consulta que a T-089 produz.
 
@@ -198,8 +198,7 @@ lê as duas listas.
 - **O `Tipo` liga a trava:** tarefa `documento` cujo PR traga código não tem merge sem toque —
   o portão deixa para o merge manual.
 - **PR que muda `Tipo`, `Revisores`, `Merge` ou `Modelo / esforço` de qualquer tarefa da fila
-  nunca tem merge sem toque** — o portão compara os quatro com a fila da `main` *(T-066
-  regra 10)*.
+  nunca tem merge sem toque** — o portão compara os quatro com a fila da `main`.
 - A fila é conferida a cada commit só de documento (`python3 scripts/fila.py --conferir -`,
   com a fila do stage): Status, Merge, Modelo / esforço e `Tipo` fora do formato barram o
   commit — e também `feito` ou `descartado` na fila, linha da `docs/fila-feitas.md` fora do

@@ -386,8 +386,7 @@ genérico.** Ninguém escolhe o texto à mão.
 
 **Trânsito só com declaração + medição.** Só a declaração, ou só a medição, vira **"a
 caminho"**: o botão sozinho não prova trânsito, e o relógio sozinho não distingue trânsito de
-parada para um café. Afirmar trânsito sem ninguém ter informado foi exatamente o defeito do
-texto antigo (*"A equipe está no trânsito…"*).
+parada para um café. **Nunca afirmar trânsito sem ninguém ter informado.**
 
 - **A declaração vale pelo dia** e desliga à meia-noite. É **por van e por data**
   (`docs/arch/modelagem-dados.md` §3.7.5).
@@ -508,7 +507,7 @@ cedo é também a mais barata.**
 > | Fornecedor cancelou | *"receba o estorno integral"* · `[ Quero o estorno ]` |
 > | Busca não realizada (G63) | *"os serviços desta voltam integralmente"* · o taxi dog que fica com o pet shop |
 > | Pedido de remarcação (N13) | *"cancelar com estorno integral"* |
-> | Não comparecimento declarado | ✅ *"O {pet shop} devolve os outros R$ 145,00 pelo Pix, em até 24 horas."* — no lugar de *"voltam para você"*; o prazo conta da declaração *(13/12/2026, Thábata, `architecture.md` G143)* |
+> | Não comparecimento declarado | ✅ *"O {pet shop} devolve os outros R$ 145,00 pelo Pix, em até 24 horas."*; o prazo conta da declaração *(13/12/2026, Thábata, `architecture.md` G143)* |
 > | Endereço novo da loja | texto novo, abaixo — o artigo de cada pet dentro da variável (N10) |
 > | Fechar o dia, reserva que ainda não foi paga | texto novo, abaixo — *"não há nada a pagar"* |
 >
@@ -796,7 +795,7 @@ O contato da equipe vem da configuração (`docs/arch/telas.md` §17.11.19 H).
 
 | E-mail | Quando sai | O que diz |
 |---|---|---|
-| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) — até o back-office (T-072), pela ação *"Aprovar"* do Django Admin | que o cadastro foi aprovado e, se falta, *"Para aparecer na busca, falta montar o catálogo."* — **só o catálogo**: vaga aberta não é condição para aparecer (§17.11.19 item 6) *(13/12/2026, Thábata — Dúvida 3 da T-070; dizia "catálogo, vagas")* |
+| **Cadastro aprovado** | a dona aprova o cadastro do fornecedor (`docs/arch/telas.md` §17.11.19 item 7) no back-office (T-072) | que o cadastro foi aprovado e, se falta, *"Para aparecer na busca, falta montar o catálogo."* — **só o catálogo**: vaga aberta não é condição para aparecer (§17.11.19 item 6) *(13/12/2026, Thábata — Dúvida 3 da T-070)* |
 | **Cadastro recusado** | a dona recusa, **com o motivo** | o motivo e o caminho para corrigir e reenviar |
 | **Conta excluída** | **antes** de apagar o e-mail da conta (`docs/arch/seguranca-lgpd.md` §16.4.1) | *"Sua conta foi excluída"* + *"Se não foi você que pediu, fale com a equipe: {contato}"*; **sem prometer recuperação** |
 

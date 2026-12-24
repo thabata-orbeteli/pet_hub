@@ -122,8 +122,6 @@ usuários reais depois do MVP.
 > em que são usados: success, warning e danger sobre o próprio `-bg` (7,00 · 7,00 · 7,07) e sobre
 > `surface`/branco; `text-muted` sobre `surface` e `surface-raised` (7,02 · 7,59).
 >
-> **Motivo:** o warning anterior (`#B26A00`) dava **3,8:1** sobre `--color-warning-bg`, abaixo do
-> AA (4,5:1) — e o success (`#1E7F4F`) dava 4,4:1, também abaixo.
 
 ### 3.2 Fontes
 
@@ -380,7 +378,7 @@ cancelar sem custo até {data_limite}."*).
 | Seções | "Quem vai?" · "Algo para este atendimento?" (placeholder "Ex: tosa bem baixinha, deixar a orelha comprida") · "Ida e volta" · "Quando?" |
 | Observação do perfil | "Do perfil {do pet}: {texto}" |
 | Pet sem serviço | "**Sem serviço.** Escolha ao menos um para {o pet}, ou tire do agendamento." · motivo do botão: "Falta escolher os serviços {do pet}." |
-| Ida e volta (Pet Shop) | "Eu levo até a loja" (vem marcado) + "{rua}, {número} · {bairro}" da loja · "Taxi dog · busca e entrega" + "Em {apelido} · {rua}, {número}" (sem escolher) ou "Busca e entrega no endereço abaixo" (escolhido) + o valor ou "Incluso" · bloco **"Buscar e entregar em"** · total: "{pets} {valor}" · "Taxi dog (busca e entrega) {valor}" · "Total {valor}". **Endereço fora da área é texto, nunca opção** *(decisão de 07/12/2026, T-011)*: em bairro fora — "**Taxi dog fora do seu bairro.** O taxi dog deste pet shop não busca no bairro {bairro}, onde fica o endereço {apelido}."; sem bairro (*"Meu bairro não está na lista"* ou CEP fora das regiões) — "**Fora da área.** O taxi dog deste pet shop busca por bairro, e o endereço {apelido} está sem bairro." Sem apelido, "{rua}, {número}" no lugar dele. **Sem endereço na área, a opção "Taxi dog · busca e entrega" aparece desativada** (padrão de "Ação desativada" do §7.5: cadeado + o valor à direita), com o texto do endereço embaixo e "Adicionar endereço" como saída, e "Eu levo até a loja" continua marcado *(decisão de 10/12/2026 — antes era só o texto)* |
+| Ida e volta (Pet Shop) | "Eu levo até a loja" (vem marcado) + "{rua}, {número} · {bairro}" da loja · "Taxi dog · busca e entrega" + "Em {apelido} · {rua}, {número}" (sem escolher) ou "Busca e entrega no endereço abaixo" (escolhido) + o valor ou "Incluso" · bloco **"Buscar e entregar em"** · total: "{pets} {valor}" · "Taxi dog (busca e entrega) {valor}" · "Total {valor}". **Endereço fora da área é texto, nunca opção** *(decisão de 07/12/2026, T-011)*: em bairro fora — "**Taxi dog fora do seu bairro.** O taxi dog deste pet shop não busca no bairro {bairro}, onde fica o endereço {apelido}."; sem bairro (*"Meu bairro não está na lista"* ou CEP fora das regiões) — "**Fora da área.** O taxi dog deste pet shop busca por bairro, e o endereço {apelido} está sem bairro." Sem apelido, "{rua}, {número}" no lugar dele. **Sem endereço na área, a opção "Taxi dog · busca e entrega" aparece desativada** (padrão de "Ação desativada" do §7.5: cadeado + o valor à direita), com o texto do endereço embaixo e "Adicionar endereço" como saída, e "Eu levo até a loja" continua marcado *(decisão de 10/12/2026)* |
 | Taxi dog sem endereço padrão na área | nada vem marcado; botão desativado com "**Falta escolher o endereço do atendimento.**" |
 | Taxi dog que deixou de valer *(T-087, decisão de 10/12/2026)* | Aviso no topo da página, uma vez, onde o tutor cair primeiro: carrinho, escolher horário ou confirmar. O pedido sai, e nada é criado em cima dele. **Se o pet shop não oferece mais** (inclui todos os bairros da área inativos): "O taxi dog saiu deste agendamento: este pet shop não faz mais busca e entrega. O atendimento passa a ser na loja. Confira o novo total." **Se nenhum endereço do tutor fica na área:** "O taxi dog saiu deste agendamento: nenhum endereço salvo fica na área de busca deste pet shop. O atendimento passa a ser na loja. Confira o novo total." |
 | Endereço do taxi dog que saiu da área *(T-087)* | Aviso no topo, uma vez, quando o taxi dog continua e o endereço marcado não está mais na área: "O taxi dog deste pet shop não busca no endereço {apelido}. A busca e entrega fica no endereço {apelido}." Sem outro endereço da área para marcar: "O taxi dog deste pet shop não busca no endereço {apelido}. Escolha outro endereço para a busca e entrega." Sem apelido, vai "{rua}, {número}" no lugar dele |
@@ -399,7 +397,7 @@ cancelar sem custo até {data_limite}."*).
 | Pet não atendido *(pendência 20)* | **"Não disponível."** + "Esse lugar não atende o perfil {da/do/de} {pet}." |
 | Endereço fora da área *(pendência 20)* | **"Fora da área."** + "Esse lugar não atende {região}." (no taxi dog, o texto da L21) |
 | Nenhum pet / endereço *(pendência 20)* | "Nenhum dos seus pets pode ser atendido aqui." · "Nenhum endereço salvo fica na área deste pet shop." + "Ver outros lugares" / "Adicionar endereço" |
-| Tutor bloqueado *(pendência 25 — step 2 desde 09/12/2026)* | "Sua conta está bloqueada para novos agendamentos." + "As reservas que você já tem continuam valendo." + "Fale com a equipe" |
+| Tutor bloqueado *(pendência 25 — step 2)* | "Sua conta está bloqueada para novos agendamentos." + "As reservas que você já tem continuam valendo." + "Fale com a equipe" |
 
 ### 6.8 Escolher horário ✅
 
