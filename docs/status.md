@@ -705,8 +705,12 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 > commits e 269 arquivos. Da busca completa entram a **T-039** (#180) e o campo da coordenada na
 > aprovação, da **T-072** (#179). A **T-038** (#156) estava no recorte da E4 e foi revisada no
 > §15. O resto é da E7 e o que sobrou da E4: T-040, T-043, T-073 a T-077, T-079, T-090, T-093 a
-> T-096 e as correções da T-049 (#181, #192). O recorte da E7 (T-051) passa a começar na tag
+> T-096 e as correções da T-049 (#181, #192). O recorte da E7 (T-051) começa na tag
 > desta etapa.
+>
+> **Fechada em 24/12/2026:** a tag **`etapa/busca-completa-fechada`** está em `1226c92`, o merge
+> do #202. A **T-097** (#201) entrou na `main` depois do commit revisado (`94f2258`) e antes da
+> tag: ela só passou pelos revisores da própria tarefa, e a **T-051** a inclui à mão no recorte.
 >
 > **Item 1 (`docs/arch/telas.md` §17.4)** *(23/12/2026)*. Em `94f2258`, a busca tem rota
 > (`/busca/`), template (`templates/busca/`), teste de tela (`tests/test_tela_busca.py`,

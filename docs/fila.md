@@ -213,30 +213,6 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Busca completa —**
-
-### T-050 · fechar a busca completa
-
-| | |
-|---|---|
-| **Etapa** | busca completa |
-| **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` (endereço e coordenada, `docs/arch/seguranca-lgpd.md` §16.3) |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; `/code-review` local, rodado pela Thábata (obrigatório); sem
-bloqueante, tag `etapa/busca-completa-fechada` e arquivar a tarefa.
-
-**Referência.** `docs/arch/telas.md` §17.4 · processo.
-
-**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
-processo.
-
-**Para se.** depois da T-038 e da T-039 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
-
 **— Endurecimento —**
 
 ### T-051 · fechar a E7
@@ -251,7 +227,7 @@ processo.
 | **Merge** | `manual` |
 
 **Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`; `/code-review` local, rodado pela Thábata (obrigatório); sem
+`etapa/*` até a `main`, mais a T-097 (#201; `docs/status.md` §16); `/code-review` local, rodado pela Thábata (obrigatório); sem
 bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
 
 **Referência.** `docs/arch/telas.md` §17.4 · processo.
