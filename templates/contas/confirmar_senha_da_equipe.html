@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Confirme sua senha · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}A equipe confirma a senha antes do Admin e das ações do back-office (24/12/2026, `docs/arch/seguranca-lgpd.md` §16.6). Textos provisórios: o título e a linha.{% endcomment %}
+<h1 class="font-display text-titulo-pagina font-bold">Confirme sua senha</h1>
+<p class="mt-1 text-base text-text-main">Você ficou um tempo sem usar esta área. Depois de confirmar, você volta para onde estava.</p>
+<form method="post" action="{% url 'equipe_confirmar_senha' %}" class="mt-4 max-w-xl space-y-4" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% include "contas/_muitas_tentativas.html" %}
+    {% include "contas/_campo_senha.html" with campo=form.senha autocomplete="current-password" %}
+    <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary px-4 text-base font-semibold text-brand-primary-fg">Confirmar</button>
+</form>
+{% endblock %}

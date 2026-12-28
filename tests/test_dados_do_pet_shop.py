@@ -611,3 +611,43 @@ def test_duas_aprovacoes_seguidas_dao_um_aviso_so(agenda, relogio):
     notificacoes.varrer(relogio.momento)
 
     assert list(MensagemEnviada.objects.filter(tipo=TipoMensagem.ENDERECO_NOVO).values_list("faixa", flat=True)) == [2]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("preso_a_unidade", [True, False])
+def test_so_o_dono_da_empresa_inteira_cancela_a_troca_de_cnpj(client, duas_empresas, preso_a_unidade):
+    """O CNPJ é da empresa inteira (§16.1): o dono preso a uma unidade vê a troca em
+    análise, sem o botão, e o POST direto leva 403 sem mexer nela. O controle: o dono da
+    empresa inteira cancela."""
+    d = duas_empresas
+    membro = d.membro_dono_a
+    membro.fornecedor = d.fornecedor_a_fixo if preso_a_unidade else None
+    membro.save()
+    Empresa.objects.filter(pk=d.empresa_a.pk).update(cnpj_novo="45723174000110")
+    client.force_login(membro.user)
+    url = reverse("dados_do_pet_shop")
+
+    pagina = client.get(url).content.decode()
+    resposta = client.post(url, {"acao": "cancelar_cnpj"})
+
+    assert "O CNPJ novo está em análise." in pagina
+    assert ('value="cancelar_cnpj"' in pagina) is not preso_a_unidade
+    assert resposta.status_code == (403 if preso_a_unidade else 302)
+    assert Empresa.objects.get(pk=d.empresa_a.pk).cnpj_novo == ("45723174000110" if preso_a_unidade else None)
+
+
+@pytest.mark.django_db
+def test_dono_preso_a_unidade_ainda_cancela_a_troca_do_endereco_dela(client, duas_empresas):
+    d = duas_empresas
+    d.membro_dono_a.fornecedor = d.fornecedor_a_fixo
+    d.membro_dono_a.save()
+    Fornecedor.objects.filter(pk=d.fornecedor_a_fixo.pk).update(
+        endereco_novo_cep="09090000", endereco_novo_logradouro="Rua Nova", endereco_novo_numero="10",
+        endereco_novo_complemento="", endereco_novo_bairro_texto="Jardim",
+    )
+    client.force_login(d.membro_dono_a.user)
+
+    resposta = client.post(reverse("dados_do_pet_shop"), {"acao": "cancelar_endereco"})
+
+    assert resposta.status_code == 302
+    assert Fornecedor.objects.get(pk=d.fornecedor_a_fixo.pk).endereco_novo_cep is None

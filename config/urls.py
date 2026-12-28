@@ -278,6 +278,7 @@ urlpatterns = [
         views_busca.remarcar_sem_taxi_dog_view,
         name='busca_remarcar_sem_taxi_dog',
     ),
+    path('equipe/confirmar-senha/', views_conta.confirmar_senha_da_equipe, name='equipe_confirmar_senha'),
     path('equipe/', views_equipe.visao_geral, name='equipe'),
     path('equipe/pix/', views_equipe.pix, name='equipe_pix'),
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),

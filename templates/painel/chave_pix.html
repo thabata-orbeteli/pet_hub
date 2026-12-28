@@ -38,10 +38,10 @@
         <p class="mt-1 text-base break-all">{{ nova }}</p>
     </section>
     <p class="text-sm text-text-main">A equipe confere se a chave {% if atual %}nova {% endif %}é da conta da empresa ({{ empresa.razao_social }}).{% if atual %} Até lá, os tutores continuam pagando pela chave atual.{% endif %}</p>
-    <form method="post">{% csrf_token %}
+    {% if pode_trocar %}<form method="post">{% csrf_token %}
         <input type="hidden" name="acao" value="cancelar">
         <button type="submit" class="flex min-h-toque w-full items-center justify-center gap-2 rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">Cancelar a troca</button>
-    </form>
+    </form>{% endif %}
     {% elif mostrar_formulario %}
     <form method="post" class="space-y-4 rounded-xl border border-border bg-surface-raised p-4" novalidate data-trocar-chave>
         {% csrf_token %}
@@ -68,7 +68,7 @@
         <button type="submit" class="flex min-h-toque w-full items-center justify-center rounded-xl bg-brand-primary text-base font-semibold text-brand-primary-fg">Enviar para análise</button>
         {% if atual %}<a href="{% url 'painel_chave_pix' %}" class="flex min-h-toque w-full items-center justify-center text-base font-semibold text-text-main">Cancelar</a>{% endif %}
     </form>
-    {% else %}
+    {% elif pode_trocar %}
     <a href="?trocar=1" class="flex min-h-toque w-full items-center justify-center gap-2 rounded-xl border-2 border-brand-primary text-base font-semibold text-brand-primary">{% if recusa %}Corrigir e reenviar{% else %}Trocar chave{% endif %}</a>
     {% endif %}
 </div>
