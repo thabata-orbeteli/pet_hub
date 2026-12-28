@@ -42,6 +42,7 @@ que se grava é status, origem e antecedência — e a marca do desfecho no even
 import dataclasses
 import datetime
 import logging
+from collections import defaultdict
 
 from django.db import transaction
 
@@ -615,6 +616,10 @@ _JA_COM_O_PET_SHOP = "O motorista já está com o pet, ou um pet desta reserva j
 _REMARCOU_SEM_TAXI_DOG = "O tutor remarcou sem taxi dog: não há mais busca nesta reserva."
 
 
+# Os pets que o *"Problema nosso"* cancela.
+_AINDA_VAO = (StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO)
+
+
 def _pix_confirmado(agendamentos):
     return any(a.status == StatusAgendamento.AGENDADO for a in agendamentos)
 
@@ -691,7 +696,7 @@ def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
             .select_related("pet")
             .order_by("inicio", "id")
         )
-        vivos = [a for a in agendamentos if a.status in (StatusAgendamento.AGUARDANDO_PAGAMENTO, StatusAgendamento.AGENDADO)]
+        vivos = [a for a in agendamentos if a.status in _AINDA_VAO]
         if not vivos:
             raise BuscaRecusada("Nenhum pet desta reserva está mais na agenda.")
         if any(_o_pet_ja_foi(a, paradas) for a in agendamentos):
@@ -845,7 +850,8 @@ class CartaoDaBusca:
     minutos_de_espera: int
     busca: BuscaNaoRealizada | None
     taxi_dog_pago: bool = True  # False no "Incluso" (valor 0): o X6 não fala em devolver taxi dog
-    pix_confirmado: bool = True  # False antes do "Recebi o Pix": nada a devolver no "Problema nosso"
+    pix_confirmado: bool = True  # False antes do "Recebi o Pix": o "Problema nosso" não promete devolução
+    problema_nosso_vale: bool = True  # False sem nenhum pet da reserva na agenda: o serviço recusaria
 
     @property
     def ligacao_sem_resposta(self):
@@ -896,6 +902,13 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
     canceladas = reservas_do_problema_nosso(
         ParadaTaxiDog.objects.filter(viagem__in=viagens).values_list("agendamento__reserva_id", flat=True)
     )
+    # Da reserva inteira, como no `problema_nosso`: ele cancela também o pet de outra ida.
+    na_agenda = defaultdict(list)
+    for agendamento in Agendamento.objects.para(membro).filter(
+        reserva__in=ParadaTaxiDog.objects.filter(viagem__in=viagens).values("agendamento__reserva_id"),
+        status__in=_AINDA_VAO,
+    ):
+        na_agenda[agendamento.reserva_id].append(agendamento)
     cartoes = []
     for viagem in viagens:
         paradas = list(
@@ -944,9 +957,8 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
                     else 0,
                     busca=busca,
                     taxi_dog_pago=bool(reserva.taxi_dog_valor_centavos),
-                    pix_confirmado=not any(
-                        p.agendamento.status == StatusAgendamento.AGUARDANDO_PAGAMENTO for p in grupo
-                    ),
+                    pix_confirmado=_pix_confirmado(na_agenda[reserva.pk]),
+                    problema_nosso_vale=bool(na_agenda[reserva.pk]),
                 )
             )
     return cartoes
