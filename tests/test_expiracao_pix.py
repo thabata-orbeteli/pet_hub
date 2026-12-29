@@ -352,6 +352,28 @@ def test_reserva_que_quebra_vai_ao_log_e_as_outras_expiram(fixo, monkeypatch, ca
     assert any(str(primeira.pk) in r.getMessage() and r.exc_info for r in caplog.records)
 
 
+@pytest.mark.django_db
+def test_a_tarefa_do_worker_termina_com_erro_se_uma_reserva_falhou(fixo, monkeypatch):
+    """G127 (a): sem o erro no fim, o worker marcaria sucesso numa passada que falhou
+    e o bloco "Saúde" não a contaria. As outras reservas expiram assim mesmo."""
+    primeira = _reservar_fixo(fixo, hora=10)
+    segunda = _reservar_fixo(fixo, tutor=_tutor("rex"), hora=12)
+    original = expiracao._expirar_reserva
+
+    def quebra_na_primeira(reserva_id, momento):
+        if reserva_id == primeira.pk:
+            raise RuntimeError("quebrou")
+        return original(reserva_id, momento)
+
+    monkeypatch.setattr(expiracao, "_expirar_reserva", quebra_na_primeira)
+    _no_relogio(fixo, 21)
+
+    with pytest.raises(RuntimeError, match=rf"1 reserva\(s\): \[{primeira.pk}\]"):
+        tarefa_de_expirar_pix()
+
+    assert _status(segunda) == {StatusAgendamento.EXPIRADO}
+
+
 # ─── o worker ───
 
 

@@ -1,0 +1,69 @@
+{% extends "equipe/base_equipe.html" %}
+{% load apresentacao %}
+
+{% block titulo %}Mensagens simuladas{% endblock %}
+
+{% block painel %}
+{% comment %}Mensagens simuladas (P6 · T5, G120): o log do motor, só leitura. O telefone do tutor não aparece: o nome basta para achar a reserva. Tabela no desktop; fichas no tablet.{% endcomment %}
+<h1 class="font-display text-titulo font-bold">Mensagens simuladas</h1>
+<p class="mt-1 text-sm text-text-muted">{% if reserva_uuid %}Todas as mensagens desta reserva, a mais recente no topo.{% else %}O que o motor de notificações teria mandado, a mais recente no topo.{% endif %} Nada é enviado no MVP.</p>
+{% if reserva_uuid %}<a href="{% url 'equipe_mensagens' %}" class="mt-2 inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline" data-ver-todas>Ver todas as reservas</a>{% endif %}
+
+{% if faltas %}
+<section id="sem-registro" aria-labelledby="titulo-sem-registro" class="mt-4 rounded-xl border border-border bg-surface-raised p-4">
+    <h2 id="titulo-sem-registro" class="font-display text-lg font-bold">Sem registro · {{ faltas|length }}</h2>
+    <p class="text-sm text-text-muted">Deviam ter saído nos últimos 7 dias, mas o worker não rodou a tempo. Não saem mais.</p>
+    <ul class="mt-2 divide-y divide-border">
+        {% for linha in faltas|slice:":50" %}
+        <li class="py-2" data-sem-registro="{{ linha.tipo }}"><span class="font-semibold">{{ linha.nome }}</span> · {{ linha.reserva.cliente.user.nome_de_exibicao }}<span class="block text-sm text-text-muted">devida {{ linha.momento|dia_e_hora }}</span>{% include "equipe/_reserva_da_mensagem.html" %}</li>
+        {% endfor %}
+    </ul>
+    {% if faltas|length > 50 %}<p class="mt-2 text-sm text-text-muted" data-sem-registro-cortada>Mostrando as 50 mais recentes.</p>{% endif %}
+</section>
+{% endif %}
+
+{% if linhas %}
+<table class="mt-4 hidden w-full border-collapse text-left lg:table">
+    <thead>
+        <tr class="border-b border-border text-sm text-text-muted">
+            <th scope="col" class="py-2 pr-4 font-semibold">Hora</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Reserva</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Mensagem</th>
+            <th scope="col" class="py-2 pr-4 font-semibold">Para</th>
+            <th scope="col" class="py-2 font-semibold">Situação</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for linha in linhas %}
+        <tr class="border-b border-border align-baseline" data-mensagem="{{ linha.tipo }}">
+            <td class="py-2 pr-4 whitespace-nowrap">{{ linha.momento|dia_e_hora|capfirst }}</td>
+            <td class="py-2 pr-4">{% include "equipe/_reserva_da_mensagem.html" %}</td>
+            <td class="py-2 pr-4">{{ linha.nome }}</td>
+            <td class="py-2 pr-4">{{ linha.reserva.cliente.user.nome_de_exibicao }}</td>
+            <td class="py-2">{% include "equipe/_situacao_da_mensagem.html" %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<ul class="mt-4 space-y-4 lg:hidden">
+    {% for linha in linhas %}
+    <li class="rounded-xl border border-border bg-surface-raised p-4" data-mensagem="{{ linha.tipo }}">
+        <div class="flex flex-wrap items-center justify-between gap-2"><p class="font-display text-lg font-bold">{{ linha.nome }}</p>{% include "equipe/_situacao_da_mensagem.html" %}</div>
+        <p class="text-sm text-text-muted">{{ linha.momento|dia_e_hora|capfirst }} · para {{ linha.reserva.cliente.user.nome_de_exibicao }}</p>
+        {% include "equipe/_reserva_da_mensagem.html" %}
+    </li>
+    {% endfor %}
+</ul>
+
+{% if pagina.has_other_pages %}
+<nav aria-label="Páginas" class="mt-4 flex items-center justify-between gap-2 text-sm">
+    {% if pagina.has_previous %}<a href="?{% if reserva_uuid %}reserva={{ reserva_uuid }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Mais recentes</a>{% else %}<span></span>{% endif %}
+    <span class="text-text-muted">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a href="?{% if reserva_uuid %}reserva={{ reserva_uuid }}&amp;{% endif %}pagina={{ pagina.next_page_number }}" class="inline-flex min-h-toque items-center font-semibold text-brand-primary underline">Mais antigas</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base">{% if reserva_uuid %}Nenhuma mensagem registrada para esta reserva.{% else %}Nenhuma mensagem registrada.{% endif %}{% if not saude.vivo %} O worker não está rodando: sem ele, nenhuma mensagem é registrada.{% endif %}</p>
+{% endif %}
+{% endblock %}

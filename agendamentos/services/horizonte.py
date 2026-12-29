@@ -316,8 +316,9 @@ def alertar_horizonte_curto():
 def tarefa_do_horizonte():
     """O que o worker agenda, diário (§10.4, T-021): gera e, aconteça o que
     acontecer com a geração, confere o horizonte — o alarme existe justamente
-    para o dia em que o gerador quebra."""
-    resultado = None
+    para o dia em que o gerador quebra. Se algo falhou, a passada termina com erro
+    depois de tudo — a `Failure` que o bloco "Saúde" conta (G151 (b))."""
+    resultado, quebradas = None, []
     # G122 (b), T-024 — a rede: parada que só ficou por cliente e esvaziou por um
     # caminho que não fechou na hora (cancelamento, não comparecimento). ANTES
     # de gerar: a vaga que fecha aqui libera o teto para a parada que o gerador
@@ -330,14 +331,21 @@ def tarefa_do_horizonte():
         fechar_esvaziadas()
     except Exception:
         logger.exception("Fechar as paradas esvaziadas (G122 b) falhou.")
+        quebradas.append("fechar as paradas esvaziadas")
     try:
         fechar_buracos_do_periodo()
     except Exception:
         logger.exception("Fechar os pedaços do período (T-024) falhou.")
+        quebradas.append("fechar os pedaços do período")
     try:
         resultado = gerar_horizonte()
     except Exception:
         logger.exception("Gerador do horizonte (§3.5.5.5) quebrou antes de terminar.")
+        quebradas.append("gerar o horizonte")
     finally:
         curtos = alertar_horizonte_curto()
+    if resultado is not None and resultado.falhas:
+        quebradas.append(f"gerar {len(resultado.falhas)} fornecedor(es): {resultado.falhas}")
+    if quebradas:
+        raise RuntimeError(f"Horizonte de vagas: falhou em {'; '.join(quebradas)}.")
     return resultado, curtos

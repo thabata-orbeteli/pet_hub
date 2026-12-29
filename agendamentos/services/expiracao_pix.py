@@ -45,11 +45,12 @@ from nucleo.tempo import agora
 logger = logging.getLogger(__name__)
 
 
-def expirar_pix_vencidos(momento=None):
+def expirar_pix_vencidos(momento=None, falhas=None):
     """A varredura: toda reserva com Pix vencido e agendamento ainda em
     `AGUARDANDO_PAGAMENTO` vai para `EXPIRADO`. Uma transação por reserva — a
     que falhar não segura as outras, e a falha vai para o log de erro (Sentry,
-    §4.23). Devolve os agendamentos que expiraram.
+    §4.23), e o id entra em `falhas`, se a lista vier. Devolve os agendamentos que
+    expiraram.
 
     ⚠️ Plataforma inteira, sem `.para(membro)`, de propósito: quem chama é o
     worker, não um membro de empresa (§16.1 vale para tela de fornecedor)."""
@@ -61,6 +62,8 @@ def expirar_pix_vencidos(momento=None):
             expirados += _expirar_reserva(reserva_id, momento)
         except Exception:
             logger.exception("Expiração do Pix (T-067) falhou na reserva %s.", reserva_id)
+            if falhas is not None:
+                falhas.append(reserva_id)
     return expirados
 
 
@@ -102,8 +105,10 @@ def _expirar_reserva(reserva_id, momento):
 
 def tarefa_de_expirar_pix():
     """O que o worker agenda, a cada minuto (§10.4). Devolve quantos expiraram —
-    o django-q2 guarda o retorno no `Success`."""
-    expirados = expirar_pix_vencidos()
+    o django-q2 guarda o retorno no `Success`. O que falhou não segura o resto; no
+    fim, a passada termina com erro — a `Failure` que o bloco "Saúde" conta (G127 (a))."""
+    falhas, quebradas = [], []
+    expirados = expirar_pix_vencidos(falhas=falhas)
     if expirados:
         # G122 (b), T-024 — a parada que só ficou de pé por este Pix fecha agora,
         # numa transação própria, depois da expiração (ordem de lock do D3).
@@ -113,8 +118,14 @@ def tarefa_de_expirar_pix():
             fechar_esvaziadas()
         except Exception:
             logger.exception("Fechar as paradas esvaziadas (G122 b) falhou depois da expiração do Pix.")
+            quebradas.append("fechar as paradas esvaziadas")
         try:
             fechar_buracos_do_periodo()
         except Exception:
             logger.exception("Fechar os pedaços do período (T-024) falhou depois da expiração do Pix.")
+            quebradas.append("fechar os pedaços do período")
+    if falhas:
+        quebradas.insert(0, f"{len(falhas)} reserva(s): {falhas}")
+    if quebradas:
+        raise RuntimeError(f"Expiração do Pix: falhou em {'; '.join(quebradas)}.")
     return len(expirados)
