@@ -305,6 +305,23 @@ def test_o_que_foi_feito_comprido_demais_nao_conclui(d, bob):
         fila.concluir_atendimento(d.membro_dono_a, bob.uuid, registro_tecnico="x" * 501)
 
 
+def test_o_que_foi_feito_conta_a_quebra_de_linha_como_o_navegador(client, d, bob):
+    """G124 (a): o `maxlength` conta a quebra como 1 caractere e o envio a manda como
+    CRLF (2). 500 na tela, em 8 linhas, chegam com 507 — e têm de caber."""
+    d.relogio.momento = local_(10)
+    fila.marcar_chegada(d.membro_dono_a, bob.uuid)
+    fila.comecar_atendimento(d.membro_dono_a, bob.uuid)
+    linhas = ["x" * 61] * 7 + ["x" * 66]
+    na_tela = "\n".join(linhas)
+    assert len(na_tela) == 500
+
+    _post(client, d.membro_dono_a, "concluir", bob, registro_tecnico="\r\n".join(linhas))
+
+    bob.refresh_from_db()
+    assert bob.status == StatusAgendamento.CONCLUIDO
+    assert bob.registro_tecnico == na_tela
+
+
 def test_o_mesmo_passo_duas_vezes_e_recusado_com_mensagem(client, d, bob):
     """Dois tablets no balcão: o segundo "Chegou" não regrava a chegada."""
     d.relogio.momento = local_(9, 55)

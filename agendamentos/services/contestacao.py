@@ -33,6 +33,7 @@ from agendamentos.models import (
 )
 from nucleo.parametros import parametro
 from nucleo.tempo import agora
+from nucleo.texto import normalizar_quebras
 
 logger = logging.getLogger(__name__)
 
@@ -158,7 +159,7 @@ def contestar(cliente, agendamento_uuid, texto):
         raise ContestacaoInvalida("Você já contestou. A equipe analisa e responde pelo WhatsApp.")
     if not situacao.no_prazo:
         raise ContestacaoInvalida("O prazo para contestar já terminou.")
-    texto = (texto or "").strip()
+    texto = normalizar_quebras(texto or "")
     if not texto:
         raise ContestacaoInvalida("Conte o que houve.")
     teto = parametro("CONTESTACAO_TEXTO_MAX_CARACTERES")

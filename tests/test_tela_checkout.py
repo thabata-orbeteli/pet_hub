@@ -964,6 +964,149 @@ def test_segundo_toque_em_confirmar_leva_a_reserva_que_ja_deu_certo(movel):
     assert movel.thor.pk not in [e["pet"] for e in _sessao(movel).get("pets", [])]
 
 
+def _thor_ja_reservado(movel):
+    """A `parada_a` com 3 vagas (e 3 vans) e o Thor já reservado nela, só com o banho."""
+    Van.objects.create(fornecedor=movel.fornecedor, apelido="Van A3", placa="AAA3A33")
+    ParadaMovel.objects.filter(pk=movel.parada_a.pk).update(vagas=3)
+    _pronto(movel, movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+    return _reserva_criada(_postar(movel))
+
+
+def _recusado_com_o_carrinho_inteiro(movel, resposta, *pets):
+    assert resposta.status_code == 302 and resposta["Location"].endswith("/horario/")
+    assert "Thor já tem um agendamento às 11h nesse dia." in _texto(movel.client.get(resposta["Location"]).content.decode())
+    assert {e["pet"] for e in _sessao(movel)["pets"]} == {pet.pk for pet in pets}
+
+
+@pytest.mark.django_db
+def test_thor_ja_reservado_e_a_mel_junto_nao_e_segundo_toque(movel):
+    """G110 (d): *"Thor e Mel juntos às 11h"* com o Thor já reservado às 11h não é o
+    toque repetido. Antes, a Mel saía do carrinho calada e nunca era agendada."""
+    _thor_ja_reservado(movel)
+    _pronto(movel, movel.thor, movel.mel)
+    _escolher_parada(movel, movel.parada_a, movel.thor, movel.mel)
+
+    resposta = _postar(movel)
+
+    _recusado_com_o_carrinho_inteiro(movel, resposta, movel.thor, movel.mel)
+    assert not Agendamento.objects.filter(pet=movel.mel).exists()
+
+
+@pytest.mark.django_db
+def test_o_mesmo_pet_com_outra_observacao_nao_e_segundo_toque(movel):
+    """Mesmo pet, mesmo preço, instrução nova: ela não pode sumir em silêncio."""
+    _thor_ja_reservado(movel)
+    _pronto(movel, movel.thor, observacao="Não usar perfume")
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+
+    _recusado_com_o_carrinho_inteiro(movel, _postar(movel), movel.thor)
+
+
+@pytest.mark.django_db
+def test_o_mesmo_pet_em_outro_endereco_nao_e_segundo_toque(movel):
+    """A van iria ao endereço antigo sem ninguém avisar."""
+    _thor_ja_reservado(movel)
+    Endereco.objects.filter(pk=movel.endereco.pk).update(numero="999")
+    _pronto(movel, movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+
+    _recusado_com_o_carrinho_inteiro(movel, _postar(movel), movel.thor)
+
+
+@pytest.mark.django_db
+def test_o_mesmo_pet_com_outro_servico_de_mesmo_preco_nao_e_segundo_toque(movel):
+    """O total igual não prova o mesmo pedido: os serviços é que dizem."""
+    _thor_ja_reservado(movel)
+    tosa = Servico.objects.get(slug="tosa-higienica")
+    item = ItemCatalogo.objects.create(fornecedor=movel.fornecedor, servico=tosa)
+    PrecoServico.objects.create(
+        item_catalogo=item, especie="CAO", porte="GRANDE", pelagem="CURTO",
+        modo=PrecoServico.Modo.COBRADO, preco_centavos=9000, duracao_minutos=60,
+    )
+    _pronto(SimpleNamespace(**{**vars(movel), "banho": tosa}), movel.thor)
+    _escolher_parada(movel, movel.parada_a, movel.thor)
+
+    _recusado_com_o_carrinho_inteiro(movel, _postar(movel), movel.thor)
+
+
+@pytest.mark.django_db
+def test_marcar_de_novo_o_pet_cancelado_nao_e_segundo_toque(movel):
+    """Thor e Mel reservados, a Mel cancelada, os dois de novo no carrinho: a reserva
+    antiga já não é este pedido — a Mel não pode sumir dizendo que deu certo."""
+    Van.objects.create(fornecedor=movel.fornecedor, apelido="Van A3", placa="AAA3A33")
+    ParadaMovel.objects.filter(pk=movel.parada_a.pk).update(vagas=3)
+    _pronto(movel, movel.thor, movel.mel)
+    _escolher_parada(movel, movel.parada_a, movel.thor, movel.mel)
+    reserva = _reserva_criada(_postar(movel))
+    reserva.agendamentos.filter(pet=movel.mel).update(status=StatusAgendamento.CANCELADO)
+    _pronto(movel, movel.thor, movel.mel)
+    _escolher_parada(movel, movel.parada_a, movel.thor, movel.mel)
+
+    _recusado_com_o_carrinho_inteiro(movel, _postar(movel), movel.thor, movel.mel)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("volta_no_segundo", ["SEPARADO", "JUNTOS"])
+def test_segundo_toque_com_dois_pets_taxi_dog_e_observacao_e_a_volta_que_mudou(agenda, relogio, client, volta_no_segundo):
+    """O pedido cheio, repetido igual, leva à reserva que deu certo; com a volta
+    trocada (P5) é outro pedido, e a resposta nova não some calada."""
+    loja = SimpleNamespace(**vars(montar_loja(agenda)), client=client)
+    client.force_login(agenda.cliente.user)
+    _pronto(loja, loja.pet, loja.mel, observacao="Sem perfume\r\nSem laço")
+    ida = f"{_base(loja.fornecedor)}/carrinho/ida-e-volta/"
+    client.post(ida, {"taxi_dog": "1", "volta_dos_pets": "SEPARADO"})
+    inicio = datetime.datetime.combine(DIA, datetime.time(11), tzinfo=fuso_parede())
+    client.post(
+        f"{_base(loja.fornecedor)}/horario/",
+        {"inicio": inicio.isoformat(), "arranjo": "sequencia", "pet": [loja.pet.uuid, loja.mel.uuid]},
+    )
+    antes = _sessao(loja)
+    conferencia = _conferencia(_confirmar(loja))
+    primeira = _reserva_criada(_postar(loja, conferencia=conferencia))
+    assert primeira.taxi_dog and primeira.volta_dos_pets == "SEPARADO" and primeira.agendamentos.count() == 2
+    sessao = client.session
+    sessao[f"carrinho:{loja.fornecedor.uuid}"] = {**antes, "volta_dos_pets": volta_no_segundo}
+    sessao.save()
+
+    resposta = _postar(loja, conferencia=conferencia)
+
+    if volta_no_segundo == "SEPARADO":
+        assert _reserva_criada(resposta) == primeira
+    else:
+        assert resposta.status_code == 302 and resposta["Location"].endswith("/horario/")
+        assert len(_sessao(loja)["pets"]) == 2
+
+
+@pytest.mark.django_db
+def test_no_pet_shop_o_pet_ja_reservado_com_outra_observacao_tambem_e_recusado(agenda, relogio, client):
+    loja = SimpleNamespace(**vars(montar_loja(agenda)), client=client)
+    declarar(loja.fornecedor, Fornecedor.TaxiDogModo.NAO_OFERECE, deslocamento=None)
+    client.force_login(agenda.cliente.user)
+    inicio = datetime.datetime.combine(DIA, datetime.time(10), tzinfo=fuso_parede())
+
+    def pronto_para_confirmar(**campos):
+        _pronto(loja, loja.pet, **campos)
+        client.post(
+            f"{_base(loja.fornecedor)}/horario/", {"inicio": inicio.isoformat(), "arranjo": "so", "pet": [loja.pet.uuid]}
+        )
+
+    pronto_para_confirmar()
+    antes = _sessao(loja)
+    conferencia = _conferencia(_confirmar(loja))
+    primeira = _reserva_criada(_postar(loja, conferencia=conferencia))
+    sessao = client.session
+    sessao[f"carrinho:{loja.fornecedor.uuid}"] = antes
+    sessao.save()
+    assert _reserva_criada(_postar(loja, conferencia=conferencia)) == primeira  # o toque repetido segue valendo
+
+    pronto_para_confirmar(observacao="Não usar perfume")
+    resposta = _postar(loja)
+
+    assert resposta.status_code == 302 and resposta["Location"].endswith("/horario/")
+    assert loja.pet.pk in [e["pet"] for e in _sessao(loja)["pets"]]
+
+
 @pytest.mark.django_db
 def test_pet_ja_agendado_em_outro_pet_shop_volta_a_grade_com_a_mensagem(movel):
     """Fora do segundo toque, a recusa do pet é a grade com o motivo — nunca 500."""

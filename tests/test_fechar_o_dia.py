@@ -11,6 +11,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
 from django.urls import reverse
 
@@ -29,11 +30,14 @@ from agendamentos.models import (
 )
 from agendamentos.services import fechamento as f
 from agendamentos.services.minhas_reservas import reserva_do_tutor
+from agendamentos.services.parada_movel import conferir_parada, editar_parada
 from agendamentos.services.pix_do_fornecedor import SoODono
 from agendamentos.services.remarcacao import RemarcacaoInvalida
 from agendamentos.services.reserva import ItemFixo, criar_reserva
+from fornecedores.models import AtendimentoRegiao
 from notificacoes import services as motor
 from notificacoes.models import MensagemEnviada, StatusEntrega, TipoMensagem
+from regioes.models import Regiao
 from tests import test_reserva as base
 from tests.test_remarcacao import pagar
 from tests.test_reserva import DIA, declarar, item_fixo, item_movel, local_, outro_cliente, segundo_pet
@@ -420,6 +424,39 @@ def test_pet_movel_a_parada_com_quem_ficou_sai_da_venda_e_os_outros_saem(movel):
     assert (parada.ativa, parada.so_quem_ja_esta) == (True, True)
     assert _status(fica) == {StatusAgendamento.AGENDADO}
     assert _status(sai) == {StatusAgendamento.CANCELADO}
+
+
+@pytest.mark.django_db
+def test_pet_movel_fecha_o_dia_com_cliente_na_cidade_que_saiu_da_area(movel):
+    """G137 (c): a cidade saiu de *"Onde atende"* e ficou quem já chegou nela. Fechar
+    o dia tira a parada da venda; antes, a cobertura recusava e a tela dava 500."""
+    parada = declarar(movel, 14, 2)
+    fica = pagar(criar_reserva(movel.cliente, movel.fornecedor, [item_movel(movel.pet, parada)], endereco=movel.endereco))
+    fica.agendamentos.update(chegada_real=local_(13, 50))
+    rex = outro_cliente(regiao=movel.cidade)
+    sai = criar_reserva(rex.cliente, movel.fornecedor, [item_movel(rex.pet, parada)], endereco=rex.endereco)
+    AtendimentoRegiao.objects.filter(fornecedor=movel.fornecedor).delete()
+    lista = f.atingidos(movel.fornecedor, DIA)
+
+    f.fechar_o_dia(
+        movel.membro_dono_a, movel.fornecedor, DIA, motivo=SAUDE,
+        vistos=lista.uuids, devolver_visto=lista.devolver_centavos,
+    )
+
+    parada.refresh_from_db()
+    assert (parada.ativa, parada.so_quem_ja_esta, parada.vagas) == (True, True, 1)
+    assert _status(fica) == {StatusAgendamento.AGENDADO}
+    assert _status(sai) == {StatusAgendamento.CANCELADO}
+    # Voltar a vender confere a cobertura de novo.
+    parada.so_quem_ja_esta = False
+    with pytest.raises(ValidationError, match="não declarou atender"):
+        editar_parada(parada)
+    # E a marca não serve para levar a parada a outra cidade fora da área (o form do Admin).
+    parada.refresh_from_db()
+    parada.regiao = Regiao.objects.create(nome="Outra Cidade", uf="SP", tipo=Regiao.Tipo.CIDADE)
+    parada.agendamentos.update(status=StatusAgendamento.CANCELADO)
+    with pytest.raises(ValidationError, match="não declarou atender"), transaction.atomic():
+        conferir_parada(parada)
 
 
 # ─── O taxi dog do dia fechado (Q2: *"as viagens do dia são desfeitas junto"*) ───
