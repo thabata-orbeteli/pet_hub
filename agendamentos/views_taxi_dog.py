@@ -36,7 +36,7 @@ from agendamentos.services.busca_nao_realizada import (
 )
 from agendamentos.services.devolucao_pix import horas_para_devolver
 from agendamentos.services.montagem_taxi_dog import montagem_do_dia, quem_esta_livre
-from agendamentos.services.motorista_taxi_dog import avisos_ninguem_em_casa
+from agendamentos.services.motorista_taxi_dog import avisos_ninguem_em_casa, tirar_pet_da_viagem
 from agendamentos.services.vagas_e_horarios import MOTIVO_MAX
 from agendamentos.services.taxi_dog import (
     adicionar_pet,
@@ -44,7 +44,6 @@ from agendamentos.services.taxi_dog import (
     desfazer_viagem,
     registrar_tentativa_contato,
     responder_tentativa_contato,
-    tirar_parada,
     trocar_motorista_e_veiculo,
 )
 from contas.acesso import exige_membro, unidade_do_dono
@@ -290,7 +289,7 @@ def parada_tirar(request, parada_uuid):
         uuid=parada_uuid,
     )
     try:
-        tirar_parada(parada)
+        tirar_pet_da_viagem(membro, parada)
     except ValidationError as erro:
         _mensagens_de(request, erro)
     return _volta(fornecedor, parada.viagem.data)
