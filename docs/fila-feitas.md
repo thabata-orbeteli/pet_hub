@@ -101,3 +101,4 @@
 - T-096 · taxi dog: "Remarcar sem taxi dog" e "Problema nosso" (A99, A100, G132) · #199
 - T-097 · a conta com Pix a devolver não é excluída (A103, G139 (c)) · #201
 - T-050 · fechar a busca completa · #202
+- T-051 · fechar a E7 · #205
