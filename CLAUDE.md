@@ -1,27 +1,14 @@
 # Pet Hub — Instruções do agente
 
-Este arquivo é lido automaticamente pelo Claude Code (e por qualquer subagente) no início de
-cada sessão. Aqui ficam **só as regras do agente e o mapa dos documentos**.
+Só as regras do agente e o mapa dos documentos. **O produto — o PRD — está em `docs/produto.md`**: regra de negócio,
+fluxo, tela e escopo se conferem lá, nunca de memória. Decisões técnicas: `docs/architecture.md`.
 
-- **O produto inteiro — o PRD — está em `docs/produto.md`.** Regra de negócio, fluxo, tela e
-  escopo se conferem lá, nunca de memória.
-- **Decisões técnicas** (stack, arquitetura, banco, boas práticas, ordem de construção) ficam em
-  `docs/architecture.md`.
+## O produto
 
-## O produto em 5 linhas
-
-1. Marketplace de agendamento de banho e tosa para pets, no modelo iFood/99: a plataforma
-   **conecta** tutores a fornecedores; não presta o serviço nem é dona de pet shop.
-2. O fornecedor é o **Pet Shop** (fixo, com taxi dog opcional) ou o **Pet Móvel** (a van é o pet
-   shop). A **Empresa** é o CNPJ, e pode ter várias unidades.
-3. Piloto no ABC (São Bernardo, Santo André, São Caetano). O MVP vai ao ar como **teste não
-   oficial**, com Pet Móvel, Pet Shop e taxi dog inteiros.
-4. No MVP o tutor paga **Pix antecipado direto ao pet shop**, que confirma; sem gateway e sem
-   comissão. O gateway com subconta e split é **step 2**.
-5. Banho e tosa é o ponto de partida, não o destino: entidades com nomes **neutros ao tipo de
-   serviço**, para caber outras verticais.
-
-Detalhe de cada ponto: `docs/produto.md`.
+Marketplace de agendamento de banho e tosa, no modelo iFood/99: **conecta** tutores ao **Pet Shop** (fixo, com taxi dog
+opcional) ou ao **Pet Móvel** (a van é o pet shop); não presta o serviço. A **Empresa** é o CNPJ, com uma ou mais
+unidades. Piloto no ABC, como **teste não oficial**. No MVP o tutor paga **Pix antecipado direto ao pet shop**, que
+confirma: sem gateway e sem comissão (step 2). Entidades com nomes **neutros ao tipo de serviço**.
 
 ## Vocabulário
 
@@ -69,7 +56,10 @@ siga e registre em "Decisões tomadas" no PR, com a alternativa descartada em um
   ou pull que não é fast-forward: pare e avise.
 - Branch nova com `git switch -c` (`tarefa/T-0xx-titulo-curto` nas tarefas da fila); troca de
   branch sempre com `git switch`.
-- Testes sempre por **`scripts/testes-da-mudanca.sh`**, não pelo `pytest` direto.
+- Testes sempre por **`scripts/testes-da-mudanca.sh`**, não pelo `pytest` direto: ele roda só os afetados, e o CI roda a
+  suíte completa.
+- Revisores: o mínimo que cobre o risco (`claude/orquestracao-e-modelos.md` §3.1). Correção pequena com teste: só o do
+  domínio; segunda rodada: só quem bloqueou.
 - Commit com `git add` de cada arquivo **pelo nome**; PR para a `main` com **merge commit**.
 - O merge: quem decide é o **portão** (`.claude/hooks/portao-merge.py`) — libera sem toque só
   tarefa `auto` da fila, com CI verde e nada da lista de parada; no resto pergunta. **Nunca
@@ -90,65 +80,30 @@ nome interno** — repositório, `pet_hub`, apps, banco, variáveis — e **não
 Toda funcionalidade adiada e todo insight de expansão vai para o `docs/architecture.md`, com
 data. **Recomendação não vira decisão sem ter sido fechada explicitamente.**
 
-## Princípios norteadores
+## Princípios
 
-Uma linha cada; o texto inteiro está no `docs/produto.md` (*Princípio norteador*) e no
-`docs/architecture.md`.
-
-- **MVP funcional e operável em produção**, com dinheiro real — não protótipo descartável. §1
-- **Custo baixo é preferência, não regra**; economia que compromete o futuro é rejeitada;
-  trade-off explícito, decisão conversada. §1
-- **Adiar a funcionalidade, nunca o espaço no modelo de dados** que ela vai ocupar. §1
-- **A prioridade é fazer certo, não fazer rápido** — prazo é consequência, não meta. §1
-- **Todo parâmetro de regra de negócio é configurável** — os valores fechados são ponto de
-  partida, não constantes. §4.12
-- **O MVP não tem cobrança avulsa** — dinheiro novo pedido depois da compra; a regra que
-  precisaria disso se resolve sem dinheiro. §6
-- **A âncora é o que foi combinado**, nunca o estado atual da operação. §4.17
-- **A expectativa nasce certa** — nunca mostrar um número que vai mudar. §4.18
-- **Invariante catastrófica vai para o banco; julgamento operacional vira alerta.** §4.19
-- **Número que alguém vai agir em cima diz o que decide.** §4.20
-- **Modelar a decisão que o operador já toma**, e não pedir o que ele ainda não pensou. §4.21
-- **Capacidade só é derivada quando o sistema enxerga todo o tempo que ela consome.** §4.22
-- **Falha silenciosa é pior que falha barulhenta** — reconciliação ativa. §4.23
-- **Regra de interface não é testável por `pytest`** — por isso etapa não fecha sem tela.
-  `docs/arch/telas.md` §17
+`docs/architecture.md` §1 e §4: **leia a seção antes de decidir algo que ela cobre.** Os que mais mudam uma decisão:
+adiar a funcionalidade, nunca o espaço no modelo de dados (§1) · parâmetro de regra de negócio é configurável (§4.12) · a
+âncora é o que foi combinado (§4.17) · invariante catastrófica vai para o banco (§4.19) · falha silenciosa é pior que
+barulhenta (§4.23) · o MVP não tem cobrança avulsa · etapa não fecha sem tela (`docs/arch/telas.md` §17).
 
 ## Onde está cada assunto
 
+Ache a seção com Grep e leia só ela; nenhum destes documentos se lê inteiro.
+
 | Assunto | Documento |
 |---|---|
-| **Produto — o PRD** | **`docs/produto.md`** |
-| ↳ quem participa · Empresa, unidade e van | *Quem participa* |
-| ↳ Pix do MVP · gateway do step 2 · quem paga a taxa | *Modelo de receita* |
-| ↳ busca, ordenação, região, endereço | *Busca, região e endereço* |
-| ↳ carrinho, horário, múltiplos pets, antecedência | *Fluxo de agendamento (cliente)* · *Múltiplos pets* |
-| ↳ conta do tutor · cadastro do pet · `IDOSO` | *Conta do tutor* · *Cadastro do pet* |
-| ↳ retenção, não comparecimento, atraso, pedido de remarcação | *Cancelamento, ausência e atraso* |
-| ↳ régua de mensagens, N3, WhatsApp | *Notificações* |
-| ↳ taxi dog · vagas, cidades e a fila do móvel | *Taxi dog (MVP)* · *Fornecedor móvel* |
-| ↳ avaliação · painel · custos e resultado | *Avaliação pós-serviço* · *Painel do pet shop* |
-| ↳ hospedagem em uma tabela | *Infraestrutura — o essencial* |
-| ↳ **escopo**: step 2, step 3, pendências | *Fora do escopo do MVP (step 2)* · *Step 3* · *Pendências em aberto* |
-| Decisões técnicas, boas práticas (§4), escopo datado (§6), pendências com gatilho (§7), ordem de construção E0–E7 | `docs/architecture.md` |
-| Modelo de dados | `docs/arch/modelagem-dados.md` §3 |
-| Concorrência da agenda | `docs/arch/concorrencia-agenda.md` |
-| Dinheiro (§14) · motor de notificações (§15) · segurança/LGPD (§16) · hospedagem (§13) | `docs/arch/financeiro.md` · `docs/arch/motor-notificacoes.md` · `docs/arch/seguranca-lgpd.md` · `docs/arch/hospedagem.md` |
+| **Produto — o PRD**: quem participa, receita, busca, agendamento, conta, taxi dog, painel, **escopo** (step 2, step 3) | **`docs/produto.md`** |
+| Decisões técnicas, boas práticas (§4), escopo datado (§6), pendências (§7), etapas | `docs/architecture.md` |
+| Modelo de dados (§3) · concorrência da agenda (§10) | `docs/arch/modelagem-dados.md` · `concorrencia-agenda.md` |
+| Dinheiro (§14) · notificações (§15) · segurança/LGPD (§16) · hospedagem (§13) | `docs/arch/financeiro.md` · `motor-notificacoes.md` · `seguranca-lgpd.md` · `hospedagem.md` |
 | Roadmap do step 2 · perguntas ao gateway (§9.3) | `docs/arch/roadmap.md` |
-| Regras das telas (§17) · o que vai ao ar (§17.11.4) | `docs/arch/telas.md` |
-| Mocks de tela · pendências para o designer | `docs/telas.md` · `docs/mocks/` |
-| Serviços, portes, pelagens, condições do pet | `docs/catalogo-servicos.md` |
-| Régua de mensagens, janela de silêncio, textos | `docs/notificacoes.md` |
-| Cancelamento pelos dois lados, retenção, confiabilidade | `docs/cancelamentos.md` |
-| Mais de um pet numa reserva | `docs/multiplos-pets.md` |
-| **Custo da plataforma** (infra, gateway, WhatsApp, legal, tributário) | `docs/custos.md` |
-| Marca, tokens visuais, os dois registros (tutor × balcão) | `docs/marca-identidade.md` |
-| Fila de tarefas · tarefas feitas · status | `docs/fila.md` · `docs/fila-feitas.md` · `docs/status.md` |
-| Orquestração, modelos, lista de parada, merge | `claude/orquestracao-e-modelos.md` |
-| Ambiente de desenvolvimento · testar telas | `claude/ambiente-desenvolvimento.md` · `claude/testar-telas.md` |
-
-> ⚠️ **`custos.md` é o custo da Pet Hub, não o do pet shop.** O custo do fornecedor é uma
-> **funcionalidade do produto** — a área de custos do painel (`docs/arch/modelagem-dados.md` §3.9).
+| Regras das telas (§17) · mocks e pendências do designer | `docs/arch/telas.md` · `docs/telas.md` e `docs/mocks/` |
+| Serviços, portes, pelagens · mensagens e textos | `docs/catalogo-servicos.md` · `docs/notificacoes.md` |
+| Cancelamento, retenção · mais de um pet | `docs/cancelamentos.md` · `docs/multiplos-pets.md` |
+| Custo da **plataforma** (o do pet shop é `modelagem-dados.md` §3.9) · marca | `docs/custos.md` · `docs/marca-identidade.md` |
+| Fila · tarefas feitas · status | `docs/fila.md` · `docs/fila-feitas.md` · `docs/status.md` |
+| Orquestração, modelos, merge · ambiente · testar telas | `claude/orquestracao-e-modelos.md` · `ambiente-desenvolvimento.md` · `testar-telas.md` |
 
 ## Time
 

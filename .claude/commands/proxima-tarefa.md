@@ -40,8 +40,13 @@ linha — não leia nenhum dos dois arquivos), commit e push. Sem PR, não arqui
 
 Os testes são sempre `scripts/testes-da-mudanca.sh`, não o pytest direto: ele
 decide pelo diff — só `.md` em `docs/` ou `claude/` pula a suíte e roda as
-verificações de documento; qualquer outro arquivo roda a suíte completa. O CI
-roda a suíte completa de qualquer jeito.
+verificações de documento; no resto, roda os testes que citam o que mudou. Se
+ele avisar que nenhum teste cita um arquivo, passe como argumento o teste que o
+cobre. Não rode a suíte completa: o CI roda, em todo PR.
+
+Revisores: os do §3.1 de `claude/orquestracao-e-modelos.md`. Correção pequena
+com teste que falhava antes: só o do domínio. Segunda rodada: só quem bloqueou,
+e só sobre o que mudou.
 
 Decida e registre, com limite: quando houver mais de uma opção boa, pergunte
 se a escolha (a) vai ser a base de outra tarefa (formato de dado, contrato de

@@ -1,9 +1,10 @@
-"""A mudança é só de documento? — o critério que decide se a suíte roda (20/11/2026).
+"""A mudança é só de documento? — o critério que decide se o pytest roda (20/11/2026).
 
 Documento é **só** `.md` em `docs/` ou `claude/`. Qualquer outro arquivo — código,
 `tests/`, `scripts/`, `.claude/`, `.githooks/`, config, um `.html` em `docs/mocks/`, o
-`CLAUDE.md` da raiz — é suíte. Nada mudou também é suíte: "só documento" com zero
-arquivos seria verdade por vacuidade.
+`CLAUDE.md` da raiz — chama o pytest (na sessão, só os testes afetados:
+`scripts/testes_afetados.py`). Nada mudou também chama: "só documento" com zero arquivos
+seria verdade por vacuidade.
 
 Quem usa: o `scripts/testes-da-mudanca.sh` (a sessão), com `--mudanca`, e o
 `.githooks/pre-commit`, com `--stage`. O CI não usa: roda a suíte inteira sempre.

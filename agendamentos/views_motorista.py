@@ -29,11 +29,13 @@ from agendamentos.services.motorista_taxi_dog import (
     AJUSTES_DE_TRAJETO,
     ToqueRecusado,
     avisar_atraso,
+    confirmar_mudanca,
     marcar_a_caminho,
     marcar_cheguei,
     marcar_ninguem_em_casa,
     marcar_saida,
     proxima_viagem_do_carro,
+    viagem_da_parada_tirada,
     viagem_na_tela,
     viagens_do_dia,
 )
@@ -43,6 +45,7 @@ from fornecedores.models import Fornecedor
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede
 
+MENSAGEM_PET_SAIU = "O pet shop tirou este pet desta volta. Confira a tela."
 MENSAGEM_EM_CORRIDA = "Outro aparelho mexeu nesta viagem agora. Confira a tela e toque de novo."
 
 
@@ -101,17 +104,27 @@ def motorista_viagem(request, viagem_uuid):
     )
 
 
+def _parada_sumiu(request, membro, parada_uuid):
+    """A tela velha tocou numa parada apagada: se o dono tirou o pet, volta à viagem,
+    que mostra o alerta; senão, 404 (de outra empresa, ou nunca existiu)."""
+    viagem_uuid = viagem_da_parada_tirada(membro, parada_uuid)
+    if viagem_uuid is None or not ViagemTaxiDog.objects.para(membro).filter(uuid=viagem_uuid).exists():
+        raise Http404
+    messages.error(request, MENSAGEM_PET_SAIU)
+    return redirect("motorista_viagem", viagem_uuid=viagem_uuid)
+
+
 def _toque(request, parada_uuid, acao):
     membro = _membro(request)
     viagem_uuid = (
         ParadaTaxiDog.objects.para(membro).filter(uuid=parada_uuid).values_list("viagem__uuid", flat=True).first()
     )
     if viagem_uuid is None:
-        raise Http404
+        return _parada_sumiu(request, membro, parada_uuid)
     try:
         acao(membro, parada_uuid)
     except ParadaTaxiDog.DoesNotExist:
-        raise Http404 from None
+        return _parada_sumiu(request, membro, parada_uuid)
     except ToqueRecusado as erro:
         # Outro aparelho andou a parada no meio: a mensagem, nunca um 500 (§10.6).
         messages.error(request, str(erro))
@@ -147,6 +160,20 @@ def motorista_ninguem_em_casa(request, parada_uuid):
     """*"Ninguém em casa"* na volta (X7, T-096): o pet vai para o fim da rota como
     nova tentativa, e o pet shop vê o aviso na montagem."""
     return _toque(request, parada_uuid, marcar_ninguem_em_casa)
+
+
+@exige_membro
+@require_POST
+def motorista_mudanca_vista(request, viagem_uuid, agendamento_uuid):
+    """O motorista confirma que viu que o pet mudou de volta: ele some desta viagem."""
+    membro = _membro(request)
+    try:
+        confirmar_mudanca(membro, viagem_uuid, agendamento_uuid)
+    except ViagemTaxiDog.DoesNotExist:
+        raise Http404 from None
+    except ToqueRecusado as erro:
+        messages.error(request, str(erro))
+    return redirect("motorista_viagem", viagem_uuid=viagem_uuid)
 
 
 @exige_membro
