@@ -245,7 +245,7 @@ sem migration e sem campo novo.
   - A carga também pula a parada sem vaga para todos: alguém pode ter reservado pela tela.
   - Desde a T-043 os 12 tutores são todos clientes do fixo.
   - Tudo fica em `AGUARDANDO_PAGAMENTO`: o "Recebi o Pix" é da T-017.
-- **`deslocamento_medio_minutos` em todo móvel** (L10).
+- **`deslocamento_medio_minutos` em todo móvel**.
   - Cada carga, nos dois cenários, preenche o campo **no banco inteiro**, só onde está nulo.
   - Valor declarado não é tocado.
   - Por quê: os móveis de um banco de dev carregado antes do campo ficariam sem ele.
@@ -439,7 +439,7 @@ tela está em `marca-identidade.md` §6.6–§6.8 e §7.2.
   - **Endereço fora da cidade do Pet Móvel ou dos bairros do taxi dog aparece como
     linha de texto, com o motivo** — nunca some *(regra acima)*: *"Fora da
     área. Esse lugar não atende {região}."* ({região} no nível declarado, §17.11.19 item 10). Com
-    taxi dog, o texto é o da L21 e *"Eu levo até a loja"* continua disponível (T-011, T-037).
+    taxi dog, o texto é *"Taxi dog fora do seu bairro."* e *"Eu levo até a loja"* continua disponível (T-011, T-037).
     **Sem nenhum endereço na área, a opção do taxi dog aparece desativada** — o padrão de
     ação desativada do `marca-identidade.md` §7.5 (cadeado, borda tracejada, nunca esmaecer) —,
     com esse texto embaixo e *"Adicionar endereço"* como saída: para finalizar, o tutor preenche o
@@ -594,9 +594,7 @@ G45, G47 e G50 têm o gatilho **antes do piloto**. O `guarda-de-escopo` lê esta
   conta, com **"Desfazer"**. Regra em `docs/arch/modelagem-dados.md` §3.3; textos em `marca-identidade.md` §6.9. → **T-063**.
 - **Política de privacidade e termos de uso:** **páginas provisórias antes do piloto; validação
   jurídica antes do oficial (G60)** *(§17.11.21)*.
-- Textos em `marca-identidade.md` §6.9. **Impacto no código** — auth por celular ou e-mail,
-  unicidade, rate limit, reset por e-mail, sessão que preserva busca e carrinho: **L24**
-  (`docs/status.md` §10).
+- Textos em `marca-identidade.md` §6.9.
 
 #### 17.11.9 Cadastro do pet
 
@@ -821,7 +819,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   sozinho cobra o preço avulso (`catalogo-servicos.md` §5.2). Gera a matriz; exceções na
   *"Tabela completa"*; **gerar de novo mantém os ajustes à mão** (aviso + *"Recalcular esses
   também"*); **bloqueios da plataforma aparecem como "—" e não são editáveis** (§5.7); **gato tem
-  tabela própria**. Troca do gerador: **L25**.
+  tabela própria**.
 - **"O que atendo":** espécies, portes, condições (atende ou não + minutos a mais, `docs/arch/modelagem-dados.md` §3.3), regiões,
   **taxi dog em três estados com os bairros** (`docs/arch/modelagem-dados.md` §3.5.4, §3.8.3), **teto de tempo fora** (min, N8) e
   **deslocamento médio** (`docs/arch/modelagem-dados.md` §3.5.4.5).
