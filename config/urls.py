@@ -156,6 +156,11 @@ urlpatterns = [
         views_motorista.motorista_ninguem_em_casa,
         name='motorista_ninguem_em_casa',
     ),
+    path(
+        'painel/motorista/viagens/<uuid:viagem_uuid>/mudou/<uuid:agendamento_uuid>/',
+        views_motorista.motorista_mudanca_vista,
+        name='motorista_mudanca_vista',
+    ),
     path('painel/motorista/viagens/<uuid:viagem_uuid>/atrasar/', views_motorista.motorista_atrasar, name='motorista_atrasar'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),

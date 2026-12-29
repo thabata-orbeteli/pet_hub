@@ -88,6 +88,13 @@ exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem
 > (§17.11.6). **Exceção: a tela do motorista do taxi dog é celular e tablet, sem desktop** —
 > ela é usada dentro do veículo.
 
+> ✅ **Precisou de validação, a tela pede ao usuário** *(Thábata, 29/12/2026 — vale para o app
+> inteiro)*. Quando algo depende do que só a pessoa vê, a tela mostra um **alerta** com o que
+> mudou e o que fazer, e **um botão que diz o fato confirmado** (*"Vi, não está no carro"*, nunca
+> só *"OK"*). O alerta fica até o toque; o toque grava quem e quando; só então o item sai da tela.
+> Não vale para o que o sistema já sabe: confirmação sem dúvida real vira toque automático.
+> O primeiro caso é o pet que mudou de volta (§17.11.13).
+
 ### 17.5 Custo
 
 **Zero.** Django templates + HTMX sobre serviço que já existe, tudo em plano gratuito
@@ -643,6 +650,12 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   mensagem ao tutor**, e nada muda na janela, no *"desça"* nem na previsão de retorno. A régua
   do N5 é só do Pet Móvel. **Celular e tablet, sem
   desktop** — exceção à regra de três tamanhos (§17.4).
+- **O pet que mudou de volta** *(Thábata, 29/12/2026)*: se o pet shop tira o pet de uma volta no dia
+  dela, ou põe em outra volta o pet que não achou ninguém em casa, a volta **antiga** mostra no topo
+  *"Thor não vai mais nesta volta"*, para qual vai agora (horário, carro e motorista) e *"Se Thor já
+  está no carro, tire antes de seguir"*. O motorista toca *"Vi, não está no carro"*, e o pet some dali
+  e fica só na volta nova. Com alerta por confirmar, a viagem não conta como feita e o aparelho não
+  pula para a próxima. Antes do dia da viagem não há alerta. A volta de hoje se atualiza a cada 60 s.
 - **Tolerância de espera: 15 min** — vale também para a van do Pet Móvel
   (`notificacoes.md` §8, N2).
 - **Tutor não desceu na busca / ninguém em casa na entrega** (`notificacoes.md` §5.12, N12): o

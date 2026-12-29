@@ -101,6 +101,11 @@ explicitamente.
 > também vale: **não pedir o que ela ainda não pensou** naquele momento.
 > `architecture.md` §4.21.
  
+> ⚠️ **O que só o usuário sabe, o app pergunta** *(Thábata, 29/12/2026)*. Quando o sistema
+> depende de uma validação que ele não enxerga (o pet ainda está no carro? o dinheiro caiu? o
+> pet chegou?), ele mostra o alerta e **pede a confirmação de quem está vendo**, em vez de
+> adivinhar ou de mudar a tela em silêncio. Como fazer na tela: `docs/arch/telas.md` §17.4.
+ 
 > ⚠️ **Capacidade só é derivada quando o sistema enxerga todo o tempo que ela consome.**
 > No pet shop fixo dá; na van não, porque o deslocamento entre clientes é invisível ao
 > sistema. Lá a capacidade é **declarada** — com teto verificável.

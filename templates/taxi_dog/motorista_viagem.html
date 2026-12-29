@@ -5,7 +5,8 @@
 {% block largura %}max-w-2xl{% endblock %}
 
 {% block content %}
-{% comment %}Tela do motorista — a viagem em curso · T-031 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X4 (celular), X10 (tablet: a mesma coluna, mais larga, toque de 56 px), X5, X11 (esperando o tutor). As paradas na ordem; "A caminho" dispara o "desça" só para os pets desta parada (`notificacoes.md` §5.2), depois "Cheguei" e "Com o pet" na ida, "Entregue" na volta. Cada toque grava o horário do servidor. A parada feita tem ícone e a palavra "feita" (AAA), sem esmaecer. "Trocar viagem" volta à lista. "Vai atrasar no trajeto?" só registra e mostra ao pet shop, sem mensagem ao tutor (decisão de 12/12/2026). A busca não realizada da ida é do pet shop (T-032, cartão da montagem). X7 (T-096): na volta, depois da tolerância, "Ninguém em casa" fecha a parada sem entregar (nunca grava a saída) e manda o pet para o fim da rota como nova tentativa; antes da tolerância o botão aparece desabilitado, com cadeado e borda tracejada (`marca-identidade.md` §7.5). Na nova tentativa sem ninguém, o pet volta com o motorista para a loja.{% endcomment %}
+{% comment %}Tela do motorista — a viagem em curso · T-031 · `docs/arch/telas.md` §17.11.13 · `taxi-dog.html` X4 (celular), X10 (tablet: a mesma coluna, mais larga, toque de 56 px), X5, X11 (esperando o tutor). As paradas na ordem; "A caminho" dispara o "desça" só para os pets desta parada (`notificacoes.md` §5.2), depois "Cheguei" e "Com o pet" na ida, "Entregue" na volta. Cada toque grava o horário do servidor. A parada feita tem ícone e a palavra "feita" (AAA), sem esmaecer. "Trocar viagem" volta à lista. "Vai atrasar no trajeto?" só registra e mostra ao pet shop, sem mensagem ao tutor (decisão de 12/12/2026). A busca não realizada da ida é do pet shop (T-032, cartão da montagem). X7 (T-096): na volta, depois da tolerância, "Ninguém em casa" fecha a parada sem entregar (nunca grava a saída) e manda o pet para o fim da rota como nova tentativa; antes da tolerância o botão aparece desabilitado, com cadeado e borda tracejada (`marca-identidade.md` §7.5). Na nova tentativa sem ninguém, o pet volta com o motorista para a loja. O pet que mudou de volta (29/12/2026) fica no topo como alerta até o motorista confirmar; aí some daqui e fica só na volta nova. A volta de hoje se atualiza sozinha a cada 60 s, como a agenda do dia: sem isso a tela aberta não mostraria o alerta.{% endcomment %}
+<div id="viagem"{% if viagem.hoje and not viagem.ida %} hx-get="{{ request.get_full_path }}" hx-trigger="every 60s" hx-select="#viagem" hx-swap="outerHTML"{% endif %}>
 <header class="flex items-start justify-between gap-3 border-b border-border pb-3">
     <div class="min-w-0">
         <p class="text-base text-text-muted">{{ viagem.fornecedor }} · {{ viagem.veiculo }} · {{ viagem.placa }}</p>
@@ -17,6 +18,20 @@
 
 {% if not viagem.hoje %}
 <p class="mt-4 rounded-xl border border-border bg-surface-raised p-4 text-base" data-outro-dia>Esta viagem não é de hoje: os botões só aparecem no dia dela.</p>
+{% endif %}
+
+{% if viagem.hoje %}
+{% for m in viagem.mudancas %}
+<div role="alert" class="mt-4 rounded-xl border-2 border-warning bg-warning-bg p-4 text-text-main" data-mudou-de-volta="{{ m.pet }}">
+    <p class="text-xl font-semibold">{{ m.pet }} não vai mais nesta volta</p>
+    <p class="mt-1 text-lg">{% if m.destino %}Agora vai na volta das {{ m.destino.janela_inicio|hora }}, no carro {{ m.destino.veiculo.apelido }}, com {{ m.destino.motorista.nome }}.{% else %}O pet shop ainda não escolheu outra volta.{% endif %}</p>
+    <p class="text-lg">Se {{ m.pet }} já está no carro, tire antes de seguir.</p>
+    <form method="post" action="{% url 'motorista_mudanca_vista' viagem.uuid m.agendamento_uuid %}" class="mt-3" data-toque>
+        {% csrf_token %}
+        <button type="submit" class="min-h-toque flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-lg font-semibold text-brand-primary-fg"><svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>Vi, não está no carro</button>
+    </form>
+</div>
+{% endfor %}
 {% endif %}
 
 <div class="mt-4 space-y-3">
@@ -90,6 +105,7 @@
     </div>
 </form>
 {% endif %}
+</div>
 </div>
 
 <script>

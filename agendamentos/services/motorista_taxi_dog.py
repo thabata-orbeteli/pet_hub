@@ -40,6 +40,11 @@ e o pet shop vê o aviso no topo da montagem para falar com o tutor. O toque gra
 `saida_real` da volta como *"Entregue"* (G147 (h)); o banco recusa as duas juntas.
 Uma nova tentativa só: sem ninguém de novo, o pet volta com o motorista para a loja.
 
+**O pet que mudou de volta** (decisão da Thábata, 29/12/2026): na viagem antiga ele
+vira um **alerta** — para qual volta foi, e que é preciso tirá-lo se já estiver no
+carro — até o motorista confirmar que viu. Depois some dali e fica só na volta nova.
+Sem o alerta, o pet sumiria da tela com ele dentro do carro (`mudancas_de_volta`).
+
 A busca não realizada da ida (X6–X9, G63) mora em `services.busca_nao_realizada`.
 
 Isolamento (§16.1): toda consulta passa por `.para(membro)`; a viagem de outra
@@ -49,6 +54,7 @@ daqui só levam o que a tela mostra, nunca a `Reserva` nem o `Agendamento`.
 
 import dataclasses
 import datetime
+from collections import defaultdict
 from itertools import groupby
 
 from django.db import transaction
@@ -66,7 +72,7 @@ from agendamentos.models import (
     ViagemTaxiDog,
 )
 from agendamentos.services.eventos import registrar_evento
-from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, incluir_parada
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, incluir_parada, tirar_parada
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, hoje_parede, hora_parede
 
@@ -88,6 +94,10 @@ class PassoTaxiDog:
     # A entrega sem ninguém em casa (X7, T-096) — `dados.nova_tentativa` é a parada
     # nova no fim da rota, ou `None` quando o pet volta para a loja.
     NINGUEM_EM_CASA = "NINGUEM_EM_CASA"
+    # O pet mudou de volta (29/12/2026): o dono o tirou desta, no dia dela; e o
+    # motorista confirmou que viu. `dados.viagem` é sempre a volta ANTIGA.
+    SAIU_DA_VOLTA = "SAIU_DA_VOLTA"
+    MUDANCA_VISTA = "MUDANCA_VISTA"
 
 
 # Os mesmos três botões da van (`deslize_da_fila.AJUSTES_DE_TRAJETO`, X4).
@@ -172,6 +182,7 @@ class ViagemNaTela:
     hoje: bool
     paradas: tuple
     pets: int  # cada pet uma vez: a nova tentativa (X7) é o mesmo pet de novo
+    mudancas: tuple = ()  # `MudancaDeVolta` que o motorista ainda não confirmou
 
     @property
     def ida(self):
@@ -269,6 +280,151 @@ def _endereco(reserva):
     return f"{rua} · {reserva.endereco_complemento}" if reserva.endereco_complemento else rua
 
 
+# ─── o pet que mudou de volta ───
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class MudancaDeVolta:
+    """Um pet que era desta volta e não é mais."""
+
+    agendamento_id: int
+    agendamento_uuid: str
+    pet: str
+    destino: ViagemTaxiDog | None  # a volta nova; None enquanto o pet shop não escolheu
+    pendente: bool  # o motorista ainda não confirmou
+
+
+def mudancas_de_volta(membro, dia):
+    """`{viagem_id: [MudancaDeVolta]}` das voltas do dia, confirmadas ou não.
+
+    O pet deixa uma volta por dois caminhos: o dono o tirou no próprio dia (a parada
+    é apagada, e fica o evento `SAIU_DA_VOLTA`), ou não havia ninguém em casa e ele
+    foi posto em outra volta (a parada marcada é prova e fica no banco). Com parada
+    de pé nesta viagem, não mudou nada. Entregue na volta nova, não há o que avisar.
+    A confirmação vale para a mudança que veio antes dela: outra mudança avisa de novo."""
+    voltas = {
+        str(v.uuid): v
+        for v in ViagemTaxiDog.objects.para(membro)
+        .filter(data=dia, sentido=SentidoViagem.VOLTA)
+        .select_related("veiculo", "motorista")
+    }
+    por_pk = {v.pk: v for v in voltas.values()}
+    pets, paradas_do_pet = {}, defaultdict(list)
+    for parada in _paradas_vivas(list(por_pk), membro):
+        pets[parada.agendamento_id] = parada.agendamento
+        paradas_do_pet[parada.agendamento_id].append(parada)
+
+    saiu, vista = {}, {}  # (viagem_id, agendamento_id) → o último horário
+    eventos = (
+        AgendamentoEvento.objects.para(membro)
+        .filter(
+            tipo=TipoEvento.PASSO_TAXI_DOG,
+            dados__passo__in=[PassoTaxiDog.SAIU_DA_VOLTA, PassoTaxiDog.MUDANCA_VISTA],
+            dados__viagem__in=list(voltas),
+        )
+        # O pet que saiu da agenda, ou que remarcou sem taxi dog, não vai em volta nenhuma.
+        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
+        .exclude(agendamento__reserva__taxi_dog_encerrado_em__isnull=False)
+        .select_related("agendamento__pet")
+        .order_by("id")
+    )
+    for evento in eventos:
+        alvo = saiu if evento.dados["passo"] == PassoTaxiDog.SAIU_DA_VOLTA else vista
+        alvo[(voltas[evento.dados["viagem"]].pk, evento.agendamento_id)] = evento.criado_em
+        pets[evento.agendamento_id] = evento.agendamento
+
+    marcadas = {
+        (p.viagem_id, p.agendamento_id)
+        for paradas in paradas_do_pet.values()
+        for p in paradas
+        if p.ninguem_em_casa_em
+    }
+    mudancas = defaultdict(list)
+    for viagem_id, pet_id in sorted(marcadas | set(saiu)):
+        chave = (viagem_id, pet_id)
+        aqui = [p for p in paradas_do_pet[pet_id] if p.viagem_id == viagem_id]
+        if any(p.ninguem_em_casa_em is None for p in aqui):
+            continue
+        momentos = [p.ninguem_em_casa_em for p in aqui]
+        if chave in saiu:
+            momentos.append(saiu[chave])
+        desde = max(momentos)
+        depois = [p for p in paradas_do_pet[pet_id] if p.viagem_id != viagem_id and p.criado_em >= desde]
+        nova = max(depois, key=lambda p: p.pk, default=None)
+        if aqui and nova is None:
+            continue  # sem ninguém em casa e sem outra volta: a parada marcada já diz isso
+        confirmada = vista.get(chave)
+        mudancas[viagem_id].append(
+            MudancaDeVolta(
+                agendamento_id=pet_id,
+                agendamento_uuid=str(pets[pet_id].uuid),
+                pet=pets[pet_id].pet.nome,
+                destino=por_pk[nova.viagem_id] if nova else None,
+                pendente=not (confirmada and confirmada >= desde) and not (nova and nova.saida_real),
+            )
+        )
+    return mudancas
+
+
+def _sem_os_que_mudaram(paradas, mudancas):
+    """A parada marcada do pet que foi para outra volta sai da tela da antiga: no
+    lugar dela fica o alerta e, depois da confirmação, nada."""
+    mudaram = {m.agendamento_id for m in mudancas}
+    return [p for p in paradas if p.agendamento_id not in mudaram]
+
+
+def _registrar_mudanca(membro, agendamento, viagem, passo, **dados):
+    registrar_evento(
+        agendamento,
+        TipoEvento.PASSO_TAXI_DOG,
+        ator_user=membro.user,
+        ator_tipo=AtorTipo.FORNECEDOR,
+        origem=Origem.FORNECEDOR,
+        dados={"passo": passo, "viagem": str(viagem.uuid), "sentido": viagem.sentido, **dados},
+    )
+
+
+@transaction.atomic
+def tirar_pet_da_viagem(membro, parada):
+    """O *"Tirar"* da montagem. Na volta de HOJE o motorista pode já estar com o pet
+    no carro: fica o evento que vira o alerta na tela dele. Antes do dia, a viagem
+    ainda está sendo montada e não há o que avisar."""
+    viagem = parada.viagem
+    tirar_parada(parada)
+    if viagem.sentido == SentidoViagem.VOLTA and viagem.data == hoje_parede():
+        _registrar_mudanca(membro, parada.agendamento, viagem, PassoTaxiDog.SAIU_DA_VOLTA, parada=str(parada.uuid))
+
+
+@transaction.atomic
+def confirmar_mudanca(membro, viagem_uuid, agendamento_uuid):
+    """O motorista viu que o pet não vai nesta volta (e o tirou do carro, se estava
+    nele). Travar a viagem serializa dois aparelhos: o segundo toque é recusado."""
+    viagem = ViagemTaxiDog.objects.para(membro).select_for_update(of=("self",)).get(uuid=viagem_uuid)
+    if viagem.data != hoje_parede():
+        raise ToqueRecusado("Esta viagem não é de hoje.")
+    for mudanca in mudancas_de_volta(membro, viagem.data)[viagem.pk]:
+        if mudanca.pendente and mudanca.agendamento_uuid == str(agendamento_uuid):
+            agendamento = Agendamento.objects.para(membro).get(pk=mudanca.agendamento_id)
+            _registrar_mudanca(membro, agendamento, viagem, PassoTaxiDog.MUDANCA_VISTA)
+            return
+    raise ToqueRecusado("Este aviso já foi confirmado, ou a viagem mudou de novo. Confira a tela.")
+
+
+def viagem_da_parada_tirada(membro, parada_uuid):
+    """A volta de uma parada que o dono tirou hoje, para o toque numa tela velha
+    voltar a ela e mostrar o alerta, em vez de um 404. `None` se não houve isso."""
+    return (
+        AgendamentoEvento.objects.para(membro)
+        .filter(
+            tipo=TipoEvento.PASSO_TAXI_DOG,
+            dados__passo=PassoTaxiDog.SAIU_DA_VOLTA,
+            dados__parada=str(parada_uuid),
+        )
+        .values_list("dados__viagem", flat=True)
+        .first()
+    )
+
+
 def viagens_do_dia(membro, dia=None):
     """As viagens do dia de todas as unidades que o membro alcança, pela janela.
 
@@ -282,12 +438,20 @@ def viagens_do_dia(membro, dia=None):
         .order_by("janela_inicio", "ordem", "id")
     )
     paradas = list(_paradas_vivas([v.pk for v in viagens], membro))
+    mudancas = mudancas_de_volta(membro, dia)
     momento = agora()
     em_curso = set()  # carros que já têm uma viagem "Agora"
     linhas = []
     for viagem in viagens:
-        grupos = _grupos([p for p in paradas if p.viagem_id == viagem.pk])
-        feita = bool(grupos) and all(_estado(g) in (FEITA, NINGUEM_EM_CASA) for g in grupos)
+        mudaram = mudancas.get(viagem.pk, [])
+        grupos = _grupos(_sem_os_que_mudaram([p for p in paradas if p.viagem_id == viagem.pk], mudaram))
+        # Com alerta por confirmar a viagem não acabou: o aparelho não pode pular para a
+        # próxima sem o motorista ver. E a que ficou vazia porque todos mudaram acabou.
+        feita = (
+            bool(grupos or mudaram)
+            and not any(m.pendente for m in mudaram)
+            and all(_estado(g) in (FEITA, NINGUEM_EM_CASA) for g in grupos)
+        )
         ja_comecou = viagem.janela_inicio <= momento or any(_estado(g) != PENDENTE for g in grupos)
         e_agora = not feita and ja_comecou and viagem.veiculo_id not in em_curso
         if e_agora:
@@ -330,7 +494,8 @@ def viagem_na_tela(membro, viagem_uuid):
     )
     momento = agora()
     tolerancia = datetime.timedelta(minutes=parametro("TOLERANCIA_ESPERA_MINUTOS"))
-    vivas = list(_paradas_vivas([viagem.pk], membro))
+    mudancas = mudancas_de_volta(membro, viagem.data).get(viagem.pk, [])
+    vivas = _sem_os_que_mudaram(_paradas_vivas([viagem.pk], membro), mudancas)
     paradas = []
     for numero, grupo in enumerate(_grupos(vivas), start=1):
         reserva = grupo[0].agendamento.reserva
@@ -367,6 +532,7 @@ def viagem_na_tela(membro, viagem_uuid):
         hoje=viagem.data == hoje_parede(),
         paradas=tuple(paradas),
         pets=len({p.agendamento_id for p in vivas}),
+        mudancas=tuple(m for m in mudancas if m.pendente),
     )
 
 
