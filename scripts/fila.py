@@ -366,12 +366,26 @@ MERGE_VALIDOS = ("auto", "manual")
 TIPO_VALIDOS = ("documento", "código")
 
 
+# A fila que acabou diz que acabou: sem esta linha, zero tarefa lida segue sendo erro — é
+# assim que um título `### T-0xx` fora do formato não passa por fila vazia.
+FILA_VAZIA = "*Fila vazia.*"
+
+
+def _fila_vazia_declarada(texto):
+    _, achou, secao = texto.partition("\n## Tarefas\n")
+    linhas = secao.split("\n## ")[0].splitlines()
+    return bool(achou) and FILA_VAZIA in linhas and not any(li.startswith("### ") for li in linhas)
+
+
 def conferir(texto, feitas=""):
     """Problemas da fila e da fila-feitas, um por linha; lista vazia = as duas são lidas
     inteiras."""
     tarefas = ler_tarefas(texto)
     if not tarefas:
-        return ["nenhuma tarefa lida — a seção `## Tarefas` sumiu ou mudou de nome?"]
+        if _fila_vazia_declarada(texto):
+            return []
+        return ["nenhuma tarefa lida — a seção `## Tarefas` sumiu ou mudou de nome? "
+                f"Se a fila acabou mesmo, escreva nela a linha `{FILA_VAZIA}`"]
     problemas = []
     vistos = {}
     for t in tarefas:

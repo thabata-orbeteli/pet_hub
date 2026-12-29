@@ -11,6 +11,13 @@ on:
 permissions:
   contents: read
 
+# Merge novo na `main` cancela o CI do merge anterior. Sem isso, o verde do commit antigo faz
+# o Render publicar o mais novo, ainda sem teste (docs/arch/hospedagem.md §13.7).
+# Só na `main`: nas outras branches o grupo é único por rodada, e nada é cancelado.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     if: vars.CI_RUNNER != 'self-hosted'
