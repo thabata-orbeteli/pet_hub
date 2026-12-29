@@ -72,28 +72,29 @@ não é achado; *"reserva de R$ 290 com 3 pets deixa 1 centavo órfão"* é.
 
 ### 3.1 ⚠️ A disciplina de uso importa mais que a lista
 
-Com sete, o risco deixa de ser falta de cobertura e passa a ser **gastar sete janelas num
-commit de duas linhas**.
+Cada revisor é uma janela inteira a mais. Chame o mínimo que cobre o risco:
 
 | Situação | Quem chamar |
 |---|---|
-| Commit comum | `revisor-de-codigo` + `revisor-de-testes` |
-| Toca permissão, dado pessoal ou segredo | **+** `revisor-de-seguranca` |
-| Toca agenda, dinheiro ou notificação | **+** o revisor do domínio |
+| Correção pequena, com teste que falhava antes dela | só o revisor do domínio tocado; sem domínio, nenhum |
+| Funcionalidade ou regra nova | `revisor-de-codigo` + `revisor-de-testes`, **+** o do domínio |
+| Domínio: permissão, dado pessoal ou segredo | `revisor-de-seguranca` |
+| Domínio: agenda, dinheiro ou notificação | `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` |
+| **Segunda rodada**, depois de corrigir um bloqueante | **só quem bloqueou**, lendo só o que mudou |
 | Tarefa nova, em plan mode | `guarda-de-escopo` **antes** |
 
-**Nunca todos.** Dois é o normal; quatro é o pico numa mudança de E5.
+**Nunca todos.** Dois é o normal; quatro é o pico.
 
 ### 3.1.1 ⚠️ Quando NÃO chamar revisor
 
 **Pule os revisores em:** template e HTML · CSS e classe de Tailwind · migration de **um** campo, sem constraint ·
-renomeação, docstring, comentário · ajuste de texto de interface.
+renomeação, docstring, comentário · ajuste de texto de interface · documento.
 
-**Chame sempre em:** agenda, dinheiro, notificação, permissão, dado pessoal, constraint de banco, qualquer coisa que
-envolva concorrência.
+**Chame sempre o do domínio em:** agenda, dinheiro, notificação, permissão, dado pessoal, constraint de banco, qualquer
+coisa que envolva concorrência.
 
-> **O critério é um só:** *o teste pegaria esse erro?* Se pega, o revisor é redundante — o hook já roda `pytest`. Se não
-> pega, o revisor é a única rede. Cada revisor é uma janela a mais, e o teto é compartilhado com o app (§1).
+> **O critério é um só:** *o teste pegaria esse erro?* Se pega, o revisor é redundante. Se não pega, o revisor é a única
+> rede.
 
 ---
 
@@ -240,6 +241,8 @@ porque nenhuma regra separa `checkout <ref> <arquivo>` de `checkout <branch>`. F
 | App do Claude — arquitetura, trade-off | Opus | alto |
 | Cadastros, busca, telas, infra | Sonnet | `medium` ou `high` |
 | ⚠️ Agenda e concorrência (E2) · dinheiro (E5) · motor de notificações (E6) | **Opus**, a sessão inteira | `xhigh` |
+| Threads do projeto no app: documento, conferência, correção pequena | Sonnet | padrão |
+| Threads do projeto no app: agenda, dinheiro, notificações, segurança, migration | **Opus** | padrão |
 | Rateio de custos (E4) · isolamento e LGPD (E7) | Opus | `high` |
 | Bug que já resistiu a uma tentativa | Opus | `xhigh` |
 
@@ -265,7 +268,8 @@ precisa de 1M devia ter sido três).
 
 O que entra em **toda** sessão é pago em toda requisição — por isso fica curto:
 
-- **`CLAUDE.md`** só com as regras do agente e o mapa dos documentos; o produto mora em
+- **`CLAUDE.md`** só com as regras do agente e o mapa dos documentos; os princípios moram no
+  `docs/architecture.md` §1 e §4, e o produto em
   `docs/produto.md`, lido sob demanda;
 - **hook de abertura** com 4 linhas (§4.2); **pytest** com `-q --tb=short --no-header` no
   `scripts/testes-da-mudanca.sh` e no pre-commit (o CI segue com a saída inteira);
@@ -369,22 +373,25 @@ corpo passa pela conferência de edição, a label não), e **sem a linha vale `
 
 #### 10.1.1 Testes só do que mudou
 
-A sessão roda **`scripts/testes-da-mudanca.sh`**, nunca o pytest direto. Quem decide é o diff
-(`scripts/so_documento.py`), não a sessão: se **todo** arquivo alterado na branch (mais o que
-não foi commitado) é **`.md` em `docs/` ou `claude/`**, a suíte é pulada e rodam as
-verificações de documento — hoje, a conferência da `docs/fila.md` (`python3 scripts/fila.py
---conferir docs/fila.md`), que é lida por código. **Qualquer outro arquivo** — `scripts/`,
-`tests/`, `.claude/`, `.githooks/`, config, código, um `.html` em `docs/mocks/`, o `CLAUDE.md`
-— roda a **suíte completa**. O pre-commit usa o mesmo critério sobre o stage.
+A sessão roda **`scripts/testes-da-mudanca.sh`**, nunca o pytest direto. Quem decide é o diff da branch, mais o que não
+foi commitado:
 
-> ✅ **O CI não muda:** roda a suíte completa em todo PR e todo push na `main`, sem filtro de
-> caminho, e o portão continua exigindo o check `test` verde.
+| Mudança | O que roda |
+|---|---|
+| Só `.md` em `docs/` ou `claude/` (`scripts/so_documento.py`) | a conferência da `docs/fila.md` |
+| Qualquer outra (`scripts/testes_afetados.py`) | os testes que mudaram e os que **citam** o arquivo que mudou |
+| `config/settings.py`, `requirements*`, `pyproject.toml`, `tests/conftest.py`, diff ilegível ou mudança que nenhum teste cita | a suíte completa |
+
+A busca é por texto: arquivo que nenhum teste cita aparece num aviso, e a sessão acrescenta o teste que o cobre
+(`scripts/testes-da-mudanca.sh tests/test_x.py`). A suíte completa na sessão é `--tudo`, só quando a tarefa pedir.
+
+> ✅ **A rede não muda:** o pre-commit roda a suíte sem os `lento` (só documento no stage não roda), o CI roda a completa
+> em todo PR e todo push na `main`, sem filtro de caminho, e o portão exige o check `test` verde.
 
 ### 10.2 Revisores
 
-Valem o **§3.1** e o **§3.1.1**, sem mudança: dois é o normal, quatro é o pico, e se o teste
-pegaria o erro o revisor é redundante. **O preâmbulo *"não abra subagentes nesta sessão"*
-não é o padrão** — existe para tarefa pequena, como escolha explícita.
+Valem o **§3.1** e o **§3.1.1**. **O preâmbulo *"não abra subagentes nesta sessão"* não é o padrão** — existe para tarefa
+pequena, como escolha explícita.
 
 ### 10.3 A fila — `docs/fila.md`
 
@@ -609,8 +616,8 @@ tarefa *"fechar …"* tem duas revisões, e as duas são obrigatórias:
 
 1. **`/code-review` local**, sobre o recorte da última tag `etapa/*` até a `main`. Quem roda é
    a **Thábata**: o agente pede e espera o resultado, sem disparar a revisão;
-2. **os revisores do projeto aplicáveis** ao que a etapa tocou, além de `revisor-de-codigo` e
-   `revisor-de-testes` (§10.2).
+2. **os revisores de domínio** das áreas que a etapa tocou (tabela abaixo). O `revisor-de-codigo` e
+   o `revisor-de-testes` já leram cada tarefa, e o `/code-review` cobre o conjunto.
 
 | Fechamento | `/code-review` | Revisores de domínio obrigatórios |
 |---|---|---|

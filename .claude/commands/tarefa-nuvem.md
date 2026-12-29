@@ -27,8 +27,9 @@ resposta.
      encerre.
    - Nunca crie nem comente issue.
    - Testes sempre com `scripts/testes-da-mudanca.sh`, em primeiro plano.
-   - PR em rascunho, se der. Se não der, publique a branch e deixe o título
-     e o corpo do PR prontos na mensagem final.
+   - O PR quem abre é a Action `abrir-pr` (§10.7 da orquestração): ponha no
+     commit da tarefa a linha `PR-automatico: pronto`, ou
+     `PR-automatico: rascunho` se ela ficou `parado` com Dúvidas.
 3. Mensagem final curta, nesta ordem: **Situação** (pronta para revisar ·
    parou em dúvida · falhou) · **Migrations** (quais, ou "nenhuma") ·
    **Dúvidas** · **Decisões tomadas** · **Atualizar no Project**.

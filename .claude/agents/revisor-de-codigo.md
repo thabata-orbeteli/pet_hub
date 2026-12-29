@@ -13,7 +13,9 @@ Ache o título da seção com Grep e leia com Read usando offset/limit só aquel
 Nunca leia o documento inteiro.
 
 - `docs/architecture.md` §4 (boas praticas obrigatorias) — e a sua fonte da verdade
-- `docs/produto.md` — para entender o dominio
+- `docs/produto.md` — so a secao da tela ou da regra que o diff mudou
+
+Na segunda rodada, leia so o que mudou desde o seu veredicto.
 
 Nao confie na sua memoria da §4. Leia a secao: ela muda.
 

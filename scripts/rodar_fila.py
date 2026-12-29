@@ -91,8 +91,8 @@ AVISO_PRIMEIRO_PLANO = (
     "espere ele terminar antes de encerrar a vez. No Bash, não passe `timeout`: o padrão "
     "já é de {minutos} min, o bastante para a suíte e o pre-commit. Para esperar o CI, "
     "`gh pr checks <número> --watch --interval 30`. Para os testes, rode "
-    "`scripts/testes-da-mudanca.sh`, não o pytest direto: ele decide, pelo diff, entre a "
-    "suíte completa e as verificações de documento."
+    "`scripts/testes-da-mudanca.sh`, não o pytest direto: ele escolhe, pelo diff, os "
+    "testes afetados ou as verificações de documento."
 )
 # Depois do merge, o GitHub fecha a issue do `Closes #N` em alguns segundos.
 ESPERA_FECHAR = float(os.environ.get("RODAR_FILA_ESPERA_FECHAR", "5"))
