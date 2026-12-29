@@ -112,7 +112,7 @@
                 <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary md:w-auto">Salvar troca</button>
             </form>
         </details>
-        {% if not v.pets %}
+        {% if v.pode_desfazer %}
         <form method="post" action="{% url 'taxi_dog_desfazer_viagem' v.uuid %}" class="mt-2">{% csrf_token %}
             <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">
             <button type="submit" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline">Desfazer viagem</button>

@@ -765,3 +765,51 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 | A145 | **A migration 0007 de `regioes` recusa o deploy** depois de curadoria que renomeou bairro | [regioes/migrations/0007_centroide_dos_bairros.py] | código | **→ G157 (g)** |
 | A146 | **O aceite engole qualquer `IntegrityError`** | [contas/documentos_legais.py] | testes | **→ G157 (h)** |
 | A147 | **Testes que faltam:** a reserva nova do *"Fechar o dia"* com o taxi dog encerrado, a borda dos 15 min, a borda da correção da equipe da van | [tests/test_busca_nao_realizada.py] · [tests/test_equipe_da_van.py] | testes | **→ G157 (i)** |
+
+## 17. Achados do fechamento da E7
+
+> **T-051, 28/12/2026.** O recorte é **`94f2258`..`d81aeb1`**, do commit revisado na T-050 até a
+> `main` do dia: 5 PRs (#200 a #204) e 71 arquivos. Ele começa em `94f2258`, e não na tag
+> `etapa/busca-completa-fechada` (`1226c92`), para levar a **T-097** (#201) e as correções da
+> própria T-050 (#202), que entraram depois da revisão dela. O resto da E7 já foi revisado nos
+> §15 e §16.
+>
+> **Item 1 (`docs/arch/telas.md` §17.4).** A tela nova do #203, *"Confirme sua senha"*
+> (`templates/contas/confirmar_senha_da_equipe.html`), foi conferida em celular, tablet e
+> desktop, nos estados normal, senha incorreta e limite de tentativas: sem corte lateral e com
+> os botões de 48 px. Não tem mock, e os textos são provisórios. **Passa.**
+>
+> **Item 2, revisão local** *(28/12/2026)*: `revisor-de-seguranca`, `revisor-de-testes` e
+> `revisor-de-codigo` nos #201 e #203; `revisor-de-agenda`, `revisor-financeiro` e
+> `revisor-de-codigo` no #202. O `revisor-financeiro` leu também o `devolucao_pix.py` do #201.
+> **Nenhum bloqueante.** Os achados abaixo vão para o **G159** (`docs/architecture.md` §7).
+>
+> **Item 3, `/code-review` da Thábata** *(28/12/2026)*, no mesmo recorte: dois achados, os dois
+> confirmados no código e **corrigidos na T-051**, com teste que falhava antes.
+>
+> **Falta para fechar:** a tag `etapa/E7-fechada` e o arquivamento (item 4).
+
+**Corrigidos na T-051**
+
+| Achado | Onde | Origem |
+|---|---|---|
+| **O diálogo do *"Problema nosso"* prometia o valor integral de uma reserva não paga** que já tinha expirado ou sido cancelada. Sem nenhum pet da reserva na agenda, o botão agora some (o toque já era recusado) | [agendamentos/services/busca_nao_realizada.py] · [templates/taxi_dog/_cartao_busca.html] | code-review 1 |
+| **O pet na segunda entrega aparecia nas duas voltas da montagem**, contava duas vezes no teto, e tirá-lo da antiga era recusado. Agora aparece só na volta que vale, e a volta antiga vazia não oferece *"Desfazer viagem"* | [agendamentos/services/montagem_taxi_dog.py] · [templates/taxi_dog/montagem.html] | code-review 2 |
+| **O *"Problema nosso"* dizia *"nada a devolver"* com o Pix talvez já feito** (A151): agora diz *"Se ele já caiu na sua conta, devolva o valor ao tutor."* (decisão da Thábata, 28/12/2026) | [agendamentos/views_taxi_dog.py] · [templates/taxi_dog/_cartao_busca.html] | financeiro |
+
+**Achados dos revisores**
+
+| # | Achado | Onde | Revisor | Encaminhamento |
+|---|---|---|---|---|
+| A148 | **O dono preso a uma unidade ainda grava CNPJ, razão social e chave Pix pelo cadastro**, enquanto a empresa não tem nenhuma unidade aprovada (§16.1). Reproduzido com a chave Pix: em `RASCUNHO` ela é gravada; com a unidade `APROVADO`, é recusada. Só acontece se a equipe criar esse login no Admin antes da primeira aprovação, e a chave ainda passa pela análise | [fornecedores/cadastro.py:387, 601] · [fornecedores/views_cadastro.py] | segurança | **→ G159 (a)** |
+| A149 | **A sessão da equipe aberta antes do deploy do #203 não ganha o fim fixo de 14 dias**: ele só nasce no login, e confirmar a senha não o grava. Reproduzido. Com uso, essa sessão não vence. A senha recente continua sendo pedida | [contas/senha_recente.py:70-78] · [contas/views_conta.py:308-329] | segurança · código | **→ G159 (b)** |
+| A150 | **O dono preso a uma unidade ainda vê *"Corrigir e reenviar"*** no CNPJ recusado, e o toque dá 403, como o *"Editar"* de Empresa | [templates/painel/dados/inicio.html:13, 32] | código | **→ G159 (c)** |
+| A151 | **O *"Problema nosso"* diz *"nada a devolver"* quando o Pix pode ter sido feito e ainda não confirmado.** O tutor que pagou R$ 230,00 e foi cancelado antes do *"Recebi o Pix"* não entra no cartão *"Devolver pelo Pix"*. O §3 do `cancelamentos.md` manda devolver nesse caso; o §5.3 diz *"sem nada a devolver"* no fechar o dia | [agendamentos/views_taxi_dog.py] · [templates/taxi_dog/_cartao_busca.html] | financeiro | ✅ **Texto corrigido na T-051.** O resto → **G159 (d)** |
+| A152 | **Testes que faltam:** (1) o Pix a devolver de um dia fechado de outro tutor não impede a exclusão; (2) uma varredura das rotas `equipe/` que aceitam POST, exigindo a senha recente; (3) a mensagem da busca já encerrada; (4) a nota *"fica com o pet shop"* da reserva criada; (5) os system checks dos textos legais sem a tabela e com o template sumido. O código lido está certo em todos | [tests/test_exclusao_com_pix_a_devolver.py] · [tests/test_senha_recente.py] · [tests/test_busca_nao_realizada.py] · [tests/test_documentos_legais.py] | testes · código | **→ G159 (e)** |
+| A153 | **A agenda do dia conta o pet da segunda entrega nas duas voltas**, na coluna de quem atende e dirige; a montagem, desde a T-051, só na volta que vale | [agendamentos/services/agenda_do_dia.py:459-467] | agenda | **→ G159 (f)** |
+| A154 | **O cartão da busca oferece *"Problema nosso"* com outro pet da reserva já com o motorista**, noutra ida (P3). O toque é recusado, sem gravar nada | [agendamentos/services/busca_nao_realizada.py] | agenda | **→ G159 (g)** |
+
+> **Conferido sem achado:** a ordem das travas nas correções de taxi dog do #202; o valor do
+> falecimento igual ao do cartão do dono; a lista de Pix a devolver do tutor com as mesmas linhas,
+> valores e prazos do cartão; as seis ações do back-office com a senha recente; o `next` só para
+> dentro do site; o isolamento entre tutores nas consultas da exclusão.

@@ -1044,7 +1044,9 @@ def test_problema_nosso_so_manda_devolver_o_pix_recebido(cena, client, pago):
     ).content.decode()
     assert "Busca cancelada por problema nosso" in html
     assert ("Devolva o valor integral" in html) is pago
-    assert ("nada a devolver" in html) is not pago
+    aviso = "não foi confirmado. Se ele já caiu na sua conta, devolva o valor ao tutor."
+    assert (aviso in antes) is not pago and (aviso in html) is not pago
+    assert "nada a devolver" not in antes + html
     assert len(devolucao_pix.linhas(c.dono, c.f)) == int(pago)
 
 
@@ -1167,3 +1169,34 @@ def test_com_um_pet_ainda_na_agenda_a_busca_segue_aberta(cena, client):
     html = client.get(reverse("busca_nao_realizada", args=[busca.uuid])).content.decode()
     assert "data-pode-voltar" in html and "data-busca-encerrada" not in html
     pedir_volta(c.a.cliente, busca.uuid)
+
+
+# ─── Fechamento da E7 (T-051): /code-review ───
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status", [StatusAgendamento.EXPIRADO, StatusAgendamento.CANCELADO])
+def test_sem_pet_na_agenda_o_cartao_nao_oferece_problema_nosso(cena, client, status):
+    """A reserva não paga que expirou, ou foi cancelada, contava como paga: o diálogo
+    prometia o valor integral, e o toque era recusado."""
+    c = cena
+    _marcada(c)
+    client.force_login(c.dono.user)
+    url = reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}"
+    assert "data-problema-nosso" in client.get(url).content.decode()  # controle
+    type(c.thor).objects.filter(reserva=c.reserva).update(status=status)
+    html = client.get(url).content.decode()
+    assert "data-cartao-busca" in html
+    assert "data-problema-nosso" not in html and "recebe o valor integral de volta" not in html
+
+
+@pytest.mark.django_db
+def test_problema_nosso_segue_valendo_com_o_outro_pet_na_agenda(cena, client):
+    """A unidade é a reserva: o Thor saiu, a Mel (noutra ida) ainda vai, e o Pix foi pago."""
+    c = cena
+    c.p_mel.delete()
+    _marcada(c)
+    type(c.thor).objects.filter(pk=c.thor.pk).update(status=StatusAgendamento.CANCELADO)
+    client.force_login(c.dono.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    assert "data-problema-nosso" in html and "recebe o valor integral de volta" in html

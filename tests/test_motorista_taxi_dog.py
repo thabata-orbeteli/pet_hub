@@ -1072,3 +1072,67 @@ def test_a_nova_tentativa_tirada_pode_voltar_para_a_mesma_volta(cena):
     assert "Thor" in _candidatos(c, c.volta_kombi)
     adicionar_pet(c.volta_kombi, c.thor)
     assert [a.desfecho for a in avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)] == ["TENTA_DE_NOVO"]
+
+
+@pytest.mark.django_db
+def test_o_pet_na_segunda_entrega_aparece_so_na_volta_nova(cena):
+    """Fechamento da E7 (T-051), /code-review: ele aparecia nas duas viagens, contava duas
+    vezes no teto, e tirá-lo da antiga era recusado (tem história)."""
+    c = cena
+    segunda = _segunda_volta(c)
+    _voltou_para_a_loja(c)
+    type(c.f).objects.filter(pk=c.f.pk).update(teto_tempo_fora_minutos=60)
+    c.f.refresh_from_db()
+
+    def na_tela():
+        voltas = [v for v in montagem_do_dia(c.a.membro_dono_a, c.f, DIA).viagens if v.sentido == SentidoViagem.VOLTA]
+        return {v.uuid: ([p.pet for p in v.pets].count("Thor"), v.acima_do_teto) for v in voltas}
+
+    antiga, nova = str(c.volta_kombi.uuid), str(segunda.uuid)
+    antes = na_tela()
+    assert (antes[antiga][0], antes[nova][0]) == (1, 0)  # controle: não some da tela
+
+    adicionar_pet(segunda, c.thor)
+
+    depois = na_tela()
+    assert (depois[antiga][0], depois[nova][0]) == (0, 1)
+    assert depois[antiga][1] == antes[antiga][1] - 1 and depois[nova][1] == 1
+
+
+@pytest.mark.django_db
+def test_a_volta_antiga_vazia_na_tela_nao_oferece_desfazer(cena, client):
+    """O Bidu sai e o Thor vai para outra volta: a viagem parece vazia, mas guarda a prova."""
+    c = cena
+    segunda = _segunda_volta(c)
+    _voltou_para_a_loja(c)
+    c.volta_kombi.paradas.exclude(agendamento=c.thor).delete()
+    adicionar_pet(segunda, c.thor)
+    vazia = _terceira_volta(c)
+    por_uuid = {v.uuid: v for v in montagem_do_dia(c.a.membro_dono_a, c.f, DIA).viagens}
+    antiga = por_uuid[str(c.volta_kombi.uuid)]
+    assert antiga.pets == [] and antiga.pode_desfazer is False
+    assert por_uuid[str(vazia.uuid)].pode_desfazer is True  # controle
+    assert antiga.ocupados == 0 and por_uuid[str(segunda.uuid)].ocupados == 1
+    client.force_login(c.a.membro_dono_a.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    assert reverse("taxi_dog_desfazer_viagem", args=[vazia.uuid]) in html  # controle
+    assert reverse("taxi_dog_desfazer_viagem", args=[antiga.uuid]) not in html
+
+
+@pytest.mark.django_db
+def test_sem_ninguem_em_casa_tambem_na_segunda_volta_o_pet_fica_so_nela(cena):
+    c = cena
+    segunda = _segunda_volta(c)
+    op = _voltou_para_a_loja(c)
+    parada = adicionar_pet(segunda, c.thor)
+    marcar_a_caminho(op, parada.uuid, momento=as_(18, 5))
+    marcar_cheguei(op, parada.uuid, momento=as_(18, 10))
+    c.relogio.momento = as_(18, 30)
+    marcar_ninguem_em_casa(op, parada.uuid, momento=as_(18, 30))
+    [nova_tentativa] = ParadaTaxiDog.objects.filter(viagem=segunda, agendamento=c.thor, ninguem_em_casa_em__isnull=True)
+    nova_tentativa.delete()
+    com_o_thor = [
+        v.uuid for v in montagem_do_dia(c.a.membro_dono_a, c.f, DIA).viagens
+        if v.sentido == SentidoViagem.VOLTA and "Thor" in [p.pet for p in v.pets]
+    ]
+    assert com_o_thor == [str(segunda.uuid)]

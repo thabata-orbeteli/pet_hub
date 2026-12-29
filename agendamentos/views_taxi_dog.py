@@ -375,7 +375,7 @@ def parada_problema_nosso(request, parada_uuid):
             f"Devolva o valor integral pelo Pix em até {horas_para_devolver()} horas "
             "(está em \"Devolver pelo Pix\")."
             if pago
-            else "O Pix desta reserva não foi confirmado: nada a devolver."
+            else "O Pix desta reserva não foi confirmado. Se ele já caiu na sua conta, devolva o valor ao tutor."
         )
         messages.success(request, f"Busca cancelada por problema nosso. {devolver}")
     return _volta(fornecedor, parada.viagem.data)

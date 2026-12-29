@@ -87,7 +87,7 @@
     </dialog>
     {% endif %}
     {% endif %}
-    {% if b.estado != 'REMARCOU_COM_TAXI_DOG' and b.estado != 'REMARCOU_SEM_TAXI_DOG' %}
+    {% if cartao.problema_nosso_vale and b.estado != 'REMARCOU_COM_TAXI_DOG' and b.estado != 'REMARCOU_SEM_TAXI_DOG' %}
     <button type="button" data-abrir="problema-{{ cartao.parada_uuid }}" class="mt-3 inline-flex min-h-toque items-center text-base font-semibold text-brand-primary underline" data-problema-nosso>Problema nosso (sem motorista, carro quebrado)</button>
     <dialog id="problema-{{ cartao.parada_uuid }}" class="m-0 mt-auto w-full max-w-none rounded-t-xl bg-surface-raised p-4 text-text-main backdrop:bg-text-main/40 md:m-auto md:max-w-md md:rounded-xl" aria-labelledby="problema-titulo-{{ cartao.parada_uuid }}">
         <h2 id="problema-titulo-{{ cartao.parada_uuid }}" class="font-display text-titulo font-bold">A busca de {{ cartao.pets }} não vai acontecer por um problema do pet shop?</h2>
@@ -99,7 +99,7 @@
                 <label class="flex min-h-toque items-center gap-3 rounded-lg border border-border px-3 py-2"><input type="radio" name="motivo" value="OUTRO" class="size-5"><span class="font-semibold">Outro motivo</span></label>
                 <input type="text" name="motivo_texto" maxlength="{{ motivo_max }}" placeholder="escreva o motivo" aria-label="Escreva o motivo" class="min-h-toque w-full rounded-lg border border-border bg-surface px-3">
             </fieldset>
-            <p class="rounded-lg bg-warning-bg px-3 py-2 text-base" data-estorno-integral>{% if not cartao.pix_confirmado %}O Pix desta reserva não foi confirmado: nada a devolver.{% else %}{{ cartao.tutor }} recebe o valor integral de volta{% if cartao.taxi_dog_pago %} (serviços e taxi dog){% endif %}, devolvido pelo pet shop pelo Pix em até {{ horas_para_devolver }} horas.{% endif %}</p>
+            <p class="rounded-lg bg-warning-bg px-3 py-2 text-base" data-estorno-integral>{% if not cartao.pix_confirmado %}O Pix desta reserva não foi confirmado. Se ele já caiu na sua conta, devolva o valor ao tutor.{% else %}{{ cartao.tutor }} recebe o valor integral de volta{% if cartao.taxi_dog_pago %} (serviços e taxi dog){% endif %}, devolvido pelo pet shop pelo Pix em até {{ horas_para_devolver }} horas.{% endif %}</p>
             <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-danger px-4 font-semibold text-surface-raised">Cancelar a busca por problema nosso</button>
         </form>
         <form method="dialog" class="mt-2"><button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar</button></form>

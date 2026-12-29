@@ -122,6 +122,7 @@ class ViagemNaTela:
     # "Vai atrasar no trajeto?" do motorista (T-031): minutos somados e o último aviso.
     atraso_minutos: int = 0
     atraso_em: datetime.datetime | None = None
+    pode_desfazer: bool = False  # só a viagem sem nenhuma parada, nem a que não aparece
 
     @property
     def ida(self):
@@ -210,13 +211,20 @@ def montagem_do_dia(membro, fornecedor, dia):
     viagem_por_pk = {v.pk: v for v in viagens}
     ida_de, volta_de = {}, {}  # agendamento_id → a viagem (a primeira, pela janela)
     na_volta = set()  # quem ainda tem entrega de pé: a parada sem ninguém em casa acabou
-    # A volta que vale é a da parada de pé; a marcada só conta se não há outra.
-    for parada in sorted(paradas, key=lambda p: p.ninguem_em_casa_em is not None):
+    # A volta que vale é a da parada de pé; sem ela, a da última marcada.
+    def pela_que_vale(parada):
+        marcada = parada.ninguem_em_casa_em
+        return (0, 0) if marcada is None else (1, -marcada.timestamp())
+
+    ultima_marcada = {}
+    for parada in sorted(paradas, key=pela_que_vale):
         viagem = viagem_por_pk[parada.viagem_id]
         alvo = ida_de if viagem.sentido == SentidoViagem.IDA else volta_de
         alvo.setdefault(parada.agendamento_id, viagem)
         if viagem.sentido == SentidoViagem.VOLTA and parada.ninguem_em_casa_em is None:
             na_volta.add(parada.agendamento_id)
+        if parada.ninguem_em_casa_em is not None:
+            ultima_marcada.setdefault(parada.agendamento_id, parada.pk)
 
     da_reserva = defaultdict(list)
     for agendamento in agendamentos:
@@ -268,15 +276,12 @@ def montagem_do_dia(membro, fornecedor, dia):
     na_agenda = [a for a in agendamentos if a.status not in _FORA_DA_AGENDA]
     paradas_da_viagem = defaultdict(list)
     for parada in paradas:
-        # A parada sem ninguém em casa (X7) que tem nova tentativa depois sai da lista:
-        # o pet aparece uma vez, na nova tentativa, e o aviso no topo diz o que houve.
-        # Sem parada depois (a segunda vez, ou a nova tentativa tirada), ela fica: é o
-        # último lugar do pet na volta, e ele não some da tela (§4.23).
-        if parada.ninguem_em_casa_em is None or not any(
-            outra.viagem_id == parada.viagem_id
-            and outra.agendamento_id == parada.agendamento_id
-            and outra.ordem > parada.ordem
-            for outra in paradas
+        # O pet aparece uma vez só no dia: na entrega de pé — a nova tentativa (X7) ou a
+        # segunda entrega, em outra volta. Sem ela (a segunda vez, ou a nova tentativa
+        # tirada), a última parada marcada fica: é o último lugar do pet, e ele não some
+        # da tela (§4.23).
+        if parada.ninguem_em_casa_em is None or (
+            parada.agendamento_id not in na_volta and ultima_marcada[parada.agendamento_id] == parada.pk
         ):
             paradas_da_viagem[parada.viagem_id].append(parada)
 
@@ -287,6 +292,8 @@ def montagem_do_dia(membro, fornecedor, dia):
     ]
 
     atrasos = atrasos_avisados(membro, viagens)
+    # Toda parada, inclusive a que não aparece: é prova, e o `desfazer_viagem` recusa.
+    com_parada = set(ParadaTaxiDog.objects.para(membro).filter(viagem__in=viagens).values_list("viagem_id", flat=True))
     na_tela = []
     for viagem in viagens:
         atraso_minutos, atraso_em = atrasos.get(str(viagem.uuid), (0, None))
@@ -317,6 +324,7 @@ def montagem_do_dia(membro, fornecedor, dia):
                 alertas_da_volta=[a for a in alertas if a.viagem_uuid == str(viagem.uuid)],
                 atraso_minutos=atraso_minutos,
                 atraso_em=atraso_em,
+                pode_desfazer=viagem.pk not in com_parada,
             )
         )
 
