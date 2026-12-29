@@ -787,7 +787,8 @@ com uma frase nova. Dois são novos, o **A90** e o **A91**. **Nenhum bloqueante 
 > **Item 3, `/code-review` da Thábata** *(28/12/2026)*, no mesmo recorte: dois achados, os dois
 > confirmados no código e **corrigidos na T-051**, com teste que falhava antes.
 >
-> **Falta para fechar:** a tag `etapa/E7-fechada` e o arquivamento (item 4).
+> **Fechada em 28/12/2026 (item 4):** a tag **`etapa/E7-fechada`** está em `981184b`, o merge do
+> #205, que leva as correções desta revisão.
 
 **Corrigidos na T-051**
 

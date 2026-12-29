@@ -213,26 +213,4 @@ lê as duas listas.
 > vai entre parênteses. *"Função nova (`docs/arch/telas.md` §17.3)"* é parada do `docs/arch/telas.md` §17.3, não do
 > §10.4. **Migration não para** (§10.4 item 1): o `sqlmigrate` vai no PR e o merge é manual.
 
-**— Endurecimento —**
-
-### T-051 · fechar a E7
-
-| | |
-|---|---|
-| **Etapa** | E7 |
-| **Modelo / esforço** | `opusplan` · `low` |
-| **Revisores** | os do projeto aplicáveis à etapa — no mínimo `revisor-de-seguranca` |
-| **Tipo** | `código` |
-| **Status** | `a fazer` |
-| **Merge** | `manual` |
-
-**Objetivo.** Os quatro passos da **T-047**: tela (`docs/arch/telas.md` §17.4); revisão local do recorte da última tag
-`etapa/*` até a `main`, mais a T-097 (#201; `docs/status.md` §16); `/code-review` local, rodado pela Thábata (obrigatório); sem
-bloqueante, tag `etapa/E7-fechada` e arquivar a tarefa.
-
-**Referência.** `docs/arch/telas.md` §17.4 · processo.
-
-**Pronto quando.** Revisão sem achado bloqueante; tag criada e no GitHub. Tela: não tem —
-processo.
-
-**Para se.** depois da T-040 e da T-041 e da T-070 e da T-071 e da T-072 e da T-073 e da T-074 e da T-075 e da T-076 e da T-077 e da T-078 e da T-079 e da T-097 · houver achado bloqueante. *(09/12/2026: a etapa só fecha com as tarefas dela terminadas — sem isto a fila rodava o fechamento antes)*
+*Fila vazia.*

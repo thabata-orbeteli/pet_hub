@@ -237,6 +237,16 @@ def test_fila_quebrada_e_apontada(tarefas, trecho):
     assert any(trecho in p for p in problemas), problemas
 
 
+def test_fila_vazia_so_passa_quando_diz_que_acabou():
+    """T-051: a última tarefa arquivada deixa a fila sem nenhuma. A linha declara; sem ela,
+    ou com um título que o script não leu, segue sendo erro."""
+    vazia = fila() + modulo_fila.FILA_VAZIA + "\n"
+    assert modulo_fila.conferir(vazia) == []
+    assert modulo_fila.conferir(fila())
+    assert modulo_fila.conferir(vazia + "\n### T-001: título fora do formato\n")
+    assert modulo_fila.conferir(vazia.replace("## Tarefas", "## A fazer"))
+
+
 def test_tipo_documento_e_codigo_passam():
     texto = fila(tarefa("T-001", "x", tipo="`documento`"), tarefa("T-002", "y", tipo="`código`"))
     assert modulo_fila.conferir(texto) == []
