@@ -604,10 +604,7 @@ não do pet) e aparece no painel de montagem das viagens.
 > **medição** que confirma "trânsito" no aviso de atraso: `agora − conclusão do atendimento
 > anterior da mesma van` acima dele (`notificacoes.md` §6.4).
 >
-> O campo **já existe** (`fornecedores/models.py`, migration
-> `fornecedores/0001`; `docs/status.md` §8) — **não há migration**. O que falta é valer para o
-> móvel: o comentário diz *"só relevante para FIXO"*, o `clean` não o exige no móvel e o seed só
-> o preenche em lojas fixas. Fila: **T-004** (seed) e **T-026** (comentário e `clean`).
+> O campo é de `fornecedores/models.py`, e o seed o preenche em toda unidade.
  
 #### 3.5.5 Fornecedor móvel: a vaga é a disponibilidade ✅
  

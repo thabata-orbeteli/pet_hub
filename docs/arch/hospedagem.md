@@ -146,7 +146,7 @@ quando falhar.**
 - **Deploy automático do `main`, só depois do CI verde**. **A porta do
   deploy é o CI, não o merge:** o `render.yaml` declara `autoDeployTrigger: checksPass` no
   `pethub-web`, e o Render só publica o commit da `main` cujos checks do GitHub passaram.
-  **Branch protection do GitHub não se aplica** — repo privado no plano free não tem —,
+  **Não há branch protection** (G50; no plano free, só com o repositório público) —
   então nada impede um commit vermelho de chegar à `main`; o que ele não faz é chegar à
   produção.
   - O CI roda também no **push da `main`**, não só no PR: é no commit da `main` que o
