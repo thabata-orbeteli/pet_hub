@@ -95,207 +95,80 @@ exatamente o que o operador precisa ver para as respostas de G27 e G28 existirem
 
 ### 17.6 Decisões de construção da C1 (infraestrutura das telas)
 
-Base, login e filtros de apresentação. Nenhuma função nova na camada de serviço (§17.3).
-
-- **`/` é o despacho por papel**, não uma página: `Membro` → agenda do dia, `PerfilCliente`
-  → busca (Membro primeiro — dono de pet shop que também é tutor cai no painel). Sem
-  nenhum vínculo: `is_staff` → Admin; o resto → **403**. A página de demonstração da E0
-  saiu. Agenda exige `Membro` e busca exige `PerfilCliente` (`contas/acesso.py`) — a
-  checagem é só de *vínculo*; isolamento entre empresas continua em `.para(membro)` (`docs/arch/seguranca-lgpd.md` §16.1).
-- **Filtros em `nucleo/templatetags/apresentacao.py`**: `reais`, `preco_item`,
-  `faixa_horario`. Estado que o banco garante impossível **levanta `ValueError`**, nunca
-  vira texto (`architecture.md` §4.23): `COBRADO` a 0 centavos, `INCLUSO` com preço (a célula crua de
-  `PrecoServico` — o filtro recebe o modo **efetivo**, `docs/arch/modelagem-dados.md` §3.4.9), `NAO_OFERECE`, valor
-  negativo e datetime *naive*.
-- **`FAIXA_HORARIO_MINUTOS = 10`** entra no registro de parâmetros (`architecture.md` §4.18). Hora sem zero
-  à esquerda, como `hora_parede`: `9h00–9h10`, `23h55–0h05`.
-- **`LANGUAGE_CODE = pt-br`**: sem isso o Admin e as mensagens de formulário do Django
-  saem em inglês para o tutor.
-- **Adiado, com o espaço reservado:** rate limit do login → **E7**; cadastro de cliente →
-  fora da E3.5 (cliente, pet e endereço nascem no Admin).
+- **`/` é o despacho por papel**: `Membro` → agenda do dia, `PerfilCliente` → busca (Membro primeiro). Sem vínculo:
+  `is_staff` → Admin; o resto → **403**. `contas/acesso.py` confere só o vínculo; o isolamento entre empresas é
+  `.para(membro)` (`docs/arch/seguranca-lgpd.md` §16.1).
+- **Filtros em `nucleo/templatetags/apresentacao.py`** (`reais`, `preco_item`, `faixa_horario`): estado que o banco garante
+  impossível **levanta `ValueError`**, nunca vira texto (`architecture.md` §4.23). `preco_item` recebe o modo **efetivo**
+  (`docs/arch/modelagem-dados.md` §3.4.9).
+- **`FAIXA_HORARIO_MINUTOS = 10`** (`architecture.md` §4.18). Hora sem zero à esquerda: `9h00–9h10`, `23h55–0h05`.
 
 ### 17.7 Decisões de construção da C2 (tela de busca)
 
-A tela chama `buscar_fornecedores` como está; nenhuma função nova na camada de serviço
-(§17.3). Filtros por GET (`endereco`, `pet`, `servico` repetível), URL compartilhável.
+Filtros por GET (`endereco`, `pet`, `servico` repetível), URL compartilhável.
 
-- **Pet e endereço são sempre do tutor logado (`docs/arch/seguranca-lgpd.md` §16.1):** id de outro cliente ou que não é
-  número é **404**, nunca "sem filtro". Sem `endereco`, vale o padrão (senão o primeiro).
-- **Serviço fora do catálogo aplicável ao pet é descartado, não 404.** O catálogo é da
-  plataforma (`servicos_aplicaveis`, §5.7), sem nada a isolar; e trocar de pet não pode deixar
-  um serviço bloqueado marcado quebrando a tela. Sem pet, `servico` é ignorado.
-- **Endereço sem região → "Ainda não atendemos esse endereço."** e a busca **não roda**
-  (nem grava `BuscaSemResultado`): a plataforma não sabe, então não promete (`docs/arch/modelagem-dados.md` §3.8.2).
-- **Próxima vaga sempre com dia da semana e data:** `terça, 13/10, 14h`. O horizonte é de 30
-  dias, e "terça, 14h" sozinho seria lido como "esta terça". Filtro `proxima_vaga`, tabela
-  fixa de dias (sem locale). Sem vaga: **"sem vaga aberta ainda"** — o móvel não sai da lista
-  (`docs/arch/modelagem-dados.md` §3.5.5.8).
-- **Preço só com pet e serviços**, direto do `preco_centavos` da composição. ✅ **Km, nota e
-  *"Ordenar por"* (T-039, 14/12/2026):** *"~N km do seu bairro"* no Pet Shop, a nota com 10+ ou
-  *"sem avaliações ainda"*, a ordem `Distância · Preço · Nota` com a opção desativada dizendo por
-  quê, e *"Distância a partir de"* no formulário (`docs/arch/modelagem-dados.md` §3.8.6).
-- **HTMX:** o formulário troca só `#resultados`; as caixas de serviço acompanham o pet por
-  *out-of-band swap* (`hx-swap-oob`, atributo, sem JS). A mesma URL devolve página ou
-  fragmento, então a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` (o
-  "voltar" do navegador) recebe a página inteira.
-- **Link do card** vai para `/fornecedores/<uuid>/carrinho/` (placeholder da C3) levando a query
-  efetiva. *O `uuid` público do `Fornecedor` (`architecture.md` §4.2), nunca a
-  PK sequencial — a rota com a PK dá 404.* *(14/12/2026, T-081)* O mesmo vale para o pet, o
-  endereço do tutor e a parada do Pet Móvel na busca, no carrinho e no horário: `?pet=`,
-  `?endereco=`, `carrinho/pets/<uuid>/`, os campos dos formulários e os `id` do HTML levam o
-  `uuid`; a PK dá 404. A sessão continua guardando a PK, do lado do servidor.
-- **Adiado:** o "último pet pré-selecionado" de quem já é cliente (`docs/produto.md`) — precisa da
-  última reserva, e reserva paga é E5.
+- **Pet e endereço são sempre do tutor logado:** id alheio ou malformado é **404**, nunca "sem filtro". Sem `endereco`, vale
+  o padrão, senão o primeiro.
+- **Serviço fora do catálogo aplicável ao pet é descartado, não 404** (§5.7). Sem pet, `servico` é ignorado.
+- **Endereço sem região → "Ainda não atendemos esse endereço."**, e a busca não roda (`docs/arch/modelagem-dados.md` §3.8.2).
+- **Próxima vaga sempre com dia da semana e data:** `terça, 13/10, 14h`. Sem vaga: **"sem vaga aberta ainda"**, e o móvel não
+  sai da lista (`docs/arch/modelagem-dados.md` §3.5.5.8).
+- **Preço só com pet e serviços.** Km, nota (10+, senão *"sem avaliações ainda"*) e ordem `Distância · Preço · Nota`, com a
+  opção desativada dizendo por quê: `docs/arch/modelagem-dados.md` §3.8.6.
+- **HTMX:** o formulário troca só `#resultados`, e as caixas de serviço vão por *out-of-band swap*. A mesma URL devolve
+  página ou fragmento: a resposta leva `Vary: HX-Request`, e `HX-History-Restore-Request` recebe a página inteira.
+- **A URL e o HTML levam o `uuid`** do fornecedor, do pet, do endereço e da parada (`architecture.md` §4.2); a PK dá 404. A
+  sessão guarda a PK, do lado do servidor.
+- **Adiado:** o "último pet pré-selecionado" de quem já é cliente (`docs/produto.md`).
 
 ### 17.8 E3.x6 — dados de demonstração (`seed_demo`)
 
-`python manage.py seed_demo` monta o cenário para olhar as telas no navegador. Ferramenta de
-desenvolvimento: nenhuma função nova na camada de serviço (§17.3), nenhuma migration. Tudo
-passa pelos serviços que existem — `declarar_parada` (lock e teto de vans), `criar_reserva`,
-`gerar_matriz`, `criar_endereco`, `criar_pet` — e o que não tem serviço (Empresa, Membro)
-passa por `full_clean()`.
+`python manage.py seed_demo` monta o cenário para olhar as telas. Tudo passa pelos serviços que existem (`declarar_parada`,
+`criar_reserva`, `gerar_matriz`…); o que não tem serviço passa por `full_clean()`. O cenário completo e o roteiro estão em
+`claude/testar-telas.md`.
 
-- **Recusa com `DEBUG=False`**, na primeira linha, antes de tocar o banco — o comando cria
-  usuário com senha conhecida. Tudo numa transação: falha no meio não deixa meia demonstração.
-- **Idempotente pela chave natural**, não por "apagar e refazer": cada peça é *procura, senão
-  cria pelo serviço*. Mesmo dia = nada novo; dia seguinte = só completa a janela de 7 dias. Célula
-  de preço que já existe não é tocada (o dono pode ter reajustado).
-- **Senha gerada a cada execução** (`secrets.token_urlsafe`) e impressa ao fim; usuário que
-  já existe **troca** de senha — a do banco não é recuperável, e assim o que está no terminal
-  sempre entra. Nenhuma senha no código. E-mails em `@pethub.test` (TLD reservado); CNPJs dos
-  dois móveis originais `9999999900010x`, com dígito verificador inválido — nunca colidem com
-  empresa real. *(A senha é uma só para todos os logins, e as empresas novas
-  usam CNPJ com dígito válido — ver abaixo.)*
-- **O cenário:** móvel 1 (duas vans, vaga de 120 min, São Bernardo) com banho, tosa higiênica
-  e corte de unhas — **incluso no banho** só no pequeno/longo (Shih Tzu), cobrado no médio/duplo
-  (Spitz); móvel 2 de **outra empresa**, sem nenhuma parada (*"sem vaga aberta ainda"*), com
-  preço próprio. Paradas nos próximos 7 dias, **o mesmo par de horários todo dia** (9h com 1
-  vaga, 14h com 2): blocos de 120 min não se sobrepõem, então rodar num dia seguinte não estoura
-  o teto de vans. A das 9h de amanhã é **lotada por uma reserva de um segundo cliente**
-  (`ocupante@pethub.test`, sem senha utilizável, não impresso), e a busca mostra a das 14h como
-  próxima vaga. O tutor da demonstração não nasce com reserva que não fez.
-- **A lotada é sempre "amanhã 9h"**, não uma parada fixa: a cada dia novo o comando lota a nova.
-  As antigas ficam como estão — são histórico, e `AGUARDANDO_PAGAMENTO` sem o worker rodando
-  não sai sozinha; é dado de demonstração, não de produção.
+- **Recusa com `DEBUG=False`** antes de tocar o banco. Tudo numa transação.
+- **Idempotente pela chave natural** (*procura, senão cria*): dia seguinte só completa a janela de 7 dias. Célula de preço,
+  reserva e `PoliticaCondicao` de fornecedor que já existia **não são tocadas**: o dono pode ter mexido.
+- **Uma senha por execução para todos os logins**, gerada e impressa ao fim; nenhuma senha no código. E-mails em
+  `@pethub.test`; CNPJ com dígito válido, nas raízes `999999xx`.
+- **Flags:** `--fixo` e `--movel` (sem flag, tudo; nunca apagam); **`--teste`** sozinha, senão `CommandError`.
+- **Autoverificação na transação, no banco todo:** Van e Veiculo nunca no mesmo fornecedor; nenhum agendamento com quem não
+  atende (G134); teto Σ vagas ≤ vans pela mesma `conferir_teto` do produto. Falha desfaz a carga inteira.
+- **Lotação de amanhã:** o ocupante (`ocupante@pethub.test`) reserva a parada das 9h e todos os horários do Banho & Cia, com
+  um pet por fornecedor, para não haver agendamento sobreposto. O tutor da demonstração não nasce com reserva que não fez.
+- **`deslocamento_medio_minutos` em todo móvel** do banco em que está nulo; valor declarado não é tocado.
 
-**Cenário ampliado — fixo e móvel.** O seed só criava móveis, e fixo é 95–98% do
-mercado: todo teste manual passava pela exceção. Agora são **8 empresas e 11 fornecedores**, e o
-cenário completo (fornecedores, pets, flags, logins) está em `claude/testar-telas.md`. Nenhuma
-regra de domínio, campo ou migration nova. O que muda no comando:
+**`--teste`, o cenário do teste do MVP.** Cria só o **Pet Shop Bom Pelo (demo)**, fixo com taxi dog, os 12 tutores (todos
+clientes dele) e o admin. ⚠️ **O Studio Pet Móvel não vem do seed** *(T-043, Thábata)*: o dono se cadastra pelo
+autocadastro depois da carga, e o seed não roda mais naquele banco.
 
-- **Flags `--fixo` e `--movel`.** Sem flag, ou as duas juntas, é tudo. A base (admin, tutor,
-  ocupante, pets, endereços) e a Empresa mista (Família Pet: uma loja FIXA e uma van MÓVEL) entram
-  com qualquer flag. Flag nunca apaga nada.
-- **Uma senha por execução, para todos os logins** — inclusive os de uma carga anterior que a flag
-  da vez não recriou, senão `--fixo` depois de uma carga completa deixaria os logins de móvel com a
-  senha antiga. A saída é a senha e a tabela *login · papel · empresa/unidade · cai em*.
-- **Autoverificação, dentro da transação:** Van e Veiculo nunca no mesmo fornecedor (nem Veiculo em
-  MOVEL, nem Van em FIXO); nenhum agendamento com profissional que não atende (G134: quem só
-  dirige); a unidade sem catálogo
-  com a matriz de fato vazia; e o teto Σ vagas ≤ vans em toda parada futura, **pela mesma
-  `conferir_teto` do produto** — não uma segunda cópia da desigualdade. Preço ≤ 0 **não** é
-  conferido: o `CHECK preco_servico_preco_positivo` o impede no banco, e a invariante mora num
-  lugar só (`architecture.md` §4.19). Qualquer falha é um `CommandError` com a lista, e a carga inteira é desfeita.
-  O banco todo é conferido, não só o que a execução criou.
-- **O fixo lotado.** O ocupante reserva, uma atrás da outra, todos os horários livres de
-  *amanhã* no Banho & Cia (`horarios_livres_fixo` + `criar_reserva`, com teto de iterações) — o
-  mesmo mecanismo da vaga lotada do móvel: reserva comum, em `AGUARDANDO_PAGAMENTO`. Os demais dias
-  ficam livres. O endereço que a van usa agora é o do ocupante **na cidade da parada**.
-- **Um pet do ocupante por fornecedor que ele ocupa** (Pipoca no Banho na Porta, Lola na Frota —
-  SCS, Cacau no Banho & Cia): o mesmo pet nos três teria agendamentos sobrepostos amanhã, um
-  cenário impossível. Um banco de dev populado antes desta mudança mantém a Pipoca nas reservas
-  que já existiam — o seed não altera reserva existente.
-- **`PoliticaCondicao` nunca fica sem linha** (`architecture.md` §4.9): o `Fornecedor.save()` já cria as três com
-  `atende=False`. O seed liga as que o cenário pede **só quando cria o fornecedor nesta
-  execução**; fornecedor que já existia **não é tocado**. "Estado padrão" e "o dono revogou" têm
-  o mesmo valor (`atende=False`, 0 min), então o seed não tem como saber o que é dele e o que o
-  dono mexeu.
-- **CNPJ novo com dígito verificador válido** e determinístico. Troca consciente: a garantia de
-  nunca colidir com empresa real passa a ser só *improvável* (raízes `999999xx`), o que é aceitável
-  num banco de desenvolvimento que o comando recusa tocar fora de `DEBUG`.
-- **Taxi dog por bairro** (`docs/arch/modelagem-dados.md` §3.8.3). O Banho & Cia declara
-  `TAXI_DOG` em todos os bairros ativos de Santo André. As duas lojas com veículo ganham
-  `deslocamento_medio_minutos` e `teto_tempo_fora_minutos` (`docs/arch/modelagem-dados.md` §3.5.4), sem os quais a antecedência
-  mínima do taxi dog fica indefinida.
-- **Raça ausente.** "São Bernardo" não está na tabela fechada de raças (`docs/arch/modelagem-dados.md` §3.3); o pet gigante do
-  cenário é SRD de pelagem dupla declarada. Nenhuma raça foi criada.
-
-**Cenário do teste do MVP — `--teste`.** O teste não oficial (`architecture.md` §6, 15/11)
-ganha um cenário próprio, separado do de dev. Os dois convivem no mesmo banco. Detalhe e roteiro
-por perfil e aparelho em `claude/testar-telas.md`. Continua sem função nova na camada de serviço,
-sem migration e sem campo novo.
-
-- **Flag própria, sozinha.** `--teste` cria só o fixo inventado, os tutores e o admin.
-  Com `--fixo` ou `--movel` dá `CommandError`. O ambiente de demonstração (T-005/T-043) roda só
-  esse cenário, sem os casos de borda do cenário de dev na busca de Santo André.
-- ✅ **O Studio Pet Móvel não vem do seed** *(T-043, 19/12/2026 — perfis do teste de 09/12,
-  Thábata)*. O dono se cadastra sozinho pelo autocadastro, depois da carga, e o seed não roda
-  mais naquele banco. Até a T-043, o `--teste` criava um Studio fictício (vaga de 60 min, 3
-  vans, paradas só em Santo André), que apareceria na busca ao lado do real.
-- **Pet Shop Bom Pelo (demo), fixo com taxi dog.**
-  - Tem veículo, motorista (quem dirige; desde a G134, o Paulo atende e dirige), deslocamento, teto e `TAXI_DOG` nos bairros de Santo André.
-  - As reservas saem sem taxi dog (T-011).
-- **Equipe como `OPERADOR`.** Banhista, motorista e equipe da van entram como `Membro` OPERADOR da
-  unidade (`architecture.md` §6, 15/11). O `Profissional` continua sem `user` (`docs/arch/roadmap.md` §8.3).
-- **Reservas dos próprios tutores, escolhidas pela data.**
-  - O pet de cada horário sai de `data.toordinal()`, não da distância de hoje: num dia seguinte a
-    escolha dos dias que já estavam na janela se repete.
-  - A carga pula o pet que já tem agendamento naquele fornecedor naquele dia, **em qualquer
-    status**: reserva cancelada pela tela não volta.
-  - A carga também pula a parada sem vaga para todos: alguém pode ter reservado pela tela.
-  - Desde a T-043 os 12 tutores são todos clientes do fixo.
-  - Tudo fica em `AGUARDANDO_PAGAMENTO`: o "Recebi o Pix" é da T-017.
-- **`deslocamento_medio_minutos` em todo móvel**.
-  - Cada carga, nos dois cenários, preenche o campo **no banco inteiro**, só onde está nulo.
-  - Valor declarado não é tocado.
-  - Por quê: os móveis de um banco de dev carregado antes do campo ficariam sem ele.
-  - O comentário e o `clean` do model continuam com a T-026 (`docs/arch/modelagem-dados.md` §3.5.4.5).
+- **Equipe como `OPERADOR`** da unidade; o `Profissional` continua sem `user` (`docs/arch/roadmap.md` §8.3).
+- **O pet de cada horário sai de `data.toordinal()`**, para a escolha se repetir no dia seguinte. A carga pula o pet que já
+  tem agendamento no fornecedor naquele dia, **em qualquer status** (cancelada pela tela não volta), e a parada sem vaga.
 
 ### 17.9 Decisões de construção da C3 (carrinho)
 
-`/fornecedores/<uuid>/carrinho/` troca o placeholder da C2: um bloco por pet, preço de
-`compor_atendimento`, caixa de observação (`catalogo-servicos.md` §6.2). Nenhuma função nova na
-camada de serviço (§17.3), nenhum model, nenhuma migration.
+`/fornecedores/<uuid>/carrinho/`: um bloco por pet, preço de `compor_atendimento`, caixa de observação
+(`catalogo-servicos.md` §6.2).
 
-- **Estado na sessão do Django, chave por fornecedor** (`carrinho:<uuid>` — o `uuid` público), em
-  `agendamentos/carrinho.py` — camada HTTP, como `contas/acesso.py`. Guarda **ids** (pet, serviços)
-  e a observação. **Toda leitura re-filtra:** pet que não é do tutor some (`docs/arch/seguranca-lgpd.md` §16.1, mesmo com sessão
-  adulterada) e serviço que o fornecedor deixou de oferecer também. Rascunho do tutor, não dado:
-  a reserva só nasce no checkout.
-- **Busca → carrinho por redirect.** O link do card (`?pet=…&servico=…`) põe o pet no carrinho com
-  os serviços do filtro e **redireciona para a URL limpa** — senão recarregar reaplicaria o filtro
-  por cima do que o tutor mudou. Link sem serviço **não apaga** o que já estava marcado. O
-  `endereco` da busca fica guardado na sessão
-  (§17.10) — quem escolhe onde continua sendo a tela de horário, que o confere contra a cidade.
-- **Pet alheio é 404 em toda porta** (adicionar, atualizar, remover, `?pet=`); pet do tutor que não
-  está no carrinho também é 404 no POST do bloco.
-- **O botão "Escolher horário" e o total só existem com TODOS os pets compondo** (≥ 1 serviço, sem
-  recusa): reserva com mais de um pet é tudo ou nada, e a expectativa nasce certa. Pet sem
-  serviço mostra o que falta; recusa da composição (`ReservaInvalida`, ex.: condição não atendida)
-  é a mensagem do bloco, nunca 500. A composição usa `hoje_parede()` como data — a reserva reconfere
-  na data real do atendimento (R4), como na busca.
-- **HTMX:** o formulário do bloco é o estado inteiro do pet (serviços + observação). A resposta
-  traz só o preview, com o rodapé (total + botão) por *out-of-band swap*; **a caixa de texto fica
-  fora do alvo do swap**, para o que o tutor digita não se perder. Sem JavaScript, o mesmo
-  formulário faz POST e volta ao carrinho (`<noscript>`).
-- **Observação:** pré-preenchida por `ultima_observacao(pet)` **uma vez, na entrada do pet** —
-  depois vale o que o tutor deixou, inclusive vazio. `maxlength` = `OBSERVACAO_MAX_CARACTERES`; no
-  servidor a quebra de linha vira `\n` antes de contar (o navegador conta 1 e envia `\r\n`, 2),
-  e texto acima do limite **não é gravado** e avisa no bloco.
-- ✅ **A linha *"↩ repetido do atendimento"* (§6.2) sai sem data** — §17.11.
-  `ultima_observacao` devolve só o texto e vale **qualquer status, inclusive `EXPIRADO`** —
-  "atendimento de 02/08" de uma reserva que nunca aconteceu seria texto falso. A caixa já vem
-  preenchida, que é o que importa ao tutor.
-- **Fora do recorte:** a escolha de horário é a C4 (§17.10) — `/fornecedores/<uuid>/horario/` só
-  abre com o carrinho pronto.
+- **Estado na sessão, chave por fornecedor** (`carrinho:<uuid>`, `agendamentos/carrinho.py`): ids e observação. **Toda leitura
+  re-filtra**: pet que não é do tutor e serviço que o fornecedor deixou de oferecer somem.
+- **Busca → carrinho por redirect** para a URL limpa, senão recarregar reaplicaria o filtro. Link sem serviço não apaga o que
+  estava marcado. O `endereco` da busca fica na sessão (§17.10).
+- **Pet alheio, ou do tutor mas fora do carrinho, é 404 em toda porta.**
+- **"Escolher horário" e o total só existem com TODOS os pets compondo** (≥ 1 serviço, sem recusa): reserva é tudo ou nada.
+  Recusa da composição é a mensagem do bloco, nunca 500. A data é `hoje_parede()`; a reserva reconfere na real (R4).
+- **HTMX:** a resposta traz só o preview, com o rodapé por *out-of-band swap*; **a caixa de texto fica fora do alvo do swap**.
+  Sem JavaScript, o mesmo formulário faz POST e volta (`<noscript>`).
+- **Observação:** pré-preenchida por `ultima_observacao(pet)` **uma vez, na entrada do pet**; depois vale o que o tutor
+  deixou, inclusive vazio. No servidor a quebra de linha vira `\n` antes de contar; texto acima do limite não é gravado.
+- **A linha *"↩ repetido do atendimento"* sai sem data**: a observação pode vir de uma reserva `EXPIRADO`.
 
 ### 17.10 Decisões de construção da C4 (escolha de horário)
 
-`/fornecedores/<uuid>/horario/` troca o placeholder: as vagas do móvel por dia, em faixa, com o
-multi-pet tudo-ou-nada (`docs/arch/concorrencia-agenda.md` §10.5). Só **lê** `vagas_livres_movel`, `janela_de_antecedencia` e
-`cabe_na_vaga`, como estão — nenhuma função nova na camada de serviço (§17.3), nenhum model,
-nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada HTTP como o
-`carrinho.py`.
+`/fornecedores/<uuid>/horario/`, com a grade em `agendamentos/horario.py` (camada HTTP). O multi-pet é tudo ou nada
+(`docs/arch/concorrencia-agenda.md` §10.5).
 
 - **A grade é a do checkout.** Horário só aparece dentro de `janela_de_antecedencia()` (bordas
   inclusivas: 9h30 com o relógio em 9h) e com vaga **e** van livres; parada lotada não vira botão
@@ -348,19 +221,8 @@ nenhuma migration. A montagem da grade mora em `agendamentos/horario.py`, camada
   serviço ou observação não derruba. POST de parada de outro fornecedor, pet alheio ou fora do
   carrinho é 404 e **nada é guardado**; parada que não cabe mais os pets vira *"Esse horário não
   está mais disponível — escolha outro."*. POST → redirect (recarregar não reenvia).
-- **"Revisar e confirmar"** leva a `/fornecedores/<uuid>/confirmar/`, **placeholder da C5**: só abre
-  com carrinho pronto e escolha vigente.
-- **Fixo:** *"Este pet shop ainda não recebe agendamento pelo Pet Hub."* — a mensagem é uma
-  **dívida da E3.5** (G45), não uma decisão de produto: o fixo, o taxi dog e a
-  distância em km são MVP (§17.11.4).
-- **A constraint do banco manda na grade de teste:** `parada_movel_na_grade` só aceita horário em
-  múltiplo de 30 min, então a borda de antecedência testável é 9h00 (fora) × 9h30 (dentro).
-- **Para a C5:** `criar_reserva` reconfere tudo sob lock e levanta `HorarioIndisponivel` /
-  `HorarioOcupado`, que viram a mensagem da grade. O que acontece com o pet que ficou de fora num
-  `[Só Thor]`: ✅ continua no carrinho, e a "Reserva criada" oferece *"Agendar {o pet}"*
-  (acima, itens a–g). E `IDOSO` é derivado na
-  **data da parada** (R4): pode recusar no checkout o que o carrinho (que compõe em `hoje_parede()`)
-  aceitou.
+- **`criar_reserva` reconfere tudo sob lock**: `HorarioIndisponivel` e `HorarioOcupado` viram a mensagem da grade. O `IDOSO` é
+  derivado na **data da parada** (R4), e pode recusar no checkout o que o carrinho aceitou.
 
 ### 17.11 Telas validadas
 

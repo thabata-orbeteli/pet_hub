@@ -2,8 +2,8 @@
 
 `scripts/so_documento.py` decide pelo diff: só `.md` em `docs/` ou `claude/` é
 documento — pula a suíte e roda as verificações de documento (a leitura da
-`docs/fila.md`). Qualquer outro arquivo, inclusive em `.claude/`, `scripts/` ou
-`tests/`, roda a suíte. Na dúvida (nada mudou, git falhou), roda a suíte.
+`docs/fila.md`). Nos outros, `scripts/testes_afetados.py` escolhe os testes que citam o que
+mudou. Na dúvida (nada mudou, nenhum teste cita, git falhou), roda a suíte.
 
 O CI continua rodando a suíte inteira em todo PR, e o portão continua exigindo o
 CI verde — `test_o_ci_continua_rodando_a_suite_inteira_sempre`.
@@ -24,6 +24,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "scripts"))
 import fila as modulo_fila  # noqa: E402
 import so_documento  # noqa: E402
+import testes_afetados  # noqa: E402
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="o script é sh")
 
@@ -76,7 +77,7 @@ def repo(tmp_path):
     _git(tmp_path, "clone", "-q", str(origin), "clone")
     clone = tmp_path / "clone"
     (clone / "scripts").mkdir()
-    for nome in ("so_documento.py", "fila.py", "testes-da-mudanca.sh"):
+    for nome in ("so_documento.py", "testes_afetados.py", "fila.py", "testes-da-mudanca.sh"):
         shutil.copy2(RAIZ / "scripts" / nome, clone / "scripts" / nome)
     (clone / "docs").mkdir()
     (clone / "docs" / "fila.md").write_text(fila(tarefa("T-001", "x")), encoding="utf-8")
@@ -87,7 +88,7 @@ def repo(tmp_path):
     (bin_ / "pytest").write_text('#!/bin/sh\necho "$@" > "$(dirname "$0")/../../chamou-pytest"\n')
     (bin_ / "pytest").chmod(0o755)
     (bin_ / "python").symlink_to(sys.executable)
-    (clone / ".gitignore").write_text(".venv/\nchamou-*\n", encoding="utf-8")
+    (clone / ".gitignore").write_text(".venv/\nchamou-*\n__pycache__/\n", encoding="utf-8")
     _git(clone, "add", ".")
     _git(clone, "commit", "-q", "-m", "inicial")
     _git(clone, "push", "-q", "-u", "origin", "HEAD:main")
@@ -95,8 +96,8 @@ def repo(tmp_path):
     return clone
 
 
-def rodar_testes(clone):
-    return subprocess.run(["scripts/testes-da-mudanca.sh"], cwd=clone,
+def rodar_testes(clone, *args):
+    return subprocess.run(["scripts/testes-da-mudanca.sh", *args], cwd=clone,
                           env=ENV_SEM_GIT | IDENTIDADE, capture_output=True, text=True,
                           timeout=60)
 
@@ -212,6 +213,104 @@ def test_vermelho_da_suite_sai_vermelho(repo):
     (repo / "app.py").write_text("x = 9\n", encoding="utf-8")
 
     assert rodar_testes(repo).returncode == 3
+
+
+# --- só os testes afetados ----------------------------------------------------------------
+
+
+@pytest.fixture
+def repo_com_testes(repo):
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_app.py").write_text("import app\n", encoding="utf-8")
+    (repo / "tests" / "test_outro.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "testes")
+    _git(repo, "push", "-q", "origin", "HEAD:main")
+    return repo
+
+
+def _argumentos(repo):
+    return [a for a in (repo / "chamou-pytest").read_text().split() if not a.startswith("-")]
+
+
+def test_codigo_roda_so_os_testes_que_o_citam(repo_com_testes):
+    (repo_com_testes / "app.py").write_text("x = 2\n", encoding="utf-8")
+
+    r = rodar_testes(repo_com_testes)
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _argumentos(repo_com_testes) == ["tests/test_app.py"]
+    assert "o CI roda a suíte completa" in r.stdout
+
+
+def test_argumento_acrescenta_um_teste_aos_afetados(repo_com_testes):
+    (repo_com_testes / "app.py").write_text("x = 2\n", encoding="utf-8")
+
+    rodar_testes(repo_com_testes, "tests/test_outro.py")
+
+    assert _argumentos(repo_com_testes) == ["tests/test_app.py", "tests/test_outro.py"]
+
+
+def test_tudo_roda_a_suite_completa(repo_com_testes):
+    (repo_com_testes / "app.py").write_text("x = 2\n", encoding="utf-8")
+
+    r = rodar_testes(repo_com_testes, "--tudo")
+
+    assert _argumentos(repo_com_testes) == []
+    assert "suíte completa" in r.stdout
+
+
+def test_dependencia_nova_roda_a_suite_completa_mesmo_com_argumento(repo_com_testes):
+    (repo_com_testes / "app.py").write_text("x = 2\n", encoding="utf-8")
+    (repo_com_testes / "requirements.txt").write_text("django\n", encoding="utf-8")
+
+    r = rodar_testes(repo_com_testes, "tests/test_outro.py")
+
+    assert _argumentos(repo_com_testes) == []
+    assert "requirements.txt afeta todos os testes" in r.stderr
+
+
+TESTES_FALSOS = {
+    "test_a.py": "from agendamentos import (\n    services, views)\n",
+    "test_b.py": "from agendamentos.services import reserva\n",
+    "test_c.py": "import pets.views\n",
+    "test_d.py": "assert 'painel/agenda.html'\n",
+    "test_frontend.py": "",
+}
+
+
+@pytest.mark.parametrize("arquivos, testes, sem_teste", [
+    (["agendamentos/views.py"], ["test_a.py"], []),  # `views` de outro app não conta
+    (["agendamentos/services/reserva.py"], ["test_b.py"], []),
+    (["agendamentos/services/__init__.py"], ["test_a.py", "test_b.py"], []),
+    (["templates/painel/agenda.html"], ["test_d.py", "test_frontend.py"], []),
+    (["tests/test_c.py", "docs/status.md"], ["test_c.py"], []),
+    (["pets/views.py", "pets/migrations/0002_x.py", "pets/urls.py"], ["test_c.py"], []),
+    (["pets/views.py", "agendamentos/novo.py"], ["test_c.py"], ["agendamentos/novo.py"]),
+])
+def test_quais_testes_a_mudanca_afeta(tmp_path, arquivos, testes, sem_teste):
+    (tmp_path / "tests").mkdir()
+    for nome, texto in TESTES_FALSOS.items():
+        (tmp_path / "tests" / nome).write_text(texto, encoding="utf-8")
+
+    assert testes_afetados.afetados(arquivos, tmp_path) == (
+        [f"tests/{t}" for t in testes], sem_teste)
+
+
+@pytest.mark.parametrize("arquivos", [
+    ["config/settings.py", "tests/test_a.py"],
+    ["requirements-dev.txt"],
+    ["tests/conftest.py"],
+    ["agendamentos/novo.py"],  # nenhum teste fala da mudança
+    ["pets/migrations/0002_x.py"],
+    ["tests/test_apagado.py"],
+])
+def test_na_duvida_a_suite_completa(tmp_path, arquivos):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_a.py").write_text("", encoding="utf-8")
+
+    with pytest.raises(testes_afetados.SuiteCompleta):
+        testes_afetados.afetados(arquivos, tmp_path)
 
 
 # --- a verificação da fila -------------------------------------------------------------

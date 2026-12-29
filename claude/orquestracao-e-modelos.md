@@ -10,87 +10,37 @@
 
 ## 1. Onde decidir × onde construir — e o teto
 
-**A regra do `architecture.md` §12: planejar aqui, construir no Claude Code.**
-
-⚠️ **Planejar no app não pesa na janela do terminal, mas pesa no teto do plano.** São duas
-coisas diferentes:
+**Decide-se no app (Project); constrói-se no Claude Code** (`architecture.md` §12).
 
 | | O que é | Compartilhado? |
 |---|---|---|
 | **Janela de contexto** | o que a sessão enxerga agora | **não** — cada sessão tem a sua |
 | **Teto do plano** | o limite de 5h e o semanal | ⚠️ **sim** — app e Claude Code, mesmo pool |
 
-O ganho de decidir aqui: não sujar a janela do terminal, e não transformar
-discussão em migration errada. Muda só o **quando** — conversa longa de manhã reduz o que
-sobra para o Claude Code à noite.
-
 ### 1.1 Onde o plan mode entra
 
-```
-AQUI (app)      decide O QUÊ e POR QUÊ          → vira parágrafo em docs/
-     ↓
-CLAUDE CODE
-  plan mode     decide COMO, com o código real  → Opus
-     ↓ você aprova
-  execução      escreve                          → Sonnet
-     ↓
-  hooks         pytest verde, sem segredo
-  revisores     julgam contra o documento
-```
+O app decide **o quê e por quê** (vira parágrafo em `docs/`); o plan mode decide **como**, com o código real; a execução
+escreve; hooks e revisores conferem. **Plan mode é o único lugar onde o plano encontra o código que existe.** No fallback
+(§10.1), é ele que liga o `opusplan`: sem ele, a sessão fica em Sonnet o tempo todo.
 
-**Plan mode é o único lugar onde o plano encontra o código que existe.** Daqui eu raciocino
-sobre o `docs/arch/financeiro.md` §14, mas não sei que o `services.py` já tem uma função de recomposição.
+### 1.2 Plan mode e modo de permissão são independentes
 
-⚠️ **No fallback (§10.1), é ele que liga o `opusplan`.** Sem plan mode, a sessão fica em Sonnet o tempo todo.
-
-### 1.2 Os dois eixos são independentes — e confundi-los custa caro
-
-Plan mode e modo de permissão são **momentos diferentes da mesma tarefa**, não alternativas:
-
-| | O que é | Quando acontece |
-|---|---|---|
-| **Plan mode** | fase em que ele só lê e propõe | **antes** · não escreve, não pergunta nada |
-| **Modo de permissão** | quanto ele pergunta enquanto escreve | **depois** do plano aprovado |
-
-**Toda aprovação da fase de execução é repetição, não decisão.** A decisão foi aprovar o
-plano, uma vez. Aprovar trinta escritas de arquivo depois disso não acrescenta julgamento —
-só atrito. Foi essa constatação que motivou o §4.3.
+O plan mode vem **antes** (só lê e propõe); o modo de permissão vale **depois** do plano aprovado. Aprovar o plano é a
+decisão; aprovar trinta escritas depois é repetição — daí o §4.3.
 
 ---
 
 ## 2. O princípio: três instrumentos, não um
 
-```
-SKILL     age ENQUANTO escreve   →  "escreva assim"
-AGENTE    age DEPOIS de pronto   →  "isso que você escreveu está errado aqui"
-HOOK      age NA PORTA           →  "não passa"
-```
-
 | | Quando roda | Custo | Use quando |
 |---|---|---|---|
-| **Hook** | sozinho, sempre | **zero token** | a checagem é mecânica: `pytest`, grep de segredo, lembrete |
-| **Skill** | quando o assunto aparece | contexto **todo turno** | é procedimento seguido **enquanto escreve** |
-| **Subagente** | você chama | **uma janela por invocação** | precisa de **julgamento contra documento** |
+| **Hook** — *"não passa"* | sozinho, sempre | **zero token** | a checagem é mecânica: `pytest`, grep de segredo, lembrete |
+| **Skill** — *"escreva assim"* | quando o assunto aparece | contexto **todo turno** | é procedimento seguido **enquanto escreve** |
+| **Subagente** — *"isso está errado aqui"* | você chama | **uma janela por invocação** | precisa de **julgamento contra documento** |
 
-> **A regra:** se dá para ser hook, seja hook. Se não, skill. Só vira agente o que exige
-> ler um documento e formar juízo.
-
-> ⚠️ **O teste de todo agente novo: qual documento ele citaria?** `revisor-financeiro` cita
-> o `docs/arch/financeiro.md` §14. Um "backend-developer" citaria nada — só teria opinião. Foi por isso que os 100
-> subagentes por cargo do VoltAgent saíram: **descrevem outro stack e começam frios**, e
-> começar frio é vantagem para revisar e defeito para construir.
-
-### 2.1 Onde os papéis realmente moram
-
-| Papel | Onde existe |
-|---|---|
-| **PM / Produto** | app (`product-management`) + o `docs/produto.md`, que é o PRD. Braço no repo: `guarda-de-escopo` |
-| **Arquiteto** | as conversas aqui — e o resultado são as 1.919 linhas do `architecture.md` |
-| **Backend** | **a sessão principal**, com os docs e as skills. É quem constrói |
-| **Frontend** | a mesma sessão — HTMX e Tailwind dentro do Django. UX vem dos mocks validados (`docs/mocks/`) + `docs/marca-identidade.md` |
-| **QA** | hooks + skills + os revisores + TDD do `superpowers`. **Não é uma pessoa, é a rede** |
-| **Segurança** | `security-guidance` (OWASP genérico) + `revisor-de-seguranca` (o que só este projeto tem) |
-| **DevOps** | `docs/arch/hospedagem.md` §13 fechado; deploy automático do `main` |
+> **A regra:** se dá para ser hook, seja hook. Se não, skill. Só vira agente o que exige ler um documento e formar juízo.
+> **O teste de todo agente novo: qual documento ele citaria?** Agente por cargo ("backend-developer") não cita nenhum — só
+> teria opinião, e começar frio é vantagem para revisar e defeito para construir.
 
 ---
 
@@ -122,41 +72,29 @@ não é achado; *"reserva de R$ 290 com 3 pets deixa 1 centavo órfão"* é.
 
 ### 3.1 ⚠️ A disciplina de uso importa mais que a lista
 
-Com sete, o risco deixa de ser falta de cobertura e passa a ser **gastar sete janelas num
-commit de duas linhas**.
+Cada revisor é uma janela inteira a mais. Chame o mínimo que cobre o risco:
 
 | Situação | Quem chamar |
 |---|---|
-| Commit comum | `revisor-de-codigo` + `revisor-de-testes` |
-| Toca permissão, dado pessoal ou segredo | **+** `revisor-de-seguranca` |
-| Toca agenda, dinheiro ou notificação | **+** o revisor do domínio |
+| Correção pequena, com teste que falhava antes dela | só o revisor do domínio tocado; sem domínio, nenhum |
+| Funcionalidade ou regra nova | `revisor-de-codigo` + `revisor-de-testes`, **+** o do domínio |
+| Domínio: permissão, dado pessoal ou segredo | `revisor-de-seguranca` |
+| Domínio: agenda, dinheiro ou notificação | `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` |
+| **Segunda rodada**, depois de corrigir um bloqueante | **só quem bloqueou**, lendo só o que mudou |
 | Tarefa nova, em plan mode | `guarda-de-escopo` **antes** |
 
-**Nunca todos.** Dois é o normal; quatro é o pico numa mudança de E5.
+**Nunca todos.** Dois é o normal; quatro é o pico.
 
 ### 3.1.1 ⚠️ Quando NÃO chamar revisor
 
-**Esta é a maior alavanca de tempo e de teto do projeto, maior que o modo de permissão.**
-Dois revisores por commit são duas janelas a mais por commit, e o teto é compartilhado com
-o app (§1).
+**Pule os revisores em:** template e HTML · CSS e classe de Tailwind · migration de **um** campo, sem constraint ·
+renomeação, docstring, comentário · ajuste de texto de interface · documento.
 
-**Pule os revisores em:**
+**Chame sempre o do domínio em:** agenda, dinheiro, notificação, permissão, dado pessoal, constraint de banco, qualquer
+coisa que envolva concorrência.
 
-- template e HTML
-- CSS e classe de Tailwind
-- migration de **um** campo, sem constraint
-- renomeação, docstring, comentário
-- ajuste de texto de interface
-
-**Chame sempre em:** agenda, dinheiro, notificação, permissão, dado pessoal, constraint de
-banco, qualquer coisa que envolva concorrência.
-
-> **O critério é um só:** *o teste pegaria esse erro?* Se pega, o revisor é redundante — o
-> hook já roda `pytest`. Se não pega, o revisor é a única rede.
-
-> ⚠️ **Dois revisores por commit são duas janelas a mais por commit.** É o preço de "tudo
-> revisado" — e é o que pode empurrar o Max para antes da E5. Se o teto apertar na E2, é
-> isso, e é a rede funcionando.
+> **O critério é um só:** *o teste pegaria esse erro?* Se pega, o revisor é redundante. Se não pega, o revisor é a única
+> rede.
 
 ---
 
@@ -164,105 +102,56 @@ banco, qualquer coisa que envolva concorrência.
 
 ### 4.1 Hooks — zero token, rodam sempre
 
-| Hook | Faz | Status |
-|---|---|---|
-| **pre-commit** | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita | ✅ `.githooks/pre-commit` |
-| **lembrete de etapa** | imprime a próxima tarefa da fila, com o modelo/esforço do `escolher_modelo`, e uma linha de regras na abertura da sessão | ✅ §4.2 · **lê a `docs/fila.md`** (§10) |
-
-> O grep de segredo **não é um hook separado** — vive dentro do pre-commit, como primeiro
-> passo, porque a ordem é do mais barato ao mais caro (`ambiente-desenvolvimento.md`).
+| Hook | Faz |
+|---|---|
+| **pre-commit** (`.githooks/pre-commit`) | grep de segredo no diff → `ruff check .` → `pytest`; teste vermelho não commita |
+| **pre-push** (`.githooks/pre-push`) | recusa push na `main` (§4.3) |
+| **lembrete de etapa** (`.claude/hooks/lembrete-etapa.sh`) | a próxima tarefa da fila, com modelo e esforço, na abertura da sessão (§4.2) |
 
 ### 4.2 Hook de lembrete de etapa
 
-É **pré-requisito** do §4.3, não um conforto.
+É **pré-requisito** do §4.3: com o modo `auto`, a sessão abre pronta para escrever, e nada mais lembra o plan mode. Vive no
+escopo do repositório, para o Carlos e o Rafael receberem o mesmo lembrete.
 
-**O problema que ele resolve:** com `defaultMode` em `auto`, a sessão **abre pronta
-para escrever**. Nada mais obriga a passar por plan mode. A chuva de aprovações estava
-funcionando acidentalmente como lombada; tirando ela, precisa de outra.
+**O que ele imprime** — curto, porque entra em toda sessão:
 
-> ⚠️ **Só no fallback (§10.1):** sem plan mode o `opusplan` não liga, ou seja, **o Sonnet
-> planeja e escreve sem ninguém perceber** (§1.1). No regime Max o modelo vem do
-> `escolher_modelo`, não do plan mode.
+1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, **pulando a que já tem branch
+   `origin/tarefa/T-0xx-*`** e listando as puladas (§10.3). Faz `git fetch --prune` com prazo de 10 s; fetch que falha vira
+   aviso. A branch da própria sessão não conta;
+2. o **modelo e o esforço do `escolher_modelo`** (§10.1), com o motivo; o hook importa a função, não a copia;
+3. se a tarefa for *"fechar …"*, o aviso do §10.6;
+4. uma linha com as regras.
 
-```
-.claude/hooks/lembrete-etapa.sh     o script, versionado
-.claude/settings.json               registra o hook em SessionStart
-docs/fila.md                        a fonte: próxima tarefa, etapa, campos da tarefa
-scripts/fila.py                     leitura da fila e das branches remotas (a do --proxima)
-scripts/rodar_fila.py               escolher_modelo — a regra do modelo, importada pelo hook
-```
-
-**O que ele imprime** — curto, porque entra em toda sessão; o texto das regras mora aqui:
-
-1. a **próxima tarefa `a fazer`** da `docs/fila.md`, na ordem física, com id, título e etapa
-   — **pulando a que já tem branch `origin/tarefa/T-0xx-*`**, e com a linha
-   *"Em PR / em andamento"* listando as puladas (§10.3). O hook faz
-   `git fetch --prune` com prazo de 10 s; fetch que falha vira aviso e a checagem usa as refs
-   que já tem. A branch em que a sessão está não conta — é a da própria tarefa;
-2. o **modelo e o esforço que o `escolher_modelo` decide** para a tarefa, com o motivo, e
-   sempre *"Rode /model {modelo} e /effort {esforço} antes do /proxima-tarefa"* — a mesma
-   regra do `rodar-fila` (§10.1); o hook importa a função, não a copia;
-3. se a tarefa for *"fechar …"*: **"⚠️ Fechamento de etapa: /code-review (a Thábata roda) +
-   revisores do projeto"**, com o esforço alto e o revisor de domínio da E4 (`revisor-de-agenda`) e
-   da E6 (`revisor-de-notificacoes`) (§10.6);
-4. uma linha: *"Regras: plan mode · /clear entre tarefas · revisores §3.1.1 · parada §10.4 —
-   claude/orquestracao-e-modelos.md"*.
-
-Sem tarefa `a fazer` (fila vazia ou só `parado`), **avisa** e lista as paradas; tarefa sem
-"Modelo / esforço" legível vira aviso de formato; erro de leitura, ou o `escolher_modelo` que
-não importa, vira aviso, nunca traceback na abertura da sessão. Sem `docs/fila.md` (sessão
-fora do repositório), sai quieto. Testes em `tests/test_lembrete_etapa.py`.
-
-> ⚠️ **Hook em escopo de repositório, não de usuário.** A etapa é deste projeto, e assim o
-> Carlos e o Rafael recebem o mesmo lembrete. Mesmo critério dos subagentes (§3).
+Fila vazia, formato ilegível ou erro de leitura viram aviso, nunca traceback; sem `docs/fila.md`, sai quieto. Testes em
+`tests/test_lembrete_etapa.py`.
 
 ### 4.3 Modo de permissão — `auto` + allowlist
 
-> ✅ **O modo padrão é `auto`.** **O que segura é** o `deny` (abaixo), o pre-commit e o CI. O
-> modo `auto` deixa um classificador decidir o que pedir; ele **não substitui** o `deny`, que
-> vale antes dele. **`bypassPermissions` está descartado** (último parágrafo desta seção).
->
-> ⚠️ **Duas regras de projeto acompanham o `auto`:** (1) o `deny` do §4.3 tem de valer **em
-> `auto`** — conferido com `/permissions`, e se não valer a decisão cai; (2) **o merge de PR
-> do MCP do GitHub passa pelo portão do merge** — um hook `PreToolUse`
-> (`.claude/hooks/portao-merge.py`) que libera sem toque só tarefa `auto` e pergunta no resto
-> (§10.5). Não é regra `ask`: regra de permissão não separa `auto` de `manual` (casa o nome
-> da tool, não o PR), e **um hook que responde `allow` não vence uma regra `ask`** — testado
-> em `claude -p`. Também testado: o `ask` do hook vence um `allow` de regra (o `allow` do
-> `settings.local.json` não fura o portão).
+> **O que é irreversível vai para `deny`. O que é repetitivo vai para `allow`.** O modo padrão é `auto`, e quem segura é o
+> `deny`, o pre-commit e o CI: checagem automática não cansa, e a pessoa que aprovou trinta prompts aprova o seguinte sem ler.
 
-> **O que é irreversível vai para `deny`. O que é repetitivo vai para `allow`.**
-
-**Por que dá para desligar com segurança, e o argumento é específico deste repo:** o
-pre-commit já barra segredo, erro de lint e teste vermelho; o CI já barra a `main`
-(`autoDeployTrigger: checksPass`). **O prompt de permissão é uma versão pior de checagens
-que já rodam sozinhas** — e checagem automática não cansa, enquanto a pessoa que aprovou
-trinta prompts aprova o trigésimo primeiro sem ler.
+- O Claude Code avalia **deny → ask → allow**, e a primeira que casa vence; comando sem regra vai para o classificador do
+  modo `auto`. O que precisa perguntar tem de estar em `ask`.
+- **O merge de PR do MCP passa pelo portão** (`.claude/hooks/portao-merge.py`, §10.5), não por regra `ask`: regra de
+  permissão não separa `auto` de `manual`. Testado em `claude -p`: hook que responde `allow` não vence uma regra `ask`; o
+  `ask` do hook vence um `allow` de regra.
+- **`--dangerously-skip-permissions` (`bypassPermissions`) está descartado:** nada impediria um `cat .env`, e o grep do
+  pre-commit olha o diff, não a saída do terminal.
+- **`deny` barra o agente, não você:** `--no-verify` e force-push são saídas **suas**, no seu terminal.
 
 #### Os dois escopos
 
-Seguindo a tabela de escopos do `ambiente-desenvolvimento.md`:
-
 | Arquivo | Escopo | Contém |
 |---|---|---|
-| `~/.claude/settings.json` | user, **fora do Git** | `defaultMode`, git genérico, `deny` de segredo e de destrutivo |
-| `<repo>/.claude/settings.json` | project, **no Git** | `manage.py`, `pytest`, `ruff`, `npm`, `docker compose`, o hook do §4.2 e o `deny` do grupo **Banco** |
+| `~/.claude/settings.json` | user, **fora do Git** | `defaultMode`, git genérico, `deny` de segredo, de destrutivo e de `--no-verify` |
+| `<repo>/.claude/settings.json` | project, **no Git** | `manage.py`, `pytest`, `ruff`, `npm`, `docker compose`, os hooks e o `deny` do grupo **Banco** (o time herda a trava) |
 
-> ⚠️ **O grupo "Banco" do `deny` vai para o escopo de projeto, não para o de usuário.** Os
-> comandos são deste repo (`manage.py flush`, `docker compose down -v`), e o arquivo vai pro
-> Git: o time herda a mesma trava. Em escopo user ela protegeria só a máquina de quem a
-> configurou. Segredo, irreversível e `--no-verify` ficam no escopo user.
-
-> ⚠️ **Mesclar, nunca substituir, o `~/.claude/settings.json`** — ele já tem `model`,
-> `effortLevel` e `modelSettings` (§10.1).
+⚠️ **Mesclar, nunca substituir, o `~/.claude/settings.json`** — ele já tem `model`, `effortLevel` e `modelSettings` (§10.1).
 
 #### O que fica liberado
 
-Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, check,
-collectstatic) · **`manage.py makemigrations`**, nas cinco formas do `manage.py` — gera
-arquivo e só **lê** o histórico de migrations do banco do `.env`, sem escrever; a revisão da
-migration é no PR (§10.4 item 1). **`makemigrations --update` fica em `ask`**: reescreve a
-última migration do app, inclusive uma que já está na `main` · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
+Escrita de arquivo · `pytest` · `ruff check` · `manage.py` (runserver, check, collectstatic e **`makemigrations`**, que só lê
+o banco; a revisão é no PR, §10.4 item 1) · `npm run build` e `watch:css` · `docker compose up -d db` · o ciclo de git
 (`status`, `diff`, `log`, `add`, `commit`, `push`, `switch`).
 
 #### O que pergunta (`ask`)
@@ -276,31 +165,14 @@ migration é no PR (§10.4 item 1). **`makemigrations --update` fica em `ask`**:
 | **Edit e Write em `.claude/**`** | o portão do merge e as regras de permissão moram ali; a sessão que eles vigiam não os edita sem toque. Em `claude -p` vira recusa (testado) — e o `.claude/` já é lista de parada (§10.4) |
 | **Edit e Write em `.githooks/**`** | o `pre-push` que recusa push na `main` e o `pre-commit` moram ali; mesmo motivo do `.claude/` (G85) |
 
-> ⚠️ **O `ask` de `Edit(./.claude/**)` não protege contra script.** Edição em `.claude/`
-> feita por um script Python rodado pelo Bash **não dispara** o `ask`. **A permissão é por ferramenta,
-> não por caminho.** A proteção real de `.claude/` é **o PR e a revisão humana**.
-> `ambiente-desenvolvimento.md`, *"Regra de segurança do projeto"*.
+> ⚠️ **A permissão é por ferramenta, não por caminho:** script rodado pelo Bash edita `.claude/` sem disparar o `ask`. A
+> proteção real é **o PR e a revisão humana**. `ambiente-desenvolvimento.md`, *"Regra de segurança do projeto"*.
 
-**Troca de branch é sempre com `git switch`** — `git switch main`, `git switch -c
-tarefa/T-0xx-…`. O `switch` não aceita caminho, e as formas que descartam trabalho (`-f`,
-`--force`, `-C`, `--discard-changes`) estão em `deny` **nas duas posições** — o git aceita a
-opção depois do argumento (`git switch main -f`), e só a regra `git switch -f*` deixaria essa
-forma cair no `allow`. **A opção longa abreviada também**: o git aceita prefixo
-sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `--di*`, que pega
-`--di`. `--detach` começa com `--de` e continua liberado. O `flush`/`sqlflush` do grupo
-**Banco** cobre as mesmas cinco formas do `manage.py`.
-
-> **Ficam fora, de propósito**: `git switch -m`, opções
-> curtas agrupadas (`-df`); `git -C <dir> …`; caminho absoluto do interpretador,
-> `python -m django`, `django-admin` e prefixo de variável (`DATABASE_URL=… python3 …`). Nenhum
-> está em `allow` — caem no classificador do modo `auto`.
-
-> ⚠️ **Por que o `checkout` inteiro, e não só a forma perigosa.** O Claude Code avalia
-> **deny → ask → allow**, e a primeira regra que casa vence; o coringa é só `*`. Nenhuma regra
-> separa `checkout <ref> <arquivo>` de `checkout <branch>` ou `checkout -b x`. E só tirar do
-> `allow` não faz perguntar: **no modo `auto`, comando sem regra vai para o classificador.** O
-> que precisa perguntar tem de estar em `ask`. Teste: `tests/test_permissoes_claude.py`
-> (emula o matcher; a conferência no Claude Code é o `/permissions`).
+**Troca de branch é sempre com `git switch`**: ele não aceita caminho, e as formas que descartam trabalho (`-f`, `--force`,
+`-C`, `--discard-changes`, também abreviadas e depois do argumento) estão em `deny`. O `git checkout` inteiro fica em `ask`
+porque nenhuma regra separa `checkout <ref> <arquivo>` de `checkout <branch>`. Ficam fora de propósito, no classificador:
+`git switch -m`, opções curtas agrupadas, `git -C <dir>`, caminho absoluto do interpretador e prefixo de variável. Teste:
+`tests/test_permissoes_claude.py`.
 
 #### O que vai para `deny`, e por quê
 
@@ -314,71 +186,22 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 | **Merge por fora do portão** | `gh pr merge`, **`gh api` inteiro**, push com destino `main` (`origin main`, `* main`, `+main`, `*:main`, `*:refs/heads/main`), `git push --no-verify`, e as tools do MCP que commitam direto (`push_files`, `create_or_update_file`, `delete_file`) | passariam por fora do portão do merge (§10.5) — `gh api -X PATCH …/git/refs/heads/main` move a `main` sem push. Escopo de projeto. O padrão de comando é lombada — `git push` sem argumento estando na `main` escapa dele; **quem fecha é o `pre-push`** (abaixo) |
 | **Escrever nas issues como a Thábata** | `gh issue*`, `gh label*` e as tools do MCP `issue_write`, `add_issue_comment`, `update_issue_comment`, `sub_issue_write` | as sessões rodam na conta dela, e o `rodar-fila.sh` trata como dela o texto dessa conta: uma sessão que abrisse uma issue `aplicar` ou respondesse uma `decisão` estaria dando ordem a si mesma. **Ler continua liberado** (`issue_read` do MCP); nenhuma sessão lê issue pelo `gh` — o script entrega a resposta e o pedido no prompt. Quem abre, comenta e fecha issue é o script, que roda fora do Claude Code |
 
-> ✅ **Push direto na `main`: fechado pelo `.githooks/pre-push`**. O
-> hook recusa todo push cuja ref remota é `refs/heads/main` — qualquer grafia do comando,
-> inclusive `git push` sem argumento estando na `main` e apagar a `main`. A `main` só
-> recebe código pelo merge de PR, que passa pelo portão do merge (§10.5). Saída de
-> emergência é `git push --no-verify` **no seu terminal**; para o agente está em `deny`.
-> Vale em todo clone com `core.hooksPath` = `.githooks` (`ambiente-desenvolvimento.md`,
-> *"Git hooks"*). Testes em `tests/test_pre_push.py` (push para a `main` recusado; push de
-> branch de tarefa passa, como controle).
+> ✅ **Push direto na `main`: fechado pelo `.githooks/pre-push`**, em qualquer grafia do comando, em todo clone com
+> `core.hooksPath` = `.githooks`. Saída de emergência é `git push --no-verify` **no seu terminal**. Testes em
+> `tests/test_pre_push.py`.
 
-> ⚠️ **Riscos aceitos até o piloto** *(G50)*. O
-> portão roda com `python3 -I` (nada da pasta do repositório entra no `sys.path`), mas tudo
-> isto é trava **do lado do cliente**, na mesma máquina e na mesma conta do GitHub da sessão
-> vigiada:
->
-> - **o `deny` é contornável pelo terminal** — `bash -c`, `curl` com o token do `gh`, um
->   `sed -i` no próprio portão. Ele é lombada contra engano, não muro contra má-fé;
-> - **correção planejada:** um **fine-grained PAT só para as sessões, sem permissão de
->   issues** (nem de merge), separado da conta que o script usa para ler e escrever issues;
-> - **proteção da `main` no servidor exige GitHub Pro** quando o repositório é privado (público, é
->   grátis). **Alternativa no privado:** o `rodar-fila.sh` confere, antes de rodar, se todo commit da `main` veio de PR
->   mergeado — e para se não veio.
->
-> Os dois estão no **G135** (`docs/architecture.md` §7). A versão "mais forte" (portão em `~/.claude/`) **não**
-> foi feita: o terminal do agente alcança o arquivo do mesmo jeito.
+> ⚠️ **Riscos aceitos** *(G50, G135)*: tudo isto é trava **do lado do cliente**, na mesma máquina e na mesma conta do GitHub
+> da sessão vigiada. O `deny` é contornável pelo terminal (`bash -c`, `curl` com o token do `gh`), e a trava do `.env` por
+> Bash também escapa: é lombada contra engano, não muro. **Correção planejada:** um fine-grained PAT só para as sessões, sem
+> permissão de issues; e a proteção da `main` no servidor (grátis com o repositório público) ou, no privado, o
+> `rodar-fila.sh` conferindo que todo commit da `main` veio de PR mergeado.
 
-> ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(testado em `claude -p`)*.
-> Com um hook dormindo além do `timeout`, o Claude Code seguiu o fluxo normal: **uma regra
-> `allow` liberou** a ferramenta, e **no modo `auto`, sem regra, o classificador liberou**.
-> Por isso o portão tem **prazo total próprio de 30 s** (`signal.alarm`), bem abaixo dos
-> 180 s do `timeout` registrado, e ao estourar sai com `exit 2`. A variável
-> `PORTAO_PRAZO_TOTAL` só encurta esse prazo (os testes usam), nunca o estica.
+> ⚠️ **Hook que estoura o `timeout` NÃO bloqueia** *(testado em `claude -p`)*: a ferramenta segue. Por isso o portão tem
+> **prazo próprio de 30 s** (`signal.alarm`), abaixo dos 180 s registrados, e ao estourar sai com `exit 2`. A variável
+> `PORTAO_PRAZO_TOTAL` só encurta esse prazo.
 
-> ⚠️ **A conferência real da tool de merge do MCP em modo `auto`**. O que foi
-> testado em `claude -p` usou a ferramenta `Bash` no modo padrão: hook `allow` sem regra
-> libera; hook `ask` vence uma regra `allow`; regra `ask` vence hook `allow`. **O primeiro
-> merge `auto` real depois do PR #29 — já sem a linha `mcp__github__merge_pull_request` no
-> `.claude/settings.local.json` — é a conferência** de que o portão libera a tool do MCP no
-> modo `auto`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a
-> Thábata. Não espera o G135.
->
-> ⚠️ **Conferência do merge `auto` pelo portão ainda pendente — refazer após o PR de progresso
-> do rodar-fila.** A primeira tentativa (issue #30) não chegou ao portão, sem deixar log. O PR
-> de progresso (linhas por etapa, log gravado na hora, `Closes #N`) vem antes, para a próxima
-> tentativa mostrar **o que o portão decidiu**.
-
-> ⚠️ **`deny` barra o agente, não você.** Você tem terminal: se precisar de um force-push,
-> faz na mão. O que não se quer é isso acontecendo no meio de uma execução automática que
-> ninguém está olhando.
-
-> ⚠️ **`--no-verify` está no `deny`.** O
-> `ambiente-desenvolvimento.md` o documenta como saída de emergência consciente numa
-> madrugada com trabalho pela metade — e deve continuar sendo **sua** saída, não algo que o
-> agente encontra sozinho quando um teste incomoda.
-
-> ⚠️ **A trava do `.env` por Bash é leaky** — variação de shell escapa do padrão. A proteção
-> de verdade continua sendo `.env` fora do Git mais o grep do pre-commit. O `deny` é lombada,
-> não muro.
-
-#### Sequenciamento
-
-**O hook do §4.2 entra antes ou junto.** Sem ele, troca-se atrito por esquecimento.
-
-**E `--dangerously-skip-permissions` está descartado** — não por princípio genérico, mas
-porque em bypass nada impede um `cat .env` ou um `manage.py shell` imprimindo a connection
-string do Neon, e o grep do pre-commit olha o **diff**, não a saída do terminal.
+> ⚠️ **A conferir (G87):** se o portão libera a tool de merge do MCP no modo `auto`. O teste em `claude -p` usou só a
+> ferramenta `Bash`. Se ela pedir toque ou recusar, a regra deste §4.3 está errada e volta para a Thábata.
 
 ### 4.4 Skills — "já nasce assim"
 
@@ -411,30 +234,21 @@ string do Neon, e o grep do pre-commit olha o **diff**, não a saída do termina
 
 ## 6. Modelos e intensidade
 
-### 6.2 Por etapa
+### 6.2 Por assunto
 
-| Etapa / trabalho | Modelo | `/effort` |
+| Trabalho | Modelo | `/effort` |
 |---|---|---|
-| App do Claude — arquitetura, trade-off, doc | Opus | alto |
-| **E0** fundação, deploy, CI | Sonnet | `medium` |
-| **E1** cadastros e catálogo | Sonnet | `high` |
-| ⚠️ **E2** agenda e concorrência | **Opus** | `xhigh` |
-| **E3** busca e reserva, telas | Sonnet | `high` |
-| **E4** vagas, fila e custos | Sonnet · Opus no rateio | `high` |
-| ⚠️⚠️ **E5** dinheiro | **Opus** | `xhigh` |
-| ⚠️ **E6** motor de notificações | **Opus** | `xhigh` |
-| **E7** endurecimento e LGPD | Opus no isolamento, Sonnet no resto | `high` |
+| App do Claude — arquitetura, trade-off | Opus | alto |
+| Cadastros, busca, telas, infra | Sonnet | `medium` ou `high` |
+| ⚠️ Agenda e concorrência (E2) · dinheiro (E5) · motor de notificações (E6) | **Opus**, a sessão inteira | `xhigh` |
+| Threads do projeto no app: documento, conferência, correção pequena | Sonnet | padrão |
+| Threads do projeto no app: agenda, dinheiro, notificações, segurança, migration | **Opus** | padrão |
+| Rateio de custos (E4) · isolamento e LGPD (E7) | Opus | `high` |
 | Bug que já resistiu a uma tentativa | Opus | `xhigh` |
 
-⚠️ **`opusplan` não cobre E2, E5 e E6** — ali o Opus precisa ficar **na execução**, não só
-no plano. É `/model opus` explícito, sessão inteira.
-
-**Por que essas três:** têm a mesma assinatura — **erro que não aparece na tela**.
-Constraint mal escrita agenda dois banhos na mesma van; split mal recomposto some com
-dinheiro de terceiro; varredura não idempotente manda a mesma mensagem quinze vezes.
-**Nenhum deles quebra teste** — então o argumento do `opusplan` ("erro de plano passa no
-teste, erro de implementação quebra: o Sonnet executa porque o teste pega") não se aplica, e o
-hook do §4.2 avisa isso na abertura da sessão.
+**Por que agenda, dinheiro e notificações:** o erro **não aparece na tela nem quebra teste** — constraint mal escrita agenda
+dois banhos na mesma van, split mal recomposto some com dinheiro, varredura não idempotente repete a mensagem. Por isso o
+`opusplan`, que conta com o teste para pegar o erro do Sonnet, não serve ali.
 
 ### 6.3 Intensidade
 
@@ -444,18 +258,18 @@ hook do §4.2 avisa isso na abertura da sessão.
 | `high` | **padrão** |
 | `xhigh` | dinheiro, concorrência, motor de tempo, bug reincidente |
 | `max` | **uma sessão só**, quando `xhigh` já falhou |
-| `ultracode` | ⚠️ evitar — come o limite |
 
 ### 6.4 O que não usar
 
-**Fable** (o gargalo é revisão, não raciocínio de fronteira) e **contexto de 1M** (no
-Pro exige créditos; sessão que precisa de 1M devia ter sido três).
+**`ultracode`** (come o limite), **Fable** (o gargalo é revisão, não raciocínio de fronteira) e **contexto de 1M** (sessão que
+precisa de 1M devia ter sido três).
 
 ### 6.5 Orçamento de tokens
 
 O que entra em **toda** sessão é pago em toda requisição — por isso fica curto:
 
-- **`CLAUDE.md`** só com as regras do agente e o mapa dos documentos; o produto mora em
+- **`CLAUDE.md`** só com as regras do agente e o mapa dos documentos; os princípios moram no
+  `docs/architecture.md` §1 e §4, e o produto em
   `docs/produto.md`, lido sob demanda;
 - **hook de abertura** com 4 linhas (§4.2); **pytest** com `-q --tb=short --no-header` no
   `scripts/testes-da-mudanca.sh` e no pre-commit (o CI segue com a saída inteira);
@@ -469,30 +283,17 @@ O que entra em **toda** sessão é pago em toda requisição — por isso fica c
 
 ## 8. ⚠️ Onde o projeto mora
 
-**O Pet Hub vive em `~/projetos/pet_hub`, dentro do WSL. O backup é o GitHub.**
+**O Pet Hub vive em `~/projetos/pet_hub`, dentro do WSL. O backup é o GitHub. O Git é a fonte da verdade**; o Project é onde
+se discute. Decisão fechada vira commit logo, senão o Claude Code planeja contra documento velho (§4.23).
 
-> ⚠️ **Nada do projeto na pasta `OneDrive - jumplabel.com.br`.** Dois motivos: OneDrive
-> sincroniza arquivo a arquivo e corrompe `.git`; e é o **tenant do empregador** — código,
-> custo e modelo de receita da Pet Hub lá embaralham a fronteira entre o CLT e a startup.
-> ⬜ **Pendente: esvaziar aquela pasta** depois de confirmar que nada exclusivo mora nela.
-
-> ⚠️ **Consequência prática:** a ponte de arquivos do app do
-> Claude (sessão na nuvem → máquina) alcança apenas o lado **Windows** do computador
-> `jump` — `Documents`, `Downloads`, `OneDrive`, `AppData`. O WSL é outro filesystem e **não
-> aparece**. Portanto **nenhuma sessão da nuvem escreve no repositório nem no
-> `~/.claude/`**: quem aplica mudança de arquivo é sempre o Claude Code. Daqui saem o
-> parágrafo e o conteúdo; de lá sai o commit.
-
-**O Git é a fonte da verdade. O Project é onde a gente discute e escreve.** Decisão fechada
-aqui vira commit **na mesma noite** — senão o Claude Code planeja contra documento velho, e
-isso é falha silenciosa da família do §4.23: ele não erra, ele acerta a coisa errada.
+> ⚠️ **Nada do projeto na pasta `OneDrive - jumplabel.com.br`:** o OneDrive corrompe o `.git`, e a pasta é do tenant do
+> empregador. ⬜ **Pendente: esvaziar aquela pasta** depois de confirmar que nada exclusivo mora nela.
 
 ---
 
 ## 9. O calendário
 
-O andamento está em `docs/status.md`; a próxima tarefa, em `docs/fila.md`. O modelo por etapa
-está no §6.2 e os MCPs por etapa, no §5.
+O andamento está em `docs/status.md`; a próxima tarefa, em `docs/fila.md`.
 
 ---
 
@@ -525,9 +326,6 @@ trabalho passa a vir de uma fila (§10.3), e há uma lista do que **para e pergu
 > ✅ **Princípio:** o padrão é sempre o **mais econômico que for seguro**, decidido pelo
 > **script**, sem depender de a Thábata marcar cada tarefa. **Opus só quando a classificação
 > da tarefa exigir.** Quem garante o "seguro" é o portão, não a escolha do modelo.
-
-*Por quê:* uma linha em `docs/status.md` (issue #36) rodou em `claude-opus-5-5` — a
-`aplicar` não passava modelo, e valia o padrão do `claude`.
 
 O `scripts/rodar_fila.py` (`escolher_modelo`) decide, e o log e o comentário *"rodando"* da
 issue dizem o modelo, o motivo e se a trava está ligada. **O script nunca passa `opusplan`**:
@@ -575,23 +373,25 @@ corpo passa pela conferência de edição, a label não), e **sem a linha vale `
 
 #### 10.1.1 Testes só do que mudou
 
-A sessão roda **`scripts/testes-da-mudanca.sh`**, nunca o pytest direto. Quem decide é o diff
-(`scripts/so_documento.py`), não a sessão: se **todo** arquivo alterado na branch (mais o que
-não foi commitado) é **`.md` em `docs/` ou `claude/`**, a suíte é pulada e rodam as
-verificações de documento — hoje, a conferência da `docs/fila.md` (`python3 scripts/fila.py
---conferir docs/fila.md`), que é lida por código. **Qualquer outro arquivo** — `scripts/`,
-`tests/`, `.claude/`, `.githooks/`, config, código, um `.html` em `docs/mocks/`, o `CLAUDE.md`
-— roda a **suíte completa**. O pre-commit usa o mesmo critério sobre o stage.
+A sessão roda **`scripts/testes-da-mudanca.sh`**, nunca o pytest direto. Quem decide é o diff da branch, mais o que não
+foi commitado:
 
-> ✅ **O CI não muda:** roda a suíte completa em todo PR e todo push na `main`, sem filtro de
-> caminho, e o portão continua exigindo o check `test` verde. *Por quê:* uma
-> linha de `docs/status.md` rodou a suíte inteira na sessão — 10 min — para nada.
+| Mudança | O que roda |
+|---|---|
+| Só `.md` em `docs/` ou `claude/` (`scripts/so_documento.py`) | a conferência da `docs/fila.md` |
+| Qualquer outra (`scripts/testes_afetados.py`) | os testes que mudaram e os que **citam** o arquivo que mudou |
+| `config/settings.py`, `requirements*`, `pyproject.toml`, `tests/conftest.py`, diff ilegível ou mudança que nenhum teste cita | a suíte completa |
+
+A busca é por texto: arquivo que nenhum teste cita aparece num aviso, e a sessão acrescenta o teste que o cobre
+(`scripts/testes-da-mudanca.sh tests/test_x.py`). A suíte completa na sessão é `--tudo`, só quando a tarefa pedir.
+
+> ✅ **A rede não muda:** o pre-commit roda a suíte sem os `lento` (só documento no stage não roda), o CI roda a completa
+> em todo PR e todo push na `main`, sem filtro de caminho, e o portão exige o check `test` verde.
 
 ### 10.2 Revisores
 
-Valem o **§3.1** e o **§3.1.1**, sem mudança: dois é o normal, quatro é o pico, e se o teste
-pegaria o erro o revisor é redundante. **O preâmbulo *"não abra subagentes nesta sessão"*
-não é o padrão** — existe para tarefa pequena, como escolha explícita.
+Valem o **§3.1** e o **§3.1.1**. **O preâmbulo *"não abra subagentes nesta sessão"* não é o padrão** — existe para tarefa
+pequena, como escolha explícita.
 
 ### 10.3 A fila — `docs/fila.md`
 
@@ -621,8 +421,7 @@ aplicáveis → commit → push e PR para a main → arquiva a tarefa (scripts/f
 T-0xx '#N') → commit e push → próxima
 ```
 
-**A sessão não lê a `docs/fila.md` inteira** *(04/12/2026)* — ~18 mil palavras, contra ~900 do
-bloco de uma tarefa. `python3 scripts/fila.py --proxima` faz o `git fetch`, pega a primeira
+**A sessão não lê a `docs/fila.md` inteira**. `python3 scripts/fila.py --proxima` faz o `git fetch`, pega a primeira
 `a fazer` na ordem física sem branch remota e imprime só o bloco dela, com a linha das puladas e
 o aviso de dependência pulada (*"não comece"*); `--tarefa T-0xx` imprime só aquela, com os
 mesmos avisos — é o que o `/proxima-tarefa T-0xx` e o `/proxima-tarefa-fila` usam. O hook do
@@ -632,23 +431,19 @@ offset/limit).
 Troca de branch é sempre com `git switch` (§4.3).
 
 **Push imediato: a branch remota é o "em andamento"**. A branch da tarefa
-é publicada **vazia, logo depois de criada**. O status da fila não serve para isso: o `feito`
-escrito na branch só chega à `main` com o merge, e escrever `em andamento` na `main` quebraria
-o fluxo de uma branch por tarefa (merge na `main` é deploy). Sem a branch remota, uma tarefa com
-PR aberto continua `a fazer` na `main`, e outra sessão a refaz. Por isso
+é publicada **vazia, logo depois de criada**. Sem ela, uma tarefa com PR aberto continua
+`a fazer` na `main`, e outra sessão a refaz. Por isso
 `origin/tarefa/T-0xx-*` = tarefa com dona: o `/proxima-tarefa` e o hook do
 §4.2 pulam essas tarefas e dizem quais pularam, e a sessão para se a escolhida depender de uma
-pulada. Só `git fetch` e as branches remotas, sem `gh`. Só contam tarefas `a fazer` /
-`em andamento` na fila, porque branch de tarefa terminada pode sobrar no origin — PR fechado
-sem merge (a `T-054-allowlist-ask`) ou branch antiga. Tarefa abandonada volta para a
+pulada. Tarefa abandonada volta para a
 fila apagando a branch dela no origin.
 
 **O merge do PR apaga a branch**: "Automatically delete head branches" ligado no
 GitHub. O `feito` chega à `main` no mesmo merge que tira a branch do origin — sem janela em que
 a tarefa pareça livre sem estar.
 
-`/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
-as tarefas saem das pendências do `docs/architecture.md` §7 e das lacunas dos documentos, depois que
+`/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). As
+tarefas saem das pendências do `docs/architecture.md` §7 e das lacunas dos documentos, depois que
 a Thábata as ordenar. Prioridade de produto é dela, não do agente.
 
 ### 10.4 Lista de parada — para e pergunta, não decide sozinho
@@ -724,17 +519,8 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 
 ### 10.5 Merge com um toque — restrito
 
-> ⚠️ **Até o piloto** *(09/12/2026, Thábata — `PRE_PILOTO` no portão e no
-> `scripts/rodar_fila.py`)*: revisor de **agenda, notificações ou segurança** não leva mais ao
-> merge manual, e os módulos de agenda, notificações, contas, região, fornecedor e o Admin
-> saem da lista de parada por caminho; a sessão em Opus só abre como merge manual se a
-> tarefa tiver Merge `manual`, `revisor-financeiro` ou Tipo inválido. **Continuam
-> perguntando:** migration, dependência, infra, regras do agente e **dinheiro**
-> (`revisor-financeiro`; `financeiro/`, `catalogo/services*`, `catalogo/models*`,
-> `nucleo/parametros*`). A revisão humana dessas etapas é a do fechamento (T-047, T-049,
-> T-051). ✅ **Desligado (`False`) na T-043, 19/12/2026**, antes do teste com o Studio. A variável
-> `PORTAO_FORA_DO_PRE_PILOTO=1` só deixa o portão mais restrito (os testes usam).
-> A rodada do `rodar-fila` tem **4 sessões** por padrão (`-n`), para o gasto ficar sob controle.
+> O afrouxamento do pré-piloto (`PRE_PILOTO`, no portão e no `scripts/rodar_fila.py`) está **desligado**: valem as regras
+> abaixo. A rodada do `rodar-fila` tem **4 sessões** por padrão (`-n`), para o gasto ficar sob controle.
 
 > ✅ **Merge sem toque nas tarefas `auto`, até o oficial (G50).** A tool de merge não está no
 > `ask`: quem decide é o **portão do merge**, um hook `PreToolUse` registrado no `.claude/settings.json`
@@ -797,25 +583,17 @@ duas** (`claude/ambiente-desenvolvimento.md`, *"Fila sem supervisão"*). Nesse m
 > ⚠️ **O toque volta antes do oficial** (G50) — o lançamento com tutor real. Testes:
 > `tests/test_portao_merge.py`.
 
-> ✅ **O agente faz os merges: `auto` por padrão; `manual` quando a tarefa tem revisor de
-> agenda, financeiro ou notificações, porque ali o CI verde não prova o comportamento.** Conta
-> o campo **Revisores** da tarefa na fila (`revisor-de-agenda`, `revisor-financeiro`,
-> `revisor-de-notificacoes`). Faltando uma das condições abaixo, o agente
-> para no PR e passa o link com o motivo. Fora a regra dos revisores, `manual` é exceção
-> marcada pela Thábata tarefa a tarefa. **Tarefas *"fechar …"* (T-047 a T-051) são sempre
-> `manual`: o PR do fechamento leva os achados da revisão, e eles precisam ser lidos antes de a
-> etapa ser dada como fechada** — independentemente dos Revisores da tarefa. Depois do
-> merge o agente atualiza a `main` local (`git switch main` + `git pull --ff-only`) e apaga a
-> branch local da tarefa com `git branch -d`.
-
-O agente só faz o merge de um PR na `main` quando **todas** as condições valem:
+**O agente só faz o merge de um PR na `main` quando todas as condições valem**; faltando uma, para no PR e passa o link com o
+motivo:
 
 - **CI verde**;
 - **revisores de domínio sem achado bloqueante**;
 - **nenhum item da lista de parada (§10.4) tocado**;
-- a tarefa marcada **`merge: auto`** na fila — o padrão, menos nas tarefas
-  com `revisor-de-agenda`, `revisor-financeiro` ou `revisor-de-notificacoes` nos Revisores e
-  nas tarefas *"fechar …"* (T-047 a T-051), que são sempre `manual`.
+- a tarefa marcada **`merge: auto`** na fila. É o padrão, menos nas tarefas com `revisor-de-agenda`, `revisor-financeiro` ou
+  `revisor-de-notificacoes` nos **Revisores**, porque ali o CI verde não prova o comportamento, e nas *"fechar …"*, cujo PR
+  leva os achados da revisão: essas são sempre `manual`. Fora isso, `manual` é exceção marcada pela Thábata.
+
+Depois do merge: `git switch main`, `git pull --ff-only` e `git branch -d` da branch da tarefa.
 
 **Sempre pela tool de merge do MCP** — nunca `gh pr merge` nem `git push` na `main`, que
 passariam por fora do portão do merge.
@@ -833,19 +611,18 @@ passariam por fora do portão do merge.
 
 ### 10.6 Revisão de fechamento de etapa — `/code-review` local
 
-**O fechamento de etapa não usa `/ultrareview` (`/code-review ultra`).** Os 3 ultrareviews
-grátis da conta acabaram, e a Thábata não paga créditos (04/12/2026). No lugar dele, toda
+**O fechamento de etapa não usa `/ultrareview` (`/code-review ultra`)**, que é pago. Toda
 tarefa *"fechar …"* tem duas revisões, e as duas são obrigatórias:
 
 1. **`/code-review` local**, sobre o recorte da última tag `etapa/*` até a `main`. Quem roda é
    a **Thábata**: o agente pede e espera o resultado, sem disparar a revisão;
-2. **os revisores do projeto aplicáveis** ao que a etapa tocou, além de `revisor-de-codigo` e
-   `revisor-de-testes` (§10.2).
+2. **os revisores de domínio** das áreas que a etapa tocou (tabela abaixo). O `revisor-de-codigo` e
+   o `revisor-de-testes` já leram cada tarefa, e o `/code-review` cobre o conjunto.
 
 | Fechamento | `/code-review` | Revisores de domínio obrigatórios |
 |---|---|---|
-| **E4** (rateio) — T-049 | esforço **alto** (`high`) | `revisor-de-agenda` |
-| **E6** (notificações) — T-048 | esforço **alto** (`high`) | `revisor-de-notificacoes` |
+| **E4** (rateio) | esforço **alto** (`high`) | `revisor-de-agenda` |
+| **E6** (notificações) | esforço **alto** (`high`) | `revisor-de-notificacoes` |
 | as outras etapas | esforço padrão | os aplicáveis, no mínimo o do campo **Revisores** da tarefa |
 
 Achado bloqueante de qualquer das duas revisões impede a tag `etapa/*-fechada`. O aviso
@@ -889,7 +666,7 @@ que o repositório precisa cumprir.
   portão só aceita PR aberto pela `abrir-pr` (`github-actions[bot]`) com **todo commit
   assinado e verificado da conta `claude`** (as sessões na nuvem); branch `aplicar/*` e commit
   feito à mão ficam para ela. O resto do portão vale igual: Merge `auto` na fila da `main`,
-  pré-piloto, lista de parada (migration, dinheiro, infra…), CI verde no commit exato. Com
+  lista de parada (migration, dinheiro, infra…), CI verde no commit exato. Com
   `allow`, faz o merge commit e **dispara o CI na `main`** — merge pelo `GITHUB_TOKEN` não
   dispara o `push`, e commit da `main` sem check o Render não publica (§13.7). O job nunca
   fica vermelho (o Render olha os checks); o motivo de não ter feito o merge vai no resumo
