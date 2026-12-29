@@ -52,7 +52,7 @@ A marca é **feminina**: *"da Auzza"*, *"pela Auzza"* — trocar só o `{{ BRAND
 | 2 | **Definir o WhatsApp e o e-mail de contato da equipe** — ficam em configuração, nunca no código; usados em pausado, bloqueado, página 500 e e-mail de exclusão. Vão nas variáveis de ambiente `EQUIPE_WHATSAPP` (com DDI) e `EQUIPE_EMAIL` do Render, web e demo | `docs/arch/telas.md` §17.11.19 H |
 | 3 | **Conferir o `DJANGO_ALLOWED_HOSTS` do Render** — o link de recuperação de senha usa o `Host` | A52 |
 
-## 12–17. Achados das revisões de fechamento (A1 a A154)
+## 12–17. Achados das revisões de fechamento (A1 a A160)
 
 > O código e os testes citam estes números. Aqui fica só **onde cada um terminou**; o texto original está no Git. Os que
 > viraram pendência seguem no `architecture.md` §7.
@@ -77,7 +77,7 @@ A marca é **feminina**: *"da Auzza"*, *"pela Auzza"* — trocar só o `{{ BRAND
 | **§14** A89 · A90, A91 | G119 (e) · G124 |
 | **§15** A105–A115 · A116–A119 · A120–A126 | G149 (a)–(k) · G150 (a)–(d) · G151 (a)–(g) |
 | **§16** A127–A132 · A133–A138 · A139–A147 | G155 (a)–(f) · G156 (a)–(f) · G157 (a)–(i) |
-| **§17** A148–A154 | G159 (a)–(g) |
+| **§17** A148–A160 | G159 (a)–(m) |
 
 ### Resolvidos que o código cita
 

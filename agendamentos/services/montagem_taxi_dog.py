@@ -130,7 +130,7 @@ class ViagemNaTela:
 
     @property
     def ocupados(self):
-        """Pets distintos que ocupam lugar (`services.taxi_dog.pets_na_viagem`)."""
+        """Pets distintos que ocupam lugar, cada um só na volta que vale."""
         return len({p.agendamento_uuid for p in self.pets if not p.fora_da_agenda})
 
     @property
