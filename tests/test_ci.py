@@ -102,3 +102,14 @@ def test_os_dois_jobs_rodam_o_ruff_e_a_suite_inteira():
     for job in (HOSPEDADO, LOCAL):
         assert "- run: ruff check .\n" in job
         assert "- run: pytest\n" in job
+
+
+def test_merge_novo_na_main_cancela_o_ci_do_merge_anterior():
+    # O verde de um commit já superado faz o Render publicar o mais recente da `main`,
+    # ainda sem teste (docs/arch/hospedagem.md §13.7). Fora da `main`, o grupo é único
+    # por rodada: nada é cancelado.
+    assert (
+        "\nconcurrency:\n"
+        "  group: ci-${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}\n"
+        "  cancel-in-progress: true\n"
+    ) in HOSPEDADO

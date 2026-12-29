@@ -153,6 +153,10 @@ quando falhar.**
     Render procura o check. **Commit sem nenhum check não é publicado.**
   - ⚠️ O Render conta `skipped` e `neutral` como aprovado. Filtro de caminho ou condição
     que pule o job na `main` abre a porta sem avisar.
+  - ⚠️ **Merge novo na `main` cancela o CI do anterior** (`concurrency` no `ci.yml`). O verde de
+    um commit já superado faz o Render publicar o mais recente da `main`, ainda sem teste;
+    cancelado conta como não aprovado. Sobra uma janela de segundos, se o verde sair bem na
+    hora do merge.
 ### 13.8 Por que isso é fácil de trocar depois
  
 | Peça | Como se troca |
