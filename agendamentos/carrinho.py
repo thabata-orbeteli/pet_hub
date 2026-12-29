@@ -262,13 +262,6 @@ MENSAGEM_ENDERECO_FORA_ESCOLHA = (
 )
 
 
-def normalizar_observacao(texto):
-    """O navegador conta a quebra de linha como 1 caractere no `maxlength` e a
-    envia como CRLF (2): sem normalizar, o limite recusaria o que ele deixou
-    digitar."""
-    return texto.replace("\r\n", "\n").replace("\r", "\n").strip()
-
-
 def _chave(fornecedor):
     return f"carrinho:{fornecedor.uuid}"
 

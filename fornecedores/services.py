@@ -7,6 +7,7 @@ from django.db.models import Prefetch
 from django.db.models import Q
 
 from nucleo.marca import marca
+from nucleo.tempo import MINUTOS_MAXIMO, mensagem_minutos_demais
 from pets.models import CondicaoPet
 from regioes.bairros import resolver_regiao_do_endereco
 from regioes.models import Regiao
@@ -684,6 +685,10 @@ def salvar_taxi_dog(fornecedor, declarado):
         faltas.append("Falta o deslocamento médio.")
     if oferece and not declarado.teto_tempo_fora_minutos:
         faltas.append("Falta o teto de tempo fora de casa.")
+    if (declarado.deslocamento_medio_minutos or 0) > MINUTOS_MAXIMO:
+        faltas.append(mensagem_minutos_demais("Deslocamento médio"))
+    if (declarado.teto_tempo_fora_minutos or 0) > MINUTOS_MAXIMO:
+        faltas.append(mensagem_minutos_demais("Teto de tempo fora de casa"))
     regioes = None
     if oferece:
         try:
@@ -734,9 +739,18 @@ def salvar_taxi_dog(fornecedor, declarado):
 
 def salvar_condicoes(fornecedor, escolhas):
     """G3 — cada condição do pet: atende ou não, e quantos minutos a mais (§3.3;
-    o acréscimo em dinheiro é step 2). `escolhas`: `{slug: (atende, minutos)}`."""
+    o acréscimo em dinheiro é step 2). `escolhas`: `{slug: (atende, minutos)}`.
+    Minutos que não cabem são `AreaIncompleta`, com a condição pelo nome (G124 (b))."""
     with transaction.atomic():
-        for politica in PoliticaCondicao.objects.filter(fornecedor=fornecedor).select_related("condicao"):
+        politicas = list(PoliticaCondicao.objects.filter(fornecedor=fornecedor).select_related("condicao"))
+        faltas = [
+            mensagem_minutos_demais(f"{politica.condicao.nome}, minutos a mais")
+            for politica in politicas
+            if politica.condicao.slug in escolhas and escolhas[politica.condicao.slug][1] > MINUTOS_MAXIMO
+        ]
+        if faltas:
+            raise AreaIncompleta(faltas)
+        for politica in politicas:
             if politica.condicao.slug not in escolhas:
                 continue
             atende, minutos = escolhas[politica.condicao.slug]

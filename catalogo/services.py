@@ -5,7 +5,8 @@ from django.db import transaction
 
 from fornecedores.models import MINUTOS_DA_GRADE, PoliticaCondicao
 from nucleo.services import ReservaInvalida
-from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, CondicaoPet
+from nucleo.tempo import MINUTOS_MAXIMO, mensagem_minutos_demais
+from pets.models import PELAGENS_POR_ESPECIE, PORTES_POR_ESPECIE, CondicaoPet, Pelagem, Porte
 from pets.services import condicoes_do_pet, preposicao_de
 
 from .models import (
@@ -366,6 +367,7 @@ def salvar_lote(fornecedor, especie, cobra_por_pelagem, acrescimos, linhas, reca
         # "Incluso no banho" com o banho em "Não faço" prometeria uma cortesia que
         # nunca acontece (§5.2).
         raise LoteInvalido("Para ter serviço incluso no banho, o banho precisa estar em Cobro.")
+    _conferir_minutos_do_lote(acrescimos, linhas)
     mantidas = 0
     with transaction.atomic():
         _gravar_lote_especie(fornecedor, especie, cobra_por_pelagem, acrescimos)
@@ -374,6 +376,24 @@ def salvar_lote(fornecedor, especie, cobra_por_pelagem, acrescimos, linhas, reca
                 fornecedor, especie, cobra_por_pelagem, acrescimos, linha, recalcular_ajustadas
             )
     return mantidas
+
+
+def _conferir_minutos_do_lote(acrescimos, linhas):
+    """G124 (b) — tempo que não cabe na coluna é recusado aqui, antes de gravar, com o
+    nome do campo: sem isto o banco responde `DataError` e o dono perde o formulário.
+    Vale também para a linha em *"Não faço"*, cujo lote é gravado, e para a SOMA do
+    porte com a pelagem, que é o que a célula guarda."""
+    for pelagem, acrescimo in acrescimos.items():
+        if acrescimo.minutos > MINUTOS_MAXIMO:
+            raise LoteInvalido(mensagem_minutos_demais(f"{Pelagem(pelagem).label}, tempo a mais"))
+    maior_acrescimo = max((acrescimo.minutos for acrescimo in acrescimos.values()), default=0)
+    for linha in linhas:
+        for porte, valor in linha.por_porte.items():
+            rotulo = f"{linha.servico.nome}, {Porte(porte).label}, tempo"
+            if valor.duracao_minutos > MINUTOS_MAXIMO:
+                raise LoteInvalido(mensagem_minutos_demais(rotulo))
+            if valor.duracao_minutos + maior_acrescimo > MINUTOS_MAXIMO:
+                raise LoteInvalido(mensagem_minutos_demais(f"{rotulo} somado ao tempo a mais da pelagem"))
 
 
 def _salvar_linha(fornecedor, especie, cobra_por_pelagem, acrescimos, linha, recalcular_ajustadas):
@@ -438,6 +458,8 @@ def ajustar_celula(fornecedor, celula_uuid, preco_centavos, duracao_minutos):
         raise CelulaNaoEditavel("A plataforma bloqueia este serviço nesta pelagem — não é editável.")
     if preco_centavos <= 0 or duracao_minutos <= 0:
         raise LoteInvalido("Preço e tempo precisam ser maiores que zero.")
+    if duracao_minutos > MINUTOS_MAXIMO:
+        raise LoteInvalido(mensagem_minutos_demais("Tempo"))
     celula.preco_centavos = preco_centavos
     celula.duracao_minutos = duracao_minutos
     celula.ajustado_a_mao = True

@@ -456,3 +456,45 @@ def test_incluso_com_o_banho_em_nao_faco_e_recusado(loja):
         )
 
     assert _celula(loja, "banho", "MINI", "CURTO").modo == COBRO
+
+
+# ─── Minutos que não cabem na coluna (G124 (b)) ───
+
+
+def test_lote_com_minutos_demais_e_recusado_e_nada_e_gravado(loja):
+    linha = ServicoDoLote(_servico("banho"), COBRO, {Porte.MINI: PrecoETempo(5000, 40000)})
+
+    with pytest.raises(LoteInvalido, match="Banho, Mini, tempo: o tempo cabe em até 32767 minutos"):
+        _salvar(loja, [linha], acrescimos={})
+
+    assert not PrecoServico.objects.filter(item_catalogo__fornecedor=loja).exists()
+
+
+def test_lote_confere_o_acrescimo_da_pelagem_a_soma_e_a_linha_em_nao_faco(loja):
+    banho = _servico("banho")
+    no_limite = {Porte.MINI: PrecoETempo(5000, 32767)}
+
+    with pytest.raises(LoteInvalido, match="Longo, tempo a mais"):
+        _salvar(loja, [], acrescimos={Pelagem.LONGO: AcrescimoPelagem(minutos=32768)})
+    with pytest.raises(LoteInvalido, match="somado ao tempo a mais da pelagem"):
+        _salvar(loja, [ServicoDoLote(banho, COBRO, no_limite)], acrescimos={Pelagem.LONGO: AcrescimoPelagem(minutos=1)})
+    with pytest.raises(LoteInvalido):
+        _salvar(
+            loja,
+            [ServicoDoLote(banho, NAO_FACO, {Porte.MINI: PrecoETempo(5000, 32768)})],
+            acrescimos={},
+        )
+
+    _salvar(loja, [ServicoDoLote(banho, COBRO, no_limite)], acrescimos={})
+    assert _celula(loja, "banho", "MINI", "CURTO").duracao_minutos == 32767
+
+
+def test_ajuste_a_mao_com_minutos_demais_e_recusado(loja):
+    _salvar(loja, [ServicoDoLote(_servico("banho"), COBRO, {Porte.MINI: PrecoETempo(5000, 40)})], acrescimos={})
+    celula = _celula(loja, "banho", "MINI", "CURTO")
+
+    with pytest.raises(LoteInvalido, match="Tempo: o tempo cabe"):
+        ajustar_celula(loja, celula.uuid, 5000, 32768)
+
+    celula.refresh_from_db()
+    assert celula.duracao_minutos == 40

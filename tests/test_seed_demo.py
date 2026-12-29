@@ -22,7 +22,8 @@ from agendamentos.models import Agendamento, Bloqueio, ParadaMovel, RegraDisponi
 from agendamentos.services.busca import buscar_fornecedores
 from agendamentos.services.disponibilidade import horarios_livres_fixo
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
-from contas.models import Endereco, Membro, PerfilCliente
+from contas.documentos_legais import pendencias
+from contas.models import AceiteDocumento, Endereco, Membro, PerfilCliente
 from fornecedores.models import (
     AcaoAdministrativa,
     AtendimentoRegiao,
@@ -1271,6 +1272,24 @@ def test_teste_cria_so_o_cenario_do_teste(db, relogio, liberado):
     assert "tutor@pethub.test" not in usuarios
     assert "ocupante@pethub.test" not in usuarios
     assert "admin@pethub.test" in usuarios
+
+
+@pytest.mark.parametrize("teste", [True, False])
+def test_todo_login_do_seed_nasce_com_os_termos_aceitos(db, relogio, liberado, aceite_de_verdade, teste):
+    """G157 (f): nenhum tutor nem dono do seed cai na tela de aceite, e rodar de novo
+    não grava aceite repetido."""
+    de_fora = get_user_model().objects.create_user(username="real@pethub.test", email="real@pethub.test")
+    PerfilCliente.objects.create(user=de_fora, telefone="11977770000")
+    _rodar(teste=teste)
+    assert pendencias(de_fora)  # o seed só aceita pelos logins dele
+    usuarios = get_user_model().objects.filter(username__endswith="@pethub.test").exclude(pk=de_fora.pk)
+    assert usuarios.exists()
+    assert [u.username for u in usuarios if pendencias(u)] == []
+    total = AceiteDocumento.objects.count()
+    assert total
+
+    _rodar(teste=teste)
+    assert AceiteDocumento.objects.count() == total
 
 
 def test_sem_flag_o_cenario_de_dev_nao_ganha_o_do_teste(db, relogio, liberado):

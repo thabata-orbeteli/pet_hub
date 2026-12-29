@@ -24,6 +24,7 @@ from django.db.models import Avg, Count
 from agendamentos.models import Agendamento, Avaliacao, StatusAgendamento
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
+from nucleo.texto import normalizar_quebras
 
 NOTAS = (1, 2, 3, 4, 5)
 SEM_AVALIACOES = "Sem avaliações ainda"
@@ -146,7 +147,7 @@ def avaliar(cliente, agendamento_uuid, nota, comentario=""):
         nota = None
     if nota not in NOTAS:
         raise AvaliacaoInvalida("Escolha de 1 a 5 estrelas.")
-    comentario = (comentario or "").strip()
+    comentario = normalizar_quebras(comentario or "")
     teto = parametro("AVALIACAO_COMENTARIO_MAX_CARACTERES")
     if len(comentario) > teto:
         raise AvaliacaoInvalida(f"O comentário pode ter até {teto} caracteres.")

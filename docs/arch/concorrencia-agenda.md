@@ -250,8 +250,10 @@ nunca "erro interno".
   mesa se a regra do serviço um dia não bastar (`architecture.md` G110). ⚠️ **Contrato:** toda
   porta nova que gravar `inicio`/`fim` de um `Agendamento` ou reativar um (remarcação, pedido de
   remarcação) trava o `Pet` e confere o pet livre, como `criar_reserva`. **O segundo toque** —
-  mesmo tutor, mesmo pet shop, mesmo início — não vira erro: o confirmar leva à *"Reserva
-  criada"* da reserva que já existe, porque o navegador mostra a resposta do último toque. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
+  mesmo tutor, mesmo pet shop, mesmo início **e mesmo conteúdo** (pets, serviços, observação,
+  preço, endereço e volta, com a reserva inteira ativa: `checkout.e_o_mesmo_pedido`) — não vira
+  erro: o confirmar leva à *"Reserva criada"* da reserva que já existe, porque o navegador mostra a
+  resposta do último toque. Com qualquer diferença é pedido novo, e vale a recusa. A criação não pede `FOR UPDATE` no `Fornecedor` — não mexe no
   teto. No **móvel** o lock da van candidata vive num **savepoint**: desfeito, solta o lock e tenta
   a próxima. No **fixo** não há candidato: o profissional é o do plano,
   travado com a query escopada no fornecedor, e plano que não vale mais derruba a reserva com a
