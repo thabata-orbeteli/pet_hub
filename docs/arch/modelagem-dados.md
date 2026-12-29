@@ -372,53 +372,24 @@ preço de um fornecedor no painel de outro, o exato dano que o `docs/arch/segura
 
 #### 3.4.9 Decisões de construção da E3.1
 
-A composição do §3.4.3, para **um agendamento (um pet)**, em `catalogo.services`:
-`compor(celulas, condicoes, buffer_minutos)` — núcleo PURO, sem ORM, testável sem banco —
-e `compor_atendimento(fornecedor, pet, servicos, data_atendimento)` — o wrapper fino que
-carrega as células e as condições. O wiring em `criar_reserva` é a E3.2a, logo abaixo.
+`catalogo.services`: `compor(celulas, condicoes, buffer_minutos)` é o núcleo puro, sem ORM;
+`compor_atendimento(fornecedor, pet, servicos, data_atendimento)` carrega células e condições.
 
-- **`ReservaInvalida` fica em `nucleo.services`.** A composição também precisa recusar com mensagem
-  pronta para a tela (`architecture.md` §4.19), e `catalogo` não pode importar de `agendamentos` — a direção é
-  sempre `agendamentos → catalogo/fornecedores/pets`, nunca o inverso. Mesma hierarquia
-  (`ErroDeReserva` → `ReservaInvalida`), sem classe nova (G39 continua valendo).
-  `agendamentos.services.reserva` reexporta os dois nomes.
-- **A grade de 30 é `fornecedores.models.MINUTOS_DA_GRADE`**, a mesma constante do CHECK de
-  `duracao_vaga_minutos` e do passo da disponibilidade — o único nome da grade. Não é parâmetro em `nucleo/parametros.py`: o passo da grade é **estrutura**,
-  não regra de negócio (`architecture.md` §4.12).
-- **A linha grava o modo EFETIVO, não o cadastrado.** `INCLUSO` só quando o preço realmente
-  zerou (âncora no carrinho); item incluso sem âncora vira `COBRADO` com o preço avulso —
-  invariante `modo == INCLUSO ⟺ preco_centavos == 0`, para a tela nunca escrever "Incluso"
-  em cima de um preço (`catalogo-servicos.md` §5.2, §5.3).
-- **A duração de toda célula soma, sempre** — inclusive a `INCLUSO` que zerou o preço: quem
-  ocupa a agenda é o trabalho, não a cobrança.
-- **`ancora_servico_id` nulo é tratado como âncora ausente** — mesma recusa/cobrança avulsa
-  de quando o âncora simplesmente não está no carrinho (R2).
-- **R3 é inteiramente do wrapper**, porque só ele tem o fornecedor: `PoliticaCondicao`
-  ausente é tão recusa quanto `atende=False` explícito — três estados, nunca dois (`architecture.md` §4.9,
-  mesmo princípio do §3.4.6).
-- **`IDOSO` é derivado na `data_atendimento`**, nunca em `hoje_parede()` (R4) —
-  `pets.services.pet_e_idoso` ganhou o parâmetro `data` (default `hoje_parede()`, os
-  chamadores existentes não mudam) e `pets.services.condicoes_do_pet(pet, data)` nasceu para
-  isso.
-- **`acrescimo_tipo`/`acrescimo_valor` nem são lidos** — R5, o espaço do step 2
-  (`catalogo-servicos.md` §8.3) continua reservado, vazio.
-- **A recusa "duração maior que a vaga" (`docs/arch/concorrencia-agenda.md` §10.9-B) não mudou de lugar** — a composição não
-  conhece `Fornecedor.duracao_vaga_minutos` nem `Reserva`; essa conferência continua em
-  `criar_reserva`.
-- **`criar_reserva` compõe; preço e duração nunca vêm do chamador (E3.2a, `docs/arch/concorrencia-agenda.md` §10.9-C).** `ItemFixo`/`ItemMovel` trocam `duracao_minutos` pelo carrinho (`servicos`);
-  a composição de TODOS os itens roda inteira antes do primeiro `SELECT … FOR UPDATE`
-  (`docs/arch/concorrencia-agenda.md` §10.7) — leitura de catálogo não entra na janela do lock. `Composicao` passa a carregar o
-  snapshot do pet (`especie`/`porte`/`pelagem`/`peso_kg`) no momento em que a célula foi
-  escolhida, para a E3.2b congelar o `Agendamento` a partir daqui, nunca re-derivando do
-  `Pet` ao vivo (`architecture.md` §4.7).
-- **Parada que muda de dia sob o lock é recomposta.** A
-  composição do móvel usa a data da parada que o chamador trouxe, sem lock; a parada pode
-  ter sido movida até o `FOR UPDATE` (`editar_parada` só recusa mover depois que há
-  reserva). Com `IDOSO` derivado na data (R4), mudar de dia pode mudar a condição, e com
-  ela a política e a duração. `_agendar_movel` recompõe **só o item cuja parada mudou de
-  dia** e reconfere a vaga (`docs/arch/concorrencia-agenda.md` §10.9-B) com a duração nova — a mesma reconferência sob lock que
-  a antecedência e a região já tinham. No caminho feliz a data é a mesma e o catálogo
-  continua fora da janela do lock.
+- **`catalogo` nunca importa de `agendamentos`**; por isso `ReservaInvalida` mora em `nucleo.services` (G39).
+- **A grade de 30 é `fornecedores.models.MINUTOS_DA_GRADE`**, estrutura e não parâmetro (`architecture.md` §4.12).
+- **A linha grava o modo EFETIVO:** `modo == INCLUSO ⟺ preco_centavos == 0`. Item incluso sem a âncora no carrinho (ou
+  com `ancora_servico_id` nulo) vira `COBRADO` com o preço avulso (`catalogo-servicos.md` §5.2, §5.3; R2).
+- **A duração de toda célula soma**, inclusive a `INCLUSO`: quem ocupa a agenda é o trabalho.
+- **`PoliticaCondicao` ausente é recusa**, como `atende=False` (R3; `architecture.md` §4.9).
+- **`IDOSO` é derivado na `data_atendimento`**, nunca em `hoje_parede()` (R4).
+- **`acrescimo_tipo`/`acrescimo_valor` não são lidos** (R5, espaço do step 2, `catalogo-servicos.md` §8.3).
+- **"Duração maior que a vaga" é conferida em `criar_reserva`** (`docs/arch/concorrencia-agenda.md` §10.9-B), não na
+  composição.
+- **`criar_reserva` compõe; preço e duração nunca vêm do chamador** (`docs/arch/concorrencia-agenda.md` §10.9-C). A
+  composição de todos os itens roda antes do primeiro `FOR UPDATE` (§10.7) e carrega o snapshot do pet, que é o que se
+  congela no `Agendamento`: nunca re-derivar do `Pet` ao vivo (`architecture.md` §4.7).
+- **Parada que mudou de dia sob o lock é recomposta** (só o item dela), porque o `IDOSO` pode mudar, e a vaga é
+  reconferida com a duração nova.
 
 ### 3.5 Disponibilidade e deslocamento ✅ · decisões em `docs/arch/concorrencia-agenda.md` §10.8
  
@@ -842,46 +813,26 @@ ParadaMovelVan         parada (FK) · van (FK, PROTECT) · UNIQUE (parada, van)
 PadraoParadaMovelVan   padrao (FK) · van (FK, PROTECT) · UNIQUE (padrao, van)
 ```
 
-- **Vazio = "Qualquer van".** Sem backfill — toda parada existente nasce "Qualquer van". **O
-  `Agendamento` não muda.** Nº de linhas ≤ `vagas`, conferido no serviço.
-- **Trava na declaração:** em `conferir_parada`, sob o `FOR UPDATE` no `Fornecedor` do teto
-  (3.5.5.6). Sem exclusion constraint na ligação.
-- **`criar_reserva` em duas fases.** **(1) Plano, sem lock:** ordem de preferência das vans —
-  **as escolhidas desta parada → as livres não escolhidas em parada sobreposta → as escolhidas
-  de outra parada**. **(2) Execução:** trava as vans em ordem `(inicio, id)` (D4) e insere com o
-  `SET CONSTRAINTS ALL IMMEDIATE` de sempre (`docs/arch/concorrencia-agenda.md` §10.9); candidato que falha cai pelo **savepoint**
-  e o próximo é tentado; `DeadlockDetected` vira a mensagem do `docs/arch/concorrencia-agenda.md` §10.6.
+- **Vazio = "Qualquer van".** O `Agendamento` não muda. Nº de linhas ≤ `vagas`, conferido no serviço.
+- **Trava na declaração** (`conferir_parada`, sob o `FOR UPDATE` no `Fornecedor` do teto, 3.5.5.6): a van que **entra** não
+  pode estar escolhida em parada sobreposta; se a parada mudou de lugar ou reabriu, todas são conferidas. Mudar só as vagas
+  não rediscute a escolha. No roteiro, a trava é entre linhas do mesmo dia da semana que se sobrepõem (mock M11). Erros:
+  `VanEmOutroLugar` e `MaisVansQueVagas`, no campo `vans`.
+- **Ordem de preferência** (`ordem_das_vans`, usada por `vagas_livres_movel` e por isso pela reserva e pela remarcação):
+  **as escolhidas desta parada → as livres não escolhidas em parada sobreposta → as escolhidas de outra parada**.
+- **`criar_reserva` em duas fases.** (1) Plano, depois do lock da parada e sem lock de van. (2) Execução: trava **juntas, em
+  ordem de id**, as candidatas de cada pet (pets em `(inicio, id)`, D4) e só então escolhe pela preferência. ⚠️ Travar na
+  ordem de preferência dá deadlock entre paradas sobrepostas com escolhas cruzadas. `DeadlockDetected` vira a mensagem do
+  `docs/arch/concorrencia-agenda.md` §10.6.
 - **Multi-pet em sequência** (`docs/arch/concorrencia-agenda.md` §10.9 F): o pet seguinte **prefere a van que já está no
-  endereço**, se livre, **mesmo que a vaga seguinte tenha outra van escolhida** — não faz sentido
-  trocar de van na porta do mesmo tutor.
-- **`vagas_livres_movel`** devolve as vans nessa mesma ordem.
-- **`desativar_van`:** com **atendimento futuro**, recusa como hoje (3.5.5.9). Com **só
-  escolhas futuras**, tira a van das paradas e dos padrões futuros — que viram "Qualquer van" — e
-  **informa** o dono.
-- **Gerador do horizonte** (3.5.5.5): copia as escolhas do padrão para a parada. Se a van não
-  puder (sobreposição, van inativa), **a parada nasce sem aquela escolha** e o painel mostra um
-  alerta. **A geração nunca falha por causa disso** — parar o gerador encolheria o horizonte em
-  silêncio (`architecture.md` §4.23.1, caso 4).
-
-> ✅ **Construído (T-028, 11/12/2026):** `agendamentos/models/parada_movel.py` (as duas
-> ligações, migration `agendamentos/0020`) e `agendamentos/services/parada_movel.py`:
-> `VanEmOutroLugar` e `MaisVansQueVagas` são `ValidationError` no campo `vans` (o Admin e a
-> tela já as mostram); a sobreposição é conferida para a van que **entra** e, se a parada
-> mudou de lugar ou reabriu, para todas — a escolha que já estava não é rediscutida ao mudar
-> só as vagas (o remanejo continua livre). **No roteiro** a trava é entre linhas do mesmo dia
-> da semana que se sobrepõem (mock M11); contra as paradas concretas, quem confere é cada
-> parada gerada (`copiar_escolhas`: a van que não cabe fica de fora, nunca recusa). A ordem
-> de preferência é `ordem_das_vans`, usada por `vagas_livres_movel` — e por isso pela
-> reserva, pela remarcação e pelo pedido de remarcação. Editar a van da linha leva a escolha
-> às paradas que acompanham a linha (como as vagas). *"Previsto: Van X · Foi: Van Y"* na
-> agenda do dia: a escolhida que nenhum outro atendimento da parada usou (*"Van 1 ou Van 2"*
-> se sobrar mais de uma); ganha do previsto do remanejo. **As duas fases da reserva:** o plano
-> (`_plano_movel`) é a leitura de `vagas_livres_movel` depois do lock da parada, sem lock de van;
-> a execução trava **juntas, em ordem de id**, as candidatas de cada pet (pets em `(inicio, id)`,
-> D4) e só então escolhe pela preferência — travar na ordem de preferência cruzaria duas reservas
-> em paradas sobrepostas com escolhas cruzadas (achado do `revisor-de-agenda`). **"Só por um
-> período"** confere a van da folha em cada parada mudada e recusa como no M11 (o dono está na
-> tela); o gerador e a linha *"para sempre"* deixam de fora com alerta. Pendências no G130.
+  endereço**, se livre, mesmo que a vaga seguinte tenha outra van escolhida.
+- **`desativar_van`:** com atendimento futuro, recusa (3.5.5.9). Com só escolhas futuras, tira a van das paradas e dos padrões
+  futuros, que viram "Qualquer van", e **informa** o dono.
+- **Gerador do horizonte** (3.5.5.5): copia as escolhas do padrão (`copiar_escolhas`); van que não pode fica de fora, com
+  alerta no painel. **A geração nunca falha por causa disso** (`architecture.md` §4.23.1, caso 4). *"Só por um período"*, com
+  o dono na tela, recusa como no M11.
+- Editar a van da linha leva a escolha às paradas que acompanham a linha. *"Previsto: Van X · Foi: Van Y"* na agenda do dia:
+  a escolhida que nenhum outro atendimento da parada usou; ganha do previsto do remanejo. Pendências no G130.
 
 ##### 3.5.5.11 Equipe da van no dia ✅ *construído na T-090 (15/12/2026)*
 
@@ -1006,120 +957,54 @@ Reserva                    ← o dinheiro e a ida
 > é nulo quando o outro está preenchido.
  
 ##### ✅ O que a E3.2b construiu
- 
-**Construído:** `ItemAgendamento` inteiro e os seis campos de snapshot do `Agendamento` —
-`valor_centavos`, `porte`, `pelagem`, `peso_kg`, `condicoes_aplicadas`, `buffer_minutos`.
-Quem grava é `criar_reserva`, **a partir da `Composicao`** (§3.4.9) e nunca re-derivando do
-`Pet` ao vivo: entre compor e inserir o tutor pode editar o peso, e o que vale é o que
-decidiu o preço (`architecture.md` §4.7).
- 
-- **Os seis são `NOT NULL` e não têm default** — snapshot que nasce vazio por esquecimento
-  é falha silenciosa (`architecture.md` §4.23). Sem default, quem esquecer leva `IntegrityError`.
-- **`condicoes_aplicadas` é lista de `{slug, acrescimo_minutos}`, não FK para
-  `CondicaoPet`**: o acréscimo é o do fornecedor **naquele dia**, e `IDOSO` é derivado na
-  data do atendimento (R4). Nada disso sobrevive numa FK ao dado vivo.
-- **`ItemAgendamento` é `ModeloImutavel`** — a única porta de escrita é `criar_reserva`, e
-  o Admin é só leitura (inline sem add/change/delete).
-- **A invariante `(modo = 'INCLUSO') = (preco_centavos = 0)` é CHECK no banco** (§3.4.9,
-  `architecture.md` §4.19), junto com `modo IN (COBRADO, INCLUSO)`, `duracao_minutos > 0` e
-  `UNIQUE (agendamento, servico)`. `NAO_OFERECE` bate **duas** vezes: no CHECK e no
-  `varchar(7)` da coluna.
-- **`valor_centavos = Σ itens.preco_centavos` fica na camada de serviço**, não no banco —
-  cruza duas tabelas, então é `architecture.md` §4.19 linha 2, com teste em cima.
-- **A migration entrou sem backfill** porque `agendamentos_agendamento` estava **vazia em
-  produção**, conferido no Neon antes de gerar. Fora dessa condição, `NOT NULL` novo exige
-  backfill (skill `migration-segura`).
- 
-**Continua fora:** os agregados de dinheiro e o `status_pagamento` da `Reserva` (E5, `docs/arch/financeiro.md` §14) ·
-`ordem_fila` (E4) · `observacao_atendimento` e `registro_tecnico`. *(O `endereco_snapshot`
-entrou na E3.x3, logo abaixo.)*
- 
-> ⬜ **Adiado, e é adiamento registrado, não esquecimento:** o **trigger append-only no
-> `ItemAgendamento`**, quando existir caminho de escrita — ajuste de valor, step 2 (`docs/arch/roadmap.md` §8.4).
-> Hoje não há o que ele barre, e o trigger do `docs/arch/concorrencia-agenda.md` §10.10, decisão 1 é o molde pronto.
-> **O mesmo vale para o snapshot do taxi dog na `Reserva`** (`taxi_dog`, `taxi_dog_valor_centavos`,
-> T-011, 07/12/2026): a `Reserva` é `ModeloBase`, e só o Admin só leitura impede a edição — um
-> `update()` muda o valor cobrado sem rastro. Entra no mesmo trigger, quando ele vier.
+
+`ItemAgendamento` e os seis campos de snapshot do `Agendamento` (`valor_centavos`, `porte`, `pelagem`, `peso_kg`,
+`condicoes_aplicadas`, `buffer_minutos`), gravados por `criar_reserva` a partir da `Composicao` (§3.4.9).
+
+- **Os seis são `NOT NULL` sem default**: quem esquecer leva `IntegrityError` (`architecture.md` §4.23).
+- **`condicoes_aplicadas` é lista de `{slug, acrescimo_minutos}`, não FK para `CondicaoPet`**: vale o acréscimo daquele dia.
+- **`ItemAgendamento` é `ModeloImutavel`**: só `criar_reserva` escreve; o Admin só lê.
+- **No banco:** CHECK `(modo = 'INCLUSO') = (preco_centavos = 0)`, `modo IN (COBRADO, INCLUSO)`, `duracao_minutos > 0`,
+  `UNIQUE (agendamento, servico)`.
+- **`valor_centavos = Σ itens.preco_centavos` fica no serviço**, com teste: cruza duas tabelas (`architecture.md` §4.19).
+
+> ⬜ **Adiado:** trigger append-only no `ItemAgendamento` e no snapshot do taxi dog da `Reserva` (`taxi_dog`,
+> `taxi_dog_valor_centavos`), quando existir ajuste de valor (step 2, `docs/arch/roadmap.md` §8.4). Hoje só o Admin só
+> leitura impede a edição. Molde: `docs/arch/concorrencia-agenda.md` §10.10, decisão 1.
 
 ##### ✅ O que a E3.x3 construiu: o endereço do atendimento
 
-Lacuna achada pelo aceite da E3 (`tests/test_aceite_e3.py`): a reserva do móvel nascia sem
-dizer aonde a van vai.
+O `endereco_snapshot` da `Reserva` são **seis colunas** anuláveis: `endereco_cep`, `endereco_logradouro`, `endereco_numero`,
+`endereco_complemento`, `endereco_bairro_texto` e `endereco_regiao` (FK `Regiao`, `PROTECT`). `criar_reserva(..., endereco=)`
+copia da mesma instância que conferiu.
 
-**Construído:** o `endereco_snapshot` da `Reserva` são **seis colunas** — `endereco_cep`,
-`endereco_logradouro`, `endereco_numero`, `endereco_complemento`, `endereco_bairro_texto` e
-`endereco_regiao` (FK `Regiao`, `PROTECT`) —, todas anuláveis. O prefixo segue
-`Fornecedor.endereco_*`. `criar_reserva(..., endereco=)` recebe o `Endereco` do tutor e
-**copia** as seis a partir da **mesma instância que conferiu**, nunca relendo a linha — pelo
-mesmo motivo de a composição não reler o `Pet` (§3.4.9).
-
-- **Obrigatório no móvel; proibido no fixo sem taxi dog.** No fixo, endereço recebido é
-  `ValueError` (erro de programação): ninguém vai até o cliente, e não se guarda dado
+- **Obrigatório no móvel e no Pet Shop com taxi dog; proibido no fixo sem taxi dog** (`ValueError`): não se guarda dado
   pessoal à toa (`docs/arch/seguranca-lgpd.md` §16.3).
-- **O endereço é do tutor da reserva e cai na região da parada de TODOS os pets** — a
-  própria cidade ou um bairro filho dela, a mesma regra da busca (§3.8.3). Endereço sem
-  região (CEP fora das curadas) não cai em lugar nenhum. Tudo isso roda **antes do primeiro
-  `FOR UPDATE`** e é `ReservaInvalida` com mensagem pronta.
-- **A região é reconferida sob o lock**, no mesmo passo que reconfere a antecedência:
-  `editar_parada` troca a `regiao` de uma parada sem reserva, e entre a validação e o
-  `FOR UPDATE` a van poderia ser mandada a um endereço fora da vaga sem nada estourar
-  (`architecture.md` §4.23).
-- **CHECK `reserva_endereco_inteiro_ou_nenhum`** (`architecture.md` §4.19): os seis nulos, ou os seis
-  preenchidos com CEP, logradouro e número não vazios. Complemento e bairro podem ser `''`
-  — o ViaCEP devolve bairro vazio. *"Obrigatório no móvel"* cruza com `fornecedor.tipo` e
-  mora no serviço; o banco guarda só o "inteiro ou nenhum".
+- **É do tutor da reserva e cai na região da parada de TODOS os pets**: a cidade ou um bairro dela (§3.8.3). Endereço sem
+  região não cai em lugar nenhum. Conferido antes do primeiro `FOR UPDATE`; **no móvel a região é reconferida sob o lock**,
+  porque `editar_parada` pode trocá-la.
+- **Taxi dog** (§3.6.10): `criar_reserva(..., taxi_dog=True)` só no Pet Shop que oferece, com endereço **dentro da área** —
+  bairro ativo declarado, pela regra única de `fornecedores.services` (`areas_de_taxi_dog`, `taxi_dog_cobre`), a mesma da
+  busca e do carrinho. A área não é reconferida sob lock: bairro em uso não se desativa (G79).
+- **CHECK `reserva_endereco_inteiro_ou_nenhum`:** os seis nulos, ou os seis preenchidos com CEP, logradouro e número não
+  vazios. Complemento e bairro podem ser `''`.
 
-> ⚠️ **Sem FK para `Endereco` — exceção deliberada à regra do snapshot** ("guarda-se o
-> resultado e mantém-se a FK", acima). A FK do snapshot serve para "de quem é" e para
-> relatório; aqui o "de quem é" já está em `cliente`, e uma FK para a linha viva seria um
-> **segundo caminho até o dado mais sensível do sistema** (`docs/arch/seguranca-lgpd.md` §16.3), que a anonimização da E7
-> teria de seguir (`docs/arch/seguranca-lgpd.md` §16.4). Sem ela, o tutor apaga a própria casa sem nada o segurar, e a ida
-> de três meses atrás continua verdadeira.
+> ⚠️ **Sem FK para `Endereco`, de propósito:** seria um segundo caminho até o dado mais sensível do sistema, que a
+> anonimização teria de seguir (`docs/arch/seguranca-lgpd.md` §16.3, §16.4). O tutor apaga a própria casa, e a ida antiga
+> continua verdadeira.
 
-> ✅ **Construído (T-011): o ramo taxi dog do §3.6.10.** `criar_reserva(..., taxi_dog=True)` só
-> no Pet Shop que declara oferecer; o endereço é obrigatório, do tutor e **dentro da área do taxi
-> dog** — bairro ativo declarado, pela regra única de `fornecedores.services` (`areas_de_taxi_dog`,
-> `taxi_dog_cobre`), a mesma da busca e do carrinho. Conferido antes de qualquer lock, pela mesma
-> porta (`_validar_endereco`). Sem taxi dog, o Pet Shop continua sem receber endereço
-> (`ValueError`). A área não é reconferida sob lock: não há lock em `AtendimentoRegiao`, e bairro
-> em uso não se desativa (G79).
- 
 ##### ✅ O que a E3.x4 construiu: a observação do atendimento e o que o carrinho vende
 
-Lacuna achada ao planejar a E3.5 (`docs/arch/telas.md` §17): a caixa de observação do carrinho
-(`catalogo-servicos.md` §6.2) não tinha onde gravar, *"o pedido da última vez"* não tinha
-consulta, e o carrinho não tinha a lista do que o fornecedor oferece para aquele pet. Entrou
-**antes** das telas, para elas não inventarem regra de domínio (`docs/arch/telas.md` §17.3).
-
-**Construído:**
-
-- **`Agendamento.observacao_atendimento`** — `TextField(blank=True, default="")`, uma por
-  pet. Migration `0009`: um `AddField`, sem backfill e sem tocar dado (o `NOT NULL` sobe
-  com o default). O Django larga o `DEFAULT` logo depois, então **`INSERT` cru que
-  enumera colunas passa a preencher** (como já era com `confirmacao`).
-  ⚠️ **É o único campo do snapshot com default, de propósito:** vazio é resposta legítima
-  (a maioria dos banhos não tem instrução) — nos seis campos do §3.6.2 vazio é esquecimento.
-- **`ItemFixo`/`ItemMovel` ganham `observacao: str = ""`**, e `criar_reserva` grava o texto
-  **sem as bordas** — o mesmo `strip()` que confere o limite (`_observacao_do`).
-- **`OBSERVACAO_MAX_CARACTERES = 500`** em `nucleo/parametros.py` (`architecture.md` §4.12). A recusa é
-  `ReservaInvalida` com mensagem pronta (*"A observação de Thor tem 501 caracteres; o máximo é
-  500."*), **antes de qualquer lock** e **sem CHECK no banco** — regra de entrada (`architecture.md` §4.19), e
-  o limite é parâmetro. O teste da borda: 500 passa, 501 recusa.
-- **`ultima_observacao(pet)`** — a mais recente **com texto**, de **qualquer status** (inclusive
-  `EXPIRADO`) e **qualquer fornecedor**; `""` sem histórico. Sem `.para(membro)`: é fluxo do
-  cliente, e conferir que o pet é do cliente logado é da view.
-- **`catalogo.services.celulas_oferecidas(pet)` e `servicos_oferecidos(fornecedor, pet)`** — a
-  regra do que se pode vender a um pet num lugar só: célula do porte e da pelagem dele, de
-  item **ativo**, em modo `COBRADO`/`INCLUSO`, de serviço **ativo e não bloqueado** (§5.7).
-  **A busca lê a mesma regra** (`busca._tem_celula_para`): o pet shop só aparece
-  na lista se o carrinho tem o que vender nele.
-- **Admin:** o campo entra em `CAMPOS_DO_AGENDAMENTO` e fica **readonly**. Como `save_model`
-  só chama `remanejar`, um campo editável ali seria edição que some em silêncio (`architecture.md` §4.23).
-
-> ⚠️ **A busca com pet e dois casos de borda.** Fornecedor cuja **única** célula é de
-> serviço **bloqueado** (§5.7) — só existe se alguém a criou à mão, porque `gerar_matriz` já
-> pula os bloqueados — ou de serviço **desativado pela plataforma** **sai da lista**: não tem
-> nada para vender. É o efeito pedido, e os dois casos têm teste com controle positivo.
+- **`Agendamento.observacao_atendimento`** — uma por pet, **o único campo do snapshot com default (`""`)**: vazio é resposta
+  legítima. `INSERT` cru que enumera colunas precisa preenchê-la.
+- `ItemFixo`/`ItemMovel` levam `observacao`; `criar_reserva` grava sem as bordas. **`OBSERVACAO_MAX_CARACTERES` = 500**
+  (`nucleo/parametros.py`), recusado antes de qualquer lock, sem CHECK no banco: o limite é parâmetro.
+- **`ultima_observacao(pet)`** — a mais recente com texto, de **qualquer status** (inclusive `EXPIRADO`) e **qualquer
+  fornecedor**. Conferir que o pet é do cliente logado é da view.
+- **`catalogo.services.celulas_oferecidas(pet)` e `servicos_oferecidos(fornecedor, pet)`** — a regra única do que se vende a
+  um pet: célula do porte e da pelagem dele, item ativo, modo `COBRADO`/`INCLUSO`, serviço ativo e não bloqueado (§5.7). A
+  busca lê a mesma regra: fornecedor sem nada para vender ao pet sai da lista.
+- **No Admin o campo é readonly**: `save_model` só chama `remanejar`, e a edição sumiria em silêncio.
 
 #### 3.6.3 Congela-se linha a linha, não só o total
  
@@ -1866,84 +1751,30 @@ não promete (§3.8.2). Cidade curada e ativa **sem pet shop** → lista vazia +
 
 #### 3.8.8 Decisões de construção da E3.3a e da E3.3b
 
-`buscar_fornecedores(regiao, pet=None, servicos=None)` → lista de `ResultadoBusca`
-(`fornecedor`, `tipo`, `selo_vai_ate_voce`, `preco_centavos`), em
-`agendamentos/services/busca.py`.
+`buscar_fornecedores(regiao, pet=None, servicos=None)` → lista de `ResultadoBusca`, em `agendamentos/services/busca.py`.
 
-- **Mora em `agendamentos`, não em `regioes`.** `regioes.services` é importado por
-  `regioes.model_fields`, que `contas.models` e `fornecedores.models` usam. Importar
-  `catalogo` ou `fornecedores` de lá fecharia um ciclo. Em `agendamentos` a direção já é
-  essa, e a E3.3b (próxima vaga) vai ler `ParadaMovel` lá mesmo.
-- **Cobertura:** o móvel entra por `AtendimentoRegiao` (`ATENDIMENTO_MOVEL`) na cidade,
-  **sem olhar `ParadaMovel`** (§3.5.5.8). O fixo entra pela região do endereço, que pode
-  ser a cidade ou um bairro filho dela (`pai`). Só entram fornecedor ativo e região ativa.
-- **Região que não é `CIDADE` é recusada** com `ValueError`: no MVP a busca é por cidade (§3.5.5.7). Sem
-  isso, um bairro devolveria lista vazia em silêncio (`architecture.md` §4.23).
-- **Aptidão por `Exists` correlacionado por fornecedor**, sobre a matriz (célula
-  `COBRADO`/`INCLUSO` de item ativo, §3.4.7) e sobre a `PoliticaCondicao` (`atende=True`,
-  R3). Não há segunda fonte da verdade. A correlação é também o isolamento do `docs/arch/seguranca-lgpd.md` §16.1.
-- **`IDOSO` é derivado em `hoje_parede()`**, passado explicitamente, e a mesma data vai
-  para a composição. A reserva reconfere na data real do atendimento (R4).
-- **Uma composição por candidato**, sem otimizar. No volume do piloto (poucos fornecedores
-  por cidade) isso custa algumas queries por linha. O que dispara a revisão é o volume.
-- **Ordem `(nome, id)`**: determinística. Desde a T-039 é o desempate estável; a ordem da tela
-  é `ordenar_resultados` (§3.8.6).
+- **Mora em `agendamentos`**: em `regioes.services` a importação de `catalogo` ou `fornecedores` fecharia um ciclo.
+- **Cobertura:** o móvel entra por `AtendimentoRegiao` (`ATENDIMENTO_MOVEL`) na cidade, **sem olhar `ParadaMovel`**
+  (§3.5.5.8); o fixo, pela região do endereço (a cidade ou um bairro dela). Só fornecedor e região ativos.
+- **Região que não é `CIDADE` levanta `ValueError`** (§3.5.5.7): um bairro devolveria lista vazia em silêncio.
+- **Aptidão por `Exists` por fornecedor**, sobre a matriz (§3.4.7) e a `PoliticaCondicao` (R3). A correlação é também o
+  isolamento do `docs/arch/seguranca-lgpd.md` §16.1.
+- **`IDOSO` em `hoje_parede()`**, passado explicitamente; a reserva reconfere na data real (R4).
+- **Uma composição por candidato e uma consulta por dia com parada**, sem otimizar; o que dispara a revisão é o volume.
+- **Ordem `(nome, id)`** é o desempate estável; a ordem da tela é `ordenar_resultados` (§3.8.6).
+- **Busca sem resultado grava `BuscaSemResultado`** (`architecture.md` §4.13): região, espécie/porte/pelagem (os três ou
+  nenhum, por CHECK) e serviços. ⚠️ **Conta buscas, não pessoas**: nada identifica quem buscou, nem o CEP
+  (`docs/arch/seguranca-lgpd.md` §16). Relatório e tela: step 2 (`docs/arch/roadmap.md` §8.20).
+- **`proxima_vaga` só no móvel** (o fixo fica com `None`, G45): a primeira parada ativa na região do cliente com vaga e van
+  livres, por `vagas_livres_movel`, sem lock. Sem vaga no horizonte, `None`, e o fornecedor **continua na lista** (§3.5.5.8).
+  É a `ProximaVaga` (`parada`, `inicio`, `disponiveis`), que vai direto para o `ItemMovel`; **nunca expõe a van**
+  (§3.5.5.4). `disponiveis` = menor entre vagas restantes e vans livres; é a primeira com pelo menos um lugar, não com N.
+- **`janela_de_antecedencia()`** (`reserva.py`) é a mesma função da busca e da reserva, bordas inclusivas.
+- **Regra B antecipada** (`docs/arch/concorrencia-agenda.md` §10.9): no móvel com pet e serviços, duração composta maior que
+  a vaga (`cabe_na_vaga`) tira o fornecedor da lista.
+- **Móvel sem `duracao_vaga_minutos`** sai da lista com `logger.error` (Sentry), sem derrubar a busca da cidade;
+  `criar_reserva` continua levantando.
 
-**E3.3b.** O `ResultadoBusca` ganhou `proxima_vaga`, e a busca passou a registrar quando
-volta vazia.
-
-- **Busca sem resultado vira linha em `BuscaSemResultado`** (`architecture.md` §4.13, `docs/arch/roadmap.md` §8.20): `regiao`,
-  `criado_em` (herdado do `ModeloImutavel`), `especie`/`porte`/`pelagem` (nulos sem pet;
-  um CHECK garante que os três vêm juntos ou nenhum) e `servicos` (ids ordenados, lista
-  vazia sem carrinho). Toda lista vazia grava, inclusive a de região inativa. Região que
-  não é `CIDADE` recusa antes e não grava. Admin só de leitura.
-- ⚠️ **Conta buscas, não pessoas.** Minimização (`docs/arch/seguranca-lgpd.md` §16): nada identifica quem buscou, nem
-  cliente, nem pet, nem CEP. A mesma pessoa buscando cinco vezes gera cinco linhas, e esse
-  é o preço aceito de não guardar quem.
-- **`proxima_vaga` só no móvel** (o fixo fica com `None`): é o início da primeira
-  `ParadaMovel` ativa **na região do cliente** com vaga e van livres — **a `ProximaVaga`**
-  (abaixo). A regra é a de
-  `vagas_livres_movel`, reaproveitada inteira e lida sem lock (quem garante é
-  `criar_reserva`). Sem vaga no horizonte, `None`, e o fornecedor **continua na lista**
-  (§3.5.5.8).
-- **A janela de antecedência é a da reserva, não uma cópia.** `janela_de_antecedencia()`
-  (em `reserva.py`) devolve o primeiro e o último início reservável, os dois inclusivos, e
-  é a mesma função que `criar_reserva` usa. Uma vaga que o checkout recusaria não é
-  "próxima vaga".
-- **Uma consulta por dia com parada**: primeiro as datas que têm parada no horizonte,
-  depois `vagas_livres_movel` por data, até achar a primeira. Aceitável no volume do
-  piloto, sem otimizar.
-- **Regra B antecipada** (`docs/arch/concorrencia-agenda.md` §10.9): no móvel com pet e serviços, se a duração composta passa
-  de `duracao_vaga_minutos`, o fornecedor sai da lista. O predicado é `cabe_na_vaga`, o
-  mesmo de `criar_reserva`. A regra B não se aplica ao fixo, que não tem vaga.
-- **Móvel sem `duracao_vaga_minutos`** (erro de cadastro, que o `clean()` já impede) **sai
-  da lista com `logger.error`**, com o id do fornecedor. A `LoggingIntegration` padrão do
-  Sentry transforma isso em evento. O erro de cadastro de um fornecedor não derruba a busca
-  da cidade inteira: fica barulhento para quem conserta, não para o cliente (`architecture.md` §4.23). A
-  busca captura só `DuracaoDaVagaAusente`, e a duração é conferida antes da regra B e da
-  próxima vaga, que dependem dela. **`criar_reserva` continua levantando**: no checkout
-  não há lista a proteger.
-- **Ficou fora:** relatório e tela das buscas sem resultado (`docs/arch/roadmap.md` §8.20, step 2), próxima vaga
-  do fixo, distância, avaliação, ordenação (T-038, T-039) e views.
-
-**E3.x1.** Atrito do aceite da E3: a busca devolvia o **instante** da próxima
-vaga, e `criar_reserva` pede a **`ParadaMovel`**. A E4 teria de reler `vagas_livres_movel` e
-casar pelo início.
-
-- **`proxima_vaga` é a `ProximaVaga`**, uma projeção da `VagaLivre` com só
-  `parada`, `inicio` e `disponiveis`. A E4 reserva com o que a busca devolveu:
-  `ItemMovel(parada=proxima_vaga.parada, …)`. A leitura continua sem lock, e `criar_reserva`
-  trava a parada pelo pk e reconta.
-- ⚠️ **A busca não expõe a van.** A projeção deixa `vans_livres` de fora: o cliente nunca vê a
-  van (§3.5.5.4). A `VagaLivre` inteira continua em `vagas_livres_movel`, para quem precisa
-  das vans (`criar_reserva`, o painel).
-- **`disponiveis` é o menor entre vagas restantes e vans livres** (`VagaLivre.disponiveis`): uma
-  van presa num atendimento mais longo, de outra parada, tira um lugar mesmo com vaga sobrando.
-- **É a primeira vaga com pelo menos um lugar**, não a primeira com N. Com N pets e
-  `disponiveis < N`, a tela do `docs/arch/concorrencia-agenda.md` §10.5 (`[14h só o Thor]` `[15h os dois]`) relê
-  `vagas_livres_movel`. É atrito aceito, sem G novo.
-- **O fixo continua sem horário na busca** — é o G45.
- 
 ### 3.9 Empresa, unidades, vans e custos do fornecedor ✅
  
 #### 3.9.1 Três níveis, e o CNPJ mora no de cima
