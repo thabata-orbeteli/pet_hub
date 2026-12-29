@@ -16,6 +16,7 @@ from psycopg.errors import DeadlockDetected
 
 from agendamentos.models import Agendamento, EquipeVan, Reserva
 from agendamentos.services.agenda_do_dia import agenda_do_dia as montar_agenda
+from agendamentos.services.atendimento_em_aberto import dias_em_aberto
 from agendamentos.services.consulta_de_atraso import SemPermissao, consultar_a_mao, liberar_para_o_operador
 from agendamentos.services.deslize_da_fila import (
     AJUSTES_DE_TRAJETO,
@@ -92,6 +93,8 @@ def agenda_do_dia(request):
             # T-035, T-073 — o cartão "Devolver pelo Pix" (V1–V8): todo Pix a devolver
             # da unidade, só do dono (vazio para o OPERADOR).
             "devolucoes": cartao_de_devolucao(membro, agenda.fornecedor),
+            # G142 — o que ficou em aberto depois do dia: só o dono, só na agenda de hoje.
+            "em_aberto": dias_em_aberto(membro, agenda.fornecedor) if dono and dia == hoje_parede() else [],
             # T-072 — "Pausado · sem reservas novas" (`cadastro-fornecedor.html` 22),
             # só para o dono: o motivo é para ele, e a agenda segue igual (D18).
             "pausado": dono and agenda.fornecedor.status == Fornecedor.Status.PAUSADO,

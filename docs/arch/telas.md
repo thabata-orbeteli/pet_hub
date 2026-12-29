@@ -723,6 +723,10 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   `notificacoes.md` §6.4). ✅ *(13/12/2026, G134)* **Livre**, para o profissional, é sem
   atendimento **e sem viagem de taxi dog** no horário: a função não é exclusiva, e quem também
   dirige não recebe banho durante a viagem (`docs/arch/concorrencia-agenda.md` §10.2).
+- **Atendimento que ficou em aberto** *(29/12/2026, `architecture.md` G142)*: o que passou da
+  meia-noite sem conclusão nem *"Não compareceu"* aparece num aviso no topo da agenda **de hoje**,
+  **só para o dono**, uma linha por dia com os pets e o link para aquele dia. **Só avisa**: não muda
+  status, não manda mensagem e não mexe no Pix. Sem mock.
 - ✅ **Equipe da van no dia — só Pet Móvel** *(13/12/2026, Thábata · `docs/telas.md`, pendência
   37 · `fila-do-dia.html` F12–F22 · T-090)*:
   - **no topo da fila de cada van, quem dirige e quem dá banho e tosa** — a mesma pessoa ou duas
