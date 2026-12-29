@@ -715,7 +715,7 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   abre a **conclusão** (peso na balança e *"O que foi feito"*, ambos opcionais); no Pet Móvel,
   *"Concluir e chamar o {próximo}"* (`notificacoes.md` §6.1); *"Previsto {hora} · combinado
   {hora}"* quando a fila desliza (`architecture.md` §4.17, `docs/arch/modelagem-dados.md` §3.6.9); **aviso de 1h de atraso** (C8); *"Não
-  compareceu"* **só após o fim do bloco + 15 min, até o fim do dia** (`cancelamentos.md` §4.1,
+  compareceu"* **só após o fim do bloco + 15 min, até o fim do dia** (o esquecido, abaixo · `cancelamentos.md` §4.1,
   `architecture.md` §4.2) — a devolução do resto do Pix vai para o cartão *"Devolver pelo Pix"*
   do dono, em até 24 horas da declaração (§17.11.19 item 23a, `fila-do-dia.html` F3); **remanejar** van ou profissional pelo menu *"…"* (só os livres —
   ✅ *(G134)* "livre" é **sem banho e sem viagem do taxi dog** no horário; registra *"Previsto ·
@@ -723,10 +723,14 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   `notificacoes.md` §6.4). ✅ *(13/12/2026, G134)* **Livre**, para o profissional, é sem
   atendimento **e sem viagem de taxi dog** no horário: a função não é exclusiva, e quem também
   dirige não recebe banho durante a viagem (`docs/arch/concorrencia-agenda.md` §10.2).
-- **Atendimento que ficou em aberto** *(29/12/2026, `architecture.md` G142)*: o que passou da
+- **Atendimento que ficou em aberto** *(28/12/2026, `architecture.md` G142)*: o que passou da
   meia-noite sem conclusão nem *"Não compareceu"* aparece num aviso no topo da agenda **de hoje**,
-  **só para o dono**, uma linha por dia com os pets e o link para aquele dia. **Só avisa**: não muda
-  status, não manda mensagem e não mexe no Pix. Sem mock.
+  **só para o dono**, por dia, com um botão por pet. O botão abre *"O que aconteceu com o {pet}?"*
+  (`/painel/agenda/atendimentos/<uuid>/encerrar/`; o `OPERADOR` leva 403), com três saídas e o
+  dinheiro de cada uma antes do toque: **Foi atendido** · **O tutor não veio** (até 7 dias depois) ·
+  **O pet shop não atendeu** (motivo da lista fechada). Saída que não cabe não vira botão: banho
+  começado na loja só pode ter sido atendido, e taxi dog sem a busca provada não é ausência do
+  tutor. Nada se encerra sozinho. Sem mock.
 - ✅ **Equipe da van no dia — só Pet Móvel** *(13/12/2026, Thábata · `docs/telas.md`, pendência
   37 · `fila-do-dia.html` F12–F22 · T-090)*:
   - **no topo da fila de cada van, quem dirige e quem dá banho e tosa** — a mesma pessoa ou duas

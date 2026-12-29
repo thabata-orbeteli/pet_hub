@@ -56,6 +56,7 @@ from agendamentos.models import (
     TipoEvento,
 )
 from agendamentos.services import fechamento as servico_fechamento
+from agendamentos.services.atendimento_em_aberto import DESFECHO_NAO_ATENDEU
 from agendamentos.services.busca_nao_realizada import DESFECHO_PROBLEMA_NOSSO, DESFECHO_REMARCOU_COM_TAXI_DOG
 from agendamentos.services.cancelamento import MOTIVO_RECUSA_POR_ATRASO, percentual_do_evento
 from agendamentos.services.contestacao import valores_do_nao_comparecimento
@@ -190,6 +191,8 @@ def _texto_do_cancelamento(eventos, total, retido):
         return "remarcou com taxi dog", f"Remarcou com taxi dog: do Pix de {_reais(total)}, fica com você {_reais(retido)}."
     if any(d.get("desfecho") == DESFECHO_PROBLEMA_NOSSO for d in dados):
         return "", f"Você cancelou a busca do taxi dog (problema nosso): {_reais(total)} voltam inteiros."
+    if any(d.get("desfecho") == DESFECHO_NAO_ATENDEU for d in dados):
+        return "", f"Você não atendeu: o Pix de {_reais(total)} volta inteiro."
     if any(d.get("motivo") == MOTIVO_RECUSA_POR_ATRASO for d in dados):
         return "", f"Cancelou pelo atraso: o Pix de {_reais(total)} volta inteiro."
     if retido:

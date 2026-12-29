@@ -2,7 +2,7 @@
 
 # Termos para pet shops
 
-*Versão de 13 de dezembro de 2026*
+*Versão de 28 de dezembro de 2026*
 
 Estes termos valem para a empresa que oferece seus serviços em {{ BRAND.name }} — pet shop com
 loja (com ou sem taxi dog) ou pet móvel. Quem aceita é o **dono, em nome da empresa**: um aceite
@@ -91,7 +91,8 @@ devolução.
 Registrar que o tutor não compareceu tem efeito no dinheiro dele. Por isso:
 
 - **só é possível depois do prazo de chegada** (fim do horário reservado mais 15 minutos) e **até
-  o fim do dia**;
+  o fim do dia**. Se você esquecer, o dono ainda pode registrar **nos 7 dias seguintes**, pelo
+  aviso da agenda;
 - no taxi dog, a busca não realizada só pode ser marcada com chegada registrada, aviso enviado,
   ligação ao tutor registrada e 15 minutos de espera;
 - o tutor pode **contestar em até 24 horas**, e a equipe {{ BRAND.de }} decide com base no que

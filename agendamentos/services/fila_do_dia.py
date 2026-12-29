@@ -288,10 +288,13 @@ def _concluir(membro, agendamento_uuid, peso_kg, registro_tecnico, momento):
 
 
 @transaction.atomic
-def declarar_nao_comparecimento(membro, agendamento_uuid, momento=None):
+def declarar_nao_comparecimento(membro, agendamento_uuid, momento=None, *, dias_depois=0, dados=None):
     """`AGENDADO → NAO_COMPARECEU`: `ator` `FORNECEDOR` (quem declarou), `origem`
     `CLIENTE` (§3.7.4). O prazo se confere no ato, com a linha travada — a tela
-    pode ter sido aberta antes do prazo, ou antes da chegada."""
+    pode ter sido aberta antes do prazo, ou antes da chegada.
+
+    `dias_depois` e `dados` são do dono que encerra um dia passado
+    (`atendimento_em_aberto`, G142); pela fila, a ausência vale só no dia."""
     momento = momento or agora()
     agendamento = _travado(membro, agendamento_uuid)
     if not _ausencia_cabe_no_status(agendamento):
@@ -299,8 +302,12 @@ def declarar_nao_comparecimento(membro, agendamento_uuid, momento=None):
     prazo = prazo_do_cliente(agendamento)
     if momento < prazo:
         raise AcaoRecusada(f"O prazo do cliente termina às {hora_parede(prazo)}. Antes disso, ele ainda pode chegar.")
-    if momento >= fim_do_dia(agendamento):
-        raise AcaoRecusada("A ausência se declara até o fim do dia do atendimento.")
+    if momento >= fim_do_dia(agendamento) + datetime.timedelta(days=dias_depois):
+        raise AcaoRecusada(
+            f"O prazo para declarar a ausência terminou {dias_depois} dias depois do atendimento."
+            if dias_depois
+            else "A ausência se declara até o fim do dia do atendimento."
+        )
     if not ausencia_liberada_pelo_taxi_dog(agendamento, momento):
         # A81 — sem a busca não realizada provada, o pet shop não foi buscar (ou
         # não provou): o caso é dele (`cancelamentos.md` §4.4, itens 1 e 3).
@@ -313,7 +320,7 @@ def declarar_nao_comparecimento(membro, agendamento_uuid, momento=None):
         origem=Origem.CLIENTE,
         # T-073 — o percentual congelado na declaração (§4.17): a devolução e a
         # contestação aceita contam com ele, mesmo que o parâmetro mude depois.
-        dados={"retencao_percentual": parametro("RETENCAO_NAO_COMPARECEU_PERCENTUAL")},
+        dados={"retencao_percentual": parametro("RETENCAO_NAO_COMPARECEU_PERCENTUAL"), **(dados or {})},
     )
     return agendamento
 
