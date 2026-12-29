@@ -35,6 +35,7 @@ from agendamentos.services.fila_do_dia import AcaoRecusada, declarar_nao_compare
 from agendamentos.services.pix_do_fornecedor import SoODono
 from contas.models import PREFIXO_CONTA_EXCLUIDA
 from notificacoes.models import MensagemEnviada, MotivoSupressao, StatusEntrega
+from notificacoes.log_da_equipe import sem_registro
 from notificacoes.services import varrer
 from tests.apoio_agenda import HOJE
 from tests.test_consulta_de_atraso import _agendar, local_
@@ -163,6 +164,15 @@ def test_foi_atendido_conclui_sem_inventar_horario_nem_mexer_no_pix(client, e):
     varrer(e.relogio.momento)
     [mensagem] = MensagemEnviada.objects.filter(agendamento=e.bob)
     assert mensagem.motivo_supressao == MotivoSupressao.PASSOU_DO_MOMENTO
+
+
+@pytest.mark.parametrize("saida, falta", [(ATENDIDO, False), (NAO_ATENDEU, True)])
+def test_com_o_worker_parado_a_equipe_so_ve_a_mensagem_que_sairia(e, saida, falta):
+    encerrar(e.membro_dono_a, e.bob.uuid, saida, motivo="SAUDE" if saida == NAO_ATENDEU else "")
+    e.relogio.momento += datetime.timedelta(days=2)
+    tipos = {linha.tipo for linha in sem_registro().linhas}
+    assert "CONCLUIDO" not in tipos
+    assert ("PROBLEMA_NOSSO" in tipos) == falta
 
 
 def test_tutor_nao_veio_segue_a_regra_da_ausencia(client, e):

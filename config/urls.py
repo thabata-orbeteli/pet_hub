@@ -157,6 +157,11 @@ urlpatterns = [
         views_motorista.motorista_ninguem_em_casa,
         name='motorista_ninguem_em_casa',
     ),
+    path(
+        'painel/motorista/viagens/<uuid:viagem_uuid>/mudou/<uuid:agendamento_uuid>/',
+        views_motorista.motorista_mudanca_vista,
+        name='motorista_mudanca_vista',
+    ),
     path('painel/motorista/viagens/<uuid:viagem_uuid>/atrasar/', views_motorista.motorista_atrasar, name='motorista_atrasar'),
     path('painel/catalogo/', catalogo_views.servicos_e_precos, name='catalogo_servicos'),
     path('painel/catalogo/tabela/', catalogo_views.tabela, name='catalogo_tabela'),
@@ -286,6 +291,7 @@ urlpatterns = [
     path('equipe/clientes/', views_equipe.clientes, name='equipe_clientes'),
     path('equipe/clientes/<uuid:cliente_uuid>/', views_backoffice.ficha_do_cliente, name='equipe_ficha_do_cliente'),
     path('equipe/demanda/', views_equipe.demanda, name='equipe_demanda'),
+    path('equipe/mensagens/', views_equipe.mensagens, name='equipe_mensagens'),
     # T-072 — o back-office da dona (§17.11.19 D, E): as ações.
     path('equipe/cadastros/', views_backoffice.cadastros, name='equipe_cadastros'),
     path('equipe/mudancas/', views_backoffice.mudancas_pendentes, name='equipe_mudancas'),

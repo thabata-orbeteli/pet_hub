@@ -1,0 +1,1 @@
+{% load apresentacao %}<a href="{% url 'equipe_mensagens' %}?reserva={{ linha.reserva.uuid }}" class="inline-flex min-h-toque items-center text-brand-primary underline">{% if linha.inicio %}{{ linha.inicio|dia_e_hora|capfirst }} · {{ linha.pets|nomes_dos_pets }}{% else %}Reserva sem atendimento{% endif %}</a>

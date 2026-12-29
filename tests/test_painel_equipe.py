@@ -449,25 +449,16 @@ def test_visao_geral_mostra_os_numeros_do_banco(client, equipe, cenario, relogio
 
 
 def test_blocos_sem_origem_dizem_ainda_nao_disponivel_e_nunca_zero(client, equipe, cenario):
-    """Mensagens e Saúde (G120), o resto de Fornecedores (T-018, T-035) e
-    "Expiradas sem Pix" (T-067): o bloco ainda não mostra o dado."""
+    """O resto de Fornecedores (T-018, T-035) e "Expiradas sem Pix" (T-067): o bloco
+    ainda não mostra o dado. Mensagens e Saúde sem worker: `test_saude_da_equipe.py`."""
     html = client.get(URL).content.decode()
 
-    for bloco in ("mensagens", "saude", "fornecedores"):
-        trecho = re.search(rf'data-bloco="{bloco}".*?</section>', html, re.S).group(0)
-        assert "Ainda não disponível" in trecho
-        assert not re.search(r">\s*0\s*<", trecho)
-    # A T-022 e a T-021 já entraram: o que falta é ligar o bloco ao dado (G120,
-    # fechamento da E6), e o texto não pode seguir esperando por elas.
-    for bloco in ("mensagens", "saude"):
-        trecho = re.search(rf'data-bloco="{bloco}".*?</section>', html, re.S).group(0)
-        assert "G120" in trecho
-        assert "T-022" not in trecho and "T-021" not in trecho
+    trecho = re.search(r'data-bloco="fornecedores".*?</section>', html, re.S).group(0)
+    assert "Ainda não disponível" in trecho
+    assert not re.search(r">\s*0\s*<", trecho)
     expiradas = _linha(html, "expiradas")
     assert "Ainda não disponível" in expiradas
     assert "T-067" in expiradas
-    # O link para a lista some enquanto não há dado (P2).
-    assert "/equipe/mensagens" not in html and "/equipe/saude" not in html
 
 
 def test_expiradas_aparecem_quando_a_origem_existir(client, equipe, cenario, monkeypatch):

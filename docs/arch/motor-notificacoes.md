@@ -77,7 +77,7 @@ MensagemEnviada
 > chegaria depois de `pix_expira_em` (o atraso máximo, 30 min, é maior que o prazo do Pix, 20 min):
 > nunca a chave Pix vencida (`docs/arch/modelagem-dados.md` §3.7.3). **Uma reserva não derruba a
 > passada:** cada reserva da régua e cada evento calculam num `try` próprio, o erro vai ao log com o
-> id da reserva, o resto é gravado e a passada termina com erro — a `Failure` do worker que o G120
+> id da reserva, o resto é gravado e a passada termina com erro — a `Failure` do worker que o bloco *"Saúde"*
 > conta.
  
 O `UNIQUE` é o que torna a varredura **idempotente**: rodar de minuto em minuto não manda

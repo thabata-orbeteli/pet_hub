@@ -412,16 +412,17 @@ def _linhas_por_evento(momento, falhas):
     return _ainda_nao_gravadas(linhas)
 
 
-def _eventos_recentes(momento):
+def _eventos_recentes(momento, desde=None):
     """As transições que pedem mensagem (`POR_EVENTO`), da mais antiga para a mais
-    nova — a primeira de cada reserva dá o momento da mensagem da reserva.
+    nova — a primeira de cada reserva dá o momento da mensagem da reserva. Sem
+    `desde`, a janela é a da varredura (`RECUPERACAO`).
 
     ⚠️ Plataforma inteira, sem `.para(membro)`, de propósito: quem chama é o worker,
     não um membro de empresa (§16.1 vale para tela de fornecedor)."""
     return (
         AgendamentoEvento.objects.filter(
             tipo__in=(TipoEvento.TRANSICAO, TipoEvento.PASSO_TAXI_DOG, TipoEvento.REAGENDADO, TipoEvento.CRIADO),
-            criado_em__gt=momento - RECUPERACAO,
+            criado_em__gt=desde or momento - RECUPERACAO,
             criado_em__lte=momento,
         )
         .filter(
@@ -449,9 +450,10 @@ def _eventos_recentes(momento):
     )
 
 
-def _linhas_do_evento(evento, momento, filas):
+def _linhas_do_evento(evento, momento, filas, *, chama_o_proximo=True):
     """A mensagem do evento e, na conclusão de um pet da van, o *"sua vez"* do
-    seguinte (§6.1). Ainda sem conferir o que já está no log."""
+    seguinte (§6.1) — que depende da fila daquela hora: `chama_o_proximo=False` é de
+    quem relê um evento antigo (G120). Ainda sem conferir o que já está no log."""
     if evento.tipo == TipoEvento.PASSO_TAXI_DOG:
         produtor = _busca_nao_realizada if evento.dados.get("passo") in FAIXA_DA_BUSCA else _chamada_do_taxi
         return [linha for linha in [produtor(evento, momento)] if linha is not None]
@@ -508,7 +510,7 @@ def _linhas_do_evento(evento, momento, filas):
         agendamento=agendamento if regra.por_pet else None,
     )
     linhas = [_linha(reserva.pk, devida, inicio, momento)]
-    if evento.para_status == StatusAgendamento.CONCLUIDO and agendamento.van_id is not None:
+    if chama_o_proximo and evento.para_status == StatusAgendamento.CONCLUIDO and agendamento.van_id is not None:
         linhas.append(_chamada_da_fila(evento, momento, filas))
     return [linha for linha in linhas if linha is not None]
 

@@ -5,8 +5,11 @@ números vêm de `agendamentos.services.painel_equipe`, e a view só escolhe o
 período e desenha.
 """
 
+import uuid
 from urllib.parse import urlencode
 
+from django.core.paginator import Paginator
+from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.urls import reverse
@@ -15,8 +18,13 @@ from agendamentos.services import backoffice, clientes_da_equipe
 from agendamentos.services import painel_equipe as painel
 from contas.acesso import exige_superusuario
 from fornecedores.models import Fornecedor
+from notificacoes import log_da_equipe
+from nucleo import worker
 from nucleo.parametros import parametro
 from nucleo.tempo import agora
+
+
+MENSAGENS_POR_PAGINA = 50
 
 
 def _periodo(request, nome):
@@ -78,8 +86,20 @@ def visao_geral(request):
         em_analise=backoffice.cadastros_em_analise(),
         pendentes=backoffice.mudancas_pendentes(),
         pausados=backoffice.fornecedores_por_status(Fornecedor.Status.PAUSADO),
+        # G120 — "Mensagens simuladas" e "Saúde".
+        mensagens=log_da_equipe.mensagens_de_hoje(),
+        admin_falhas=reverse("admin:django_q_failure_changelist"),
+        **_saude_e_faltas(momento),
     )
     return render(request, "equipe/visao_geral.html", contexto)
+
+
+def _saude_e_faltas(momento):
+    """O estado do worker e as mensagens que ficaram sem registro. Onde o worker nunca
+    rodou nem deveria (G83), nenhuma mensagem é devida pelo motor: `None`, não zero."""
+    saude = worker.saude()
+    acompanha = saude.esperado or saude.ultimo_sinal is not None
+    return {"saude": saude, "sem_registro": log_da_equipe.sem_registro(momento) if acompanha else None}
 
 
 @exige_superusuario
@@ -111,3 +131,30 @@ def demanda(request):
         "demanda", periodo=dias, por_dia=painel.demanda_por_dia(dias), seletor=_seletor(request, "dias", dias)
     )
     return render(request, "equipe/demanda.html", contexto)
+
+
+@never_cache
+@exige_superusuario
+def mensagens(request):
+    """P6 · T5 — o log do motor, a mais recente no topo. Com `?reserva=`, a sequência
+    inteira daquela reserva."""
+    reserva_uuid = None
+    if "reserva" in request.GET:
+        try:
+            reserva_uuid = uuid.UUID(request.GET["reserva"])
+        except ValueError as erro:
+            raise Http404 from erro
+    pagina = Paginator(log_da_equipe.log(reserva_uuid), MENSAGENS_POR_PAGINA).get_page(request.GET.get("pagina"))
+    extra = _saude_e_faltas(agora())
+    faltas = extra["sem_registro"].linhas if extra["sem_registro"] else []
+    if reserva_uuid:
+        faltas = [linha for linha in faltas if linha.reserva.uuid == reserva_uuid]
+    contexto = _contexto(
+        "mensagens",
+        pagina=pagina,
+        linhas=log_da_equipe.linhas(pagina),
+        reserva_uuid=reserva_uuid,
+        faltas=faltas,
+        **extra,
+    )
+    return render(request, "equipe/mensagens.html", contexto)
