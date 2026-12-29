@@ -20,6 +20,7 @@ import dataclasses
 import datetime
 
 from agendamentos.horario import servicos_do_bloco
+from agendamentos.models import STATUS_ATIVOS
 from agendamentos.services.reserva import ItemFixo, ItemMovel, cabe_na_vaga
 from catalogo.services import Composicao, compor_atendimento
 from fornecedores.models import Fornecedor
@@ -97,6 +98,42 @@ def conferencia_da_reserva(reserva):
     agendamentos = reserva.agendamentos.select_related("pet")
     taxi = reserva.taxi_dog_valor_centavos if reserva.taxi_dog else None
     return _conferencia([(a.pet.uuid, a.valor_centavos) for a in agendamentos], taxi)
+
+
+def e_o_mesmo_pedido(reserva, vista, previa, pedidos, endereco, volta_dos_pets):
+    """A `reserva` que já existe é ESTE pedido, repetido (o segundo toque em
+    "Confirmar")? Mesmos pets, preços e taxi dog (`vista`), e de cada pet o mesmo
+    início, os mesmos serviços e a mesma observação, no mesmo endereço e com a mesma
+    volta (P5). E ela tem de estar inteira: um pet cancelado depois prova que não é o
+    toque repetido, e sim o tutor marcando de novo. Qualquer diferença é pedido novo: tratá-lo como repetição apagaria do carrinho, sem aviso,
+    o que nunca foi agendado (G110 (d); `concorrencia-agenda.md` §10.5, *"nunca
+    agendar metade em silêncio"*)."""
+    if conferencia_da_reserva(reserva) != vista:
+        return False
+    # A volta só vale com taxi dog e 2+ pets NESTA reserva (`reserva._volta_dos_pets`);
+    # o carrinho pode ter mais pets que ela (*"Só o Thor"*).
+    if reserva.taxi_dog and len(pedidos) > 1 and reserva.volta_dos_pets != volta_dos_pets:
+        return False
+    agendamentos = list(reserva.agendamentos.prefetch_related("itens"))
+    if any(a.status not in STATUS_ATIVOS for a in agendamentos):
+        return False
+    onde = ("cep", "logradouro", "numero", "complemento")
+    if [getattr(reserva, f"endereco_{campo}") for campo in onde] != [getattr(endereco, campo, None) for campo in onde]:
+        return False
+    composicoes = {linha.pet.pk: linha.composicao for linha in previa.linhas}
+    pedido_agora = {
+        p.bloco.pet.pk: (
+            p.inicio,
+            {linha.servico_id for linha in composicoes[p.bloco.pet.pk].linhas},
+            p.bloco.observacao.strip(),
+        )
+        for p in pedidos
+    }
+    gravado = {
+        a.pet_id: (a.inicio, {item.servico_id for item in a.itens.all()}, a.observacao_atendimento)
+        for a in agendamentos
+    }
+    return gravado == pedido_agora
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

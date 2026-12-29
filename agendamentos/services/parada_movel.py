@@ -213,9 +213,10 @@ def validar_declaracao_movel(fornecedor, regiao, *, cobertura=True):
     e o form do Admin do padrão chamam daqui. Erros por campo, para o Admin
     devolver no lugar certo.
 
-    `cobertura=False` é FECHAR (G122 (a), T-024): fechar não confere a cobertura
-    — a cidade que saiu de *"Onde atende"* precisa poder fechar o que deixou
-    aberto. Abrir de novo confere."""
+    `cobertura=False` é FECHAR (G122 (a), T-024) ou deixar *"só para quem já
+    está"* (G137 (c)): sair da venda não confere a cobertura — a cidade que saiu
+    de *"Onde atende"* precisa poder fechar o que deixou aberto. Abrir de novo
+    confere."""
     if fornecedor.tipo != Fornecedor.Tipo.MOVEL:
         raise ValidationError(
             {
@@ -359,8 +360,15 @@ def conferir_parada(parada, vans=None):
         _conferir_reservas(parada, atual)
         _conferir_semana_da_gerada(parada, atual)
     parada.full_clean()
+    # G137 (c): a parada *"só para quem já está"* não vende mais nada — o dono precisa
+    # poder tirá-la da venda mesmo na cidade que saiu de *"Onde atende"*, e quem já
+    # está nela segue no combinado (§4.17). Voltar a vender confere de novo, e mudar de
+    # cidade também: `editar_parada` zera a marca da parada que muda de lugar.
+    so_sai_da_venda = parada.so_quem_ja_esta and atual is not None and atual.regiao_id == parada.regiao_id
     validar_declaracao_movel(
-        fornecedor, parada.regiao if parada.regiao_id is not None else None, cobertura=parada.ativa
+        fornecedor,
+        parada.regiao if parada.regiao_id is not None else None,
+        cobertura=parada.ativa and not so_sai_da_venda,
     )
     if parada.ativa:
         conferir_teto(fornecedor, parada)

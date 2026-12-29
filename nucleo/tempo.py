@@ -50,3 +50,13 @@ def hora_parede(instante):
     (E2.4) precisou do mesmo texto."""
     local = instante.astimezone(fuso_parede())
     return f"{local.hour}h" if local.minute == 0 else f"{local.hour}h{local.minute:02d}"
+
+
+# O maior tempo em minutos que as colunas `smallint` guardam (a célula do catálogo e a
+# linha do atendimento). É limite técnico, não regra de negócio (§4.12): existe para a
+# recusa sair do serviço com o nome do campo, e não do banco como erro 500 (G124 (b)).
+MINUTOS_MAXIMO = 32767
+
+
+def mensagem_minutos_demais(rotulo):
+    return f"{rotulo}: o tempo cabe em até {MINUTOS_MAXIMO} minutos."
