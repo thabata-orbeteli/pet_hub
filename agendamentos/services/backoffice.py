@@ -31,6 +31,7 @@ from fornecedores.models import (
     Van,
 )
 from fornecedores.services import CIDADE_INTEIRA, area_declarada
+from notificacoes import log_da_equipe
 from nucleo.tempo import agora
 from regioes.models import Regiao
 
@@ -348,4 +349,6 @@ def contagens():
         "cadastros": Fornecedor.objects.filter(status=Status.EM_ANALISE).count(),
         "mudancas": len(mudancas_pendentes()),
         "pausados": Fornecedor.objects.filter(status=Status.PAUSADO).count(),
+        # G120 — a aba "Mensagens" só existe quando o log tem o que mostrar (P2).
+        "tem_mensagens": log_da_equipe.tem_mensagens(),
     }

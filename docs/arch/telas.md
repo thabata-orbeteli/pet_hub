@@ -961,8 +961,19 @@ quem confirma ou cancela o Pix é o dono. **Desktop e tablet, sem celular** (é 
   - O período escolhe quem aparece (atendimento concluído nos últimos 7 ou 30 dias); a
     classificação olha o histórico inteiro.
 - **Demanda** (seletor **7 dias · 30 dias**): buscas sem resultado, por região (T-057).
-- **Mensagens simuladas:** o que o motor teria enviado, por reserva (T-022).
-- **Saúde:** sinal de vida do worker e erros recentes (T-021).
+- **Mensagens simuladas:** o que o motor teria enviado (T-022), as de hoje por grupo, mais *"Não
+  sairiam"* (as suprimidas). A lista (`/equipe/mensagens/`) mostra hora, reserva, mensagem, tutor e
+  situação, com o motivo da que não sairia; tocar na reserva mostra a sequência inteira dela. **Sem o
+  telefone do tutor.**
+- **Saúde** (T-021):
+  - **Worker:** *"Funcionando"* com sinal de até 5 min, a régua do `/health/`; *"Parado"* onde ele
+    deveria rodar (`PETHUB_WORKER_ATIVO`); *"Desligado"* onde não deveria, mas já rodou contra este
+    banco (o worker no computador da Thábata, durante o teste).
+  - **Tarefas com erro nas últimas 24 h**, uma linha por tarefa com quantas vezes falhou: o sinal
+    de vida só prova que o worker está de pé (§4.23). O detalhe fica no Admin, porque o erro
+    pode ter dado pessoal. Se o worker não rodou nessas 24 h, é *"sem dado"*, não zero.
+  - **Mensagens sem registro:** as devidas nos últimos 7 dias que o worker, parado, não chegou a
+    gravar e que não saem mais. A lista pode ter de menos, nunca uma que não era devida.
 - **Bloco sem dado:** **"Ainda não disponível"**, dizendo o que falta — nunca zero, porque zero
   quer dizer *"não aconteceu"*. Cada bloco leva ao Admin filtrado (T-064).
 

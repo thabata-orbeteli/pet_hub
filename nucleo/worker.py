@@ -12,11 +12,14 @@ grava quando uma tarefa termina bem (`Success.stopped`). A tarefa do sinal não
 faz nada — terminar é a prova de que o agendador E um processo da fila estão de
 pé."""
 
+import dataclasses
 import datetime
 
+from django.conf import settings
 from django.core.management import call_command
 from django.db import transaction
-from django_q.models import Schedule, Success
+from django.db.models import Count, Max
+from django_q.models import Failure, Schedule, Success
 
 from nucleo.tempo import agora, hoje_parede, instante_local
 
@@ -26,6 +29,9 @@ FUNCAO_DO_SINAL = "nucleo.worker.gravar_sinal_de_vida"
 # monitoramento, não regra de negócio (§4.12): o sinal sai a cada minuto, e
 # 5 min toleram uma tarefa longa ocupando os dois processos.
 SINAL_DE_VIDA_MAXIMO = datetime.timedelta(minutes=5)
+
+# "Erros nas últimas 24 h" (`painel-equipe.html` P1).
+JANELA_DOS_ERROS = datetime.timedelta(hours=24)
 
 
 def gravar_sinal_de_vida():
@@ -90,6 +96,63 @@ AGENDAMENTOS = (
         "minutos": 1,
     },
 )
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FalhasDaTarefa:
+    """As falhas de UMA função nas últimas 24 h: a tarefa que estoura a cada minuto
+    é um problema só, não 1.440 (G127 (b))."""
+
+    nome: str
+    vezes: int
+    ultima: datetime.datetime
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class Saude:
+    """O bloco "Saúde" do painel da equipe (G120, `docs/arch/telas.md` §17.11.18)."""
+
+    vivo: bool
+    esperado: bool  # `PETHUB_WORKER_ATIVO`: este ambiente deveria ter worker
+    ultimo_sinal: datetime.datetime | None
+    falhas: list  # de `FalhasDaTarefa`, a mais recente no topo
+    rodou_na_janela: bool  # deu sinal nas últimas 24 h
+
+    @property
+    def parado(self):
+        """Deveria estar de pé e não está — a mesma régua do 503 do `/health/`."""
+        return self.esperado and not self.vivo
+
+    @property
+    def sabe_dos_erros(self):
+        """Sem o worker rodando na janela, "nenhum erro" seria um zero falso."""
+        return self.rodou_na_janela or bool(self.falhas)
+
+
+def saude():
+    """O sinal de vida só prova que o cluster está de pé (§4.23): a tarefa que
+    estoura a cada passada não o derruba, e por isso as `Failure` vêm junto, por
+    função. O sinal vem do banco, e vale também para o worker ligado em outra
+    máquina contra o mesmo banco. O `result` da falha é um traceback e pode ter dado
+    pessoal: não sai daqui — o detalhe fica no Admin."""
+    momento = agora()
+    desde = momento - JANELA_DOS_ERROS
+    sinal = ultimo_sinal_de_vida()
+    nomes = {item["func"]: item["nome"] for item in AGENDAMENTOS}
+    falhas = (
+        Failure.objects.filter(stopped__gte=desde)
+        .order_by()
+        .values("func")
+        .annotate(vezes=Count("id"), ultima=Max("stopped"))
+        .order_by("-ultima", "func")
+    )
+    return Saude(
+        vivo=sinal is not None and momento - sinal <= SINAL_DE_VIDA_MAXIMO,
+        esperado=settings.PETHUB_WORKER_ATIVO,
+        ultimo_sinal=sinal,
+        falhas=[FalhasDaTarefa(nomes.get(f["func"], f["func"]), f["vezes"], f["ultima"]) for f in falhas],
+        rodou_na_janela=sinal is not None and sinal >= desde,
+    )
 
 
 def _proxima(hora):

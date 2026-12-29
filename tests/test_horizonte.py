@@ -443,14 +443,23 @@ def test_tarefa_alerta_mesmo_quando_o_gerador_quebra(movel, monkeypatch, caplog)
     monkeypatch.setattr(horizonte, "gerar_horizonte", quebra)
 
     with caplog.at_level(logging.ERROR, logger=LOGGER):
-        resultado, curtos = tarefa_do_horizonte()
+        # G151 (b): a passada que falhou termina com erro — depois de conferir o horizonte.
+        with pytest.raises(RuntimeError, match="gerar o horizonte"):
+            tarefa_do_horizonte()
 
-    assert resultado is None
-    assert len(curtos) == 1
     mensagens = [r.getMessage() for r in erros(caplog)]
     assert any("quebrou" in m for m in mensagens)
     assert any("Horizonte de vagas curto" in m for m in mensagens)
 
+
+@pytest.mark.django_db
+def test_tarefa_termina_com_erro_quando_um_fornecedor_falha(movel, monkeypatch):
+    """O fornecedor que quebra é pulado e registrado em `falhas`: sem o erro no fim,
+    a passada contaria como certa (G151 (b))."""
+    monkeypatch.setattr(horizonte, "gerar_horizonte", lambda: horizonte.ResultadoDaGeracao(falhas=[7]))
+
+    with pytest.raises(RuntimeError, match=r"1 fornecedor\(es\): \[7\]"):
+        tarefa_do_horizonte()
 
 
 # ─── Dúvida 1 (opção 1, 10/12/2026): parada gerada não muda de semana ───
