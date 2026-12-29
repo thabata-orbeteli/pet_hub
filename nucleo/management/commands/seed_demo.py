@@ -55,6 +55,7 @@ from agendamentos.services.pet_que_faleceu import informar_falecimento
 from agendamentos.services.reserva import ItemFixo, ItemMovel, criar_reserva
 from catalogo.models import ItemCatalogo, PrecoServico, Servico
 from catalogo.services import PrecoETempo, compor_atendimento, definir_ancora, gerar_matriz
+from contas import documentos_legais
 from contas.acesso import PERMISSAO_CUSTOS_DA_PLATAFORMA
 from contas.models import Membro, PerfilCliente
 from financeiro.models import CategoriaCustoPlataforma, CustoPlataforma
@@ -536,6 +537,7 @@ class Command(BaseCommand):
             self._completar_coordenada_dos_pet_shops()
             self._mudancas_pendentes()
             self._permissao_de_custos_ao_admin()
+            self._aceitar_os_termos()
             self._autoverificar()
             self._aplicar_senha(senha, senha_do_admin)
             linhas = self._linhas_da_tabela()
@@ -1377,6 +1379,16 @@ class Command(BaseCommand):
             membro = Membro(user=usuario, empresa=empresa, papel=papel, fornecedor=fornecedor)
             membro.full_clean()
             membro.save()
+
+    def _aceitar_os_termos(self):
+        """G157 (f) — os tutores e donos do seed já nascem em dia com os documentos
+        vigentes, pela mesma porta do botão (`documentos_legais.aceitar`): sem isto,
+        todo login do demo cai na tela de aceite antes de reservar ou editar o
+        catálogo. Só os logins daqui: `/para-pet-shops` e `/criar-conta/` seguem
+        pedindo o aceite a quem chega de verdade. Rodar de novo só grava o que falta."""
+        emails = [f"{apelido}@{DOMINIO}" for apelido in (*TODOS_OS_LOGINS, OCUPANTE)]
+        for usuario in get_user_model().objects.filter(username__in=emails):
+            documentos_legais.aceitar(usuario, documentos_legais.pendencias(usuario).lista)
 
     def _usuario(self, apelido, superusuario=False):
         """Cria a conta SEM senha utilizável; quem dá a senha é `_aplicar_senha`,

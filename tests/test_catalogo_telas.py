@@ -9,7 +9,8 @@ import pytest
 from django.urls import reverse
 
 from catalogo.models import PrecoServico
-from fornecedores.models import AtendimentoRegiao, Fornecedor
+from fornecedores.models import AtendimentoRegiao, Fornecedor, PoliticaCondicao
+from fornecedores.services import criar_politicas_condicao_padrao
 from regioes.models import Regiao
 
 URL_SERVICOS = reverse("catalogo_servicos")
@@ -260,3 +261,59 @@ def test_centavos_recusa_o_que_nao_e_valor_em_reais(texto):
 
     with pytest.raises(CampoInvalido):
         centavos(texto, "Preço")
+
+
+# ─── Minutos que não cabem: a tela volta com o digitado, nunca 500 (G124 (b)) ───
+
+
+@pytest.mark.django_db
+def test_servicos_e_precos_com_minutos_demais_volta_com_o_digitado(dono, duas_empresas):
+    loja = duas_empresas.fornecedor_a_fixo
+
+    resposta = dono.post(
+        URL_SERVICOS,
+        {"unidade": loja.uuid, "modo_banho": "COBRADO", "preco_banho_MINI": "50", "tempo_banho_MINI": "40000"},
+    )
+
+    assert resposta.status_code == 200
+    assert "Banho, Mini, tempo: o tempo cabe em até 32767 minutos." in resposta.text
+    assert 'value="40000"' in resposta.text
+    assert not PrecoServico.objects.filter(item_catalogo__fornecedor=loja).exists()
+
+
+@pytest.mark.django_db
+def test_condicoes_com_minutos_demais_voltam_com_o_digitado_e_nada_e_gravado(dono, duas_empresas):
+    loja = duas_empresas.fornecedor_a_fixo
+    if not PoliticaCondicao.objects.filter(fornecedor=loja).exists():
+        criar_politicas_condicao_padrao(loja)
+    antes = set(PoliticaCondicao.objects.filter(fornecedor=loja).values_list("pk", "atende", "acrescimo_minutos"))
+
+    resposta = dono.post(
+        URL_ATENDO,
+        {
+            "unidade": loja.uuid,
+            "bloco": "condicoes",
+            "condicao_AGRESSIVO": "atendo",
+            "condicao_AGRESSIVO_min": "99999999999",
+            "condicao_IDOSO": "atendo",
+            "condicao_IDOSO_min": "17",
+        },
+    )
+
+    assert resposta.status_code == 200
+    assert "minutos a mais: o tempo cabe em até 32767 minutos." in resposta.text
+    assert 'value="99999999999"' in resposta.text and 'value="17"' in resposta.text
+    assert set(PoliticaCondicao.objects.filter(fornecedor=loja).values_list("pk", "atende", "acrescimo_minutos")) == antes
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("campo, rotulo", [("teto", "Teto de tempo fora de casa"), ("deslocamento", "Deslocamento médio")])
+def test_taxi_dog_com_minutos_demais_volta_com_o_digitado(dono, duas_empresas, campo, rotulo):
+    loja = duas_empresas.fornecedor_a_fixo
+    dados = {"unidade": loja.uuid, "bloco": "taxi_dog", "taxi_dog_modo": "NAO_OFERECE", campo: "99999999999"}
+
+    resposta = dono.post(URL_ATENDO, dados)
+
+    assert resposta.status_code == 200
+    assert f"{rotulo}: o tempo cabe em até 32767 minutos." in resposta.text
+    assert 'value="99999999999"' in resposta.text

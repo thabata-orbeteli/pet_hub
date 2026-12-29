@@ -177,7 +177,7 @@ def test_marcador_sem_valor_barra_o_deploy_e_so_loga_na_requisicao(monkeypatch, 
     ("rota", "titulo", "trecho", "data", "numero"),
     [
         ("termos_de_uso", "Termos de uso", "Você tem 20 minutos para pagar.", "13/12/2026", 1),
-        ("termos_para_pet_shops", "Termos para pet shops", "nos 7 dias seguintes", "28/12/2026", 2),
+        ("termos_para_pet_shops", "Termos para pet shops", "nos 2 dias seguintes", "28/12/2026", 2),
         # v2 de 19/12: corrige o pet atendido na exclusão de conta e a senha em hash.
         ("politica_de_privacidade", "Política de privacidade", "00.000.000/0000-00", "19/12/2026", 2),
     ],

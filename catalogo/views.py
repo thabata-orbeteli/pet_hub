@@ -342,11 +342,14 @@ def o_que_atendo(request):
         "deslocamento": "" if fornecedor.deslocamento_medio_minutos is None else str(fornecedor.deslocamento_medio_minutos),
         "area": area_declarada(fornecedor, AtendimentoRegiao.Tipo.TAXI_DOG),
     }
+    politicas = list(
+        PoliticaCondicao.objects.filter(fornecedor=fornecedor).select_related("condicao").order_by("condicao_id")
+    )
     if request.method == "POST":
         bloco = request.POST.get("bloco")
         if bloco == "condicoes":
             escolhas = {}
-            for politica in PoliticaCondicao.objects.filter(fornecedor=fornecedor).select_related("condicao"):
+            for politica in politicas:
                 slug = politica.condicao.slug
                 atende = request.POST.get(f"condicao_{slug}") == "atendo"
                 try:
@@ -356,9 +359,19 @@ def o_que_atendo(request):
                     continue
                 escolhas[slug] = (atende, mais or 0)
             if not faltas:
-                salvar_condicoes(fornecedor, escolhas)
-                messages.success(request, "Condições do pet salvas.")
-                return redirect(_url("catalogo_o_que_atendo", fornecedor))
+                try:
+                    salvar_condicoes(fornecedor, escolhas)
+                except AreaIncompleta as erro:
+                    faltas += erro.faltas
+                else:
+                    messages.success(request, "Condições do pet salvas.")
+                    return redirect(_url("catalogo_o_que_atendo", fornecedor))
+            # Volta com o que o dono digitou, nunca com o gravado — só para a tela
+            # (estas instâncias não são salvas).
+            for politica in politicas:
+                slug = politica.condicao.slug
+                politica.atende = request.POST.get(f"condicao_{slug}") == "atendo"
+                politica.acrescimo_minutos = request.POST.get(f"condicao_{slug}_min", "")
         elif bloco == "taxi_dog" and fornecedor.tipo == Fornecedor.Tipo.FIXO:
             try:
                 declarado = TaxiDogDeclarado(
@@ -400,7 +413,7 @@ def o_que_atendo(request):
             "o_que_atendo",
             faltas=faltas,
             especies=_especies_atendidas(tela, tela_gato),
-            politicas=PoliticaCondicao.objects.filter(fornecedor=fornecedor).select_related("condicao").order_by("condicao_id"),
+            politicas=politicas,
             cidades_movel=_cidades_com_escolha(area_declarada(fornecedor, AtendimentoRegiao.Tipo.ATENDIMENTO_MOVEL)),
             cidades_taxi=_cidades_com_escolha(taxi["area"]),
             taxi=taxi,

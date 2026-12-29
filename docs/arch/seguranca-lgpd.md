@@ -209,7 +209,7 @@ só para marketing** — e marketing não existe no MVP.
 - **Rate limit no login.** O login aceita **celular ou e-mail** + senha, e o
   limite vale para os dois; a tela diz *"Muitas tentativas. Tente de novo em {minutos} min."*
   — e a recusa nunca diz qual dos dois errou (*"Celular, e-mail ou senha incorretos."*). Conta
-  do tutor em `docs/arch/telas.md` §17.11.8; implementação em L24. **Código de acesso pelo WhatsApp é step 2.**
+  do tutor em `docs/arch/telas.md` §17.11.8. **Código de acesso pelo WhatsApp é step 2.**
 - **Expiração de sessão.**
 - **Link de recuperação de senha: 1 hora, uso único**. `PASSWORD_RESET_TIMEOUT
   = 3600` em `config/settings.py`, no lugar dos 3 dias do padrão do Django. Link usado depois

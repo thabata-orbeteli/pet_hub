@@ -332,8 +332,8 @@ sem ambiguidade, então o `deny` usa `--f*`, que pega `--fo` e `--force-c`, e `-
 >   `sed -i` no próprio portão. Ele é lombada contra engano, não muro contra má-fé;
 > - **correção planejada:** um **fine-grained PAT só para as sessões, sem permissão de
 >   issues** (nem de merge), separado da conta que o script usa para ler e escrever issues;
-> - **proteção da `main` no servidor exige GitHub Pro** (repositório privado). **Alternativa
->   gratuita:** o `rodar-fila.sh` confere, antes de rodar, se todo commit da `main` veio de PR
+> - **proteção da `main` no servidor exige GitHub Pro** quando o repositório é privado (público, é
+>   grátis). **Alternativa no privado:** o `rodar-fila.sh` confere, antes de rodar, se todo commit da `main` veio de PR
 >   mergeado — e para se não veio.
 >
 > Os dois estão no **G135** (`docs/architecture.md` §7). A versão "mais forte" (portão em `~/.claude/`) **não**
@@ -648,8 +648,8 @@ GitHub. O `feito` chega à `main` no mesmo merge que tira a branch do origin —
 a tarefa pareça livre sem estar.
 
 `/clear` entre tarefas — uma tarefa, uma sessão, um commit (§4.2). **A fila nasce vazia**:
-as tarefas vêm da seção *"Lacunas para a fila"* do `docs/status.md`, depois que a Thábata
-a ordenar. Prioridade de produto é dela, não do agente.
+as tarefas saem das pendências do `docs/architecture.md` §7 e das lacunas dos documentos, depois que
+a Thábata as ordenar. Prioridade de produto é dela, não do agente.
 
 ### 10.4 Lista de parada — para e pergunta, não decide sozinho
 
@@ -823,8 +823,8 @@ passariam por fora do portão do merge.
 **Merge commit** — nunca squash, nunca force.
 
 > ⚠️ **Merge na `main` é deploy.** O `render.yaml` declara `autoDeployTrigger: checksPass`
-> (`docs/arch/hospedagem.md` §13.7): o que passa no CI sobe. E **não há branch protection** — o
-> repositório é privado no plano gratuito, que não oferece. Portanto **a regra do agente não
+> (`docs/arch/hospedagem.md` §13.7): o que passa no CI sobe. E **não há branch protection** — no plano
+> gratuito, ela só existe com o repositório público, e não foi ligada (G50). Portanto **a regra do agente não
 > é trava da plataforma; quem segura é o CI — e o portão do merge** (acima). Um CI com teste
 > fraco ainda vira deploy.
 >

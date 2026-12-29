@@ -203,8 +203,8 @@ def test_nao_atendeu_pede_o_motivo(client, e, dados):
 
 
 def test_a_ausencia_esquecida_tem_prazo_e_as_outras_saidas_nao(e):
-    # Bob é de 15/09: o sétimo dia seguinte termina na meia-noite do dia 23.
-    fim = local_(0, dia=ONTEM + datetime.timedelta(days=8))
+    # Bob é de 15/09: o segundo dia seguinte termina na meia-noite do dia 18.
+    fim = local_(0, dia=ONTEM + datetime.timedelta(days=3))
     e.relogio.momento = fim - datetime.timedelta(minutes=1)
     assert saidas(e.membro_dono_a, e.bob.uuid).ausencia
     e.relogio.momento = fim

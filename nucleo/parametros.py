@@ -215,7 +215,7 @@ REGISTRO = {
         "Quanto do valor do pet fica com o pet shop no não comparecimento declarado",
     ),
     "NAO_COMPARECEU_DEPOIS_DO_DIA_DIAS": Parametro(
-        7,
+        2,
         "cancelamentos.md §4.2 · G142",
         "Quantos dias depois do dia do atendimento o dono ainda declara o não comparecimento esquecido",
     ),

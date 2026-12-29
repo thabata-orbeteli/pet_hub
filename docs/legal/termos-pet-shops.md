@@ -91,7 +91,7 @@ devolução.
 Registrar que o tutor não compareceu tem efeito no dinheiro dele. Por isso:
 
 - **só é possível depois do prazo de chegada** (fim do horário reservado mais 15 minutos) e **até
-  o fim do dia**. Se você esquecer, o dono ainda pode registrar **nos 7 dias seguintes**, pelo
+  o fim do dia**. Se você esquecer, o dono ainda pode registrar **nos 2 dias seguintes**, pelo
   aviso da agenda;
 - no taxi dog, a busca não realizada só pode ser marcada com chegada registrada, aviso enviado,
   ligação ao tutor registrada e 15 minutos de espera;

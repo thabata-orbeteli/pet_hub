@@ -395,7 +395,7 @@ cancelar sem custo até {data_limite}."*).
 | Serviço não disponível *(`docs/telas.md`, pendência 13)* | **"Não disponível."** + "Esse lugar não faz para o perfil {do/da/de} {pet}." |
 | Serviço não indicado *(pendência 13)* | **"Não indicado."** + `AplicabilidadeServico.motivo` (frase completa) |
 | Pet não atendido *(pendência 20)* | **"Não disponível."** + "Esse lugar não atende o perfil {da/do/de} {pet}." |
-| Endereço fora da área *(pendência 20)* | **"Fora da área."** + "Esse lugar não atende {região}." (no taxi dog, o texto da L21) |
+| Endereço fora da área *(pendência 20)* | **"Fora da área."** + "Esse lugar não atende {região}." (no taxi dog, *"Taxi dog fora do seu bairro."*) |
 | Nenhum pet / endereço *(pendência 20)* | "Nenhum dos seus pets pode ser atendido aqui." · "Nenhum endereço salvo fica na área deste pet shop." + "Ver outros lugares" / "Adicionar endereço" |
 | Tutor bloqueado *(pendência 25 — step 2)* | "Sua conta está bloqueada para novos agendamentos." + "As reservas que você já tem continuam valendo." + "Fale com a equipe" |
 

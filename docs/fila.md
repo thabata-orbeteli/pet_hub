@@ -2,8 +2,8 @@
 
 > Fonte das tarefas do **regime Max** (`claude/orquestracao-e-modelos.md` §10).
 
-**A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas vêm da seção
-*"Lacunas para a fila"* do `docs/status.md`, **depois que a Thábata ordena**. Prioridade de
+**A sessão não inventa o que fazer: pega a próxima tarefa `a fazer`.** As tarefas saem das
+pendências do `docs/architecture.md` §7 e das lacunas dos documentos, **depois que a Thábata ordena**. Prioridade de
 produto é dela, não do agente.
 
 ---
@@ -45,42 +45,7 @@ com `git switch -c tarefa/T-0xx-titulo-curto`, e volta por PR para a main
 (merge commit; o campo Merge diz se o agente pode pedir o merge ou se é manual). Merge na main é
 deploy.
 
-**Ordem de execução**: a ordem física da fila, com uma exceção na Base —
-**T-001 → T-046 → T-044 → T-054 → T-002…** (as feitas são puladas); a **T-059** fica
-no fim da Base, antes da T-055. As tarefas *"fechar …"*
-(T-047 a T-051) ficam no ponto em que a etapa delas termina. **T-055 e
-T-058** ficam logo depois da T-006 e antes da T-007, nessa ordem; **T-056** fica logo depois da
-T-053; **T-082** fica logo depois da T-012, e a **T-057** logo depois dela; **T-037** [D5] fica
-logo antes da T-047. Cada uma já está nessa posição física na fila — é ela que o hook de
-abertura lê.
-
-**T-061 primeiro** (no fim da Base, a primeira `a fazer` da ordem
-física); depois **T-060 → T-007 → …** na ordem física, com **T-062** logo antes da T-011,
-**T-063** logo depois da T-033, **T-064 e T-065** logo depois da T-020, nessa ordem, e **T-042**
-depois da T-043, na seção *"— Antes do oficial —"*. Também já estão nessas posições físicas.
-**T-067** fica **logo depois da T-021**, antes da T-022: precisa do worker, e a varredura da T-022
-lê o `EXPIRADO` que ela grava. **T-089** *(11/12/2026)* fica **logo depois da T-032**, antes da T-033:
-a T-033 responde à consulta que a T-089 produz.
-
-**T-068** *(sobra do recorte do `architecture.md`)* fica no
-fim da Base, logo antes de *"— Fixo —"*: as sessões seguintes leem os documentos que ela
-corrige. **T-070 a T-079** ficam na seção
-*"— Cadastro do fornecedor, back-office e páginas legais —"*, logo antes do *"— Endurecimento
-—"* — antes do fechamento da E7 (T-051) e do piloto (T-043) —, na ordem **T-070 → T-071 → T-072 → T-073 → T-074 → T-076 → T-075 → T-077 → T-078 →
-T-079**. A T-042 depende da T-080 (e-mail). **A T-093** *(14/12/2026)* fica na mesma seção,
-**logo depois da T-073**: a página do fechamento usa a linha do *"Devolver pelo Pix"* com o
-valor que a T-073 constrói. **A T-094** *(14/12/2026)* fica na mesma seção, **logo depois da
-T-090**, porque as duas mexem na fila do dia.
-**A T-080 fica logo antes da T-014**, na E3.5,
-e a T-014 depende dela — a recuperação de senha manda e-mail.
-
-**A T-069 fica logo depois da T-057, antes da T-013.** A T-013 mostra
-a razão social no checkout (*"Confira se o recebedor é {razão social}"*), e a razão social nasce
-na T-069; além disso, cada tarefa que roda antes dela espalha mais leitura de `Fornecedor.ativo`,
-que a T-069 substitui pelo status. **A T-085 fica logo depois da T-069** e só faz merge depois
-do deploy dela (expand/contract). **A T-070 continua depois da T-069 e da T-080**, na seção
-*"— Cadastro do fornecedor, back-office e páginas legais —"*. A T-069 já está nessa posição
-física.
+**Ordem de execução**: a ordem física da fila. As tarefas *"fechar …"* ficam no ponto em que a etapa delas termina.
 
 **Parou?** Se a tarefa tocar a **lista de parada** (orquestração §10.4) ou uma condição do
 campo *para se*, ela vira `parado`, com o motivo em uma linha, e a sessão passa à próxima que
@@ -144,17 +109,6 @@ lê as duas listas.
 
 **Regras do campo `Merge`:**
 
-> ⚠️ **Até o piloto** *(09/12/2026, Thábata)*: o ambiente só tem dados fictícios, e a revisão
-> humana passa a ser a do **fechamento de cada etapa** (T-047, T-049, T-051, com o
-> `/code-review` dela). Por isso, até lá:
-> - agenda, notificações e segurança **têm merge sem toque** com CI verde e revisor sem achado
->   bloqueante — o Merge dessas tarefas foi para `auto`, e elas continuam rodando em **Opus**;
-> - continuam manuais: **migration**, dependência, infra e regras do agente (pelo caminho do
->   PR), **dinheiro** (`revisor-financeiro`, e o caminho de `financeiro/`, `catalogo/` preço e
->   tabela, `nucleo/parametros`), os **fechamentos** (T-047 a T-051) e a T-078;
-> - a chave é `PRE_PILOTO` no `.claude/hooks/portao-merge.py` e no `scripts/rodar_fila.py`.
->   ✅ **Desligado na T-043 (19/12/2026)**, antes do teste com o Studio — valem as regras abaixo.
-
 - `auto` significa **"o agente faz o merge"** — pela tool do MCP do GitHub, que está numa
   regra `ask`: a Thábata aprova com um toque. Só vale se **CI verde** + **revisores de domínio
   sem achado bloqueante** + **nenhum item da lista de parada tocado** (orquestração §10.5).
@@ -167,7 +121,7 @@ lê as duas listas.
   `revisor-financeiro` ou `revisor-de-notificacoes`. Fora isso, `manual` é exceção marcada pela
   Thábata — nunca pelo agente. Motivo do padrão `auto`: PR esperando merge à mão deixa
   a `main` dizendo `a fazer`.
-- **Tarefas *"fechar …"* (T-047 a T-051) são sempre `manual`: o PR do fechamento leva os achados
+- **Tarefas *"fechar …"* são sempre `manual`: o PR do fechamento leva os achados
   da revisão, e eles precisam ser lidos antes de a etapa ser dada como fechada**.
   Vale independentemente dos Revisores da tarefa.
 - **O campo diz o que acontece de fato**: o `rodar-fila` roda em Opus toda tarefa

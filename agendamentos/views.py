@@ -27,7 +27,6 @@ from agendamentos.carrinho import (
     ida_e_volta,
     montar,
     motivo_sem_taxi_dog,
-    normalizar_observacao,
     origem_guardada,
     remover_pet,
     servicos_validos,
@@ -38,6 +37,7 @@ from agendamentos.checkout import (
     PAGAMENTO_PIX,
     PAGAMENTOS_EM_BREVE,
     conferencia_da_reserva,
+    e_o_mesmo_pedido,
     itens_da_reserva,
     pedidos_do_fixo,
     pedidos_do_movel,
@@ -87,6 +87,7 @@ from fornecedores.services import area_de_taxi_dog, area_do_movel, area_toca_a_c
 from nucleo.marca import marca
 from nucleo.parametros import parametro
 from nucleo.tempo import fuso_parede
+from nucleo.texto import normalizar_quebras
 from pets.models import Pet
 from regioes.cep import Motivo, preencher_por_cep
 from regioes.distancia import centroide
@@ -547,7 +548,7 @@ def carrinho_pet(request, fornecedor_uuid, pet_uuid):
     servicos = servicos_validos(fornecedor, pet, _ids_numericos(request.POST.getlist("servico")))
     observacao, aviso = None, None
     if "observacao" in request.POST:
-        observacao = normalizar_observacao(request.POST["observacao"])
+        observacao = normalizar_quebras(request.POST["observacao"])
         limite = parametro("OBSERVACAO_MAX_CARACTERES")
         if len(observacao) > limite:
             observacao = None
@@ -1121,12 +1122,15 @@ def confirmar(request, fornecedor_uuid):
             perfil.pk,
             fornecedor.pk,
             erro.inicio,
+        ) or not e_o_mesmo_pedido(
+            existente, vista, previa_atual, pedidos, endereco, carrinho_atual.volta_dos_pets
         ):
             descartar_escolha(request.session, fornecedor)
             messages.warning(request, str(erro))
             return redirect("escolher_horario", fornecedor_uuid=fornecedor.uuid)
         # T-013 (Dúvida 1) — o segundo toque em "Confirmar": a reserva já existe,
-        # com este pet, neste pet shop e neste início. O navegador mostra a
+        # com este pet, neste pet shop, neste início e com o MESMO conteúdo — com um
+        # pet ou serviço a mais, é outro pedido, e a recusa acima diz isso (G110 (d)). O navegador mostra a
         # resposta do último toque, então ela leva à reserva que deu certo (com
         # a chave Pix), e a sessão sai daqui como a do primeiro toque saiu.
         reserva = existente

@@ -57,6 +57,7 @@ from agendamentos.services.reserva import HorarioOcupado
 from fornecedores.models import Fornecedor, Profissional, Van
 from nucleo.parametros import parametro
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
+from nucleo.texto import normalizar_quebras
 
 logger = logging.getLogger(__name__)
 
@@ -263,7 +264,7 @@ def concluir_atendimento(membro, agendamento_uuid, *, peso_kg=None, registro_tec
 @transaction.atomic
 def _concluir(membro, agendamento_uuid, peso_kg, registro_tecnico, momento):
     momento = momento or agora()
-    registro_tecnico = (registro_tecnico or "").strip()
+    registro_tecnico = normalizar_quebras(registro_tecnico or "")
     if len(registro_tecnico) > parametro("REGISTRO_TECNICO_MAX_CARACTERES"):
         raise AcaoRecusada(
             f"\"O que foi feito\" cabe em até {parametro('REGISTRO_TECNICO_MAX_CARACTERES')} caracteres."

@@ -202,6 +202,22 @@ def test_comentario_acima_do_teto_e_recusado(cena):
 
 
 @pytest.mark.django_db
+def test_comentario_e_contestacao_no_teto_com_quebras_de_linha_cabem(cena, relogio):
+    """O navegador conta a quebra como 1 caractere e a envia como CRLF (2) — G124 (a)."""
+    texto = "x" * 249 + "\r\n" + "y" * 250
+    na_tela = texto.replace("\r\n", "\n")
+    _concluir(cena.passado, cena.dono)
+    assert len(na_tela) == 500
+    assert servico_avaliacao.avaliar(cena.cliente, cena.passado.uuid, 5, texto).comentario == na_tela
+
+    outra = Reserva.objects.create(fornecedor=cena.fornecedor_a_fixo, cliente=cena.cliente)
+    ausente = _agendar(outra, cena.pet, local_(2026, 9, 11, 14), profissional=cena.profissional_a)
+    _declarar_ausente(ausente, cena.dono, relogio, local_(2026, 9, 11, 16))
+    relogio.momento = local_(2026, 9, 12, 15)
+    assert servico_contestacao.contestar(cena.cliente, ausente.uuid, texto).texto == na_tela
+
+
+@pytest.mark.django_db
 def test_para_avaliar_so_lista_os_pets_do_tutor(cena):
     """§16.1 — o atendido de um tutor não aparece no "Para avaliar" de outro."""
     _concluir(cena.passado, cena.dono)

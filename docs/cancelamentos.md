@@ -327,7 +327,7 @@ Vetor de fraude clássico, agravado por §3.1. Exige:
  
 1. **Só pode declarar depois do prazo do cliente** (§4.1).
 2. **Prazo para declarar** — até o fim do dia do atendimento. Se ninguém declarou, **só o dono** ainda
-   declara, pelo aviso do atendimento em aberto, em até 7 dias (`NAO_COMPARECEU_DEPOIS_DO_DIA_DIAS`,
+   declara, pelo aviso do atendimento em aberto, em até 2 dias (`NAO_COMPARECEU_DEPOIS_DO_DIA_DIAS`,
    `architecture.md` G142). Valem a mesma retenção e a mesma trava do taxi dog, e as 24 horas da
    contestação contam da declaração. De quem **excluiu a conta** a ausência não se declara mais: ele
    não seria avisado nem teria como contestar.
