@@ -42,8 +42,8 @@ from agendamentos.models import (
     ViagemTaxiDog,
 )
 from agendamentos.models.reserva import VoltaDosPets
-from agendamentos.services.motorista_taxi_dog import atrasos_avisados
-from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, voltou_para_a_loja
+from agendamentos.services.motorista_taxi_dog import atrasos_avisados, esperando_confirmacao
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, falta_confirmar, voltou_para_a_loja
 from fornecedores.models import Profissional, Veiculo
 from nucleo.parametros import parametro
 from nucleo.tempo import hora_parede, instante_local
@@ -123,6 +123,8 @@ class ViagemNaTela:
     atraso_minutos: int = 0
     atraso_em: datetime.datetime | None = None
     pode_desfazer: bool = False  # só a viagem sem nenhuma parada, nem a que não aparece
+    esperando: tuple = ()  # `MudancaDeVolta` que o motorista ainda não confirmou
+    falta_confirmar: str = ""  # só eles impedem de desfazer: o motivo e a saída
 
     @property
     def ida(self):
@@ -130,8 +132,9 @@ class ViagemNaTela:
 
     @property
     def ocupados(self):
-        """Pets distintos que ocupam lugar, cada um só na volta que vale."""
-        return len({p.agendamento_uuid for p in self.pets if not p.fora_da_agenda})
+        """Pets distintos que ocupam lugar, cada um só na volta que vale — e também na
+        antiga até o motorista confirmar, porque ele pode estar no carro (G159 (m))."""
+        return len({p.agendamento_uuid for p in self.pets if not p.fora_da_agenda}) + len(self.esperando)
 
     @property
     def passou(self):
@@ -294,8 +297,10 @@ def montagem_do_dia(membro, fornecedor, dia):
     atrasos = atrasos_avisados(membro, viagens)
     # Toda parada, inclusive a que não aparece: é prova, e o `desfazer_viagem` recusa.
     com_parada = set(ParadaTaxiDog.objects.para(membro).filter(viagem__in=viagens).values_list("viagem_id", flat=True))
+    por_confirmar = esperando_confirmacao(membro, viagens)
     na_tela = []
     for viagem in viagens:
+        esperando = tuple(por_confirmar.get(viagem.pk, ()))
         atraso_minutos, atraso_em = atrasos.get(str(viagem.uuid), (0, None))
         pets = [pet_na_tela(p.agendamento, viagem, p) for p in paradas_da_viagem[viagem.pk]]
         ja_neste_sentido = ida_de if viagem.sentido == SentidoViagem.IDA else na_volta
@@ -324,7 +329,11 @@ def montagem_do_dia(membro, fornecedor, dia):
                 alertas_da_volta=[a for a in alertas if a.viagem_uuid == str(viagem.uuid)],
                 atraso_minutos=atraso_minutos,
                 atraso_em=atraso_em,
-                pode_desfazer=viagem.pk not in com_parada,
+                pode_desfazer=viagem.pk not in com_parada and not esperando,
+                esperando=esperando,
+                falta_confirmar=falta_confirmar([m.pet for m in esperando])
+                if esperando and viagem.pk not in com_parada
+                else "",
             )
         )
 

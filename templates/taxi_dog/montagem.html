@@ -71,10 +71,16 @@
         {% if v.atraso_minutos %}
         <p class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-base text-text-main" data-atraso-trajeto>O motorista avisou atraso de +{{ v.atraso_minutos }} min no trajeto (às {{ v.atraso_em|hora }}). O cliente não foi avisado: ligue se precisar.</p>
         {% endif %}
-        {% if v.pets %}
-        <ul class="mt-2">{% for p in v.pets %}{% include "taxi_dog/_pet.html" %}{% endfor %}</ul>
+        {% if v.pets or v.esperando %}
+        <ul class="mt-2">{% for p in v.pets %}{% include "taxi_dog/_pet.html" %}{% endfor %}{% for m in v.esperando %}
+            <li class="border-t border-border py-2.5 first:border-t-0" data-esperando="{{ m.pet }}">
+                <p class="text-lg font-semibold">{{ m.pet }}</p>
+                <p class="text-sm font-semibold text-text-main">{% if m.remarcado_para %}Atendimento remarcado para {{ m.remarcado_para|date:"d/m" }}. Falta o motorista confirmar que {{ m.pet }} não está no carro.{% else %}Mudou de volta, esperando o motorista confirmar{% endif %}</p>
+            </li>{% endfor %}</ul>
+        {% if v.esperando %}<a href="{% url 'motorista_viagem' v.uuid %}" class="inline-flex min-h-toque items-center text-sm font-semibold text-brand-primary underline" data-abrir-tela-do-motorista>Abrir a tela do motorista</a>{% endif %}
         {% else %}
         <p class="mt-2 text-base text-text-main">Nenhum pet nesta viagem.</p>
+        {% if not v.pode_desfazer %}<p class="mt-1 text-sm text-text-muted" data-so-prova>Não dá para desfazer: esta viagem guarda o registro do que já aconteceu nela.</p>{% endif %}
         {% endif %}
         {% if v.passou %}
         <div class="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-base text-text-main" data-alerta-capacidade>{{ v.ocupados }} pets para {{ v.capacidade }} lugares no {{ v.veiculo }}. Dá para manter assim; considere outra viagem.</div>
@@ -112,6 +118,7 @@
                 <button type="submit" class="inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary md:w-auto">Salvar troca</button>
             </form>
         </details>
+        {% if v.falta_confirmar %}<p class="mt-2 text-sm text-text-main" data-falta-confirmar>{{ v.falta_confirmar }}</p>{% endif %}
         {% if v.pode_desfazer %}
         <form method="post" action="{% url 'taxi_dog_desfazer_viagem' v.uuid %}" class="mt-2">{% csrf_token %}
             <input type="hidden" name="unidade" value="{{ fornecedor.uuid }}">

@@ -24,7 +24,7 @@
 {% for m in viagem.mudancas %}
 <div role="alert" class="mt-4 rounded-xl border-2 border-warning bg-warning-bg p-4 text-text-main" data-mudou-de-volta="{{ m.pet }}">
     <p class="text-xl font-semibold">{{ m.pet }} não vai mais nesta volta</p>
-    <p class="mt-1 text-lg">{% if m.destino %}Agora vai na volta das {{ m.destino.janela_inicio|hora }}, no carro {{ m.destino.veiculo.apelido }}, com {{ m.destino.motorista.nome }}.{% else %}O pet shop ainda não escolheu outra volta.{% endif %}</p>
+    <p class="mt-1 text-lg">{% if m.destino %}Agora vai na volta das {{ m.destino.janela_inicio|hora }}, no carro {{ m.destino.veiculo.apelido }}, com {{ m.destino.motorista.nome }}.{% elif m.remarcado_para %}O atendimento de {{ m.pet }} foi remarcado para {{ m.remarcado_para|date:"d/m" }}. Falta confirmar que {{ m.pet }} não está no carro.{% else %}O pet shop ainda não escolheu outra volta.{% endif %}</p>
     <p class="text-lg">Se {{ m.pet }} já está no carro, tire antes de seguir.</p>
     <form method="post" action="{% url 'motorista_mudanca_vista' viagem.uuid m.agendamento_uuid %}" class="mt-3" data-toque>
         {% csrf_token %}

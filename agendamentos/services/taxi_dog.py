@@ -35,10 +35,11 @@ import logging
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, OperationalError, connection, transaction
+from django.db.models import Exists, OuterRef
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
 from agendamentos.models import STATUS_ATIVOS, Agendamento, StatusAgendamento
-from agendamentos.models.taxi_dog import ParadaTaxiDog, ResultadoContato, TentativaContato, ViagemTaxiDog
+from agendamentos.models.taxi_dog import ParadaTaxiDog, ResultadoContato, SentidoViagem, TentativaContato, ViagemTaxiDog
 from fornecedores.models import Fornecedor, Profissional
 from nucleo.tempo import agora, fuso_parede, hora_parede
 
@@ -59,6 +60,9 @@ MENSAGEM_DA_SOBREPOSICAO = {
 }
 MENSAGEM_PARADA_COM_HISTORICO = "Este pet já teve chegada ou ligação registrada nesta viagem: a parada fica."
 MENSAGEM_VIAGEM_COM_PARADA = "Tire os pets da viagem antes de desfazê-la."
+MENSAGEM_FALTA_CONFIRMAR = (
+    "Falta confirmar que {nomes} no carro. Confirme na tela do motorista (ele, ou você) para poder desfazer a viagem."
+)
 MENSAGEM_MUDOU = "A viagem acabou de mudar. Confira a montagem de novo."
 MENSAGEM_PET_SAIU_DA_AGENDA = "Este pet saiu da agenda (cancelado ou sem Pix). Não há o que ligar."
 
@@ -300,14 +304,33 @@ def tirar_parada(parada):
         travada.delete()
 
 
+def falta_confirmar(nomes):
+    """Por que a volta não se desfaz, e a saída: `nomes` são os pets que mudaram de volta."""
+    if len(nomes) == 1:
+        return MENSAGEM_FALTA_CONFIRMAR.format(nomes=f"{nomes[0]} não está")
+    return MENSAGEM_FALTA_CONFIRMAR.format(nomes=", ".join(nomes[:-1]) + f" e {nomes[-1]} não estão")
+
+
+def _esperando(viagem):
+    """Os pets que saíram desta volta e o motorista ainda não confirmou (G159 (m))."""
+    from agendamentos.services.motorista_taxi_dog import esperando_na_viagem  # ele importa este módulo
+
+    return esperando_na_viagem(viagem)
+
+
 def desfazer_viagem(viagem):
     """Viagem desfeita é linha apagada (T-029), e só sem parada: o veículo e o
     motorista ficam livres para outra. A viagem cujos pets saíram da agenda
-    (expirado, cancelado) se desfaz tirando os pets primeiro (A77 (b))."""
+    (expirado, cancelado) se desfaz tirando os pets primeiro (A77 (b)). Com pet que
+    mudou de volta por confirmar, também não: o alerta do motorista sumiria com ela, e o
+    pet pode estar no carro. A parada é conferida antes do alerta: o *"Tirar"* apaga uma e
+    grava o outro no mesmo commit."""
     with transaction.atomic():
         travada = _travar(ViagemTaxiDog.objects, viagem.pk)
         if travada.paradas.exists():
             raise ValidationError(MENSAGEM_VIAGEM_COM_PARADA)
+        if esperando := _esperando(travada):
+            raise ValidationError(falta_confirmar([m.pet for m in esperando]))
         travada.delete()
 
 
@@ -340,21 +363,41 @@ def tirar_das_viagens(agendamentos, *, depois_de, prova_esperada=False):
             logger.exception("Tirar o pet da viagem falhou depois %s (parada %s).", depois_de, parada.pk)
     for viagem in viagens:
         try:
-            if not viagem.paradas.exists():
+            # Com alerta por confirmar ela fica, sem ser erro: o dono a desfaz depois.
+            if not viagem.paradas.exists() and not _esperando(viagem):
                 desfazer_viagem(viagem)
         except Exception:
             logger.exception("Desfazer a viagem vazia falhou depois %s (viagem %s).", depois_de, viagem.pk)
 
 
+def em_outra_volta(prefixo=""):
+    """Condição: há uma parada mais nova do mesmo pet em OUTRA volta do dia. O dono o pôs
+    lá depois do *"Ninguém em casa"* daqui, e a parada daqui fica só como prova.
+    `prefixo`: o caminho até a parada (`"paradas__"` a partir da viagem)."""
+    da_viagem = "" if prefixo else "viagem__"
+    return Exists(
+        ParadaTaxiDog.objects.filter(
+            agendamento=OuterRef(f"{prefixo}agendamento"),
+            viagem__sentido=SentidoViagem.VOLTA,
+            viagem__data=OuterRef(f"{da_viagem}data"),
+            pk__gt=OuterRef(f"{prefixo}pk"),
+        ).exclude(viagem=OuterRef(f"{da_viagem}pk"))
+    )
+
+
 def pets_na_viagem(viagem):
-    """Quantos pets a viagem leva — agendamentos distintos, não paradas."""
-    return (
+    """Quantos pets a viagem leva — agendamentos distintos, não paradas. A mesma conta da
+    montagem e da agenda do dia: o que mudou de volta segura o lugar na antiga até o
+    motorista confirmar que ele não está no carro."""
+    de_pe = (
         viagem.paradas.exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
         .exclude(agendamento__reserva__taxi_dog_encerrado_em__isnull=False)  # G132 (b)
+        .exclude(em_outra_volta(), ninguem_em_casa_em__isnull=False)
         .values("agendamento_id")
         .distinct()
         .count()
     )
+    return de_pe + len(_esperando(viagem))
 
 
 def lugares_livres(viagem):
