@@ -24,7 +24,17 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
-from agendamentos.models import AgendamentoEvento, ParadaTaxiDog, Reserva, SentidoViagem, TipoEvento
+from agendamentos.models import (
+    AgendamentoEvento,
+    AtorTipo,
+    DiaSemana,
+    Origem,
+    ParadaTaxiDog,
+    Reserva,
+    SentidoViagem,
+    TipoEvento,
+)
+from agendamentos.services.disponibilidade import criar_regra_disponibilidade
 from agendamentos.services.motorista_taxi_dog import (
     ToqueRecusado,
     avisos_ninguem_em_casa,
@@ -37,7 +47,14 @@ from agendamentos.services.motorista_taxi_dog import (
     viagens_do_dia,
 )
 from agendamentos.services.montagem_taxi_dog import montagem_do_dia
-from agendamentos.services.taxi_dog import adicionar_pet, criar_viagem
+from agendamentos.services.remarcacao import MovimentoFixo, remarcar
+from agendamentos.services.taxi_dog import (
+    adicionar_pet,
+    criar_viagem,
+    lugares_livres,
+    pets_na_viagem,
+    tirar_das_viagens,
+)
 from contas.models import PerfilCliente
 from fornecedores.models import Fornecedor, Profissional, Veiculo
 from notificacoes import services as motor
@@ -1034,17 +1051,17 @@ def test_o_aviso_fica_so_com_o_pet_que_nao_foi_para_outra_volta(cena):
     c = cena
     segunda = _segunda_volta(c)
     _voltou_para_a_loja(c)
-    marcada = _paradas_do_thor(c)[-1]
-    # A Lua, da mesma reserva e do mesmo grupo, nas mesmas condições.
+    # A Lua, da mesma reserva e do mesmo grupo, nas mesmas condições: as duas tentativas.
     lua = criar_agendamento(
         c.a, inicio=as_(10), fim=as_(11), reserva=c.thor.reserva, pet=_pet(c.a.cliente, "Lua"),
         profissional=c.a.profissional_a2,
     )
-    ParadaTaxiDog.objects.create(
-        viagem=marcada.viagem, agendamento=lua, ordem=marcada.ordem + 1, a_caminho_em=marcada.a_caminho_em,
-        chegada_real=marcada.chegada_real, ninguem_em_casa_em=marcada.ninguem_em_casa_em,
-        janela_inicio=marcada.janela_inicio, janela_fim=marcada.janela_fim,
-    )
+    for marcada in _paradas_do_thor(c):
+        ParadaTaxiDog.objects.create(
+            viagem=marcada.viagem, agendamento=lua, ordem=marcada.ordem, a_caminho_em=marcada.a_caminho_em,
+            chegada_real=marcada.chegada_real, ninguem_em_casa_em=marcada.ninguem_em_casa_em,
+            janela_inicio=marcada.janela_inicio, janela_fim=marcada.janela_fim,
+        )
     dono = c.a.membro_dono_a
     assert any("Lua" in a.pets and "Thor" in a.pets for a in avisos_ninguem_em_casa(dono, c.f, DIA))  # controle
     adicionar_pet(segunda, c.thor)
@@ -1109,6 +1126,7 @@ def test_a_volta_antiga_vazia_na_tela_nao_oferece_desfazer(cena, client):
     c.volta_kombi.paradas.exclude(agendamento=c.thor).delete()
     adicionar_pet(segunda, c.thor)
     vazia = _terceira_volta(c)
+    _confirmar(c, client, c.volta_kombi, c.thor)
     por_uuid = {v.uuid: v for v in montagem_do_dia(c.a.membro_dono_a, c.f, DIA).viagens}
     antiga = por_uuid[str(c.volta_kombi.uuid)]
     assert antiga.pets == [] and antiga.pode_desfazer is False
@@ -1300,7 +1318,7 @@ def _pets_por_volta(c, *voltas):
 
 
 @pytest.mark.django_db
-def test_a_agenda_do_dia_conta_o_pet_so_na_volta_nova(cena):
+def test_a_agenda_do_dia_conta_o_pet_so_na_volta_nova(cena, client):
     """G159 (f): a agenda contava o Thor nas duas voltas, e a montagem só na nova."""
     from agendamentos.services.taxi_dog import tirar_parada
 
@@ -1310,6 +1328,7 @@ def test_a_agenda_do_dia_conta_o_pet_so_na_volta_nova(cena):
     assert _pets_por_volta(c, c.volta_kombi, segunda) == [(2, 2), (0, 0)]  # controle: Thor e Bidu
 
     parada = adicionar_pet(segunda, c.thor)
+    _confirmar(c, client, c.volta_kombi, c.thor)
     assert _pets_por_volta(c, c.volta_kombi, segunda) == [(1, 1), (1, 1)]
     assert len(_paradas_do_thor(c)) == 2  # as marcadas ficam no banco: são prova
 
@@ -1318,7 +1337,7 @@ def test_a_agenda_do_dia_conta_o_pet_so_na_volta_nova(cena):
 
 
 @pytest.mark.django_db
-def test_sem_ninguem_em_casa_nas_duas_voltas_a_agenda_conta_o_pet_na_ultima(cena):
+def test_sem_ninguem_em_casa_nas_duas_voltas_a_agenda_conta_o_pet_na_ultima(cena, client):
     c = cena
     segunda = _segunda_volta(c)
     op = _voltou_para_a_loja(c)
@@ -1331,11 +1350,12 @@ def test_sem_ninguem_em_casa_nas_duas_voltas_a_agenda_conta_o_pet_na_ultima(cena
     assert not ParadaTaxiDog.objects.filter(
         agendamento=c.thor, viagem__sentido=SentidoViagem.VOLTA, ninguem_em_casa_em__isnull=True
     ).exists()  # controle: nenhuma entrega de pé
+    _confirmar(c, client, c.volta_kombi, c.thor)
     assert _pets_por_volta(c, c.volta_kombi, segunda) == [(1, 1), (1, 1)]
 
 
 @pytest.mark.django_db
-def test_so_sai_da_volta_antiga_o_pet_que_foi_para_a_nova(cena):
+def test_so_sai_da_volta_antiga_o_pet_que_foi_para_a_nova(cena, client):
     """A Lua também voltou para a loja, mas ninguém a pôs em outra volta: ela segue na conta."""
     c = cena
     segunda = _segunda_volta(c)
@@ -1352,4 +1372,356 @@ def test_so_sai_da_volta_antiga_o_pet_que_foi_para_a_nova(cena):
     )
     assert _pets_por_volta(c, c.volta_kombi, segunda) == [(3, 3), (0, 0)]  # controle
     adicionar_pet(segunda, c.thor)
+    _confirmar(c, client, c.volta_kombi, c.thor)
     assert _pets_por_volta(c, c.volta_kombi, segunda) == [(2, 2), (1, 1)]
+
+
+# ─── Volta e lugar no carro (G159 (i), (j) e (k)) ───
+
+
+def _ninguem_em_casa(c, op, parada, hora):
+    """A caminho, cheguei e, passada a tolerância, ninguém em casa. Devolve a nova tentativa."""
+    marcar_a_caminho(op, parada.uuid, momento=as_(hora, 5))
+    marcar_cheguei(op, parada.uuid, momento=as_(hora, 10))
+    c.relogio.momento = as_(hora, 30)
+    marcar_ninguem_em_casa(op, parada.uuid, momento=as_(hora, 30))
+    return ParadaTaxiDog.objects.get(viagem=parada.viagem, agendamento=parada.agendamento, ninguem_em_casa_em__isnull=True)
+
+
+@pytest.mark.django_db
+def test_pet_posto_de_novo_na_primeira_volta_e_tirado_dela_nao_fica_nas_duas(cena, client):
+    """A157: ninguém em casa na volta A e depois na B; de novo na A, e tirado dela."""
+    c = cena
+    op = _operador(c)
+    segunda = _segunda_volta(c)
+
+    def onde():
+        return [
+            [n for p in viagem_na_tela(op, v.uuid).paradas for n in p.pets].count("Thor") for v in (c.volta_kombi, segunda)
+        ]
+
+    _tirar(c, client, _ninguem_em_casa(c, op, c.p_volta, 16))
+    # Controle: tirada só a nova tentativa, sem outra volta, a parada marcada diz tudo.
+    assert (onde(), _mudou(op, c.volta_kombi)) == ([1, 0], [])
+    c.relogio.momento = as_(17, 0)
+    na_segunda = adicionar_pet(segunda, c.thor)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    _tirar(c, client, _ninguem_em_casa(c, op, na_segunda, 18))
+    c.relogio.momento = as_(18, 40)
+    de_novo = adicionar_pet(c.volta_kombi, c.thor)
+    c.relogio.momento = as_(18, 45)
+    _tirar(c, client, de_novo)
+
+    assert onde() == [0, 1]
+    assert _mudou(op, c.volta_kombi) == [("Thor", None)]  # sem entrega de pé em volta nenhuma
+    assert _mudou(op, segunda) == []
+    c.relogio.momento = as_(18, 50)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert (onde(), _mudou(op, c.volta_kombi)) == ([0, 1], [])
+
+
+@pytest.mark.django_db
+def test_o_aviso_diz_o_desfecho_de_cada_pet_nao_o_do_grupo(cena):
+    """A156: o Thor já estava na nova tentativa quando a Lua entrou na rota, e os dois
+    ficaram sem ninguém em casa juntos. O Thor volta para a loja; a Lua tenta de novo."""
+    c = cena
+    segunda = _segunda_volta(c)
+    op = _operador(c)
+    nova_do_thor = _ninguem_em_casa(c, op, c.p_volta, 16)
+    lua = criar_agendamento(
+        c.a, inicio=as_(10), fim=as_(11), reserva=c.thor.reserva, pet=_pet(c.a.cliente, "Lua"),
+        profissional=c.a.profissional_a2,
+    )
+    adicionar_pet(c.volta_kombi, lua)
+    marcar_a_caminho(op, nova_do_thor.uuid, momento=as_(16, 40))
+    marcar_cheguei(op, nova_do_thor.uuid, momento=as_(16, 45))
+    c.relogio.momento = as_(17, 0)
+    marcar_ninguem_em_casa(op, nova_do_thor.uuid, momento=as_(17, 0))
+    assert ParadaTaxiDog.objects.filter(agendamento=lua, ninguem_em_casa_em__isnull=True).count() == 1  # controle
+
+    def avisos():
+        return {(a.pets, a.desfecho) for a in avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)}
+
+    assert avisos() == {("Thor", "VOLTA_PARA_A_LOJA"), ("Lua", "TENTA_DE_NOVO")}
+    adicionar_pet(segunda, c.thor)
+    assert avisos() == {("Lua", "TENTA_DE_NOVO")}
+
+
+@pytest.mark.django_db
+def test_o_aviso_do_pet_que_voltou_para_a_loja_nao_some_quando_o_outro_e_entregue(cena):
+    """A156: a nova tentativa da Lua anda e resolve o aviso dela, não o do Thor."""
+    c = cena
+    op = _operador(c)
+    nova_do_thor = _ninguem_em_casa(c, op, c.p_volta, 16)
+    lua = criar_agendamento(
+        c.a, inicio=as_(10), fim=as_(11), reserva=c.thor.reserva, pet=_pet(c.a.cliente, "Lua"),
+        profissional=c.a.profissional_a2,
+    )
+    adicionar_pet(c.volta_kombi, lua)
+    marcar_a_caminho(op, nova_do_thor.uuid, momento=as_(16, 40))
+    marcar_cheguei(op, nova_do_thor.uuid, momento=as_(16, 45))
+    c.relogio.momento = as_(17, 0)
+    marcar_ninguem_em_casa(op, nova_do_thor.uuid, momento=as_(17, 0))
+    da_lua = ParadaTaxiDog.objects.get(agendamento=lua, ninguem_em_casa_em__isnull=True)
+    marcar_a_caminho(op, da_lua.uuid, momento=as_(17, 5))
+    marcar_cheguei(op, da_lua.uuid, momento=as_(17, 10))
+    marcar_saida(op, da_lua.uuid, momento=as_(17, 11))
+    avisos = avisos_ninguem_em_casa(c.a.membro_dono_a, c.f, DIA)
+    assert [(a.pets, a.desfecho) for a in avisos] == [("Thor", "VOLTA_PARA_A_LOJA")]
+
+
+@pytest.mark.django_db
+def test_a_volta_que_so_tem_prova_diz_por_que_nao_se_desfaz(cena, client):
+    """A158: com a prova no banco, *"Nenhum pet nesta viagem"* sozinho não explica."""
+    c = cena
+    segunda = _segunda_volta(c)
+    op = _operador(c)
+    _tirar(c, client, _ninguem_em_casa(c, op, c.p_volta, 16))
+    adicionar_pet(segunda, c.thor)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    vazia = _terceira_volta(c)
+    client.force_login(c.a.membro_dono_a.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    cartoes = {v.uuid: html.split(f'data-viagem="{v.uuid}"')[1].split("</section>")[0] for v in (c.volta_kombi, vazia)}
+    assert all("Nenhum pet nesta viagem." in cartao for cartao in cartoes.values())
+    assert "data-so-prova" in cartoes[c.volta_kombi.uuid]
+    assert "data-so-prova" not in cartoes[vazia.uuid]  # controle: a vazia de verdade se desfaz
+    assert reverse("taxi_dog_desfazer_viagem", args=[vazia.uuid]) in cartoes[vazia.uuid]
+
+
+# ─── O lugar na volta antiga até o motorista confirmar (G159 (m)) ───
+
+ESPERANDO = "Mudou de volta, esperando o motorista confirmar"
+
+
+def _lugares(c, *voltas):
+    """`[(montagem, agenda do dia, pets_na_viagem)]`. As três contas têm de bater."""
+    contas = _pets_por_volta(c, *voltas)
+    return [(*conta, pets_na_viagem(v)) for conta, v in zip(contas, voltas, strict=True)]
+
+
+def _cartao(c, client, viagem):
+    client.force_login(c.a.membro_dono_a.user)
+    html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+    return html.split(f'data-viagem="{viagem.uuid}"')[1].split("</section>")[0]
+
+
+def _desfazer(c, client, viagem):
+    client.force_login(c.a.membro_dono_a.user)
+    url = reverse("taxi_dog_desfazer_viagem", args=[viagem.uuid])
+    return client.post(url, {"unidade": c.f.uuid}, follow=True).content.decode()
+
+
+@pytest.mark.django_db
+def test_o_pet_tirado_segura_o_lugar_na_volta_antiga_ate_o_motorista_confirmar(cena, client):
+    c = cena
+    segunda = _segunda_volta(c)
+    Veiculo.objects.filter(pk=c.volta_kombi.veiculo_id).update(capacidade_pets=2)
+    adicionar_pet(c.volta_kombi, c.bidu)
+    c.relogio.momento = as_(16, 6)
+    assert _lugares(c, c.volta_kombi, segunda) == [(2, 2, 2), (0, 0, 0)]  # controle
+
+    _tirar(c, client, c.p_volta)
+    assert _lugares(c, c.volta_kombi, segunda) == [(2, 2, 2), (0, 0, 0)]  # ainda sem outra volta
+    assert "Thor" in _candidatos(c, segunda)
+    adicionar_pet(segunda, c.thor)
+    assert _lugares(c, c.volta_kombi, segunda) == [(2, 2, 2), (1, 1, 1)]
+    adicionar_pet(c.volta_kombi, c.nina)
+    assert _lugares(c, c.volta_kombi, segunda) == [(3, 3, 3), (1, 1, 1)]
+    c.volta_kombi.veiculo.refresh_from_db()
+    assert lugares_livres(c.volta_kombi) == -1
+
+    cartao = _cartao(c, client, c.volta_kombi)
+    assert ESPERANDO in cartao and 'data-esperando="Thor"' in cartao
+    assert "3 de 2 pets" in cartao and "data-alerta-capacidade" in cartao
+    assert ESPERANDO not in _cartao(c, client, segunda)
+
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert _lugares(c, c.volta_kombi, segunda) == [(2, 2, 2), (1, 1, 1)]
+    cartao = _cartao(c, client, c.volta_kombi)
+    assert ESPERANDO not in cartao and "data-alerta-capacidade" not in cartao
+
+
+@pytest.mark.django_db
+def test_sem_ninguem_em_casa_e_em_outra_volta_segura_o_lugar_ate_confirmar(cena, client):
+    c = cena
+    segunda = _segunda_volta(c)
+    _voltou_para_a_loja(c)
+    c.relogio.momento = as_(17, 5)
+    adicionar_pet(segunda, c.thor)
+    assert _lugares(c, c.volta_kombi, segunda) == [(2, 2, 2), (1, 1, 1)]
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert _lugares(c, c.volta_kombi, segunda) == [(1, 1, 1), (1, 1, 1)]
+
+
+@pytest.mark.django_db
+def test_a_mudanca_antes_do_dia_da_viagem_libera_o_lugar_na_hora(cena, client):
+    """Sem alerta para o motorista confirmar, ninguém soltaria o lugar."""
+    c = cena
+    segunda = _segunda_volta(c)
+    c.relogio.momento = as_(18, 0, dia=DIA - datetime.timedelta(days=1))
+    _tirar(c, client, c.p_volta)
+    adicionar_pet(segunda, c.thor)
+    assert _lugares(c, c.volta_kombi, segunda) == [(0, 0, 0), (1, 1, 1)]
+    c.relogio.momento = as_(12, 55)  # no dia, continua livre, e a viagem se desfaz
+    assert _mudou(_operador(c), c.volta_kombi) == []
+    assert _lugares(c, c.volta_kombi, segunda) == [(0, 0, 0), (1, 1, 1)]
+    assert "Viagem desfeita." in _desfazer(c, client, c.volta_kombi)
+
+
+@pytest.mark.django_db
+def test_sem_confirmar_o_lugar_solta_na_entrega_no_cancelamento_ou_no_fim_do_dia(cena, client):
+    c = cena
+    op = _operador(c)
+    segunda = _segunda_volta(c)
+    adicionar_pet(c.volta_kombi, c.bidu)
+    c.relogio.momento = as_(16, 6)
+    _tirar(c, client, c.p_volta)
+    nova = adicionar_pet(segunda, c.thor)
+    assert _lugares(c, c.volta_kombi) == [(2, 2, 2)]  # controle
+
+    c.relogio.momento = as_(0, 5, dia=DIA + datetime.timedelta(days=1))
+    assert _lugares(c, c.volta_kombi, segunda) == [(1, 1, 1), (1, 1, 1)]
+    c.relogio.momento = as_(18, 5)
+    assert _lugares(c, c.volta_kombi) == [(2, 2, 2)]  # controle: foi o dia que soltou
+
+    type(c.thor).objects.filter(pk=c.thor.pk).update(status="CANCELADO")
+    assert _lugares(c, c.volta_kombi) == [(1, 1, 1)]
+    type(c.thor).objects.filter(pk=c.thor.pk).update(status=c.thor.status)
+    assert _lugares(c, c.volta_kombi) == [(2, 2, 2)]
+
+    marcar_a_caminho(op, nova.uuid)
+    marcar_cheguei(op, nova.uuid)
+    marcar_saida(op, nova.uuid)
+    assert _lugares(c, c.volta_kombi) == [(1, 1, 1)]
+
+
+@pytest.mark.django_db
+def test_a_agenda_do_dia_diz_quem_espera_a_confirmacao(cena, client):
+    c = cena
+    Profissional.objects.filter(pk=c.volta_kombi.motorista_id).update(atende=True)
+    c.relogio.momento = as_(15, 50)
+    url = reverse("agenda_do_dia") + f"?dia={DIA}"
+
+    def na_agenda():
+        client.force_login(c.a.membro_dono_a.user)
+        html = client.get(url).content.decode()
+        return html.split(f'data-viagem-na-agenda="{c.volta_kombi.uuid}"')[1].split("</article>")[0]
+
+    assert "Kombi · 1 pet<" in na_agenda() and "data-esperando" not in na_agenda()  # controle
+    _tirar(c, client, c.p_volta)
+    assert "Kombi · 1 pet<" in na_agenda()
+    assert "1 mudou de volta, esperando o motorista confirmar" in na_agenda()
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert "Kombi · 0 pets<" in na_agenda() and "data-esperando" not in na_agenda()
+
+
+@pytest.mark.django_db
+def test_a_viagem_nao_se_desfaz_com_confirmacao_pendente_e_se_desfaz_depois(cena, client):
+    c = cena
+    segunda = _segunda_volta(c)
+    c.relogio.momento = as_(16, 6)
+    _tirar(c, client, c.p_volta)
+    adicionar_pet(segunda, c.thor)
+    motivo = "Falta confirmar que Thor não está no carro"
+    desfazer = reverse("taxi_dog_desfazer_viagem", args=[c.volta_kombi.uuid])
+
+    cartao = _cartao(c, client, c.volta_kombi)
+    assert desfazer not in cartao and motivo in cartao
+    html = _desfazer(c, client, c.volta_kombi)  # a tela velha ainda tem o botão
+    assert "Viagem desfeita." not in html
+    no_topo = html.split("data-viagem=")[0]  # a mensagem da recusa, não a do cartão
+    assert motivo in no_topo and "na tela do motorista" in no_topo
+    assert type(segunda).objects.filter(pk=c.volta_kombi.pk).exists()
+    assert _mudou(_operador(c), c.volta_kombi) == [("Thor", str(segunda.uuid))]
+
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert desfazer in _cartao(c, client, c.volta_kombi)
+    assert "Viagem desfeita." in _desfazer(c, client, c.volta_kombi)
+    assert not type(segunda).objects.filter(pk=c.volta_kombi.pk).exists()
+
+
+@pytest.mark.django_db
+def test_o_cancelamento_do_ultimo_pet_nao_desfaz_a_viagem_com_alerta_nem_loga_erro(cena, client, caplog):
+    """`tirar_das_viagens` desfaz a viagem vazia: com o Thor por confirmar, ela fica."""
+    c = cena
+    adicionar_pet(c.volta_kombi, c.bidu)
+    c.relogio.momento = as_(16, 6)
+    _tirar(c, client, c.p_volta)
+    type(c.bidu).objects.filter(pk=c.bidu.pk).update(status="CANCELADO")
+    tirar_das_viagens([c.bidu], depois_de="do teste")
+    assert not c.volta_kombi.paradas.exists()
+    assert _mudou(_operador(c), c.volta_kombi) == [("Thor", None)]
+    assert "falhou" not in caplog.text
+
+
+@pytest.mark.django_db
+def test_o_dono_chega_da_montagem_a_tela_onde_confirma(cena, client):
+    """A mensagem manda confirmar na tela do motorista, e o menu do dono não leva a ela."""
+    c = cena
+    adicionar_pet(c.volta_kombi, c.bidu)
+    c.relogio.momento = as_(16, 6)
+    link = reverse("motorista_viagem", args=[c.volta_kombi.uuid])
+    assert link not in _cartao(c, client, c.volta_kombi)  # controle: sem alerta, sem link
+    _tirar(c, client, c.p_volta)
+    assert link in _cartao(c, client, c.volta_kombi)
+    assert "Vi, não está no carro" in client.get(link).content.decode()
+    client.post(reverse("motorista_mudanca_vista", args=[c.volta_kombi.uuid, c.thor.uuid]))
+    assert _lugares(c, c.volta_kombi) == [(1, 1, 1)]
+
+
+@pytest.mark.django_db
+def test_com_dois_por_confirmar_a_mensagem_diz_os_dois(cena, client):
+    c = cena
+    p_bidu = adicionar_pet(c.volta_kombi, c.bidu)
+    c.relogio.momento = as_(16, 6)
+    _tirar(c, client, c.p_volta)
+    _tirar(c, client, p_bidu)
+    assert "Falta confirmar que Thor e Bidu não estão no carro" in _cartao(c, client, c.volta_kombi)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert "Falta confirmar que Bidu não está no carro" in _desfazer(c, client, c.volta_kombi)
+
+
+@pytest.mark.django_db
+def test_o_pet_remarcado_para_outro_dia_segue_no_alerta_com_a_nova_data(cena, client):
+    """A162: remarcado, ele não espera outra volta de hoje. O alerta continua (o pet pode
+    estar no carro), e o texto diz a nova data nas duas telas."""
+    c = cena
+    c.relogio.momento = as_(8)
+    for parada in (c.p_thor, c.p_mel, c.p_volta):
+        _tirar(c, client, parada)
+    sem_volta = "O pet shop ainda não escolheu outra volta"
+
+    def no_motorista():
+        client.force_login(_operador(c).user)
+        html = client.get(reverse("motorista_viagem", args=[c.volta_kombi.uuid])).content.decode()
+        return html.split('data-mudou-de-volta="Thor"')[1].split("</form>")[0]
+
+    assert sem_volta in no_motorista() and "remarcado" not in no_motorista()  # controle
+    assert ESPERANDO in _cartao(c, client, c.volta_kombi)
+
+    c.thor.reserva.agendamentos.update(status="AGENDADO")  # só remarca com o Pix confirmado
+    quinta = DIA + datetime.timedelta(days=3)
+    criar_regra_disponibilidade(c.f, DiaSemana.QUINTA, datetime.time(9), datetime.time(18))
+    movimentos = [
+        MovimentoFixo(c.thor, as_(14, dia=quinta), c.a.profissional_a),
+        MovimentoFixo(c.mel, as_(14, dia=quinta), c.a.profissional_a2),
+    ]
+    remarcar(
+        c.thor.reserva, movimentos, ator_user=c.a.cliente.user, ator_tipo=AtorTipo.CLIENTE, origem=Origem.CLIENTE
+    )
+    alerta = no_motorista()
+    assert "O atendimento de Thor foi remarcado para 24/09." in alerta
+    assert "Falta confirmar que Thor não está no carro." in alerta and "Vi, não está no carro" in alerta
+    assert sem_volta not in alerta
+    cartao = _cartao(c, client, c.volta_kombi)
+    assert "Atendimento remarcado para 24/09." in cartao
+    assert "Falta o motorista confirmar que Thor não está no carro." in cartao
+    assert ESPERANDO not in cartao
+
+    # O resto não muda: segura o lugar e a viagem não se desfaz, até alguém confirmar.
+    assert _lugares(c, c.volta_kombi) == [(1, 1, 1)]
+    assert "Falta confirmar que Thor não está no carro" in _desfazer(c, client, c.volta_kombi)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert _lugares(c, c.volta_kombi) == [(0, 0, 0)]
+    assert "Viagem desfeita." in _desfazer(c, client, c.volta_kombi)

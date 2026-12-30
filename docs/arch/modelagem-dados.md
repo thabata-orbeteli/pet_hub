@@ -489,7 +489,9 @@ Fornecedor        + deslocamento_medio_minutos
 > grava `passo = MUDANCA_VISTA`. Nos dois, `dados.viagem` é a volta **antiga**. O alerta é derivado
 > (`motorista_taxi_dog.mudancas_de_volta`): pet que saiu, sem parada de pé ali, sem confirmação depois
 > da mudança e ainda não entregue na volta nova. A parada marcada *"Ninguém em casa"* continua no
-> banco como prova; só deixa de aparecer na tela da volta antiga.
+> banco como prova; só deixa de aparecer na tela da volta antiga. O pendente conta na capacidade da
+> volta antiga (`esperando_confirmacao`, 30/12/2026), nas três contas: montagem, agenda do dia e
+> `pets_na_viagem`.
 
 > **A busca não realizada (T-032, G63).** O dono marca *"Busca não realizada"* no cartão da busca
 > (`taxi-dog.html` X6) só com as quatro provas relidas sob trava — `CHEGOU` no grupo, o *"desça"*

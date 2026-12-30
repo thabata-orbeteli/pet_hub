@@ -25,7 +25,7 @@ import dataclasses
 import datetime
 from collections import defaultdict
 
-from django.db.models import Count, Exists, OuterRef, Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 
 from agendamentos.models import (
     Agendamento,
@@ -42,7 +42,7 @@ from agendamentos.models import (
     TipoEvento,
     TransitoPesado,
 )
-from agendamentos.models.taxi_dog import ParadaTaxiDog, ViagemTaxiDog
+from agendamentos.models.taxi_dog import ViagemTaxiDog
 from agendamentos.services import consulta_de_atraso as atraso
 from agendamentos.services import equipe_da_van
 from agendamentos.services import fila_do_dia as fila
@@ -53,7 +53,8 @@ from agendamentos.services.deslize_da_fila import (
     minutos_de_deslize,
 )
 from agendamentos.services.disponibilidade import MOTIVO_DO_PERIODO, inicio_da_linha
-from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM
+from agendamentos.services.motorista_taxi_dog import esperando_confirmacao
+from agendamentos.services.taxi_dog import STATUS_FORA_DA_VIAGEM, em_outra_volta
 from contas.models import Membro
 from fornecedores.models import MINUTOS_DA_GRADE, Fornecedor, Profissional, Van
 from nucleo.tempo import agora, fuso_parede, hora_parede, instante_local
@@ -198,6 +199,7 @@ class ViagemNaAgenda:
     fim: datetime.datetime
     veiculo: str
     pets: int  # pets distintos na agenda, como na montagem (`ViagemNaTela.ocupados`)
+    esperando: int = 0  # destes, os que mudaram de volta e o motorista ainda não confirmou
 
     eh_viagem = True  # a lista mistura cartões e viagens; o template pergunta
 
@@ -448,14 +450,6 @@ def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_
     vale."""
     if fornecedor.tipo != Fornecedor.Tipo.FIXO:
         return []
-    # A parada mais nova do mesmo pet em outra volta do dia: o dono o pôs lá depois do
-    # *"Ninguém em casa"* daqui, e a parada daqui fica só como prova.
-    em_outra_volta = ParadaTaxiDog.objects.filter(
-        agendamento=OuterRef("paradas__agendamento"),
-        viagem__sentido=SentidoViagem.VOLTA,
-        viagem__data=OuterRef("data"),
-        pk__gt=OuterRef("paradas__pk"),
-    ).exclude(viagem=OuterRef("pk"))
     por_pk = {recurso.pk: recurso for recurso in recursos}
     viagens = (
         ViagemTaxiDog.objects.para(membro)
@@ -471,12 +465,15 @@ def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_
                 filter=~Q(paradas__agendamento__status__in=STATUS_FORA_DA_VIAGEM)
                 # G132 (b): remarcou sem taxi dog — a parada fica só como prova.
                 & Q(paradas__agendamento__reserva__taxi_dog_encerrado_em__isnull=True)
-                & ~(Q(paradas__ninguem_em_casa_em__isnull=False) & Q(Exists(em_outra_volta))),
+                & ~(Q(paradas__ninguem_em_casa_em__isnull=False) & Q(em_outra_volta("paradas__"))),
                 distinct=True,
             )
         )
         .order_by("janela_inicio", "id")
     )
+    viagens = [viagem for viagem in viagens if viagem.motorista_id in por_pk]
+    # Nenhum destes está no `Count`: ele só conta quem segue na volta (G159 (m)).
+    esperando = {pk: len(pets) for pk, pets in esperando_confirmacao(membro, viagens).items()}
     return [
         ViagemNaAgenda(
             recurso=por_pk[viagem.motorista_id],
@@ -485,10 +482,10 @@ def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_
             inicio=viagem.janela_inicio,
             fim=viagem.janela_fim,
             veiculo=viagem.veiculo.apelido,
-            pets=viagem.pets,
+            pets=viagem.pets + esperando.get(viagem.pk, 0),
+            esperando=esperando.get(viagem.pk, 0),
         )
         for viagem in viagens
-        if viagem.motorista_id in por_pk
     ]
 
 

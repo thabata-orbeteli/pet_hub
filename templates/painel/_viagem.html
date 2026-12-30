@@ -8,5 +8,6 @@
     {% if com_recurso %}<span class="mt-1 inline-flex items-center rounded-lg border border-border px-2 py-1 text-sm font-semibold" data-recurso>{{ v.recurso }}</span>{% endif %}
     <p class="mt-1 text-base text-text-main">{% if v.ida %}Ida · busca entre {{ v.inicio|hora }} e {{ v.fim|hora }}{% else %}Volta · saída {{ v.inicio|hora }}{% endif %}</p>
     <p class="text-sm text-text-main">{{ v.veiculo }} · {{ v.pets }} pet{{ v.pets|pluralize }}</p>
+    {% if v.esperando %}<p class="text-sm font-semibold text-text-main" data-esperando>{{ v.esperando }} mud{{ v.esperando|pluralize:"ou,aram" }} de volta, esperando o motorista confirmar</p>{% endif %}
     <a href="{% if dono %}{% url 'taxi_dog' %}?unidade={{ unidade.uuid }}&amp;dia={{ dia.isoformat }}{% else %}{% url 'motorista_viagem' v.uuid %}{% endif %}" class="mt-1 inline-flex min-h-toque items-center font-semibold text-brand-primary underline" data-ver-viagem>Ver viagem</a>
 </article>

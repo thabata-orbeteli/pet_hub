@@ -664,6 +664,15 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   está no carro, tire antes de seguir"*. O motorista toca *"Vi, não está no carro"*, e o pet some dali
   e fica só na volta nova. Com alerta por confirmar, a viagem não conta como feita e o aparelho não
   pula para a próxima. Antes do dia da viagem não há alerta. A volta de hoje se atualiza a cada 60 s.
+  ✅ *(Thábata, 30/12/2026, G159 (m))* **Até confirmar, o pet segura o lugar nas duas voltas:** ele pode
+  estar no carro. A montagem o mostra na antiga com *"Mudou de volta, esperando o motorista confirmar"*,
+  e a agenda do dia diz quantos esperam. O lugar solta com a confirmação, com a entrega na volta nova,
+  se o pet sai da agenda ou no fim do dia; sem alerta (antes do dia), solta na hora. **"Desfazer
+  viagem" é recusado** enquanto falta confirmar, e a mensagem diz o motivo e onde confirmar: o dono
+  também pode, na tela do motorista, que a montagem abre por um link no cartão da volta.
+  ✅ *(Thábata, 30/12/2026, G159 (o))* **Se o pet foi remarcado para outro dia, nada disso muda, só o texto:**
+  o motorista lê *"O atendimento de Thor foi remarcado para 24/09. Falta confirmar que Thor não está no
+  carro."*, e a montagem, *"Atendimento remarcado para 24/09. Falta o motorista confirmar que Thor não está no carro."*
 - **Tolerância de espera: 15 min** — vale também para a van do Pet Móvel
   (`notificacoes.md` §8, N2).
 - **Tutor não desceu na busca / ninguém em casa na entrega** (`notificacoes.md` §5.12, N12): o
