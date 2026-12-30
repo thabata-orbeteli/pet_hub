@@ -667,12 +667,23 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   ✅ *(Thábata, 30/12/2026, G159 (m))* **Até confirmar, o pet segura o lugar nas duas voltas:** ele pode
   estar no carro. A montagem o mostra na antiga com *"Mudou de volta, esperando o motorista confirmar"*,
   e a agenda do dia diz quantos esperam. O lugar solta com a confirmação, com a entrega na volta nova,
-  se o pet sai da agenda ou no fim do dia; sem alerta (antes do dia), solta na hora. **"Desfazer
+  se o pet sai da agenda sem estar no carro (regra abaixo) ou no fim do dia; sem alerta (antes do dia), solta na hora. **"Desfazer
   viagem" é recusado** enquanto falta confirmar, e a mensagem diz o motivo e onde confirmar: o dono
   também pode, na tela do motorista, que a montagem abre por um link no cartão da volta.
   ✅ *(Thábata, 30/12/2026, G159 (o))* **Se o pet foi remarcado para outro dia, nada disso muda, só o texto:**
   o motorista lê *"O atendimento de Thor foi remarcado para 24/09. Falta confirmar que Thor não está no
   carro."*, e a montagem, *"Atendimento remarcado para 24/09. Falta o motorista confirmar que Thor não está no carro."*
+  ✅ *(Thábata, 30/12/2026, G159 (p))* **Se o pet saiu da agenda, ou remarcou sem taxi dog,** a volta que só
+  esperava a confirmação dele se desfaz sozinha — mas só se o sistema sabe que ele não está no carro. O
+  alerta e a volta **ficam** até alguém confirmar com qualquer um destes registros: *"Chegou"* na loja, *"Com
+  o pet"* na ida ou *"A caminho"* na volta; e também sem registro nenhum, se o pet saiu da agenda depois do
+  horário combinado (alguém pode ter esquecido de tocar). O horário não conta no *"Remarcar sem taxi dog"* nem no não
+  comparecimento, que já dizem que o pet não foi buscado. Texto: *"Thor não vai mais de taxi dog. Falta
+  confirmar que Thor não está no carro."* Vale para *"Fechar o dia"*, falecimento, *"Problema nosso"*,
+  *"Remarcar sem taxi dog"*, pedido de remarcação e cancelamento do tutor.
+  **Na agenda do dia** (G159 (r)) a linha separa quem mudou de volta, quem foi remarcado e quem não vai mais.
+  **Dois pets da mesma parada** podem ter desfechos diferentes no *"Ninguém em casa"*: a tela do motorista diz o
+  de cada um (G159 (n)).
 - **Tolerância de espera: 15 min** — vale também para a van do Pet Móvel
   (`notificacoes.md` §8, N2).
 - **Tutor não desceu na busca / ninguém em casa na entrega** (`notificacoes.md` §5.12, N12): o
@@ -685,7 +696,9 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   remarcar sem taxi dog, remarcar com taxi dog (reserva nova) ou não comparecer pela regra de
   sempre. Voltar é opção do pet shop; levar à loja não é oferecido.
   **Telas:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
-  estados, as 4 provas, *"Problema nosso"* separado, **sem "Remarcar"/"Cancelar" do pet shop** — e
+  estados, as 4 provas, *"Problema nosso"* separado, **sem "Remarcar"/"Cancelar" do pet shop**. ✅ *(Thábata,
+  30/12/2026, G159 (g), (h), (l))* Com todos os pets da busca fora da agenda, o cartão diz *"Esta busca foi
+  encerrada"*, sem prazo e sem os botões de resposta; e, quando o *"Problema nosso"* seria recusado, no lugar dele vai o motivo — e
   `tutor-agendamentos.html` **I1–I3** — as opções do tutor; *"Pode voltar"* é **pedido**, e o pet
   shop pode não conseguir voltar.
 - **P5:** a pergunta da volta aparece no carrinho e a preferência na montagem das viagens (G58).
