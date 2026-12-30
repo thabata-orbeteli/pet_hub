@@ -1200,3 +1200,99 @@ def test_problema_nosso_segue_valendo_com_o_outro_pet_na_agenda(cena, client):
     client.force_login(c.dono.user)
     html = client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
     assert "data-problema-nosso" in html and "recebe o valor integral de volta" in html
+
+
+# ─── O cartão da busca só diz e oferece o que vale (G159 (g), (h) e (l)) ───
+
+MOTIVO_JA_COM_O_PET_SHOP = "O motorista já está com o pet, ou um pet desta reserva já foi atendido. Fale com o tutor."
+
+
+def _pagina_do_dono(c, client):
+    client.force_login(c.dono.user)
+    return client.get(reverse("taxi_dog") + f"?unidade={c.f.uuid}&dia={DIA}").content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("status", [StatusAgendamento.EXPIRADO, StatusAgendamento.CANCELADO])
+@pytest.mark.parametrize("pediu_volta", [False, True])
+def test_o_cartao_diz_que_a_busca_foi_encerrada(cena, client, status, pediu_volta):
+    c = cena
+    busca = _marcada(c)
+    if pediu_volta:
+        pedir_volta(c.a.cliente, busca.uuid)
+    html = _pagina_do_dono(c, client)
+    assert ("data-mandar-de-novo" if pediu_volta else "data-prazo") in html  # controle
+    assert "Esta busca foi encerrada" not in html
+
+    type(c.thor).objects.filter(pk=c.thor.pk).update(status=status)
+    assert "Esta busca foi encerrada" not in _pagina_do_dono(c, client)  # a Mel ainda vai
+    type(c.thor).objects.filter(pk=c.mel.pk).update(status=status)
+    html = _pagina_do_dono(c, client)
+    assert "Esta busca foi encerrada" in html
+    assert "Thor e Mel saíram da agenda, e o motorista não precisa voltar." in html
+    for sumiu in ("data-prazo", "Aviso enviado", "data-mandar-de-novo", "data-nao-consigo-voltar", "pediu nova busca"):
+        assert sumiu not in html
+
+
+@pytest.mark.django_db
+def test_a_busca_encerrada_de_um_pet_so_fala_dele(cena, client):
+    """A Mel, da mesma reserva, segue na agenda: o cartão não diz que a reserva saiu."""
+    c = cena
+    c.p_mel.delete()
+    _marcada(c)
+    type(c.thor).objects.filter(pk=c.thor.pk).update(status=StatusAgendamento.CANCELADO)
+    html = _pagina_do_dono(c, client)
+    assert "Thor saiu da agenda, e o motorista não precisa voltar." in html
+
+
+@pytest.mark.django_db
+def test_quem_remarcou_com_taxi_dog_segue_com_a_devolucao_no_cartao(cena, client):
+    """Os pets também ficam `CANCELADO`, mas ainda há o que devolver."""
+    c = cena
+    remarcar_com_taxi_dog(c.a.cliente, _marcada(c).uuid)
+    html = _pagina_do_dono(c, client)
+    assert "data-devolver" in html and "Esta busca foi encerrada" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("caso", ["com_o_motorista", "chegou_na_loja", "em_atendimento", "concluido"])
+def test_problema_nosso_da_lugar_ao_motivo_quando_o_toque_seria_recusado(cena, client, caso):
+    """O Thor não desceu; a Mel, noutra ida, já está com o pet shop."""
+    c = cena
+    c.p_mel.delete()
+    denis = Profissional.objects.create(fornecedor=c.f, nome="Dênis", dirige=True)
+    outra = criar_viagem(
+        fornecedor=c.f, veiculo=c.a.veiculo_a, motorista=denis, data=DIA, sentido=SentidoViagem.IDA,
+        janela_inicio=as_(13), janela_fim=as_(13, 10),
+    )
+    da_mel = adicionar_pet(outra, c.mel)
+    _marcada(c)
+    html = _pagina_do_dono(c, client)
+    assert "data-problema-nosso" in html and MOTIVO_JA_COM_O_PET_SHOP not in html  # controle
+
+    mel = type(c.mel).objects.filter(pk=c.mel.pk)
+    if caso == "com_o_motorista":
+        marcar_a_caminho(c.dono, da_mel.uuid)
+        marcar_cheguei(c.dono, da_mel.uuid)
+        marcar_saida(c.dono, da_mel.uuid)
+    elif caso == "chegou_na_loja":
+        mel.update(chegada_real=as_(13, 10))
+    else:
+        mel.update(status=StatusAgendamento.EM_ANDAMENTO if caso == "em_atendimento" else StatusAgendamento.CONCLUIDO)
+    with pytest.raises(BuscaRecusada, match="Fale com o tutor"):  # é a recusa do serviço
+        _problema_nosso(c)
+    html = _pagina_do_dono(c, client)
+    assert "data-problema-nosso" not in html and MOTIVO_JA_COM_O_PET_SHOP in html
+
+
+@pytest.mark.django_db
+def test_problema_nosso_da_lugar_ao_motivo_com_o_taxi_dog_encerrado_por_outra_busca(cena, client):
+    c = cena
+    _marcada(c)
+    assert "data-problema-nosso" in _pagina_do_dono(c, client)  # controle
+    Reserva.objects.filter(pk=c.reserva.pk).update(taxi_dog_encerrado_em=as_(13, 18))
+    with pytest.raises(BuscaRecusada, match="remarcou sem taxi dog"):
+        _problema_nosso(c)
+    html = _pagina_do_dono(c, client)
+    assert "data-problema-nosso" not in html
+    assert "O tutor remarcou sem taxi dog: não há mais busca nesta reserva." in html
