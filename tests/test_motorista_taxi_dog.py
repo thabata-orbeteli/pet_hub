@@ -1285,3 +1285,71 @@ def test_toque_em_parada_tirada_volta_a_viagem_com_o_alerta_e_outra_empresa_nao_
     url = reverse("motorista_mudanca_vista", args=[c.volta_kombi.uuid, c.thor.uuid])
     assert client.post(url).status_code == 404
     assert not AgendamentoEvento.objects.filter(dados__passo="MUDANCA_VISTA").exists()
+
+
+def _pets_por_volta(c, *voltas):
+    """`[(na montagem, na agenda do dia)]` de cada volta. As duas contas têm de bater."""
+    from agendamentos.services.agenda_do_dia import _viagens_de_quem_atende
+
+    dono = c.a.membro_dono_a
+    na_montagem = {v.uuid: v.ocupados for v in montagem_do_dia(dono, c.f, DIA).viagens}
+    na_agenda = {
+        v.uuid: v.pets for v in _viagens_de_quem_atende(dono, c.f, [c.volta_kombi.motorista], as_(0), as_(23, 59))
+    }
+    return [(na_montagem[str(v.uuid)], na_agenda[str(v.uuid)]) for v in voltas]
+
+
+@pytest.mark.django_db
+def test_a_agenda_do_dia_conta_o_pet_so_na_volta_nova(cena):
+    """G159 (f): a agenda contava o Thor nas duas voltas, e a montagem só na nova."""
+    from agendamentos.services.taxi_dog import tirar_parada
+
+    c = cena
+    segunda = _segunda_volta(c)
+    _voltou_para_a_loja(c)
+    assert _pets_por_volta(c, c.volta_kombi, segunda) == [(2, 2), (0, 0)]  # controle: Thor e Bidu
+
+    parada = adicionar_pet(segunda, c.thor)
+    assert _pets_por_volta(c, c.volta_kombi, segunda) == [(1, 1), (1, 1)]
+    assert len(_paradas_do_thor(c)) == 2  # as marcadas ficam no banco: são prova
+
+    tirar_parada(parada)  # tirado da outra volta, ele não some da conta (§4.23)
+    assert _pets_por_volta(c, c.volta_kombi, segunda) == [(2, 2), (0, 0)]
+
+
+@pytest.mark.django_db
+def test_sem_ninguem_em_casa_nas_duas_voltas_a_agenda_conta_o_pet_na_ultima(cena):
+    c = cena
+    segunda = _segunda_volta(c)
+    op = _voltou_para_a_loja(c)
+    parada = adicionar_pet(segunda, c.thor)
+    for minuto in (5, 35):  # a primeira tentativa e a nova, na segunda volta
+        marcar_a_caminho(op, parada.uuid, momento=as_(18, minuto))
+        marcar_cheguei(op, parada.uuid, momento=as_(18, minuto + 5))
+        marcar_ninguem_em_casa(op, parada.uuid, momento=as_(18, minuto + 20))
+        parada = ParadaTaxiDog.objects.filter(viagem=segunda, agendamento=c.thor).order_by("-ordem").first()
+    assert not ParadaTaxiDog.objects.filter(
+        agendamento=c.thor, viagem__sentido=SentidoViagem.VOLTA, ninguem_em_casa_em__isnull=True
+    ).exists()  # controle: nenhuma entrega de pé
+    assert _pets_por_volta(c, c.volta_kombi, segunda) == [(1, 1), (1, 1)]
+
+
+@pytest.mark.django_db
+def test_so_sai_da_volta_antiga_o_pet_que_foi_para_a_nova(cena):
+    """A Lua também voltou para a loja, mas ninguém a pôs em outra volta: ela segue na conta."""
+    c = cena
+    segunda = _segunda_volta(c)
+    _voltou_para_a_loja(c)
+    marcada = _paradas_do_thor(c)[-1]
+    lua = criar_agendamento(
+        c.a, inicio=as_(10), fim=as_(11), reserva=c.thor.reserva, pet=_pet(c.a.cliente, "Lua"),
+        profissional=c.a.profissional_a2,
+    )
+    ParadaTaxiDog.objects.create(
+        viagem=marcada.viagem, agendamento=lua, ordem=marcada.ordem + 1, a_caminho_em=marcada.a_caminho_em,
+        chegada_real=marcada.chegada_real, ninguem_em_casa_em=marcada.ninguem_em_casa_em,
+        janela_inicio=marcada.janela_inicio, janela_fim=marcada.janela_fim,
+    )
+    assert _pets_por_volta(c, c.volta_kombi, segunda) == [(3, 3), (0, 0)]  # controle
+    adicionar_pet(segunda, c.thor)
+    assert _pets_por_volta(c, c.volta_kombi, segunda) == [(2, 2), (1, 1)]
