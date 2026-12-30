@@ -12,7 +12,8 @@ import logging
 
 from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q, Subquery
 
-from agendamentos.models import Agendamento, Reserva, ReservaFechada
+from agendamentos.models import Agendamento, Reserva, ReservaFechada, StatusAgendamento
+from agendamentos.services.atendimento_em_aberto import ENCERRADO_DEPOIS
 from agendamentos.services.remarcacao import contagem_de_remarcacoes
 from nucleo.tempo import agora, hoje_parede, instante_local
 
@@ -47,7 +48,7 @@ NOMES = {
     TipoMensagem.PEDIDO_REMARCAR: "Pedido de remarcação",
     TipoMensagem.BUSCA_NAO_FEITA: "Taxi dog: busca não realizada",
     TipoMensagem.FECHOU_O_DIA: "Fechar o dia: o pet shop cancelou",
-    TipoMensagem.PROBLEMA_NOSSO: "Taxi dog: o pet shop cancelou a busca",
+    TipoMensagem.PROBLEMA_NOSSO: "O pet shop cancelou por problema dele",
 }
 
 # As linhas do bloco (P1). O que não está em nenhuma cai em "Outras mensagens": o
@@ -62,7 +63,7 @@ GRUPOS = (
 # Por que a mensagem não sairia, para quem lê a tela.
 MOTIVOS = {
     MotivoSupressao.JANELA_DE_SILENCIO: "a janela de silêncio passou do atendimento",
-    MotivoSupressao.PASSOU_DO_MOMENTO: "o worker chegou tarde demais",
+    MotivoSupressao.PASSOU_DO_MOMENTO: "já tinha passado da hora",
     MotivoSupressao.PRAZO_DO_PIX: "o prazo do Pix já tinha acabado",
 }
 
@@ -257,6 +258,8 @@ def _sem_registro_por_evento(momento, falhas):
     devidas = []
     momento_da = {}
     for evento in _eventos_recentes(momento - RECUPERACAO, desde=momento - JANELA_SEM_REGISTRO):
+        if evento.para_status == StatusAgendamento.CONCLUIDO and ENCERRADO_DEPOIS in (evento.dados or {}):
+            continue  # G142 — o *"está pronto"* dito depois do dia nunca sai
         try:
             linhas_do_evento = _linhas_do_evento(evento, momento, {}, chama_o_proximo=False)
         except Exception:

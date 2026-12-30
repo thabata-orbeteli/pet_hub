@@ -326,7 +326,11 @@ de `fim do bloco + tolerância`.
 Vetor de fraude clássico, agravado por §3.1. Exige:
  
 1. **Só pode declarar depois do prazo do cliente** (§4.1).
-2. **Prazo para declarar** — até o fim do dia do atendimento.
+2. **Prazo para declarar** — até o fim do dia do atendimento. Se ninguém declarou, **só o dono** ainda
+   declara, pelo aviso do atendimento em aberto, em até 2 dias (`NAO_COMPARECEU_DEPOIS_DO_DIA_DIAS`,
+   `architecture.md` G142). Valem a mesma retenção e a mesma trava do taxi dog, e as 24 horas da
+   contestação contam da declaração. De quem **excluiu a conta** a ausência não se declara mais: ele
+   não seria avisado nem teria como contestar.
 3. **Registro com timestamp e ator.**
 4. **O cliente é notificado**, com o valor retido explicitado (`notificacoes.md` §10).
 5. **Caminho de contestação** — botão na notificação, resolvido pelo admin no MVP.

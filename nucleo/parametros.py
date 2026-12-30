@@ -214,6 +214,11 @@ REGISTRO = {
         "cancelamentos.md §3 · notificacoes.md §10",
         "Quanto do valor do pet fica com o pet shop no não comparecimento declarado",
     ),
+    "NAO_COMPARECEU_DEPOIS_DO_DIA_DIAS": Parametro(
+        2,
+        "cancelamentos.md §4.2 · G142",
+        "Quantos dias depois do dia do atendimento o dono ainda declara o não comparecimento esquecido",
+    ),
     # ─── Fechar o dia e confiabilidade (T-035) — cancelamentos.md §5.3, §8 ───
     "FECHAR_DIA_REMARCAR_HORAS": Parametro(
         24,

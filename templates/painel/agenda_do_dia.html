@@ -41,6 +41,9 @@
     {# T-035, T-073 — "Devolver pelo Pix" (V1–V8): só do dono (o cartão vem vazio para o OPERADOR). #}
     {% if u.devolucoes %}{% include "painel/_devolver_pelo_pix.html" with cartao=u.devolucoes voltar="agenda" %}{% endif %}
 
+    {# G142 — o atendimento de um dia que já terminou e ficou sem desfecho: só do dono, só na agenda de hoje. #}
+    {% if u.em_aberto %}{% include "painel/_em_aberto.html" with dias=u.em_aberto %}{% endif %}
+
     {% if a.recursos|length > 1 %}
     <nav class="-mx-4 flex gap-2 overflow-x-auto px-4" aria-label="{% if a.movel %}Vans{% else %}Profissionais{% endif %}">
         <a href="?dia={{ dia.isoformat }}&amp;recurso=" data-filtro="" class="inline-flex min-h-toque shrink-0 items-center rounded-lg px-4 font-semibold {% if not u.escolhido %}bg-brand-primary text-brand-primary-fg{% else %}border border-border bg-surface-raised text-brand-primary{% endif %}"{% if not u.escolhido %} aria-current="true"{% endif %}>{% if a.movel %}Todas{% else %}Todos{% endif %}</a>

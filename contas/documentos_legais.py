@@ -86,6 +86,15 @@ VERSOES = (
         "legal/versoes/politica_de_privacidade_v2.html",
         "5e8ac587777f80c1b9904814857d541e2cc20bc4d3725598932945ef813d0434",
     ),
+    # v2 (28/12/2026, G142): o dono ainda declara, em até 2 dias, o não comparecimento
+    # que esqueceu no dia.
+    Versao(
+        Tipo.TERMOS_PET_SHOP,
+        2,
+        datetime.date(2026, 12, 28),
+        "legal/versoes/termos_para_pet_shops_v2.html",
+        "8eedefc264c4eb06be29fc07b5390756846b823b0dd29d9420db04b3a0e14b30",
+    ),
 )
 
 # A rota de cada documento — o rodapé, a linha do aceite e os links entre os textos.

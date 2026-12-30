@@ -28,7 +28,7 @@ MensagemEnviada
                   | DESLIZE_FILA | ATRASO_1H30 | CONCLUIDO | NAO_COMPARECEU | PESO
                   | PEDIDO_REMARCAR (N13, T-024) | BUSCA_NAO_FEITA (G63, T-032)
                   | REMARCADO (G125 (a), T-033) | FECHOU_O_DIA (T-035)
-                  | ENDERECO_NOVO (T-076) | PROBLEMA_NOSSO (T-096: da reserva, faixa 0, sem janela)
+                  | ENDERECO_NOVO (T-076) | PROBLEMA_NOSSO (T-096: da reserva, faixa 0, sem janela · G142: por pet, com janela)
   template        qual variante foi usada (M4a × M4b · e, no atraso, a variante de
                   motivo: ANTERIOR_DEMOROU | TRANSITO | A_CAMINHO | GENERICO — 14/11)
   enviada_em · id_externo
@@ -53,8 +53,9 @@ MensagemEnviada
 > Thábata — T-089)*. Ela não é aviso, é um **direito do tutor** (`cancelamentos.md` §7): enquanto o
 > pet segue `AGENDADO` no dia do atendimento, a varredura atrasada ainda pergunta. A consulta só sai
 > até a meia-noite do dia. *"Fechar o dia"* é do dono, para um dia
-> que ainda não passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` ficou sem dono: é o **G142**
-> (`architecture.md` §7).
+> que ainda não passou, e não varre o dia de ontem. O pet esquecido em `AGENDADO` o dono encerra depois (**G142**,
+> `architecture.md` §7): o *"pronto"* sai sempre `SUPRIMIDA` (`PASSOU_DO_MOMENTO`), e
+> a conclusão não chama o próximo da van.
 >
 > ✅ **Uma consulta por horário combinado, não por reserva** *(14/12/2026, Thábata —
 > `/code-review` da E4, A98; `cancelamentos.md` §7.5)*. A `faixa` da `ATRASO_1H30` é o número

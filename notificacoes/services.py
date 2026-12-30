@@ -42,6 +42,7 @@ from agendamentos.models import (
     StatusAgendamento,
     TipoEvento,
 )
+from agendamentos.services.atendimento_em_aberto import DESFECHO_NAO_ATENDEU, ENCERRADO_DEPOIS
 from agendamentos.services.busca_nao_realizada import DESFECHO_PROBLEMA_NOSSO
 from agendamentos.services.agenda_do_dia import pix_no_prazo
 from agendamentos.services.deslize_da_fila import chamado_pela_conclusao, fila_da_van
@@ -97,6 +98,8 @@ TEMPLATE_FECHOU_O_DIA = {True: "FECHOU_O_DIA_PAGO", False: "FECHOU_O_DIA_SEM_PIX
 # Pix inteiro de volta pelo pet shop, ou sem nada a pagar se o Pix não tinha sido confirmado.
 TEMPLATE_PROBLEMA_NOSSO = {True: "PROBLEMA_NOSSO_PAGO", False: "PROBLEMA_NOSSO_SEM_PIX"}
 TEMPLATE_PROBLEMA_NOSSO_INCLUSO = "PROBLEMA_NOSSO_PAGO_INCLUSO"
+# G142 — o dono encerrou depois do dia um atendimento que o pet shop não fez.
+TEMPLATE_NAO_ATENDEU = "PROBLEMA_NOSSO_NAO_ATENDEU"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -435,6 +438,7 @@ def _eventos_recentes(momento, desde=None):
             | Q(para_status=StatusAgendamento.CANCELADO, dados__motivo=MOTIVO_FALTA_DE_PAGAMENTO)
             | Q(para_status=StatusAgendamento.CANCELADO, dados__has_key="fechamento")
             | Q(para_status=StatusAgendamento.CANCELADO, dados__desfecho=DESFECHO_PROBLEMA_NOSSO)
+            | Q(para_status=StatusAgendamento.CANCELADO, dados__desfecho=DESFECHO_NAO_ATENDEU)
             | Q(tipo=TipoEvento.CRIADO, dados__has_key="pix_herdado_de")
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo=PASSO_A_CAMINHO)
             | Q(tipo=TipoEvento.PASSO_TAXI_DOG, dados__passo__in=list(FAIXA_DA_BUSCA))
@@ -461,6 +465,13 @@ def _linhas_do_evento(evento, momento, filas, *, chama_o_proximo=True):
         return [_fechou_o_dia(evento, momento)]
     if (evento.dados or {}).get("desfecho") == DESFECHO_PROBLEMA_NOSSO:
         return [_problema_nosso(evento, momento)]
+    if (evento.dados or {}).get("desfecho") == DESFECHO_NAO_ATENDEU:
+        # G142 — de um pet: cada um se encerra sozinho, e a trava da reserva perderia o
+        # segundo. Respeita a janela: o dia já passou, ninguém está esperando.
+        devida = Devida(
+            TipoMensagem.PROBLEMA_NOSSO, TEMPLATE_NAO_ATENDEU, evento.criado_em, True, agendamento=evento.agendamento
+        )
+        return [linha for linha in [_linha(evento.agendamento.reserva_id, devida, None, momento)] if linha is not None]
     agendamento = evento.agendamento
     reserva = agendamento.reserva
     regra = POR_EVENTO[evento.para_status]
@@ -478,6 +489,19 @@ def _linhas_do_evento(evento, momento, filas, *, chama_o_proximo=True):
     template = regra.tipo
     if regra.tipo == TipoMensagem.CONCLUIDO and reserva.taxi_dog_vale:
         template = TEMPLATE_CONCLUIDO_TAXI_DOG
+    if regra.tipo == TipoMensagem.CONCLUIDO and ENCERRADO_DEPOIS in (evento.dados or {}):
+        # G142 — *"Foi atendido"* dito depois do dia: o *"está pronto"* já não vale, e a
+        # van não chama ninguém. O não-envio fica escrito (§4.23).
+        return [
+            MensagemEnviada(
+                reserva_id=reserva.pk,
+                agendamento=agendamento,
+                tipo=regra.tipo,
+                template=template,
+                status_entrega=StatusEntrega.SUPRIMIDA,
+                motivo_supressao=MotivoSupressao.PASSOU_DO_MOMENTO,
+            )
+        ]
     devida = Devida(
         regra.tipo,
         template,

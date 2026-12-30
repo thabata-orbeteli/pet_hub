@@ -659,6 +659,16 @@ o tutor está esperando o motorista.
 > inteiro pelo Pix"*, sem *"(serviços e taxi dog)"*. Variante `PROBLEMA_NOSSO_SEM_PIX` (reserva
 > ainda `AGUARDANDO_PAGAMENTO`): a mesma primeira frase e *"Não há nada a pagar."*. O texto final fica para a submissão (**G2**). Simulada no MVP.
 
+### O pet shop não atendeu, dito depois do dia · `utility` · **respeita** a janela
+
+Sai quando o dono encerra um dia passado com *"O pet shop não atendeu"* (`architecture.md` G142). Tipo
+`PROBLEMA_NOSSO`, template `PROBLEMA_NOSSO_NAO_ATENDEU`, uma por pet. Respeita a janela porque
+ninguém está esperando. Texto provisório; o final fica para a submissão (**G2**). Simulada no MVP.
+
+> O {pet shop} registrou que não atendeu {o/a} {pet} em {dia}, {data}, e cancelou o atendimento.
+> Pedimos desculpas. O {pet shop} devolve o valor inteiro pelo Pix, em até 24 horas. Se não chegar,
+> fale com o pet shop.
+
 ### Fechar o dia, reserva que ainda não foi paga · `utility` · **não** respeita janela
 
 Sai quando o dono fecha o dia e a reserva ainda está `AGUARDANDO_PAGAMENTO`: ela é cancelada **sem

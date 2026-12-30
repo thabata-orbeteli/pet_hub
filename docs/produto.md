@@ -711,7 +711,7 @@ cruzaria o limite — o sapo na panela. `docs/arch/modelagem-dados.md` §3.6.9.
 ### Não comparecimento
  
 Quem declara é o fornecedor, e ele fica com o dinheiro — vetor de fraude clássico. Exige:
-**só depois do prazo** acima, **prazo para declarar** (fim do dia), **registro** com
+**só depois do prazo** acima, **prazo para declarar** (fim do dia; o esquecido, só o dono, em até 2 dias), **registro** com
 timestamp e ator, **notificação ao cliente**, e **caminho de contestação**.
  
 **Janela de contestação: 24 horas corridas**, contadas da declaração — fim de semana conta,

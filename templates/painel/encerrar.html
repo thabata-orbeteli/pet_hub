@@ -1,0 +1,45 @@
+{% extends "painel/base_painel.html" %}
+{% load apresentacao %}
+
+{% block title %}Encerrar atendimento · {{ BRAND.name }}{% endblock %}
+
+{% block content %}
+{% comment %}G142 — o dono diz o que aconteceu com o atendimento que ficou em aberto depois do dia (`docs/arch/telas.md` §17.11.12 · `cancelamentos.md` §4.2, §5.2, §5.3). Um formulário por saída, com o dinheiro antes do toque (§4.20). Sem mock; textos provisórios.{% endcomment %}
+<h1 class="font-display text-titulo-pagina font-bold">O que aconteceu com {{ a.pet|com_artigo }}?</h1>
+<p class="mt-1 text-base">{{ a.inicio|proxima_vaga }} · {{ a.van|default:a.profissional }} · tutor: {{ a.reserva.cliente.user.primeiro_nome_de_exibicao }}</p>
+<p class="mt-1 text-base">Pix {{ a.pet|com_de }}: <strong class="font-semibold">{{ s.total_centavos|reais }}</strong>{% if s.com_taxi_dog %}, com o taxi dog{% endif %}. Não dá para desfazer.</p>
+{% if erro %}<p class="mt-4 rounded-xl bg-danger-bg p-4 text-base font-semibold text-danger" role="alert" data-erro>{{ erro }}</p>{% endif %}
+
+<form method="post" class="mt-6 rounded-xl border border-border bg-surface-raised p-4" data-saida="ATENDIDO">{% csrf_token %}
+    <h2 class="font-display text-lg font-bold">Foi atendido</h2>
+    <p class="mt-1 text-base">O banho aconteceu e faltou concluir. O atendimento entra no Resultado e o Pix não muda.</p>
+    <button type="submit" name="saida" value="ATENDIDO" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg bg-brand-primary px-4 font-semibold text-brand-primary-fg">Foi atendido</button>
+</form>
+
+<section class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-saida="NAO_COMPARECEU">
+    <h2 class="font-display text-lg font-bold">O tutor não veio</h2>
+    {% if s.ausencia %}
+    <p class="mt-1 text-base">Do Pix de {{ s.total_centavos|reais }}, {{ s.retido_centavos|reais }} ({{ s.percentual }}%) ficam com o pet shop. Devolva <strong class="font-semibold">{{ s.devolver_na_ausencia|reais }}</strong> em até {{ devolucao_horas }} horas. O tutor é avisado e pode contestar em até {{ contestacao_horas }} horas.</p>
+    <form method="post">{% csrf_token %}<input type="hidden" name="devolver" value="{{ s.devolver_na_ausencia }}"><button type="submit" name="saida" value="NAO_COMPARECEU" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-brand-primary px-4 font-semibold text-brand-primary">Declarar não comparecimento</button></form>
+    {% else %}<p class="mt-1 text-base" data-sem-ausencia>{{ s.sem_ausencia }}</p>{% endif %}
+</section>
+
+{% if s.nao_atendeu %}
+<form method="post" class="mt-4 rounded-xl border border-border bg-surface-raised p-4" data-saida="NAO_ATENDEU">{% csrf_token %}
+    <h2 class="font-display text-lg font-bold">O pet shop não atendeu</h2>
+    <p class="mt-1 text-base">O atendimento é cancelado e conta na confiabilidade. {% if s.devolver_tudo %}Devolva <strong class="font-semibold">{{ s.devolver_tudo|reais }}</strong>{% if s.devolver_tudo == s.total_centavos %}, o valor inteiro{% else %}, o que resta do Pix{% endif %}, em até {{ devolucao_horas }} horas.{% else %}O Pix já foi devolvido inteiro.{% endif %}</p>
+    {% if s.conta_excluida %}<p class="mt-1 text-base" data-conta-excluida>O tutor excluiu a conta. Devolva para a conta de onde o Pix veio.</p>{% endif %}
+    <input type="hidden" name="devolver" value="{{ s.devolver_tudo }}">
+    <fieldset class="mt-3">
+        <legend class="text-base font-semibold">Motivo · obrigatório</legend>
+        {% for valor, rotulo in motivos %}<label class="flex min-h-toque items-center gap-3 text-base"><input type="radio" name="motivo" value="{{ valor }}" class="size-5" required{% if motivo == valor %} checked{% endif %}>{{ rotulo }}</label>{% endfor %}
+    </fieldset>
+    <label class="mt-2 block text-base">Se escolher "Outro", escreva o motivo
+        <input type="text" name="motivo_texto" maxlength="{{ motivo_max }}" value="{{ motivo_texto }}" class="mt-1 block min-h-toque w-full rounded-lg border border-border bg-surface-raised px-3">
+    </label>
+    <button type="submit" name="saida" value="NAO_ATENDEU" class="mt-3 inline-flex min-h-toque w-full items-center justify-center rounded-lg border-2 border-danger px-4 font-semibold text-danger">Cancelar e devolver o Pix</button>
+</form>
+{% endif %}
+
+<a href="{% url 'agenda_do_dia' %}" class="mt-6 inline-flex min-h-toque items-center justify-center rounded-lg border-2 border-border px-4 font-semibold">Voltar à agenda</a>
+{% endblock %}
