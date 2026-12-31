@@ -34,6 +34,7 @@ from agendamentos.models import (
     SentidoViagem,
     TipoEvento,
 )
+from agendamentos.services.busca_nao_realizada import BuscaRecusada
 from agendamentos.services.disponibilidade import criar_regra_disponibilidade
 from agendamentos.services.motorista_taxi_dog import (
     ToqueRecusado,
@@ -1982,10 +1983,10 @@ def _problema_nosso(c):
     problema_nosso(c.a.membro_dono_a, c.p_thor.uuid, "PROBLEMA_NO_VEICULO")
 
 
-def _remarcar_sem_taxi_dog(c):
+def _busca_marcada(c):
+    """A busca não realizada, marcada às 13h15 com as quatro provas."""
     from agendamentos.models import ResultadoContato
     from agendamentos.services import busca_nao_realizada as busca_srv
-    from agendamentos.services.remarcar_pelo_tutor import opcoes
     from agendamentos.services.taxi_dog import registrar_tentativa_contato, responder_tentativa_contato
 
     dono = c.a.membro_dono_a
@@ -1995,11 +1996,44 @@ def _remarcar_sem_taxi_dog(c):
     marcar_cheguei(dono, c.p_thor.uuid)
     responder_tentativa_contato(registrar_tentativa_contato(c.p_thor), ResultadoContato.NAO_ATENDEU)
     c.relogio.momento = as_(13, 15)
-    busca = busca_srv.marcar_busca_nao_realizada(dono, c.p_thor.uuid)
+    return busca_srv.marcar_busca_nao_realizada(dono, c.p_thor.uuid)
+
+
+def _remarcar_sem_taxi_dog(c):
+    from agendamentos.services import busca_nao_realizada as busca_srv
+    from agendamentos.services.remarcar_pelo_tutor import opcoes
+
+    busca = _busca_marcada(c)
     c.thor.reserva.refresh_from_db()
     criar_regra_disponibilidade(c.f, DiaSemana.QUINTA, datetime.time(9), datetime.time(18))
     livres = opcoes(c.thor.reserva, sem_taxi_dog=True)
     busca_srv.remarcar_sem_taxi_dog(c.a.cliente, busca.uuid, livres[0][0])
+
+
+def _remarcar_com_taxi_dog(c):
+    from agendamentos.services import busca_nao_realizada as busca_srv
+
+    busca_srv.remarcar_com_taxi_dog(c.a.cliente, _busca_marcada(c).uuid)
+
+
+def _expirar_o_pix(c):
+    from agendamentos.services.expiracao_pix import expirar_pix_vencidos
+
+    c.relogio.momento += datetime.timedelta(minutes=1)
+    _sem_pix(c, c.relogio.momento)
+    assert len(expirar_pix_vencidos()) == 2
+
+
+def _falta_de_pagamento(c):
+    from agendamentos.services.pix_do_fornecedor import cancelar_por_falta_de_pagamento
+
+    _sem_pix(c, c.relogio.momento + datetime.timedelta(minutes=5))
+    cancelar_por_falta_de_pagamento(c.a.membro_dono_a, c.thor.reserva.uuid)
+
+
+def _sem_pix(c, expira_em):
+    c.thor.reserva.agendamentos.update(status="AGUARDANDO_PAGAMENTO")
+    Reserva.objects.filter(pk=c.thor.reserva_id).update(pix_expira_em=expira_em)
 
 
 def _pedido_de_remarcacao(c):
@@ -2021,6 +2055,7 @@ def _cancelamento_do_tutor(c):
 
 CAMINHOS = [
     _fechar_o_dia, _falecimento, _problema_nosso, _remarcar_sem_taxi_dog, _pedido_de_remarcacao, _cancelamento_do_tutor,
+    _remarcar_com_taxi_dog, _expirar_o_pix, _falta_de_pagamento,
 ]
 
 
@@ -2046,9 +2081,14 @@ def test_a_volta_so_se_desfaz_sozinha_se_o_pet_nao_esta_no_carro(cena, client, c
         _tirar(c, client, c.p_mel)
     assert _mudou(op, c.volta_kombi) == [("Thor", None)]  # controle
 
+    if caminho is _problema_nosso and no_carro:  # G159 (u): com o pet na volta, nem cancela
+        with pytest.raises(BuscaRecusada, match="já está com o pet"):
+            caminho(c)
+        assert _existe(c.volta_kombi) and _mudou(op, c.volta_kombi) == [("Thor", None)]
+        return
     caminho(c)
     c.thor.refresh_from_db()
-    assert c.thor.status == "CANCELADO" or c.thor.reserva.taxi_dog_encerrado_em  # controle: saiu mesmo
+    assert c.thor.status in ("CANCELADO", "EXPIRADO") or c.thor.reserva.taxi_dog_encerrado_em  # controle: saiu mesmo
     assert _existe(c.volta_kombi) is no_carro
     if no_carro:
         assert _mudou(op, c.volta_kombi) == [("Thor", None)]
@@ -2368,3 +2408,118 @@ def test_so_o_registro_do_dia_da_volta_diz_que_o_pet_esta_no_carro(cena, client,
         [c.thor], DIA + datetime.timedelta(days=dias), ParadaTaxiDog.objects.all(), AgendamentoEvento.objects.all()
     )
     assert (c.thor.pk in podem) is fica
+
+
+# ─── Antes do piloto (31/12/2026): G159 (s), (u) e G155 (b) ───
+
+
+@pytest.mark.django_db
+def test_remarcar_com_taxi_dog_depois_do_horario_nao_deixa_alerta(cena, client):
+    """O horário passou, mas a busca não realizada já diz que o Thor não foi buscado."""
+    from agendamentos.models import BuscaNaoRealizada
+    from agendamentos.services import busca_nao_realizada as busca_srv
+
+    c = cena
+    c.thor.reserva.agendamentos.update(status="AGENDADO")
+    op = _operador(c)
+    adicionar_pet(c.volta_kombi, c.bidu)  # a volta não fica vazia: o que se olha é o alerta
+    busca = _busca_marcada(c)
+    BuscaNaoRealizada.objects.filter(pk=busca.pk).update(prazo_resposta=as_(14, 30))
+    _tirar(c, client, c.p_volta)
+    c.relogio.momento = as_(14, 10)
+    assert _mudou(op, c.volta_kombi) == [("Thor", None)]  # controle
+    busca_srv.remarcar_com_taxi_dog(c.a.cliente, busca.uuid)
+    assert _mudou(op, c.volta_kombi) == []
+
+
+@pytest.mark.django_db
+def test_problema_nosso_com_o_toque_por_engano_desfeito_pelo_motorista(cena, client):
+    """O "A caminho" da volta trava o cancelamento até o motorista dizer que o pet não está
+    no carro; um "A caminho" novo trava de novo."""
+    c = cena
+    c.thor.reserva.agendamentos.update(status="AGENDADO")
+    op = _operador(c)
+    marcar_a_caminho(op, c.p_volta.uuid)
+    with pytest.raises(BuscaRecusada, match="já está com o pet"):
+        _problema_nosso(c)
+    _tirar(c, client, c.p_volta)
+    c.relogio.momento = as_(12, 55)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    de_novo = adicionar_pet(c.volta_kombi, c.thor)
+    marcar_a_caminho(op, de_novo.uuid)
+    with pytest.raises(BuscaRecusada, match="já está com o pet"):
+        _problema_nosso(c)
+    c.relogio.momento = as_(12, 57)
+    _tirar(c, client, de_novo)
+    c.relogio.momento = as_(12, 58)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    _problema_nosso(c)
+    c.thor.refresh_from_db()
+    assert c.thor.status == "CANCELADO"
+
+
+@pytest.mark.django_db
+def test_problema_nosso_nao_vale_para_quem_ja_foi_ate_a_casa_e_voltou_para_a_loja(cena, client):
+    """Na volta, ninguém em casa; o dono tirou a nova tentativa e pôs o Thor noutra volta, e o
+    motorista confirmou que ele saiu do carro. Ele está na loja: não cabe devolver o Pix."""
+    c = cena
+    c.thor.reserva.agendamentos.update(status="AGENDADO", inicio=as_(21), fim=as_(22))
+    op = _operador(c)
+    marcar_a_caminho(op, c.p_volta.uuid, momento=as_(16, 5))
+    marcar_cheguei(op, c.p_volta.uuid, momento=as_(16, 10))
+    c.relogio.momento = as_(16, 30)
+    marcar_ninguem_em_casa(op, c.p_volta.uuid)
+    _tirar(c, client, ParadaTaxiDog.objects.get(viagem=c.volta_kombi, ninguem_em_casa_em=None))
+    adicionar_pet(_segunda_volta(c), c.thor)
+    c.relogio.momento = as_(16, 35)
+    _confirmar(c, client, c.volta_kombi, c.thor)
+    assert _mudou(op, c.volta_kombi) == []  # controle: confirmado
+    with pytest.raises(BuscaRecusada, match="já está com o pet"):
+        _problema_nosso(c)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("toque", ["a_caminho", "cheguei", "saida", "ninguem", "atraso"])
+def test_a_aba_velha_nao_anda_com_o_pet_que_remarcou_sem_taxi_dog(cena, toque):
+    """G155 (b): o taxi dog foi encerrado depois que a tela do motorista abriu."""
+    from agendamentos.services.motorista_taxi_dog import avisar_atraso
+
+    c = cena
+    op = _operador(c)
+    c.relogio.momento = as_(16, 0)
+    if toque in ("cheguei", "saida", "ninguem"):
+        marcar_a_caminho(op, c.p_volta.uuid)
+    if toque in ("saida", "ninguem"):
+        marcar_cheguei(op, c.p_volta.uuid)
+    c.relogio.momento = as_(16, 20)
+    Reserva.objects.filter(pk=c.thor.reserva_id).update(taxi_dog_encerrado_em=as_(16, 19))
+    eventos = AgendamentoEvento.objects.count()
+    with pytest.raises(ToqueRecusado):
+        {
+            "a_caminho": lambda: marcar_a_caminho(op, c.p_volta.uuid),
+            "cheguei": lambda: marcar_cheguei(op, c.p_volta.uuid),
+            "saida": lambda: marcar_saida(op, c.p_volta.uuid),
+            "ninguem": lambda: marcar_ninguem_em_casa(op, c.p_volta.uuid),
+            "atraso": lambda: avisar_atraso(op, c.volta_kombi.uuid, 15),
+        }[toque]()
+    assert AgendamentoEvento.objects.count() == eventos
+
+
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_o_toque_que_espera_o_encerramento_do_taxi_dog_e_recusado(cena):
+    """t1 encerra o taxi dog com a viagem travada, como o *"Remarcar sem taxi dog"*; t2
+    toca *"A caminho"*, espera a trava e relê a reserva."""
+    from agendamentos.models import ViagemTaxiDog
+
+    c = cena
+    op = _operador(c)
+
+    def encerrar():
+        ViagemTaxiDog.objects.select_for_update().get(pk=c.ida_kombi.pk)
+        Reserva.objects.filter(pk=c.thor.reserva_id).update(taxi_dog_encerrado_em=as_(12, 50))
+
+    de_t1, de_t2 = corrida(encerrar, lambda: marcar_a_caminho(op, c.p_thor.uuid))
+    assert not isinstance(de_t1, Exception), de_t1
+    assert isinstance(de_t2, ToqueRecusado), de_t2
+    c.p_thor.refresh_from_db()
+    assert c.p_thor.a_caminho_em is None

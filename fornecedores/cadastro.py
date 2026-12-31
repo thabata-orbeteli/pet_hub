@@ -384,13 +384,28 @@ def tipo_pode_mudar(fornecedor):
     )
 
 
-def salvar_empresa(fornecedor, dados):
+MENSAGEM_DA_EMPRESA_INTEIRA = "Este dado é da empresa inteira. Só o dono de todas as unidades pode mudar."
+
+
+def _so_de_uma_unidade(membro):
+    """O dono preso a uma unidade (`Membro.fornecedor`, §16.1): CNPJ, razão social e chave
+    Pix valem para todas as unidades, e não são dele para mudar (G159 (a)). `membro` é
+    obrigatório em quem chama, para uma tela nova não o esquecer; `None` é chamada sem login."""
+    return membro is not None and membro.fornecedor_id is not None
+
+
+def salvar_empresa(fornecedor, dados, *, membro):
     """A etapa "Empresa" de quem já começou. No rascunho o CNPJ troca direto —
-    a mudança pendente (C16) é de quem já foi aprovado (T-071)."""
+    a mudança pendente (C16) é de quem já foi aprovado (T-071). `membro`: quem está
+    salvando; o dono de uma unidade só muda o nome, o tipo e o telefone dela."""
     with transaction.atomic():
         atual = _travar_editavel(fornecedor)
         empresa = Empresa.objects.select_for_update().get(pk=atual.empresa_id)
         tipo, nome, razao, cnpj, telefone = _conferir_dados_da_empresa(dados, empresa=empresa)
+        if _so_de_uma_unidade(membro):
+            mudou = {"razao_social": razao != empresa.razao_social, "cnpj": cnpj != empresa.cnpj}
+            if any(mudou.values()):
+                raise DadoRecusado({campo: MENSAGEM_DA_EMPRESA_INTEIRA for campo, sim in mudou.items() if sim})
         if tipo != atual.tipo and not tipo_pode_mudar(atual):
             raise DadoRecusado({"tipo": MENSAGEM_TIPO_TRAVADO})
         empresa.razao_social = razao
@@ -598,14 +613,15 @@ def remover_van(fornecedor, van):
 MENSAGEM_CONFIRMAR_CHAVE = "Confirme que a chave é da conta da empresa."
 
 
-def salvar_chave_pix(fornecedor, tipo, chave, confirmou):
+def salvar_chave_pix(fornecedor, tipo, chave, confirmou, *, membro):
     """A chave da conta da empresa, com a confirmação obrigatória (mock 13).
 
     No cadastro novo a chave grava direto em `Empresa.chave_pix`: ela passa pela
     análise junto com o cadastro inteiro (A13, 15a) — nada é pago a uma empresa
     antes de a dona aprovar, porque só `APROVADO` recebe reserva (A6) e
     `_travar_editavel` recusa a empresa que já tem QUALQUER unidade aprovada. A
-    troca depois de aprovado é mudança pendente (T-071)."""
+    troca depois de aprovado é mudança pendente (T-071). `membro`: quem está salvando;
+    o dono de uma unidade só não muda a chave."""
     erros = {}
     try:
         normalizada = normalizar_chave(tipo, chave)
@@ -618,6 +634,8 @@ def salvar_chave_pix(fornecedor, tipo, chave, confirmou):
     with transaction.atomic():
         atual = _travar_editavel(fornecedor)
         empresa = Empresa.objects.select_for_update().get(pk=atual.empresa_id)
+        if _so_de_uma_unidade(membro) and normalizada != empresa.chave_pix:
+            raise DadoRecusado({"chave": MENSAGEM_DA_EMPRESA_INTEIRA})
         empresa.chave_pix = normalizada
         empresa.save(update_fields=["chave_pix", "atualizado_em"])
     fornecedor.empresa = empresa

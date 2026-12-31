@@ -19,6 +19,11 @@
     {% if cartao.encerrada %}
     <h2 class="font-display text-lg font-bold">Esta busca foi encerrada</h2>
     <p class="mt-1 text-base text-text-main" data-busca-encerrada>{{ cartao.pets }} {% if cartao.plural %}saíram{% else %}saiu{% endif %} da agenda, e o motorista não precisa voltar.</p>
+    {% elif cartao.faltaram %}
+    <h2 class="font-display text-lg font-bold">{{ cartao.faltaram }} não {% if cartao.faltaram_plural %}compareceram{% else %}compareceu{% endif %}</h2>
+    <p class="mt-1 text-base text-text-main" data-nao-compareceu>O não comparecimento já está registrado. Não há mais o que fazer nesta busca.</p>
+    {% elif cartao.sem_taxi_dog %}
+    <h2 class="font-display text-lg font-bold" data-busca-sem-taxi-dog>Esta busca foi encerrada</h2>
     {% elif b.estado == 'AGUARDANDO' and not cartao.prazo_vencido %}
     <h2 class="font-display text-lg font-bold">Aviso enviado a {{ cartao.tutor }}</h2>
     <p class="mt-1 text-base text-text-main" data-prazo>Prazo para responder: até {{ b.prazo_resposta|hora }}.</p>

@@ -1296,3 +1296,53 @@ def test_problema_nosso_da_lugar_ao_motivo_com_o_taxi_dog_encerrado_por_outra_bu
     html = _pagina_do_dono(c, client)
     assert "data-problema-nosso" not in html
     assert "O tutor remarcou sem taxi dog: não há mais busca nesta reserva." in html
+
+
+# ─── Antes do piloto (31/12/2026): G159 (t) e (u) ───
+
+
+@pytest.mark.django_db
+def test_problema_nosso_da_lugar_ao_motivo_com_o_pet_ja_na_volta(cena, client):
+    """Ninguém tocou nada na ida nem na loja, mas o motorista já saiu com o Thor na volta."""
+    c = cena
+    volta = criar_viagem(
+        fornecedor=c.f, veiculo=c.ida.veiculo, motorista=c.ida.motorista, data=DIA, sentido=SentidoViagem.VOLTA,
+        janela_inicio=as_(16), janela_fim=as_(16, 30),
+    )
+    na_volta = adicionar_pet(volta, c.thor)
+    _marcada(c)
+    assert "data-problema-nosso" in _pagina_do_dono(c, client)  # controle
+    marcar_a_caminho(c.dono, na_volta.uuid)
+    with pytest.raises(BuscaRecusada, match="Fale com o tutor"):
+        _problema_nosso(c)
+    c.thor.refresh_from_db()
+    assert c.thor.status == StatusAgendamento.AGENDADO
+    html = _pagina_do_dono(c, client)
+    assert "data-problema-nosso" not in html and MOTIVO_JA_COM_O_PET_SHOP in html
+
+
+@pytest.mark.django_db
+def test_o_cartao_da_outra_ida_para_de_esperar_quem_remarcou_sem_taxi_dog(cena, client):
+    c = cena
+    _marcada(c)
+    assert "data-prazo" in _pagina_do_dono(c, client)  # controle
+    Reserva.objects.filter(pk=c.reserva.pk).update(taxi_dog_encerrado_em=as_(13, 18))
+    html = _pagina_do_dono(c, client)
+    assert "Esta busca foi encerrada" in html and "O tutor remarcou sem taxi dog" in html
+    assert "data-prazo" not in html and "Aviso enviado a" not in html
+
+
+@pytest.mark.django_db
+def test_com_todos_ausentes_o_cartao_nao_diz_que_a_reserva_continua(cena, client):
+    c = cena
+    _marcada(c)
+    c.relogio.momento = as_(15, 20)
+    vencer_buscas(as_(15, 20))
+    pets = type(c.thor).objects.filter(reserva=c.reserva)
+    pets.filter(pk=c.thor.pk).update(status=StatusAgendamento.NAO_COMPARECEU)
+    assert "A reserva continua" in _pagina_do_dono(c, client)  # a Mel ainda vai
+    pets.filter(pk=c.mel.pk).update(status=StatusAgendamento.CANCELADO)
+    assert "Thor não compareceu" in _pagina_do_dono(c, client)
+    pets.update(status=StatusAgendamento.NAO_COMPARECEU)
+    html = _pagina_do_dono(c, client)
+    assert "Thor e Mel não compareceram" in html and "A reserva continua" not in html

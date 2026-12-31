@@ -677,10 +677,11 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   esperava a confirmação dele se desfaz sozinha — mas só se o sistema sabe que ele não está no carro. O
   alerta e a volta **ficam** até alguém confirmar com qualquer um destes registros: *"Chegou"* na loja, *"Com
   o pet"* na ida ou *"A caminho"* na volta; e também sem registro nenhum, se o pet saiu da agenda depois do
-  horário combinado (alguém pode ter esquecido de tocar). O horário não conta no *"Remarcar sem taxi dog"* nem no não
+  horário combinado (alguém pode ter esquecido de tocar). O horário não conta no *"Remarcar"* com ou sem taxi dog nem no não
   comparecimento, que já dizem que o pet não foi buscado. Texto: *"Thor não vai mais de taxi dog. Falta
   confirmar que Thor não está no carro."* Vale para *"Fechar o dia"*, falecimento, *"Problema nosso"*,
-  *"Remarcar sem taxi dog"*, pedido de remarcação e cancelamento do tutor.
+  *"Remarcar"* com ou sem taxi dog, pedido de remarcação, cancelamento do tutor, Pix que expirou e *"Cancelar
+  por falta de pagamento"* (G159 (s)). O *"Problema nosso"* com o pet já na volta é recusado (`cancelamentos.md` §4.4).
   **Na agenda do dia** (G159 (r)) a linha separa quem mudou de volta, quem foi remarcado e quem não vai mais.
   **Dois pets da mesma parada** podem ter desfechos diferentes no *"Ninguém em casa"*: a tela do motorista diz o
   de cada um (G159 (n)).
@@ -698,7 +699,9 @@ Modelo em `docs/arch/modelagem-dados.md` §3.3 — **sem campo novo**.
   **Telas:** `taxi-dog.html` **X5, X6, X8, X9, X11** — cartão da busca por
   estados, as 4 provas, *"Problema nosso"* separado, **sem "Remarcar"/"Cancelar" do pet shop**. ✅ *(Thábata,
   30/12/2026, G159 (g), (h), (l))* Com todos os pets da busca fora da agenda, o cartão diz *"Esta busca foi
-  encerrada"*, sem prazo e sem os botões de resposta; e, quando o *"Problema nosso"* seria recusado, no lugar dele vai o motivo — e
+  encerrada"*, sem prazo e sem os botões de resposta; e, quando o *"Problema nosso"* seria recusado, no lugar dele vai o motivo. *(G159 (t), 31/12/2026)* O
+  cartão também se encerra se o tutor remarcou sem taxi dog pela busca de outra ida; e, com todos ausentes, diz
+  *"Thor não compareceu"* — e
   `tutor-agendamentos.html` **I1–I3** — as opções do tutor; *"Pode voltar"* é **pedido**, e o pet
   shop pode não conseguir voltar.
 - **P5:** a pergunta da volta aparece no carrinho e a preferência na montagem das viagens (G58).

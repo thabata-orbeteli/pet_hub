@@ -64,6 +64,11 @@ def expirar_pix_vencidos(momento=None, falhas=None):
             logger.exception("Expiração do Pix (T-067) falhou na reserva %s.", reserva_id)
             if falhas is not None:
                 falhas.append(reserva_id)
+    if expirados:
+        # G159 (s) — os pets saem das viagens do taxi dog, e a que ficou vazia se desfaz.
+        from agendamentos.services.taxi_dog import tirar_das_viagens
+
+        tirar_das_viagens(expirados, depois_de="da expiração do Pix")
     return expirados
 
 

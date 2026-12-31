@@ -77,7 +77,7 @@ A marca é **feminina**: *"da Auzza"*, *"pela Auzza"* — trocar só o `{{ BRAND
 | **§14** A89 · A90, A91 | G119 (e) · G124 |
 | **§15** A105–A115 · A116–A119 · A120–A126 | G149 (a)–(k) · G150 (a)–(d) · G151 (a)–(g) |
 | **§16** A127–A132 · A133–A138 · A139–A147 | G155 (a)–(f) · G156 (a)–(f) · G157 (a)–(i) |
-| **§17** A148–A165 | G159 (a)–(r) |
+| **§17** A148–A165 | G159 (a)–(v) |
 
 ### Resolvidos que o código cita
 

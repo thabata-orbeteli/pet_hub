@@ -23,7 +23,7 @@
         </label>
         {% if erros.confirmo %}<p id="erro-confirmo" class="mt-1 text-sm text-danger" role="alert"><span aria-hidden="true">⚠</span> {{ erros.confirmo }}</p>{% endif %}
     </div>
-    {% if erros.chave %}<p class="text-sm font-semibold text-text-main" data-falta>Falta: uma chave da conta da empresa.</p>{% endif %}
+    {% if erros.chave and "empresa inteira" not in erros.chave %}<p class="text-sm font-semibold text-text-main" data-falta>Falta: uma chave da conta da empresa.</p>{% endif %}
     {% include "cadastro/_continuar.html" %}
 </form>
 {% endblock %}
