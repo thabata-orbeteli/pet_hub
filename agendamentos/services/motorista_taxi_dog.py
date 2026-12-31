@@ -380,6 +380,44 @@ def _fora_do_taxi_dog(agendamento):
     return agendamento.status in STATUS_FORA_DA_VIAGEM or agendamento.reserva.taxi_dog_encerrado_em is not None
 
 
+def _passos_da_volta(todos_os_eventos, agendamento_ids, dia, *passos):
+    """Os toques `passos` da volta em `dia`. Pelo evento, não pela parada: o *"Tirar"* apaga a
+    parada que só tinha o *"A caminho"*."""
+    return todos_os_eventos.filter(
+        agendamento__in=agendamento_ids,
+        tipo=TipoEvento.PASSO_TAXI_DOG,
+        dados__passo__in=passos,
+        dados__sentido=SentidoViagem.VOLTA,
+        criado_em__gte=instante_local(dia, datetime.time(0)),
+    )
+
+
+def ja_na_volta(todos_os_eventos, agendamento_ids, dia):
+    """Os `pk` dos pets que o motorista já levou numa volta de `dia` (G159 (u)), mesmo que
+    ninguém tenha tocado *"Com o pet"* na ida nem *"Chegou"* na loja. O *"Cheguei"* na casa do
+    tutor conta sempre: se o pet saiu do carro depois, foi para a loja. Só o *"A caminho"*
+    pode ser engano: o *"Vi, não está no carro"* dado depois, na mesma volta, o desfaz."""
+    levados = set(
+        _passos_da_volta(todos_os_eventos, agendamento_ids, dia, PassoTaxiDog.CHEGOU).values_list(
+            "agendamento_id", flat=True
+        )
+    )
+    saiu, vista = {}, {}  # (pet, volta) → o `id` do último evento
+    for pk, pet, volta in _passos_da_volta(
+        todos_os_eventos, agendamento_ids, dia, PassoTaxiDog.A_CAMINHO
+    ).values_list("id", "agendamento_id", "dados__viagem"):
+        saiu[(pet, volta)] = max(pk, saiu.get((pet, volta), 0))
+    if not saiu:
+        return levados
+    for pk, pet, volta in todos_os_eventos.filter(
+        agendamento__in={pet for pet, _ in saiu},
+        tipo=TipoEvento.PASSO_TAXI_DOG,
+        dados__passo=PassoTaxiDog.MUDANCA_VISTA,
+    ).values_list("id", "agendamento_id", "dados__viagem"):
+        vista[(pet, volta)] = max(pk, vista.get((pet, volta), 0))
+    return levados | {chave[0] for chave, pk in saiu.items() if pk > vista.get(chave, 0)}
+
+
 def _podem_estar_no_carro(agendamentos, dia, todas_as_paradas, todos_os_eventos):
     """Dos pets que saíram da agenda (ou do taxi dog), os `pk` dos que podem estar no carro
     (decisão da Thábata, 30/12/2026, G159 (p)): o motorista ou o pet shop já estava com ele
@@ -388,7 +426,7 @@ def _podem_estar_no_carro(agendamentos, dia, todas_as_paradas, todos_os_eventos)
 
     Vale a hora em que ele SAIU, nunca a de agora: senão o alerta voltaria sozinho mais
     tarde. O horário não conta quando o próprio desfecho diz que o pet não foi buscado: o
-    *"Remarcar sem taxi dog"* (a busca não realizada) e o não comparecimento. Remarcado para
+    *"Remarcar"* com ou sem taxi dog (a busca não realizada) e o não comparecimento. Remarcado para
     outro dia antes de sair, conta o último horário que ele teve em `dia`."""
     if not agendamentos:
         return set()
@@ -398,20 +436,20 @@ def _podem_estar_no_carro(agendamentos, dia, todas_as_paradas, todos_os_eventos)
             agendamento__in=pks, viagem__data=dia, viagem__sentido=SentidoViagem.IDA, saida_real__isnull=False
         ).values_list("agendamento_id", flat=True)
     ) | set(
-        # Pelo evento: o "Tirar" apaga a parada da volta que só tinha o "A caminho".
-        todos_os_eventos.filter(
-            agendamento__in=pks,
-            tipo=TipoEvento.PASSO_TAXI_DOG,
-            dados__passo=PassoTaxiDog.A_CAMINHO,
-            dados__sentido=SentidoViagem.VOLTA,
-            criado_em__gte=instante_local(dia, datetime.time(0)),
-        ).values_list("agendamento_id", flat=True)
+        _passos_da_volta(todos_os_eventos, pks, dia, PassoTaxiDog.A_CAMINHO).values_list(
+            "agendamento_id", flat=True
+        )
     )
-    saiu_em = dict(
-        todos_os_eventos.filter(
-            agendamento__in=pks, tipo=TipoEvento.TRANSICAO, para_status__in=STATUS_FORA_DA_VIAGEM
-        ).values_list("agendamento_id", "criado_em")
-    )
+    # `busca_nao_realizada` importa deste módulo.
+    from agendamentos.services.busca_nao_realizada import DESFECHO_REMARCOU_COM_TAXI_DOG
+
+    saiu_em, remarcou_com_taxi_dog = {}, set()
+    for pk, quando, desfecho in todos_os_eventos.filter(
+        agendamento__in=pks, tipo=TipoEvento.TRANSICAO, para_status__in=STATUS_FORA_DA_VIAGEM
+    ).values_list("agendamento_id", "criado_em", "dados__desfecho"):
+        saiu_em[pk] = quando
+        if desfecho == DESFECHO_REMARCOU_COM_TAXI_DOG:
+            remarcou_com_taxi_dog.add(pk)
     horario_do_dia = {}
     for pk, de in (
         todos_os_eventos.filter(agendamento__in=pks, tipo=TipoEvento.REAGENDADO)
@@ -431,7 +469,11 @@ def _podem_estar_no_carro(agendamentos, dia, todas_as_paradas, todos_os_eventos)
         chegada = agendamento.chegada_real
         # Remarcado sem taxi dog, o *"Chegou"* de depois é o tutor levando o pet à loja.
         chegou = chegada is not None and (saida is None or chegada <= saida)
-        nao_foi_buscado = encerrado is not None or agendamento.status == StatusAgendamento.NAO_COMPARECEU
+        nao_foi_buscado = (
+            encerrado is not None
+            or agendamento.pk in remarcou_com_taxi_dog
+            or agendamento.status == StatusAgendamento.NAO_COMPARECEU
+        )
         passou_do_horario = not nao_foi_buscado and (saida is None or saida >= horario)
         if agendamento.pk in com_o_motorista or chegou or passou_do_horario:
             podem.add(agendamento.pk)
@@ -731,6 +773,14 @@ _CHEGOU = ("chegada_real", "a_caminho_em", "Toque em “A caminho” antes de �
 _SAIDA = ("saida_real", "chegada_real", "Toque em “Cheguei” antes.")
 
 
+def _que_ainda_vao(paradas):
+    """As paradas que um toque alcança. Relidas com a viagem travada: o *"Remarcar sem taxi
+    dog"* a trava antes de encerrar, e a aba velha não embarca quem não vai mais (G155 (b))."""
+    return paradas.exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM).exclude(
+        agendamento__reserva__taxi_dog_encerrado_em__isnull=False
+    )
+
+
 @transaction.atomic
 def _tocar(membro, parada_uuid, coluna, antes, falta, passo_de, momento):
     """Trava a viagem e depois as paradas do grupo (a mesma ordem das portas da
@@ -745,15 +795,14 @@ def _tocar(membro, parada_uuid, coluna, antes, falta, passo_de, momento):
     if viagem.data != hoje_parede():
         raise ToqueRecusado("Esta viagem não é de hoje.")
     travadas = list(
-        sem_as_da_busca(ParadaTaxiDog.objects.para(membro))
+        _que_ainda_vao(sem_as_da_busca(ParadaTaxiDog.objects.para(membro)))
         .filter(viagem=viagem)
-        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
         .select_for_update(of=("self",))
         .select_related("agendamento__pet")
         .order_by("ordem", "id")
     )
     grupo = next((g for g in _grupos(travadas) if any(p.pk == alvo.pk for p in g)), None)
-    if grupo is None:  # o pet saiu da agenda entre a tela e o toque
+    if grupo is None:  # o pet saiu da agenda, ou do taxi dog, entre a tela e o toque
         raise ToqueRecusado("Este pet não está mais na viagem.")
     if any(p.ninguem_em_casa_em for p in grupo):
         # A aba velha do *"Entregue"* depois do *"Ninguém em casa"* (X7): a entrega
@@ -842,9 +891,8 @@ def marcar_ninguem_em_casa(membro, parada_uuid, momento=None):
     if viagem.data != hoje_parede():
         raise ToqueRecusado("Esta viagem não é de hoje.")
     travadas = list(
-        ParadaTaxiDog.objects.para(membro)
+        _que_ainda_vao(ParadaTaxiDog.objects.para(membro))
         .filter(viagem=viagem)
-        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
         .select_for_update(of=("self",))
         .select_related("agendamento__pet")
         .order_by("ordem", "id")
@@ -982,9 +1030,8 @@ def avisar_atraso(membro, viagem_uuid, minutos, momento=None):
     if viagem.data != hoje_parede():
         raise ToqueRecusado("Esta viagem não é de hoje.")
     pela_frente = list(
-        ParadaTaxiDog.objects.para(membro)
+        _que_ainda_vao(ParadaTaxiDog.objects.para(membro))
         .filter(viagem=viagem, chegada_real__isnull=True)
-        .exclude(agendamento__status__in=STATUS_FORA_DA_VIAGEM)
         .select_related("agendamento")
         .order_by("ordem", "id")
     )

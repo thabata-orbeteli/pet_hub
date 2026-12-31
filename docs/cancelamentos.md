@@ -382,6 +382,8 @@ opção **não existe** na tela. O botão **exige motivo**.
 > ✅ ***Construído na T-096*** (20/12/2026): *"Problema nosso"* no cartão da busca (X6), só o
 > dono, motivo da lista fechada (§5.2: veículo, falta de profissional, outro); vale em qualquer
 > estado do cartão até o tutor remarcar e enquanto nenhum pet da reserva está com o pet shop.
+> Conta como *com o pet shop* também o *"A caminho"* da volta sem registro na ida (G159 (u)); só o *"Vi, não
+> está no carro"* o desfaz, e o *"Cheguei"* na casa do tutor, nem ele.
 > Todos os pets saem num toque só (uma linha no *"Devolver pelo Pix"*, valor inteiro com o taxi
 > dog), conta na confiabilidade (§8) e o tutor recebe o `PROBLEMA_NOSSO` (`notificacoes.md`).
 >

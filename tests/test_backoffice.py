@@ -248,7 +248,7 @@ def test_aprovar_recusa_a_chave_que_mudou_depois_de_conferida(logada, em_analise
     ela não aprova o que não viu (B13)."""
     conferido = _conferido(em_analise)
     cadastro.cancelar_envio(em_analise)
-    cadastro.salvar_chave_pix(em_analise, TipoDeChave.EMAIL, "outra@amigofiel.test", confirmou=True)
+    cadastro.salvar_chave_pix(em_analise, TipoDeChave.EMAIL, "outra@amigofiel.test", confirmou=True, membro=None)
     cadastro.enviar(em_analise)
 
     resposta = logada.post(

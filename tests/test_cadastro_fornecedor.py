@@ -11,6 +11,8 @@ O que a tarefa pede provado ("Pronto quando"):
 - criar o fornecedor é atômico (A35): falha no meio não deixa fornecedor sem políticas.
 """
 
+import dataclasses
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -98,7 +100,7 @@ def cadastro_completo_fixo(usuario, viacep_ativo=True):
         fornecedor, cadastro.EnderecoDaLoja(cep="09040000", logradouro="Rua Bahia", numero="50", complemento="", bairro_texto="Jardim")
     )
     cadastro.adicionar_pessoa(fornecedor, "Amanda", atende=True, dirige=False)
-    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ_FORMATADO, confirmou=True)
+    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ_FORMATADO, confirmou=True, membro=None)
     fornecedor.refresh_from_db()
     return fornecedor
 
@@ -187,7 +189,7 @@ def test_cnpj_ja_cadastrado_e_recusado_no_campo(db):
 def test_no_rascunho_o_cnpj_troca_direto(db):
     """A mudança pendente (C16) é de quem já foi aprovado; no rascunho, nada foi aprovado."""
     fornecedor = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
-    cadastro.salvar_empresa(fornecedor, dados_da_empresa(cnpj=OUTRO_CNPJ, nome="Novo Nome"))
+    cadastro.salvar_empresa(fornecedor, dados_da_empresa(cnpj=OUTRO_CNPJ, nome="Novo Nome"), membro=None)
     fornecedor.refresh_from_db()
     assert fornecedor.empresa.cnpj == OUTRO_CNPJ
     assert fornecedor.empresa.cnpj_novo is None
@@ -196,12 +198,12 @@ def test_no_rascunho_o_cnpj_troca_direto(db):
 
 def test_tipo_so_muda_antes_de_preencher_os_passos_que_dependem_dele(db):
     fornecedor = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
-    cadastro.salvar_empresa(fornecedor, dados_da_empresa(tipo=Fornecedor.Tipo.MOVEL))
+    cadastro.salvar_empresa(fornecedor, dados_da_empresa(tipo=Fornecedor.Tipo.MOVEL), membro=None)
     fornecedor.refresh_from_db()
     assert fornecedor.tipo == Fornecedor.Tipo.MOVEL
     cadastro.adicionar_van(fornecedor, "Van 1")
     with pytest.raises(cadastro.DadoRecusado) as recusa:
-        cadastro.salvar_empresa(fornecedor, dados_da_empresa(tipo=Fornecedor.Tipo.FIXO))
+        cadastro.salvar_empresa(fornecedor, dados_da_empresa(tipo=Fornecedor.Tipo.FIXO), membro=None)
     assert recusa.value.erros["tipo"] == cadastro.MENSAGEM_TIPO_TRAVADO
     fornecedor.refresh_from_db()
     assert fornecedor.tipo == Fornecedor.Tipo.MOVEL
@@ -389,7 +391,7 @@ def test_celular_com_onze_digitos_e_celular_quando_o_dono_diz_que_e():
 def test_chave_exige_a_confirmacao(db):
     fornecedor = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
     with pytest.raises(cadastro.DadoRecusado) as recusa:
-        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ, confirmou=False)
+        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ, confirmou=False, membro=None)
     assert recusa.value.erros["confirmo"] == cadastro.MENSAGEM_CONFIRMAR_CHAVE
     fornecedor.empresa.refresh_from_db()
     assert fornecedor.empresa.chave_pix is None
@@ -398,7 +400,7 @@ def test_chave_exige_a_confirmacao(db):
 def test_chave_de_cpf_nao_e_gravada(db):
     fornecedor = cadastro.iniciar_cadastro(criar_usuario(), dados_da_empresa())
     with pytest.raises(cadastro.DadoRecusado) as recusa:
-        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CPF_FORMATADO, confirmou=True)
+        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CPF_FORMATADO, confirmou=True, membro=None)
     assert recusa.value.erros["chave"] == MENSAGEM_CHAVE_DE_CPF
     fornecedor.empresa.refresh_from_db()
     assert fornecedor.empresa.chave_pix is None
@@ -424,7 +426,7 @@ def test_enviar_exige_as_quatro_obrigatorias_e_nao_catalogo_nem_horarios(db, cid
     fornecedor.refresh_from_db()
     assert fornecedor.status == Status.RASCUNHO
 
-    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ, confirmou=True)
+    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.CNPJ, CNPJ, confirmou=True, membro=None)
     assert not cadastro.tem_catalogo(fornecedor)
     assert not cadastro.tem_horarios(fornecedor)
     cadastro.enviar(fornecedor)
@@ -440,7 +442,7 @@ def test_movel_envia_com_area_van_e_quem_atende_e_dirige(db, cidades):
         cadastro.enviar(fornecedor)
     assert falta.value.faltas == ["Equipe e vans", "Chave Pix"]
     cadastro.adicionar_van(fornecedor, "Van 1")
-    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "pix@movel.test", confirmou=True)
+    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "pix@movel.test", confirmou=True, membro=None)
     cadastro.enviar(fornecedor)
     fornecedor.refresh_from_db()
     assert fornecedor.status == Status.EM_ANALISE
@@ -453,12 +455,12 @@ def test_em_analise_o_cadastro_e_so_leitura(db, cidades, viacep):
     fornecedor = cadastro_completo_fixo(criar_usuario())
     cadastro.enviar(fornecedor)
     escritas = [
-        lambda: cadastro.salvar_empresa(fornecedor, dados_da_empresa(nome="Outro")),
+        lambda: cadastro.salvar_empresa(fornecedor, dados_da_empresa(nome="Outro"), membro=None),
         lambda: cadastro.salvar_endereco_da_loja(
             fornecedor, cadastro.EnderecoDaLoja(cep="09040000", logradouro="Rua X", numero="1", complemento="", bairro_texto="")
         ),
         lambda: cadastro.adicionar_pessoa(fornecedor, "Nova", atende=True, dirige=False),
-        lambda: cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True),
+        lambda: cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True, membro=None),
         lambda: cadastro.remover_pessoa(fornecedor, Profissional.objects.get(fornecedor=fornecedor)),
     ]
     for escrita in escritas:
@@ -477,7 +479,7 @@ def test_cancelar_envio_volta_a_rascunho_e_libera_a_edicao(db, cidades, viacep):
     cadastro.cancelar_envio(fornecedor)
     fornecedor.refresh_from_db()
     assert fornecedor.status == Status.RASCUNHO
-    cadastro.salvar_empresa(fornecedor, dados_da_empresa(nome="Editado"))
+    cadastro.salvar_empresa(fornecedor, dados_da_empresa(nome="Editado"), membro=None)
     fornecedor.refresh_from_db()
     assert fornecedor.nome == "Editado"
 
@@ -489,7 +491,7 @@ def test_recusado_corrige_e_volta_a_em_analise(db, cidades, viacep, equipe_da_pl
     fornecedor.refresh_from_db()
     assert fornecedor.status == Status.RECUSADO
     assert cadastro.motivo_da_recusa(fornecedor) == "A chave Pix não é da conta da empresa."
-    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "financeiro@amigofiel.test", confirmou=True)
+    cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "financeiro@amigofiel.test", confirmou=True, membro=None)
     cadastro.enviar(fornecedor)
     fornecedor.refresh_from_db()
     assert fornecedor.status == Status.EM_ANALISE
@@ -503,7 +505,7 @@ def test_aprovado_nao_edita_pelo_cadastro(db, cidades, viacep, equipe_da_platafo
     cadastro.enviar(fornecedor)
     aprovar(fornecedor, equipe_da_plataforma)
     with pytest.raises(cadastro.CadastroSoLeitura):
-        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True)
+        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True, membro=None)
 
 
 # ─── E-mails de aprovação e de recusa (`notificacoes.md` §10.1) ───
@@ -863,8 +865,8 @@ def test_unidade_em_rascunho_nao_reescreve_a_chave_da_empresa_ja_aprovada(
     assert cadastro.cadastro_do_usuario(usuario) == rascunho
     assert not cadastro.editavel(rascunho)
     for escrita in (
-        lambda: cadastro.salvar_chave_pix(rascunho, TipoDeChave.EMAIL, "golpe@x.test", confirmou=True),
-        lambda: cadastro.salvar_empresa(rascunho, dados_da_empresa(cnpj=OUTRO_CNPJ, razao_social="Outra")),
+        lambda: cadastro.salvar_chave_pix(rascunho, TipoDeChave.EMAIL, "golpe@x.test", confirmou=True, membro=None),
+        lambda: cadastro.salvar_empresa(rascunho, dados_da_empresa(cnpj=OUTRO_CNPJ, razao_social="Outra"), membro=None),
     ):
         with pytest.raises(cadastro.CadastroSoLeitura):
             escrita()
@@ -885,7 +887,7 @@ def test_pausado_tambem_nao_edita_pelo_cadastro(db, cidades, viacep, equipe_da_p
     aprovar(fornecedor, equipe_da_plataforma)
     pausar(fornecedor, equipe_da_plataforma)
     with pytest.raises(cadastro.CadastroSoLeitura):
-        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True)
+        cadastro.salvar_chave_pix(fornecedor, TipoDeChave.EMAIL, "outra@pix.test", confirmou=True, membro=None)
 
 
 def test_dono_preso_a_uma_unidade_so_alcanca_ela(db):
@@ -898,3 +900,51 @@ def test_dono_preso_a_uma_unidade_so_alcanca_ela(db):
     )
     Membro.objects.filter(user=usuario).update(fornecedor=segunda)
     assert cadastro.cadastro_do_usuario(usuario) == segunda
+
+
+# ─── G159 (a): CNPJ, razão social e chave Pix são da empresa inteira ───
+
+
+def _preso_a_unidade(client):
+    """O dono de uma unidade só, numa empresa sem unidade aprovada (criado pelo Admin)."""
+    usuario = criar_usuario()
+    fornecedor = cadastro_completo_fixo(usuario)
+    Membro.objects.filter(user=usuario).update(fornecedor=fornecedor)
+    client.force_login(usuario)
+    return fornecedor
+
+
+@pytest.mark.parametrize("campo, valor", [("cnpj", OUTRO_CNPJ), ("razao_social", "Outra Razão Ltda")])
+def test_dono_de_uma_unidade_nao_muda_cnpj_nem_razao_social_pelo_cadastro(client, db, cidades, viacep, campo, valor):
+    fornecedor = _preso_a_unidade(client)
+    dados = dataclasses.asdict(dados_da_empresa(nome="Nome Novo"))
+    resposta = client.post(reverse("cadastro_empresa"), {**dados, campo: valor})
+    assert resposta.status_code == 200 and cadastro.MENSAGEM_DA_EMPRESA_INTEIRA in resposta.content.decode()
+    fornecedor.refresh_from_db()
+    fornecedor.empresa.refresh_from_db()
+    assert (fornecedor.empresa.cnpj, fornecedor.empresa.razao_social) == (CNPJ, dados["razao_social"])
+    assert fornecedor.nome == "Pet Shop Amigo Fiel"  # nada pela metade
+
+    # O que é da unidade dele continua dele.
+    assert client.post(reverse("cadastro_empresa"), dados).status_code == 302
+    fornecedor.refresh_from_db()
+    assert fornecedor.nome == "Nome Novo"
+
+
+def test_dono_de_uma_unidade_nao_muda_a_chave_pix_pelo_cadastro(client, db, cidades, viacep):
+    fornecedor = _preso_a_unidade(client)
+    chave = fornecedor.empresa.chave_pix
+    url = reverse("cadastro_chave_pix")
+    resposta = client.post(url, {"tipo": TipoDeChave.EMAIL.value, "chave": "golpe@x.test", "confirmo": "sim"})
+    html = resposta.content.decode()
+    assert resposta.status_code == 200 and cadastro.MENSAGEM_DA_EMPRESA_INTEIRA in html and "data-falta" not in html
+    fornecedor.empresa.refresh_from_db()
+    assert fornecedor.empresa.chave_pix == chave
+    # A mesma chave segue adiante; e o dono da empresa inteira troca (controle).
+    mesma = {"tipo": TipoDeChave.CNPJ.value, "chave": CNPJ_FORMATADO, "confirmo": "sim"}
+    assert client.post(url, mesma).status_code == 302
+    Membro.objects.filter(empresa=fornecedor.empresa).update(fornecedor=None)
+    nova = {"tipo": TipoDeChave.EMAIL.value, "chave": "nova@x.test", "confirmo": "sim"}
+    assert client.post(url, nova).status_code == 302
+    fornecedor.empresa.refresh_from_db()
+    assert fornecedor.empresa.chave_pix == "nova@x.test"

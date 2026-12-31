@@ -307,7 +307,7 @@ def cadastro_empresa(request):
                 if (documento_id := request.session.pop(SESSAO_TERMOS_PET_SHOP, None)) is not None:
                     documentos_legais.aceitar_termos_da_empresa(request.user, novo.empresa, documento_id)
             else:
-                cadastro.salvar_empresa(fornecedor, dados)
+                cadastro.salvar_empresa(fornecedor, dados, membro=cadastro.membro_dono(request.user))
         except cadastro.DadoRecusado as recusa:
             erros = recusa.erros
         except cadastro.CadastroSoLeitura:
@@ -677,7 +677,13 @@ def cadastro_chave_pix(request, fornecedor):
             "confirmo": request.POST.get("confirmo") == "sim",
         }
         try:
-            cadastro.salvar_chave_pix(fornecedor, valores["tipo"], valores["chave"], valores["confirmo"])
+            cadastro.salvar_chave_pix(
+                fornecedor,
+                valores["tipo"],
+                valores["chave"],
+                valores["confirmo"],
+                membro=cadastro.membro_dono(request.user),
+            )
         except cadastro.DadoRecusado as recusa:
             erros = recusa.erros
         except cadastro.CadastroSoLeitura:

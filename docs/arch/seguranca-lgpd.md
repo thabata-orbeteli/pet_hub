@@ -17,6 +17,8 @@ não da view — se ficar na view, a próxima view esquece.
 
 **O que é da empresa inteira — razão social, CNPJ e chave Pix — só muda pela mão do dono da empresa
 inteira** *(24/12/2026)*: o dono preso a uma unidade vê, mas não pede nem cancela a troca (403).
+No cadastro, antes da primeira aprovação, ele também não muda CNPJ, razão social nem chave Pix, nem cadastra a
+primeira chave (31/12/2026).
  
 > ⚠️ **Com n=1 no piloto isso não é testável na prática — por isso o teste é escrito antes
 > de existir o segundo fornecedor.** Para cada modelo com dono, um caso automatizado

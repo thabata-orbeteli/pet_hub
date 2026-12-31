@@ -70,11 +70,20 @@ def receber_pix(membro, reserva_uuid):
     return confirmados
 
 
-@transaction.atomic
 def cancelar_por_falta_de_pagamento(membro, reserva_uuid):
     """`AGUARDANDO_PAGAMENTO → CANCELADO`, **origem `CLIENTE`** (quem não pagou) e
     **ator `FORNECEDOR`** (o dono clica) — §3.7.3, decisão de 09/12/2026. O
-    horário volta a ficar livre: `CANCELADO` sai de `STATUS_ATIVOS`."""
+    horário volta a ficar livre: `CANCELADO` sai de `STATUS_ATIVOS`. Depois do commit,
+    os pets saem das viagens do taxi dog, e a que ficou vazia se desfaz (G159 (s))."""
+    from agendamentos.services.taxi_dog import tirar_das_viagens
+
+    cancelados = _cancelar_pendentes(membro, reserva_uuid)
+    tirar_das_viagens(cancelados, depois_de="do cancelamento por falta de pagamento")
+    return cancelados
+
+
+@transaction.atomic
+def _cancelar_pendentes(membro, reserva_uuid):
     reserva, pendentes = _pendentes(membro, reserva_uuid)
     return [
         transicionar(
