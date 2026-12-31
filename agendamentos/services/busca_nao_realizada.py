@@ -614,6 +614,8 @@ _JA_COM_O_PET_SHOP = "O motorista já está com o pet, ou um pet desta reserva j
 
 
 _REMARCOU_SEM_TAXI_DOG = "O tutor remarcou sem taxi dog: não há mais busca nesta reserva."
+_JA_REMARCOU = "O tutor já remarcou esta reserva."
+_SEM_PET_NA_AGENDA = "Nenhum pet desta reserva está mais na agenda."
 
 
 # Os pets que o *"Problema nosso"* cancela.
@@ -630,6 +632,25 @@ def _o_pet_ja_foi(agendamento, paradas):
     if agendamento.status == StatusAgendamento.AGENDADO and agendamento.chegada_real is not None:
         return True
     return any(p.saida_real for p in paradas if p.agendamento_id == agendamento.pk)
+
+
+def _recusa_do_problema_nosso(reserva, busca, paradas, agendamentos):
+    """Por que o *"Problema nosso"* não vale nesta reserva, ou `None`. A mesma régua no
+    toque e no cartão: ele não oferece o que o toque recusaria (G159 (g) e (l)).
+    `paradas` e `agendamentos`: os da reserva inteira, em qualquer viagem."""
+    if busca is not None and busca.estado in (
+        BuscaNaoRealizada.Estado.REMARCOU_COM_TAXI_DOG,
+        BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG,
+    ):
+        return _JA_REMARCOU
+    # A busca de OUTRA ida da mesma reserva (P3) pode ter encerrado o taxi dog.
+    if not reserva.taxi_dog_vale:
+        return _REMARCOU_SEM_TAXI_DOG
+    if not any(a.status in _AINDA_VAO for a in agendamentos):
+        return _SEM_PET_NA_AGENDA
+    if any(_o_pet_ja_foi(a, paradas) for a in agendamentos):
+        return _JA_COM_O_PET_SHOP
+    return None
 
 
 def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
@@ -674,14 +695,6 @@ def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
             .filter(reserva=reserva, viagem_id=alvo.viagem_id)
             .first()
         )
-        if busca is not None and busca.estado in (
-            BuscaNaoRealizada.Estado.REMARCOU_COM_TAXI_DOG,
-            BuscaNaoRealizada.Estado.REMARCOU_SEM_TAXI_DOG,
-        ):
-            raise BuscaRecusada("O tutor já remarcou esta reserva.")
-        # A busca de OUTRA ida da mesma reserva (P3) pode ter encerrado o taxi dog.
-        if not reserva.taxi_dog_vale:
-            raise BuscaRecusada(_REMARCOU_SEM_TAXI_DOG)
         paradas = ParadaTaxiDog.objects.filter(agendamento__reserva=reserva)
         viagens = sorted(set(paradas.values_list("viagem_id", flat=True)))
         travadas = list(
@@ -696,11 +709,9 @@ def problema_nosso(membro, parada_uuid, motivo, motivo_texto="", momento=None):
             .select_related("pet")
             .order_by("inicio", "id")
         )
+        if recusa := _recusa_do_problema_nosso(reserva, busca, paradas, agendamentos):
+            raise BuscaRecusada(recusa)
         vivos = [a for a in agendamentos if a.status in _AINDA_VAO]
-        if not vivos:
-            raise BuscaRecusada("Nenhum pet desta reserva está mais na agenda.")
-        if any(_o_pet_ja_foi(a, paradas) for a in agendamentos):
-            raise BuscaRecusada(_JA_COM_O_PET_SHOP)
         pago = _pix_confirmado(vivos)  # antes de transicionar: o Pix é por reserva
         toque = novo_toque()
         try:
@@ -851,11 +862,19 @@ class CartaoDaBusca:
     busca: BuscaNaoRealizada | None
     taxi_dog_pago: bool = True  # False no "Incluso" (valor 0): o X6 não fala em devolver taxi dog
     pix_confirmado: bool = True  # False antes do "Recebi o Pix": o "Problema nosso" não promete devolução
-    problema_nosso_vale: bool = True  # False sem nenhum pet da reserva na agenda: o serviço recusaria
+    encerrada: bool = False  # `busca_encerrada`: os pets da busca saíram da agenda
+    problema_nosso_recusa: str | None = None  # `_recusa_do_problema_nosso`: por que não é oferecido
 
     @property
     def ligacao_sem_resposta(self):
         return next((ligacao for ligacao in self.ligacoes if ligacao.resultado is None), None)
+
+    @property
+    def problema_nosso_motivo(self):
+        """O motivo que o cartão mostra no lugar do *"Problema nosso"*. Sem pet na agenda, ou
+        com a reserva remarcada por esta busca, o resto do cartão já diz."""
+        recusa = self.problema_nosso_recusa
+        return recusa if recusa in (_JA_COM_O_PET_SHOP, _REMARCOU_SEM_TAXI_DOG) else None
 
     @property
     def prazo_vencido(self):
@@ -899,16 +918,14 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
         (b.reserva_id, b.viagem_id): b
         for b in BuscaNaoRealizada.objects.para(membro).filter(viagem__in=viagens).select_related("viagem")
     }
-    canceladas = reservas_do_problema_nosso(
-        ParadaTaxiDog.objects.filter(viagem__in=viagens).values_list("agendamento__reserva_id", flat=True)
-    )
     # Da reserva inteira, como no `problema_nosso`: ele cancela também o pet de outra ida.
-    na_agenda = defaultdict(list)
-    for agendamento in Agendamento.objects.para(membro).filter(
-        reserva__in=ParadaTaxiDog.objects.filter(viagem__in=viagens).values("agendamento__reserva_id"),
-        status__in=_AINDA_VAO,
-    ):
-        na_agenda[agendamento.reserva_id].append(agendamento)
+    reservas = set(ParadaTaxiDog.objects.filter(viagem__in=viagens).values_list("agendamento__reserva_id", flat=True))
+    da_reserva, paradas_da_reserva = defaultdict(list), defaultdict(list)
+    for agendamento in Agendamento.objects.para(membro).filter(reserva__in=reservas):
+        da_reserva[agendamento.reserva_id].append(agendamento)
+    for parada in ParadaTaxiDog.objects.para(membro).filter(agendamento__reserva__in=reservas).select_related("agendamento"):
+        paradas_da_reserva[parada.agendamento.reserva_id].append(parada)
+    canceladas = reservas_do_problema_nosso(reservas)
     cartoes = []
     for viagem in viagens:
         paradas = list(
@@ -957,8 +974,11 @@ def cartoes_da_busca(membro, fornecedor, dia, momento=None):
                     else 0,
                     busca=busca,
                     taxi_dog_pago=bool(reserva.taxi_dog_valor_centavos),
-                    pix_confirmado=_pix_confirmado(na_agenda[reserva.pk]),
-                    problema_nosso_vale=bool(na_agenda[reserva.pk]),
+                    pix_confirmado=_pix_confirmado(da_reserva[reserva.pk]),
+                    encerrada=busca is not None and busca_encerrada(busca),
+                    problema_nosso_recusa=_recusa_do_problema_nosso(
+                        reserva, busca, paradas_da_reserva[reserva.pk], da_reserva[reserva.pk]
+                    ),
                 )
             )
     return cartoes

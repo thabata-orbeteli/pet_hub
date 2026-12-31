@@ -24,7 +24,7 @@
 {% for m in viagem.mudancas %}
 <div role="alert" class="mt-4 rounded-xl border-2 border-warning bg-warning-bg p-4 text-text-main" data-mudou-de-volta="{{ m.pet }}">
     <p class="text-xl font-semibold">{{ m.pet }} não vai mais nesta volta</p>
-    <p class="mt-1 text-lg">{% if m.destino %}Agora vai na volta das {{ m.destino.janela_inicio|hora }}, no carro {{ m.destino.veiculo.apelido }}, com {{ m.destino.motorista.nome }}.{% elif m.remarcado_para %}O atendimento de {{ m.pet }} foi remarcado para {{ m.remarcado_para|date:"d/m" }}. Falta confirmar que {{ m.pet }} não está no carro.{% else %}O pet shop ainda não escolheu outra volta.{% endif %}</p>
+    <p class="mt-1 text-lg">{% if m.destino %}Agora vai na volta das {{ m.destino.janela_inicio|hora }}, no carro {{ m.destino.veiculo.apelido }}, com {{ m.destino.motorista.nome }}.{% elif m.remarcado_para %}O atendimento de {{ m.pet }} foi remarcado para {{ m.remarcado_para|date:"d/m" }}. Falta confirmar que {{ m.pet }} não está no carro.{% elif m.fora_do_taxi_dog %}{{ m.pet }} não vai mais de taxi dog. Falta confirmar que {{ m.pet }} não está no carro.{% else %}O pet shop ainda não escolheu outra volta.{% endif %}</p>
     <p class="text-lg">Se {{ m.pet }} já está no carro, tire antes de seguir.</p>
     <form method="post" action="{% url 'motorista_mudanca_vista' viagem.uuid m.agendamento_uuid %}" class="mt-3" data-toque>
         {% csrf_token %}
@@ -42,7 +42,9 @@
     <p class="text-xl font-semibold">{{ p.endereco }}</p>
     <p class="text-lg">{{ p.nomes }}{% if p.nova_tentativa %} · nova tentativa{% endif %}</p>
     {% if p.estado == "NINGUEM_EM_CASA" %}
-    <p class="mt-1 text-base font-semibold text-warning" data-ninguem-em-casa>{% if p.desfecho == "TENTA_DE_NOVO" %}Ninguém em casa · tentar de novo no fim{% elif p.desfecho == "VOLTA_PARA_A_LOJA" %}Ninguém em casa de novo · {{ p.nomes }} volta com você para a loja{% else %}Ninguém em casa · o pet shop tirou a nova tentativa{% endif %}</p>
+    {% for d in p.desfechos %}
+    <p class="mt-1 text-base font-semibold text-warning" data-ninguem-em-casa>{% if d.desfecho == "TENTA_DE_NOVO" %}Ninguém em casa · {% if p.desfechos|length > 1 %}{{ d.nomes }}: {% endif %}tentar de novo no fim{% elif d.desfecho == "VOLTA_PARA_A_LOJA" %}Ninguém em casa de novo · {{ d.nomes }} volta{% if d.plural %}m{% endif %} com você para a loja{% else %}Ninguém em casa · {% if p.desfechos|length > 1 %}{{ d.nomes }}: {% endif %}o pet shop tirou a nova tentativa{% endif %}</p>
+    {% endfor %}
     {% endif %}
 </div>
 {% else %}
@@ -58,7 +60,7 @@
         {% if viagem.ida %}
         <p class="text-base">A tolerância é de {{ tolerancia }} min. Depois disso, siga a rota. Se o tutor pedir e o pet shop aceitar, este carro recebe um chamado para passar aqui de novo.</p>
         {% else %}
-        <p class="text-base">A tolerância é de {{ tolerancia }} min. {% if p.nova_tentativa %}Sem ninguém em casa de novo, {{ p.nomes }} volta com você para a loja.{% else %}Sem ninguém em casa, siga entregando os outros: {{ p.nomes }} volta para o fim da rota.{% endif %}</p>
+        <p class="text-base">A tolerância é de {{ tolerancia }} min. {% if p.nova_tentativa %}Sem ninguém em casa de novo, {{ p.nomes }} volta com você para a loja.{% elif p.de_novo %}Sem ninguém em casa, {{ p.primeira_vez }} volta para o fim da rota e {{ p.de_novo }} volta com você para a loja.{% else %}Sem ninguém em casa, siga entregando os outros: {{ p.nomes }} volta para o fim da rota.{% endif %}</p>
         {% endif %}
     </div>
     {% endif %}

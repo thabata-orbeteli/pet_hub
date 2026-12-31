@@ -492,6 +492,10 @@ Fornecedor        + deslocamento_medio_minutos
 > banco como prova; só deixa de aparecer na tela da volta antiga. O pendente conta na capacidade da
 > volta antiga (`esperando_confirmacao`, 30/12/2026), nas três contas: montagem, agenda do dia e
 > `pets_na_viagem`.
+> O pet que **saiu da agenda** (ou remarcou sem taxi dog) só segue pendente se pode estar no carro:
+> `Agendamento.chegada_real`, `ParadaTaxiDog.saida_real` da ida, o evento `A_CAMINHO` da volta, ou a saída
+> depois do horário combinado (o último que ele teve naquele dia) sem registro nenhum (`_podem_estar_no_carro`, 30/12/2026). A rede
+> (`tirar_das_viagens`) grava o mesmo `SAIU_DA_VOLTA`, com ator `SISTEMA`.
 
 > **A busca não realizada (T-032, G63).** O dono marca *"Busca não realizada"* no cartão da busca
 > (`taxi-dog.html` X6) só com as quatro provas relidas sob trava — `CHEGOU` no grupo, o *"desça"*

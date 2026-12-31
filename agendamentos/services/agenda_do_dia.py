@@ -199,7 +199,12 @@ class ViagemNaAgenda:
     fim: datetime.datetime
     veiculo: str
     pets: int  # pets distintos na agenda, como na montagem (`ViagemNaTela.ocupados`)
-    esperando: int = 0  # destes, os que mudaram de volta e o motorista ainda não confirmou
+    # Destes, os que saíram desta volta e o motorista ainda não confirmou: os que mudaram
+    # de volta, os remarcados para outro dia (G159 (r)) e os que saíram da agenda e podem
+    # estar no carro (G159 (p)).
+    esperando: int = 0
+    remarcados: int = 0
+    fora_do_taxi_dog: int = 0
 
     eh_viagem = True  # a lista mistura cartões e viagens; o template pergunta
 
@@ -473,7 +478,9 @@ def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_
     )
     viagens = [viagem for viagem in viagens if viagem.motorista_id in por_pk]
     # Nenhum destes está no `Count`: ele só conta quem segue na volta (G159 (m)).
-    esperando = {pk: len(pets) for pk, pets in esperando_confirmacao(membro, viagens).items()}
+    esperando = esperando_confirmacao(membro, viagens)
+    remarcados = {pk: sum(m.remarcado_para is not None for m in pets) for pk, pets in esperando.items()}
+    fora = {pk: sum(m.fora_do_taxi_dog and not m.remarcado_para for m in pets) for pk, pets in esperando.items()}
     return [
         ViagemNaAgenda(
             recurso=por_pk[viagem.motorista_id],
@@ -482,8 +489,10 @@ def _viagens_de_quem_atende(membro, fornecedor, recursos, janela_inicio, janela_
             inicio=viagem.janela_inicio,
             fim=viagem.janela_fim,
             veiculo=viagem.veiculo.apelido,
-            pets=viagem.pets + esperando.get(viagem.pk, 0),
-            esperando=esperando.get(viagem.pk, 0),
+            pets=viagem.pets + len(esperando.get(viagem.pk, ())),
+            esperando=len(esperando.get(viagem.pk, ())) - remarcados.get(viagem.pk, 0) - fora.get(viagem.pk, 0),
+            remarcados=remarcados.get(viagem.pk, 0),
+            fora_do_taxi_dog=fora.get(viagem.pk, 0),
         )
         for viagem in viagens
     ]

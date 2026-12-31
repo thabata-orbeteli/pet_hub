@@ -345,22 +345,40 @@ def tirar_das_viagens(agendamentos, *, depois_de, prova_esperada=False):
     fica — a falha vai ao log como erro, para o pet shop tirá-la à mão. `depois_de`
     diz no log quem cancelou: *"do fechamento"*, *"do falecimento"*.
 
+    Da volta de hoje o pet pode já estar no carro: sair dela grava o mesmo evento do
+    *"Tirar"*, e com ele o alerta do motorista, que segura a viagem. A volta de onde o pet
+    já tinha sido tirado, e que só esperava a confirmação dele, também se desfaz aqui —
+    sempre pela mesma régua: só se o sistema sabe que ele não está no carro
+    (`motorista_taxi_dog._podem_estar_no_carro`, G159 (p)).
+
     `prova_esperada`: quem sai depois de uma busca não realizada (T-096: *"Problema
     nosso"*, *"Remarcar sem taxi dog"*) TEM a parada com história — é a prova da busca,
     e fica sem ir ao log como erro."""
-    viagens = set()
-    for parada in ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related(
-        "viagem", "agendamento__reserva"
-    ):
+    from agendamentos.services.motorista_taxi_dog import registrar_saida_da_volta, voltas_que_esperavam
+
+    viagens, paradas = set(), []
+    try:
+        paradas = list(
+            ParadaTaxiDog.objects.filter(agendamento__in=agendamentos).select_related("viagem", "agendamento__reserva")
+        )
+    except Exception:
+        logger.exception("Procurar as paradas do taxi dog falhou depois %s.", depois_de)
+    for parada in paradas:
         viagens.add(parada.viagem)
         # O taxi dog encerrado (G132 (b)): a parada com história é a da busca que falhou.
         esperada = prova_esperada or parada.agendamento.reserva.taxi_dog_encerrado_em is not None
         if esperada and (parada.chegada_real is not None or parada.tentativas_contato.exists()):
             continue
         try:
-            tirar_parada(parada)
+            with transaction.atomic():
+                tirar_parada(parada)
+                registrar_saida_da_volta(None, parada)
         except Exception:
             logger.exception("Tirar o pet da viagem falhou depois %s (parada %s).", depois_de, parada.pk)
+    try:
+        viagens.update(voltas_que_esperavam(agendamentos))
+    except Exception:
+        logger.exception("Procurar as voltas à espera falhou depois %s.", depois_de)
     for viagem in viagens:
         try:
             # Com alerta por confirmar ela fica, sem ser erro: o dono a desfaz depois.

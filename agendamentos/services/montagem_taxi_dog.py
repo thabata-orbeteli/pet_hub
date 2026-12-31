@@ -300,9 +300,16 @@ def montagem_do_dia(membro, fornecedor, dia):
     por_confirmar = esperando_confirmacao(membro, viagens)
     na_tela = []
     for viagem in viagens:
-        esperando = tuple(por_confirmar.get(viagem.pk, ()))
+        # O *"Tirar"* que entrou entre as leituras: o pet já está nas paradas lidas acima,
+        # e o alerta não o mostra (nem conta) de novo. Desfazer segue pela lista inteira.
+        por_confirmar_aqui = por_confirmar.get(viagem.pk, ())
+        # Fora da agenda é o contrário: a parada não conta mais, e quem fica é o alerta.
+        fora = {m.agendamento_id for m in por_confirmar_aqui if m.fora_do_taxi_dog}
+        daqui = [p for p in paradas_da_viagem[viagem.pk] if p.agendamento_id not in fora]
+        nas_paradas = {p.agendamento_id for p in daqui}
+        esperando = tuple(m for m in por_confirmar_aqui if m.agendamento_id not in nas_paradas)
         atraso_minutos, atraso_em = atrasos.get(str(viagem.uuid), (0, None))
-        pets = [pet_na_tela(p.agendamento, viagem, p) for p in paradas_da_viagem[viagem.pk]]
+        pets = [pet_na_tela(p.agendamento, viagem, p) for p in daqui]
         ja_neste_sentido = ida_de if viagem.sentido == SentidoViagem.IDA else na_volta
         candidatos = [
             pet_na_tela(a)
@@ -329,10 +336,10 @@ def montagem_do_dia(membro, fornecedor, dia):
                 alertas_da_volta=[a for a in alertas if a.viagem_uuid == str(viagem.uuid)],
                 atraso_minutos=atraso_minutos,
                 atraso_em=atraso_em,
-                pode_desfazer=viagem.pk not in com_parada and not esperando,
+                pode_desfazer=viagem.pk not in com_parada and not por_confirmar_aqui,
                 esperando=esperando,
-                falta_confirmar=falta_confirmar([m.pet for m in esperando])
-                if esperando and viagem.pk not in com_parada
+                falta_confirmar=falta_confirmar([m.pet for m in por_confirmar_aqui])
+                if por_confirmar_aqui and viagem.pk not in com_parada
                 else "",
             )
         )

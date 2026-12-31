@@ -396,6 +396,11 @@ def cancelar(reserva, escolhidos_uuid, *, ator_user, devolvido_visto=None, recus
         raise CancelamentoInvalido(MENSAGEM_MUDOU) from erro
     except HorarioOcupado as erro:  # deadlock traduzido (§10.6)
         raise CancelamentoInvalido(MENSAGEM_MUDOU) from erro
+    # O pet numa viagem não sai por aqui (`cancelavel`), mas a volta de onde ele já foi
+    # tirado pode estar vazia só à espera da confirmação dele (G159 (p)).
+    from agendamentos.services.taxi_dog import tirar_das_viagens
+
+    tirar_das_viagens([linha.agendamento for linha in aplicada.escolhidos], depois_de="do cancelamento do tutor")
     _depois_do_cancelamento(travada.fornecedor)
     return aplicada
 
